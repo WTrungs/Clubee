@@ -73,3 +73,55 @@ export interface CustodianCandidate {
 
 /** ST-LOAN: Chờ duyệt → Đang mượn → Đã trả; Chờ duyệt → Bị từ chối. Quá hạn là cờ. */
 export type AssetLoanStatus = 'PENDING' | 'ON_LOAN' | 'RETURNED' | 'REJECTED'
+
+export type LoanAction = 'APPROVE' | 'REJECT' | 'RECEIVE_RETURN'
+
+export interface ReturnedCounts {
+  good: number
+  damaged: number
+  lost: number
+}
+
+/** FR-AST-02, 03: một lượt mượn; tên tài sản, người mượn chụp lúc gửi yêu cầu (BR-DATA-02). */
+export interface AssetLoan {
+  id: string
+  asset: { id: string; name: string }
+  borrower: PersonRef
+  quantity: number
+  purpose: string
+  borrowOn: string
+  dueOn: string
+  status: AssetLoanStatus
+  overdue: boolean
+  requestedAt: string
+  decidedBy: PersonRef | null
+  decidedAt: string | null
+  rejectReason: string | null
+  returnedAt: string | null
+  returnedBy: PersonRef | null
+  returned: ReturnedCounts | null
+  returnNote: string | null
+  allowedActions: LoanAction[]
+  version: number
+}
+
+export interface LoanQuery {
+  status?: AssetLoanStatus
+  /** Chỉ lượt của chính mình; người không quản lý tài sản luôn chỉ thấy lượt của mình. */
+  mine?: boolean
+  overdue?: boolean
+  assetId?: string
+  page?: number
+}
+
+export interface LoanRequest {
+  quantity: number
+  purpose: string
+  borrowOn: string
+  dueOn: string
+}
+
+export interface ReturnLoanRequest extends ReturnedCounts {
+  note: string | null
+  version: number
+}

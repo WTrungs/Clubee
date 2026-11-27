@@ -7608,6 +7608,184 @@ paths:
                 items: { $ref: '#/components/schemas/AssetMemberOption' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /clubs/{clubId}/assets/{assetId}/loans:
+    post:
+      tags: [AST]
+      operationId: requestAssetLoan
+      summary: Xin mượn tài sản (FR-AST-02)
+      description: |
+        Chỉ thành viên Thử việc, Chính thức. Số chiếc không vượt số mượn được (BR-AST-01); mục đích 5–500; ngày mượn từ hôm nay, hạn trả
+        không trước ngày mượn và không quá 90 ngày. Tạo lượt Chờ duyệt, báo người có `MANAGE_ASSETS` (đích `ASSET_LOAN`).
+        Lỗi: 403 `NOT_A_MEMBER`, `FORBIDDEN`; 404 `ASSET_NOT_FOUND`; 422 `NOT_ENOUGH_AVAILABLE`, `CLUB_DISSOLVED`; 400 `VALIDATION`.
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - $ref: '#/components/parameters/AssetId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoanRequest' }
+      responses:
+        '201':
+          description: Lượt mượn Chờ duyệt.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssetLoan' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+  /clubs/{clubId}/asset-loans:
+    get:
+      tags: [AST]
+      operationId: listAssetLoans
+      summary: Lượt mượn (FR-AST-02, 03)
+      description: |
+        Người có `MANAGE_ASSETS` thấy mọi lượt (`mine=true` chỉ lượt của mình); người khác luôn chỉ thấy lượt của mình.
+        Chờ duyệt trước, rồi đang mượn quá hạn, đang mượn, còn lại mới nhất trước; 20 dòng một trang. Lỗi 403 `NOT_A_MEMBER`.
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/AssetLoanStatus' }
+        - name: mine
+          in: query
+          schema: { type: boolean }
+        - name: overdue
+          in: query
+          schema: { type: boolean }
+        - name: assetId
+          in: query
+          schema: { type: string }
+        - $ref: '#/components/parameters/Page'
+      responses:
+        '200':
+          description: Trang lượt mượn.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssetLoanPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /clubs/{clubId}/asset-loans/{loanId}:
+    get:
+      tags: [AST]
+      operationId: getAssetLoan
+      summary: Chi tiết lượt mượn (FR-AST-03)
+      description: Người mượn hoặc người có `MANAGE_ASSETS`; người khác nhận 404 `LOAN_NOT_FOUND`. Lỗi 403 `NOT_A_MEMBER`.
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - $ref: '#/components/parameters/LoanId'
+      responses:
+        '200':
+          description: Lượt mượn.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssetLoan' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /clubs/{clubId}/asset-loans/{loanId}/approval:
+    post:
+      tags: [AST]
+      operationId: approveAssetLoan
+      summary: Duyệt và giao (FR-AST-03)
+      description: |
+        Chờ duyệt → Đang mượn. Quyền `MANAGE_ASSETS`. Kiểm lại số mượn được lúc giao (BR-AST-01); ghi lịch sử tài sản `LOAN_OUT`, báo người mượn.
+        Lỗi: 403; 404 `LOAN_NOT_FOUND`; 409 `VERSION_CONFLICT`; 422 `LOAN_NOT_PENDING`, `BORROWER_NOT_MEMBER`, `NOT_ENOUGH_AVAILABLE`, `CLUB_DISSOLVED`.
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - $ref: '#/components/parameters/LoanId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VersionOnly' }
+      responses:
+        '200':
+          description: Lượt mượn Đang mượn.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssetLoan' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+  /clubs/{clubId}/asset-loans/{loanId}/rejection:
+    post:
+      tags: [AST]
+      operationId: rejectAssetLoan
+      summary: Từ chối yêu cầu mượn (FR-AST-03)
+      description: |
+        Chờ duyệt → Bị từ chối, lý do 5–500, báo người mượn. Quyền `MANAGE_ASSETS`.
+        Lỗi: 403; 404; 409 `VERSION_CONFLICT`; 422 `LOAN_NOT_PENDING`; 400 `VALIDATION`.
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - $ref: '#/components/parameters/LoanId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, version]
+              properties:
+                reason: { type: string, minLength: 5, maxLength: 500 }
+                version: { type: integer }
+      responses:
+        '200':
+          description: Lượt mượn Bị từ chối.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssetLoan' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+  /clubs/{clubId}/asset-loans/{loanId}/return:
+    post:
+      tags: [AST]
+      operationId: returnAssetLoan
+      summary: Nhận trả (FR-AST-03, 04)
+      description: |
+        Đang mượn → Đã trả, cả lượt một lần. `good + damaged + lost` bằng số đã mượn; chiếc hỏng, mất chuyển từ Tốt sang Hỏng, Mất của tài sản
+        và cần `note` 5–500. Ghi lịch sử `RETURN`, báo người mượn. Quyền `MANAGE_ASSETS`.
+        Lỗi: 403; 404; 409 `VERSION_CONFLICT`; 422 `LOAN_NOT_ON_LOAN`; 400 `VALIDATION`.
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - $ref: '#/components/parameters/LoanId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReturnLoanRequest' }
+      responses:
+        '200':
+          description: Lượt mượn Đã trả.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssetLoan' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
 components:
   securitySchemes:
     sessionCookie:
@@ -10160,7 +10338,7 @@ components:
     NotificationCategory:
       type: string
       description: Gia nhập, chức vụ, công việc, sự kiện, buổi sinh hoạt, tài chính, nhiệm kỳ và bàn giao, thông báo của CLB, tuyển thành viên.
-      enum: [MEMBERSHIP, POSITION, TASK, EVENT, SESSION, FINANCE, TERM, ANNOUNCEMENT, RECRUITMENT]
+      enum: [MEMBERSHIP, POSITION, TASK, EVENT, SESSION, FINANCE, TERM, ANNOUNCEMENT, RECRUITMENT, ASSET]
     NotificationTarget:
       type: object
       description: |
@@ -10172,7 +10350,7 @@ components:
         type:
           type: string
           description: '`MEMBERS` mở trang Thành viên; `id` là tab cần mở (ví dụ `leave`), `null` là tab mặc định. `INVITATION` mở trang lời mời; `id` là mã lời mời.'
-          enum: [CLUB, STRUCTURE, MEMBERS, TASK, EVENT, EVENT_SHARED, SESSION, FINANCE, ADVANCE, DUES, TERM, HANDOVER, DIRECTORY, INVITATION, APPLICATION, RECRUITMENT]
+          enum: [CLUB, STRUCTURE, MEMBERS, TASK, EVENT, EVENT_SHARED, SESSION, FINANCE, ADVANCE, DUES, TERM, HANDOVER, DIRECTORY, INVITATION, APPLICATION, RECRUITMENT, ASSET_LOAN]
         clubId: { $ref: '#/components/schemas/NullableString' }
         id: { $ref: '#/components/schemas/NullableString' }
     NotificationSummary:
@@ -11184,7 +11362,7 @@ components:
       type: object
       required: [category, email, push]
       properties:
-        category: { type: string, enum: [MEMBERSHIP, POSITION, TASK, EVENT, SESSION, FINANCE, TERM, ANNOUNCEMENT, RECRUITMENT] }
+        category: { type: string, enum: [MEMBERSHIP, POSITION, TASK, EVENT, SESSION, FINANCE, TERM, ANNOUNCEMENT, RECRUITMENT, ASSET] }
         email: { type: boolean }
         push: { type: boolean }
     NotificationPreferences:
@@ -13048,4 +13226,81 @@ components:
           required: [changeNote, version]
           properties:
             changeNote: { type: [string, 'null'], maxLength: 500 }
+            version: { type: integer }
+    AssetLoanStatus:
+      type: string
+      description: ST-LOAN. Chờ duyệt → Đang mượn → Đã trả; Chờ duyệt → Bị từ chối. Quá hạn là cờ `overdue`.
+      enum: [PENDING, ON_LOAN, RETURNED, REJECTED]
+    ReturnedCounts:
+      type: object
+      required: [good, damaged, lost]
+      properties:
+        good: { type: integer, minimum: 0 }
+        damaged: { type: integer, minimum: 0 }
+        lost: { type: integer, minimum: 0 }
+    AssetLoan:
+      type: object
+      required: [id, asset, borrower, quantity, purpose, borrowOn, dueOn, status, overdue, requestedAt, decidedBy, decidedAt, rejectReason, returnedAt, returnedBy, returned, returnNote, allowedActions, version]
+      properties:
+        id: { type: string }
+        asset:
+          type: object
+          required: [id, name]
+          properties:
+            id: { type: string }
+            name: { type: string }
+        borrower: { $ref: '#/components/schemas/PersonRef' }
+        quantity: { type: integer, minimum: 1 }
+        purpose: { type: string }
+        borrowOn: { type: string, format: date }
+        dueOn: { type: string, format: date }
+        status: { $ref: '#/components/schemas/AssetLoanStatus' }
+        overdue: { type: boolean }
+        requestedAt: { type: string, format: date-time }
+        decidedBy:
+          oneOf:
+            - $ref: '#/components/schemas/PersonRef'
+            - type: 'null'
+        decidedAt: { type: [string, 'null'], format: date-time }
+        rejectReason: { type: [string, 'null'] }
+        returnedAt: { type: [string, 'null'], format: date-time }
+        returnedBy:
+          oneOf:
+            - $ref: '#/components/schemas/PersonRef'
+            - type: 'null'
+        returned:
+          oneOf:
+            - $ref: '#/components/schemas/ReturnedCounts'
+            - type: 'null'
+        returnNote: { type: [string, 'null'] }
+        allowedActions:
+          type: array
+          items:
+            type: string
+            enum: [APPROVE, REJECT, RECEIVE_RETURN]
+        version: { type: integer }
+    AssetLoanPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [content]
+          properties:
+            content:
+              type: array
+              items: { $ref: '#/components/schemas/AssetLoan' }
+    LoanRequest:
+      type: object
+      required: [quantity, purpose, borrowOn, dueOn]
+      properties:
+        quantity: { type: integer, minimum: 1 }
+        purpose: { type: string, minLength: 5, maxLength: 500 }
+        borrowOn: { type: string, format: date }
+        dueOn: { type: string, format: date }
+    ReturnLoanRequest:
+      allOf:
+        - $ref: '#/components/schemas/ReturnedCounts'
+        - type: object
+          required: [note, version]
+          properties:
+            note: { type: [string, 'null'], maxLength: 500 }
             version: { type: integer }

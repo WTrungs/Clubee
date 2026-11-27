@@ -9,7 +9,7 @@ export interface DbNotificationPreference {
   version: number
 }
 
-export const PREFERENCE_CATEGORIES: NotificationCategory[] = ['ANNOUNCEMENT', 'TASK', 'EVENT', 'SESSION', 'FINANCE', 'POSITION', 'TERM', 'MEMBERSHIP', 'RECRUITMENT']
+export const PREFERENCE_CATEGORIES: NotificationCategory[] = ['ANNOUNCEMENT', 'TASK', 'EVENT', 'SESSION', 'FINANCE', 'POSITION', 'TERM', 'MEMBERSHIP', 'RECRUITMENT', 'ASSET']
 
 export const preferenceRecordOf = (userId: string) => db.notificationPreferences.find((preference) => preference.userId === userId)
 

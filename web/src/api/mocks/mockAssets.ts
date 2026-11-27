@@ -4,7 +4,7 @@ import { db } from './db'
 import type { DbAsset, DbAssetHistory, DbAssetLoan } from './seed/assetSeed'
 import { can } from './mockAccess'
 import { isActiveMember, personRef } from './mockMembers'
-import { nowIso } from './mockTime'
+import { nowIso, vnToday } from './mockTime'
 
 /** Quyền Quản lý tài sản theo bảng phân quyền, mặc định ban chủ nhiệm (FR-AST-01, 03, 04). */
 export const managesAssets = (userId: string, clubId: string) => can(userId, clubId, 'MANAGE_ASSETS')
@@ -16,7 +16,7 @@ export const onLoanOf = (assetId: string) => loansOf(assetId).reduce((sum, loan)
 /** Số chiếc Tốt chưa cho mượn (BR-AST-01). */
 export const availableOf = (asset: DbAsset) => Math.max(0, asset.quantities.good - onLoanOf(asset.id))
 
-export const isLoanOverdue = (loan: DbAssetLoan, now = Date.now()) => loan.status === 'ON_LOAN' && Date.parse(loan.dueAt) < now
+export const isLoanOverdue = (loan: DbAssetLoan, today = vnToday()) => loan.status === 'ON_LOAN' && loan.dueOn < today
 
 export function pushAssetHistory(asset: DbAsset, userId: string, entry: Omit<DbAssetHistory, 'at' | 'by' | 'byName'>, at = nowIso()): void {
   asset.history.push({ at, by: userId, byName: personRef(userId).fullName, ...entry })

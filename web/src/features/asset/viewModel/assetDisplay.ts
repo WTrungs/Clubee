@@ -1,6 +1,6 @@
 import { ASSET_CONDITION_KEYS, ASSET_CONDITION_LABELS, type AssetConditionKey } from '@/shared/lib/assetRules'
 import type { Tone } from '@/shared/ui/tone'
-import type { AssetCategory, AssetHistoryKind, AssetQuantities } from '../model/assetTypes'
+import type { AssetCategory, AssetHistoryKind, AssetLoan, AssetLoanStatus, AssetQuantities } from '../model/assetTypes'
 
 export const ASSET_CATEGORY_OPTIONS: Array<{ value: AssetCategory; label: string }> = [
   { value: 'INSTRUMENT', label: 'Nhạc cụ' },
@@ -37,4 +37,24 @@ export const HISTORY_KIND_LABELS: Record<AssetHistoryKind, string> = {
   LOAN_OUT: 'Cho mượn',
   RETURN: 'Nhận trả',
   INCIDENT: 'Sự cố',
+}
+
+export const LOAN_STATUS_DISPLAY: Record<AssetLoanStatus, { label: string; tone: Tone }> = {
+  PENDING: { label: 'Chờ duyệt', tone: 'warning' },
+  ON_LOAN: { label: 'Đang mượn', tone: 'progress' },
+  RETURNED: { label: 'Đã trả', tone: 'success' },
+  REJECTED: { label: 'Bị từ chối', tone: 'neutral' },
+}
+
+export const LOAN_STATUS_FILTERS: AssetLoanStatus[] = ['PENDING', 'ON_LOAN', 'RETURNED', 'REJECTED']
+
+/** Trạng thái hiện cho người dùng: lượt đang mượn đã quá hạn hiện thẳng là Quá hạn. */
+export function loanBadge(loan: Pick<AssetLoan, 'status' | 'overdue'>): { label: string; tone: Tone } {
+  return loan.overdue ? { label: 'Quá hạn', tone: 'danger' } : LOAN_STATUS_DISPLAY[loan.status]
+}
+
+/** Tóm tắt lúc trả, ví dụ "Tốt 1, Hỏng 1". */
+export function returnedText(returned: AssetLoan['returned']): string {
+  if (!returned) return ''
+  return [`Tốt ${returned.good}`, ...(returned.damaged > 0 ? [`Hỏng ${returned.damaged}`] : []), ...(returned.lost > 0 ? [`Mất ${returned.lost}`] : [])].join(', ')
 }

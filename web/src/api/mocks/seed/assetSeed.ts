@@ -1,5 +1,5 @@
 import type { AssetCategory, AssetHistoryKind, AssetLoanStatus, AssetQuantities } from '@/features/asset/model/assetTypes'
-import { vnDayAt } from '../mockTime'
+import { vnDate, vnDayAt } from '../mockTime'
 
 export interface DbAssetHistory {
   at: string
@@ -36,8 +36,9 @@ export interface DbAssetLoan {
   borrowerName: string
   quantity: number
   purpose: string
-  borrowFrom: string
-  dueAt: string
+  /** Ngày mượn, hạn trả dạng yyyy-mm-dd; quá hạn khi hôm nay đã qua `dueOn` mà chưa trả. */
+  borrowOn: string
+  dueOn: string
   status: AssetLoanStatus
   requestedAt: string
   decidedBy: string | null
@@ -90,8 +91,8 @@ function loan(spec: Pick<DbAssetLoan, 'id' | 'assetId' | 'assetName' | 'borrower
     borrowerName: spec.borrowerName,
     quantity: spec.quantity,
     purpose: spec.purpose,
-    borrowFrom: vnDayAt(-spec.fromDaysAgo, 8),
-    dueAt: vnDayAt(spec.dueInDays, 20),
+    borrowOn: vnDate(-spec.fromDaysAgo),
+    dueOn: vnDate(spec.dueInDays),
     status: spec.status,
     requestedAt: vnDayAt(-spec.fromDaysAgo - 1, 19),
     decidedBy: decided ? 'u-anh' : null,
@@ -101,7 +102,8 @@ function loan(spec: Pick<DbAssetLoan, 'id' | 'assetId' | 'assetName' | 'borrower
     returnedBy: spec.status === 'RETURNED' ? 'u-anh' : null,
     returned: spec.status === 'RETURNED' ? { good: spec.quantity, damaged: 0, lost: 0 } : null,
     returnNote: null,
-    overdueNotifiedAt: null,
+    // Lượt quá hạn mẫu coi như đã nhắc, để việc nhắc chạy ngầm không thêm thông báo vào dữ liệu mẫu.
+    overdueNotifiedAt: spec.status === 'ON_LOAN' && spec.dueInDays < 0 ? vnDayAt(spec.dueInDays + 1, 7) : null,
     version: 1,
   }
 }

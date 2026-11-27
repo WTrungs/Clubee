@@ -1,9 +1,10 @@
 import { httpClient } from '@/api/httpClient'
 import type { Page } from '@/api/pagination'
-import type { AssetDetail, AssetQuery, AssetRequest, AssetSummary, CustodianCandidate, UpdateAssetRequest } from './assetTypes'
+import type { AssetDetail, AssetLoan, AssetQuery, AssetRequest, AssetSummary, CustodianCandidate, LoanQuery, LoanRequest, ReturnLoanRequest, UpdateAssetRequest } from './assetTypes'
 
 const club = (clubId: string) => `/clubs/${encodeURIComponent(clubId)}`
 const one = (clubId: string, assetId: string) => `${club(clubId)}/assets/${encodeURIComponent(assetId)}`
+const loan = (clubId: string, loanId: string) => `${club(clubId)}/asset-loans/${encodeURIComponent(loanId)}`
 
 /** FR-AST-01..04: tài sản, lượt mượn, sự cố của CLB. */
 export const assetRepository = {
@@ -11,5 +12,12 @@ export const assetRepository = {
   get: (clubId: string, assetId: string) => httpClient.get<AssetDetail>(one(clubId, assetId)),
   create: (clubId: string, request: AssetRequest) => httpClient.post<AssetDetail>(`${club(clubId)}/assets`, request),
   update: (clubId: string, assetId: string, request: UpdateAssetRequest) => httpClient.patch<AssetDetail>(one(clubId, assetId), request),
+  requestLoan: (clubId: string, assetId: string, request: LoanRequest) => httpClient.post<AssetLoan>(`${one(clubId, assetId)}/loans`, request),
+  loans: (clubId: string, query: LoanQuery) =>
+    httpClient.get<Page<AssetLoan>>(`${club(clubId)}/asset-loans`, { query: { status: query.status, mine: query.mine || undefined, overdue: query.overdue || undefined, assetId: query.assetId, page: query.page } }),
+  getLoan: (clubId: string, loanId: string) => httpClient.get<AssetLoan>(loan(clubId, loanId)),
+  approveLoan: (clubId: string, loanId: string, version: number) => httpClient.post<AssetLoan>(`${loan(clubId, loanId)}/approval`, { version }),
+  rejectLoan: (clubId: string, loanId: string, reason: string, version: number) => httpClient.post<AssetLoan>(`${loan(clubId, loanId)}/rejection`, { reason, version }),
+  returnLoan: (clubId: string, loanId: string, request: ReturnLoanRequest) => httpClient.post<AssetLoan>(`${loan(clubId, loanId)}/return`, request),
   custodianCandidates: (clubId: string) => httpClient.get<CustodianCandidate[]>(`${club(clubId)}/asset-custodian-candidates`),
 }
