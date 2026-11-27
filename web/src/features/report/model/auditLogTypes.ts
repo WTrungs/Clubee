@@ -10,6 +10,7 @@ export type AuditObjectType =
   | 'TRANSFER_REQUEST'
   | 'MEMBERSHIP'
   | 'TRANSACTION'
+  | 'CONTRIBUTION'
   | 'ATTENDANCE'
   | 'TERM'
   | 'HANDOVER_ITEM'

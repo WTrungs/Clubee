@@ -26,6 +26,8 @@ export type NotificationTargetType =
   | 'RECRUITMENT'
   /** FR-AST-02..04: lượt mượn tài sản (`id` là mã lượt mượn). */
   | 'ASSET_LOAN'
+  /** FR-KPI-03, 04: điểm đóng góp của tôi ở CLB. */
+  | 'CONTRIBUTION'
 
 /** Màn hình liên quan; mở ra thì màn đó tự kiểm tra quyền tại thời điểm mở (BR-SEC-02). */
 export interface NotificationTarget {

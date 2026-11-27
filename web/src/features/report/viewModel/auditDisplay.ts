@@ -23,6 +23,7 @@ export const auditObjectTypeLabel: Record<AuditObjectType, string> = {
   TRANSFER_REQUEST: 'Chuyển quyền Chủ nhiệm',
   CLUB: 'Thông tin CLB',
   ACCOUNT: 'Tài khoản',
+  CONTRIBUTION: 'Điểm đóng góp',
 }
 
 export const AUDIT_OBJECT_TYPES = Object.keys(auditObjectTypeLabel) as AuditObjectType[]
@@ -47,6 +48,7 @@ const actionLabels: Record<string, string> = {
   CHANGE_CLUB_STATUS: 'Đổi trạng thái CLB',
   EXPORT_MEMBERS: 'Xuất danh sách thành viên',
   EXPORT_REPORT: 'Xuất báo cáo',
+  ADJUST_CONTRIBUTION: 'Điều chỉnh điểm đóng góp',
 }
 
 /** Thao tác chưa có nhãn thì hiện mã để không mất thông tin. */

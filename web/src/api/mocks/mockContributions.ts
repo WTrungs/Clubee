@@ -7,14 +7,17 @@ import type {
   ContributionRulesView,
   ContributionSource,
   ContributionSourceTotal,
+  ContributionSummary,
+  ContributionMemberRow,
 } from '@/features/contribution/model/contributionTypes'
+import type { ReportRange } from '@/features/report/model/reportPeriodTypes'
 import { db } from './db'
 import type { DbAttendance } from './seed/attendanceSeed'
 import { ATTENDANCE_LABELS, EVENT_ROLE_LABELS, ZERO_RULES, type DbContributionRecord, type DbContributionRuleSet } from './seed/contributionSeed'
 import type { DbEvent } from './seed/eventSeed'
 import type { DbTask } from './seed/taskSeed'
 import { newId } from './mockHttp'
-import { canAccessClub, personRef } from './mockMembers'
+import { canAccessClub, personRef, ROSTER_STATUSES } from './mockMembers'
 import { isBoardMember, positionHolderOf } from './mockPermissions'
 import { nowIso } from './mockTime'
 
@@ -195,5 +198,30 @@ export function totalsBySource(records: DbContributionRecord[]): ContributionSou
 
 export const recordsInRange = (clubId: string, from: string, to: string) =>
   db.contributionRecords.filter((record) => record.clubId === clubId && record.at.slice(0, 10) >= from && record.at.slice(0, 10) <= to)
+
+/** FR-KPI-04: điểm của một người trong kỳ, mới nhất trước. */
+export function contributionSummaryOf(userId: string, clubId: string, range: ReportRange): ContributionSummary {
+  const records = recordsInRange(clubId, range.from, range.to)
+    .filter((record) => record.userId === userId)
+    .toSorted((a, b) => b.at.localeCompare(a.at) || b.id.localeCompare(a.id))
+  return { person: personRef(userId), range, total: records.reduce((sum, record) => sum + record.points, 0), bySource: totalsBySource(records), records: records.map(toContributionRecord) }
+}
+
+/** Tổng theo người của thành viên đang có tư cách (Thử việc, Chính thức, Tạm nghỉ); điểm cao trước, rồi theo tên. */
+export function contributionRowsOf(clubId: string, range: ReportRange): ContributionMemberRow[] {
+  const records = recordsInRange(clubId, range.from, range.to)
+  return db.memberships
+    .filter((membership) => membership.clubId === clubId && ROSTER_STATUSES.includes(membership.status))
+    .map((membership) => {
+      const own = records.filter((record) => record.userId === membership.userId)
+      return {
+        person: personRef(membership.userId),
+        departmentName: db.departments.find((department) => department.id === membership.departmentId)?.name ?? null,
+        total: own.reduce((sum, record) => sum + record.points, 0),
+        bySource: totalsBySource(own),
+      }
+    })
+    .toSorted((a, b) => b.total - a.total || a.person.fullName.localeCompare(b.person.fullName, 'vi'))
+}
 
 export { ZERO_RULES, type ContributionRules }

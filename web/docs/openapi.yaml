@@ -5395,7 +5395,7 @@ paths:
       summary: Báo cáo cá nhân ở một CLB (FR-RPT-02)
       description: |
         Chuyên cần trong kỳ; công việc người gọi là người chính (xong trong kỳ đúng hạn, trễ hạn; còn mở và đang quá hạn tính tới hiện tại);
-        các đợt đóng quỹ có hạn nộp trong kỳ. Điểm đóng góp (KPI) chưa có. Lỗi: 400 `VALIDATION` (kỳ); 403 `NOT_A_MEMBER`.
+        các đợt đóng quỹ có hạn nộp trong kỳ; điểm đóng góp ghi trong kỳ theo nguồn (FR-KPI-04). Lỗi: 400 `VALIDATION` (kỳ); 403 `NOT_A_MEMBER`.
       parameters:
         - name: clubId
           in: query
@@ -7923,6 +7923,116 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/UnprocessableEntity' }
+  /clubs/{clubId}/contribution-adjustments:
+    post:
+      tags: [KPI]
+      operationId: adjustContribution
+      summary: Điều chỉnh điểm thủ công (FR-KPI-03)
+      description: |
+        Chỉ ban chủ nhiệm. `points` khác 0, −100..100; `reason` 5–500 bắt buộc; người nhận là thành viên đang có tư cách. Ghi nhật ký
+        `ADJUST_CONTRIBUTION` (BR-DATA-03), báo người được điều chỉnh (đích `CONTRIBUTION`). Bản ghi không sửa, không xóa.
+        Lỗi: 403 `NOT_A_MEMBER`, `FORBIDDEN`; 422 `CLUB_DISSOLVED`; 400 `VALIDATION`.
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [userId, points, reason]
+              properties:
+                userId: { type: string }
+                points: { type: integer, minimum: -100, maximum: 100 }
+                reason: { type: string, minLength: 5, maxLength: 500 }
+      responses:
+        '201':
+          description: Bản ghi điều chỉnh.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ContributionRecord' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+  /me/contributions:
+    get:
+      tags: [KPI]
+      operationId: getMyContributions
+      summary: Điểm đóng góp của tôi theo kỳ (FR-KPI-04)
+      description: Thành viên đang có tư cách ở CLB. Tổng, theo nguồn và từng bản ghi (mới nhất trước) kèm nguồn. Lỗi 403 `NOT_A_MEMBER`; 400 kỳ sai.
+      parameters:
+        - name: clubId
+          in: query
+          required: true
+          schema: { type: string }
+        - $ref: '#/components/parameters/ReportPeriod'
+        - $ref: '#/components/parameters/ReportPeriodKey'
+        - $ref: '#/components/parameters/ReportFrom'
+        - $ref: '#/components/parameters/ReportTo'
+      responses:
+        '200':
+          description: Điểm trong kỳ.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ContributionSummary' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /clubs/{clubId}/contributions:
+    get:
+      tags: [KPI]
+      operationId: listContributions
+      summary: Tổng điểm theo thành viên (FR-KPI-04)
+      description: |
+        Chỉ ban chủ nhiệm. Thành viên đang có tư cách (Thử việc, Chính thức, Tạm nghỉ), điểm cao trước rồi theo tên; `q` tìm theo tên; 20 dòng
+        một trang; kèm `range`. Lỗi 403 `NOT_A_MEMBER`, `FORBIDDEN`; 400 kỳ sai.
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - $ref: '#/components/parameters/ReportPeriod'
+        - $ref: '#/components/parameters/ReportPeriodKey'
+        - $ref: '#/components/parameters/ReportFrom'
+        - $ref: '#/components/parameters/ReportTo'
+        - $ref: '#/components/parameters/Q'
+        - $ref: '#/components/parameters/Page'
+      responses:
+        '200':
+          description: Trang tổng điểm.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ContributionMemberPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /clubs/{clubId}/contributions/{userId}:
+    get:
+      tags: [KPI]
+      operationId: getMemberContributions
+      summary: Điểm của một thành viên theo kỳ (FR-KPI-04)
+      description: Chỉ ban chủ nhiệm. Người đã từng gia nhập CLB. Lỗi 403 `NOT_A_MEMBER`, `FORBIDDEN`; 404 `MEMBER_NOT_FOUND`; 400 kỳ sai.
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string }
+        - $ref: '#/components/parameters/ReportPeriod'
+        - $ref: '#/components/parameters/ReportPeriodKey'
+        - $ref: '#/components/parameters/ReportFrom'
+        - $ref: '#/components/parameters/ReportTo'
+      responses:
+        '200':
+          description: Điểm trong kỳ.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ContributionSummary' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 components:
   securitySchemes:
     sessionCookie:
@@ -7938,6 +8048,26 @@ components:
         CookieCsrfTokenRepository: máy chủ đặt cookie `XSRF-TOKEN`, web gửi lại giá trị đó trong header này với mọi
         request ghi (POST, PUT, PATCH). Sai hoặc thiếu thì 403 `CSRF`.
   parameters:
+    ReportPeriod:
+      name: period
+      in: query
+      required: true
+      schema: { type: string, enum: [MONTH, SEMESTER, TERM, CUSTOM] }
+    ReportPeriodKey:
+      name: key
+      in: query
+      description: Mã kỳ trong danh sách kỳ báo cáo (tháng, học kỳ, nhiệm kỳ).
+      schema: { type: string }
+    ReportFrom:
+      name: from
+      in: query
+      description: Bắt buộc khi `period=CUSTOM`.
+      schema: { type: string, format: date }
+    ReportTo:
+      name: to
+      in: query
+      description: Bắt buộc khi `period=CUSTOM`.
+      schema: { type: string, format: date }
     AssetId:
       name: assetId
       in: path
@@ -10518,7 +10648,7 @@ components:
         type:
           type: string
           description: '`MEMBERS` mở trang Thành viên; `id` là tab cần mở (ví dụ `leave`), `null` là tab mặc định. `INVITATION` mở trang lời mời; `id` là mã lời mời.'
-          enum: [CLUB, STRUCTURE, MEMBERS, TASK, EVENT, EVENT_SHARED, SESSION, FINANCE, ADVANCE, DUES, TERM, HANDOVER, DIRECTORY, INVITATION, APPLICATION, RECRUITMENT, ASSET_LOAN]
+          enum: [CLUB, STRUCTURE, MEMBERS, TASK, EVENT, EVENT_SHARED, SESSION, FINANCE, ADVANCE, DUES, TERM, HANDOVER, DIRECTORY, INVITATION, APPLICATION, RECRUITMENT, ASSET_LOAN, CONTRIBUTION]
         clubId: { $ref: '#/components/schemas/NullableString' }
         id: { $ref: '#/components/schemas/NullableString' }
     NotificationSummary:
@@ -12256,7 +12386,7 @@ components:
                   edited: { type: boolean }
     AuditObjectType:
       type: string
-      enum: [ACCOUNT, CLUB, POSITION, PERMISSION, TRANSFER_REQUEST, MEMBERSHIP, TRANSACTION, ATTENDANCE, TERM, HANDOVER_ITEM]
+      enum: [ACCOUNT, CLUB, POSITION, PERMISSION, TRANSFER_REQUEST, MEMBERSHIP, TRANSACTION, ATTENDANCE, TERM, HANDOVER_ITEM, CONTRIBUTION]
     AuditLogEntry:
       type: object
       required: [id, at, actor, action, objectType, objectId, objectLabel, before, after, reason, names]
@@ -12390,7 +12520,7 @@ components:
               attendance: { $ref: '#/components/schemas/AttendanceTally' }
     MyReport:
       type: object
-      required: [club, range, attendance, tasks, dues]
+      required: [club, range, attendance, tasks, dues, contribution]
       properties:
         club:
           type: object
@@ -12420,6 +12550,14 @@ components:
               amountDue: { type: integer }
               paid: { type: integer }
               status: { type: string, enum: [UNPAID, PARTIAL, PAID, EXEMPT] }
+        contribution:
+          type: object
+          required: [total, bySource]
+          properties:
+            total: { type: integer }
+            bySource:
+              type: array
+              items: { $ref: '#/components/schemas/ContributionSourceTotal' }
     CalendarItem:
       type: object
       required: [type, id, clubId, clubName, title, startAt, endAt, location, relations, cancelled]
@@ -13603,3 +13741,69 @@ components:
           type: array
           items: { type: string, enum: [EDIT] }
         version: { type: integer }
+    ContributionSource:
+      type: string
+      enum: [ATTENDANCE, ATTENDANCE_EDIT, TASK, EVENT_ROLE, MANUAL]
+    ContributionSourceTotal:
+      type: object
+      required: [source, points, count]
+      properties:
+        source: { $ref: '#/components/schemas/ContributionSource' }
+        points: { type: integer }
+        count: { type: integer }
+    ContributionRecord:
+      type: object
+      required: [id, person, source, ref, refLabel, detail, points, at, adjustedBy, reason]
+      properties:
+        id: { type: string }
+        person: { $ref: '#/components/schemas/PersonRef' }
+        source: { $ref: '#/components/schemas/ContributionSource' }
+        ref:
+          oneOf:
+            - type: object
+              required: [type, id]
+              properties:
+                type: { type: string, enum: [SESSION, EVENT, TASK] }
+                id: { type: string }
+            - type: 'null'
+        refLabel: { type: string, description: Tên buổi, sự kiện, việc chụp lúc ghi (BR-DATA-02). }
+        detail: { type: string }
+        points: { type: integer }
+        at: { type: string, format: date-time }
+        adjustedBy:
+          oneOf:
+            - $ref: '#/components/schemas/PersonRef'
+            - type: 'null'
+        reason: { type: [string, 'null'] }
+    ContributionSummary:
+      type: object
+      required: [person, range, total, bySource, records]
+      properties:
+        person: { $ref: '#/components/schemas/PersonRef' }
+        range: { $ref: '#/components/schemas/ReportRange' }
+        total: { type: integer }
+        bySource:
+          type: array
+          items: { $ref: '#/components/schemas/ContributionSourceTotal' }
+        records:
+          type: array
+          items: { $ref: '#/components/schemas/ContributionRecord' }
+    ContributionMemberPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [content, range]
+          properties:
+            range: { $ref: '#/components/schemas/ReportRange' }
+            content:
+              type: array
+              items:
+                type: object
+                required: [person, departmentName, total, bySource]
+                properties:
+                  person: { $ref: '#/components/schemas/PersonRef' }
+                  departmentName: { type: [string, 'null'] }
+                  total: { type: integer }
+                  bySource:
+                    type: array
+                    items: { $ref: '#/components/schemas/ContributionSourceTotal' }

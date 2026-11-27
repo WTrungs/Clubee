@@ -1,10 +1,24 @@
 import { httpClient } from '@/api/httpClient'
-import type { ContributionRulesView, UpdateContributionRulesRequest } from './contributionTypes'
+import type { Page } from '@/api/pagination'
+import type { ReportPeriodQuery, ReportRange } from '@/features/report/model/reportPeriodTypes'
+import type {
+  ContributionAdjustmentRequest,
+  ContributionMemberRow,
+  ContributionQuery,
+  ContributionRecord,
+  ContributionRulesView,
+  ContributionSummary,
+  UpdateContributionRulesRequest,
+} from './contributionTypes'
 
 const club = (clubId: string) => `/clubs/${encodeURIComponent(clubId)}`
 
 /** FR-KPI-01..05: điểm đóng góp của CLB. */
 export const contributionRepository = {
   rules: (clubId: string) => httpClient.get<ContributionRulesView>(`${club(clubId)}/contribution-rules`),
+  mine: (clubId: string, period: ReportPeriodQuery) => httpClient.get<ContributionSummary>('/me/contributions', { query: { clubId, ...period } }),
+  members: (clubId: string, query: ContributionQuery) => httpClient.get<Page<ContributionMemberRow> & { range: ReportRange }>(`${club(clubId)}/contributions`, { query: { ...query } }),
+  member: (clubId: string, userId: string, period: ReportPeriodQuery) => httpClient.get<ContributionSummary>(`${club(clubId)}/contributions/${encodeURIComponent(userId)}`, { query: { ...period } }),
+  adjust: (clubId: string, request: ContributionAdjustmentRequest) => httpClient.post<ContributionRecord>(`${club(clubId)}/contribution-adjustments`, request),
   updateRules: (clubId: string, request: UpdateContributionRulesRequest) => httpClient.put<ContributionRulesView>(`${club(clubId)}/contribution-rules`, request),
 }

@@ -97,6 +97,8 @@ export function departmentReportDocument(report: DepartmentReport, clubName: str
   }
 }
 
+const SOURCE_LABELS = { ATTENDANCE: 'Điểm danh', ATTENDANCE_EDIT: 'Sửa điểm danh', TASK: 'Công việc', EVENT_ROLE: 'Vai trò BTC', MANUAL: 'Điều chỉnh thủ công' } as const
+
 export function myReportDocument(report: MyReport, fullName: string): ExportDocument {
   return {
     title: `Báo cáo cá nhân · ${fullName}`,
@@ -113,6 +115,8 @@ export function myReportDocument(report: MyReport, fullName: string): ExportDocu
         ['Việc xong trễ', report.tasks.doneLate],
         ['Việc đang làm', report.tasks.open],
         ['Việc quá hạn', report.tasks.overdue],
+        ['Điểm đóng góp trong kỳ', report.contribution.total],
+        ...report.contribution.bySource.map((row): [string, number] => [`Điểm từ ${SOURCE_LABELS[row.source].toLowerCase()}`, row.points]),
       ]),
       {
         name: 'Đóng quỹ',
