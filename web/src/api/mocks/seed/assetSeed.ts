@@ -1,0 +1,127 @@
+import type { AssetCategory, AssetHistoryKind, AssetLoanStatus, AssetQuantities } from '@/features/asset/model/assetTypes'
+import { vnDayAt } from '../mockTime'
+
+export interface DbAssetHistory {
+  at: string
+  by: string
+  byName: string
+  kind: AssetHistoryKind
+  summary: string
+  note: string | null
+}
+
+export interface DbAsset {
+  id: string
+  clubId: string
+  name: string
+  category: AssetCategory
+  quantities: AssetQuantities
+  unitValue: number | null
+  location: string
+  custodianId: string | null
+  note: string
+  createdBy: string
+  createdAt: string
+  updatedAt: string
+  history: DbAssetHistory[]
+  version: number
+}
+
+export interface DbAssetLoan {
+  id: string
+  clubId: string
+  assetId: string
+  assetName: string
+  borrowerId: string
+  borrowerName: string
+  quantity: number
+  purpose: string
+  borrowFrom: string
+  dueAt: string
+  status: AssetLoanStatus
+  requestedAt: string
+  decidedBy: string | null
+  decidedAt: string | null
+  rejectReason: string | null
+  returnedAt: string | null
+  returnedBy: string | null
+  returned: { good: number; damaged: number; lost: number } | null
+  returnNote: string | null
+  overdueNotifiedAt: string | null
+  version: number
+}
+
+const anh = { by: 'u-anh', byName: 'Nguyễn Minh Anh' }
+
+function asset(spec: Omit<DbAsset, 'clubId' | 'createdBy' | 'createdAt' | 'updatedAt' | 'history' | 'version'> & { createdDaysAgo: number }): DbAsset {
+  const { createdDaysAgo, ...rest } = spec
+  const at = vnDayAt(-createdDaysAgo, 9)
+  return {
+    ...rest,
+    clubId: 'c-guitar',
+    createdBy: 'u-anh',
+    createdAt: at,
+    updatedAt: at,
+    history: [{ at, ...anh, kind: 'CREATED', summary: 'Nhập tài sản', note: null }],
+    version: 1,
+  }
+}
+
+/** Tài sản mẫu của CLB Guitar, dữ liệu tổng hợp. */
+export function createAssetSeed(): DbAsset[] {
+  return [
+    asset({ id: 'ast-guitar', name: 'Đàn guitar classic', category: 'INSTRUMENT', quantities: { good: 5, damaged: 1, lost: 0, disposed: 0 }, unitValue: 2_500_000, location: 'Tủ nhạc cụ, phòng B4.12', custodianId: 'u-kiet', note: 'Dùng cho lớp guitar cơ bản và tập dượt.', createdDaysAgo: 300 }),
+    asset({ id: 'ast-speaker', name: 'Loa kéo di động', category: 'AUDIO_LIGHTING', quantities: { good: 2, damaged: 0, lost: 0, disposed: 0 }, unitValue: 6_000_000, location: 'Kho hậu cần, phòng B4.10', custodianId: null, note: '', createdDaysAgo: 250 }),
+    asset({ id: 'ast-mic', name: 'Micro không dây', category: 'AUDIO_LIGHTING', quantities: { good: 3, damaged: 0, lost: 1, disposed: 0 }, unitValue: 1_200_000, location: 'Tủ nhạc cụ, phòng B4.12', custodianId: null, note: 'Mỗi bộ gồm micro và đầu thu.', createdDaysAgo: 240 }),
+    asset({ id: 'ast-cajon', name: 'Trống cajon', category: 'INSTRUMENT', quantities: { good: 2, damaged: 0, lost: 0, disposed: 0 }, unitValue: 900_000, location: 'Tủ nhạc cụ, phòng B4.12', custodianId: null, note: '', createdDaysAgo: 180 }),
+    asset({ id: 'ast-stand', name: 'Giá để bản nhạc', category: 'FURNITURE', quantities: { good: 8, damaged: 0, lost: 0, disposed: 2 }, unitValue: 150_000, location: 'Kho hậu cần, phòng B4.10', custodianId: null, note: '', createdDaysAgo: 320 }),
+    asset({ id: 'ast-shirt', name: 'Áo đồng phục CLB', category: 'COSTUME', quantities: { good: 25, damaged: 0, lost: 0, disposed: 0 }, unitValue: 120_000, location: 'Thùng đồ, kho hậu cần', custodianId: 'u-mai', note: 'Cỡ S đến XL.', createdDaysAgo: 120 }),
+  ]
+}
+
+function loan(spec: Pick<DbAssetLoan, 'id' | 'assetId' | 'assetName' | 'borrowerId' | 'borrowerName' | 'quantity' | 'purpose' | 'status'> & { fromDaysAgo: number; dueInDays: number }): DbAssetLoan {
+  const decided = spec.status !== 'PENDING'
+  return {
+    id: spec.id,
+    clubId: 'c-guitar',
+    assetId: spec.assetId,
+    assetName: spec.assetName,
+    borrowerId: spec.borrowerId,
+    borrowerName: spec.borrowerName,
+    quantity: spec.quantity,
+    purpose: spec.purpose,
+    borrowFrom: vnDayAt(-spec.fromDaysAgo, 8),
+    dueAt: vnDayAt(spec.dueInDays, 20),
+    status: spec.status,
+    requestedAt: vnDayAt(-spec.fromDaysAgo - 1, 19),
+    decidedBy: decided ? 'u-anh' : null,
+    decidedAt: decided ? vnDayAt(-spec.fromDaysAgo, 8) : null,
+    rejectReason: null,
+    returnedAt: spec.status === 'RETURNED' ? vnDayAt(spec.dueInDays - 1, 18) : null,
+    returnedBy: spec.status === 'RETURNED' ? 'u-anh' : null,
+    returned: spec.status === 'RETURNED' ? { good: spec.quantity, damaged: 0, lost: 0 } : null,
+    returnNote: null,
+    overdueNotifiedAt: null,
+    version: 1,
+  }
+}
+
+/** Lượt mượn mẫu: một lượt đang mượn, một lượt đã quá hạn, một yêu cầu chờ duyệt, một lượt đã trả. */
+export function createAssetLoanSeed(): DbAssetLoan[] {
+  return [
+    loan({ id: 'loan-huy-guitar', assetId: 'ast-guitar', assetName: 'Đàn guitar classic', borrowerId: 'u-huy', borrowerName: 'Phạm Gia Huy', quantity: 2, purpose: 'Tập bài song tấu cho Đêm nhạc Mùa đông.', status: 'ON_LOAN', fromDaysAgo: 3, dueInDays: 5 }),
+    loan({ id: 'loan-nam-mic', assetId: 'ast-mic', assetName: 'Micro không dây', borrowerId: 'u-nam', borrowerName: 'Đỗ Nhật Nam', quantity: 1, purpose: 'Thu âm bản phối cho nhóm bè.', status: 'ON_LOAN', fromDaysAgo: 12, dueInDays: -2 }),
+    loan({ id: 'loan-ha-cajon', assetId: 'ast-cajon', assetName: 'Trống cajon', borrowerId: 'u-ha', borrowerName: 'Lê Thu Hà', quantity: 1, purpose: 'Tập nhịp cho tiết mục mở màn.', status: 'PENDING', fromDaysAgo: -1, dueInDays: 4 }),
+    loan({ id: 'loan-linh-speaker', assetId: 'ast-speaker', assetName: 'Loa kéo di động', borrowerId: 'u-linh', borrowerName: 'Đặng Khánh Linh', quantity: 1, purpose: 'Buổi giao lưu với CLB Tiếng Anh.', status: 'RETURNED', fromDaysAgo: 25, dueInDays: -20 }),
+  ]
+}
+
+/** Lịch sử cho mượn tương ứng các lượt mẫu đã giao. */
+export function seedLoanHistory(assets: DbAsset[], loans: DbAssetLoan[]): void {
+  for (const item of loans) {
+    const target = assets.find((candidate) => candidate.id === item.assetId)
+    if (!target || !item.decidedAt) continue
+    if (item.status === 'ON_LOAN' || item.status === 'RETURNED') target.history.push({ at: item.decidedAt, ...anh, kind: 'LOAN_OUT', summary: `Cho ${item.borrowerName} mượn ${item.quantity} chiếc`, note: null })
+    if (item.status === 'RETURNED' && item.returnedAt) target.history.push({ at: item.returnedAt, ...anh, kind: 'RETURN', summary: `${item.borrowerName} trả ${item.quantity} chiếc, tình trạng tốt`, note: null })
+  }
+}

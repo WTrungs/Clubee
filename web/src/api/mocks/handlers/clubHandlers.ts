@@ -64,6 +64,7 @@ function clubActionsFor(userId: string, clubId: string): ClubAction[] {
   if (workloadScopesOf(userId, clubId).length > 0) actions.push('VIEW_WORKLOAD')
   if (canManageRecruitment(userId, clubId)) actions.push('CREATE_RECRUITMENT')
   if (isBoardMember(userId, clubId)) actions.push('CHANGE_CLUB_STATUS', 'MANAGE_NEWS', 'EXPORT_MEMBERS')
+  if (can(userId, clubId, 'MANAGE_ASSETS')) actions.push('MANAGE_ASSETS')
   const status = clubStatusOf(clubId)
   // ST-CLB: tạm ngừng thì không tạo hoạt động mới; giải thể thì chỉ còn quyền xem.
   if (status === 'DISSOLVED') return actions.filter((action) => action.startsWith('VIEW_'))

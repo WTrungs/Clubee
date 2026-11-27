@@ -45,6 +45,10 @@ tags:
     description: Tuyển thành viên (SRS 5.6)
   - name: RPT
     description: Báo cáo, nhật ký (SRS 5.15)
+  - name: AST
+    description: Tài sản (FR-AST)
+  - name: KPI
+    description: Điểm đóng góp (FR-KPI)
 security:
   - sessionCookie: []
 paths:
@@ -7486,6 +7490,124 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /clubs/{clubId}/assets:
+    get:
+      tags: [AST]
+      operationId: listAssets
+      summary: Danh mục tài sản (FR-AST-01)
+      description: |
+        Mọi thành viên (Thử việc, Chính thức, Tạm nghỉ) xem. `q` tìm theo tên, vị trí; `category` lọc theo loại. Sắp theo tên, 20 dòng một trang.
+        `available` = số chiếc Tốt trừ số đang cho mượn (BR-AST-01). Lỗi 403 `NOT_A_MEMBER`.
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - $ref: '#/components/parameters/Q'
+        - name: category
+          in: query
+          schema: { $ref: '#/components/schemas/AssetCategory' }
+        - $ref: '#/components/parameters/Page'
+      responses:
+        '200':
+          description: Trang tài sản.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssetPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [AST]
+      operationId: createAsset
+      summary: Nhập tài sản (FR-AST-01)
+      description: |
+        Quyền `MANAGE_ASSETS` (mặc định ban chủ nhiệm). Tên 2–120, vị trí 1–120, ghi chú tối đa 500; số chiếc mỗi tình trạng 0–9.999, tổng ít nhất 1;
+        giá trị mỗi chiếc là số nguyên không âm hoặc null; người giữ là thành viên Thử việc, Chính thức. Ghi lịch sử `CREATED`.
+        Lỗi: 403 `NOT_A_MEMBER`, `FORBIDDEN`; 422 `CLUB_DISSOLVED`; 400 `VALIDATION`.
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AssetRequest' }
+      responses:
+        '201':
+          description: Tài sản vừa nhập.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssetDetail' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+  /clubs/{clubId}/assets/{assetId}:
+    get:
+      tags: [AST]
+      operationId: getAsset
+      summary: Chi tiết tài sản (FR-AST-01)
+      description: Giá trị và lịch sử chỉ trả cho người có `MANAGE_ASSETS`; người khác nhận `unitValue`, `totalValue` null và `history` rỗng. Lỗi 403 `NOT_A_MEMBER`; 404 `ASSET_NOT_FOUND`.
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - $ref: '#/components/parameters/AssetId'
+      responses:
+        '200':
+          description: Tài sản.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssetDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [AST]
+      operationId: updateAsset
+      summary: Sửa tài sản, đổi số chiếc theo tình trạng, đổi người giữ (FR-AST-01)
+      description: |
+        Quyền `MANAGE_ASSETS`. Đổi số chiếc thì bắt buộc `changeNote` 5–500 và ghi lịch sử `CONDITION`; đổi người giữ ghi `CUSTODIAN`.
+        Lỗi: 403 `NOT_A_MEMBER`, `FORBIDDEN`; 404 `ASSET_NOT_FOUND`; 409 `VERSION_CONFLICT`; 422 `QUANTITY_BELOW_ON_LOAN` (số Tốt ít hơn số đang cho mượn), `CLUB_DISSOLVED`; 400 `VALIDATION`.
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - $ref: '#/components/parameters/AssetId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateAssetRequest' }
+      responses:
+        '200':
+          description: Tài sản sau khi sửa.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssetDetail' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+  /clubs/{clubId}/asset-custodian-candidates:
+    get:
+      tags: [AST]
+      operationId: listAssetCustodianCandidates
+      summary: Thành viên có thể giữ tài sản (FR-AST-01)
+      description: Thành viên Thử việc, Chính thức, sắp theo tên. Quyền `MANAGE_ASSETS`. Lỗi 403 `NOT_A_MEMBER`, `FORBIDDEN`.
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - $ref: '#/components/parameters/Q'
+      responses:
+        '200':
+          description: Người có thể giữ.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/AssetMemberOption' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 components:
   securitySchemes:
     sessionCookie:
@@ -7501,6 +7623,16 @@ components:
         CookieCsrfTokenRepository: máy chủ đặt cookie `XSRF-TOKEN`, web gửi lại giá trị đó trong header này với mọi
         request ghi (POST, PUT, PATCH). Sai hoặc thiếu thì 403 `CSRF`.
   parameters:
+    AssetId:
+      name: assetId
+      in: path
+      required: true
+      schema: { type: string }
+    LoanId:
+      name: loanId
+      in: path
+      required: true
+      schema: { type: string }
     ClubId:
       name: clubId
       in: path
@@ -7817,7 +7949,7 @@ components:
         version: { type: integer }
     PermissionKey:
       type: string
-      enum: [CONFIGURE_CLUB, MANAGE_TERMS, MANAGE_DEPARTMENTS, ASSIGN_POSITIONS, EDIT_PERMISSIONS, MANAGE_MEMBERS, CREATE_EVENT, APPROVE_EVENT, RUN_EVENT, MANAGE_EVENT_STAFF, ASSIGN_TASK, MANAGE_SESSIONS, SEND_ANNOUNCEMENT, MANAGE_DOCUMENTS, PROPOSE_EXPENSE, APPROVE_EXPENSE, RECORD_LEDGER]
+      enum: [CONFIGURE_CLUB, MANAGE_TERMS, MANAGE_DEPARTMENTS, ASSIGN_POSITIONS, EDIT_PERMISSIONS, MANAGE_MEMBERS, CREATE_EVENT, APPROVE_EVENT, RUN_EVENT, MANAGE_EVENT_STAFF, ASSIGN_TASK, MANAGE_SESSIONS, SEND_ANNOUNCEMENT, MANAGE_DOCUMENTS, MANAGE_ASSETS, PROPOSE_EXPENSE, APPROVE_EXPENSE, RECORD_LEDGER]
     PermissionMatrixCell:
       type: object
       required: [role, permission, enabled, defaultEnabled, state, lockReason]
@@ -8127,7 +8259,7 @@ components:
         `CHANGE_CLUB_STATUS`, `MANAGE_NEWS`, `EXPORT_MEMBERS`: ban chủ nhiệm (FR-CLB-04, 06, FR-MEM-11). `CREATE_RECRUITMENT`: có quyền Quản lý thành viên và CLB đang Hoạt động.
         CLB Tạm ngừng không có `CREATE_EVENT`, `PROPOSE_EVENT`, `CREATE_RECRUITMENT`; CLB Giải thể chỉ còn các hành động `VIEW_*`.
         `VIEW_CLUB_REPORT`, `VIEW_AUDIT_LOG`: ban chủ nhiệm (FR-RPT-04, 06). `VIEW_HIDDEN_DOCUMENTS`: ban chủ nhiệm (FR-DOC-04). `VIEW_WORKLOAD`: có ít nhất một phạm vi xem khối lượng việc (FR-TASK-08). `VIEW_DEPARTMENT_REPORTS`: ban chủ nhiệm, trưởng hoặc phó của một ban đang hoạt động (FR-RPT-03).
-      enum: [CREATE_EVENT, PROPOSE_EVENT, ASSIGN_TASK, MANAGE_MEMBERS, MANAGE_ORG, ASSIGN_PRESIDENCY, EDIT_CLUB, SEND_ANNOUNCEMENT, CREATE_TERM, ASSIGN_POSITION, REQUEST_PRESIDENCY_TRANSFER, VIEW_PERMISSIONS, VIEW_SHARED_EVENTS, VIEW_DUES, OPEN_DUES, VIEW_FINANCE_REPORT, MANAGE_RECRUITMENT, VIEW_CLUB_REPORT, VIEW_DEPARTMENT_REPORTS, VIEW_AUDIT_LOG, VIEW_HIDDEN_DOCUMENTS, VIEW_WORKLOAD, CHANGE_CLUB_STATUS, CREATE_RECRUITMENT, MANAGE_NEWS, EXPORT_MEMBERS]
+      enum: [CREATE_EVENT, PROPOSE_EVENT, ASSIGN_TASK, MANAGE_MEMBERS, MANAGE_ORG, ASSIGN_PRESIDENCY, EDIT_CLUB, SEND_ANNOUNCEMENT, CREATE_TERM, ASSIGN_POSITION, REQUEST_PRESIDENCY_TRANSFER, VIEW_PERMISSIONS, VIEW_SHARED_EVENTS, VIEW_DUES, OPEN_DUES, VIEW_FINANCE_REPORT, MANAGE_RECRUITMENT, VIEW_CLUB_REPORT, VIEW_DEPARTMENT_REPORTS, VIEW_AUDIT_LOG, VIEW_HIDDEN_DOCUMENTS, VIEW_WORKLOAD, CHANGE_CLUB_STATUS, CREATE_RECRUITMENT, MANAGE_NEWS, EXPORT_MEMBERS, MANAGE_ASSETS]
     TermSummary:
       type: object
       description: Nhiệm kỳ đang phụ trách CLB (Đang chạy hoặc Đang bàn giao).
@@ -12822,3 +12954,98 @@ components:
           type: string
           maxLength: 500
           description: Bắt buộc từ 5 đến 500 ký tự khi `REJECT` hoặc `CANCEL`.
+    # AST
+    AssetCategory:
+      type: string
+      enum: [INSTRUMENT, AUDIO_LIGHTING, ELECTRONICS, FURNITURE, COSTUME, SPORTS, STATIONERY, OTHER]
+    AssetQuantities:
+      type: object
+      description: Số chiếc theo tình trạng (Tốt, Hỏng, Mất, Đã thanh lý).
+      required: [good, damaged, lost, disposed]
+      properties:
+        good: { type: integer, minimum: 0, maximum: 9999 }
+        damaged: { type: integer, minimum: 0, maximum: 9999 }
+        lost: { type: integer, minimum: 0, maximum: 9999 }
+        disposed: { type: integer, minimum: 0, maximum: 9999 }
+    AssetMemberOption:
+      type: object
+      required: [id, fullName, departmentName]
+      properties:
+        id: { type: string }
+        fullName: { type: string }
+        departmentName: { type: [string, 'null'] }
+    AssetSummary:
+      type: object
+      required: [id, name, category, quantities, total, onLoan, available, location, custodian, allowedActions]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        category: { $ref: '#/components/schemas/AssetCategory' }
+        quantities: { $ref: '#/components/schemas/AssetQuantities' }
+        total: { type: integer }
+        onLoan: { type: integer }
+        available: { type: integer }
+        location: { type: string }
+        custodian:
+          oneOf:
+            - $ref: '#/components/schemas/PersonRef'
+            - type: 'null'
+        allowedActions:
+          type: array
+          items:
+            type: string
+            enum: [EDIT, REQUEST_LOAN, RECORD_INCIDENT]
+    AssetHistoryEntry:
+      type: object
+      required: [at, by, kind, summary, note]
+      properties:
+        at: { type: string, format: date-time }
+        by: { $ref: '#/components/schemas/PersonRef' }
+        kind:
+          type: string
+          enum: [CREATED, EDITED, CONDITION, CUSTODIAN, LOAN_OUT, RETURN, INCIDENT]
+        summary: { type: string }
+        note: { type: [string, 'null'] }
+    AssetDetail:
+      allOf:
+        - $ref: '#/components/schemas/AssetSummary'
+        - type: object
+          required: [unitValue, totalValue, note, createdAt, updatedAt, history, version]
+          properties:
+            unitValue: { type: [integer, 'null'] }
+            totalValue: { type: [integer, 'null'] }
+            note: { type: string }
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+            history:
+              type: array
+              items: { $ref: '#/components/schemas/AssetHistoryEntry' }
+            version: { type: integer }
+    AssetPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [content]
+          properties:
+            content:
+              type: array
+              items: { $ref: '#/components/schemas/AssetSummary' }
+    AssetRequest:
+      type: object
+      required: [name, category, unitValue, location, custodianId, note, quantities]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 120 }
+        category: { $ref: '#/components/schemas/AssetCategory' }
+        unitValue: { type: [integer, 'null'], minimum: 0 }
+        location: { type: string, minLength: 1, maxLength: 120 }
+        custodianId: { type: [string, 'null'] }
+        note: { type: string, maxLength: 500 }
+        quantities: { $ref: '#/components/schemas/AssetQuantities' }
+    UpdateAssetRequest:
+      allOf:
+        - $ref: '#/components/schemas/AssetRequest'
+        - type: object
+          required: [changeNote, version]
+          properties:
+            changeNote: { type: [string, 'null'], maxLength: 500 }
+            version: { type: integer }

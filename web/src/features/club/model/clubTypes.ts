@@ -49,6 +49,8 @@ export type ClubAction =
   | 'MANAGE_NEWS'
   /** FR-MEM-11: ban chủ nhiệm xuất danh sách thành viên ra Excel. */
   | 'EXPORT_MEMBERS'
+  /** FR-AST-01: người có quyền Quản lý tài sản (mặc định ban chủ nhiệm) nhập tài sản, duyệt mượn, ghi sự cố. */
+  | 'MANAGE_ASSETS'
 
 /** ST-CLB: Hoạt động ↔ Tạm ngừng; Hoạt động, Tạm ngừng → Giải thể. */
 export type ClubStatus = 'ACTIVE' | 'SUSPENDED' | 'DISSOLVED'
