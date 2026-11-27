@@ -8033,6 +8033,58 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /clubs/{clubId}/contribution-leaderboard:
+    get:
+      tags: [KPI]
+      operationId: getContributionLeaderboard
+      summary: Bảng xếp hạng điểm đóng góp (FR-KPI-05)
+      description: |
+        Ban chủ nhiệm luôn xem; thành viên chỉ xem khi tham số CLB `contributionLeaderboardEnabled` bật. Đồng điểm thì đồng hạng (1, 1, 3);
+        50 dòng đầu kèm `me` là dòng của người xem. Lỗi 403 `NOT_A_MEMBER`, `LEADERBOARD_DISABLED`; 400 kỳ sai.
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - $ref: '#/components/parameters/ReportPeriod'
+        - $ref: '#/components/parameters/ReportPeriodKey'
+        - $ref: '#/components/parameters/ReportFrom'
+        - $ref: '#/components/parameters/ReportTo'
+      responses:
+        '200':
+          description: Bảng xếp hạng.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Leaderboard' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /clubs/{clubId}/contribution-report/export:
+    get:
+      tags: [KPI]
+      operationId: exportContributionReport
+      summary: Xuất báo cáo đóng góp theo kỳ (FR-KPI-05, FR-RPT-07)
+      description: |
+        Chỉ ban chủ nhiệm. `format=xlsx|pdf`; sheet Tổng hợp (hạng, họ tên, ban, tổng, điểm theo nguồn) và Chi tiết (từng bản ghi). Có dữ liệu
+        của mọi thành viên nên ghi nhật ký `EXPORT_REPORT` (BR-DATA-03). Lỗi 403 `NOT_A_MEMBER`, `FORBIDDEN`; 400 định dạng, kỳ sai.
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - name: format
+          in: query
+          required: true
+          schema: { type: string, enum: [xlsx, pdf] }
+        - $ref: '#/components/parameters/ReportPeriod'
+        - $ref: '#/components/parameters/ReportPeriodKey'
+        - $ref: '#/components/parameters/ReportFrom'
+        - $ref: '#/components/parameters/ReportTo'
+      responses:
+        '200':
+          description: Tệp báo cáo.
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, contentMediaType: application/octet-stream }
+            application/pdf:
+              schema: { type: string, contentMediaType: application/octet-stream }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 components:
   securitySchemes:
     sessionCookie:
@@ -8704,7 +8756,7 @@ components:
         `CHANGE_CLUB_STATUS`, `MANAGE_NEWS`, `EXPORT_MEMBERS`: ban chủ nhiệm (FR-CLB-04, 06, FR-MEM-11). `CREATE_RECRUITMENT`: có quyền Quản lý thành viên và CLB đang Hoạt động.
         CLB Tạm ngừng không có `CREATE_EVENT`, `PROPOSE_EVENT`, `CREATE_RECRUITMENT`; CLB Giải thể chỉ còn các hành động `VIEW_*`.
         `VIEW_CLUB_REPORT`, `VIEW_AUDIT_LOG`: ban chủ nhiệm (FR-RPT-04, 06). `VIEW_HIDDEN_DOCUMENTS`: ban chủ nhiệm (FR-DOC-04). `VIEW_WORKLOAD`: có ít nhất một phạm vi xem khối lượng việc (FR-TASK-08). `VIEW_DEPARTMENT_REPORTS`: ban chủ nhiệm, trưởng hoặc phó của một ban đang hoạt động (FR-RPT-03).
-      enum: [CREATE_EVENT, PROPOSE_EVENT, ASSIGN_TASK, MANAGE_MEMBERS, MANAGE_ORG, ASSIGN_PRESIDENCY, EDIT_CLUB, SEND_ANNOUNCEMENT, CREATE_TERM, ASSIGN_POSITION, REQUEST_PRESIDENCY_TRANSFER, VIEW_PERMISSIONS, VIEW_SHARED_EVENTS, VIEW_DUES, OPEN_DUES, VIEW_FINANCE_REPORT, MANAGE_RECRUITMENT, VIEW_CLUB_REPORT, VIEW_DEPARTMENT_REPORTS, VIEW_AUDIT_LOG, VIEW_HIDDEN_DOCUMENTS, VIEW_WORKLOAD, CHANGE_CLUB_STATUS, CREATE_RECRUITMENT, MANAGE_NEWS, EXPORT_MEMBERS, MANAGE_ASSETS, MANAGE_CONTRIBUTIONS]
+      enum: [CREATE_EVENT, PROPOSE_EVENT, ASSIGN_TASK, MANAGE_MEMBERS, MANAGE_ORG, ASSIGN_PRESIDENCY, EDIT_CLUB, SEND_ANNOUNCEMENT, CREATE_TERM, ASSIGN_POSITION, REQUEST_PRESIDENCY_TRANSFER, VIEW_PERMISSIONS, VIEW_SHARED_EVENTS, VIEW_DUES, OPEN_DUES, VIEW_FINANCE_REPORT, MANAGE_RECRUITMENT, VIEW_CLUB_REPORT, VIEW_DEPARTMENT_REPORTS, VIEW_AUDIT_LOG, VIEW_HIDDEN_DOCUMENTS, VIEW_WORKLOAD, CHANGE_CLUB_STATUS, CREATE_RECRUITMENT, MANAGE_NEWS, EXPORT_MEMBERS, MANAGE_ASSETS, MANAGE_CONTRIBUTIONS, VIEW_CONTRIBUTION_LEADERBOARD]
     TermSummary:
       type: object
       description: Nhiệm kỳ đang phụ trách CLB (Đang chạy hoặc Đang bàn giao).
@@ -8845,11 +8897,13 @@ components:
         - taskOverloadThreshold
         - expenseReceiptThreshold
         - advanceSettleDays
+        - contributionLeaderboardEnabled
         - semester1Start
         - semester2Start
         - summerStart
       properties:
         probationStep: { type: boolean, description: Có bước Thử việc khi duyệt gia nhập. }
+        contributionLeaderboardEnabled: { type: boolean, description: 'Bảng xếp hạng điểm đóng góp toàn CLB cho mọi thành viên (FR-KPI-05), mặc định tắt.' }
         inviteLinkDays: { type: integer, minimum: 1, maximum: 30, description: Số ngày liên kết mời còn hiệu lực. }
         registrationCancelHours: { type: integer, minimum: 0, maximum: 168, description: Người đã nhận chỗ hủy được tới trước giờ bắt đầu số giờ này (FR-EVT-13). }
         rescheduleConfirmHours: { type: integer, minimum: 1, maximum: 168, description: Số giờ để xác nhận lại khi sự kiện dời thời gian (FR-EVT-14). }
@@ -13807,3 +13861,24 @@ components:
                   bySource:
                     type: array
                     items: { $ref: '#/components/schemas/ContributionSourceTotal' }
+    LeaderboardRow:
+      type: object
+      required: [rank, person, departmentName, total, isMe]
+      properties:
+        rank: { type: integer, minimum: 1 }
+        person: { $ref: '#/components/schemas/PersonRef' }
+        departmentName: { type: [string, 'null'] }
+        total: { type: integer }
+        isMe: { type: boolean }
+    Leaderboard:
+      type: object
+      required: [range, rows, me]
+      properties:
+        range: { $ref: '#/components/schemas/ReportRange' }
+        rows:
+          type: array
+          items: { $ref: '#/components/schemas/LeaderboardRow' }
+        me:
+          oneOf:
+            - $ref: '#/components/schemas/LeaderboardRow'
+            - type: 'null'

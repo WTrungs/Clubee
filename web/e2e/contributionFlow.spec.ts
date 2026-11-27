@@ -58,4 +58,38 @@ test.describe('Điểm đóng góp (FR-KPI-01..05)', () => {
     await page.getByRole('tab', { name: 'Báo cáo', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Điểm đóng góp' })).toBeVisible()
   })
+
+  test('chủ nhiệm bật bảng xếp hạng thì thành viên thấy; chủ nhiệm xuất Excel, PDF', async ({ page }, testInfo) => {
+    await loginAs(page, 'ha.le@demo.test')
+    await page.goto('/clubs/c-guitar/contributions')
+    await expect(page.getByRole('tab', { name: 'Điểm của tôi' })).toBeVisible()
+    await expect(page.getByRole('tab', { name: 'Bảng xếp hạng' })).toHaveCount(0)
+
+    await switchUser(page, 'Lê Thu Hà', 'anh.nguyen@demo.test')
+    await page.goto('/clubs/c-guitar/contributions?tab=club')
+    for (const [label, extension] of [['Excel', 'xlsx'], ['PDF', 'pdf']] as const) {
+      await page.getByRole('button', { name: 'Xuất báo cáo đóng góp' }).click()
+      const download = page.waitForEvent('download')
+      await page.getByRole('menuitem', { name: new RegExp(label) }).click()
+      expect((await download).suggestedFilename()).toMatch(new RegExp(`^diem-dong-gop-.*\\.${extension}$`))
+      // Toast trượt vào có thể hứng cú bấm kế tiếp nên chờ nó tắt hẳn.
+      await page.mouse.move(1, 1)
+      await expect(page.getByText('Đã tạo tệp, trình duyệt đang tải về.')).toBeHidden({ timeout: 10_000 })
+    }
+    await openNavLink(page, 'Tổng quan')
+    await page.getByRole('button', { name: 'Quản lý CLB' }).click()
+    await page.getByRole('menuitem', { name: 'Tham số CLB' }).click()
+    const settings = page.getByRole('dialog', { name: 'Tham số CLB' })
+    await settings.getByRole('switch', { name: /Bảng xếp hạng điểm đóng góp/ }).click()
+    await settings.getByRole('button', { name: 'Lưu tham số' }).click()
+    await settleToast(page, 'Đã lưu tham số CLB.')
+
+    await switchUser(page, 'Nguyễn Minh Anh', 'ha.le@demo.test')
+    await openNavLink(page, 'Điểm đóng góp')
+    await page.getByRole('tab', { name: 'Bảng xếp hạng' }).click()
+    const board = page.getByRole('list', { name: 'Bảng xếp hạng' })
+    await expect(board.getByText('(bạn)')).toBeVisible()
+    await expectNoHorizontalScroll(page)
+    await snap(page, testInfo, 'contributionLeaderboard')
+  })
 })

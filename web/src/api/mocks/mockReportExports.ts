@@ -35,7 +35,7 @@ export function auditExport(actorId: string, clubId: string, report: string, for
   audit({ actorId, clubId, action: 'EXPORT_REPORT', objectType: 'CLUB', objectId: clubId, objectLabel: report, before: null, after: { report, format: format.toUpperCase(), rows }, reason: null })
 }
 
-const slug = (text: string) =>
+export const slug = (text: string) =>
   text
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')

@@ -8,6 +8,8 @@ import { myReportRepository } from '@/features/report/model/myReportRepository'
 import type { ReportPeriodQuery } from '@/features/report/model/reportPeriodTypes'
 import { useReportPeriodParams } from '@/features/report/viewModel/useReportPeriodParams'
 import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue'
+import { useFileDownload } from '@/shared/hooks/useFileDownload'
+import type { ExportFormat } from '@/shared/lib/exportFormat'
 import { parsePoints } from '@/shared/lib/contributionRules'
 import { REASON_MAX, REASON_MIN } from '@/shared/lib/reasonRules'
 import { contributionRepository } from '../model/contributionRepository'
@@ -49,9 +51,12 @@ export function useClubContributionsViewModel(active: boolean) {
     enabled: active && period.ready,
     placeholderData: keepPreviousData,
   })
+  const exporter = useFileDownload('diem-dong-gop')
   return {
     clubId,
     period,
+    exportReport: (format: ExportFormat) => exporter.download(() => contributionRepository.exportReport(clubId, period.query, format)),
+    exporting: exporter.pending,
     keyword,
     setKeyword: (value: string) => {
       setKeyword(value)
@@ -70,6 +75,26 @@ export function useClubContributionsViewModel(active: boolean) {
     opened,
     open: setOpened,
     close: () => setOpened(null),
+  }
+}
+
+/** FR-KPI-05: bảng xếp hạng toàn CLB theo kỳ; ban chủ nhiệm thấy nút bật, tắt khi đang tắt. */
+export function useLeaderboardViewModel(active: boolean) {
+  const { clubId, club } = useCurrentClub()
+  const period = useContributionPeriod()
+  const board = useQuery({
+    queryKey: contributionQueryKeys.leaderboard(clubId, period.query),
+    queryFn: () => contributionRepository.leaderboard(clubId, period.query),
+    enabled: active && period.ready,
+    placeholderData: keepPreviousData,
+  })
+  return {
+    clubId,
+    period,
+    board: board.data ?? null,
+    error: board.error,
+    retry: () => void board.refetch(),
+    canConfigure: club.allowedActions.includes('EDIT_CLUB'),
   }
 }
 

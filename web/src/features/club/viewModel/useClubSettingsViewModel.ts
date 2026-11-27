@@ -29,6 +29,7 @@ const SERVER_FIELDS = [
   'taskOverloadThreshold',
   'expenseReceiptThreshold',
   'advanceSettleDays',
+  'contributionLeaderboardEnabled',
   'semester1Start',
   'semester2Start',
   'summerStart',

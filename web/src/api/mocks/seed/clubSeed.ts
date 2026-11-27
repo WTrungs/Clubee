@@ -30,6 +30,8 @@ export interface DbClub {
   /** Tham số CLB ở SRS 9.2. */
   collectsStudentId: boolean
   probationStep: boolean
+  /** FR-KPI-05: hiện bảng xếp hạng điểm đóng góp cho mọi thành viên. */
+  contributionLeaderboardEnabled: boolean
   /** Ngưỡng chi bắt buộc chứng từ (BR-FIN-03); sửa ở FR-CLB-03. */
   expenseReceiptThreshold: number
   /** Số phút mở điểm danh trước giờ bắt đầu (BR-ATT-02). */
@@ -67,6 +69,7 @@ export const DEFAULT_ATTENDANCE_EDIT_HOURS = 48
 /** Tham số chưa từng sửa: theo mặc định SRS 9.2. */
 export const defaultClubSettings = () => ({
   probationStep: true,
+  contributionLeaderboardEnabled: false,
   expenseReceiptThreshold: DEFAULT_RECEIPT_THRESHOLD,
   attendanceLeadMinutes: DEFAULT_ATTENDANCE_LEAD_MINUTES,
   attendanceQrRotateSeconds: DEFAULT_QR_ROTATE_SECONDS,

@@ -9,6 +9,8 @@ import type {
   ContributionSourceTotal,
   ContributionSummary,
   ContributionMemberRow,
+  Leaderboard,
+  LeaderboardRow,
 } from '@/features/contribution/model/contributionTypes'
 import type { ReportRange } from '@/features/report/model/reportPeriodTypes'
 import { db } from './db'
@@ -222,6 +224,21 @@ export function contributionRowsOf(clubId: string, range: ReportRange): Contribu
       }
     })
     .toSorted((a, b) => b.total - a.total || a.person.fullName.localeCompare(b.person.fullName, 'vi'))
+}
+
+/** FR-KPI-05: bảng xếp hạng bật thì mọi thành viên xem; ban chủ nhiệm luôn xem. */
+export const canViewLeaderboard = (userId: string, clubId: string) =>
+  managesContributions(userId, clubId) || (canAccessClub(userId, clubId) && db.clubs.find((club) => club.id === clubId)?.contributionLeaderboardEnabled === true)
+
+/** Đồng điểm thì đồng hạng (1, 1, 3); trả 50 dòng đầu và dòng của người xem. */
+export function leaderboardOf(clubId: string, range: ReportRange, viewerId: string): Leaderboard {
+  const rows = contributionRowsOf(clubId, range)
+  let rank = 0
+  const ranked: LeaderboardRow[] = rows.map((row, index) => {
+    if (index === 0 || row.total !== rows[index - 1]?.total) rank = index + 1
+    return { rank, person: row.person, departmentName: row.departmentName, total: row.total, isMe: row.person.id === viewerId }
+  })
+  return { range, rows: ranked.slice(0, 50), me: ranked.find((row) => row.isMe) ?? null }
 }
 
 export { ZERO_RULES, type ContributionRules }

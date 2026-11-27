@@ -5,6 +5,7 @@ import { ReportPeriodPicker } from '@/features/report/view/ReportPeriodPicker'
 import { formatPoints } from '@/shared/lib/contributionRules'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
+import { ExportMenu } from '@/shared/ui/ExportMenu'
 import { Pagination, SearchInput } from '@/shared/ui/ListControls'
 import { Sheet, SheetContent } from '@/shared/ui/Sheet'
 import { Skeleton } from '@/shared/ui/Skeleton'
@@ -35,15 +36,16 @@ function MemberSheet({ person, period, clubId, onClose, onAdjust }: { person: Pe
 }
 
 /** FR-KPI-04: ban chủ nhiệm xem tổng điểm của mọi thành viên trong kỳ; mở một người để xem bản ghi, điều chỉnh (FR-KPI-03). */
-export function ClubContributionsPanel({ active, actions }: { active: boolean; actions?: React.ReactNode }) {
+export function ClubContributionsPanel({ active }: { active: boolean }) {
   const vm = useClubContributionsViewModel(active)
   const [adjusting, setAdjusting] = useState<PersonRef | null>(null)
   return (
     <div className="space-y-5">
-      <ReportPeriodPicker params={vm.period.params} loading={vm.period.loading}>
-        {actions}
-      </ReportPeriodPicker>
-      <SearchInput label="Tìm thành viên" placeholder="Tìm theo tên…" value={vm.keyword} onValueChange={vm.setKeyword} className="w-full sm:w-72" />
+      <ReportPeriodPicker params={vm.period.params} loading={vm.period.loading} />
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <SearchInput label="Tìm thành viên" placeholder="Tìm theo tên…" value={vm.keyword} onValueChange={vm.setKeyword} className="w-full sm:w-72" />
+        <ExportMenu onExport={vm.exportReport} pending={vm.exporting} label="Xuất báo cáo đóng góp" />
+      </div>
       {vm.error ? (
         <ErrorState error={vm.error} onRetry={vm.retry} />
       ) : vm.loading ? (

@@ -5,10 +5,13 @@ import { isValidPoints } from '@/shared/lib/contributionRules'
 import { REASON_MAX, REASON_MIN } from '@/shared/lib/reasonRules'
 import { matchesKeyword } from '@/shared/lib/searchText'
 import { db } from '../db'
-import { addContribution, contributionRowsOf, contributionRulesView, contributionSummaryOf, managesContributions, ruleSetsOf, toContributionRecord } from '../mockContributions'
+import { addContribution, canViewLeaderboard, leaderboardOf, recordsInRange, contributionRowsOf, contributionRulesView, contributionSummaryOf, managesContributions, ruleSetsOf, toContributionRecord } from '../mockContributions'
 import { audit } from '../mockAudit'
 import { contributionTarget, notify } from '../mockNotifications'
 import { resolveReportRange } from '../mockReportPeriods'
+import { auditExport, formatOf, reportFileResponse, slug } from '../mockReportExports'
+import { SOURCE_LABELS } from '@/features/contribution/viewModel/contributionDisplay'
+import { formatDate, formatDateTime } from '@/shared/format/formatDate'
 import { API, currentUser, networkDelay, newId, paginate, problem, writer } from '../mockHttp'
 import { canAccessClub, personRef } from '../mockMembers'
 import { nowIso } from '../mockTime'
@@ -134,5 +137,66 @@ export const contributionHandlers = [
     const resolved = resolveReportRange(new URL(request.url), club)
     if (!resolved.ok) return problem(400, 'Kỳ chưa hợp lệ.', 'VALIDATION', resolved.errors)
     return HttpResponse.json(contributionSummaryOf(userId, clubId, resolved.range))
+  }),
+
+  http.get(`${API}/clubs/:clubId/contribution-leaderboard`, async ({ request, params }) => {
+    await networkDelay()
+    const user = currentUser()
+    if (!user.ok) return user.response
+    const clubId = String(params.clubId)
+    const club = db.clubs.find((candidate) => candidate.id === clubId)
+    if (!club || !canAccessClub(user.value.id, clubId)) return notMember()
+    if (!canViewLeaderboard(user.value.id, clubId)) return problem(403, 'CLB chưa bật bảng xếp hạng điểm đóng góp.', 'LEADERBOARD_DISABLED')
+    const resolved = resolveReportRange(new URL(request.url), club)
+    if (!resolved.ok) return problem(400, 'Kỳ chưa hợp lệ.', 'VALIDATION', resolved.errors)
+    return HttpResponse.json(leaderboardOf(clubId, resolved.range, user.value.id))
+  }),
+
+  // FR-KPI-05, FR-RPT-07: có điểm của mọi thành viên nên ghi nhật ký xuất (BR-DATA-03).
+  http.get(`${API}/clubs/:clubId/contribution-report/export`, async ({ request, params }) => {
+    await networkDelay()
+    const user = currentUser()
+    if (!user.ok) return user.response
+    const clubId = String(params.clubId)
+    const club = db.clubs.find((candidate) => candidate.id === clubId)
+    if (!club || !canAccessClub(user.value.id, clubId)) return notMember()
+    if (!managesContributions(user.value.id, clubId)) return notBoard()
+    const url = new URL(request.url)
+    const format = formatOf(url)
+    if (format instanceof Response) return format
+    const resolved = resolveReportRange(url, club)
+    if (!resolved.ok) return problem(400, 'Kỳ chưa hợp lệ.', 'VALIDATION', resolved.errors)
+    const range = resolved.range
+    const board = leaderboardOf(clubId, range, user.value.id)
+    const sources = ['ATTENDANCE', 'ATTENDANCE_EDIT', 'TASK', 'EVENT_ROLE', 'MANUAL'] as const
+    const rows = contributionRowsOf(clubId, range)
+    const records = recordsInRange(clubId, range.from, range.to).toSorted((a, b) => a.at.localeCompare(b.at))
+    auditExport(user.value.id, clubId, 'Báo cáo điểm đóng góp', format, rows.length)
+    return reportFileResponse(
+      {
+        title: `Báo cáo điểm đóng góp · ${club.name}`,
+        subtitle: `Kỳ ${range.label} (${formatDate(range.from)} – ${formatDate(range.to)})`,
+        fileBase: `diem-dong-gop-${slug(club.name)}`,
+        sheets: [
+          {
+            name: 'Tổng hợp',
+            columns: [{ label: 'Hạng' }, { label: 'Họ tên' }, { label: 'Ban' }, { label: 'Tổng' }, ...sources.map((source) => ({ label: SOURCE_LABELS[source] }))],
+            rows: rows.map((row, index) => [
+              board.rows[index]?.rank ?? index + 1,
+              row.person.fullName,
+              row.departmentName ?? '',
+              row.total,
+              ...sources.map((source) => row.bySource.find((item) => item.source === source)?.points ?? 0),
+            ]),
+          },
+          {
+            name: 'Chi tiết',
+            columns: [{ label: 'Thời điểm' }, { label: 'Họ tên' }, { label: 'Nguồn' }, { label: 'Nội dung' }, { label: 'Điểm' }, { label: 'Lý do' }],
+            rows: records.map((record) => [formatDateTime(record.at), record.userName, SOURCE_LABELS[record.source], `${record.refLabel}: ${record.detail}`, record.points, record.reason ?? '']),
+          },
+        ],
+      },
+      format,
+    )
   }),
 ]

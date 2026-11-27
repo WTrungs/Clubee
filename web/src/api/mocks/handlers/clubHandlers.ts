@@ -38,6 +38,7 @@ import { canManageRecruitment } from '../mockRecruitments'
 import { clubStatusOf, lastStatusChangeOf } from '../mockClubStatus'
 import { eventFundOf } from '../mockFinance'
 import { clubTarget, notify } from '../mockNotifications'
+import { canViewLeaderboard } from '../mockContributions'
 
 
 function clubActionsFor(userId: string, clubId: string): ClubAction[] {
@@ -66,6 +67,7 @@ function clubActionsFor(userId: string, clubId: string): ClubAction[] {
   if (isBoardMember(userId, clubId)) actions.push('CHANGE_CLUB_STATUS', 'MANAGE_NEWS', 'EXPORT_MEMBERS')
   if (can(userId, clubId, 'MANAGE_ASSETS')) actions.push('MANAGE_ASSETS')
   if (isBoardMember(userId, clubId)) actions.push('MANAGE_CONTRIBUTIONS')
+  if (canViewLeaderboard(userId, clubId)) actions.push('VIEW_CONTRIBUTION_LEADERBOARD')
   const status = clubStatusOf(clubId)
   // ST-CLB: tạm ngừng thì không tạo hoạt động mới; giải thể thì chỉ còn quyền xem.
   if (status === 'DISSOLVED') return actions.filter((action) => action.startsWith('VIEW_'))
@@ -224,6 +226,7 @@ const SETTING_KEYS = [
   'taskOverloadThreshold',
   'expenseReceiptThreshold',
   'advanceSettleDays',
+  'contributionLeaderboardEnabled',
   'semester1Start',
   'semester2Start',
   'summerStart',
@@ -242,6 +245,7 @@ function toClubSettings(club: DbClub): ClubSettings {
     taskOverloadThreshold: club.taskOverloadThreshold,
     expenseReceiptThreshold: club.expenseReceiptThreshold,
     advanceSettleDays: club.advanceSettleDays,
+    contributionLeaderboardEnabled: club.contributionLeaderboardEnabled,
     semester1Start: club.semester1Start,
     semester2Start: club.semester2Start,
     summerStart: club.summerStart,
@@ -255,6 +259,7 @@ function toClubSettings(club: DbClub): ClubSettings {
 function settingsErrors(body: Partial<UpdateClubSettingsRequest>) {
   return [
     ...(typeof body.probationStep !== 'boolean' ? [{ field: 'probationStep', message: 'Chọn bật hoặc tắt bước thử việc.' }] : []),
+    ...(typeof body.contributionLeaderboardEnabled !== 'boolean' ? [{ field: 'contributionLeaderboardEnabled', message: 'Chọn bật hoặc tắt bảng xếp hạng.' }] : []),
     ...NUMERIC_CLUB_SETTINGS.flatMap((setting) => (inRange(setting, body[setting]) ? [] : [{ field: setting, message: CLUB_SETTING_MESSAGES[setting] }])),
     ...semesterErrors({ semester1Start: body.semester1Start, semester2Start: body.semester2Start, summerStart: body.summerStart === undefined ? '' : body.summerStart }),
   ]

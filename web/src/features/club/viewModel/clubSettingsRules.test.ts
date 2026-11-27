@@ -23,6 +23,7 @@ function request(changes: Partial<UpdateClubSettingsRequest> = {}): UpdateClubSe
   const club = guitar()
   return {
     probationStep: club.probationStep,
+    contributionLeaderboardEnabled: club.contributionLeaderboardEnabled,
     inviteLinkDays: club.inviteLinkDays,
     registrationCancelHours: club.registrationCancelHours,
     rescheduleConfirmHours: club.rescheduleConfirmHours,
@@ -57,6 +58,7 @@ describe('club settings (FR-CLB-03)', () => {
     const before = await clubRepository.settings('c-guitar')
     expect(before).toEqual({
       probationStep: true,
+      contributionLeaderboardEnabled: false,
       inviteLinkDays: 7,
       registrationCancelHours: 24,
       rescheduleConfirmHours: 48,
