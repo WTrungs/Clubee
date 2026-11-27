@@ -1,4 +1,4 @@
-import type { AssetCategory, AssetHistoryKind, AssetLoanStatus, AssetQuantities } from '@/features/asset/model/assetTypes'
+import type { AssetCategory, AssetHistoryKind, AssetLoanStatus, AssetQuantities, IncidentKind, IncidentResolution } from '@/features/asset/model/assetTypes'
 import { vnDate, vnDayAt } from '../mockTime'
 
 export interface DbAssetHistory {
@@ -126,4 +126,45 @@ export function seedLoanHistory(assets: DbAsset[], loans: DbAssetLoan[]): void {
     if (item.status === 'ON_LOAN' || item.status === 'RETURNED') target.history.push({ at: item.decidedAt, ...anh, kind: 'LOAN_OUT', summary: `Cho ${item.borrowerName} mượn ${item.quantity} chiếc`, note: null })
     if (item.status === 'RETURNED' && item.returnedAt) target.history.push({ at: item.returnedAt, ...anh, kind: 'RETURN', summary: `${item.borrowerName} trả ${item.quantity} chiếc, tình trạng tốt`, note: null })
   }
+}
+
+export interface DbAssetIncident {
+  id: string
+  clubId: string
+  assetId: string
+  assetName: string
+  loanId: string | null
+  borrowerId: string | null
+  borrowerName: string | null
+  kind: IncidentKind
+  quantity: number
+  description: string
+  photoUrls: string[]
+  resolution: IncidentResolution
+  resolutionNote: string | null
+  reportedBy: string
+  reportedByName: string
+  reportedAt: string
+}
+
+/** Ảnh sự cố đã tải lên, chờ gắn vào một sự cố; mỗi ảnh dùng một lần. */
+export interface DbIncidentPhoto {
+  id: string
+  clubId: string
+  uploadedBy: string
+  name: string
+  dataUrl: string
+  used: boolean
+}
+
+/** Sự cố mẫu: chiếc đàn hỏng và micro mất trong dữ liệu mẫu. */
+export function createAssetIncidentSeed(): DbAssetIncident[] {
+  return [
+    { id: 'inc-guitar-crack', clubId: 'c-guitar', assetId: 'ast-guitar', assetName: 'Đàn guitar classic', loanId: null, borrowerId: null, borrowerName: null, kind: 'DAMAGED', quantity: 1, description: 'Nứt mặt đàn do rơi khi chuyển phòng.', photoUrls: [], resolution: 'REPAIR', resolutionNote: 'Gửi tiệm sửa sau đợt thi.', ...anhReporter(60) },
+    { id: 'inc-mic-lost', clubId: 'c-guitar', assetId: 'ast-mic', assetName: 'Micro không dây', loanId: null, borrowerId: null, borrowerName: null, kind: 'LOST', quantity: 1, description: 'Thất lạc sau buổi diễn ngoài trời.', photoUrls: [], resolution: 'RECORD', resolutionNote: null, ...anhReporter(90) },
+  ]
+}
+
+function anhReporter(daysAgo: number) {
+  return { reportedBy: anh.by, reportedByName: anh.byName, reportedAt: vnDayAt(-daysAgo, 18) }
 }

@@ -123,5 +123,49 @@ export interface LoanRequest {
 
 export interface ReturnLoanRequest extends ReturnedCounts {
   note: string | null
+  /** Bắt buộc khi có chiếc hỏng, mất (FR-AST-04). */
+  incident?: ReturnIncidentInput | null
   version: number
+}
+
+export type IncidentKind = 'DAMAGED' | 'LOST'
+
+/** Hướng xử lý chọn lúc ghi sự cố; mức đền bù do CLB tự quyết theo nội quy. */
+export type IncidentResolution = 'REPAIR' | 'COMPENSATE' | 'DISPOSE' | 'RECORD'
+
+/** FR-AST-04: sự cố chỉ ghi thêm, không sửa, không xóa. */
+export interface AssetIncident {
+  id: string
+  asset: { id: string; name: string }
+  loanId: string | null
+  borrower: PersonRef | null
+  kind: IncidentKind
+  quantity: number
+  description: string
+  photoUrls: string[]
+  resolution: IncidentResolution
+  resolutionNote: string | null
+  reportedBy: PersonRef
+  reportedAt: string
+}
+
+export interface IncidentRequest {
+  kind: IncidentKind
+  quantity: number
+  description: string
+  resolution: IncidentResolution
+  resolutionNote: string | null
+  photoIds: string[]
+}
+
+/** Phần sự cố gửi kèm khi nhận trả có chiếc hỏng, mất; mô tả lấy từ `note` của lượt trả. */
+export interface ReturnIncidentInput {
+  resolution: IncidentResolution
+  resolutionNote: string | null
+  photoIds: string[]
+}
+
+export interface IncidentPhotoRef {
+  id: string
+  name: string
 }

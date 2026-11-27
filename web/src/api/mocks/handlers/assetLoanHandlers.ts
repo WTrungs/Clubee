@@ -1,12 +1,13 @@
 import { http, HttpResponse } from 'msw'
 import type { FieldError } from '@/api/apiError'
-import type { AssetLoanStatus, LoanRequest, ReturnLoanRequest } from '@/features/asset/model/assetTypes'
+import type { AssetLoanStatus, LoanRequest, ReturnIncidentInput, ReturnLoanRequest } from '@/features/asset/model/assetTypes'
 import { isValidCount, LOAN_MAX_DAYS } from '@/shared/lib/assetRules'
 import { REASON_MAX, REASON_MIN } from '@/shared/lib/reasonRules'
 import { db } from '../db'
 import type { DbAssetLoan } from '../seed/assetSeed'
 import { availableOf, isLoanOverdue, managesAssets, pushAssetHistory } from '../mockAssets'
 import { assetManagersOf, loanSortKey, toAssetLoan } from '../mockAssetLoans'
+import { incidentExtrasErrors, recordIncident } from '../mockAssetIncidents'
 import { API, currentUser, networkDelay, newId, paginate, problem, writer } from '../mockHttp'
 import { canAccessClub, isActiveMember, personRef } from '../mockMembers'
 import { assetLoanTarget, notify } from '../mockNotifications'
@@ -52,7 +53,7 @@ const notStatus = (status: AssetLoanStatus) =>
   problem(422, status === 'PENDING' ? 'Lượt mượn không còn ở Chờ duyệt.' : 'Lượt mượn không ở trạng thái Đang mượn.', status === 'PENDING' ? 'LOAN_NOT_PENDING' : 'LOAN_NOT_ON_LOAN')
 
 /** Số chiếc trả theo tình trạng: chiếc hỏng, mất chuyển từ Tốt sang Hỏng, Mất (FR-AST-03). */
-export function applyReturn(loan: DbAssetLoan, counts: { good: number; damaged: number; lost: number }, note: string | null, userId: string): void {
+export function applyReturn(loan: DbAssetLoan, counts: { good: number; damaged: number; lost: number }, note: string | null, userId: string, incident: ReturnIncidentInput | null = null): void {
   const asset = db.assets.find((candidate) => candidate.id === loan.assetId)
   const at = nowIso()
   Object.assign(loan, { status: 'RETURNED', returnedAt: at, returnedBy: userId, returned: counts, returnNote: note, version: loan.version + 1 })
@@ -64,6 +65,12 @@ export function applyReturn(loan: DbAssetLoan, counts: { good: number; damaged: 
   }
   const parts = [`Tốt ${counts.good}`, ...(counts.damaged > 0 ? [`Hỏng ${counts.damaged}`] : []), ...(counts.lost > 0 ? [`Mất ${counts.lost}`] : [])]
   pushAssetHistory(asset, userId, { kind: 'RETURN', summary: `${loan.borrowerName} trả ${loan.quantity} chiếc: ${parts.join(', ')}`, note }, at)
+  // FR-AST-04: chiếc hỏng, mất lúc trả thành sự cố gắn lượt mượn; ảnh gắn vào sự cố đầu tiên.
+  if (!incident) return
+  const kinds = [...(counts.damaged > 0 ? [{ kind: 'DAMAGED' as const, quantity: counts.damaged }] : []), ...(counts.lost > 0 ? [{ kind: 'LOST' as const, quantity: counts.lost }] : [])]
+  kinds.forEach((item, index) =>
+    recordIncident(asset, { ...item, description: note ?? '', resolution: incident.resolution, resolutionNote: incident.resolutionNote, photoIds: index === 0 ? incident.photoIds : [], loan }, userId, at),
+  )
 }
 
 export const assetLoanHandlers = [
@@ -186,7 +193,12 @@ export const assetLoanHandlers = [
     if (counts.damaged + counts.lost > 0 && !reasonOk(note)) {
       return problem(400, 'Thiếu mô tả tình trạng.', 'VALIDATION', [{ field: 'note', message: `Mô tả chiếc hỏng, mất từ ${REASON_MIN} đến ${REASON_MAX} ký tự.` }])
     }
-    applyReturn(loan, counts, note || null, userId)
+    const incident = counts.damaged + counts.lost > 0 ? (body.incident ?? null) : null
+    if (counts.damaged + counts.lost > 0) {
+      const errors = incident ? incidentExtrasErrors(loan.clubId, userId, incident, 'incident.') : [{ field: 'incident.resolution', message: 'Chọn hướng xử lý cho chiếc hỏng, mất.' }]
+      if (errors.length > 0) return problem(400, 'Sự cố chưa hợp lệ.', 'VALIDATION', errors)
+    }
+    applyReturn(loan, counts, note || null, userId, incident && { resolution: incident.resolution, resolutionNote: incident.resolutionNote?.trim() || null, photoIds: incident.photoIds ?? [] })
     notify([loan.borrowerId], { clubId: loan.clubId, category: 'ASSET', title: `CLB đã nhận lại ${loan.quantity} ${loan.assetName}`, target: assetLoanTarget(loan.clubId, loan.id), actorId: userId })
     return HttpResponse.json(toAssetLoan(loan, userId))
   }),

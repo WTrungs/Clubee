@@ -11,9 +11,10 @@ import { formatDate, parseVnDate } from '@/shared/format/formatDate'
 import { LOAN_MAX_DAYS } from '@/shared/lib/assetRules'
 import { REASON_MAX, REASON_MIN } from '@/shared/lib/reasonRules'
 import { assetRepository } from '../model/assetRepository'
-import type { AssetDetail, AssetLoan, AssetLoanStatus, LoanQuery } from '../model/assetTypes'
+import type { AssetDetail, AssetLoan, AssetLoanStatus, IncidentResolution, LoanQuery } from '../model/assetTypes'
 import { parseQuantity } from './assetFormSchema'
 import { assetQueryKeys } from './assetQueryKeys'
+import { uploadPhotos } from './useAssetIncidentViewModels'
 import { useUrlParam } from './useAssetViewModels'
 
 const DAY_MS = 86_400_000
@@ -183,7 +184,7 @@ export function useLoanDetailViewModel(loanId: string | null) {
 }
 
 export const returnLoanSchema = z
-  .object({ good: z.string(), damaged: z.string(), lost: z.string(), note: z.string(), quantity: z.number() })
+  .object({ good: z.string(), damaged: z.string(), lost: z.string(), note: z.string(), resolution: z.string(), resolutionNote: z.string().max(REASON_MAX, `Tối đa ${REASON_MAX} ký tự.`), quantity: z.number() })
   .superRefine((values, context) => {
     const counts = [values.good, values.damaged, values.lost].map(parseQuantity)
     if (counts.some((count) => count === null) || counts.reduce<number>((sum, count) => sum + (count ?? 0), 0) !== values.quantity) {
@@ -194,25 +195,35 @@ export const returnLoanSchema = z
     if (broken > 0 && (note.length < REASON_MIN || note.length > REASON_MAX)) {
       context.addIssue({ code: 'custom', path: ['note'], message: `Mô tả chiếc hỏng, mất từ ${REASON_MIN} đến ${REASON_MAX} ký tự.` })
     }
+    if (broken > 0 && values.resolution === '') context.addIssue({ code: 'custom', path: ['resolution'], message: 'Chọn hướng xử lý.' })
   })
 
 export type ReturnLoanValues = z.infer<typeof returnLoanSchema>
 
-/** FR-AST-03: nhận trả, ghi số chiếc theo tình trạng khi trả. */
+const EMPTY_RETURN = { good: '0', damaged: '0', lost: '0', note: '', resolution: '', resolutionNote: '', quantity: 0 }
+
+/** FR-AST-03, 04: nhận trả, ghi số chiếc theo tình trạng; có chiếc hỏng, mất thì thành sự cố kèm hướng xử lý, ảnh. */
 export function useReturnLoanViewModel(loan: AssetLoan | null, open: boolean, onDone: (saved: AssetLoan) => void) {
   const queryClient = useQueryClient()
   const { clubId } = useCurrentClub()
-  const form = useForm<ReturnLoanValues>({ resolver: zodResolver(returnLoanSchema), defaultValues: { good: '0', damaged: '0', lost: '0', note: '', quantity: 0 } })
+  const form = useForm<ReturnLoanValues>({ resolver: zodResolver(returnLoanSchema), defaultValues: EMPTY_RETURN })
+  const [photos, setPhotos] = useState<File[]>([])
   const [wasOpen, setWasOpen] = useState(open)
   const mutation = useMutation({
-    mutationFn: (values: ReturnLoanValues) =>
-      assetRepository.returnLoan(clubId, loan?.id ?? '', {
+    mutationFn: async (values: ReturnLoanValues) => {
+      const damaged = parseQuantity(values.damaged) ?? 0
+      const lost = parseQuantity(values.lost) ?? 0
+      const broken = damaged + lost > 0
+      const photoIds = broken ? await uploadPhotos(clubId, photos) : []
+      return assetRepository.returnLoan(clubId, loan?.id ?? '', {
         good: parseQuantity(values.good) ?? 0,
-        damaged: parseQuantity(values.damaged) ?? 0,
-        lost: parseQuantity(values.lost) ?? 0,
+        damaged,
+        lost,
         note: values.note.trim() || null,
+        incident: broken ? { resolution: values.resolution as IncidentResolution, resolutionNote: values.resolutionNote.trim() || null, photoIds } : null,
         version: loan?.version ?? 0,
-      }),
+      })
+    },
     meta: { silentError: true },
     onSuccess: (saved) => {
       queryClient.setQueryData(assetQueryKeys.loan(clubId, saved.id), saved)
@@ -221,14 +232,15 @@ export function useReturnLoanViewModel(loan: AssetLoan | null, open: boolean, on
       onDone(saved)
     },
     onError: (error) => {
-      applyServerFieldErrors(error, form.setError, ['good', 'note'])
+      applyServerFieldErrors(error, form.setError, ['good', 'note'], { 'incident.resolution': 'resolution', 'incident.resolutionNote': 'resolutionNote' })
       if (isConflict(error)) void queryClient.invalidateQueries({ queryKey: assetQueryKeys.all(clubId) })
     },
   })
   if (open !== wasOpen) {
     setWasOpen(open)
     if (open) {
-      form.reset({ good: String(loan?.quantity ?? 0), damaged: '0', lost: '0', note: '', quantity: loan?.quantity ?? 0 })
+      form.reset({ ...EMPTY_RETURN, good: String(loan?.quantity ?? 0), quantity: loan?.quantity ?? 0 })
+      setPhotos([])
       mutation.reset()
     }
   }
@@ -236,6 +248,8 @@ export function useReturnLoanViewModel(loan: AssetLoan | null, open: boolean, on
   return {
     form,
     broken: (parseQuantity(damaged ?? '0') ?? 0) + (parseQuantity(lost ?? '0') ?? 0),
+    photos,
+    setPhotos,
     submit: form.handleSubmit((values) => mutation.mutate(values)),
     pending: mutation.isPending,
     errorMessage: mutation.error ? getErrorMessage(mutation.error) : null,

@@ -4,9 +4,11 @@ import { Button } from '@/shared/ui/Button'
 import { Dialog, DialogContent } from '@/shared/ui/Dialog'
 import { FormAlert } from '@/shared/ui/FormAlert'
 import { FormField } from '@/shared/ui/FormField'
-import { Input, Textarea } from '@/shared/ui/Input'
+import { Input, NativeSelect, Textarea } from '@/shared/ui/Input'
 import type { AssetLoan } from '../model/assetTypes'
+import { RESOLUTION_OPTIONS } from '../viewModel/assetDisplay'
 import { useReturnLoanViewModel } from '../viewModel/useAssetLoanViewModels'
+import { IncidentPhotoPicker } from './IncidentPhotoPicker'
 
 interface ReturnLoanDialogProps {
   loan: AssetLoan | null
@@ -21,7 +23,7 @@ const COUNTS = [
   { name: 'lost', label: 'Mất' },
 ] as const
 
-/** FR-AST-03: nhận trả cả lượt, ghi số chiếc theo tình trạng khi trả; chiếc hỏng, mất cần mô tả. */
+/** FR-AST-03, 04: nhận trả cả lượt, ghi số chiếc theo tình trạng khi trả; chiếc hỏng, mất thành sự cố. */
 export function ReturnLoanDialog({ loan, open, onOpenChange, onReturned }: ReturnLoanDialogProps) {
   const formId = useId()
   const vm = useReturnLoanViewModel(loan, open, onReturned)
@@ -55,9 +57,26 @@ export function ReturnLoanDialog({ loan, open, onOpenChange, onReturned }: Retur
             <FormAlert message={formState.errors.good?.message ?? null} />
           </fieldset>
           {vm.broken > 0 && (
-            <FormField label="Mô tả chiếc hỏng, mất" required error={formState.errors.note?.message}>
-              <Textarea rows={3} maxLength={REASON_MAX} {...register('note')} />
-            </FormField>
+            <div className="space-y-4 rounded-xl border border-status-warning/30 bg-status-warning-soft/40 p-3">
+              <p className="text-sm font-semibold">Chiếc hỏng, mất sẽ được ghi thành sự cố gắn với lượt mượn này.</p>
+              <FormField label="Mô tả chiếc hỏng, mất" required error={formState.errors.note?.message}>
+                <Textarea rows={3} maxLength={REASON_MAX} {...register('note')} />
+              </FormField>
+              <FormField label="Hướng xử lý" required error={formState.errors.resolution?.message}>
+                <NativeSelect {...register('resolution')}>
+                  <option value="">Chọn hướng xử lý</option>
+                  {RESOLUTION_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </FormField>
+              <FormField label="Ghi chú xử lý" error={formState.errors.resolutionNote?.message}>
+                <Textarea rows={2} maxLength={REASON_MAX} {...register('resolutionNote')} />
+              </FormField>
+              <IncidentPhotoPicker files={vm.photos} onChange={vm.setPhotos} disabled={vm.pending} />
+            </div>
           )}
           <FormAlert message={vm.errorMessage} />
         </form>

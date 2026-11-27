@@ -1,6 +1,6 @@
 import { httpClient } from '@/api/httpClient'
 import type { Page } from '@/api/pagination'
-import type { AssetDetail, AssetLoan, AssetQuery, AssetRequest, AssetSummary, CustodianCandidate, LoanQuery, LoanRequest, ReturnLoanRequest, UpdateAssetRequest } from './assetTypes'
+import type { AssetDetail, AssetIncident, AssetLoan, AssetQuery, AssetRequest, AssetSummary, CustodianCandidate, IncidentPhotoRef, IncidentRequest, LoanQuery, LoanRequest, ReturnLoanRequest, UpdateAssetRequest } from './assetTypes'
 
 const club = (clubId: string) => `/clubs/${encodeURIComponent(clubId)}`
 const one = (clubId: string, assetId: string) => `${club(clubId)}/assets/${encodeURIComponent(assetId)}`
@@ -19,5 +19,12 @@ export const assetRepository = {
   approveLoan: (clubId: string, loanId: string, version: number) => httpClient.post<AssetLoan>(`${loan(clubId, loanId)}/approval`, { version }),
   rejectLoan: (clubId: string, loanId: string, reason: string, version: number) => httpClient.post<AssetLoan>(`${loan(clubId, loanId)}/rejection`, { reason, version }),
   returnLoan: (clubId: string, loanId: string, request: ReturnLoanRequest) => httpClient.post<AssetLoan>(`${loan(clubId, loanId)}/return`, request),
+  uploadIncidentPhoto: (clubId: string, file: File) => {
+    const form = new FormData()
+    form.append('file', file)
+    return httpClient.post<IncidentPhotoRef>(`${club(clubId)}/asset-incident-photos`, form)
+  },
+  recordIncident: (clubId: string, assetId: string, request: IncidentRequest) => httpClient.post<AssetIncident>(`${one(clubId, assetId)}/incidents`, request),
+  incidents: (clubId: string, query: { assetId?: string; page?: number }) => httpClient.get<Page<AssetIncident>>(`${club(clubId)}/asset-incidents`, { query: { assetId: query.assetId, page: query.page } }),
   custodianCandidates: (clubId: string) => httpClient.get<CustodianCandidate[]>(`${club(clubId)}/asset-custodian-candidates`),
 }

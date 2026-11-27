@@ -69,10 +69,13 @@ describe('giao và nhận trả (FR-AST-03)', () => {
     signInAs('u-anh')
     expect(await fail(assetRepository.returnLoan('c-guitar', 'loan-huy-guitar', { good: 1, damaged: 0, lost: 0, note: null, version: 1 }))).toMatchObject({ status: 400 })
     expect(await fail(assetRepository.returnLoan('c-guitar', 'loan-huy-guitar', { good: 1, damaged: 1, lost: 0, note: null, version: 1 }))).toMatchObject({ status: 400 })
-    const returned = await assetRepository.returnLoan('c-guitar', 'loan-huy-guitar', { good: 1, damaged: 1, lost: 0, note: 'Gãy một dây, nứt mặt đàn.', version: 1 })
+    expect(await fail(assetRepository.returnLoan('c-guitar', 'loan-huy-guitar', { good: 1, damaged: 1, lost: 0, note: 'Gãy một dây, nứt mặt đàn.', version: 1 }))).toMatchObject({ status: 400, fieldErrors: [{ field: 'incident.resolution' }] })
+    const returned = await assetRepository.returnLoan('c-guitar', 'loan-huy-guitar', { good: 1, damaged: 1, lost: 0, note: 'Gãy một dây, nứt mặt đàn.', incident: { resolution: 'COMPENSATE', resolutionNote: 'Huy chịu phí thay dây.', photoIds: [] }, version: 1 })
     expect(returned).toMatchObject({ status: 'RETURNED', returned: { good: 1, damaged: 1, lost: 0 }, allowedActions: [] })
     expect(db.assets.find((asset) => asset.id === 'ast-guitar')?.quantities).toEqual({ good: 4, damaged: 2, lost: 0, disposed: 0 })
     expect((await assetRepository.get('c-guitar', 'ast-guitar')).available).toBe(4)
+    const incidents = await assetRepository.incidents('c-guitar', { assetId: 'ast-guitar' })
+    expect(incidents.content[0]).toMatchObject({ kind: 'DAMAGED', quantity: 1, loanId: 'loan-huy-guitar', borrower: { id: 'u-huy' }, resolution: 'COMPENSATE', description: 'Gãy một dây, nứt mặt đàn.' })
   })
 })
 
@@ -100,10 +103,35 @@ describe('form và hiển thị lượt mượn', () => {
     expect(late.error?.issues.map((issue) => issue.path[0])).toEqual(['dueDate'])
   })
 
-  it('trả có chiếc hỏng thì cần mô tả; nhãn quá hạn và tóm tắt lúc trả', () => {
-    expect(returnLoanSchema.safeParse({ good: '1', damaged: '1', lost: '0', note: '', quantity: 2 }).error?.issues.map((issue) => issue.path[0])).toEqual(['note'])
-    expect(returnLoanSchema.safeParse({ good: '1', damaged: '0', lost: '0', note: '', quantity: 2 }).error?.issues.map((issue) => issue.path[0])).toEqual(['good'])
+  it('trả có chiếc hỏng thì cần mô tả và hướng xử lý; nhãn quá hạn và tóm tắt lúc trả', () => {
+    expect(returnLoanSchema.safeParse({ good: '1', damaged: '1', lost: '0', note: '', resolution: '', resolutionNote: '', quantity: 2 }).error?.issues.map((issue) => issue.path[0])).toEqual(['note', 'resolution'])
+    expect(returnLoanSchema.safeParse({ good: '1', damaged: '0', lost: '0', note: '', resolution: '', resolutionNote: '', quantity: 2 }).error?.issues.map((issue) => issue.path[0])).toEqual(['good'])
     expect(loanBadge({ status: 'ON_LOAN', overdue: true })).toEqual({ label: 'Quá hạn', tone: 'danger' })
     expect(returnedText({ good: 1, damaged: 1, lost: 0 })).toBe('Tốt 1, Hỏng 1')
+  })
+})
+
+describe('sự cố (FR-AST-04)', () => {
+  it('ghi sự cố chuyển chiếc Tốt chưa cho mượn sang Hỏng, Mất; vượt số thì 422; không có route sửa, xóa', async () => {
+    signInAs('u-anh')
+    expect(await fail(assetRepository.recordIncident('c-guitar', 'ast-guitar', { kind: 'LOST', quantity: 4, description: 'Mất khi chuyển phòng.', resolution: 'RECORD', resolutionNote: null, photoIds: [] }))).toMatchObject({
+      status: 422,
+      code: 'NOT_ENOUGH_AVAILABLE',
+    })
+    const incident = await assetRepository.recordIncident('c-guitar', 'ast-guitar', { kind: 'LOST', quantity: 1, description: 'Mất khi chuyển phòng.', resolution: 'RECORD', resolutionNote: null, photoIds: [] })
+    expect(incident).toMatchObject({ kind: 'LOST', loanId: null, reportedBy: { id: 'u-anh' } })
+    const guitar = await assetRepository.get('c-guitar', 'ast-guitar')
+    expect(guitar.quantities).toEqual({ good: 4, damaged: 1, lost: 1, disposed: 0 })
+    expect(guitar.history[0]).toMatchObject({ kind: 'INCIDENT', summary: 'Mất 1 chiếc. Hướng xử lý: Ghi nhận' })
+    expect((await assetRepository.incidents('c-guitar', {})).content.map((item) => item.id)).toContain('inc-mic-lost')
+    const error = await fail(assetRepository.recordIncident('c-guitar', 'ast-cajon', { kind: 'DAMAGED', quantity: 1, description: 'x', resolution: '' as never, resolutionNote: null, photoIds: ['incp-khac'] }))
+    expect(error?.fieldErrors.map((field) => field.field).sort()).toEqual(['description', 'photoIds', 'resolution'])
+  })
+
+  it('chỉ người quản lý tài sản ghi và xem sự cố', async () => {
+    signInAs('u-ha')
+    expect(await fail(assetRepository.incidents('c-guitar', {}))).toMatchObject({ status: 403 })
+    expect(await fail(assetRepository.recordIncident('c-guitar', 'ast-guitar', { kind: 'LOST', quantity: 1, description: 'Mất khi chuyển phòng.', resolution: 'RECORD', resolutionNote: null, photoIds: [] }))).toMatchObject({ status: 403 })
+    expect((await assetRepository.get('c-guitar', 'ast-cajon')).allowedActions).toEqual(['REQUEST_LOAN'])
   })
 })

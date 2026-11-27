@@ -1,6 +1,6 @@
 import { ASSET_CONDITION_KEYS, ASSET_CONDITION_LABELS, type AssetConditionKey } from '@/shared/lib/assetRules'
 import type { Tone } from '@/shared/ui/tone'
-import type { AssetCategory, AssetHistoryKind, AssetLoan, AssetLoanStatus, AssetQuantities } from '../model/assetTypes'
+import type { AssetCategory, AssetHistoryKind, AssetLoan, AssetLoanStatus, AssetQuantities, IncidentKind, IncidentResolution } from '../model/assetTypes'
 
 export const ASSET_CATEGORY_OPTIONS: Array<{ value: AssetCategory; label: string }> = [
   { value: 'INSTRUMENT', label: 'Nhạc cụ' },
@@ -58,3 +58,17 @@ export function returnedText(returned: AssetLoan['returned']): string {
   if (!returned) return ''
   return [`Tốt ${returned.good}`, ...(returned.damaged > 0 ? [`Hỏng ${returned.damaged}`] : []), ...(returned.lost > 0 ? [`Mất ${returned.lost}`] : [])].join(', ')
 }
+
+export const INCIDENT_KIND_DISPLAY: Record<IncidentKind, { label: string; tone: Tone }> = {
+  DAMAGED: { label: 'Hỏng', tone: 'warning' },
+  LOST: { label: 'Mất', tone: 'danger' },
+}
+
+export const RESOLUTION_OPTIONS: Array<{ value: IncidentResolution; label: string }> = [
+  { value: 'REPAIR', label: 'Sửa chữa' },
+  { value: 'COMPENSATE', label: 'Người mượn đền bù' },
+  { value: 'DISPOSE', label: 'Thanh lý' },
+  { value: 'RECORD', label: 'Ghi nhận' },
+]
+
+export const resolutionLabel = (value: IncidentResolution) => RESOLUTION_OPTIONS.find((option) => option.value === value)?.label ?? value

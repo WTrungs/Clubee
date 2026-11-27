@@ -2,7 +2,7 @@ import type { PermissionKey } from '@/features/org/model/permissionTypes'
 import type { DbAuditLog } from './mockAudit'
 import { createAdvanceSeed, type DbAdvance } from './seed/advanceSeed'
 import { createAuditSeed } from './seed/auditSeed'
-import { createAssetLoanSeed, createAssetSeed, seedLoanHistory, type DbAsset, type DbAssetLoan } from './seed/assetSeed'
+import { createAssetIncidentSeed, createAssetLoanSeed, createAssetSeed, seedLoanHistory, type DbAsset, type DbAssetIncident, type DbAssetLoan, type DbIncidentPhoto } from './seed/assetSeed'
 import { createDuesSeed, type DbDuesCampaign, type DbDuesItem } from './seed/duesSeed'
 import type { DbGuestMail } from './mockGuests'
 import type { DbStaffSignupRequest } from './mockStaffSignup'
@@ -54,7 +54,7 @@ export type { DbClub } from './seed/clubSeed'
 export type { DbDocument, DbDocumentFile, DbDocumentVersion } from './seed/documentSeed'
 export type { DbApplication, DbRecruitment } from './seed/recruitmentSeed'
 export type { DbAdvance } from './seed/advanceSeed'
-export type { DbAsset, DbAssetHistory, DbAssetLoan } from './seed/assetSeed'
+export type { DbAsset, DbAssetHistory, DbAssetIncident, DbAssetLoan, DbIncidentPhoto } from './seed/assetSeed'
 export type { DbDuesCampaign, DbDuesItem } from './seed/duesSeed'
 export type { DbFund, DbTransaction } from './seed/financeSeed'
 export type { DbInvitation } from './seed/invitationSeed'
@@ -140,6 +140,8 @@ export interface MockDb {
   attachmentFiles: DbAttachmentFile[]
   assets: DbAsset[]
   assetLoans: DbAssetLoan[]
+  assetIncidents: DbAssetIncident[]
+  incidentPhotos: DbIncidentPhoto[]
 }
 
 export function createSeed(): MockDb {
@@ -197,6 +199,8 @@ export function createSeed(): MockDb {
     attachmentFiles: [],
     assets: createAssetSeed(),
     assetLoans: createAssetLoanSeed(),
+    assetIncidents: createAssetIncidentSeed(),
+    incidentPhotos: [],
   }
   seed.sessionRegistrations = createSessionRegistrationSeed(seed)
   seed.auditLogs = createAuditSeed(seed)

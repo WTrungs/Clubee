@@ -7786,6 +7786,90 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/UnprocessableEntity' }
+  /clubs/{clubId}/asset-incident-photos:
+    post:
+      tags: [AST]
+      operationId: uploadIncidentPhoto
+      summary: Tải ảnh sự cố (FR-AST-04)
+      description: |
+        Quyền `MANAGE_ASSETS` (kiểm trước khi đọc tệp). Trường `file`: JPG, PNG, tối đa 15 MB (IF-05). Trả mã ảnh để gửi kèm sự cố;
+        mỗi ảnh dùng một lần. Lỗi: 403 `NOT_A_MEMBER`, `FORBIDDEN`; 400 `VALIDATION`, `INVALID_FILE`.
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  contentMediaType: application/octet-stream
+      responses:
+        '201':
+          description: Ảnh đã tải.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IncidentPhotoRef' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /clubs/{clubId}/assets/{assetId}/incidents:
+    post:
+      tags: [AST]
+      operationId: recordAssetIncident
+      summary: Ghi sự cố hỏng, mất (FR-AST-04)
+      description: |
+        Quyền `MANAGE_ASSETS`. Chuyển `quantity` chiếc Tốt chưa cho mượn sang Hỏng hoặc Mất; chiếc đang cho mượn ghi sự cố lúc nhận trả.
+        Mô tả 5–500, hướng xử lý bắt buộc, tối đa 3 ảnh đã tải của chính người ghi. Sự cố chỉ ghi thêm, không sửa, không xóa (BR-DATA-01).
+        Lỗi: 403 `NOT_A_MEMBER`, `FORBIDDEN`; 404 `ASSET_NOT_FOUND`; 422 `NOT_ENOUGH_AVAILABLE`, `CLUB_DISSOLVED`; 400 `VALIDATION`.
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - $ref: '#/components/parameters/AssetId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/IncidentRequest' }
+      responses:
+        '201':
+          description: Sự cố vừa ghi.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssetIncident' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+  /clubs/{clubId}/asset-incidents:
+    get:
+      tags: [AST]
+      operationId: listAssetIncidents
+      summary: Lịch sử sự cố (FR-AST-04)
+      description: Quyền `MANAGE_ASSETS`. Mới nhất trước, 20 dòng một trang; `assetId` lọc theo tài sản. Lỗi 403 `NOT_A_MEMBER`, `FORBIDDEN`.
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - name: assetId
+          in: query
+          schema: { type: string }
+        - $ref: '#/components/parameters/Page'
+      responses:
+        '200':
+          description: Trang sự cố.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssetIncidentPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 components:
   securitySchemes:
     sessionCookie:
@@ -13303,4 +13387,73 @@ components:
           required: [note, version]
           properties:
             note: { type: [string, 'null'], maxLength: 500 }
+            incident:
+              description: Bắt buộc khi có chiếc hỏng, mất; sinh sự cố gắn lượt mượn với mô tả là `note` (FR-AST-04).
+              oneOf:
+                - $ref: '#/components/schemas/ReturnIncidentInput'
+                - type: 'null'
             version: { type: integer }
+    IncidentResolution:
+      type: string
+      description: Hướng xử lý (Sửa chữa, Người mượn đền bù, Thanh lý, Ghi nhận).
+      enum: [REPAIR, COMPENSATE, DISPOSE, RECORD]
+    IncidentPhotoRef:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string }
+        name: { type: string }
+    ReturnIncidentInput:
+      type: object
+      required: [resolution, resolutionNote, photoIds]
+      properties:
+        resolution: { $ref: '#/components/schemas/IncidentResolution' }
+        resolutionNote: { type: [string, 'null'], maxLength: 500 }
+        photoIds:
+          type: array
+          maxItems: 3
+          items: { type: string }
+    IncidentRequest:
+      allOf:
+        - $ref: '#/components/schemas/ReturnIncidentInput'
+        - type: object
+          required: [kind, quantity, description]
+          properties:
+            kind: { type: string, enum: [DAMAGED, LOST] }
+            quantity: { type: integer, minimum: 1 }
+            description: { type: string, minLength: 5, maxLength: 500 }
+    AssetIncident:
+      type: object
+      required: [id, asset, loanId, borrower, kind, quantity, description, photoUrls, resolution, resolutionNote, reportedBy, reportedAt]
+      properties:
+        id: { type: string }
+        asset:
+          type: object
+          required: [id, name]
+          properties:
+            id: { type: string }
+            name: { type: string }
+        loanId: { type: [string, 'null'] }
+        borrower:
+          oneOf:
+            - $ref: '#/components/schemas/PersonRef'
+            - type: 'null'
+        kind: { type: string, enum: [DAMAGED, LOST] }
+        quantity: { type: integer }
+        description: { type: string }
+        photoUrls:
+          type: array
+          items: { type: string }
+        resolution: { $ref: '#/components/schemas/IncidentResolution' }
+        resolutionNote: { type: [string, 'null'] }
+        reportedBy: { $ref: '#/components/schemas/PersonRef' }
+        reportedAt: { type: string, format: date-time }
+    AssetIncidentPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [content]
+          properties:
+            content:
+              type: array
+              items: { $ref: '#/components/schemas/AssetIncident' }

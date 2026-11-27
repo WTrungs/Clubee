@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test'
+
+const PNG_1PX = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64')
 import { expectNoHorizontalScroll, loginAs, openNavLink, settleToast, snap, switchUser } from './helpers.ts'
 
 test.describe('Tài sản (FR-AST-01..04)', () => {
@@ -87,5 +89,33 @@ test.describe('Tài sản (FR-AST-01..04)', () => {
     await settleToast(page, 'Đã nhận trả tài sản.')
     await expect(detail.getByText('Đã trả', { exact: true })).toBeVisible()
     await expect(detail.getByText('Tốt 1')).toBeVisible()
+  })
+
+  test('nhận trả có 1 chiếc hỏng kèm ảnh thành sự cố; số Hỏng tăng (FR-AST-04)', async ({ page }, testInfo) => {
+    await loginAs(page, 'anh.nguyen@demo.test')
+    await page.goto('/clubs/c-guitar/assets?tab=loans&loan=loan-huy-guitar')
+    const detail = page.getByRole('dialog', { name: 'Mượn Đàn guitar classic' })
+    await detail.getByRole('button', { name: 'Nhận trả' }).click()
+    const receive = page.getByRole('dialog', { name: 'Nhận trả tài sản' })
+    await receive.getByRole('textbox', { name: 'Tốt' }).fill('1')
+    await receive.getByRole('textbox', { name: 'Hỏng' }).fill('1')
+    await receive.getByRole('textbox', { name: 'Mô tả chiếc hỏng, mất' }).fill('Gãy cần đàn khi vận chuyển.')
+    await receive.getByRole('combobox', { name: 'Hướng xử lý' }).selectOption('COMPENSATE')
+    await receive.getByLabel('Chọn ảnh sự cố').setInputFiles({ name: 'hong.png', mimeType: 'image/png', buffer: PNG_1PX })
+    await expect(receive.getByRole('img', { name: 'hong.png' })).toBeVisible()
+    await snap(page, testInfo, 'assetReturnIncident', { fullPage: false })
+    await receive.getByRole('button', { name: 'Nhận trả' }).click()
+    await settleToast(page, 'Đã nhận trả tài sản.')
+    await detail.getByRole('button', { name: 'Đóng' }).click()
+
+    await page.getByRole('tab', { name: 'Sự cố' }).click()
+    const incidents = page.getByRole('list', { name: 'Sự cố' })
+    await expect(incidents.getByText('Gãy cần đàn khi vận chuyển.')).toBeVisible()
+    await expect(incidents.getByText(/Hướng xử lý: Người mượn đền bù/)).toBeVisible()
+    await expect(incidents.getByRole('img', { name: 'Ảnh 1 của sự cố' })).toBeVisible()
+    await snap(page, testInfo, 'assetIncidents')
+    await page.getByRole('tab', { name: 'Danh mục' }).click()
+    await page.getByRole('button', { name: 'Đàn guitar classic' }).click()
+    await expect(page.getByRole('dialog', { name: 'Đàn guitar classic' }).getByText('Hỏng 2')).toBeVisible()
   })
 })
