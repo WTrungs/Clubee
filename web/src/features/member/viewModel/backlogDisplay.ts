@@ -3,12 +3,13 @@ import { formatDateTime } from '@/shared/format/formatDate'
 import type { Tone } from '@/shared/ui/tone'
 import type { BacklogAction, BacklogItem, BacklogKind, BacklogStatus } from '../model/backlogTypes'
 
-export const BACKLOG_KINDS: BacklogKind[] = ['POSITION', 'TASK', 'TASK_REVIEW']
+export const BACKLOG_KINDS: BacklogKind[] = ['POSITION', 'TASK', 'TASK_REVIEW', 'ASSET_LOAN']
 
 export const backlogKindDisplay: Record<BacklogKind, { label: string; tone: Tone }> = {
   POSITION: { label: 'Chức vụ', tone: 'info' },
   TASK: { label: 'Việc đang làm', tone: 'neutral' },
   TASK_REVIEW: { label: 'Việc chờ nghiệm thu', tone: 'neutral' },
+  ASSET_LOAN: { label: 'Tài sản đang mượn', tone: 'warning' },
 }
 
 export const backlogStatusDisplay: Record<BacklogStatus, { label: string; tone: Tone }> = {

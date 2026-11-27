@@ -65,6 +65,28 @@ function ItemFacts({ item }: { item: HandoverItem }) {
       </p>
     )
   }
+  if (item.assets) {
+    const assets = item.assets
+    return (
+      <div className="space-y-0.5 text-sm text-muted-foreground">
+        <p>
+          {assets.assetCount} tài sản · Tốt {assets.quantities.good} · Hỏng {assets.quantities.damaged} · Mất {assets.quantities.lost} · Đã thanh lý {assets.quantities.disposed}
+        </p>
+        {assets.onLoan.length === 0 ? (
+          <p>Không có lượt nào đang cho mượn.</p>
+        ) : (
+          <ul aria-label="Đang cho mượn" className="space-y-0.5">
+            {assets.onLoan.map((loan) => (
+              <li key={loan.loanId}>
+                <span className="font-medium text-foreground">{loan.borrower.fullName}</span> mượn {loan.quantity} {loan.assetName}, hạn {formatDate(loan.dueOn)}
+                {loan.overdue && <span className="font-medium text-status-danger"> · Quá hạn</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    )
+  }
   if (item.event) {
     return (
       <div className="space-y-0.5 text-sm text-muted-foreground">

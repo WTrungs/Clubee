@@ -1,4 +1,5 @@
 import type { AssetLoan, LoanAction } from '@/features/asset/model/assetTypes'
+import type { ResignBlocker } from '@/features/member/model/memberTypes'
 import { db } from './db'
 import type { DbAssetLoan } from './seed/assetSeed'
 import { holdersOf } from './mockAccess'
@@ -36,6 +37,13 @@ export function toAssetLoan(loan: DbAssetLoan, viewerId: string): AssetLoan {
     allowedActions: loanActions(loan, viewerId),
     version: loan.version,
   }
+}
+
+/** BR-MEM-03: tài sản đang mượn chưa trả chặn tự xin rời. */
+export function assetLoanResignBlockers(userId: string, clubId: string): ResignBlocker[] {
+  return db.assetLoans
+    .filter((loan) => loan.clubId === clubId && loan.borrowerId === userId && loan.status === 'ON_LOAN')
+    .map((loan) => ({ kind: 'ASSET_LOAN', refId: loan.id, clubId, title: `${loan.quantity} ${loan.assetName}` }))
 }
 
 /** Người nhận tin về tài sản: những người đang có quyền Quản lý tài sản. */

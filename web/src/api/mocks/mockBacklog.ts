@@ -5,13 +5,16 @@ import { can } from './mockAccess'
 import { eligibleMembers, personRef } from './mockMembers'
 import { currentTermOf, DEPARTMENT_ROLES, isPositionOpen, isPresidency, positionHolderOf, positionTitleOf, PRESIDENCY_ROLES, STANDING_ROLES } from './mockPermissions'
 import { isTaskOverdue, lockedEventStatusOf, managesScope, resolveScope, subcommitteeMembers } from './mockScopes'
+import { isLoanOverdue } from './mockAssets'
 import { leadsOtherSubcommittee } from './mockStaffEvents'
 import { canAssignStanding, isTermOverdue, openHandoverOf } from './mockTerms'
 import type { DbEvent } from './seed/eventSeed'
 
-const KIND_ORDER: Record<BacklogKind, number> = { POSITION: 0, TASK: 1, TASK_REVIEW: 2 }
+const KIND_ORDER: Record<BacklogKind, number> = { POSITION: 0, TASK: 1, TASK_REVIEW: 2, ASSET_LOAN: 3 }
 
-const taskOf = (item: DbBacklogItem) => db.tasks.find((task) => task.id === item.refId)
+const taskOf = (item: DbBacklogItem) => (isTaskItem(item) ? db.tasks.find((task) => task.id === item.refId) : undefined)
+const isTaskItem = (item: Pick<DbBacklogItem, 'kind'>) => item.kind === 'TASK' || item.kind === 'TASK_REVIEW'
+const loanOf = (item: DbBacklogItem) => (item.kind === 'ASSET_LOAN' ? db.assetLoans.find((loan) => loan.id === item.refId) : undefined)
 const positionOf = (item: DbBacklogItem) => db.positions.find((position) => position.id === item.refId)
 const nameOf = (userId: string) => personRef(userId).fullName
 
@@ -23,6 +26,8 @@ function eventOfPosition(position: DbPosition): DbEvent | undefined {
 
 /** Vì sao mục tự thành đã xử lý dù chưa ai xử lý; null khi vẫn cần ban chủ nhiệm xử lý (FR-MEM-09). */
 function autoResolvedNote(item: DbBacklogItem): string | null {
+  // Tài sản chỉ thu hồi bằng cách nhận trả ở trang Tài sản; nhận trả xong thì mục tự xong.
+  if (item.kind === 'ASSET_LOAN') return loanOf(item)?.status === 'ON_LOAN' ? null : 'Tài sản đã được nhận trả.'
   if (item.kind !== 'POSITION') {
     const task = taskOf(item)
     if (!task || task.status === 'CANCELLED') return 'Việc đã hủy.'
@@ -86,7 +91,7 @@ export function appointBlock(item: DbBacklogItem, viewerId: string): AppointBloc
 }
 
 export function backlogActions(item: DbBacklogItem, viewerId: string): BacklogAction[] {
-  if (backlogState(item).status === 'RESOLVED') return []
+  if (backlogState(item).status === 'RESOLVED' || item.kind === 'ASSET_LOAN') return []
   if (item.kind !== 'POSITION') return ['REASSIGN']
   return [...(appointBlock(item, viewerId) === null ? (['APPOINT'] as const) : []), 'DISMISS']
 }
@@ -95,6 +100,7 @@ export function backlogActions(item: DbBacklogItem, viewerId: string): BacklogAc
 export function backlogCandidates(item: DbBacklogItem, keyword: string | null): BacklogCandidate[] {
   const clubId = item.clubId
   const candidates = (): BacklogCandidate[] => {
+    if (item.kind === 'ASSET_LOAN') return []
     if (item.kind !== 'POSITION') {
       const task = taskOf(item)
       if (!task) return []
@@ -130,7 +136,8 @@ function positionInfo(position: DbPosition) {
 
 export function toBacklogItem(item: DbBacklogItem, viewerId: string): BacklogItem {
   const state = backlogState(item)
-  const task = item.kind === 'POSITION' ? undefined : taskOf(item)
+  const task = taskOf(item)
+  const loan = loanOf(item)
   const position = item.kind === 'POSITION' ? positionOf(item) : undefined
   const info = position ? positionInfo(position) : null
   const scope = task ? resolveScope(task.scopeType, task.scopeId) : null
@@ -139,7 +146,7 @@ export function toBacklogItem(item: DbBacklogItem, viewerId: string): BacklogIte
     kind: item.kind,
     formerMember: personRef(item.formerMemberId),
     status: state.status,
-    title: task?.title ?? info?.title ?? '',
+    title: task?.title ?? info?.title ?? (loan ? `${loan.quantity} ${loan.assetName}` : ''),
     task:
       task && scope
         ? {
@@ -152,6 +159,7 @@ export function toBacklogItem(item: DbBacklogItem, viewerId: string): BacklogIte
           }
         : null,
     position: position && info ? { role: position.role, scopeName: info.scopeName, eventName: info.eventName } : null,
+    loan: loan ? { loanId: loan.id, dueOn: loan.dueOn, overdue: isLoanOverdue(loan) } : null,
     resolution: item.resolution
       ? {
           action: item.resolution.action,

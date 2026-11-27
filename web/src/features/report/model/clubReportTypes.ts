@@ -25,6 +25,8 @@ export interface ClubReport {
   events: { total: number; byStatus: Array<{ status: EventStatus; count: number }> }
   /** Thu chi trong kỳ như báo cáo thu chi; số dư là hiện tại. */
   finance: { income: number; expense: number; net: number; generalBalance: number; eventFundsBalance: number }
+  /** Tài sản hiện tại (số chiếc theo tình trạng, giá trị còn giữ, đang cho mượn, quá hạn); lượt mượn và sự cố tính trong kỳ. */
+  assets: { assetCount: number; good: number; damaged: number; lost: number; disposed: number; heldValue: number; onLoan: number; overdueLoans: number; loansInRange: number; incidentsInRange: number }
 }
 
 /** Ban xem được báo cáo: ban chủ nhiệm thấy mọi ban đang hoạt động, trưởng, phó ban chỉ thấy ban mình. */

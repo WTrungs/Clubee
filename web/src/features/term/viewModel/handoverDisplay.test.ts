@@ -24,6 +24,7 @@ const item = (overrides: Partial<HandoverItem>): HandoverItem => ({
   fund: null,
   advance: null,
   documents: null,
+  assets: null,
   task: null,
   event: null,
   eventLead: null,

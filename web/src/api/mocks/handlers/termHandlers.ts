@@ -1,4 +1,5 @@
 import { http, HttpResponse } from 'msw'
+import { isLoanOverdue } from '../mockAssets'
 import type { FieldError } from '@/api/apiError'
 import type { TermSummary } from '@/features/club/model/clubTypes'
 import type { StandingRole } from '@/features/org/model/orgTypes'
@@ -9,6 +10,7 @@ import type {
   EventLeadDecisionRequest,
   Handover,
   HandoverAction,
+  HandoverAssetsInfo,
   HandoverItem,
   HandoverItemKind,
   HandoverItemStatus,
@@ -68,8 +70,8 @@ const PLAN_DESCRIPTION_MAX = 500
 const PLAN_MAX_ENTRIES = 50
 const APPOINTMENTS_MAX = 60
 const CONFIRMATIONS_MAX = 100
-const ITEM_KINDS: HandoverItemKind[] = ['FUND', 'ADVANCE', 'EVENT', 'TASK', 'DOCUMENTS']
-const ITEM_KIND_LABEL: Record<HandoverItemKind, string> = { FUND: 'Quỹ', ADVANCE: 'Tạm ứng', EVENT: 'Sự kiện', TASK: 'Công việc', DOCUMENTS: 'Tài liệu' }
+const ITEM_KINDS: HandoverItemKind[] = ['FUND', 'ADVANCE', 'EVENT', 'TASK', 'DOCUMENTS', 'ASSETS']
+const ITEM_KIND_LABEL: Record<HandoverItemKind, string> = { FUND: 'Quỹ', ADVANCE: 'Tạm ứng', EVENT: 'Sự kiện', TASK: 'Công việc', DOCUMENTS: 'Tài liệu', ASSETS: 'Tài sản' }
 const ITEM_STATUSES: HandoverItemStatus[] = ['PENDING', 'CONFIRMED', 'RESOLVED']
 const LIST_ORDER: Record<TermStatus, number> = { PREPARING: 0, RUNNING: 1, HANDING_OVER: 1, CLOSED: 2 }
 
@@ -183,6 +185,17 @@ interface ItemViewer {
 
 const NO_ACTIONS: ItemViewer = { canConfirm: false, canSubstitute: false }
 
+function handoverAssetsInfo(clubId: string): HandoverAssetsInfo {
+  const assets = db.assets.filter((asset) => asset.clubId === clubId)
+  const quantities = { good: 0, damaged: 0, lost: 0, disposed: 0 }
+  for (const asset of assets) for (const key of Object.keys(quantities) as Array<keyof typeof quantities>) quantities[key] += asset.quantities[key]
+  const onLoan = db.assetLoans
+    .filter((loan) => loan.clubId === clubId && loan.status === 'ON_LOAN')
+    .toSorted((a, b) => a.dueOn.localeCompare(b.dueOn))
+    .map((loan) => ({ loanId: loan.id, assetName: loan.assetName, borrower: { id: loan.borrowerId, fullName: loan.borrowerName }, quantity: loan.quantity, dueOn: loan.dueOn, overdue: isLoanOverdue(loan) }))
+  return { assetCount: assets.length, quantities, onLoan }
+}
+
 function toHandoverItem(item: DbHandoverItem, viewer: ItemViewer): HandoverItem {
   const fund = item.kind === 'FUND' ? db.funds.find((candidate) => candidate.id === item.refId) : undefined
   const advance = item.kind === 'ADVANCE' ? db.advances.find((candidate) => candidate.id === item.refId) : undefined
@@ -197,7 +210,7 @@ function toHandoverItem(item: DbHandoverItem, viewer: ItemViewer): HandoverItem 
     id: item.id,
     kind: item.kind,
     status: item.status,
-    title: fund ? fundName(fund) : advance ? advance.purpose : documentsTerm ? `Tài liệu ${documentsTerm.name}` : (task?.title ?? event?.name ?? ''),
+    title: fund ? fundName(fund) : advance ? advance.purpose : documentsTerm ? `Tài liệu ${documentsTerm.name}` : item.kind === 'ASSETS' ? 'Tài sản của CLB' : (task?.title ?? event?.name ?? ''),
     fund: fund ? { fundKind: fund.kind, balance: fundBalance(fund.id), pendingCount: pendingCountOf(fund.id), eventName: eventOfFund(fund)?.name ?? null } : null,
     advance: advance
       ? {
@@ -211,6 +224,7 @@ function toHandoverItem(item: DbHandoverItem, viewer: ItemViewer): HandoverItem 
         }
       : null,
     documents: documentsTerm ? { termName: documentsTerm.name, count: termDocumentCount(documentsTerm.id) } : null,
+    assets: item.kind === 'ASSETS' ? handoverAssetsInfo(item.refId) : null,
     task: task
       ? {
           departmentName: db.departments.find((department) => department.id === task.scopeId)?.name ?? '',

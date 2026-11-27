@@ -9148,7 +9148,7 @@ components:
         tham gia với tư cách nhân sự CLB đồng tổ chức (FR-EVT-08).
       required: [kind, refId, clubId, title]
       properties:
-        kind: { type: string, enum: [POSITION, TASK, TASK_REVIEW, ADVANCE, APPOINTMENT], description: '`ADVANCE`: tạm ứng còn mở do người này ứng, `refId` là mã tạm ứng.' }
+        kind: { type: string, enum: [POSITION, TASK, TASK_REVIEW, ADVANCE, ASSET_LOAN, APPOINTMENT], description: '`ADVANCE`: tạm ứng còn mở do người này ứng, `refId` là mã tạm ứng; `ASSET_LOAN`: tài sản đang mượn chưa trả, `refId` là mã lượt mượn.' }
         refId: { type: string }
         clubId: { type: string, description: 'CLB của khoản; việc, chức vụ ở sự kiện chung thuộc CLB chủ trì.' }
         title: { type: string }
@@ -9196,7 +9196,7 @@ components:
     BacklogKind:
       type: string
       description: Việc đang làm, việc chờ người giao nghiệm thu, hoặc chức vụ cần người thay (FR-MEM-08).
-      enum: [TASK, TASK_REVIEW, POSITION]
+      enum: [TASK, TASK_REVIEW, POSITION, ASSET_LOAN]
     BacklogStatus:
       type: string
       enum: [OPEN, RESOLVED]
@@ -9206,13 +9206,23 @@ components:
       enum: [REASSIGN, APPOINT, DISMISS]
     BacklogItem:
       type: object
-      required: [id, kind, formerMember, status, title, task, position, resolution, resolvedNote, appointBlockedReason, createdAt, allowedActions, version]
+      required: [id, kind, formerMember, status, title, task, position, loan, resolution, resolvedNote, appointBlockedReason, createdAt, allowedActions, version]
       properties:
         id: { type: string }
         kind: { $ref: '#/components/schemas/BacklogKind' }
         formerMember: { $ref: '#/components/schemas/PersonRef' }
         status: { $ref: '#/components/schemas/BacklogStatus' }
-        title: { type: string, description: Tên việc hoặc tên chức vụ. }
+        title: { type: string, description: Tên việc, tên chức vụ hoặc số chiếc và tên tài sản đang mượn. }
+        loan:
+          description: Tài sản đang mượn của người cũ (`ASSET_LOAN`); thu hồi bằng cách nhận trả ở trang Tài sản, nhận trả xong thì mục tự xong.
+          oneOf:
+            - type: object
+              required: [loanId, dueOn, overdue]
+              properties:
+                loanId: { type: string }
+                dueOn: { type: string, format: date }
+                overdue: { type: boolean }
+            - type: 'null'
         task:
           oneOf:
             - type: object
@@ -9926,7 +9936,7 @@ components:
         (trừ Dự thảo, Đã đóng, Đã hủy), công việc của ban chưa xong, và một mục gộp tài liệu gắn nhiệm kỳ cũ (khi có ít nhất một).
         Việc của tiểu ban đi theo sự kiện. Tạm ứng đổi trạng thái hoặc số còn phải quyết toán, tài liệu đổi số lượng thì phải xác nhận lại.
         Tài sản thêm khi có module.
-      enum: [FUND, ADVANCE, EVENT, TASK, DOCUMENTS]
+      enum: [FUND, ADVANCE, EVENT, TASK, DOCUMENTS, ASSETS]
     HandoverItemStatus:
       type: string
       description: |
@@ -10019,7 +10029,7 @@ components:
     HandoverItem:
       type: object
       description: Mục bàn giao kèm sẵn dữ liệu cần xem, vì người được bầu chưa có quyền mở quỹ, sự kiện, công việc.
-      required: [id, kind, status, title, fund, advance, task, event, documents, eventLead, note, confirmedBy, confirmedAt, substitute, allowedActions, version]
+      required: [id, kind, status, title, fund, advance, task, event, documents, assets, eventLead, note, confirmedBy, confirmedAt, substitute, allowedActions, version]
       properties:
         id: { type: string }
         kind: { $ref: '#/components/schemas/HandoverItemKind' }
@@ -10036,6 +10046,27 @@ components:
         documents:
           oneOf:
             - $ref: '#/components/schemas/HandoverDocumentsInfo'
+            - type: 'null'
+        assets:
+          description: Mục gộp tài sản của CLB (`ASSETS`, `refId` là mã CLB); số chiếc đổi hoặc có lượt cho mượn mới thì phải xác nhận lại.
+          oneOf:
+            - type: object
+              required: [assetCount, quantities, onLoan]
+              properties:
+                assetCount: { type: integer }
+                quantities: { $ref: '#/components/schemas/AssetQuantities' }
+                onLoan:
+                  type: array
+                  items:
+                    type: object
+                    required: [loanId, assetName, borrower, quantity, dueOn, overdue]
+                    properties:
+                      loanId: { type: string }
+                      assetName: { type: string }
+                      borrower: { $ref: '#/components/schemas/PersonRef' }
+                      quantity: { type: integer }
+                      dueOn: { type: string, format: date }
+                      overdue: { type: boolean }
             - type: 'null'
         task:
           oneOf:
@@ -12215,7 +12246,7 @@ components:
         name: { type: string }
     ClubReport:
       type: object
-      required: [club, range, members, attendance, events, finance]
+      required: [club, range, members, attendance, events, finance, assets]
       properties:
         club:
           type: object
@@ -12272,6 +12303,21 @@ components:
             net: { type: integer }
             generalBalance: { type: integer, description: Số dư hiện tại. }
             eventFundsBalance: { type: integer, description: Tổng số dư hiện tại của các quỹ sự kiện. }
+        assets:
+          type: object
+          description: Số chiếc, giá trị còn giữ (Tốt, Hỏng), đang cho mượn, quá hạn là hiện tại; lượt cho mượn và sự cố tính trong kỳ.
+          required: [assetCount, good, damaged, lost, disposed, heldValue, onLoan, overdueLoans, loansInRange, incidentsInRange]
+          properties:
+            assetCount: { type: integer }
+            good: { type: integer }
+            damaged: { type: integer }
+            lost: { type: integer }
+            disposed: { type: integer }
+            heldValue: { type: integer }
+            onLoan: { type: integer }
+            overdueLoans: { type: integer }
+            loansInRange: { type: integer }
+            incidentsInRange: { type: integer }
     DepartmentReport:
       type: object
       required: [department, range, rows]

@@ -31,6 +31,7 @@ export type DbHandoverSnapshot =
   | { kind: 'ADVANCE'; status: AdvanceStatus; outstanding: number }
   | { kind: 'TASK'; ownerId: string }
   | { kind: 'DOCUMENTS'; count: number }
+  | { kind: 'ASSETS'; units: string; onLoanIds: string[] }
   | { kind: 'EVENT'; leadId: string | null; needsLeadDecision: boolean }
 
 /** Mục bàn giao (SRS 4.1, FR-TERM-04): một quỹ, một tạm ứng chưa quyết toán, một sự kiện chưa đóng, một việc của ban chưa xong hoặc tài liệu của nhiệm kỳ cũ (`refId` là mã nhiệm kỳ). */

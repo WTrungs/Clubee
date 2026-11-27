@@ -71,8 +71,8 @@ export interface DbBacklogItem {
   clubId: string
   membershipId: string
   formerMemberId: string
-  /** Việc đang làm, việc chờ người giao nghiệm thu, hoặc chức vụ cần người thay. */
-  kind: 'TASK' | 'TASK_REVIEW' | 'POSITION'
+  /** Việc đang làm, việc chờ người giao nghiệm thu, chức vụ cần người thay, hoặc tài sản đang mượn chờ thu hồi. */
+  kind: 'TASK' | 'TASK_REVIEW' | 'POSITION' | 'ASSET_LOAN'
   refId: string
   createdAt: string
   /** Ban chủ nhiệm đã xử lý (FR-MEM-09); mục cũng tự thành đã xử lý khi đối tượng không cần thay nữa (`backlogState`). */

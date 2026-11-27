@@ -12,7 +12,7 @@ import { assignSubcommitteeLead, leadsOtherSubcommittee, replaceEventLead } from
 import { recordTaskChange } from '../mockTasks'
 import { nowIso } from '../mockTime'
 
-const KINDS: BacklogKind[] = ['TASK', 'TASK_REVIEW', 'POSITION']
+const KINDS: BacklogKind[] = ['TASK', 'TASK_REVIEW', 'POSITION', 'ASSET_LOAN']
 const STATUSES: BacklogStatus[] = ['OPEN', 'RESOLVED']
 
 const notMember = () => problem(403, 'Bạn không phải thành viên của CLB này.', 'NOT_A_MEMBER')

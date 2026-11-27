@@ -21,6 +21,7 @@ const item = (overrides: Partial<BacklogItem>): BacklogItem => ({
   title: 'Chuẩn bị âm thanh',
   task: null,
   position: null,
+  loan: null,
   resolution: null,
   resolvedNote: null,
   appointBlockedReason: null,
@@ -32,7 +33,7 @@ const item = (overrides: Partial<BacklogItem>): BacklogItem => ({
 
 describe('backlog labels (FR-MEM-09)', () => {
   it('names every kind and status with words', () => {
-    expect(Object.values(backlogKindDisplay).map((display) => display.label)).toEqual(['Chức vụ', 'Việc đang làm', 'Việc chờ nghiệm thu'])
+    expect(Object.values(backlogKindDisplay).map((display) => display.label)).toEqual(['Chức vụ', 'Việc đang làm', 'Việc chờ nghiệm thu', 'Tài sản đang mượn'])
     expect(Object.values(backlogStatusDisplay).map((display) => display.label)).toEqual(['Chưa xử lý', 'Đã xử lý'])
   })
 

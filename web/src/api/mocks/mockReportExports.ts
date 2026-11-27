@@ -64,6 +64,13 @@ export function clubReportDocument(report: ClubReport): ExportDocument {
         ['Chênh lệch', report.finance.net],
         ['Số dư Quỹ chung', report.finance.generalBalance],
         ['Số dư quỹ sự kiện', report.finance.eventFundsBalance],
+        ['Số tài sản', report.assets.assetCount],
+        ['Chiếc tốt, hỏng, mất, đã thanh lý', `${report.assets.good}, ${report.assets.damaged}, ${report.assets.lost}, ${report.assets.disposed}`],
+        ['Giá trị tài sản còn giữ', report.assets.heldValue],
+        ['Chiếc đang cho mượn', report.assets.onLoan],
+        ['Lượt mượn quá hạn', report.assets.overdueLoans],
+        ['Lượt cho mượn trong kỳ', report.assets.loansInRange],
+        ['Sự cố trong kỳ', report.assets.incidentsInRange],
       ]),
       {
         name: 'Chuyên cần theo buổi',

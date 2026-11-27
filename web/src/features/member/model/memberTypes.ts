@@ -94,10 +94,10 @@ export interface LeaveDecisionRequest {
   version: number
 }
 
-/** Khoản còn tồn khiến chưa tự xin rời được (BR-MEM-03); tài sản thêm khi có module. */
+/** Khoản còn tồn khiến chưa tự xin rời được (BR-MEM-03). */
 export interface ResignBlocker {
-  /** `ADVANCE`: tạm ứng còn mở do người này ứng, `refId` là mã tạm ứng. */
-  kind: 'POSITION' | 'TASK' | 'TASK_REVIEW' | 'APPOINTMENT' | 'ADVANCE'
+  /** `ADVANCE`: tạm ứng còn mở do người này ứng, `refId` là mã tạm ứng; `ASSET_LOAN`: tài sản đang mượn chưa trả, `refId` là mã lượt mượn. */
+  kind: 'POSITION' | 'TASK' | 'TASK_REVIEW' | 'APPOINTMENT' | 'ADVANCE' | 'ASSET_LOAN'
   refId: string
   /** CLB của khoản này; việc, chức vụ ở sự kiện chung thuộc CLB chủ trì (FR-EVT-08). */
   clubId: string

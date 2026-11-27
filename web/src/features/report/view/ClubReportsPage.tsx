@@ -1,4 +1,4 @@
-import { CalendarCheck2, CalendarDays, ClipboardList, Lock, UsersRound, Wallet } from 'lucide-react'
+import { Boxes, CalendarCheck2, CalendarDays, ClipboardList, Lock, UsersRound, Wallet } from 'lucide-react'
 import { Link } from 'react-router'
 import { memberStatusDisplay } from '@/features/account/viewModel/memberStatus'
 import { eventStatusDisplay } from '@/features/event/viewModel/eventDisplay'
@@ -142,6 +142,30 @@ function ClubTab({ report, clubId }: { report: ClubReport; clubId: string }) {
           <Stat label="Chênh lệch" value={formatMoney(finance.net)} tone={finance.net < 0 ? 'danger' : undefined} />
           <Stat label="Quỹ chung hiện tại" value={formatMoney(finance.generalBalance)} />
           <Stat label="Các quỹ sự kiện" value={formatMoney(finance.eventFundsBalance)} />
+        </div>
+      </ReportSection>
+
+      <ReportSection
+        title="Tài sản"
+        icon={<Boxes aria-hidden className={icon} />}
+        description={
+          <>
+            Số chiếc, giá trị và lượt đang cho mượn là hiện tại; lượt cho mượn, sự cố tính trong kỳ.{' '}
+            <Link to={`/clubs/${clubId}/assets`} className="font-semibold text-primary hover:underline">
+              Mở trang Tài sản
+            </Link>
+          </>
+        }
+      >
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+          <Stat label="Số tài sản" value={report.assets.assetCount} />
+          <Stat label="Chiếc tốt" value={report.assets.good} tone="success" />
+          <Stat label="Hỏng, mất" value={report.assets.damaged + report.assets.lost} tone={report.assets.damaged + report.assets.lost > 0 ? 'warning' : undefined} />
+          <Stat label="Đang cho mượn" value={report.assets.onLoan} />
+          <Stat label="Lượt quá hạn" value={report.assets.overdueLoans} tone={report.assets.overdueLoans > 0 ? 'danger' : undefined} />
+          <Stat label="Giá trị còn giữ" value={formatMoney(report.assets.heldValue)} />
+          <Stat label="Lượt cho mượn trong kỳ" value={report.assets.loansInRange} />
+          <Stat label="Sự cố trong kỳ" value={report.assets.incidentsInRange} />
         </div>
       </ReportSection>
     </div>

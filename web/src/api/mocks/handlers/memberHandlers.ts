@@ -228,6 +228,12 @@ function removeFromClub(membership: DbMembership, reason: string, actorId: strin
     // Chỉ người giao được nghiệm thu (BR-TASK-02); việc tự giao cho mình cần cả người làm mới lẫn người nghiệm thu mới.
     if (task.assignerId === userId) backlog('TASK_REVIEW', task.id)
   }
+  // Tài sản đang mượn chờ thu hồi; yêu cầu mượn đang chờ thì từ chối luôn (FR-AST-03).
+  for (const loan of db.assetLoans) {
+    if (loan.clubId !== clubId || loan.borrowerId !== userId) continue
+    if (loan.status === 'ON_LOAN') backlog('ASSET_LOAN', loan.id)
+    if (loan.status === 'PENDING') Object.assign(loan, { status: 'REJECTED', decidedBy: actorId, decidedAt: createdAt, rejectReason: 'Người mượn đã rời CLB.', version: loan.version + 1 })
+  }
 }
 
 function matchesRole(membership: DbMembership, role: string | null): boolean {
