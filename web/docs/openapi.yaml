@@ -7870,6 +7870,59 @@ paths:
               schema: { $ref: '#/components/schemas/AssetIncidentPage' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /clubs/{clubId}/contribution-rules:
+    get:
+      tags: [KPI]
+      operationId: getContributionRules
+      summary: Quy tắc điểm đóng góp (FR-KPI-01)
+      description: |
+        Mọi thành viên xem. `rules` là quy tắc đang áp dụng (chưa lưu lần nào thì mọi mức 0, `current` null); `history` là các bộ trước,
+        mới nhất trước; `version` là số bộ quy tắc đã lưu. Lỗi 403 `NOT_A_MEMBER`.
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+      responses:
+        '200':
+          description: Quy tắc điểm.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ContributionRulesView' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [KPI]
+      operationId: updateContributionRules
+      summary: Lưu bộ quy tắc điểm mới (FR-KPI-01)
+      description: |
+        Chỉ ban chủ nhiệm. Mọi mức là số nguyên −100..100. Lưu thành bộ quy tắc mới có hiệu lực từ lúc lưu; không tính lại điểm đã ghi.
+        Điểm tự ghi (FR-KPI-02) khi chốt điểm danh, nghiệm thu việc (người làm chính; trễ hạn trừ `taskLatePenalty`), đóng sự kiện (vai trò BTC
+        cao nhất của mỗi người); mức 0 thì không sinh bản ghi; sửa điểm danh sau chốt sinh bản ghi điều chỉnh theo bộ quy tắc lúc chốt.
+        Lỗi: 403 `NOT_A_MEMBER`, `FORBIDDEN`; 409 `VERSION_CONFLICT`; 422 `CLUB_DISSOLVED`; 400 `VALIDATION` (trường như `attendance.ABSENT`).
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rules, version]
+              properties:
+                rules: { $ref: '#/components/schemas/ContributionRules' }
+                version: { type: integer }
+      responses:
+        '200':
+          description: Quy tắc sau khi lưu.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ContributionRulesView' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
 components:
   securitySchemes:
     sessionCookie:
@@ -8521,7 +8574,7 @@ components:
         `CHANGE_CLUB_STATUS`, `MANAGE_NEWS`, `EXPORT_MEMBERS`: ban chủ nhiệm (FR-CLB-04, 06, FR-MEM-11). `CREATE_RECRUITMENT`: có quyền Quản lý thành viên và CLB đang Hoạt động.
         CLB Tạm ngừng không có `CREATE_EVENT`, `PROPOSE_EVENT`, `CREATE_RECRUITMENT`; CLB Giải thể chỉ còn các hành động `VIEW_*`.
         `VIEW_CLUB_REPORT`, `VIEW_AUDIT_LOG`: ban chủ nhiệm (FR-RPT-04, 06). `VIEW_HIDDEN_DOCUMENTS`: ban chủ nhiệm (FR-DOC-04). `VIEW_WORKLOAD`: có ít nhất một phạm vi xem khối lượng việc (FR-TASK-08). `VIEW_DEPARTMENT_REPORTS`: ban chủ nhiệm, trưởng hoặc phó của một ban đang hoạt động (FR-RPT-03).
-      enum: [CREATE_EVENT, PROPOSE_EVENT, ASSIGN_TASK, MANAGE_MEMBERS, MANAGE_ORG, ASSIGN_PRESIDENCY, EDIT_CLUB, SEND_ANNOUNCEMENT, CREATE_TERM, ASSIGN_POSITION, REQUEST_PRESIDENCY_TRANSFER, VIEW_PERMISSIONS, VIEW_SHARED_EVENTS, VIEW_DUES, OPEN_DUES, VIEW_FINANCE_REPORT, MANAGE_RECRUITMENT, VIEW_CLUB_REPORT, VIEW_DEPARTMENT_REPORTS, VIEW_AUDIT_LOG, VIEW_HIDDEN_DOCUMENTS, VIEW_WORKLOAD, CHANGE_CLUB_STATUS, CREATE_RECRUITMENT, MANAGE_NEWS, EXPORT_MEMBERS, MANAGE_ASSETS]
+      enum: [CREATE_EVENT, PROPOSE_EVENT, ASSIGN_TASK, MANAGE_MEMBERS, MANAGE_ORG, ASSIGN_PRESIDENCY, EDIT_CLUB, SEND_ANNOUNCEMENT, CREATE_TERM, ASSIGN_POSITION, REQUEST_PRESIDENCY_TRANSFER, VIEW_PERMISSIONS, VIEW_SHARED_EVENTS, VIEW_DUES, OPEN_DUES, VIEW_FINANCE_REPORT, MANAGE_RECRUITMENT, VIEW_CLUB_REPORT, VIEW_DEPARTMENT_REPORTS, VIEW_AUDIT_LOG, VIEW_HIDDEN_DOCUMENTS, VIEW_WORKLOAD, CHANGE_CLUB_STATUS, CREATE_RECRUITMENT, MANAGE_NEWS, EXPORT_MEMBERS, MANAGE_ASSETS, MANAGE_CONTRIBUTIONS]
     TermSummary:
       type: object
       description: Nhiệm kỳ đang phụ trách CLB (Đang chạy hoặc Đang bàn giao).
@@ -13503,3 +13556,50 @@ components:
             content:
               type: array
               items: { $ref: '#/components/schemas/AssetIncident' }
+    # KPI
+    ContributionRules:
+      type: object
+      required: [attendance, taskDone, taskLatePenalty, eventRoles]
+      properties:
+        attendance:
+          type: object
+          required: [PRESENT, LATE, EXCUSED, ABSENT]
+          properties:
+            PRESENT: { type: integer, minimum: -100, maximum: 100 }
+            LATE: { type: integer, minimum: -100, maximum: 100 }
+            EXCUSED: { type: integer, minimum: -100, maximum: 100 }
+            ABSENT: { type: integer, minimum: -100, maximum: 100 }
+        taskDone: { type: integer, minimum: -100, maximum: 100 }
+        taskLatePenalty: { type: integer, minimum: -100, maximum: 100 }
+        eventRoles:
+          type: object
+          required: [EVENT_LEAD, SUBCOMMITTEE_LEAD, MEMBER, COLLABORATOR]
+          properties:
+            EVENT_LEAD: { type: integer, minimum: -100, maximum: 100 }
+            SUBCOMMITTEE_LEAD: { type: integer, minimum: -100, maximum: 100 }
+            MEMBER: { type: integer, minimum: -100, maximum: 100 }
+            COLLABORATOR: { type: integer, minimum: -100, maximum: 100 }
+    ContributionRuleSet:
+      type: object
+      required: [id, effectiveFrom, createdBy, rules]
+      properties:
+        id: { type: string }
+        effectiveFrom: { type: string, format: date-time }
+        createdBy: { $ref: '#/components/schemas/PersonRef' }
+        rules: { $ref: '#/components/schemas/ContributionRules' }
+    ContributionRulesView:
+      type: object
+      required: [rules, current, history, allowedActions, version]
+      properties:
+        rules: { $ref: '#/components/schemas/ContributionRules' }
+        current:
+          oneOf:
+            - $ref: '#/components/schemas/ContributionRuleSet'
+            - type: 'null'
+        history:
+          type: array
+          items: { $ref: '#/components/schemas/ContributionRuleSet' }
+        allowedActions:
+          type: array
+          items: { type: string, enum: [EDIT] }
+        version: { type: integer }

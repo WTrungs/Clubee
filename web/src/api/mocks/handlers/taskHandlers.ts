@@ -27,6 +27,7 @@ import { isDueSoon } from '../mockTaskJobs'
 import { notify, taskTarget } from '../mockNotifications'
 import { recordTaskChange, toTaskChange } from '../mockTasks'
 import { nowIso } from '../mockTime'
+import { recordTaskPoints } from '../mockContributions'
 import type { DbTask } from '../seed/taskSeed'
 
 const PRIORITIES: TaskPriority[] = ['LOW', 'MEDIUM', 'HIGH', 'URGENT']
@@ -420,6 +421,7 @@ export const taskHandlers = [
     })
     task.status = rule.to
     task.version += 1
+    if (body.action === 'APPROVE') recordTaskPoints(task, at)
     const input = { clubId: task.clubId, category: 'TASK' as const, target: taskTarget(task.clubId, task.id), actorId: user.value.id }
     if (body.action === 'REQUEST_CHANGES') notify([task.ownerId], { ...input, title: `Việc bị trả lại: ${task.title}`, body: `Nhận xét: ${reason}` })
     if (body.action === 'CANCEL') notify([task.ownerId, ...task.collaboratorIds], { ...input, title: `Việc đã bị hủy: ${task.title}`, body: `Lý do: ${reason}` })

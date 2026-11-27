@@ -51,6 +51,8 @@ export type ClubAction =
   | 'EXPORT_MEMBERS'
   /** FR-AST-01: người có quyền Quản lý tài sản (mặc định ban chủ nhiệm) nhập tài sản, duyệt mượn, ghi sự cố. */
   | 'MANAGE_ASSETS'
+  /** FR-KPI-01, 03, 04: ban chủ nhiệm sửa quy tắc điểm, điều chỉnh điểm, xem điểm mọi người. */
+  | 'MANAGE_CONTRIBUTIONS'
 
 /** ST-CLB: Hoạt động ↔ Tạm ngừng; Hoạt động, Tạm ngừng → Giải thể. */
 export type ClubStatus = 'ACTIVE' | 'SUSPENDED' | 'DISSOLVED'

@@ -138,6 +138,7 @@ export const router = createBrowserRouter([
                       { path: 'news', lazy: () => import('@/features/news/view/NewsPage').then((module) => ({ Component: module.NewsPage })) },
                       { path: 'documents', lazy: () => import('@/features/document/view/DocumentsPage').then((module) => ({ Component: module.DocumentsPage })) },
                       { path: 'assets', lazy: () => import('@/features/asset/view/AssetsPage').then((module) => ({ Component: module.AssetsPage })) },
+                      { path: 'contributions', lazy: () => import('@/features/contribution/view/ContributionsPage').then((module) => ({ Component: module.ContributionsPage })) },
                       {
                         path: 'recruitments',
                         lazy: () => import('@/features/recruitment/view/RecruitmentsPage').then((module) => ({ Component: module.RecruitmentsPage })),
