@@ -20,7 +20,8 @@ import { CONCLUSION_DISPLAY, useRoundScorecardsViewModel } from '../viewModel/us
 
 /** FR-REC-06: phiếu của giám khảo ở vòng đang xét; phiếu khai có quan hệ không tính vào trung bình. */
 function ScorecardList({ scorecards }: { scorecards: ReturnType<typeof useRoundScorecardsViewModel> }) {
-  if (scorecards.loading) return <Skeleton role="status" aria-label="Đang tải phiếu chấm" className="h-16 rounded-xl" />
+  // Một dòng chữ cùng cỡ với dòng chưa có phiếu để nút bên dưới không bị xô khi tải xong.
+  if (scorecards.loading) return <p role="status" className="text-sm text-muted-foreground">Đang tải phiếu chấm…</p>
   if (scorecards.cards.length === 0) return <p className="text-sm text-muted-foreground">Chưa có phiếu chấm của giám khảo.</p>
   return (
     <section aria-label="Phiếu chấm" className="space-y-2 rounded-xl bg-muted/60 p-3">

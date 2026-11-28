@@ -262,7 +262,8 @@ test.describe('Tuyển thành viên', () => {
   })
 
   test('thành viên thường không thấy mục Tuyển thành viên', async ({ page }) => {
-    await loginAs(page, 'ha.le@demo.test')
+    // Hà là giám khảo của đợt mẫu nên thấy mục này (FR-REC-06); Vy không giữ vai trò nào.
+    await loginAs(page, 'vy.hoang@demo.test')
     await page.goto('/clubs/c-guitar')
     if ((page.viewportSize()?.width ?? 1440) < 1024) await page.getByRole('button', { name: 'Mở menu' }).click()
     const nav = page.getByRole('navigation', { name: 'Điều hướng chính' }).filter({ visible: true }).first()
