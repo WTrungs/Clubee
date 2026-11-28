@@ -1,5 +1,5 @@
 import { CircleCheck, CircleX, Undo2 } from 'lucide-react'
-import { formatDateTime } from '@/shared/format/formatDate'
+import { formatDateTime, formatTimeRange } from '@/shared/format/formatDate'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog'
@@ -27,6 +27,11 @@ export function MyApplicationCard({ application, vm, showRecruitment = false }: 
           {application.outcome.reserveOrder !== null
             ? `Dự bị ban ${application.outcome.departmentName}, thứ tự ${application.outcome.reserveOrder}.`
             : `Ban ${application.outcome.departmentName}${application.status === 'ADMITTED' && application.outcome.respondBy ? `, nhận kết quả trước ${formatDateTime(application.outcome.respondBy)}` : ''}.`}
+        </p>
+      )}
+      {application.interview && (
+        <p className="text-sm">
+          <span className="font-semibold">Ca phỏng vấn:</span> {formatTimeRange(application.interview.startsAt, application.interview.endsAt)} · {application.interview.location}
         </p>
       )}
       <p className="text-xs text-muted-foreground">

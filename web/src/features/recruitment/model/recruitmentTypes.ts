@@ -4,8 +4,8 @@ import type { MembershipExit } from '@/features/member/model/memberTypes'
 /** Suy ra từ giờ mở, giờ đóng và thao tác: Sắp mở, Đang nhận đơn, Đang xét, Đã có kết quả, Đã đóng. */
 export type RecruitmentStatus = 'UPCOMING' | 'OPEN' | 'REVIEWING' | 'RESULTS' | 'CLOSED'
 
-/** `EDIT`: sửa đợt chưa chốt; `VIEW_APPLICATIONS`: ban chủ nhiệm xem đơn (SRS 3.5); `REVIEW_ROUNDS`: xét vòng khi chưa chốt; `FINALIZE`: chốt kết quả sau giờ đóng. */
-export type RecruitmentAction = 'EDIT' | 'VIEW_APPLICATIONS' | 'REVIEW_ROUNDS' | 'FINALIZE' | 'CALL_RESERVE' | 'CLOSE'
+/** `EDIT`: sửa đợt chưa chốt; `VIEW_APPLICATIONS`: ban chủ nhiệm xem đơn (SRS 3.5); `REVIEW_ROUNDS`: xét vòng khi chưa chốt; `MANAGE_INTERVIEWS`: tạo, sửa, hủy ca phỏng vấn khi chưa chốt; `FINALIZE`: chốt kết quả sau giờ đóng. */
+export type RecruitmentAction = 'EDIT' | 'VIEW_APPLICATIONS' | 'REVIEW_ROUNDS' | 'MANAGE_INTERVIEWS' | 'FINALIZE' | 'CALL_RESERVE' | 'CLOSE'
 
 export interface RecruitmentQuota {
   departmentId: string
@@ -80,8 +80,8 @@ export interface JudgeCandidate {
 /** ST-APP: Đã nộp → qua từng vòng (Bị loại) → Trúng tuyển / Dự bị / Trượt → Đã nhận / Từ chối nhận; Đã nộp → Đã rút. */
 export type ApplicationStatus = 'SUBMITTED' | 'WITHDRAWN' | 'ELIMINATED' | 'ADMITTED' | 'RESERVE' | 'NOT_ADMITTED' | 'ACCEPTED' | 'DECLINED'
 
-/** `WITHDRAW`: rút đơn Đã nộp khi đợt còn nhận đơn; `RESPOND`: nhận hoặc từ chối kết quả Trúng tuyển khi còn hạn (FR-REC-08). */
-export type ApplicationAction = 'WITHDRAW' | 'RESPOND'
+/** `WITHDRAW`: rút đơn Đã nộp khi đợt còn nhận đơn; `RESPOND`: nhận hoặc từ chối kết quả Trúng tuyển khi còn hạn (FR-REC-08); `BOOK_INTERVIEW`: chọn hoặc đổi ca phỏng vấn của vòng đang xét (FR-REC-05). */
+export type ApplicationAction = 'WITHDRAW' | 'RESPOND' | 'BOOK_INTERVIEW'
 
 export interface DepartmentChoice {
   departmentId: string
@@ -124,6 +124,8 @@ export interface MyApplication {
   submittedAt: string
   withdrawnAt: string | null
   outcome: ApplicationOutcome | null
+  /** FR-REC-05: ca đã chọn ở vòng đơn đang xét; null khi chưa chọn. */
+  interview: InterviewBookingRef | null
   allowedActions: ApplicationAction[]
   version: number
 }
@@ -182,6 +184,8 @@ export interface ApplicationSummary {
   outcome: ApplicationOutcome | null
   /** FR-REC-04: tóm tắt để gắn nhãn khi ứng viên từng nộp đơn hoặc từng là thành viên CLB này; null là ứng viên mới. */
   priorHistory: ApplicantPriorFlags | null
+  /** FR-REC-05: ca phỏng vấn ứng viên đã chọn, theo vòng. */
+  interviews: InterviewBookingRef[]
   version: number
 }
 
@@ -299,4 +303,70 @@ export type AdmissionDecision = 'ACCEPT' | 'DECLINE'
 export interface AdmissionResponseRequest {
   decision: AdmissionDecision
   version: number
+}
+
+/** FR-REC-05: ca ứng viên đã chọn, gọn để hiện cạnh đơn. */
+export interface InterviewBookingRef {
+  roundId: string
+  roundName: string
+  slotId: string
+  startsAt: string
+  endsAt: string
+  location: string
+}
+
+export type InterviewSlotStatus = 'ACTIVE' | 'CANCELLED'
+
+export type InterviewSlotAction = 'EDIT' | 'CANCEL'
+
+/** FR-REC-05: ca phỏng vấn phía ban chủ nhiệm, kèm ứng viên đã chọn. */
+export interface InterviewSlot {
+  id: string
+  roundId: string
+  roundName: string
+  startsAt: string
+  endsAt: string
+  location: string
+  capacity: number
+  booked: number
+  judges: PersonRef[]
+  status: InterviewSlotStatus
+  bookings: Array<{ applicationId: string; applicant: PersonRef; bookedAt: string }>
+  allowedActions: InterviewSlotAction[]
+  version: number
+}
+
+/** `judgeIds` là tập con giám khảo của đợt. */
+export interface InterviewSlotRequest {
+  roundId: string
+  startsAt: string
+  endsAt: string
+  location: string
+  capacity: number
+  judgeIds: string[]
+}
+
+export type UpdateInterviewSlotRequest = Omit<InterviewSlotRequest, 'roundId'> & { version: number }
+
+/** Một ca phía ứng viên: không có tên người khác, chỉ số chỗ còn. */
+export interface InterviewSlotOption {
+  id: string
+  startsAt: string
+  endsAt: string
+  location: string
+  seatsLeft: number
+  full: boolean
+  /** Đã tới giờ bắt đầu: không chọn, không đổi, không bỏ được nữa. */
+  started: boolean
+  mine: boolean
+}
+
+/** FR-REC-05: ca của vòng đơn đang xét; `blocker` là lý do chưa chọn được (null là chọn được). */
+export interface MyInterview {
+  applicationId: string
+  round: { id: string; name: string } | null
+  slots: InterviewSlotOption[]
+  booking: InterviewBookingRef | null
+  canChange: boolean
+  blocker: string | null
 }

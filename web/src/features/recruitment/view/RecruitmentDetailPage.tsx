@@ -12,6 +12,7 @@ import type { RecruitmentDetail } from '../model/recruitmentTypes'
 import { recruitmentPeriod, recruitmentStatusDisplay } from '../viewModel/recruitmentDisplay'
 import { useRecruitmentDetailViewModel } from '../viewModel/useRecruitmentViewModels'
 import { ApplicationsPanel } from './ApplicationsPanel'
+import { InterviewSlotsPanel } from './InterviewSlotsPanel'
 import { RecruitmentFormSheet } from './RecruitmentFormSheet'
 import { ResultsPanel } from './ResultsPanel'
 import { RoundReviewPanel } from './RoundReviewPanel'
@@ -130,6 +131,9 @@ export function RecruitmentDetailPage() {
           </TabsContent>
           <TabsContent value="rounds" className="pt-5">
             <RoundReviewPanel clubId={vm.clubId} recruitment={recruitment} active={vm.tab === 'rounds'} />
+          </TabsContent>
+          <TabsContent value="interviews" className="pt-5">
+            <InterviewSlotsPanel clubId={vm.clubId} recruitment={recruitment} active={vm.tab === 'interviews'} />
           </TabsContent>
           <TabsContent value="results" className="pt-5">
             <ResultsPanel clubId={vm.clubId} recruitment={recruitment} active={vm.tab === 'results'} />

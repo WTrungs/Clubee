@@ -59,7 +59,7 @@ function recruitmentActions(recruitment: DbRecruitment, viewerId: string): Recru
   return [
     ...(canManageRecruitment(viewerId, recruitment.clubId) && status !== 'RESULTS' && status !== 'CLOSED' ? (['EDIT'] as const) : []),
     ...(isBoardMember(viewerId, recruitment.clubId) ? (['VIEW_APPLICATIONS'] as const) : []),
-    ...(isBoardMember(viewerId, recruitment.clubId) && status !== 'RESULTS' && status !== 'CLOSED' ? (['REVIEW_ROUNDS'] as const) : []),
+    ...(isBoardMember(viewerId, recruitment.clubId) && status !== 'RESULTS' && status !== 'CLOSED' ? (['REVIEW_ROUNDS', 'MANAGE_INTERVIEWS'] as const) : []),
     ...(isBoardMember(viewerId, recruitment.clubId) && status === 'REVIEWING' ? (['FINALIZE'] as const) : []),
     ...(isBoardMember(viewerId, recruitment.clubId) && status === 'RESULTS' ? (['CALL_RESERVE', 'CLOSE'] as const) : []),
   ]

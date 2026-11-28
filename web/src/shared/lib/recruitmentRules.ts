@@ -20,3 +20,9 @@ export const ROUND_NOTE_MAX = 1000
 export const RESPONSE_DAYS_MIN = 1
 export const RESPONSE_DAYS_MAX = 30
 export const RESPONSE_DAYS_DEFAULT = 7
+/** FR-REC-05: ca phỏng vấn. */
+export const INTERVIEW_CAPACITY_MIN = 1
+export const INTERVIEW_CAPACITY_MAX = 50
+export const INTERVIEW_LOCATION_MIN = 2
+export const INTERVIEW_LOCATION_MAX = 200
+export const INTERVIEW_MAX_HOURS = 8

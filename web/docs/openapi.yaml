@@ -4658,7 +4658,7 @@ paths:
       operationId: withdrawApplication
       summary: Rút đơn (FR-REC-02, ST-APP)
       description: |
-        Chỉ đơn Đã nộp của chính mình khi đợt còn nhận đơn; rút rồi không nộp lại được cho đợt đó.
+        Chỉ đơn Đã nộp của chính mình khi đợt còn nhận đơn; rút rồi không nộp lại được cho đợt đó. Ca phỏng vấn đã chọn được nhả.
 
         Lỗi:
         - 404 `APPLICATION_NOT_FOUND`.
@@ -8085,6 +8085,226 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /clubs/{clubId}/recruitments/{recruitmentId}/interview-slots:
+    get:
+      tags: [REC]
+      operationId: listInterviewSlots
+      summary: Ca phỏng vấn của đợt tuyển (FR-REC-05)
+      description: |
+        Ban chủ nhiệm xem mọi ca (cả ca đã hủy, xếp cuối) kèm ứng viên đã chọn; lọc theo `roundId`.
+        Lỗi 403 `NOT_A_MEMBER`, `FORBIDDEN`; 404 `RECRUITMENT_NOT_FOUND`; 400 vòng sai.
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - $ref: '#/components/parameters/RecruitmentId'
+        - name: roundId
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: Danh sách ca theo giờ bắt đầu.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/InterviewSlot' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [REC]
+      operationId: createInterviewSlot
+      summary: Tạo ca phỏng vấn (FR-REC-05)
+      description: |
+        Ban chủ nhiệm, khi đợt chưa chốt. Báo ứng viên đang ở vòng đó mà chưa chọn ca. Ca dài tối đa 8 giờ, sức chứa 1–50,
+        giám khảo là tập con giám khảo của đợt.
+
+        Lỗi:
+        - 403 `NOT_A_MEMBER`, `FORBIDDEN`.
+        - 404 `RECRUITMENT_NOT_FOUND`.
+        - 422 `RECRUITMENT_FINALIZED`, `ROUND_NOT_FOUND`.
+        - 400 `VALIDATION` theo ô.
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - $ref: '#/components/parameters/RecruitmentId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InterviewSlotRequest' }
+      responses:
+        '201':
+          description: Ca vừa tạo.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InterviewSlot' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+  /clubs/{clubId}/recruitments/{recruitmentId}/interview-slots/{slotId}:
+    patch:
+      tags: [REC]
+      operationId: updateInterviewSlot
+      summary: Sửa ca phỏng vấn (FR-REC-05)
+      description: |
+        Đổi giờ, nơi, sức chứa, giám khảo trước giờ bắt đầu. Đổi giờ hoặc nơi thì báo người đã chọn ca.
+
+        Lỗi:
+        - 403 `NOT_A_MEMBER`, `FORBIDDEN`.
+        - 404 `SLOT_NOT_FOUND`.
+        - 409 `VERSION_CONFLICT`.
+        - 422 `RECRUITMENT_FINALIZED`, `SLOT_CANCELLED`, `SLOT_STARTED`, `CAPACITY_BELOW_BOOKED`.
+        - 400 `VALIDATION` theo ô.
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - $ref: '#/components/parameters/RecruitmentId'
+        - name: slotId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateInterviewSlotRequest' }
+      responses:
+        '200':
+          description: Ca sau khi sửa.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InterviewSlot' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+  /clubs/{clubId}/recruitments/{recruitmentId}/interview-slots/{slotId}/cancellation:
+    post:
+      tags: [REC]
+      operationId: cancelInterviewSlot
+      summary: Hủy ca phỏng vấn (FR-REC-05)
+      description: |
+        Bỏ mọi lượt chọn của ca và báo người đã chọn để chọn lại ca khác. Ca đã hủy vẫn giữ trong danh sách.
+
+        Lỗi:
+        - 403 `NOT_A_MEMBER`, `FORBIDDEN`.
+        - 404 `SLOT_NOT_FOUND`.
+        - 409 `VERSION_CONFLICT`.
+        - 422 `RECRUITMENT_FINALIZED`, `SLOT_CANCELLED`.
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - $ref: '#/components/parameters/RecruitmentId'
+        - name: slotId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VersionOnly' }
+      responses:
+        '200':
+          description: Ca sau khi hủy.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InterviewSlot' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+  /recruitments/{recruitmentId}/interview-slots:
+    get:
+      tags: [REC]
+      operationId: getMyInterview
+      summary: Ca phỏng vấn của vòng đơn tôi đang xét (FR-REC-05)
+      description: |
+        Ứng viên thấy các ca chưa hủy của vòng hiện tại, số chỗ còn, ca của mình; không thấy tên người khác.
+        Lỗi 404 `APPLICATION_NOT_FOUND` khi chưa có đơn ở đợt.
+      parameters:
+        - $ref: '#/components/parameters/RecruitmentId'
+      responses:
+        '200':
+          description: Ca của vòng hiện tại.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyInterview' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /me/applications/{applicationId}/interview-booking:
+    put:
+      tags: [REC]
+      operationId: bookInterview
+      summary: Chọn hoặc đổi ca phỏng vấn (FR-REC-05)
+      description: |
+        Mỗi đơn một ca mỗi vòng; chọn ca khác thì bỏ ca cũ. Gửi lại ca đang chọn trả về như cũ. Không có `version`: chỗ trống
+        do máy chủ kiểm lúc ghi nên hai người cùng chọn chỗ cuối thì người sau nhận `SLOT_FULL`.
+
+        Lỗi:
+        - 404 `APPLICATION_NOT_FOUND`, `SLOT_NOT_FOUND`.
+        - 422 `CLUB_DISSOLVED`, `RECRUITMENT_FINALIZED`, `NOT_IN_ROUND`, `BOOKING_LOCKED` (ca đang chọn đã bắt đầu),
+          `SLOT_CANCELLED`, `SLOT_STARTED`, `SLOT_FULL`.
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/ApplicationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [slotId]
+              properties:
+                slotId: { type: string }
+      responses:
+        '200':
+          description: Ca của vòng hiện tại sau khi chọn.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyInterview' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+  /me/applications/{applicationId}/interview-booking/cancellation:
+    post:
+      tags: [REC]
+      operationId: cancelInterviewBooking
+      summary: Bỏ chọn ca phỏng vấn (FR-REC-05)
+      description: |
+        Bỏ ca đang chọn ở vòng hiện tại khi ca chưa bắt đầu.
+
+        Lỗi:
+        - 404 `APPLICATION_NOT_FOUND`.
+        - 422 `CLUB_DISSOLVED`, `RECRUITMENT_FINALIZED`, `NOT_IN_ROUND`, `BOOKING_LOCKED`, `NO_BOOKING`.
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/ApplicationId'
+      responses:
+        '200':
+          description: Ca của vòng hiện tại sau khi bỏ chọn.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyInterview' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
 components:
   securitySchemes:
     sessionCookie:
@@ -11848,11 +12068,11 @@ components:
               type: array
               description: |
                 `EDIT` cho người có quyền Quản lý thành viên khi đợt chưa chốt kết quả; `VIEW_APPLICATIONS` cho ban chủ nhiệm (SRS 3.5);
-                `REVIEW_ROUNDS` cho ban chủ nhiệm khi đợt chưa chốt; `FINALIZE` cho ban chủ nhiệm khi đợt Đang xét;
+                `REVIEW_ROUNDS`, `MANAGE_INTERVIEWS` cho ban chủ nhiệm khi đợt chưa chốt; `FINALIZE` cho ban chủ nhiệm khi đợt Đang xét;
                 `CALL_RESERVE`, `CLOSE` cho ban chủ nhiệm khi đợt Đã có kết quả.
               items:
                 type: string
-                enum: [EDIT, VIEW_APPLICATIONS, REVIEW_ROUNDS, FINALIZE, CALL_RESERVE, CLOSE]
+                enum: [EDIT, VIEW_APPLICATIONS, REVIEW_ROUNDS, MANAGE_INTERVIEWS, FINALIZE, CALL_RESERVE, CLOSE]
             version: { type: integer }
     RoundState:
       type: string
@@ -12010,7 +12230,7 @@ components:
               items: { $ref: '#/components/schemas/OpenRecruitment' }
     MyApplication:
       type: object
-      required: [id, recruitment, status, choices, answers, studentId, submittedAt, withdrawnAt, outcome, allowedActions, version]
+      required: [id, recruitment, status, choices, answers, studentId, submittedAt, withdrawnAt, outcome, interview, allowedActions, version]
       properties:
         id: { type: string }
         recruitment:
@@ -12037,12 +12257,19 @@ components:
           oneOf:
             - $ref: '#/components/schemas/ApplicationOutcome'
             - type: 'null'
+        interview:
+          description: FR-REC-05, ca đã chọn ở vòng đơn đang xét.
+          oneOf:
+            - $ref: '#/components/schemas/InterviewBookingRef'
+            - type: 'null'
         allowedActions:
           type: array
-          description: '`WITHDRAW` khi đơn Đã nộp và đợt còn nhận đơn; `RESPOND` khi đơn Trúng tuyển và còn hạn nhận.'
+          description: |
+            `WITHDRAW` khi đơn Đã nộp và đợt còn nhận đơn; `RESPOND` khi đơn Trúng tuyển và còn hạn nhận; `BOOK_INTERVIEW` khi vòng đơn
+            đang xét có ca phỏng vấn và ca đang chọn (nếu có) chưa bắt đầu.
           items:
             type: string
-            enum: [WITHDRAW, RESPOND]
+            enum: [WITHDRAW, RESPOND, BOOK_INTERVIEW]
         version: { type: integer }
     PublicRecruitment:
       type: object
@@ -12095,7 +12322,7 @@ components:
         studentId: { $ref: '#/components/schemas/NullableString' }
     ApplicationSummary:
       type: object
-      required: [id, applicant, status, choices, submittedAt, currentRoundId, roundResults, totalScore, outcome, priorHistory, version]
+      required: [id, applicant, status, choices, submittedAt, currentRoundId, roundResults, totalScore, outcome, priorHistory, interviews, version]
       properties:
         id: { type: string }
         applicant: { $ref: '#/components/schemas/PersonRef' }
@@ -12127,6 +12354,10 @@ components:
                 applications: { type: integer, minimum: 0 }
                 eliminated: { type: boolean }
                 formerMember: { type: boolean }
+        interviews:
+          type: array
+          description: FR-REC-05, ca phỏng vấn ứng viên đã chọn theo vòng (chỉ ca chưa hủy).
+          items: { $ref: '#/components/schemas/InterviewBookingRef' }
         version: { type: integer }
     ApplicantHistory:
       type: object
@@ -13882,3 +14113,100 @@ components:
           oneOf:
             - $ref: '#/components/schemas/LeaderboardRow'
             - type: 'null'
+    InterviewBookingRef:
+      type: object
+      required: [roundId, roundName, slotId, startsAt, endsAt, location]
+      properties:
+        roundId: { type: string }
+        roundName: { type: string }
+        slotId: { type: string }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        location: { type: string }
+    InterviewSlot:
+      type: object
+      required: [id, roundId, roundName, startsAt, endsAt, location, capacity, booked, judges, status, bookings, allowedActions, version]
+      properties:
+        id: { type: string }
+        roundId: { type: string }
+        roundName: { type: string }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        location: { type: string }
+        capacity: { type: integer, minimum: 1, maximum: 50 }
+        booked: { type: integer, minimum: 0 }
+        judges:
+          type: array
+          items: { $ref: '#/components/schemas/PersonRef' }
+        status: { type: string, enum: [ACTIVE, CANCELLED] }
+        bookings:
+          type: array
+          items:
+            type: object
+            required: [applicationId, applicant, bookedAt]
+            properties:
+              applicationId: { type: string }
+              applicant: { $ref: '#/components/schemas/PersonRef' }
+              bookedAt: { type: string, format: date-time }
+        allowedActions:
+          type: array
+          description: '`EDIT` khi ca chưa hủy, chưa bắt đầu và đợt chưa chốt; `CANCEL` khi ca chưa hủy và đợt chưa chốt.'
+          items: { type: string, enum: [EDIT, CANCEL] }
+        version: { type: integer }
+    InterviewSlotRequest:
+      type: object
+      required: [roundId, startsAt, endsAt, location, capacity, judgeIds]
+      properties:
+        roundId: { type: string }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        location: { type: string, minLength: 2, maxLength: 200 }
+        capacity: { type: integer, minimum: 1, maximum: 50 }
+        judgeIds:
+          type: array
+          items: { type: string }
+    UpdateInterviewSlotRequest:
+      type: object
+      required: [startsAt, endsAt, location, capacity, judgeIds, version]
+      properties:
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        location: { type: string, minLength: 2, maxLength: 200 }
+        capacity: { type: integer, minimum: 1, maximum: 50 }
+        judgeIds:
+          type: array
+          items: { type: string }
+        version: { type: integer }
+    MyInterview:
+      type: object
+      required: [applicationId, round, slots, booking, canChange, blocker]
+      properties:
+        applicationId: { type: string }
+        round:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [id, name]
+              properties:
+                id: { type: string }
+                name: { type: string }
+        slots:
+          type: array
+          items:
+            type: object
+            required: [id, startsAt, endsAt, location, seatsLeft, full, started, mine]
+            properties:
+              id: { type: string }
+              startsAt: { type: string, format: date-time }
+              endsAt: { type: string, format: date-time }
+              location: { type: string }
+              seatsLeft: { type: integer, minimum: 0 }
+              full: { type: boolean }
+              started: { type: boolean }
+              mine: { type: boolean }
+        booking:
+          oneOf:
+            - $ref: '#/components/schemas/InterviewBookingRef'
+            - type: 'null'
+        canChange: { type: boolean }
+        blocker: { $ref: '#/components/schemas/NullableString' }

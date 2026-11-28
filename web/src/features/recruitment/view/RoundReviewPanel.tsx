@@ -1,5 +1,6 @@
 import { CircleCheck, CircleX, ListFilter, Pencil } from 'lucide-react'
 import { useId, useState } from 'react'
+import { formatTimeRange } from '@/shared/format/formatDate'
 import { REASON_MAX, REASON_MIN } from '@/shared/lib/reasonRules'
 import { ROUND_NOTE_MAX, ROUND_SCORE_MAX, ROUND_SCORE_MIN } from '@/shared/lib/recruitmentRules'
 import { cn } from '@/shared/lib/cn'
@@ -123,6 +124,7 @@ export function RoundReviewPanel({ clubId, recruitment, active }: { clubId: stri
             {vm.rows.map((application) => {
               const result = vm.resultOf(application)
               const actions = vm.actionsOf(application)
+              const interview = application.interviews.find((booking) => booking.roundId === vm.roundId)
               return (
                 <li key={application.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0 space-y-1">
@@ -134,6 +136,11 @@ export function RoundReviewPanel({ clubId, recruitment, active }: { clubId: stri
                     <p className="text-xs text-muted-foreground">
                       {choicesText(application.choices)} · tổng điểm {application.totalScore}
                     </p>
+                    {interview && (
+                      <p className="text-xs">
+                        <span className="font-semibold">Ca phỏng vấn:</span> {formatTimeRange(interview.startsAt, interview.endsAt)} · {interview.location}
+                      </p>
+                    )}
                     {result && (
                       <p className="text-sm [overflow-wrap:anywhere]">
                         <Badge tone={result.result === 'PASS' ? 'success' : 'danger'}>{result.result === 'PASS' ? `Đạt · ${result.score ?? 0} điểm` : 'Loại'}</Badge>

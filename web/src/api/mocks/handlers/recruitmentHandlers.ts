@@ -56,6 +56,7 @@ import {
   respondToAdmission,
   resultProposal,
 } from '../mockRecruitmentResults'
+import { releaseBookings } from '../mockInterviews'
 import { nowIso } from '../mockTime'
 
 const notMember = () => problem(403, 'Bạn không phải thành viên của CLB này.', 'NOT_A_MEMBER')
@@ -397,6 +398,7 @@ export const recruitmentHandlers = [
       return problem(422, 'Chỉ rút được đơn Đã nộp khi đợt tuyển còn nhận đơn.', 'APPLICATION_NOT_WITHDRAWABLE')
     }
     Object.assign(application, { status: 'WITHDRAWN', withdrawnAt: nowIso() })
+    releaseBookings(application.id)
     application.version += 1
     return HttpResponse.json(toMyApplication(application))
   }),

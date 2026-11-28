@@ -60,6 +60,7 @@ export function useRecruitmentDetailViewModel() {
   const boardTabs = [
     { value: 'applications', label: 'Đơn ứng tuyển' },
     { value: 'rounds', label: 'Lọc theo vòng' },
+    { value: 'interviews', label: 'Ca phỏng vấn' },
     { value: 'results', label: 'Kết quả' },
   ]
   const tabs = [{ value: 'info', label: 'Thông tin' }, ...(canViewApplications ? boardTabs : [])]

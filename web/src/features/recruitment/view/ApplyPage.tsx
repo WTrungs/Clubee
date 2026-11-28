@@ -14,6 +14,7 @@ import type { PublicRecruitment } from '../model/recruitmentTypes'
 import { recruitmentPeriod, recruitmentStatusDisplay } from '../viewModel/recruitmentDisplay'
 import { useApplicationFormViewModel, useApplyViewModel } from '../viewModel/useApplicationViewModels'
 import { MyApplicationCard, WithdrawDialog } from './MyApplicationCard'
+import { MyInterviewSection } from './MyInterviewSection'
 
 function ApplyForm({ recruitment }: { recruitment: PublicRecruitment }) {
   const formId = useId()
@@ -99,9 +100,12 @@ export function ApplyPage() {
             </ul>
           </section>
           {recruitment.myApplication ? (
-            <section aria-label="Đơn của bạn" className="rounded-2xl border bg-card p-5 shadow-sm">
-              <MyApplicationCard application={recruitment.myApplication} vm={vm} />
-            </section>
+            <>
+              <section aria-label="Đơn của bạn" className="rounded-2xl border bg-card p-5 shadow-sm">
+                <MyApplicationCard application={recruitment.myApplication} vm={vm} />
+              </section>
+              <MyInterviewSection recruitmentId={recruitment.id} application={recruitment.myApplication} />
+            </>
           ) : recruitment.applyBlocker ? (
             <p role="status" className="flex items-start gap-2 rounded-2xl bg-muted p-4 text-sm">
               <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
