@@ -20,21 +20,22 @@ export function useRecruitmentsViewModel() {
   const { clubId, club } = useCurrentClub()
   const [page, setPage] = useState(0)
   const [formOpen, setFormOpen] = useState(false)
-  const canManage = club.allowedActions.includes('MANAGE_RECRUITMENT')
+  // Giám khảo cũng mở được danh sách, chỉ thấy đợt mình chấm (FR-REC-06).
+  const canView = club.allowedActions.includes('MANAGE_RECRUITMENT') || club.allowedActions.includes('VIEW_JUDGING')
   const list = useQuery({
     queryKey: recruitmentQueryKeys.list(clubId, page),
     queryFn: () => recruitmentRepository.list(clubId, page),
-    enabled: canManage,
+    enabled: canView,
     placeholderData: keepPreviousData,
   })
   return {
     clubId,
     clubName: club.name,
-    canManage,
+    canView,
     /** ST-CLB: CLB tạm ngừng không mở đợt tuyển mới. */
     canCreate: club.allowedActions.includes('CREATE_RECRUITMENT'),
     rows: list.data?.content ?? [],
-    loading: canManage && list.isPending,
+    loading: canView && list.isPending,
     error: list.error,
     refetch: () => void list.refetch(),
     page: list.data?.page ?? 0,
@@ -63,7 +64,8 @@ export function useRecruitmentDetailViewModel() {
     { value: 'interviews', label: 'Ca phỏng vấn' },
     { value: 'results', label: 'Kết quả' },
   ]
-  const tabs = [{ value: 'info', label: 'Thông tin' }, ...(canViewApplications ? boardTabs : [])]
+  const judges = detail.data?.allowedActions.includes('JUDGE') ?? false
+  const tabs = [{ value: 'info', label: 'Thông tin' }, ...(judges ? [{ value: 'judging', label: 'Chấm phiếu' }] : []), ...(canViewApplications ? boardTabs : [])]
   const tab = tabs.find((candidate) => candidate.value === searchParams.get('tab'))?.value ?? 'info'
   return {
     tabs,
@@ -92,6 +94,7 @@ export function useRecruitmentFormViewModel(editing: RecruitmentDetail | null, o
   const quotas = useFieldArray({ control: form.control, name: 'quotas' })
   const rounds = useFieldArray({ control: form.control, name: 'rounds' })
   const questions = useFieldArray({ control: form.control, name: 'questions' })
+  const criteria = useFieldArray({ control: form.control, name: 'criteria' })
   const departments = useQuery({ queryKey: orgQueryKeys.departments(clubId, 'ACTIVE'), queryFn: () => orgRepository.departments(clubId, 'ACTIVE') })
   const judges = useQuery({ queryKey: recruitmentQueryKeys.judges(clubId), queryFn: () => recruitmentRepository.judgeCandidates(clubId) })
   const [fieldErrorsApplied, setFieldErrorsApplied] = useState(false)
@@ -104,6 +107,8 @@ export function useRecruitmentFormViewModel(editing: RecruitmentDetail | null, o
       const update: UpdateRecruitmentRequest = locked
         ? { name: request.name, description: request.description, closesAt: request.closesAt, quotas: request.quotas, judgeIds: request.judgeIds, version: editing.version }
         : { ...request, version: editing.version }
+      // Đã có phiếu chấm thì bộ tiêu chí khóa nên không gửi lại.
+      if (!editing.criteriaLocked) update.criteria = request.criteria
       return recruitmentRepository.update(clubId, editing.id, update)
     },
     meta: { silentError: true },
@@ -133,9 +138,11 @@ export function useRecruitmentFormViewModel(editing: RecruitmentDetail | null, o
     form,
     editing: editing !== null,
     locked,
+    criteriaLocked: editing?.criteriaLocked ?? false,
     quotas,
     rounds,
     questions,
+    criteria,
     // Ban, giám khảo đã lưu mà nay không còn hợp lệ vẫn hiện (kèm ghi chú) để bỏ được.
     departmentOptions: [
       ...(departments.data ?? []).map((department) => ({ id: department.id, name: department.name })),

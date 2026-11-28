@@ -13,6 +13,8 @@ export interface DbRecruitment {
   rounds: Array<{ id: string; name: string }>
   questions: Array<{ id: string; text: string; required: boolean }>
   judgeIds: string[]
+  /** FR-REC-06: tiêu chí chấm, điểm tối đa 1–100. */
+  criteria: Array<{ id: string; name: string; maxScore: number }>
   createdBy: string
   createdAt: string
   finalizedAt: string | null
@@ -46,6 +48,11 @@ export function createRecruitmentSeed(): DbRecruitment[] {
         { id: 'rq-k1-time', text: 'Bạn dành được bao nhiêu buổi mỗi tuần cho CLB?', required: false },
       ],
       judgeIds: ['u-linh', 'u-ha'],
+      criteria: [
+        { id: 'rc-k1-music', name: 'Cảm âm, giữ nhịp', maxScore: 40 },
+        { id: 'rc-k1-attitude', name: 'Thái độ, cam kết', maxScore: 30 },
+        { id: 'rc-k1-team', name: 'Làm việc nhóm', maxScore: 30 },
+      ],
       createdBy: 'u-anh',
       createdAt: vnDayAt(-8, 20),
       finalizedAt: null,
@@ -68,6 +75,7 @@ export function createRecruitmentSeed(): DbRecruitment[] {
       ],
       questions: [{ id: 'rq-k0-why', text: 'Vì sao bạn muốn tham gia CLB Guitar?', required: true }],
       judgeIds: [],
+      criteria: [],
       createdBy: 'u-anh',
       createdAt: vnDayAt(-425, 20),
       finalizedAt: vnDayAt(-400, 21),

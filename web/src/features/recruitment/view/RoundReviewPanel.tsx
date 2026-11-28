@@ -16,12 +16,51 @@ import { EmptyState, ErrorState } from '@/shared/ui/StateViews'
 import type { RecruitmentDetail, RoundResultValue } from '../model/recruitmentTypes'
 import { choicesText, priorHistoryText } from '../viewModel/recruitmentDisplay'
 import { parseScore, useRoundReviewViewModel, type ReviewTarget, type RoundReviewViewModel } from '../viewModel/useRoundReviewViewModel'
+import { CONCLUSION_DISPLAY, useRoundScorecardsViewModel } from '../viewModel/useScorecardViewModels'
 
-function ReviewForm({ target, vm }: { target: ReviewTarget; vm: RoundReviewViewModel }) {
+/** FR-REC-06: phiếu của giám khảo ở vòng đang xét; phiếu khai có quan hệ không tính vào trung bình. */
+function ScorecardList({ scorecards }: { scorecards: ReturnType<typeof useRoundScorecardsViewModel> }) {
+  if (scorecards.loading) return <Skeleton role="status" aria-label="Đang tải phiếu chấm" className="h-16 rounded-xl" />
+  if (scorecards.cards.length === 0) return <p className="text-sm text-muted-foreground">Chưa có phiếu chấm của giám khảo.</p>
+  return (
+    <section aria-label="Phiếu chấm" className="space-y-2 rounded-xl bg-muted/60 p-3">
+      <p className="text-sm font-semibold">Phiếu chấm{scorecards.average !== null ? ` · trung bình ${scorecards.average}/100` : ''}</p>
+      <ul className="space-y-2">
+        {scorecards.cards.map((card) => (
+          <li key={card.id} className="text-sm">
+            <p className="flex flex-wrap items-center gap-1.5">
+              <span className="font-medium">{card.judge.fullName}</span>
+              {card.related ? (
+                <Badge tone="warning">Có quan hệ, không chấm</Badge>
+              ) : card.percent !== null ? (
+                <>
+                  <span className="tabular-nums">{card.percent}/100</span>
+                  {card.conclusion && <Badge tone={CONCLUSION_DISPLAY[card.conclusion].tone}>{CONCLUSION_DISPLAY[card.conclusion].label}</Badge>}
+                </>
+              ) : (
+                <span className="text-muted-foreground">chưa chấm</span>
+              )}
+            </p>
+            {(card.related ? card.relationNote : card.comment) && <p className="text-muted-foreground [overflow-wrap:anywhere]">{card.related ? card.relationNote : card.comment}</p>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function ReviewForm({ clubId, recruitmentId, target, vm }: { clubId: string; recruitmentId: string; target: ReviewTarget; vm: RoundReviewViewModel }) {
   const formId = useId()
   const previous = target.application.roundResults.find((result) => result.roundId === target.roundId) ?? null
+  const scorecards = useRoundScorecardsViewModel(clubId, recruitmentId, target.application.id, target.roundId)
   const [result, setResult] = useState<RoundResultValue>(target.result)
   const [score, setScore] = useState(previous?.score !== null && previous?.score !== undefined ? String(previous.score) : '')
+  // Điền sẵn điểm trung bình của phiếu chấm một lần khi chưa có điểm; ban chủ nhiệm vẫn sửa được.
+  const [prefilled, setPrefilled] = useState(false)
+  if (!prefilled && scorecards.average !== null) {
+    setPrefilled(true)
+    if (score === '') setScore(String(scorecards.average))
+  }
   const [note, setNote] = useState(previous?.note ?? '')
   const [touched, setTouched] = useState(false)
   const parsed = parseScore(score)
@@ -82,8 +121,9 @@ function ReviewForm({ target, vm }: { target: ReviewTarget; vm: RoundReviewViewM
             </button>
           ))}
         </div>
+        <ScorecardList scorecards={scorecards} />
         {result === 'PASS' && (
-          <FormField label={`Điểm (${ROUND_SCORE_MIN}–${ROUND_SCORE_MAX})`} required error={scoreError}>
+          <FormField label={`Điểm (${ROUND_SCORE_MIN}–${ROUND_SCORE_MAX})`} required error={scoreError} hint={scorecards.average !== null ? 'Điền sẵn điểm trung bình của phiếu chấm; sửa được.' : undefined}>
             <Input inputMode="numeric" maxLength={3} value={score} onChange={(event) => setScore(event.target.value)} />
           </FormField>
         )}
@@ -178,7 +218,7 @@ export function RoundReviewPanel({ clubId, recruitment, active }: { clubId: stri
         </>
       )}
       <Dialog open={vm.target !== null} onOpenChange={(open) => !open && vm.close()}>
-        {vm.target && <ReviewForm key={`${vm.target.application.id}-${vm.target.result}`} target={vm.target} vm={vm} />}
+        {vm.target && <ReviewForm key={`${vm.target.application.id}-${vm.target.result}`} clubId={clubId} recruitmentId={recruitment.id} target={vm.target} vm={vm} />}
       </Dialog>
     </div>
   )

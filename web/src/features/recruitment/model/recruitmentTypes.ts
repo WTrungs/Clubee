@@ -4,8 +4,8 @@ import type { MembershipExit } from '@/features/member/model/memberTypes'
 /** Suy ra từ giờ mở, giờ đóng và thao tác: Sắp mở, Đang nhận đơn, Đang xét, Đã có kết quả, Đã đóng. */
 export type RecruitmentStatus = 'UPCOMING' | 'OPEN' | 'REVIEWING' | 'RESULTS' | 'CLOSED'
 
-/** `EDIT`: sửa đợt chưa chốt; `VIEW_APPLICATIONS`: ban chủ nhiệm xem đơn (SRS 3.5); `REVIEW_ROUNDS`: xét vòng khi chưa chốt; `MANAGE_INTERVIEWS`: tạo, sửa, hủy ca phỏng vấn khi chưa chốt; `FINALIZE`: chốt kết quả sau giờ đóng. */
-export type RecruitmentAction = 'EDIT' | 'VIEW_APPLICATIONS' | 'REVIEW_ROUNDS' | 'MANAGE_INTERVIEWS' | 'FINALIZE' | 'CALL_RESERVE' | 'CLOSE'
+/** `EDIT`: sửa đợt chưa chốt; `VIEW_APPLICATIONS`: ban chủ nhiệm xem đơn (SRS 3.5); `REVIEW_ROUNDS`: xét vòng khi chưa chốt; `MANAGE_INTERVIEWS`: tạo, sửa, hủy ca phỏng vấn khi chưa chốt; `JUDGE`: giám khảo chấm phiếu khi chưa chốt; `FINALIZE`: chốt kết quả sau giờ đóng. */
+export type RecruitmentAction = 'EDIT' | 'VIEW_APPLICATIONS' | 'REVIEW_ROUNDS' | 'MANAGE_INTERVIEWS' | 'JUDGE' | 'FINALIZE' | 'CALL_RESERVE' | 'CLOSE'
 
 export interface RecruitmentQuota {
   departmentId: string
@@ -41,6 +41,10 @@ export interface RecruitmentDetail extends RecruitmentSummary {
   rounds: RecruitmentRound[]
   questions: RecruitmentQuestion[]
   judges: PersonRef[]
+  /** FR-REC-06: bộ tiêu chí chấm; rỗng thì phiếu có một tiêu chí Đánh giá chung tối đa 100. */
+  criteria: ScoreCriterion[]
+  /** Đã có phiếu chấm nên không đổi bộ tiêu chí được nữa. */
+  criteriaLocked: boolean
   createdBy: PersonRef
   createdAt: string
   /** Đã tới giờ mở: vòng, câu hỏi và giờ mở không sửa được nữa. */
@@ -67,6 +71,8 @@ export interface RecruitmentRequest {
   rounds: Array<{ id: string | null; name: string }>
   questions: Array<{ id: string | null; text: string; required: boolean }>
   judgeIds: string[]
+  /** FR-REC-06: bỏ trống thì giữ bộ tiêu chí cũ (khi sửa) hoặc không có tiêu chí (khi tạo). */
+  criteria?: Array<{ id: string | null; name: string; maxScore: number }>
 }
 
 export type UpdateRecruitmentRequest = Partial<RecruitmentRequest> & { version: number }
@@ -369,4 +375,67 @@ export interface MyInterview {
   booking: InterviewBookingRef | null
   canChange: boolean
   blocker: string | null
+}
+
+/** FR-REC-06: một tiêu chí chấm và điểm tối đa của nó. */
+export interface ScoreCriterion {
+  id: string
+  name: string
+  maxScore: number
+}
+
+export type JudgeConclusion = 'PASS' | 'CONSIDER' | 'FAIL'
+
+/** Phiếu của một giám khảo cho một đơn ở một vòng; khai có quan hệ thì không có điểm. */
+export interface Scorecard {
+  id: string
+  judge: PersonRef
+  roundId: string
+  roundName: string
+  related: boolean
+  relationNote: string
+  scores: Array<{ criterionId: string; criterionName: string; score: number; maxScore: number }>
+  /** Tổng điểm quy ra thang 0–100; null khi chưa chấm. */
+  percent: number | null
+  comment: string
+  conclusion: JudgeConclusion | null
+  submittedAt: string | null
+  version: number
+}
+
+export type JudgingRowAction = 'DECLARE' | 'SCORE'
+
+/** Một đơn đang ở vòng hiện tại, phía giám khảo: không có liên hệ, MSSV. */
+export interface JudgingRow {
+  application: { id: string; applicant: PersonRef; choices: DepartmentChoice[]; answers: ApplicationAnswer[] }
+  roundId: string
+  roundName: string
+  /** null là chưa khai quan hệ. */
+  related: boolean | null
+  myScorecard: Scorecard | null
+  allowedActions: JudgingRowAction[]
+}
+
+export interface JudgingBoard {
+  criteria: ScoreCriterion[]
+  rows: JudgingRow[]
+}
+
+export interface ConflictDeclarationRequest {
+  related: boolean
+  note: string
+}
+
+/** `version` null khi chấm lần đầu. */
+export interface ScorecardRequest {
+  scores: Array<{ criterionId: string; score: number }>
+  comment: string
+  conclusion: JudgeConclusion
+  version: number | null
+}
+
+/** Phiếu theo vòng của một đơn; ban chủ nhiệm thấy hết, giám khảo chỉ thấy phiếu của mình. */
+export interface ApplicationScorecards {
+  criteria: ScoreCriterion[]
+  rounds: Array<{ roundId: string; roundName: string; average: number | null; cards: Scorecard[] }>
 }

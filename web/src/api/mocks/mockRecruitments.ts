@@ -14,6 +14,11 @@ import {
   RECRUITMENT_ROUND_NAME_MIN,
   RECRUITMENT_ROUNDS_MAX,
   RECRUITMENT_ROUNDS_MIN,
+  CRITERIA_MAX,
+  CRITERION_NAME_MAX,
+  CRITERION_NAME_MIN,
+  CRITERION_SCORE_MAX,
+  CRITERION_SCORE_MIN,
 } from '@/shared/lib/recruitmentRules'
 import { matchesKeyword } from '@/shared/lib/searchText'
 import { db, type DbRecruitment } from './db'
@@ -23,6 +28,7 @@ import { can } from './mockAccess'
 import { newId } from './mockHttp'
 import { membershipOf, personRef } from './mockMembers'
 import { isBoardMember } from './mockPermissions'
+import { criteriaLocked, isJudgeOf } from './mockScorecards'
 import { activeDepartmentsOf } from './mockTerms'
 
 const isTimestamp = (value: unknown): value is string => typeof value === 'string' && !Number.isNaN(Date.parse(value))
@@ -60,6 +66,7 @@ function recruitmentActions(recruitment: DbRecruitment, viewerId: string): Recru
     ...(canManageRecruitment(viewerId, recruitment.clubId) && status !== 'RESULTS' && status !== 'CLOSED' ? (['EDIT'] as const) : []),
     ...(isBoardMember(viewerId, recruitment.clubId) ? (['VIEW_APPLICATIONS'] as const) : []),
     ...(isBoardMember(viewerId, recruitment.clubId) && status !== 'RESULTS' && status !== 'CLOSED' ? (['REVIEW_ROUNDS', 'MANAGE_INTERVIEWS'] as const) : []),
+    ...(isJudgeOf(viewerId, recruitment) && status !== 'RESULTS' ? (['JUDGE'] as const) : []),
     ...(isBoardMember(viewerId, recruitment.clubId) && status === 'REVIEWING' ? (['FINALIZE'] as const) : []),
     ...(isBoardMember(viewerId, recruitment.clubId) && status === 'RESULTS' ? (['CALL_RESERVE', 'CLOSE'] as const) : []),
   ]
@@ -73,6 +80,8 @@ export function toRecruitmentDetail(recruitment: DbRecruitment, viewerId: string
     rounds: recruitment.rounds,
     questions: recruitment.questions,
     judges: recruitment.judgeIds.map(personRef),
+    criteria: recruitment.criteria,
+    criteriaLocked: criteriaLocked(recruitment),
     createdBy: personRef(recruitment.createdBy),
     createdAt: recruitment.createdAt,
     structureLocked: structureLocked(recruitment),
@@ -101,7 +110,7 @@ export function judgeCandidates(clubId: string, keyword: string | null): JudgeCa
     .toSorted((a, b) => a.fullName.localeCompare(b.fullName, 'vi'))
 }
 
-type Parsed = Omit<RecruitmentRequest, 'rounds' | 'questions'> & { rounds: DbRecruitment['rounds']; questions: DbRecruitment['questions'] }
+type Parsed = Omit<RecruitmentRequest, 'rounds' | 'questions' | 'criteria'> & { rounds: DbRecruitment['rounds']; questions: DbRecruitment['questions']; criteria: DbRecruitment['criteria'] }
 
 /** Kiểm từng ô (400) và dựng lại dữ liệu; `existing` giữ mã vòng, câu hỏi cũ khi sửa. */
 export function parseRecruitment(clubId: string, body: Partial<RecruitmentRequest>, existing?: DbRecruitment): { value: Parsed; errors: FieldError[] } {
@@ -182,10 +191,40 @@ export function parseRecruitment(clubId: string, body: Partial<RecruitmentReques
     errors.push({ field: 'judgeIds', message: 'Giám khảo phải là thành viên Chính thức của CLB.' })
   }
 
+  const criteriaIn = Array.isArray(body.criteria) ? body.criteria : (existing?.criteria ?? [])
+  if (criteriaIn.length > CRITERIA_MAX) errors.push({ field: 'criteria', message: `Tối đa ${CRITERIA_MAX} tiêu chí.` })
+  const criterionNames = new Set<string>()
+  const criteria = criteriaIn.slice(0, CRITERIA_MAX).flatMap((row, index) => {
+    const criterionName = text(row?.name)
+    const maxScore = row?.maxScore
+    if (criterionName.length < CRITERION_NAME_MIN || criterionName.length > CRITERION_NAME_MAX) {
+      errors.push({ field: `criteria[${index}].name`, message: `Tên tiêu chí cần từ ${CRITERION_NAME_MIN} đến ${CRITERION_NAME_MAX} ký tự.` })
+      return []
+    }
+    if (criterionNames.has(criterionName.toLowerCase())) {
+      errors.push({ field: `criteria[${index}].name`, message: 'Tên tiêu chí bị trùng.' })
+      return []
+    }
+    criterionNames.add(criterionName.toLowerCase())
+    if (typeof maxScore !== 'number' || !Number.isInteger(maxScore) || maxScore < CRITERION_SCORE_MIN || maxScore > CRITERION_SCORE_MAX) {
+      errors.push({ field: `criteria[${index}].maxScore`, message: `Điểm tối đa là số nguyên từ ${CRITERION_SCORE_MIN} đến ${CRITERION_SCORE_MAX}.` })
+      return []
+    }
+    const kept = existing?.criteria.find((criterion) => criterion.id === row?.id)
+    return [{ id: kept?.id ?? newId('rc'), name: criterionName, maxScore }]
+  })
+
   return {
-    value: { name, description, opensAt: String(opensAt), closesAt: String(closesAt), quotas, rounds, questions, judgeIds },
+    value: { name, description, opensAt: String(opensAt), closesAt: String(closesAt), quotas, rounds, questions, judgeIds, criteria },
     errors,
   }
+}
+
+/** FR-REC-06: đổi bộ tiêu chí (tên, điểm tối đa, thứ tự); so theo nội dung để gửi lại đúng giá trị cũ vẫn được. */
+export function changesCriteria(recruitment: DbRecruitment, body: Partial<RecruitmentRequest>): boolean {
+  if (body.criteria === undefined) return false
+  const sent = Array.isArray(body.criteria) ? body.criteria : []
+  return sent.length !== recruitment.criteria.length || sent.some((criterion, index) => criterion?.id !== recruitment.criteria[index]?.id || text(criterion?.name) !== recruitment.criteria[index]?.name || criterion?.maxScore !== recruitment.criteria[index]?.maxScore)
 }
 
 /** Sau giờ mở chỉ khóa vòng, câu hỏi và giờ mở; so theo nội dung để gửi lại đúng giá trị cũ vẫn được. */

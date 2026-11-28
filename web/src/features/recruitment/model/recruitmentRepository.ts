@@ -3,12 +3,15 @@ import type { Page } from '@/api/pagination'
 import type {
   AdmissionResponseRequest,
   ApplicationDetail,
+  ApplicationScorecards,
+  ConflictDeclarationRequest,
   ApplicationQuery,
   ApplicationSummary,
   FinalizeRequest,
   InterviewSlot,
   InterviewSlotRequest,
   JudgeCandidate,
+  JudgingBoard,
   MyApplication,
   MyInterview,
   OpenRecruitment,
@@ -18,6 +21,8 @@ import type {
   RecruitmentSummary,
   ResultProposal,
   RoundResultRequest,
+  Scorecard,
+  ScorecardRequest,
   SubmitApplicationRequest,
   UpdateInterviewSlotRequest,
   UpdateRecruitmentRequest,
@@ -79,6 +84,17 @@ export const recruitmentRepository = {
   /** Ca đủ chỗ 422 `SLOT_FULL`, đã bắt đầu 422 `SLOT_STARTED`. */
   bookInterview: (applicationId: string, slotId: string) => httpClient.put<MyInterview>(`/me/applications/${encodeURIComponent(applicationId)}/interview-booking`, { slotId }),
   cancelInterviewBooking: (applicationId: string) => httpClient.post<MyInterview>(`/me/applications/${encodeURIComponent(applicationId)}/interview-booking/cancellation`, {}),
+  /** FR-REC-06: đơn đang ở một vòng mà giám khảo cần chấm. */
+  judging: (clubId: string, recruitmentId: string) => httpClient.get<JudgingBoard>(`${recruitments(clubId)}/${encodeURIComponent(recruitmentId)}/judging`),
+  /** Khai một lần; có quan hệ thì không chấm đơn đó. */
+  declareConflict: (clubId: string, recruitmentId: string, applicationId: string, roundId: string, request: ConflictDeclarationRequest) =>
+    httpClient.put<Scorecard>(`${recruitments(clubId)}/${encodeURIComponent(recruitmentId)}/applications/${encodeURIComponent(applicationId)}/rounds/${encodeURIComponent(roundId)}/conflict-declaration`, request),
+  /** Sửa được tới khi ban chủ nhiệm ghi kết quả vòng (422 `ROUND_DECIDED`). */
+  submitScorecard: (clubId: string, recruitmentId: string, applicationId: string, roundId: string, request: ScorecardRequest) =>
+    httpClient.put<Scorecard>(`${recruitments(clubId)}/${encodeURIComponent(recruitmentId)}/applications/${encodeURIComponent(applicationId)}/rounds/${encodeURIComponent(roundId)}/my-scorecard`, request),
+  /** Ban chủ nhiệm thấy mọi phiếu và điểm trung bình; giám khảo chỉ thấy phiếu của mình. */
+  scorecards: (clubId: string, recruitmentId: string, applicationId: string) =>
+    httpClient.get<ApplicationScorecards>(`${recruitments(clubId)}/${encodeURIComponent(recruitmentId)}/applications/${encodeURIComponent(applicationId)}/scorecards`),
   judgeCandidates: (clubId: string, q?: string) =>
     httpClient.get<JudgeCandidate[]>(`/clubs/${encodeURIComponent(clubId)}/recruitment-judge-candidates`, { query: { q } }),
 }

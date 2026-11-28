@@ -39,6 +39,7 @@ import { clubStatusOf, lastStatusChangeOf } from '../mockClubStatus'
 import { eventFundOf } from '../mockFinance'
 import { clubTarget, notify } from '../mockNotifications'
 import { canViewLeaderboard } from '../mockContributions'
+import { judgesAnyRecruitment } from '../mockScorecards'
 
 
 function clubActionsFor(userId: string, clubId: string): ClubAction[] {
@@ -68,6 +69,7 @@ function clubActionsFor(userId: string, clubId: string): ClubAction[] {
   if (can(userId, clubId, 'MANAGE_ASSETS')) actions.push('MANAGE_ASSETS')
   if (isBoardMember(userId, clubId)) actions.push('MANAGE_CONTRIBUTIONS')
   if (canViewLeaderboard(userId, clubId)) actions.push('VIEW_CONTRIBUTION_LEADERBOARD')
+  if (judgesAnyRecruitment(userId, clubId)) actions.push('VIEW_JUDGING')
   const status = clubStatusOf(clubId)
   // ST-CLB: tạm ngừng thì không tạo hoạt động mới; giải thể thì chỉ còn quyền xem.
   if (status === 'DISSOLVED') return actions.filter((action) => action.startsWith('VIEW_'))

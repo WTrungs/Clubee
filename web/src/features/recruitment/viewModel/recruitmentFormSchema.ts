@@ -14,6 +14,11 @@ import {
   RECRUITMENT_ROUND_NAME_MIN,
   RECRUITMENT_ROUNDS_MAX,
   RECRUITMENT_ROUNDS_MIN,
+  CRITERIA_MAX,
+  CRITERION_NAME_MAX,
+  CRITERION_NAME_MIN,
+  CRITERION_SCORE_MAX,
+  CRITERION_SCORE_MIN,
 } from '@/shared/lib/recruitmentRules'
 import type { RecruitmentDetail, RecruitmentRequest } from '../model/recruitmentTypes'
 
@@ -36,6 +41,7 @@ export const recruitmentFormSchema = z
       .max(RECRUITMENT_ROUNDS_MAX, `Tối đa ${RECRUITMENT_ROUNDS_MAX} vòng.`),
     questions: z.array(z.object({ id: z.string().nullable(), text: z.string().trim(), required: z.boolean() })).max(RECRUITMENT_QUESTIONS_MAX, `Tối đa ${RECRUITMENT_QUESTIONS_MAX} câu hỏi.`),
     judgeIds: z.array(z.string()).max(RECRUITMENT_JUDGES_MAX, `Tối đa ${RECRUITMENT_JUDGES_MAX} giám khảo.`),
+    criteria: z.array(z.object({ id: z.string().nullable(), name: z.string().trim(), maxScore: z.string().trim() })).max(CRITERIA_MAX, `Tối đa ${CRITERIA_MAX} tiêu chí.`),
   })
   .superRefine((values, context) => {
     const opens = parseVnDateTime(values.opensDate, values.opensTime)
@@ -63,6 +69,18 @@ export const recruitmentFormSchema = z
       } else if (names.has(key)) context.addIssue({ code: 'custom', path: ['rounds', index, 'name'], message: 'Tên vòng bị trùng.' })
       names.add(key)
     })
+    const criterionNames = new Set<string>()
+    values.criteria.forEach((criterion, index) => {
+      const key = criterion.name.toLowerCase()
+      if (criterion.name.length < CRITERION_NAME_MIN || criterion.name.length > CRITERION_NAME_MAX) {
+        context.addIssue({ code: 'custom', path: ['criteria', index, 'name'], message: `Tên tiêu chí cần từ ${CRITERION_NAME_MIN} đến ${CRITERION_NAME_MAX} ký tự.` })
+      } else if (criterionNames.has(key)) context.addIssue({ code: 'custom', path: ['criteria', index, 'name'], message: 'Tên tiêu chí bị trùng.' })
+      criterionNames.add(key)
+      const maxScore = Number(criterion.maxScore)
+      if (!/^\d{1,3}$/.test(criterion.maxScore) || maxScore < CRITERION_SCORE_MIN || maxScore > CRITERION_SCORE_MAX) {
+        context.addIssue({ code: 'custom', path: ['criteria', index, 'maxScore'], message: `Từ ${CRITERION_SCORE_MIN} đến ${CRITERION_SCORE_MAX}.` })
+      }
+    })
     values.questions.forEach((question, index) => {
       if (question.text.length < RECRUITMENT_QUESTION_MIN || question.text.length > RECRUITMENT_QUESTION_MAX) {
         context.addIssue({ code: 'custom', path: ['questions', index, 'text'], message: `Câu hỏi cần từ ${RECRUITMENT_QUESTION_MIN} đến ${RECRUITMENT_QUESTION_MAX} ký tự.` })
@@ -74,6 +92,7 @@ export type RecruitmentFormValues = z.infer<typeof recruitmentFormSchema>
 
 export const EMPTY_ROUND = { id: null, name: '' }
 export const EMPTY_QUESTION = { id: null, text: '', required: true }
+export const EMPTY_CRITERION = { id: null, name: '', maxScore: '10' }
 
 export function toRecruitmentFormValues(detail: RecruitmentDetail | null): RecruitmentFormValues {
   if (!detail) {
@@ -88,6 +107,7 @@ export function toRecruitmentFormValues(detail: RecruitmentDetail | null): Recru
       rounds: [{ id: null, name: 'Lọc đơn' }],
       questions: [],
       judgeIds: [],
+      criteria: [],
     }
   }
   return {
@@ -101,6 +121,7 @@ export function toRecruitmentFormValues(detail: RecruitmentDetail | null): Recru
     rounds: detail.rounds.map((round) => ({ id: round.id, name: round.name })),
     questions: detail.questions.map((question) => ({ id: question.id, text: question.text, required: question.required })),
     judgeIds: detail.judges.map((judge) => judge.id),
+    criteria: detail.criteria.map((criterion) => ({ id: criterion.id, name: criterion.name, maxScore: String(criterion.maxScore) })),
   }
 }
 
@@ -115,6 +136,7 @@ export function toRecruitmentRequest(values: RecruitmentFormValues): Recruitment
     rounds: values.rounds.map((round) => ({ id: round.id, name: round.name })),
     questions: values.questions.map((question) => ({ id: question.id, text: question.text, required: question.required })),
     judgeIds: values.judgeIds,
+    criteria: values.criteria.map((criterion) => ({ id: criterion.id, name: criterion.name, maxScore: Number(criterion.maxScore) })),
   }
 }
 

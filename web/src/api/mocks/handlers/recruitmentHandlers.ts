@@ -37,6 +37,7 @@ import { canAccessClub, personRef } from '../mockMembers'
 import { isBoardMember } from '../mockPermissions'
 import {
   canManageRecruitment,
+  changesCriteria,
   changesStructure,
   judgeCandidates,
   parseRecruitment,
@@ -57,6 +58,7 @@ import {
   resultProposal,
 } from '../mockRecruitmentResults'
 import { releaseBookings } from '../mockInterviews'
+import { criteriaLocked, isJudgeOf, judgesAnyRecruitment } from '../mockScorecards'
 import { nowIso } from '../mockTime'
 
 const notMember = () => problem(403, 'Bạn không phải thành viên của CLB này.', 'NOT_A_MEMBER')
@@ -73,10 +75,11 @@ export const recruitmentHandlers = [
     if (!user.ok) return user.response
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
-    if (!canManageRecruitment(user.value.id, clubId)) return forbidden(clubId, 'MANAGE_MEMBERS', 'xem đợt tuyển')
-    // Đợt đang diễn ra trước, rồi theo giờ mở mới nhất.
+    const manages = canManageRecruitment(user.value.id, clubId)
+    if (!manages && !judgesAnyRecruitment(user.value.id, clubId)) return forbidden(clubId, 'MANAGE_MEMBERS', 'xem đợt tuyển')
+    // Đợt đang diễn ra trước, rồi theo giờ mở mới nhất; giám khảo chỉ thấy đợt mình chấm.
     const rows = db.recruitments
-      .filter((recruitment) => recruitment.clubId === clubId)
+      .filter((recruitment) => recruitment.clubId === clubId && (manages || isJudgeOf(user.value.id, recruitment)))
       .toSorted((a, b) => Number(recruitmentStatusOf(a) === 'CLOSED') - Number(recruitmentStatusOf(b) === 'CLOSED') || b.opensAt.localeCompare(a.opensAt))
       .map(toRecruitmentSummary)
     return HttpResponse.json(paginate(rows, new URL(request.url), 20))
@@ -105,8 +108,9 @@ export const recruitmentHandlers = [
     if (!user.ok) return user.response
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
-    if (!canManageRecruitment(user.value.id, clubId)) return forbidden(clubId, 'MANAGE_MEMBERS', 'xem đợt tuyển')
     const recruitment = findRecruitment(clubId, params.recruitmentId)
+    const manages = canManageRecruitment(user.value.id, clubId)
+    if (!manages && !(recruitment && isJudgeOf(user.value.id, recruitment))) return forbidden(clubId, 'MANAGE_MEMBERS', 'xem đợt tuyển')
     if (!recruitment) return problem(404, 'Không tìm thấy đợt tuyển.', 'RECRUITMENT_NOT_FOUND')
     return HttpResponse.json(toRecruitmentDetail(recruitment, user.value.id))
   }),
@@ -127,6 +131,7 @@ export const recruitmentHandlers = [
     if (structureLocked(recruitment) && changesStructure(recruitment, body)) {
       return problem(422, 'Đợt tuyển đã mở nên không đổi được giờ mở, các vòng và câu hỏi.', 'RECRUITMENT_STARTED')
     }
+    if (criteriaLocked(recruitment) && changesCriteria(recruitment, body)) return problem(422, 'Đã có phiếu chấm nên không đổi được bộ tiêu chí.', 'CRITERIA_IN_USE')
     const merged: Partial<RecruitmentRequest> = {
       name: body.name ?? recruitment.name,
       description: body.description ?? recruitment.description,
@@ -136,6 +141,7 @@ export const recruitmentHandlers = [
       rounds: body.rounds ?? recruitment.rounds,
       questions: body.questions ?? recruitment.questions,
       judgeIds: body.judgeIds ?? recruitment.judgeIds,
+      criteria: body.criteria ?? recruitment.criteria,
     }
     const { value, errors } = parseRecruitment(clubId, merged, recruitment)
     if (errors.length > 0) return problem(400, 'Thông tin đợt tuyển chưa hợp lệ.', 'VALIDATION', errors)

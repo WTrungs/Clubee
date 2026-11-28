@@ -55,6 +55,7 @@ export type ClubAction =
   | 'MANAGE_CONTRIBUTIONS'
   /** FR-KPI-05: xem bảng xếp hạng điểm (ban chủ nhiệm luôn; thành viên khi CLB bật). */
   | 'VIEW_CONTRIBUTION_LEADERBOARD'
+  | 'VIEW_JUDGING'
 
 /** ST-CLB: Hoạt động ↔ Tạm ngừng; Hoạt động, Tạm ngừng → Giải thể. */
 export type ClubStatus = 'ACTIVE' | 'SUSPENDED' | 'DISSOLVED'

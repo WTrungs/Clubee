@@ -13,6 +13,7 @@ import { recruitmentPeriod, recruitmentStatusDisplay } from '../viewModel/recrui
 import { useRecruitmentDetailViewModel } from '../viewModel/useRecruitmentViewModels'
 import { ApplicationsPanel } from './ApplicationsPanel'
 import { InterviewSlotsPanel } from './InterviewSlotsPanel'
+import { JudgingPanel } from './JudgingPanel'
 import { RecruitmentFormSheet } from './RecruitmentFormSheet'
 import { ResultsPanel } from './ResultsPanel'
 import { RoundReviewPanel } from './RoundReviewPanel'
@@ -68,6 +69,21 @@ function RecruitmentInfo({ recruitment }: { recruitment: RecruitmentDetail }) {
             ))}
           </ul>
         )}
+      </InfoCard>
+      <InfoCard title="Tiêu chí chấm">
+        {recruitment.criteria.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Chưa khai tiêu chí; phiếu chấm có một mục Đánh giá chung tối đa 100 điểm.</p>
+        ) : (
+          <ul aria-label="Tiêu chí chấm" className="divide-y">
+            {recruitment.criteria.map((criterion) => (
+              <li key={criterion.id} className="flex justify-between gap-3 py-2 text-sm first:pt-0 last:pb-0">
+                <span className="[overflow-wrap:anywhere]">{criterion.name}</span>
+                <span className="shrink-0 font-semibold tabular-nums">tối đa {criterion.maxScore}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {recruitment.criteriaLocked && <p className="text-xs text-muted-foreground">Đã có phiếu chấm nên không đổi được bộ tiêu chí.</p>}
       </InfoCard>
       <div className="lg:col-span-2">
         <InfoCard title={`Câu hỏi trong đơn (${recruitment.questions.length})`}>
@@ -131,6 +147,9 @@ export function RecruitmentDetailPage() {
           </TabsContent>
           <TabsContent value="rounds" className="pt-5">
             <RoundReviewPanel clubId={vm.clubId} recruitment={recruitment} active={vm.tab === 'rounds'} />
+          </TabsContent>
+          <TabsContent value="judging" className="pt-5">
+            <JudgingPanel clubId={vm.clubId} recruitment={recruitment} active={vm.tab === 'judging'} />
           </TabsContent>
           <TabsContent value="interviews" className="pt-5">
             <InterviewSlotsPanel clubId={vm.clubId} recruitment={recruitment} active={vm.tab === 'interviews'} />

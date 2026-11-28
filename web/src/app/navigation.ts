@@ -96,7 +96,7 @@ export function buildNavigation(
         { to: `/clubs/${clubId}/finance`, label: 'Tài chính', icon: Wallet },
         // Mục quản lý chỉ hiện khi máy chủ cho phép; trang vẫn tự kiểm quyền.
         ...(clubActions.some((action) => REPORT_ACTIONS.includes(action)) ? [{ to: `/clubs/${clubId}/reports`, label: 'Báo cáo', icon: ChartPie }] : []),
-        ...(clubActions.includes('MANAGE_RECRUITMENT') ? [{ to: `/clubs/${clubId}/recruitments`, label: 'Tuyển thành viên', icon: UserPlus }] : []),
+        ...(clubActions.includes('MANAGE_RECRUITMENT') || clubActions.includes('VIEW_JUDGING') ? [{ to: `/clubs/${clubId}/recruitments`, label: 'Tuyển thành viên', icon: UserPlus }] : []),
       ],
     })
   }

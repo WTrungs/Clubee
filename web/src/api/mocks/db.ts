@@ -29,6 +29,7 @@ import { createClubSeed, type DbClub } from './seed/clubSeed'
 import { createDocumentSeed, createDocumentVersionSeed, type DbDocument, type DbDocumentFile, type DbDocumentVersion } from './seed/documentSeed'
 import { createApplicationSeed, createRecruitmentSeed, type DbApplication, type DbRecruitment } from './seed/recruitmentSeed'
 import { createInterviewBookingSeed, createInterviewSlotSeed, type DbInterviewBooking, type DbInterviewSlot } from './seed/interviewSeed'
+import { createScorecardSeed, type DbScorecard } from './seed/scorecardSeed'
 import {
   createCoHostSeed,
   createEventSeed,
@@ -56,6 +57,7 @@ export type { DbClub } from './seed/clubSeed'
 export type { DbDocument, DbDocumentFile, DbDocumentVersion } from './seed/documentSeed'
 export type { DbApplication, DbRecruitment } from './seed/recruitmentSeed'
 export type { DbInterviewBooking, DbInterviewSlot } from './seed/interviewSeed'
+export type { DbScorecard } from './seed/scorecardSeed'
 export type { DbAdvance } from './seed/advanceSeed'
 export type { DbContributionRecord, DbContributionRuleSet } from './seed/contributionSeed'
 export type { DbAsset, DbAssetHistory, DbAssetIncident, DbAssetLoan, DbIncidentPhoto } from './seed/assetSeed'
@@ -132,6 +134,7 @@ export interface MockDb {
   applications: DbApplication[]
   interviewSlots: DbInterviewSlot[]
   interviewBookings: DbInterviewBooking[]
+  scorecards: DbScorecard[]
   attendance: DbAttendance[]
   attendanceSheets: DbAttendanceSheet[]
   attendanceCodes: DbAttendanceCode[]
@@ -194,6 +197,7 @@ export function createSeed(): MockDb {
     applications: createApplicationSeed(),
     interviewSlots: createInterviewSlotSeed(),
     interviewBookings: createInterviewBookingSeed(),
+    scorecards: createScorecardSeed(),
     documentFiles: [],
     attendance: createAttendanceSeed(),
     attendanceSheets: createAttendanceSheetSeed(),

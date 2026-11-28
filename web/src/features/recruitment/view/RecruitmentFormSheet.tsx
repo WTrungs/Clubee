@@ -9,6 +9,8 @@ import {
   RECRUITMENT_QUESTIONS_MAX,
   RECRUITMENT_ROUND_NAME_MAX,
   RECRUITMENT_ROUNDS_MAX,
+  CRITERIA_MAX,
+  CRITERION_NAME_MAX,
 } from '@/shared/lib/recruitmentRules'
 import { Button } from '@/shared/ui/Button'
 import { DateTimeRow } from '@/shared/ui/DateTimeRow'
@@ -17,7 +19,7 @@ import { FormField } from '@/shared/ui/FormField'
 import { Input, NativeSelect, Textarea } from '@/shared/ui/Input'
 import { Sheet, SheetContent } from '@/shared/ui/Sheet'
 import type { RecruitmentDetail } from '../model/recruitmentTypes'
-import { EMPTY_QUESTION, EMPTY_ROUND } from '../viewModel/recruitmentFormSchema'
+import { EMPTY_CRITERION, EMPTY_QUESTION, EMPTY_ROUND } from '../viewModel/recruitmentFormSchema'
 import { useRecruitmentFormViewModel, type RecruitmentFormViewModel } from '../viewModel/useRecruitmentViewModels'
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
@@ -102,6 +104,40 @@ function RoundRows({ vm }: { vm: RecruitmentFormViewModel }) {
         <Button type="button" variant="outline" size="sm" disabled={vm.rounds.fields.length >= RECRUITMENT_ROUNDS_MAX} onClick={() => vm.rounds.append(EMPTY_ROUND)}>
           <Plus aria-hidden />
           Thêm vòng
+        </Button>
+      )}
+    </Section>
+  )
+}
+
+function CriteriaRows({ vm }: { vm: RecruitmentFormViewModel }) {
+  const { register, formState } = vm.form
+  const errors = formState.errors.criteria
+  return (
+    <Section title="Tiêu chí chấm" hint={vm.criteriaLocked ? 'Đã có phiếu chấm nên không đổi được tiêu chí.' : `Tối đa ${CRITERIA_MAX} tiêu chí; để trống thì giám khảo chấm một mục Đánh giá chung tối đa 100.`}>
+      <ol className="space-y-3">
+        {vm.criteria.fields.map((field, index) => (
+          <li key={field.id} className="grid grid-cols-[1fr_5.5rem] items-start gap-2 rounded-xl border p-3">
+            <FormField label={`Tiêu chí ${index + 1}`} error={errors?.[index]?.name?.message}>
+              <Input maxLength={CRITERION_NAME_MAX} disabled={vm.criteriaLocked} {...register(`criteria.${index}.name`)} />
+            </FormField>
+            <FormField label="Tối đa" error={errors?.[index]?.maxScore?.message}>
+              <Input inputMode="numeric" maxLength={3} className="tabular-nums" disabled={vm.criteriaLocked} {...register(`criteria.${index}.maxScore`)} />
+            </FormField>
+            {!vm.criteriaLocked && (
+              <Button type="button" variant="ghost" size="sm" className="col-span-2 justify-self-end" onClick={() => vm.criteria.remove(index)}>
+                <Trash2 aria-hidden />
+                Bỏ tiêu chí
+              </Button>
+            )}
+          </li>
+        ))}
+      </ol>
+      <RowError message={errors?.message ?? errors?.root?.message} />
+      {!vm.criteriaLocked && (
+        <Button type="button" variant="outline" size="sm" disabled={vm.criteria.fields.length >= CRITERIA_MAX} onClick={() => vm.criteria.append(EMPTY_CRITERION)}>
+          <Plus aria-hidden />
+          Thêm tiêu chí
         </Button>
       )}
     </Section>
@@ -232,6 +268,7 @@ function RecruitmentForm({ editing, onClose, onPendingChange }: { editing: Recru
         <RoundRows vm={vm} />
         <QuestionRows vm={vm} />
         <JudgePicker vm={vm} />
+        <CriteriaRows vm={vm} />
         <FormAlert message={vm.optionsError ? 'Chưa tải được danh sách ban hoặc giám khảo. Đóng rồi mở lại để thử lại.' : vm.errorMessage} />
       </form>
     </SheetContent>

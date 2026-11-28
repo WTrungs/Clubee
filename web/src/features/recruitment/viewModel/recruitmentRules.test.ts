@@ -39,7 +39,7 @@ describe('opening a recruitment (FR-REC-01)', () => {
     const list = await recruitmentRepository.list('c-guitar')
     expect(list.content.map((row) => [row.id, row.status])).toEqual(expect.arrayContaining([[created.id, 'UPCOMING'], ['rec-guitar-k1', 'OPEN']]))
 
-    signInAs('u-ha')
+    signInAs('u-vy')
     expect((await clubRepository.getClub('c-guitar')).allowedActions).not.toContain('MANAGE_RECRUITMENT')
     expect(await fail(recruitmentRepository.list('c-guitar'))).toMatchObject({ status: 403 })
     expect(await fail(recruitmentRepository.get('c-guitar', created.id))).toMatchObject({ status: 403 })
