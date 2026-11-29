@@ -1,0 +1,53 @@
+{
+  "expo": {
+    "name": "Clubee",
+    "slug": "clubee",
+    "scheme": "clubee",
+    "version": "1.0.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "android": {
+      "package": "com.clubee.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#0f1b33",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.POST_NOTIFICATIONS"
+      ],
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-font",
+      "expo-splash-screen",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Clubee cần quyền camera để quét mã QR điểm danh buổi sinh hoạt và sự kiện."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Clubee cần quyền thư viện ảnh để bạn cập nhật ảnh đại diện và đính kèm hình ảnh."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#0b5fbf"
+        }
+      ]
+    ]
+  }
+}
