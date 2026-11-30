@@ -149,12 +149,13 @@ export function AppLayout() {
             )}
             <div className="ml-auto flex shrink-0 items-center gap-1">
               {!admin && (
-                <Button asChild variant="ghost" className="max-sm:w-11 max-sm:px-0 [&_svg]:size-5">
-                  <Link to="/scan" aria-label="Quét QR">
-                    <ScanLine aria-hidden />
-                    <span className="max-sm:hidden">Quét QR</span>
-                  </Link>
-                </Button>
+                <Tooltip content="Quét QR" side="bottom">
+                  <Button asChild variant="ghost" size="icon">
+                    <Link to="/scan" aria-label="Quét QR">
+                      <ScanLine aria-hidden />
+                    </Link>
+                  </Button>
+                </Tooltip>
               )}
               <NotificationBell />
               <ThemeToggle />
