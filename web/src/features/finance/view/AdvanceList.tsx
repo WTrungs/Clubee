@@ -25,7 +25,7 @@ function AdvanceRow({ advance, onOpen }: { advance: AdvanceSummary; onOpen: (id:
         <span className="block truncate text-sm font-semibold">{advance.purpose}</span>
         <span className="block text-xs text-muted-foreground">
           {advance.requester.fullName}
-          {settle ? ` · ${settle}` : ''}
+          {settle ? ` - ${settle}` : ''}
         </span>
         <span className="flex flex-wrap gap-1.5">
           <Badge tone={status.tone}>{status.label}</Badge>

@@ -43,7 +43,7 @@ function ScorecardForm({ clubId, recruitmentId, row, criteria, onClose }: { club
   return (
     <SheetContent
       title={`Phiếu chấm: ${row.application.applicant.fullName}`}
-      description={`Vòng ${row.roundName} · nguyện vọng ${choicesText(row.application.choices)}.`}
+      description={`Vòng ${row.roundName} - nguyện vọng ${choicesText(row.application.choices)}.`}
       footer={
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button variant="ghost" onClick={onClose} disabled={vm.pending}>
@@ -155,7 +155,7 @@ export function JudgingPanel({ clubId, recruitment, active }: { clubId: string; 
                 <div className="min-w-0 space-y-1">
                   <p className="font-semibold">{name}</p>
                   <p className="text-xs text-muted-foreground">
-                    Vòng {row.roundName} · {choicesText(row.application.choices)}
+                    Vòng {row.roundName} - {choicesText(row.application.choices)}
                   </p>
                   <div className="flex flex-wrap items-center gap-1.5">
                     <Badge tone={status.tone}>{status.label}</Badge>

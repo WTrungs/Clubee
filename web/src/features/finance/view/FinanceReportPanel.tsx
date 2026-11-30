@@ -207,7 +207,7 @@ function AttentionLists({ vm, report, clubId }: { vm: FinanceReportViewModel; re
           linkRow(
             `${finance}?view=dues&dues=${encodeURIComponent(row.campaignId)}`,
             row.member.fullName,
-            `${row.campaignName} · ${row.overdue ? 'quá hạn' : 'hạn'} ${formatDate(row.dueOn)}`,
+            `${row.campaignName} - ${row.overdue ? 'quá hạn' : 'hạn'} ${formatDate(row.dueOn)}`,
             formatMoney(row.owed),
           ),
         )}
@@ -223,7 +223,7 @@ function AttentionLists({ vm, report, clubId }: { vm: FinanceReportViewModel; re
         footer={<Pagination page={vm.overduePage} totalPages={vm.overdueTotalPages} onPageChange={vm.setOverduePage} />}
       >
         {vm.overdueAdvances.map((advance) =>
-          linkRow(`${finance}?adv=${encodeURIComponent(advance.id)}`, advance.purpose, `${advance.requester.fullName} · hạn ${formatDate(advance.settleBy)}`, formatMoney(advance.amount)),
+          linkRow(`${finance}?adv=${encodeURIComponent(advance.id)}`, advance.purpose, `${advance.requester.fullName} - hạn ${formatDate(advance.settleBy)}`, formatMoney(advance.amount)),
         )}
       </AttentionList>
       <AttentionList
@@ -236,7 +236,7 @@ function AttentionLists({ vm, report, clubId }: { vm: FinanceReportViewModel; re
         empty="Không có khoản nào trong kỳ."
       >
         {report.flagged.map((row) =>
-          linkRow(`${finance}?tx=${encodeURIComponent(row.transactionId)}`, row.description, `${row.person.fullName} · ${formatDate(row.occurredOn)} · ${row.fundName}`, formatMoney(row.amount)),
+          linkRow(`${finance}?tx=${encodeURIComponent(row.transactionId)}`, row.description, `${row.person.fullName} - ${formatDate(row.occurredOn)} - ${row.fundName}`, formatMoney(row.amount)),
         )}
       </AttentionList>
     </div>

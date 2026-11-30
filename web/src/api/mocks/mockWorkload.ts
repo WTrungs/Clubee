@@ -45,7 +45,7 @@ function peopleIn(clubId: string, scope: WorkloadScope): Map<string, string | nu
     if (leadId) people.set(leadId, 'Trưởng BTC')
     for (const staff of db.eventStaff.filter((candidate) => candidate.eventId === scope.id && candidate.leftAt === null)) {
       if (people.has(staff.userId)) continue
-      const kind = staff.kind === 'COLLABORATOR' ? ' · CTV' : staff.kind === 'CO_HOST' ? ' · CLB đồng tổ chức' : ''
+      const kind = staff.kind === 'COLLABORATOR' ? ' - CTV' : staff.kind === 'CO_HOST' ? ' - CLB đồng tổ chức' : ''
       people.set(staff.userId, `Tiểu ban ${subcommitteeName(staff.subcommitteeId)}${kind}`)
     }
     return people

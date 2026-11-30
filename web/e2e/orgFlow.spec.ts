@@ -92,7 +92,7 @@ test.describe('Cơ cấu', () => {
     await page.getByRole('button', { name: 'Gán trưởng, phó ban' }).click()
     const assign = page.getByRole('dialog', { name: 'Gán chức vụ' })
     await expect(assign.getByRole('combobox', { name: 'Chức vụ', exact: true })).toHaveValue('DEPARTMENT_HEAD')
-    await assign.getByRole('combobox', { name: 'Người giữ chức vụ' }).selectOption({ label: 'Lương Trung Hiếu · Ban Thiết kế' })
+    await assign.getByRole('combobox', { name: 'Người giữ chức vụ' }).selectOption({ label: 'Lương Trung Hiếu - Ban Thiết kế' })
     await snap(page, testInfo, 'assignPosition')
     await assign.getByRole('button', { name: 'Gán chức vụ' }).click()
     await expect(page.getByText('Đã gán Trưởng ban Thiết kế cho Lương Trung Hiếu.')).toBeVisible()

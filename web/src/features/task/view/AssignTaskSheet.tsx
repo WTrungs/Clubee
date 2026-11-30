@@ -80,7 +80,7 @@ export function AssignTaskSheet({ clubId, clubName, open, onOpenChange }: Assign
                   <option value="">Chọn phạm vi…</option>
                   {vm.scopes.map((scope) => (
                     <option key={scopeKeyOf(scope)} value={scopeKeyOf(scope)}>
-                      {scope.eventName ? `${scope.eventName} · ${scope.name}` : scope.name}
+                      {scope.eventName ? `${scope.eventName} - ${scope.name}` : scope.name}
                     </option>
                   ))}
                 </NativeSelect>

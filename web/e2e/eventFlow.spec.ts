@@ -69,7 +69,7 @@ test.describe('Sự kiện', () => {
     await switchUser(page, 'Lê Thu Hà', 'bao.tran@demo.test')
     await openWinterRegistrations()
     await page.getByRole('button', { name: 'Vào danh sách chờ' }).click()
-    await expect(page.getByRole('region', { name: 'Tình hình đăng ký' }).getByText('Danh sách chờ · #1')).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Tình hình đăng ký' }).getByText('Danh sách chờ - #1')).toBeVisible()
 
     await switchUser(page, 'Trần Quốc Bảo', 'ha.le@demo.test')
     await openWinterRegistrations()
@@ -137,7 +137,7 @@ test.describe('Sự kiện', () => {
     const create = page.getByRole('dialog', { name: 'Lập tiểu ban' })
     await create.getByRole('textbox', { name: 'Tên tiểu ban' }).fill('Lễ tân')
     await create.getByRole('textbox', { name: 'Chỉ tiêu nhân sự' }).fill('2')
-    await create.getByRole('combobox', { name: 'Trưởng tiểu ban' }).selectOption({ label: 'Võ Ngọc Mai · Ban Hậu cần' })
+    await create.getByRole('combobox', { name: 'Trưởng tiểu ban' }).selectOption({ label: 'Võ Ngọc Mai - Ban Hậu cần' })
     await create.getByRole('button', { name: 'Lập tiểu ban' }).click()
     await expect(page.getByText('Đã lập tiểu ban Lễ tân.')).toBeVisible()
 
@@ -159,7 +159,7 @@ test.describe('Sự kiện', () => {
     await sheet.getByRole('textbox', { name: 'Tên sự kiện' }).fill('Buổi tập mở cho tân thành viên')
     await sheet.getByRole('textbox', { name: 'Địa điểm' }).fill('Phòng tập B1')
     await sheet.getByRole('textbox', { name: 'Số chỗ' }).fill('20')
-    await sheet.getByRole('combobox', { name: 'Trưởng BTC' }).selectOption({ label: 'Lý Tuấn Kiệt · Ban Chuyên môn' })
+    await sheet.getByRole('combobox', { name: 'Trưởng BTC' }).selectOption({ label: 'Lý Tuấn Kiệt - Ban Chuyên môn' })
     await snap(page, testInfo, 'eventForm')
     await sheet.getByRole('button', { name: 'Tạo sự kiện' }).click()
     await expect(page.getByRole('heading', { name: 'Buổi tập mở cho tân thành viên' })).toBeVisible()

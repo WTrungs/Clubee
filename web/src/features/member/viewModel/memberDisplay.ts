@@ -107,7 +107,7 @@ export function approvalTargets(allowed: MemberTransitionAction[]): Array<{ acti
 /** Dòng dưới tên ở sheet chi tiết: chức danh (nếu có), ban, trạng thái. */
 export function memberSubtitle(member: Pick<MemberSummary, 'displayTitle' | 'department' | 'status'>): string {
   const parts = [member.displayTitle, member.department ? `Ban ${member.department.name}` : 'Chưa có ban', memberStatusDisplay[member.status].label]
-  return parts.filter((part): part is string => Boolean(part)).join(' · ')
+  return parts.filter((part): part is string => Boolean(part)).join(' - ')
 }
 
 export const memberInfoFieldLabel: Record<MemberInfoField, string> = {

@@ -70,14 +70,14 @@ export function NewsPage() {
                   <NewsCover imageUrl={news.imageUrl} />
                   <span className="flex flex-1 flex-col gap-2 p-4">
                     {vm.canManage && (
-                      <Badge tone={newsStatusDisplay[news.status].tone} dot className="self-start">
+                      <Badge tone={newsStatusDisplay[news.status].tone} className="self-start">
                         {newsStatusDisplay[news.status].label}
                       </Badge>
                     )}
                     <span className="line-clamp-2 font-semibold group-hover:text-primary">{news.title}</span>
                     <span className="line-clamp-3 text-sm text-muted-foreground">{news.excerpt}</span>
                     <span className="mt-auto pt-1 text-xs text-muted-foreground">
-                      {news.publishedAt ? formatDate(news.publishedAt) : `Sửa ${formatDate(news.updatedAt)}`} · {news.author.fullName}
+                      {news.publishedAt ? formatDate(news.publishedAt) : `Sửa ${formatDate(news.updatedAt)}`} - {news.author.fullName}
                     </span>
                   </span>
                 </button>

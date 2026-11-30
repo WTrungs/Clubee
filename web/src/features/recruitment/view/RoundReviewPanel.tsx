@@ -25,7 +25,7 @@ function ScorecardList({ scorecards }: { scorecards: ReturnType<typeof useRoundS
   if (scorecards.cards.length === 0) return <p className="text-sm text-muted-foreground">Chưa có phiếu chấm của giám khảo.</p>
   return (
     <section aria-label="Phiếu chấm" className="space-y-2 rounded-xl bg-muted/60 p-3">
-      <p className="text-sm font-semibold">Phiếu chấm{scorecards.average !== null ? ` · trung bình ${scorecards.average}/100` : ''}</p>
+      <p className="text-sm font-semibold">Phiếu chấm{scorecards.average !== null ? ` - trung bình ${scorecards.average}/100` : ''}</p>
       <ul className="space-y-2">
         {scorecards.cards.map((card) => (
           <li key={card.id} className="text-sm">
@@ -77,7 +77,7 @@ function ReviewForm({ clubId, recruitmentId, target, vm }: { clubId: string; rec
   return (
     <DialogContent
       title={`Xét vòng: ${target.application.applicant.fullName}`}
-      description={`${target.roundName} · nguyện vọng ${choicesText(target.application.choices)}.`}
+      description={`${target.roundName} - nguyện vọng ${choicesText(target.application.choices)}.`}
       footer={
         <>
           <Button variant="ghost" onClick={vm.close} disabled={vm.pending}>
@@ -175,16 +175,16 @@ export function RoundReviewPanel({ clubId, recruitment, active }: { clubId: stri
                     </p>
                     {application.priorHistory && <p className="text-xs text-status-warning">{priorHistoryText(application.priorHistory)}</p>}
                     <p className="text-xs text-muted-foreground">
-                      {choicesText(application.choices)} · tổng điểm {application.totalScore}
+                      {choicesText(application.choices)} - tổng điểm {application.totalScore}
                     </p>
                     {interview && (
                       <p className="text-xs">
-                        <span className="font-semibold">Ca phỏng vấn:</span> {formatTimeRange(interview.startsAt, interview.endsAt)} · {interview.location}
+                        <span className="font-semibold">Ca phỏng vấn:</span> {formatTimeRange(interview.startsAt, interview.endsAt)} - {interview.location}
                       </p>
                     )}
                     {result && (
                       <p className="text-sm [overflow-wrap:anywhere]">
-                        <Badge tone={result.result === 'PASS' ? 'success' : 'danger'}>{result.result === 'PASS' ? `Đạt · ${result.score ?? 0} điểm` : 'Loại'}</Badge>
+                        <Badge tone={result.result === 'PASS' ? 'success' : 'danger'}>{result.result === 'PASS' ? `Đạt - ${result.score ?? 0} điểm` : 'Loại'}</Badge>
                         {result.note && <span className="ml-2 text-muted-foreground">{result.note}</span>}
                       </p>
                     )}

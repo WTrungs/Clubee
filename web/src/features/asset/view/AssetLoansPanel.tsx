@@ -50,10 +50,10 @@ export function AssetLoansPanel({ vm }: { vm: LoansViewModel }) {
                         {loan.quantity} {loan.asset.name}
                       </span>
                       <span className="block text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                        {loan.borrower.fullName} · {formatDate(loan.borrowOn)} đến {formatDate(loan.dueOn)}
+                        {loan.borrower.fullName} - {formatDate(loan.borrowOn)} đến {formatDate(loan.dueOn)}
                       </span>
                     </span>
-                    <Badge tone={badge.tone} dot className="self-start sm:self-center">
+                    <Badge tone={badge.tone} className="self-start sm:self-center">
                       {badge.label}
                     </Badge>
                   </button>

@@ -83,7 +83,7 @@ describe('department plan summary (FR-TERM-01)', () => {
   })
 
   it('counts renamed departments as kept and leaves zero parts out', () => {
-    expect(planSummary([kept, renamed, fresh, dropped])).toBe('Giữ 2 ban · đổi tên 1 · thêm 1 · bỏ 1')
+    expect(planSummary([kept, renamed, fresh, dropped])).toBe('Giữ 2 ban - đổi tên 1 - thêm 1 - bỏ 1')
     expect(planSummary([kept, kept])).toBe('Giữ 2 ban')
     expect(planSummary([])).toBe('Giữ 0 ban')
   })

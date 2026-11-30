@@ -39,7 +39,7 @@ export function StaffSignupAdmin({ event, canManage }: { event: EventDetail; can
                       {request.person.fullName} → Tiểu ban {request.subcommitteeName}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {request.quota !== null && `${request.memberCount}/${request.quota} người · `}
+                      {request.quota !== null && `${request.memberCount}/${request.quota} người - `}
                       {formatDateTime(request.createdAt)}
                     </p>
                     <p className="break-words">“{request.note}”</p>

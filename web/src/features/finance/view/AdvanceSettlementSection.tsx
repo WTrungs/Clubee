@@ -24,7 +24,7 @@ function LineItem({ line, vm }: { line: AdvanceLine; vm: AdvanceSettlementViewMo
         <div className="min-w-0 space-y-1">
           <p className="text-sm font-semibold break-words">{line.description}</p>
           <p className="text-xs text-muted-foreground">
-            Chi ngày {formatDate(line.spentOn)} · nộp {formatDateTime(line.submittedAt)}
+            Chi ngày {formatDate(line.spentOn)} - nộp {formatDateTime(line.submittedAt)}
           </p>
         </div>
         <span className="shrink-0 text-sm font-bold tabular-nums">{formatMoney(line.amount)}</span>

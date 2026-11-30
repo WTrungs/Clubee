@@ -49,7 +49,7 @@ function AgendaItem({ item }: { item: CalendarItem }) {
         </span>
         <span className={cn('block font-bold', item.cancelled && 'text-muted-foreground line-through')}>{item.title}</span>
         <span className="block text-sm text-muted-foreground">
-          {formatTimeRange(item.startAt, item.endAt)} · {item.clubName}
+          {formatTimeRange(item.startAt, item.endAt)} - {item.clubName}
         </span>
         <span className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
           <MapPin aria-hidden className="size-4 shrink-0" />

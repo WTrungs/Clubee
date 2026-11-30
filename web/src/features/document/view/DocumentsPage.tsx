@@ -72,11 +72,11 @@ function VersionHistory({ vm, document }: { vm: DocumentsViewModel; document: Do
                 {version.current && <Badge tone="success">Hiện hành</Badge>}
               </p>
               <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                {version.fileName} · {formatFileSize(version.fileSize)}
+                {version.fileName} - {formatFileSize(version.fileSize)}
               </p>
               {version.note && <p className="[overflow-wrap:anywhere]">{version.note}</p>}
               <p className="text-xs text-muted-foreground">
-                {version.uploadedBy.fullName} · {formatDateTime(version.uploadedAt)}
+                {version.uploadedBy.fullName} - {formatDateTime(version.uploadedAt)}
               </p>
             </div>
             <Button
@@ -100,7 +100,7 @@ function DocumentDetailSheet({ vm }: { vm: DocumentsViewModel }) {
   const document = vm.detail
   return (
     <Sheet open={vm.detailId !== null} onOpenChange={(open) => !open && vm.closeDetail()}>
-      <SheetContent title={document?.title ?? 'Tài liệu'} description={document ? `${document.fileName} · ${formatFileSize(document.fileSize)}` : undefined}>
+      <SheetContent title={document?.title ?? 'Tài liệu'} description={document ? `${document.fileName} - ${formatFileSize(document.fileSize)}` : undefined}>
         <div className="space-y-5 p-5">
           {vm.detailLoading && <Skeleton className="h-40 w-full rounded-2xl" />}
           {vm.detailError && <ErrorState error={vm.detailError} />}
@@ -122,7 +122,7 @@ function DocumentDetailSheet({ vm }: { vm: DocumentsViewModel }) {
                 <div>
                   <dt className="text-xs font-semibold text-muted-foreground">Tải lên</dt>
                   <dd>
-                    {document.uploadedBy.fullName} · {formatDateTime(document.uploadedAt)}
+                    {document.uploadedBy.fullName} - {formatDateTime(document.uploadedAt)}
                   </dd>
                 </div>
               </dl>
@@ -260,8 +260,8 @@ export function DocumentsPage() {
                         {document.title}
                       </button>
                       <span className="block text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                        {document.fileName} · {formatFileSize(document.fileSize)}
-                        {document.currentVersion > 1 && ` · Bản ${document.currentVersion}`}
+                        {document.fileName} - {formatFileSize(document.fileSize)}
+                        {document.currentVersion > 1 && ` - Bản ${document.currentVersion}`}
                       </span>
                       <HiddenNote document={document} />
                       {document.tags.length > 0 && (
@@ -298,11 +298,11 @@ export function DocumentsPage() {
                   {document.title}
                 </button>
                 <p className="text-xs text-muted-foreground">
-                  {document.owner.name} · {document.term?.name ?? 'Không gắn nhiệm kỳ'}
+                  {document.owner.name} - {document.term?.name ?? 'Không gắn nhiệm kỳ'}
                 </p>
                 <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                  {document.fileName} · {formatFileSize(document.fileSize)}
-                  {document.currentVersion > 1 && ` · Bản ${document.currentVersion}`} · {document.uploadedBy.fullName}, {formatDate(document.uploadedAt)}
+                  {document.fileName} - {formatFileSize(document.fileSize)}
+                  {document.currentVersion > 1 && ` - Bản ${document.currentVersion}`} - {document.uploadedBy.fullName}, {formatDate(document.uploadedAt)}
                 </p>
                 <HiddenNote document={document} />
                 <div className="flex flex-wrap gap-2">

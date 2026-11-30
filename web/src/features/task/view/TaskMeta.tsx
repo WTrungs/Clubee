@@ -9,7 +9,7 @@ import { taskPriorityDisplay, taskStatusDisplay } from '../viewModel/taskDisplay
 export function TaskStatusBadge({ status }: { status: TaskStatus }) {
   const display = taskStatusDisplay[status]
   return (
-    <Badge tone={display.tone} dot>
+    <Badge tone={display.tone}>
       {display.label}
     </Badge>
   )
@@ -60,7 +60,7 @@ export function DueLabel({
 /** Nhãn nhắc việc sắp đến hạn theo số ngày CLB cấu hình (FR-TASK-06). */
 export function DueSoonBadge() {
   return (
-    <Badge tone="warning" dot>
+    <Badge tone="warning">
       Sắp đến hạn
     </Badge>
   )

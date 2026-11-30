@@ -70,7 +70,7 @@ export function PublicDirectoryPage() {
                       <p className="mt-1 flex flex-wrap items-center gap-1.5">
                         <Badge tone="neutral">{club.field}</Badge>
                         {club.openRecruitmentCount > 0 && (
-                          <Badge tone="success" dot>
+                          <Badge tone="success">
                             Đang tuyển
                           </Badge>
                         )}

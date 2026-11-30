@@ -8,7 +8,7 @@ export function GuestTicket({ pass }: { pass: GuestPass }) {
   const tone = pass.status === 'CANCELLED' ? 'neutral' : pass.status === 'WAITLISTED' ? 'warning' : 'success'
   return (
     <div className="flex flex-col items-center gap-3 rounded-2xl border bg-card p-5 text-center shadow-sm">
-      <Badge tone={tone} dot>
+      <Badge tone={tone}>
         {guestPassStatusText(pass)}
       </Badge>
       <div className={pass.status === 'CANCELLED' ? 'opacity-30' : undefined}>
@@ -18,7 +18,7 @@ export function GuestTicket({ pass }: { pass: GuestPass }) {
       <p className="font-mono text-2xl font-bold tracking-[0.2em]">{pass.code}</p>
       <p className="text-sm">
         <span className="font-semibold">{pass.fullName}</span>
-        {(pass.emailHint ?? pass.phoneHint) && <span className="text-muted-foreground"> · {pass.emailHint ?? pass.phoneHint}</span>}
+        {(pass.emailHint ?? pass.phoneHint) && <span className="text-muted-foreground"> - {pass.emailHint ?? pass.phoneHint}</span>}
       </p>
     </div>
   )

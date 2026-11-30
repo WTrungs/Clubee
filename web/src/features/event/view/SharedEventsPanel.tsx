@@ -55,7 +55,7 @@ function SharedEventCard({ item, actions }: { item: SharedEvent; actions?: React
       {note && <p className="text-sm text-muted-foreground">{note}</p>}
       <p className="text-xs text-muted-foreground">
         {item.invitedBy.fullName} mời lúc {formatDateTime(item.invitedAt)}
-        {item.decidedBy && item.decidedAt ? ` · ${item.decidedBy.fullName} trả lời lúc ${formatDateTime(item.decidedAt)}` : ''}
+        {item.decidedBy && item.decidedAt ? ` - ${item.decidedBy.fullName} trả lời lúc ${formatDateTime(item.decidedAt)}` : ''}
       </p>
       {actions}
     </li>

@@ -22,7 +22,7 @@ export function BoardBlock({ clubName, term, board, loading, error, onRevoke }: 
       <p className="flex items-center gap-1.5 text-xs font-semibold text-brand-foreground/75">
         <CalendarRange aria-hidden className="size-3.5" />
         {term
-          ? `${term.name} · ${formatDate(term.startOn)} – ${formatDate(term.endOn)}${term.status === 'HANDING_OVER' ? ' · Đang bàn giao' : ''}`
+          ? `${term.name} - ${formatDate(term.startOn)} – ${formatDate(term.endOn)}${term.status === 'HANDING_OVER' ? ' - Đang bàn giao' : ''}`
           : 'Chưa có nhiệm kỳ đang chạy'}
       </p>
       <h3 className="mt-1 text-xl font-bold">{clubName}</h3>

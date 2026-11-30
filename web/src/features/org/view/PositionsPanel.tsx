@@ -87,7 +87,7 @@ function PositionCards({ positions }: { positions: Position[] }) {
               <div className="min-w-0 flex-1">
                 <p className="font-semibold">{position.holder.fullName}</p>
                 <p className="text-sm">
-                  {positionRoleLabel[position.role]} · {position.scope.name}
+                  {positionRoleLabel[position.role]} - {position.scope.name}
                 </p>
               </div>
               <StatusBadge position={position} />

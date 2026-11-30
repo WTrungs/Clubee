@@ -24,7 +24,7 @@ export function MyAbsenceCard({ clubId, session }: { clubId: string; session: Se
           Xin phép vắng
         </h2>
         {display && (
-          <Badge tone={display.tone} dot>
+          <Badge tone={display.tone}>
             {display.label}
           </Badge>
         )}

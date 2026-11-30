@@ -47,7 +47,7 @@ describe('department form and labels (FR-ORG-01)', () => {
   it('names positions with their scope', () => {
     expect(positionTitle({ role: 'PRESIDENT', scope: { type: 'CLUB', id: 'c', name: 'CLB Guitar' } })).toBe('Chủ nhiệm')
     expect(positionTitle({ role: 'DEPARTMENT_HEAD', scope: { type: 'DEPARTMENT', id: 'd', name: 'Thiết kế' } })).toBe('Trưởng ban Thiết kế')
-    expect(positionTitle({ role: 'EVENT_LEAD', scope: { type: 'EVENT', id: 'e', name: 'Đêm nhạc' } })).toBe('Trưởng BTC · Đêm nhạc')
+    expect(positionTitle({ role: 'EVENT_LEAD', scope: { type: 'EVENT', id: 'e', name: 'Đêm nhạc' } })).toBe('Trưởng BTC - Đêm nhạc')
     expect(needsDepartment('DEPARTMENT_VICE_HEAD')).toBe(true)
     expect(needsDepartment('TREASURER')).toBe(false)
   })

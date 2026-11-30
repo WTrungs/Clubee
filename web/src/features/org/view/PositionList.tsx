@@ -23,7 +23,7 @@ export function PositionList({ positions, show, onRevoke, tone = 'default' }: Po
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold">{show === 'holder' ? position.holder.fullName : positionTitle(position)}</p>
             <p className={cn('text-xs', muted)}>
-              {show === 'holder' ? `${positionTitle(position)} · ` : ''}
+              {show === 'holder' ? `${positionTitle(position)} - ` : ''}
               {positionPeriod(position)}
               {position.status === 'UPCOMING' && <span className="font-semibold"> (chưa hiệu lực)</span>}
             </p>

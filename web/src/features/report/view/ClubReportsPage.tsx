@@ -74,7 +74,7 @@ function ClubTab({ report, clubId }: { report: ClubReport; clubId: string }) {
                         </Link>
                         <span className="block text-xs text-muted-foreground">
                           {row.departmentName ? `Ban ${row.departmentName}` : 'Toàn CLB'}
-                          {!row.closed && ' · Chưa chốt'}
+                          {!row.closed && ' - Chưa chốt'}
                         </span>
                       </td>
                       <td className="px-4 py-3">{dayLabel(row.date)}</td>
@@ -95,12 +95,12 @@ function ClubTab({ report, clubId }: { report: ClubReport; clubId: string }) {
                     {row.title}
                   </Link>
                   <p className="text-xs text-muted-foreground">
-                    {dayLabel(row.date)} · {row.departmentName ? `Ban ${row.departmentName}` : 'Toàn CLB'}
-                    {!row.closed && ' · Chưa chốt'}
+                    {dayLabel(row.date)} - {row.departmentName ? `Ban ${row.departmentName}` : 'Toàn CLB'}
+                    {!row.closed && ' - Chưa chốt'}
                   </p>
                   <p className="text-sm">
-                    Tỷ lệ <span className="font-bold">{rateLabel(row.tally.rate)}</span> · Có mặt {row.tally.present} · Đi muộn {row.tally.late} · Vắng có phép{' '}
-                    {row.tally.excused} · Vắng không phép {row.tally.absent}
+                    Tỷ lệ <span className="font-bold">{rateLabel(row.tally.rate)}</span> - Có mặt {row.tally.present} - Đi muộn {row.tally.late} - Vắng có phép{' '}
+                    {row.tally.excused} - Vắng không phép {row.tally.absent}
                   </p>
                 </li>
               ))}
@@ -238,10 +238,10 @@ function DepartmentTab({ report }: { report: DepartmentReport }) {
                   </div>
                   {row.positionTitle && <p className="text-xs text-muted-foreground">{row.positionTitle}</p>}
                   <p className="text-sm">
-                    Đang làm {row.tasks.open} · Xong {row.tasks.doneOnTime + row.tasks.doneLate} (trễ {row.tasks.doneLate}) · Quá hạn {row.tasks.overdue}
+                    Đang làm {row.tasks.open} - Xong {row.tasks.doneOnTime + row.tasks.doneLate} (trễ {row.tasks.doneLate}) - Quá hạn {row.tasks.overdue}
                   </p>
                   <p className="text-sm">
-                    Chuyên cần <span className="font-semibold">{rateLabel(row.attendance.rate)}</span> · {row.attendance.total} lượt
+                    Chuyên cần <span className="font-semibold">{rateLabel(row.attendance.rate)}</span> - {row.attendance.total} lượt
                   </p>
                 </li>
               ))}

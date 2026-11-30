@@ -103,12 +103,12 @@ function HistoryTab({ vm }: { vm: MyActivityViewModel }) {
                     </Link>
                   )}
                   <span className="block text-xs text-muted-foreground">
-                    {row.activity.type === 'SESSION' ? 'Sinh hoạt' : 'Sự kiện'} · {formatDate(`${row.date}T12:00:00+07:00`)}
+                    {row.activity.type === 'SESSION' ? 'Sinh hoạt' : 'Sự kiện'} - {formatDate(`${row.date}T12:00:00+07:00`)}
                   </span>
                 </span>
                 <span className="flex flex-wrap items-center gap-2">
                   {row.edited && <Badge tone="info">Đã sửa</Badge>}
-                  <Badge tone={display.tone} dot>
+                  <Badge tone={display.tone}>
                     {display.label}
                   </Badge>
                 </span>
@@ -160,8 +160,8 @@ export function MyActivityPage() {
             <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
               <Badge tone={memberStatusDisplay[vm.club.status].tone}>{memberStatusDisplay[vm.club.status].label}</Badge>
               {vm.club.departmentName && <span>Ban {vm.club.departmentName}</span>}
-              {vm.club.joinedOn && <span>· Gia nhập {formatDate(`${vm.club.joinedOn}T12:00:00+07:00`)}</span>}
-              {vm.club.leftOn && <span>· Rời {formatDate(`${vm.club.leftOn}T12:00:00+07:00`)}</span>}
+              {vm.club.joinedOn && <span>- Gia nhập {formatDate(`${vm.club.joinedOn}T12:00:00+07:00`)}</span>}
+              {vm.club.leftOn && <span>- Rời {formatDate(`${vm.club.leftOn}T12:00:00+07:00`)}</span>}
             </p>
           )}
           {vm.periodsError && <ErrorState error={vm.periodsError} onRetry={vm.retryPeriods} />}

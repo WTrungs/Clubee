@@ -47,7 +47,7 @@ function ResultCard({ result, outcome, onScanAgain }: { result: AttendanceCheckI
         <div>
           <dt className="text-xs text-muted-foreground">Trạng thái</dt>
           <dd className="mt-1">
-            <Badge tone={status.tone} dot>
+            <Badge tone={status.tone}>
               {status.label}
             </Badge>
           </dd>

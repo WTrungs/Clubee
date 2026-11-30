@@ -45,7 +45,7 @@ export function ContributionSummaryView({ summary, clubId }: { summary: Contribu
                   </span>
                   <span className="block text-xs text-muted-foreground">
                     {formatDateTime(record.at)}
-                    {record.adjustedBy ? ` · ${record.adjustedBy.fullName} điều chỉnh` : ''}
+                    {record.adjustedBy ? ` - ${record.adjustedBy.fullName} điều chỉnh` : ''}
                   </span>
                 </span>
               </li>

@@ -75,7 +75,7 @@ function Entry({ entry, open, onToggle }: { entry: AuditLogEntry; open: boolean;
           </span>
           <span className="block text-sm [overflow-wrap:anywhere]">{entry.objectLabel}</span>
           <span className="block text-xs text-muted-foreground">
-            {entry.actor.fullName} · {formatDateTime(entry.at)}
+            {entry.actor.fullName} - {formatDateTime(entry.at)}
           </span>
         </span>
         <ChevronDown aria-hidden className={cn('mt-1 size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} />

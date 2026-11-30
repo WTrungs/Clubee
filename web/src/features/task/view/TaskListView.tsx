@@ -43,7 +43,7 @@ export function TaskListView({ vm, showClub }: { vm: TaskWorkspaceViewModel; sho
                       {task.title}
                     </button>
                     <p className="truncate text-xs text-muted-foreground">
-                      {showClub ? `${task.clubName} · ` : ''}
+                      {showClub ? `${task.clubName} - ` : ''}
                       {task.scope.name}
                     </p>
                   </td>

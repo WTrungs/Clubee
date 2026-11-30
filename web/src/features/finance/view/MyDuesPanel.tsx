@@ -39,11 +39,11 @@ function DuesCard({ clubId, item, highlighted }: { clubId: string; item: MyDuesI
         <div className="min-w-0">
           <h3 className="font-bold [overflow-wrap:anywhere]">{item.campaign.name}</h3>
           <p className="text-sm text-muted-foreground">
-            {duesDeadlineText(item.campaign.dueOn)} · {duesCampaignStatusDisplay[item.campaign.status].label}
+            {duesDeadlineText(item.campaign.dueOn)} - {duesCampaignStatusDisplay[item.campaign.status].label}
           </p>
         </div>
         <p className="flex flex-wrap gap-1.5">
-          <Badge tone={status.tone} dot>
+          <Badge tone={status.tone}>
             {status.label}
           </Badge>
           {item.overdue && <Badge tone="danger">Quá hạn</Badge>}
@@ -72,7 +72,7 @@ function DuesCard({ clubId, item, highlighted }: { clubId: string; item: MyDuesI
                 >
                   {formatMoney(payment.amount)} ngày {formatDate(payment.paidOn)}
                 </Link>
-                <span className="text-muted-foreground">· {payment.confirmedBy.fullName} xác nhận</span>
+                <span className="text-muted-foreground">- {payment.confirmedBy.fullName} xác nhận</span>
               </li>
             ))}
           </ul>

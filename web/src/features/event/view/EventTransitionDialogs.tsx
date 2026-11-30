@@ -44,7 +44,7 @@ function ApproveForm({ vm }: { vm: EventDetailViewModel }) {
             {vm.leadCandidates.map((candidate) => (
               <option key={candidate.id} value={candidate.id}>
                 {candidate.fullName}
-                {candidate.id === proposer?.id ? ' (người đề xuất)' : candidate.departmentName ? ` · Ban ${candidate.departmentName}` : ''}
+                {candidate.id === proposer?.id ? ' (người đề xuất)' : candidate.departmentName ? ` - Ban ${candidate.departmentName}` : ''}
               </option>
             ))}
           </NativeSelect>

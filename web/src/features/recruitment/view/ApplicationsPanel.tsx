@@ -26,14 +26,14 @@ function ApplicantHistorySection({ history }: { history: ApplicantHistory }) {
           <li key={application.id} className="rounded-lg bg-card p-3">
             <p className="font-semibold [overflow-wrap:anywhere]">{application.recruitment.name}</p>
             <p className="text-xs text-muted-foreground">
-              Nộp {formatDate(application.submittedAt)} · {applicationStatusDisplay[application.status].label}
-              {application.outcome?.departmentName ? ` · Ban ${application.outcome.departmentName}` : ''} · tổng điểm {application.totalScore}
+              Nộp {formatDate(application.submittedAt)} - {applicationStatusDisplay[application.status].label}
+              {application.outcome?.departmentName ? ` - Ban ${application.outcome.departmentName}` : ''} - tổng điểm {application.totalScore}
             </p>
             {application.roundResults.length > 0 && (
               <ul className="mt-1 space-y-0.5">
                 {application.roundResults.map((result) => (
                   <li key={result.roundName} className="[overflow-wrap:anywhere]">
-                    {result.roundName}: {result.result === 'PASS' ? `Đạt · ${result.score ?? 0} điểm` : `Loại · ${result.note}`}
+                    {result.roundName}: {result.result === 'PASS' ? `Đạt - ${result.score ?? 0} điểm` : `Loại - ${result.note}`}
                   </li>
                 ))}
               </ul>
@@ -66,7 +66,7 @@ function ApplicationDetailSheet({ vm }: { vm: ApplicationsViewModel }) {
           {detail && (
             <>
               <div className="flex flex-wrap items-center gap-2">
-                <Badge tone={applicationStatusDisplay[detail.status].tone} dot>
+                <Badge tone={applicationStatusDisplay[detail.status].tone}>
                   {applicationStatusDisplay[detail.status].label}
                 </Badge>
                 {detail.studentId && <span className="text-sm text-muted-foreground">MSSV {detail.studentId}</span>}
@@ -77,16 +77,16 @@ function ApplicationDetailSheet({ vm }: { vm: ApplicationsViewModel }) {
               <ApplicantHistorySection history={detail.history} />
               {detail.roundResults.length > 0 && (
                 <section aria-label="Kết quả từng vòng" className="space-y-2">
-                  <h3 className="text-sm font-bold">Kết quả từng vòng · tổng điểm {detail.totalScore}</h3>
+                  <h3 className="text-sm font-bold">Kết quả từng vòng - tổng điểm {detail.totalScore}</h3>
                   <ol className="space-y-2">
                     {detail.roundResults.map((result) => (
                       <li key={result.roundId} className="rounded-xl bg-muted/60 p-3 text-sm">
                         <p className="font-semibold">
-                          {result.roundName}: {result.result === 'PASS' ? `Đạt · ${result.score ?? 0} điểm` : 'Loại'}
+                          {result.roundName}: {result.result === 'PASS' ? `Đạt - ${result.score ?? 0} điểm` : 'Loại'}
                         </p>
                         {result.note && <p className="text-muted-foreground [overflow-wrap:anywhere]">{result.note}</p>}
                         <p className="text-xs text-muted-foreground">
-                          {result.by.fullName} · {formatDateTime(result.at)}
+                          {result.by.fullName} - {formatDateTime(result.at)}
                         </p>
                       </li>
                     ))}
@@ -158,10 +158,10 @@ export function ApplicationsPanel({ clubId, recruitment, active }: { clubId: str
                       )}
                     </span>
                     <span className="block text-xs text-muted-foreground">
-                      {choicesText(row.choices)} · {formatDate(row.submittedAt)}
+                      {choicesText(row.choices)} - {formatDate(row.submittedAt)}
                     </span>
                   </span>
-                  <Badge tone={applicationStatusDisplay[row.status].tone} dot>
+                  <Badge tone={applicationStatusDisplay[row.status].tone}>
                     {applicationStatusDisplay[row.status].label}
                   </Badge>
                 </button>

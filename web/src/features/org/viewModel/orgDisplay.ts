@@ -27,11 +27,11 @@ export function needsDepartment(role: StandingRole | ''): boolean {
   return (DEPARTMENT_ROLES as readonly string[]).includes(role)
 }
 
-/** Tên chức vụ kèm phạm vi, ví dụ "Trưởng ban Truyền thông" hoặc "Trưởng BTC · Đêm nhạc Mùa đông". */
+/** Tên chức vụ kèm phạm vi, ví dụ "Trưởng ban Truyền thông" hoặc "Trưởng BTC - Đêm nhạc Mùa đông". */
 export function positionTitle(position: Pick<Position, 'role' | 'scope'>): string {
   const role = positionRoleLabel[position.role]
   if (position.scope.type === 'CLUB') return role
-  if (position.scope.type === 'EVENT') return `${role} · ${position.scope.name}`
+  if (position.scope.type === 'EVENT') return `${role} - ${position.scope.name}`
   return `${role} ${position.scope.name}`
 }
 

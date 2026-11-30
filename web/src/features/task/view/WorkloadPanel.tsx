@@ -88,8 +88,8 @@ export function WorkloadPanel({ clubId, active }: { clubId: string; active: bool
                     </p>
                     {row.detail && <p className="text-xs text-muted-foreground">{row.detail}</p>}
                     <p className="mt-2 text-sm">
-                      Đang làm <span className="font-semibold tabular-nums">{row.open}</span> · Quá hạn{' '}
-                      <span className={cn('font-semibold tabular-nums', row.overdue > 0 && 'text-status-danger')}>{row.overdue}</span> · Phối hợp{' '}
+                      Đang làm <span className="font-semibold tabular-nums">{row.open}</span> - Quá hạn{' '}
+                      <span className={cn('font-semibold tabular-nums', row.overdue > 0 && 'text-status-danger')}>{row.overdue}</span> - Phối hợp{' '}
                       <span className="font-semibold tabular-nums">{row.collaborating}</span>
                     </p>
                   </li>

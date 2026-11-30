@@ -31,7 +31,7 @@ export function SentAnnouncementsPanel() {
                     <span className="min-w-0 text-sm font-semibold break-words">{item.title}</span>
                   </span>
                   <span className="text-xs text-muted-foreground">
-                    {item.clubName} · {item.audienceLabel} · {formatDateTime(item.createdAt)}
+                    {item.clubName} - {item.audienceLabel} - {formatDateTime(item.createdAt)}
                   </span>
                   <span className="flex items-center gap-3">
                     <ProgressBar value={item.readCount} max={Math.max(item.recipientCount, 1)} label={readSummary(item)} className="flex-1" />
@@ -48,7 +48,7 @@ export function SentAnnouncementsPanel() {
       <Sheet open={opened !== null} onOpenChange={(open) => !open && vm.close()}>
         <SheetContent
           title={opened?.title ?? 'Thông báo đã gửi'}
-          description={opened ? `${opened.clubName} · ${opened.audienceLabel} · ${formatDateTime(opened.createdAt)}` : undefined}
+          description={opened ? `${opened.clubName} - ${opened.audienceLabel} - ${formatDateTime(opened.createdAt)}` : undefined}
           footer={
             opened && (
               <Button variant={opened.pinned ? 'outline' : 'primary'} onClick={vm.togglePin} loading={vm.pinning}>

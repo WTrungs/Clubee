@@ -58,7 +58,7 @@ function CreatePanel({ vm }: { vm: InvitationsViewModel }) {
       {vm.created && (
         <div role="status" className="space-y-2 rounded-2xl bg-status-success-soft p-4">
           <p className="text-sm font-semibold text-status-success">
-            {vm.created.kind === 'EMAIL' ? `Đã mời ${vm.created.email ?? ''}` : 'Liên kết mới'} · hết hạn {formatDateTime(vm.created.expiresAt)}
+            {vm.created.kind === 'EMAIL' ? `Đã mời ${vm.created.email ?? ''}` : 'Liên kết mới'} - hết hạn {formatDateTime(vm.created.expiresAt)}
           </p>
           <p className="text-sm break-all">{invitationUrl(vm.created.token)}</p>
           <Button size="sm" variant="outline" onClick={() => void vm.copy(vm.created?.token ?? '', 'created')}>
@@ -88,7 +88,7 @@ function InvitationItem({ invitation, vm }: { invitation: Invitation; vm: Invita
           <p className="text-xs text-muted-foreground">{invitationStateLine(invitation)}</p>
           <p className="text-xs text-muted-foreground">
             Tạo bởi {invitation.createdBy.fullName} lúc {formatDateTime(invitation.createdAt)}
-            {uses && ` · ${uses}`}
+            {uses && ` - ${uses}`}
           </p>
         </div>
         <Badge tone={display.tone}>{display.label}</Badge>

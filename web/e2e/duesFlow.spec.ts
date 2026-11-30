@@ -39,7 +39,7 @@ test.describe('Đóng quỹ', () => {
     await settleToast(page, 'Đã mở đợt Quỹ học kỳ 2 cho 16 thành viên. Người phải đóng đã được báo.')
 
     const summary = page.getByRole('region', { name: 'Đợt Quỹ học kỳ 2' })
-    await expect(summary.getByText('1/16 người xong · 0 đ / 1.740.000 đ')).toBeVisible()
+    await expect(summary.getByText('1/16 người xong - 0 đ / 1.740.000 đ')).toBeVisible()
     await page.getByRole('group', { name: 'Lọc theo tình trạng' }).getByRole('button', { name: 'Miễn' }).click()
     await expect(page.getByText('Ngô Bảo Trâm').filter({ visible: true })).toBeVisible()
     await page.getByRole('group', { name: 'Lọc theo tình trạng' }).getByRole('button', { name: 'Tất cả' }).click()
@@ -60,7 +60,7 @@ test.describe('Đóng quỹ', () => {
     await settleToast(page, 'Đã xác nhận Bùi Đức Long nộp 120.000 đ. Sổ Quỹ chung có khoản thu mới.')
     await confirmPaid('Đặng Khánh Linh', '50000')
     await settleToast(page, 'Đã xác nhận Đặng Khánh Linh nộp 50.000 đ. Còn thiếu 70.000 đ. Sổ Quỹ chung có khoản thu mới.')
-    await expect(summary.getByText('2/16 người xong · 170.000 đ / 1.740.000 đ')).toBeVisible()
+    await expect(summary.getByText('2/16 người xong - 170.000 đ / 1.740.000 đ')).toBeVisible()
     await page.getByRole('group', { name: 'Lọc theo tình trạng' }).getByRole('button', { name: 'Nộp một phần' }).click()
     await expect(page.getByRole('button', { name: 'Xác nhận đã nộp: Đặng Khánh Linh' }).filter({ visible: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Xác nhận đã nộp: Bùi Đức Long' })).toHaveCount(0)

@@ -86,10 +86,10 @@ export function ClubOverviewPage() {
             <div className="flex min-w-0 items-center gap-3">
               {club.logoUrl && <ClubMonogram clubId={club.id} shortName={club.shortName} logoUrl={club.logoUrl} className="size-12 rounded-2xl border-0" />}
               <p className="min-w-0 text-sm font-semibold opacity-90">
-                {club.field} · {club.shortName} · {club.currentTermName}
+                {club.field} - {club.shortName} - {club.currentTermName}
               </p>
               {club.status !== 'ACTIVE' && (
-                <Badge tone={clubStatusDisplay[club.status].tone} dot>
+                <Badge tone={clubStatusDisplay[club.status].tone}>
                   {clubStatusDisplay[club.status].label}
                 </Badge>
               )}

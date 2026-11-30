@@ -22,11 +22,11 @@ function ItemDetails({ item }: { item: BacklogItem }) {
       <div className="space-y-0.5 text-sm text-muted-foreground">
         <p>
           {item.task.scopeName}
-          {item.task.eventName && ` · ${item.task.eventName}`} · {taskStatusDisplay[item.task.status].label}
+          {item.task.eventName && ` - ${item.task.eventName}`} - {taskStatusDisplay[item.task.status].label}
         </p>
         <p>
-          {item.kind === 'TASK' ? 'Người giao' : 'Người làm'} {item.task.counterpart.fullName} · Hạn {formatDateTime(item.task.dueAt)}
-          {item.task.overdue && <span className="font-medium text-status-danger"> · Quá hạn</span>}
+          {item.kind === 'TASK' ? 'Người giao' : 'Người làm'} {item.task.counterpart.fullName} - Hạn {formatDateTime(item.task.dueAt)}
+          {item.task.overdue && <span className="font-medium text-status-danger"> - Quá hạn</span>}
         </p>
       </div>
     )
@@ -35,8 +35,8 @@ function ItemDetails({ item }: { item: BacklogItem }) {
     return (
       <p className="text-sm text-muted-foreground">
         Hạn trả {formatDate(item.loan.dueOn)}
-        {item.loan.overdue && <span className="font-medium text-status-danger"> · Quá hạn</span>}
-        {' · '}
+        {item.loan.overdue && <span className="font-medium text-status-danger"> - Quá hạn</span>}
+        {' - '}
         <Link to={`/clubs/${encodeURIComponent(clubId)}/assets?tab=loans&loan=${encodeURIComponent(item.loan.loanId)}`} className="font-medium text-primary underline-offset-2 hover:underline">
           Mở lượt mượn để nhận trả
         </Link>
@@ -47,7 +47,7 @@ function ItemDetails({ item }: { item: BacklogItem }) {
     return (
       <p className="text-sm text-muted-foreground">
         {item.position.role === 'EVENT_LEAD' ? `Sự kiện ${item.position.scopeName}` : item.position.scopeName}
-        {item.position.eventName && item.position.eventName !== item.position.scopeName && ` · ${item.position.eventName}`}
+        {item.position.eventName && item.position.eventName !== item.position.scopeName && ` - ${item.position.eventName}`}
       </p>
     )
   }
@@ -63,7 +63,7 @@ function ItemRow({ item, vm }: { item: BacklogItem; vm: BacklogViewModel }) {
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <p className="text-sm font-semibold break-words">{item.title}</p>
           <Badge tone={backlogKindDisplay[item.kind].tone}>{backlogKindDisplay[item.kind].label}</Badge>
-          <Badge tone={status.tone} dot>
+          <Badge tone={status.tone}>
             {status.label}
           </Badge>
         </div>
@@ -128,7 +128,7 @@ function Groups({ vm }: { vm: BacklogViewModel }) {
           <h3 id={`backlog-${group.person.id}`} className="flex items-center gap-2 text-sm font-bold">
             <Avatar name={group.person.fullName} size="sm" />
             {group.person.fullName}
-            <span className="font-normal text-muted-foreground">· {group.items.length} mục</span>
+            <span className="font-normal text-muted-foreground">- {group.items.length} mục</span>
           </h3>
           <ul aria-label={`Tồn đọng của ${group.person.fullName}`} className="divide-y rounded-2xl border bg-card">
             {group.items.map((item) => (

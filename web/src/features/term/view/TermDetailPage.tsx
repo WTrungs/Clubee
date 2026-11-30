@@ -152,7 +152,7 @@ export function TermDetailPage() {
         description={term ? termPeriod(term) : undefined}
         actions={
           term && (
-            <Badge tone={termStatusDisplay[term.status].tone} dot>
+            <Badge tone={termStatusDisplay[term.status].tone}>
               {termStatusDisplay[term.status].label}
             </Badge>
           )

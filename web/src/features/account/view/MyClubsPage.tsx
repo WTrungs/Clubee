@@ -88,11 +88,11 @@ export function MyClubsPage() {
                       <span className="block text-lg leading-snug font-bold">{membership.clubName}</span>
                       <span className="block text-sm text-muted-foreground">
                         {membership.field}
-                        {membership.departmentName && ` · Ban ${membership.departmentName}`}
+                        {membership.departmentName && ` - Ban ${membership.departmentName}`}
                       </span>
                     </span>
                     <span className="flex flex-wrap gap-1.5">
-                      <Badge tone={status.tone} dot>
+                      <Badge tone={status.tone}>
                         {status.label}
                       </Badge>
                       {membership.clubStatus !== 'ACTIVE' && <Badge tone={clubStatusDisplay[membership.clubStatus].tone}>CLB {clubStatusDisplay[membership.clubStatus].label.toLowerCase()}</Badge>}
@@ -140,7 +140,7 @@ export function MyClubsPage() {
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold">{event.eventName}</span>
                     <span className="block text-sm text-muted-foreground">
-                      {event.clubName} · {event.roleTitle}
+                      {event.clubName} - {event.roleTitle}
                     </span>
                   </span>
                   <ArrowRight aria-hidden className="size-4 shrink-0 text-primary transition-transform group-hover:translate-x-1" />

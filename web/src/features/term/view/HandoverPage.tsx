@@ -116,9 +116,9 @@ export function HandoverPage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-muted-foreground">
                 Bắt đầu {formatDateTime(handover.startedAt)} bởi {handover.startedBy.fullName}
-                {handover.completedAt && ` · Hoàn tất ${formatDateTime(handover.completedAt)}`}
+                {handover.completedAt && ` - Hoàn tất ${formatDateTime(handover.completedAt)}`}
               </p>
-              <Badge tone={handover.status === 'OPEN' ? 'warning' : 'success'} dot>
+              <Badge tone={handover.status === 'OPEN' ? 'warning' : 'success'}>
                 {handover.status === 'OPEN' ? 'Đang bàn giao' : 'Đã hoàn tất'}
               </Badge>
             </div>

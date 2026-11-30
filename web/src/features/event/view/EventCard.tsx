@@ -47,7 +47,7 @@ export function EventCard({ event }: { event: EventSummary }) {
                 <span className="flex items-center justify-between text-xs font-semibold">
                   <span className="text-muted-foreground">
                     {formatNumber(event.confirmedCount)}/{formatNumber(event.capacity ?? 0)} chỗ
-                    {event.waitlistCount > 0 && ` · ${event.waitlistCount} chờ`}
+                    {event.waitlistCount > 0 && ` - ${event.waitlistCount} chờ`}
                   </span>
                   {seats.full ? <span className="text-status-warning">Hết chỗ</span> : <span className="text-status-success">Còn {seats.remaining}</span>}
                 </span>
@@ -55,7 +55,7 @@ export function EventCard({ event }: { event: EventSummary }) {
               </>
             ) : (
               <span className="block text-xs font-semibold text-muted-foreground">
-                {formatNumber(event.confirmedCount)} người đăng ký · không giới hạn chỗ
+                {formatNumber(event.confirmedCount)} người đăng ký - không giới hạn chỗ
               </span>
             )}
             {event.myRegistration && (

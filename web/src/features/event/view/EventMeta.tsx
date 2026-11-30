@@ -8,7 +8,7 @@ import { eventStatusDisplay, registrationStatusDisplay } from '../viewModel/even
 export function EventStatusBadge({ status }: { status: EventStatus }) {
   const display = eventStatusDisplay[status]
   return (
-    <Badge tone={display.tone} dot>
+    <Badge tone={display.tone}>
       {display.label}
     </Badge>
   )
@@ -19,7 +19,7 @@ export function RegistrationBadge({ status, waitlistPosition }: { status: Regist
   return (
     <Badge tone={display.tone}>
       {display.label}
-      {status === 'WAITLISTED' && waitlistPosition ? ` · #${waitlistPosition}` : ''}
+      {status === 'WAITLISTED' && waitlistPosition ? ` - #${waitlistPosition}` : ''}
     </Badge>
   )
 }

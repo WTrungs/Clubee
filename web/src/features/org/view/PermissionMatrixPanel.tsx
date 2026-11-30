@@ -204,10 +204,10 @@ function ChangeHistory({ vm }: { vm: PermissionMatrixViewModel }) {
         <ul className="divide-y rounded-2xl border bg-card">
           {vm.history.map((change) => (
             <li key={change.id} className="px-4 py-3 text-sm">
-              <span className="font-semibold">{positionRoleLabel[change.role]}</span> · {permissionLabel(change.permission)}: {change.before ? 'bật' : 'tắt'} → {change.after ? 'bật' : 'tắt'}
+              <span className="font-semibold">{positionRoleLabel[change.role]}</span> - {permissionLabel(change.permission)}: {change.before ? 'bật' : 'tắt'} → {change.after ? 'bật' : 'tắt'}
               <span className="block text-xs text-muted-foreground">
-                {change.actor.fullName} · {formatDateTime(change.at)}
-                {change.reset && ' · khôi phục mặc định'}
+                {change.actor.fullName} - {formatDateTime(change.at)}
+                {change.reset && ' - khôi phục mặc định'}
               </span>
             </li>
           ))}
@@ -237,7 +237,7 @@ export function PermissionMatrixPanel({ active }: { active: boolean }) {
           {matrix.updatedAt && (
             <p>
               Sửa lần cuối {formatDateTime(matrix.updatedAt)}
-              {matrix.updatedBy && ` bởi ${matrix.updatedBy.fullName}`} · {matrix.changedFromDefault} ô khác mặc định
+              {matrix.updatedBy && ` bởi ${matrix.updatedBy.fullName}`} - {matrix.changedFromDefault} ô khác mặc định
             </p>
           )}
         </div>

@@ -99,7 +99,7 @@ test.describe('Sinh hoạt', () => {
       const code = dialog.getByRole('img', { name: /^Mã QR điểm danh/ })
       await expect(code.locator('svg path').first()).toBeAttached()
       await expect(dialog.getByText(/^Đổi mã sau \d+ giây$/)).toBeVisible()
-      await expect(dialog.getByText(/người có mặt · \d+ người chưa điểm danh/)).toBeVisible()
+      await expect(dialog.getByText(/người có mặt - \d+ người chưa điểm danh/)).toBeVisible()
       // Máy quét cần mã đen trên nền trắng ở cả hai giao diện.
       expect(await code.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe('rgb(255, 255, 255)')
       expect(await code.evaluate((element) => getComputedStyle(element).color)).toBe('rgb(0, 0, 0)')

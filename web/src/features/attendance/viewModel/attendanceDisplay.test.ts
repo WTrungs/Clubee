@@ -60,7 +60,7 @@ describe('attendanceDisplay', () => {
   })
 
   it('labels the days of a multi-day event', () => {
-    expect(dayLabel('2026-11-08', 1)).toBe('Ngày 2 · 08/11')
+    expect(dayLabel('2026-11-08', 1)).toBe('Ngày 2 - 08/11')
   })
 
   it('counts down whole seconds until the QR code changes, never below zero', () => {
@@ -72,6 +72,6 @@ describe('attendanceDisplay', () => {
   })
 
   it('sums present and late people next to the QR code', () => {
-    expect(qrProgressText({ present: 3, late: 1, unmarked: 5 })).toBe('4 người có mặt · 5 người chưa điểm danh')
+    expect(qrProgressText({ present: 3, late: 1, unmarked: 5 })).toBe('4 người có mặt - 5 người chưa điểm danh')
   })
 })

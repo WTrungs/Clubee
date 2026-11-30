@@ -44,9 +44,9 @@ test.describe('Bàn giao nhiệm kỳ', () => {
 
     await page.getByRole('button', { name: 'Sửa kết quả bầu' }).click()
     const sheet = page.getByRole('dialog', { name: 'Kết quả bầu' })
-    await addAppointment(page, 'Chủ nhiệm', 'Đặng Khánh Linh · Ban Truyền thông')
-    await addAppointment(page, 'Thủ quỹ', 'Võ Ngọc Mai · Ban Hậu cần')
-    await addAppointment(page, 'Trưởng ban', 'Hoàng Thảo Vy · Ban Truyền thông', 'Truyền thông')
+    await addAppointment(page, 'Chủ nhiệm', 'Đặng Khánh Linh - Ban Truyền thông')
+    await addAppointment(page, 'Thủ quỹ', 'Võ Ngọc Mai - Ban Hậu cần')
+    await addAppointment(page, 'Trưởng ban', 'Hoàng Thảo Vy - Ban Truyền thông', 'Truyền thông')
     // Trưởng ban chỉ chọn được người của chính ban đó (BR-ORG-01).
     await expect(sheet.getByRole('listitem').last().getByRole('combobox', { name: 'Người được bầu' }).getByRole('option', { name: /Lê Thu Hà/ })).toHaveCount(1)
     await expect(sheet.getByRole('listitem').last().getByRole('combobox', { name: 'Người được bầu' }).getByRole('option', { name: /Võ Ngọc Mai/ })).toHaveCount(0)
@@ -81,7 +81,7 @@ test.describe('Bàn giao nhiệm kỳ', () => {
     await loginAs(page, 'anh.nguyen@demo.test')
     await startHandover(page)
     await page.getByRole('button', { name: 'Sửa kết quả bầu' }).click()
-    await addAppointment(page, 'Chủ nhiệm', 'Đặng Khánh Linh · Ban Truyền thông')
+    await addAppointment(page, 'Chủ nhiệm', 'Đặng Khánh Linh - Ban Truyền thông')
     await page.getByRole('dialog', { name: 'Kết quả bầu' }).getByRole('button', { name: 'Lưu kết quả bầu' }).click()
     await expect(page.getByText('Đã lưu kết quả bầu.')).toBeVisible()
     // Ban chủ nhiệm cũ không xác nhận trực tiếp từng mục, chỉ có lối xác nhận thay (FR-TERM-07).
@@ -112,7 +112,7 @@ test.describe('Bàn giao nhiệm kỳ', () => {
 
     await catalog.getByRole('button', { name: 'Giữ hoặc thay Trưởng BTC: Livestream hướng dẫn bấm hợp âm' }).click()
     await decision.getByRole('radio', { name: /Thay Trưởng BTC/ }).check()
-    await decision.getByRole('combobox', { name: 'Trưởng BTC mới' }).selectOption({ label: 'Ngô Bảo Trâm · Ban Hậu cần' })
+    await decision.getByRole('combobox', { name: 'Trưởng BTC mới' }).selectOption({ label: 'Ngô Bảo Trâm - Ban Hậu cần' })
     await snap(page, testInfo, 'handoverLeadDialog')
     await decision.getByRole('button', { name: 'Xác nhận mục này' }).click()
     const livestream = catalog.getByRole('listitem').filter({ hasText: 'Livestream hướng dẫn bấm hợp âm' })
@@ -143,9 +143,9 @@ test.describe('Bàn giao nhiệm kỳ', () => {
       await expect(current.getByText('Đã lưu kế hoạch ban.')).toBeVisible()
     })
     await page.getByRole('button', { name: 'Sửa kết quả bầu' }).click()
-    await addAppointment(page, 'Chủ nhiệm', 'Đặng Khánh Linh · Ban Truyền thông')
-    await addAppointment(page, 'Thủ quỹ', 'Võ Ngọc Mai · Ban Hậu cần')
-    await addAppointment(page, 'Trưởng ban', 'Hoàng Thảo Vy · Ban Truyền thông', 'Truyền thông số')
+    await addAppointment(page, 'Chủ nhiệm', 'Đặng Khánh Linh - Ban Truyền thông')
+    await addAppointment(page, 'Thủ quỹ', 'Võ Ngọc Mai - Ban Hậu cần')
+    await addAppointment(page, 'Trưởng ban', 'Hoàng Thảo Vy - Ban Truyền thông', 'Truyền thông số')
     await page.getByRole('dialog', { name: 'Kết quả bầu' }).getByRole('button', { name: 'Lưu kết quả bầu' }).click()
     await expect(page.getByText('Đã lưu kết quả bầu.')).toBeVisible()
     // Còn mục chưa xác nhận thì hộp hoàn tất chỉ nêu lý do (BR-TERM-03).
@@ -171,7 +171,7 @@ test.describe('Bàn giao nhiệm kỳ', () => {
       await catalog.getByRole('button', { name: `Giữ hoặc thay Trưởng BTC: ${event}` }).click()
       if (event.startsWith('Livestream')) {
         await decision.getByRole('radio', { name: /Thay Trưởng BTC/ }).check()
-        await decision.getByRole('combobox', { name: 'Trưởng BTC mới' }).selectOption({ label: 'Ngô Bảo Trâm · Ban Hậu cần' })
+        await decision.getByRole('combobox', { name: 'Trưởng BTC mới' }).selectOption({ label: 'Ngô Bảo Trâm - Ban Hậu cần' })
       }
       await decision.getByRole('button', { name: 'Xác nhận mục này' }).click()
       await expect(decision).toHaveCount(0)
@@ -212,7 +212,7 @@ test.describe('Bàn giao nhiệm kỳ', () => {
     await expect(page.getByRole('button', { name: /^Ban Sự kiện/ })).toBeVisible()
     const board = page.getByRole('region', { name: 'Ban chủ nhiệm' })
     await expect(board.getByText('Đặng Khánh Linh')).toBeVisible()
-    await expect(board.getByText(/^Chủ nhiệm · \d{2}\/\d{2}\/\d{4}/)).toBeVisible()
+    await expect(board.getByText(/^Chủ nhiệm - \d{2}\/\d{2}\/\d{4}/)).toBeVisible()
     await expect(board.getByText('Võ Ngọc Mai')).toBeVisible()
     await expect(board.getByText('Nguyễn Minh Anh')).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Thêm ban' })).toHaveCount(0)
@@ -224,7 +224,7 @@ test.describe('Bàn giao nhiệm kỳ', () => {
     await loginAs(page, 'anh.nguyen@demo.test')
     await startHandover(page)
     await page.getByRole('button', { name: 'Sửa kết quả bầu' }).click()
-    await addAppointment(page, 'Chủ nhiệm', 'Đặng Khánh Linh · Ban Truyền thông')
+    await addAppointment(page, 'Chủ nhiệm', 'Đặng Khánh Linh - Ban Truyền thông')
     await page.getByRole('dialog', { name: 'Kết quả bầu' }).getByRole('button', { name: 'Lưu kết quả bầu' }).click()
     await expect(page.getByText('Đã lưu kết quả bầu.')).toBeVisible()
 

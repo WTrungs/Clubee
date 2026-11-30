@@ -65,7 +65,7 @@ function FloatingPreview() {
           Công việc
         </p>
         <p className="mt-1 font-bold">Thiết kế poster</p>
-        <Badge tone="warning" dot className="mt-2">
+        <Badge tone="warning" className="mt-2">
           Chờ nghiệm thu
         </Badge>
       </motion.div>

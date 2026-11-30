@@ -64,7 +64,7 @@ export function ClubContributionsPanel({ active }: { active: boolean }) {
                     <span className="block font-semibold [overflow-wrap:anywhere]">{row.person.fullName}</span>
                     <span className="block text-xs text-muted-foreground [overflow-wrap:anywhere]">
                       {row.departmentName ? `Ban ${row.departmentName}` : 'Chưa có ban'}
-                      {row.bySource.length > 0 && ` · ${row.bySource.map((item) => `${SOURCE_LABELS[item.source]} ${formatPoints(item.points)}`).join(', ')}`}
+                      {row.bySource.length > 0 && ` - ${row.bySource.map((item) => `${SOURCE_LABELS[item.source]} ${formatPoints(item.points)}`).join(', ')}`}
                     </span>
                   </span>
                   <span className={cn('shrink-0 text-lg font-bold tabular-nums', row.total < 0 && 'text-status-danger')}>{formatPoints(row.total)}</span>

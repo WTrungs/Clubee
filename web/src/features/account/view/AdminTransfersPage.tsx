@@ -49,8 +49,8 @@ function RequestCard({ request, onOpen }: { request: AdminTransferRequest; onOpe
       {request.status !== 'PENDING' && request.decisionNote && (
         <p className="text-xs text-muted-foreground">
           {request.handledBy?.fullName ?? 'Quản trị hệ thống'}
-          {request.handledAt && ` · ${formatDateTime(request.handledAt)}`}
-          {request.newPresident && ` · Chủ nhiệm mới: ${request.newPresident.fullName}`}: {request.decisionNote}
+          {request.handledAt && ` - ${formatDateTime(request.handledAt)}`}
+          {request.newPresident && ` - Chủ nhiệm mới: ${request.newPresident.fullName}`}: {request.decisionNote}
         </p>
       )}
       {request.allowedActions.includes('DECIDE') && (
@@ -70,7 +70,7 @@ function DecisionSheet({ vm }: { vm: AdminTransfersViewModel }) {
     <Sheet open={request !== null} onOpenChange={(open) => !open && vm.closeRequest()}>
       {request && (
         <SheetContent
-          title={`Chuyển quyền · ${request.club.name}`}
+          title={`Chuyển quyền - ${request.club.name}`}
           description={`${request.requester.fullName} gửi lúc ${formatDateTime(request.createdAt)}.`}
           footer={
             <>
@@ -132,7 +132,7 @@ function DecisionSheet({ vm }: { vm: AdminTransfersViewModel }) {
                         <span className="text-sm font-semibold">{candidate.fullName}</span>
                         <span className="text-xs text-muted-foreground">
                           {candidate.departmentName ? `Ban ${candidate.departmentName}` : 'Chưa có ban'}
-                          {candidate.joinedOn && ` · Gia nhập ${formatDate(candidate.joinedOn)}`}
+                          {candidate.joinedOn && ` - Gia nhập ${formatDate(candidate.joinedOn)}`}
                         </span>
                       </label>
                     </li>

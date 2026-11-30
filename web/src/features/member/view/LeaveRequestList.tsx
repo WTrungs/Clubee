@@ -58,7 +58,7 @@ export function LeaveRequestList({ vm }: { vm: LeaveRequestsViewModel }) {
                   <div className="min-w-0 flex-1">
                     <h3 className="font-bold">{request.member.fullName}</h3>
                     <p className="text-xs text-muted-foreground">
-                      {request.department ? `Ban ${request.department.name}` : 'Chưa có ban'} · Gửi lúc {formatDateTime(request.createdAt)}
+                      {request.department ? `Ban ${request.department.name}` : 'Chưa có ban'} - Gửi lúc {formatDateTime(request.createdAt)}
                     </p>
                   </div>
                   <Badge tone={display.tone}>{display.label}</Badge>
@@ -66,7 +66,7 @@ export function LeaveRequestList({ vm }: { vm: LeaveRequestsViewModel }) {
                 <blockquote className="rounded-xl bg-muted/50 p-3 text-sm">{request.reason}</blockquote>
                 {request.decidedAt && request.status !== 'PENDING' && (
                   <p className="text-xs text-muted-foreground">
-                    {request.decidedBy?.fullName ?? '—'} · {formatDateTime(request.decidedAt)}
+                    {request.decidedBy?.fullName ?? '—'} - {formatDateTime(request.decidedAt)}
                     {request.decisionNote && `: ${request.decisionNote}`}
                   </p>
                 )}

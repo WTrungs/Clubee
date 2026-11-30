@@ -54,7 +54,7 @@ function AccountSummary({ account }: { account: AdminAccount }) {
       </div>
       <p className="text-sm break-all">{account.email}</p>
       <p className="text-xs text-muted-foreground">
-        Tạo ngày {formatDate(account.createdAt)} · {lastLoginText(account.lastLoginAt)} · {clubCountText(account.clubCount)}
+        Tạo ngày {formatDate(account.createdAt)} - {lastLoginText(account.lastLoginAt)} - {clubCountText(account.clubCount)}
       </p>
       {lock && <p className="text-xs text-status-danger">{lock}</p>}
     </div>

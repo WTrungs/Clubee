@@ -164,7 +164,7 @@ function CreateSubcommitteeDialog({ staff }: { staff: EventStaffViewModel }) {
               {staff.leadCandidates.map((candidate) => (
                 <option key={candidate.id} value={candidate.id}>
                   {candidate.fullName}
-                  {candidate.departmentName ? ` · Ban ${candidate.departmentName}` : ''}
+                  {candidate.departmentName ? ` - Ban ${candidate.departmentName}` : ''}
                 </option>
               ))}
             </NativeSelect>
@@ -317,7 +317,7 @@ function SetLeadDialog({ vm }: { vm: SetLeadViewModel }) {
               {vm.choices.map((member) => (
                 <option key={member.id} value={member.id}>
                   {member.fullName}
-                  {member.homeClubName ? ` · ${member.homeClubName}` : member.departmentName ? ` · Ban ${member.departmentName}` : ''}
+                  {member.homeClubName ? ` - ${member.homeClubName}` : member.departmentName ? ` - Ban ${member.departmentName}` : ''}
                 </option>
               ))}
             </NativeSelect>
@@ -346,8 +346,8 @@ export function EventStaffTab({ event, clubId, canManage }: { event: EventDetail
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
           <UsersRound aria-hidden className="size-4" />
-          {staff.subcommittees.length} tiểu ban · {staff.staffCount} nhân sự
-          {event.lead && <> · Trưởng BTC: <span className="font-semibold text-foreground">{event.lead.fullName}</span></>}
+          {staff.subcommittees.length} tiểu ban - {staff.staffCount} nhân sự
+          {event.lead && <> - Trưởng BTC: <span className="font-semibold text-foreground">{event.lead.fullName}</span></>}
         </p>
         {canManage && (
           <Button onClick={staff.openCreate}>

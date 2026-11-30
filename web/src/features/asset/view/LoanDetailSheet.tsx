@@ -29,7 +29,7 @@ export function LoanDetailSheet({ loanId, onClose }: { loanId: string | null; on
     <Sheet open={loanId !== null} onOpenChange={(open) => !open && onClose()}>
       <SheetContent
         title={loan ? `Mượn ${loan.asset.name}` : 'Lượt mượn'}
-        description={loan ? `${loan.borrower.fullName} · ${loan.quantity} chiếc` : undefined}
+        description={loan ? `${loan.borrower.fullName} - ${loan.quantity} chiếc` : undefined}
         footer={
           loan &&
           (vm.canApprove || vm.canReceive) && (
@@ -65,7 +65,7 @@ export function LoanDetailSheet({ loanId, onClose }: { loanId: string | null; on
           </div>
         ) : (
           <div className="space-y-4 p-5">
-            <Badge tone={badge.tone} dot>
+            <Badge tone={badge.tone}>
               {badge.label}
             </Badge>
             <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
@@ -76,12 +76,12 @@ export function LoanDetailSheet({ loanId, onClose }: { loanId: string | null; on
               <Field label="Gửi yêu cầu">{formatDateTime(loan.requestedAt)}</Field>
               {loan.decidedBy && loan.decidedAt && (
                 <Field label={loan.status === 'REJECTED' ? 'Từ chối' : 'Duyệt và giao'}>
-                  {loan.decidedBy.fullName} · {formatDateTime(loan.decidedAt)}
+                  {loan.decidedBy.fullName} - {formatDateTime(loan.decidedAt)}
                 </Field>
               )}
               {loan.returnedAt && loan.returnedBy && (
                 <Field label="Nhận trả">
-                  {loan.returnedBy.fullName} · {formatDateTime(loan.returnedAt)}
+                  {loan.returnedBy.fullName} - {formatDateTime(loan.returnedAt)}
                   <span className="block text-muted-foreground">{returnedText(loan.returned)}</span>
                 </Field>
               )}

@@ -101,10 +101,10 @@ function Attendance({ days }: { days: EventAttendanceDay[] }) {
                   {!row.closed && <Badge tone="neutral">Chưa chốt</Badge>}
                 </div>
                 <p className="text-sm">
-                  Tỷ lệ <span className="font-bold">{rateLabel(row.tally.rate)}</span> · {row.expected} đối tượng
+                  Tỷ lệ <span className="font-bold">{rateLabel(row.tally.rate)}</span> - {row.expected} đối tượng
                 </p>
                 <p className="text-sm text-muted-foreground">
-                  Có mặt {row.tally.present} · Đi muộn {row.tally.late} · Vắng có phép {row.tally.excused} · Vắng không phép {row.tally.absent}
+                  Có mặt {row.tally.present} - Đi muộn {row.tally.late} - Vắng có phép {row.tally.excused} - Vắng không phép {row.tally.absent}
                 </p>
               </li>
             ))}
@@ -206,7 +206,7 @@ function Staff({ rows }: { rows: EventStaffStats[] }) {
                 </div>
                 <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{staffRoleLabel(row)}</p>
                 <p className="text-sm">
-                  Đang làm {row.open} · Xong {row.done} · Có mặt {presentDaysLabel(row)}
+                  Đang làm {row.open} - Xong {row.done} - Có mặt {presentDaysLabel(row)}
                 </p>
               </li>
             ))}

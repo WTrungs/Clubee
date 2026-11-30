@@ -80,7 +80,7 @@ describe('useDepartmentPlanViewModel (FR-TERM-01, NFR-REL-03)', () => {
 
     act(() => result.current.addEntry())
     act(() => result.current.form.setValue(`entries.${result.current.rows.length - 1}.name`, 'Sự kiện', { shouldDirty: true }))
-    expect(result.current.summary).toBe('Giữ 5 ban · thêm 1')
+    expect(result.current.summary).toBe('Giữ 5 ban - thêm 1')
     await act(() => result.current.submit())
 
     await waitFor(() => expect(onDone).toHaveBeenCalledOnce())

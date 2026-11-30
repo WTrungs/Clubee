@@ -77,7 +77,7 @@ export function ApplyPage() {
         description={recruitment ? `Nhận đơn ${recruitmentPeriod(recruitment)}` : undefined}
         actions={
           recruitment && (
-            <Badge tone={recruitmentStatusDisplay[recruitment.status].tone} dot>
+            <Badge tone={recruitmentStatusDisplay[recruitment.status].tone}>
               {recruitmentStatusDisplay[recruitment.status].label}
             </Badge>
           )

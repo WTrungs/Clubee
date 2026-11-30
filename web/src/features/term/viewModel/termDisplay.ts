@@ -75,7 +75,7 @@ export function planEntryKind(entry: PlanEntryShape): PlanEntryKind {
   return entry.currentName !== null && entry.name.trim() !== entry.currentName ? 'RENAME' : 'KEEP'
 }
 
-/** Ví dụ "Giữ 4 ban · đổi tên 1 · thêm 1 · bỏ 1"; phần bằng 0 thì không nêu. */
+/** Ví dụ "Giữ 4 ban - đổi tên 1 - thêm 1 - bỏ 1"; phần bằng 0 thì không nêu. */
 export function planSummary(plan: PlanEntryShape[]): string {
   const count = (kind: PlanEntryKind) => plan.filter((entry) => planEntryKind(entry) === kind).length
   const parts = [
@@ -84,7 +84,7 @@ export function planSummary(plan: PlanEntryShape[]): string {
     ...(count('NEW') > 0 ? [`thêm ${count('NEW')}`] : []),
     ...(count('DROP') > 0 ? [`bỏ ${count('DROP')}`] : []),
   ]
-  return parts.join(' · ')
+  return parts.join(' - ')
 }
 
 const ROLE_ORDER: StandingRole[] = ['PRESIDENT', 'VICE_PRESIDENT', 'TREASURER', 'DEPARTMENT_HEAD', 'DEPARTMENT_VICE_HEAD']

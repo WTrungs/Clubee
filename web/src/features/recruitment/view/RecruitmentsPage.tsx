@@ -49,14 +49,14 @@ export function RecruitmentsPage() {
                   >
                     <span className="flex flex-wrap items-start justify-between gap-2">
                       <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">{row.name}</span>
-                      <Badge tone={status.tone} dot>
+                      <Badge tone={status.tone}>
                         {status.label}
                       </Badge>
                     </span>
                     <span className="text-sm text-muted-foreground">{recruitmentPeriod(row)}</span>
                     <span className="mt-auto flex items-center justify-between gap-2 text-sm">
                       <span>
-                        Chỉ tiêu {row.quotaTotal} · {row.roundCount} vòng · {row.applicationCount} đơn
+                        Chỉ tiêu {row.quotaTotal} - {row.roundCount} vòng - {row.applicationCount} đơn
                       </span>
                       <ArrowRight aria-hidden className="size-4 text-muted-foreground" />
                     </span>

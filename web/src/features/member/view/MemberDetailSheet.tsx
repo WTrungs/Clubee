@@ -144,7 +144,7 @@ function MemberBody({ member, onOpenBacklog, onEdit, onTransfer, busy = false }:
                     <span className="line-clamp-2">{shown.to}</span>
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {formatDateTime(change.at)} · {change.actor.fullName}
+                    {formatDateTime(change.at)} - {change.actor.fullName}
                   </p>
                 </li>
               )
@@ -164,7 +164,7 @@ function MemberBody({ member, onOpenBacklog, onEdit, onTransfer, busy = false }:
                   {memberStatusDisplay[change.toStatus].label}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  {formatDateTime(change.at)} · {change.actor.fullName}
+                  {formatDateTime(change.at)} - {change.actor.fullName}
                 </p>
                 {change.reason && <p className="text-sm">{change.reason}</p>}
               </li>
@@ -181,7 +181,7 @@ function MemberBody({ member, onOpenBacklog, onEdit, onTransfer, busy = false }:
                 <p className="text-sm font-semibold">Ban {stint.department.name}</p>
                 <p className="text-xs text-muted-foreground">
                   {stintRange(stint)}
-                  {stint.changedBy && ` · ${stint.changedBy.fullName}`}
+                  {stint.changedBy && ` - ${stint.changedBy.fullName}`}
                 </p>
               </li>
             ))}

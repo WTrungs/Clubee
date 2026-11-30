@@ -49,7 +49,7 @@ export function PublicEventPage() {
               <p className="min-w-0 text-sm font-semibold text-muted-foreground">{event.clubName}</p>
             </div>
             <div className="space-y-2">
-              <Badge tone={event.registrationOpen ? 'success' : 'neutral'} dot>
+              <Badge tone={event.registrationOpen ? 'success' : 'neutral'}>
                 {event.registrationOpen ? 'Đang nhận đăng ký' : 'Đã đóng đăng ký'}
               </Badge>
               <h1 className="text-2xl font-bold tracking-tight [overflow-wrap:anywhere] sm:text-3xl">{event.name}</h1>

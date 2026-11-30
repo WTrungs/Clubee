@@ -14,7 +14,7 @@ type CatalogViewModel = ReturnType<typeof useAssetCatalogViewModel>
 function AvailableText({ available, onLoan }: { available: number; onLoan: number }) {
   return (
     <span className="text-xs text-muted-foreground">
-      <span className="font-semibold text-foreground tabular-nums">{available}</span> mượn được{onLoan > 0 ? ` · ${onLoan} đang cho mượn` : ''}
+      <span className="font-semibold text-foreground tabular-nums">{available}</span> mượn được{onLoan > 0 ? ` - ${onLoan} đang cho mượn` : ''}
     </span>
   )
 }
@@ -62,7 +62,7 @@ export function AssetCatalogPanel({ vm, empty }: { vm: CatalogViewModel; empty: 
                         {asset.name}
                       </button>
                       <span className="block text-xs text-muted-foreground">
-                        {assetCategoryLabel(asset.category)} · {asset.total} chiếc
+                        {assetCategoryLabel(asset.category)} - {asset.total} chiếc
                       </span>
                     </td>
                     <td className="px-4 py-3">
@@ -87,7 +87,7 @@ export function AssetCatalogPanel({ vm, empty }: { vm: CatalogViewModel; empty: 
                   {asset.name}
                 </button>
                 <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                  {assetCategoryLabel(asset.category)} · {asset.location}
+                  {assetCategoryLabel(asset.category)} - {asset.location}
                 </p>
                 <ConditionBadges quantities={asset.quantities} />
                 <AvailableText available={asset.available} onLoan={asset.onLoan} />

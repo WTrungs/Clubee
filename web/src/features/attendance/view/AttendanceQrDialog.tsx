@@ -27,8 +27,8 @@ export function AttendanceQrDialog({ activity, vm }: AttendanceQrDialogProps) {
   const sheet = vm.sheet
   if (!sheet) return null
   const dayIndex = sheet.day ? sheet.days.indexOf(sheet.day) : -1
-  const day = dayIndex >= 0 && sheet.day && sheet.days.length > 1 ? ` · ${dayLabel(sheet.day, dayIndex)}` : ''
-  const subtitle = `${club.name} · ${sheet.activity.name}${day}`
+  const day = dayIndex >= 0 && sheet.day && sheet.days.length > 1 ? ` - ${dayLabel(sheet.day, dayIndex)}` : ''
+  const subtitle = `${club.name} - ${sheet.activity.name}${day}`
 
   return (
     <Dialog open={vm.qrOpen} onOpenChange={vm.setQrOpen}>

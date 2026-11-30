@@ -162,7 +162,7 @@ export function AdvanceDetailSheet({
   const advance = vm.advance
   return (
     <Sheet open={advanceId !== null} onOpenChange={(open) => !open && !vm.pending && !settling && onClose()}>
-      <SheetContent title="Tạm ứng" description={advance ? `${advance.requester.fullName} · ${advance.fundName}` : undefined}>
+      <SheetContent title="Tạm ứng" description={advance ? `${advance.requester.fullName} - ${advance.fundName}` : undefined}>
         {vm.loading && (
           <div className="space-y-3 p-5" role="status" aria-label="Đang tải tạm ứng">
             <Skeleton className="h-24 w-full" />

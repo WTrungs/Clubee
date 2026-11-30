@@ -93,7 +93,7 @@ export function ContributionRulesPanel() {
               <li key={set.id} className="rounded-xl bg-muted/60 p-3 text-sm">
                 <p className="font-semibold">Áp dụng từ {formatDateTime(set.effectiveFrom)}</p>
                 <p className="text-muted-foreground [overflow-wrap:anywhere]">
-                  {set.createdBy.fullName} lưu · Có mặt {formatPoints(set.rules.attendance.PRESENT)}, Vắng không phép {formatPoints(set.rules.attendance.ABSENT)}, Hoàn thành việc{' '}
+                  {set.createdBy.fullName} lưu - Có mặt {formatPoints(set.rules.attendance.PRESENT)}, Vắng không phép {formatPoints(set.rules.attendance.ABSENT)}, Hoàn thành việc{' '}
                   {formatPoints(set.rules.taskDone)}, Trưởng BTC {formatPoints(set.rules.eventRoles.EVENT_LEAD)}
                 </p>
               </li>

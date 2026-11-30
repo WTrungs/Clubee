@@ -67,7 +67,7 @@ function Summary({ campaign, vm }: { campaign: DuesCampaignDetail; vm: DuesItems
         <div className="min-w-0 space-y-1">
           <h2 className="text-xl font-bold break-words">{campaign.name}</h2>
           <p className="text-sm text-muted-foreground">
-            {formatMoney(campaign.amount)} mỗi người · {duesDeadlineText(campaign.dueOn)}
+            {formatMoney(campaign.amount)} mỗi người - {duesDeadlineText(campaign.dueOn)}
           </p>
         </div>
         <Badge tone={status.tone}>{status.label}</Badge>
@@ -110,7 +110,7 @@ function PaymentHistory({ item, clubId }: { item: DuesItem; clubId: string }) {
     <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground" aria-label={`Các lần nộp của ${item.member.fullName}`}>
       {item.payments.map((payment) => (
         <li key={payment.id}>
-          Nộp {formatMoney(payment.amount)} ngày {formatDate(payment.paidOn)} ·{' '}
+          Nộp {formatMoney(payment.amount)} ngày {formatDate(payment.paidOn)} -{' '}
           <Link
             to={`/clubs/${encodeURIComponent(clubId)}/finance?tx=${encodeURIComponent(payment.transactionId)}`}
             aria-label={`Xem khoản thu ${formatMoney(payment.amount)} ngày ${formatDate(payment.paidOn)}`}
@@ -208,7 +208,7 @@ function ItemList({ vm, pay, fullAmount, clubId }: { vm: DuesItemsViewModel; pay
                 <Badge tone={status.tone}>{status.label}</Badge>
               </div>
               <p className="text-sm">
-                {duesDueText(item, fullAmount)} · đã nộp <span className="tabular-nums">{formatMoney(item.paidAmount)}</span>
+                {duesDueText(item, fullAmount)} - đã nộp <span className="tabular-nums">{formatMoney(item.paidAmount)}</span>
               </p>
               <ExemptionNote item={item} />
               <PaymentHistory item={item} clubId={clubId} />

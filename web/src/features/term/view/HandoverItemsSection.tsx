@@ -24,7 +24,7 @@ function ItemFacts({ item }: { item: HandoverItem }) {
     return (
       <p className="text-sm text-muted-foreground">
         Số dư <span className="font-semibold text-foreground tabular-nums">{formatMoney(item.fund.balance)}</span>
-        {' · '}
+        {' - '}
         {item.fund.pendingCount > 0 ? (
           <span className="font-medium text-status-warning">{item.fund.pendingCount} khoản chờ duyệt hoặc chờ ghi sổ</span>
         ) : (
@@ -38,11 +38,11 @@ function ItemFacts({ item }: { item: HandoverItem }) {
     return (
       <div className="space-y-0.5 text-sm text-muted-foreground">
         <p>
-          {advance.fundName} · {advanceStatusDisplay[advance.status].label} · Người ứng <span className="font-medium text-foreground">{advance.requester.fullName}</span>
+          {advance.fundName} - {advanceStatusDisplay[advance.status].label} - Người ứng <span className="font-medium text-foreground">{advance.requester.fullName}</span>
         </p>
         <p>
           Tạm ứng <span className="tabular-nums">{formatMoney(advance.amount)}</span>
-          {' · '}
+          {' - '}
           {advance.status === 'APPROVED' ? (
             'Chưa ứng tiền'
           ) : (
@@ -53,7 +53,7 @@ function ItemFacts({ item }: { item: HandoverItem }) {
         </p>
         <p>
           Hạn quyết toán {formatDate(advance.settleBy)}
-          {advance.overdue && <span className="font-medium text-status-danger"> · Quá hạn</span>}
+          {advance.overdue && <span className="font-medium text-status-danger"> - Quá hạn</span>}
         </p>
       </div>
     )
@@ -70,7 +70,7 @@ function ItemFacts({ item }: { item: HandoverItem }) {
     return (
       <div className="space-y-0.5 text-sm text-muted-foreground">
         <p>
-          {assets.assetCount} tài sản · Tốt {assets.quantities.good} · Hỏng {assets.quantities.damaged} · Mất {assets.quantities.lost} · Đã thanh lý {assets.quantities.disposed}
+          {assets.assetCount} tài sản - Tốt {assets.quantities.good} - Hỏng {assets.quantities.damaged} - Mất {assets.quantities.lost} - Đã thanh lý {assets.quantities.disposed}
         </p>
         {assets.onLoan.length === 0 ? (
           <p>Không có lượt nào đang cho mượn.</p>
@@ -79,7 +79,7 @@ function ItemFacts({ item }: { item: HandoverItem }) {
             {assets.onLoan.map((loan) => (
               <li key={loan.loanId}>
                 <span className="font-medium text-foreground">{loan.borrower.fullName}</span> mượn {loan.quantity} {loan.assetName}, hạn {formatDate(loan.dueOn)}
-                {loan.overdue && <span className="font-medium text-status-danger"> · Quá hạn</span>}
+                {loan.overdue && <span className="font-medium text-status-danger"> - Quá hạn</span>}
               </li>
             ))}
           </ul>
@@ -91,11 +91,11 @@ function ItemFacts({ item }: { item: HandoverItem }) {
     return (
       <div className="space-y-0.5 text-sm text-muted-foreground">
         <p>
-          {eventStatusDisplay[item.event.status].label} · {formatEventTime(item.event)}
+          {eventStatusDisplay[item.event.status].label} - {formatEventTime(item.event)}
         </p>
         <p>
           Trưởng BTC: <span className="font-medium text-foreground">{item.event.lead?.fullName ?? 'chưa có'}</span>
-          {item.event.openTaskCount > 0 && ` · ${item.event.openTaskCount} việc của tiểu ban chưa xong`}
+          {item.event.openTaskCount > 0 && ` - ${item.event.openTaskCount} việc của tiểu ban chưa xong`}
         </p>
       </div>
     )
@@ -104,14 +104,14 @@ function ItemFacts({ item }: { item: HandoverItem }) {
     return (
       <div className="space-y-0.5 text-sm text-muted-foreground">
         <p>
-          Ban {item.task.departmentName} · {taskStatusDisplay[item.task.status].label}
+          Ban {item.task.departmentName} - {taskStatusDisplay[item.task.status].label}
         </p>
         <p>
-          Người làm <span className="font-medium text-foreground">{item.task.owner.fullName}</span> · Người giao {item.task.assigner.fullName}
+          Người làm <span className="font-medium text-foreground">{item.task.owner.fullName}</span> - Người giao {item.task.assigner.fullName}
         </p>
         <p>
           Hạn {formatDateTime(item.task.dueAt)}
-          {item.task.overdue && <span className="font-medium text-status-danger"> · Quá hạn</span>}
+          {item.task.overdue && <span className="font-medium text-status-danger"> - Quá hạn</span>}
         </p>
       </div>
     )
@@ -160,7 +160,7 @@ function ItemRow({ item, vm }: { item: HandoverItem; vm: HandoverItemsViewModel 
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <p className="text-sm font-semibold break-words">{item.title}</p>
-            <Badge tone={status.tone} dot>
+            <Badge tone={status.tone}>
               {status.label}
             </Badge>
           </div>
@@ -187,14 +187,14 @@ function ItemRow({ item, vm }: { item: HandoverItem; vm: HandoverItemsViewModel 
               <UserRoundCheck aria-hidden className="size-4 shrink-0" />
               <span>
                 {substitute}
-                {item.confirmedAt && ` · ${formatDateTime(item.confirmedAt)}`}
+                {item.confirmedAt && ` - ${formatDateTime(item.confirmedAt)}`}
               </span>
             </p>
           ) : (
             item.confirmedBy &&
             item.confirmedAt && (
               <p className="text-xs text-muted-foreground">
-                Xác nhận bởi {item.confirmedBy.fullName} · {formatDateTime(item.confirmedAt)}
+                Xác nhận bởi {item.confirmedBy.fullName} - {formatDateTime(item.confirmedAt)}
               </p>
             )
           )}

@@ -23,7 +23,7 @@ import { TermLifecycle } from './TermLifecycle'
 function StatusBadge({ term }: { term: Term }) {
   const display = termStatusDisplay[term.status]
   return (
-    <Badge tone={display.tone} dot>
+    <Badge tone={display.tone}>
       {display.label}
     </Badge>
   )
@@ -54,11 +54,11 @@ function ExtensionHistory({ term }: { term: Term }) {
               <ArrowRight aria-hidden className="mx-1 inline size-3.5 align-[-2px] text-muted-foreground" />
               <span className="sr-only">tới </span>
               {formatDate(extension.toEndOn)}
-              <span className="font-normal text-muted-foreground"> · {extension.movedPositions} chức vụ dời theo</span>
+              <span className="font-normal text-muted-foreground"> - {extension.movedPositions} chức vụ dời theo</span>
             </p>
             <p className="text-muted-foreground [overflow-wrap:anywhere]">{extension.reason}</p>
             <p className="text-xs text-muted-foreground">
-              {extension.extendedBy.fullName} · {formatDateTime(extension.extendedAt)}
+              {extension.extendedBy.fullName} - {formatDateTime(extension.extendedAt)}
             </p>
           </li>
         ))}
@@ -88,7 +88,7 @@ function CurrentTermCard({ term, overdueHint, handoverPath, canExtend, onExtend 
             {term.name}
           </h2>
           <p className="text-sm text-muted-foreground">
-            {termPeriod(term)} · {termRemainingText(term.endOn, new Date(now))}
+            {termPeriod(term)} - {termRemainingText(term.endOn, new Date(now))}
           </p>
         </div>
         <StatusBadge term={term} />
@@ -150,7 +150,7 @@ function PreparingTermCard({ term, canEdit, canStartHandover, onEdit, onEditPlan
           </h2>
           <p className="text-sm text-muted-foreground">
             Dự kiến {termPeriod(term)}
-            {term.createdBy && ` · khai báo bởi ${term.createdBy.fullName}`}
+            {term.createdBy && ` - khai báo bởi ${term.createdBy.fullName}`}
           </p>
         </div>
         <StatusBadge term={term} />
