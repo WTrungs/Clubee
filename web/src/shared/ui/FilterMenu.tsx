@@ -33,7 +33,7 @@ export function FilterBar({ search, extra, active, onClear, children, className 
       <div className="flex items-center gap-2">
         {search && <div className="min-w-0 flex-1">{search}</div>}
         {Children.toArray(children).length > 0 && (
-          <FilterMenu count={removable.length} onClear={onClear}>
+          <FilterMenu count={removable.length} onClear={onClear} align={search ? 'end' : 'start'}>
             {children}
           </FilterMenu>
         )}
@@ -44,7 +44,7 @@ export function FilterBar({ search, extra, active, onClear, children, className 
   )
 }
 
-function FilterMenu({ count, onClear, children }: { count: number; onClear: () => void; children: ReactNode }) {
+function FilterMenu({ count, onClear, align, children }: { count: number; onClear: () => void; align: 'start' | 'end'; children: ReactNode }) {
   return (
     <PopoverPrimitive.Root>
       <PopoverPrimitive.Trigger asChild>
@@ -61,7 +61,7 @@ function FilterMenu({ count, onClear, children }: { count: number; onClear: () =
       <PopoverPrimitive.Portal>
         <PopoverPrimitive.Content
           aria-label="Bộ lọc"
-          align="end"
+          align={align}
           sideOffset={8}
           collisionPadding={16}
           className="z-50 flex max-h-[min(36rem,var(--radix-popover-content-available-height))] w-[min(22rem,calc(100vw-2rem))] flex-col rounded-2xl border bg-popover text-popover-foreground shadow-lg data-[state=closed]:animate-pop-out data-[state=open]:animate-pop-in"
