@@ -170,7 +170,6 @@ function DepartmentTab({ report }: { report: DepartmentReport }) {
   const totals = departmentTotals(report.rows)
   return (
     <div className="space-y-8">
-      <RangeNote range={report.range} />
       <ReportSection
         title={`Ban ${report.department.name}`}
         icon={<ClipboardList aria-hidden className={icon} />}
