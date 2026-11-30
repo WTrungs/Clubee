@@ -74,17 +74,16 @@ export function ApplyPage() {
       <PageHeader
         eyebrow={recruitment?.club.name}
         title={recruitment?.name ?? 'Đợt tuyển'}
-        actions={
-          recruitment && (
-            <>
-              <Badge tone="neutral">Nhận đơn {recruitmentPeriod(recruitment)}</Badge>
-              <Badge tone={recruitmentStatusDisplay[recruitment.status].tone}>
-                {recruitmentStatusDisplay[recruitment.status].label}
-              </Badge>
-            </>
-          )
-        }
+        className={recruitment ? 'mb-3' : undefined}
       />
+      {recruitment && (
+        <div className="mb-6 flex flex-wrap gap-2">
+          <Badge tone={recruitmentStatusDisplay[recruitment.status].tone}>
+            {recruitmentStatusDisplay[recruitment.status].label}
+          </Badge>
+          <Badge tone="neutral">Nhận đơn {recruitmentPeriod(recruitment)}</Badge>
+        </div>
+      )}
       {vm.loading && <Skeleton role="status" aria-label="Đang tải đợt tuyển" className="h-64 rounded-2xl" />}
       {vm.error && <ErrorState error={vm.error} onRetry={vm.refetch} />}
       {recruitment && (
