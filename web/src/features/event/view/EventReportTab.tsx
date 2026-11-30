@@ -67,12 +67,12 @@ function Attendance({ days }: { days: EventAttendanceDay[] }) {
               <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
                 <tr>
                   <th className="px-4 py-2.5 font-semibold">Ngày</th>
-                  <th className="px-4 py-2.5 text-right font-semibold">Đối tượng</th>
-                  <th className="px-4 py-2.5 text-right font-semibold">Có mặt</th>
-                  <th className="px-4 py-2.5 text-right font-semibold">Đi muộn</th>
-                  <th className="px-4 py-2.5 text-right font-semibold">Vắng có phép</th>
-                  <th className="px-4 py-2.5 text-right font-semibold">Vắng không phép</th>
-                  <th className="px-4 py-2.5 text-right font-semibold">Tỷ lệ</th>
+                  <th className="px-4 py-2.5 text-center font-semibold">Đối tượng</th>
+                  <th className="px-4 py-2.5 text-center font-semibold">Có mặt</th>
+                  <th className="px-4 py-2.5 text-center font-semibold">Đi muộn</th>
+                  <th className="px-4 py-2.5 text-center font-semibold">Vắng có phép</th>
+                  <th className="px-4 py-2.5 text-center font-semibold">Vắng không phép</th>
+                  <th className="px-4 py-2.5 text-center font-semibold">Tỷ lệ</th>
                 </tr>
               </thead>
               <tbody className="divide-y tabular-nums">
@@ -81,12 +81,12 @@ function Attendance({ days }: { days: EventAttendanceDay[] }) {
                     <td className="px-4 py-3 font-semibold">
                       {dayLabel(row.day)} {!row.closed && <Badge tone="neutral">Chưa chốt</Badge>}
                     </td>
-                    <td className="px-4 py-3 text-right">{row.expected}</td>
-                    <td className="px-4 py-3 text-right">{row.tally.present}</td>
-                    <td className="px-4 py-3 text-right">{row.tally.late}</td>
-                    <td className="px-4 py-3 text-right">{row.tally.excused}</td>
-                    <td className="px-4 py-3 text-right">{row.tally.absent}</td>
-                    <td className="px-4 py-3 text-right font-semibold">{rateLabel(row.tally.rate)}</td>
+                    <td className="px-4 py-3 text-center">{row.expected}</td>
+                    <td className="px-4 py-3 text-center">{row.tally.present}</td>
+                    <td className="px-4 py-3 text-center">{row.tally.late}</td>
+                    <td className="px-4 py-3 text-center">{row.tally.excused}</td>
+                    <td className="px-4 py-3 text-center">{row.tally.absent}</td>
+                    <td className="px-4 py-3 text-center font-semibold">{rateLabel(row.tally.rate)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -175,10 +175,10 @@ function Staff({ rows }: { rows: EventStaffStats[] }) {
                 <tr>
                   <th className="px-4 py-2.5 font-semibold">Họ tên</th>
                   <th className="px-4 py-2.5 font-semibold">Vai trò</th>
-                  <th className="px-4 py-2.5 text-right font-semibold">Đang làm</th>
-                  <th className="px-4 py-2.5 text-right font-semibold">Xong</th>
-                  <th className="px-4 py-2.5 text-right font-semibold">Quá hạn</th>
-                  <th className="px-4 py-2.5 text-right font-semibold">Có mặt</th>
+                  <th className="px-4 py-2.5 text-center font-semibold">Đang làm</th>
+                  <th className="px-4 py-2.5 text-center font-semibold">Xong</th>
+                  <th className="px-4 py-2.5 text-center font-semibold">Quá hạn</th>
+                  <th className="px-4 py-2.5 text-center font-semibold">Có mặt</th>
                 </tr>
               </thead>
               <tbody className="divide-y tabular-nums">
@@ -186,10 +186,10 @@ function Staff({ rows }: { rows: EventStaffStats[] }) {
                   <tr key={row.person.id}>
                     <td className="max-w-0 px-4 py-3 font-semibold [overflow-wrap:anywhere] lg:w-1/4">{row.person.fullName}</td>
                     <td className="max-w-0 px-4 py-3 text-muted-foreground [overflow-wrap:anywhere]">{staffRoleLabel(row)}</td>
-                    <td className="px-4 py-3 text-right">{row.open}</td>
-                    <td className="px-4 py-3 text-right">{row.done}</td>
-                    <td className={row.overdue > 0 ? 'px-4 py-3 text-right font-semibold text-status-danger' : 'px-4 py-3 text-right'}>{row.overdue}</td>
-                    <td className="px-4 py-3 text-right">{presentDaysLabel(row)}</td>
+                    <td className="px-4 py-3 text-center">{row.open}</td>
+                    <td className="px-4 py-3 text-center">{row.done}</td>
+                    <td className={row.overdue > 0 ? 'px-4 py-3 text-center font-semibold text-status-danger' : 'px-4 py-3 text-center'}>{row.overdue}</td>
+                    <td className="px-4 py-3 text-center">{presentDaysLabel(row)}</td>
                   </tr>
                 ))}
               </tbody>

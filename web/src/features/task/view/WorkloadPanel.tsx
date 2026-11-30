@@ -53,9 +53,9 @@ export function WorkloadPanel({ clubId, active }: { clubId: string; active: bool
                   <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
                     <tr>
                       <th className="px-4 py-2.5 font-semibold">Người</th>
-                      <th className="px-4 py-2.5 text-right font-semibold">Đang làm</th>
-                      <th className="px-4 py-2.5 text-right font-semibold">Quá hạn</th>
-                      <th className="px-4 py-2.5 text-right font-semibold">Phối hợp</th>
+                      <th className="w-28 px-4 py-2.5 text-center font-semibold">Đang làm</th>
+                      <th className="w-28 px-4 py-2.5 text-center font-semibold">Quá hạn</th>
+                      <th className="w-28 px-4 py-2.5 text-center font-semibold">Phối hợp</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">
@@ -68,9 +68,9 @@ export function WorkloadPanel({ clubId, active }: { clubId: string; active: bool
                           </span>
                           {row.detail && <span className="block text-xs text-muted-foreground">{row.detail}</span>}
                         </td>
-                        <td className="px-4 py-3 text-right font-semibold tabular-nums">{row.open}</td>
-                        <td className={cn('px-4 py-3 text-right tabular-nums', row.overdue > 0 && 'font-semibold text-status-danger')}>{row.overdue}</td>
-                        <td className="px-4 py-3 text-right tabular-nums">{row.collaborating}</td>
+                        <td className="px-4 py-3 text-center font-semibold tabular-nums">{row.open}</td>
+                        <td className={cn('px-4 py-3 text-center tabular-nums', row.overdue > 0 && 'font-semibold text-status-danger')}>{row.overdue}</td>
+                        <td className="px-4 py-3 text-center tabular-nums">{row.collaborating}</td>
                       </tr>
                     ))}
                   </tbody>

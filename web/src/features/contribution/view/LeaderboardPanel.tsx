@@ -1,24 +1,32 @@
-import { Medal, Trophy } from 'lucide-react'
+import { Trophy } from 'lucide-react'
 import { ReportPeriodPicker } from '@/features/report/view/ReportPeriodPicker'
 import { formatPoints } from '@/shared/lib/contributionRules'
 import { cn } from '@/shared/lib/cn'
+import { Badge } from '@/shared/ui/Badge'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/StateViews'
 import type { LeaderboardRow } from '../model/contributionTypes'
 import { useLeaderboardViewModel } from '../viewModel/useContributionViewModels'
 
-const MEDAL_TONES = ['text-status-warning', 'text-status-neutral', 'text-status-progress']
+/** Vòng tô màu cho ba hạng đầu; số hạng luôn hiện nên không chỉ dựa vào màu. */
+const PODIUM_TONES = ['bg-status-warning-soft text-status-warning', 'bg-status-neutral-soft text-status-neutral', 'bg-status-progress-soft text-status-progress']
 
 function Row({ row }: { row: LeaderboardRow }) {
   return (
-    <li className={cn('flex items-center gap-3 p-4', row.isMe && 'bg-primary/5')}>
-      <span className="flex w-10 shrink-0 items-center justify-center text-base font-bold tabular-nums">
-        {row.rank <= 3 ? <Medal aria-label={`Hạng ${row.rank}`} className={cn('size-6', MEDAL_TONES[row.rank - 1])} /> : row.rank}
+    <li className={cn('flex items-center gap-3 px-4 py-3', row.isMe && 'bg-primary/5')}>
+      <span
+        className={cn(
+          'inline-flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold tabular-nums',
+          row.rank <= 3 ? PODIUM_TONES[row.rank - 1] : 'text-muted-foreground',
+        )}
+      >
+        <span className="sr-only">Hạng </span>
+        {row.rank}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block font-semibold [overflow-wrap:anywhere]">
+        <span className="flex flex-wrap items-center gap-1.5 font-semibold [overflow-wrap:anywhere]">
           {row.person.fullName}
-          {row.isMe && <span className="ml-1.5 text-xs font-semibold text-primary">(bạn)</span>}
+          {row.isMe && <Badge tone="info">Bạn</Badge>}
         </span>
         <span className="block text-xs text-muted-foreground">{row.departmentName ? `Ban ${row.departmentName}` : 'Chưa có ban'}</span>
       </span>

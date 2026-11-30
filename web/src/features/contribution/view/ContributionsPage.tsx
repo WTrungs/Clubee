@@ -16,10 +16,10 @@ export function ContributionsPage() {
   const manages = club.allowedActions.includes('MANAGE_CONTRIBUTIONS')
   const showsBoard = club.allowedActions.includes('VIEW_CONTRIBUTION_LEADERBOARD')
   const tabs: Array<{ value: ContributionTab; label: string }> = [
-    { value: 'mine', label: 'Điểm của tôi' },
+    { value: 'mine', label: 'Của tôi' },
     ...(manages ? [{ value: 'club' as const, label: 'Toàn CLB' }] : []),
-    ...(showsBoard ? [{ value: 'board' as const, label: 'Bảng xếp hạng' }] : []),
-    { value: 'rules', label: 'Quy tắc điểm' },
+    ...(showsBoard ? [{ value: 'board' as const, label: 'Xếp hạng' }] : []),
+    { value: 'rules', label: 'Quy tắc' },
   ]
   const tab = tabs.find((item) => item.value === searchParams.get('tab'))?.value ?? 'mine'
   return (

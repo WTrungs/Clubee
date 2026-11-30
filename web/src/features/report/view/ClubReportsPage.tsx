@@ -58,11 +58,11 @@ function ClubTab({ report, clubId }: { report: ClubReport; clubId: string }) {
                   <tr>
                     <th className="px-4 py-2.5 font-semibold">Buổi</th>
                     <th className="px-4 py-2.5 font-semibold">Ngày</th>
-                    <th className="px-4 py-2.5 text-right font-semibold">Có mặt</th>
-                    <th className="px-4 py-2.5 text-right font-semibold">Đi muộn</th>
-                    <th className="px-4 py-2.5 text-right font-semibold">Vắng có phép</th>
-                    <th className="px-4 py-2.5 text-right font-semibold">Vắng không phép</th>
-                    <th className="px-4 py-2.5 text-right font-semibold">Tỷ lệ</th>
+                    <th className="px-4 py-2.5 text-center font-semibold">Có mặt</th>
+                    <th className="px-4 py-2.5 text-center font-semibold">Đi muộn</th>
+                    <th className="px-4 py-2.5 text-center font-semibold">Vắng có phép</th>
+                    <th className="px-4 py-2.5 text-center font-semibold">Vắng không phép</th>
+                    <th className="px-4 py-2.5 text-center font-semibold">Tỷ lệ</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y tabular-nums">
@@ -78,11 +78,11 @@ function ClubTab({ report, clubId }: { report: ClubReport; clubId: string }) {
                         </span>
                       </td>
                       <td className="px-4 py-3">{dayLabel(row.date)}</td>
-                      <td className="px-4 py-3 text-right">{row.tally.present}</td>
-                      <td className="px-4 py-3 text-right">{row.tally.late}</td>
-                      <td className="px-4 py-3 text-right">{row.tally.excused}</td>
-                      <td className="px-4 py-3 text-right">{row.tally.absent}</td>
-                      <td className="px-4 py-3 text-right font-semibold">{rateLabel(row.tally.rate)}</td>
+                      <td className="px-4 py-3 text-center">{row.tally.present}</td>
+                      <td className="px-4 py-3 text-center">{row.tally.late}</td>
+                      <td className="px-4 py-3 text-center">{row.tally.excused}</td>
+                      <td className="px-4 py-3 text-center">{row.tally.absent}</td>
+                      <td className="px-4 py-3 text-center font-semibold">{rateLabel(row.tally.rate)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -192,11 +192,11 @@ function DepartmentTab({ report }: { report: DepartmentReport }) {
                   <tr>
                     <th className="px-4 py-2.5 font-semibold">Thành viên</th>
                     <th className="px-4 py-2.5 font-semibold">Trạng thái</th>
-                    <th className="px-4 py-2.5 text-right font-semibold">Đang làm</th>
-                    <th className="px-4 py-2.5 text-right font-semibold">Xong đúng hạn</th>
-                    <th className="px-4 py-2.5 text-right font-semibold">Xong trễ</th>
-                    <th className="px-4 py-2.5 text-right font-semibold">Quá hạn</th>
-                    <th className="px-4 py-2.5 text-right font-semibold">Chuyên cần</th>
+                    <th className="px-4 py-2.5 text-center font-semibold">Đang làm</th>
+                    <th className="px-4 py-2.5 text-center font-semibold">Xong đúng hạn</th>
+                    <th className="px-4 py-2.5 text-center font-semibold">Xong trễ</th>
+                    <th className="px-4 py-2.5 text-center font-semibold">Quá hạn</th>
+                    <th className="px-4 py-2.5 text-center font-semibold">Chuyên cần</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y tabular-nums">
@@ -209,11 +209,11 @@ function DepartmentTab({ report }: { report: DepartmentReport }) {
                       <td className="px-4 py-3">
                         <Badge tone={memberStatusDisplay[row.status].tone}>{memberStatusDisplay[row.status].label}</Badge>
                       </td>
-                      <td className="px-4 py-3 text-right">{row.tasks.open}</td>
-                      <td className="px-4 py-3 text-right">{row.tasks.doneOnTime}</td>
-                      <td className="px-4 py-3 text-right">{row.tasks.doneLate}</td>
-                      <td className={row.tasks.overdue > 0 ? 'px-4 py-3 text-right font-semibold text-status-danger' : 'px-4 py-3 text-right'}>{row.tasks.overdue}</td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="px-4 py-3 text-center">{row.tasks.open}</td>
+                      <td className="px-4 py-3 text-center">{row.tasks.doneOnTime}</td>
+                      <td className="px-4 py-3 text-center">{row.tasks.doneLate}</td>
+                      <td className={row.tasks.overdue > 0 ? 'px-4 py-3 text-center font-semibold text-status-danger' : 'px-4 py-3 text-center'}>{row.tasks.overdue}</td>
+                      <td className="px-4 py-3 text-center">
                         <span className="font-semibold">{rateLabel(row.attendance.rate)}</span>
                         <span className="block text-xs text-muted-foreground">{row.attendance.total} lượt</span>
                       </td>
