@@ -1,11 +1,10 @@
 import { motion } from 'motion/react'
-import { FilterX, SearchX } from 'lucide-react'
+import { SearchX } from 'lucide-react'
 import { Link } from 'react-router'
 import { ClubMonogram } from '@/features/account/view/ClubMonogram'
 import { itemVariants, listVariants } from '@/shared/motion/presets'
 import { Badge } from '@/shared/ui/Badge'
-import { Button } from '@/shared/ui/Button'
-import { NativeSelect } from '@/shared/ui/Input'
+import { FilterBar, FilterSelect } from '@/shared/ui/FilterMenu'
 import { Pagination, SearchInput } from '@/shared/ui/ListControls'
 import { PageHeader } from '@/shared/ui/PageHeader'
 import { Skeleton } from '@/shared/ui/Skeleton'
@@ -19,23 +18,21 @@ export function PublicDirectoryPage() {
     <div>
       <PageHeader title="Danh bạ CLB" />
 
-      <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto]">
-        <SearchInput label="Tìm CLB theo tên" placeholder="Tìm theo tên CLB…" value={vm.keyword} onValueChange={vm.setKeyword} />
-        <NativeSelect aria-label="Lọc theo lĩnh vực" value={vm.field} onChange={(event) => vm.setField(event.target.value)}>
+      <FilterBar
+        className="mb-5"
+        search={<SearchInput label="Tìm CLB theo tên" placeholder="Tìm theo tên CLB…" value={vm.keyword} onValueChange={vm.setKeyword} />}
+        active={vm.field ? [{ key: 'field', label: vm.field, onRemove: () => vm.setField('') }] : []}
+        onClear={() => vm.setField('')}
+      >
+        <FilterSelect label="Lĩnh vực" value={vm.field} onValueChange={vm.setField}>
           <option value="">Mọi lĩnh vực</option>
           {vm.fields.map((field) => (
             <option key={field} value={field}>
               {field}
             </option>
           ))}
-        </NativeSelect>
-        {vm.filtered && (
-          <Button variant="ghost" onClick={vm.clearFilters}>
-            <FilterX aria-hidden />
-            Bỏ lọc
-          </Button>
-        )}
-      </div>
+        </FilterSelect>
+      </FilterBar>
 
       {vm.loading ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" role="status" aria-label="Đang tải danh bạ CLB">

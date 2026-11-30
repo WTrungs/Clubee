@@ -1,4 +1,4 @@
-import { expect, type Page, type TestInfo } from '@playwright/test'
+import { expect, type Locator, type Page, type TestInfo } from '@playwright/test'
 
 /** Đăng nhập bằng tài khoản demo của mock; mock nhận mọi mật khẩu từ 8 ký tự nên dùng chuỗi ngẫu nhiên. */
 export async function loginAs(page: Page, email: string): Promise<void> {
@@ -81,4 +81,18 @@ export async function settleToast(page: Page, toast: string): Promise<void> {
 export async function openNotification(page: Page, title: RegExp): Promise<void> {
   await page.getByRole('link', { name: /^Thông báo/ }).click()
   await page.getByRole('button', { name: title }).first().click()
+}
+
+/** Mở nút Lọc của danh sách và trả về bảng lọc; trang có nhiều thanh lọc thì truyền `scope` là vùng chứa thanh cần mở. */
+export async function openFilters(page: Page, scope: Locator | Page = page): Promise<Locator> {
+  await scope.getByRole('button', { name: /^Bộ lọc/ }).click()
+  const panel = page.getByRole('dialog', { name: 'Bộ lọc' })
+  await expect(panel).toBeVisible()
+  return panel
+}
+
+/** Đóng bảng lọc bằng nút Xong. */
+export async function closeFilters(page: Page): Promise<void> {
+  await page.getByRole('dialog', { name: 'Bộ lọc' }).getByRole('button', { name: 'Xong' }).click()
+  await expect(page.getByRole('dialog', { name: 'Bộ lọc' })).toHaveCount(0)
 }

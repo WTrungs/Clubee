@@ -4,10 +4,12 @@ import { formatDate } from '@/shared/format/formatDate'
 import { itemVariants, listVariants } from '@/shared/motion/presets'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
+import { FilterBar, FilterSection } from '@/shared/ui/FilterMenu'
 import { FilterChip, Pagination, SearchInput } from '@/shared/ui/ListControls'
 import { PageHeader } from '@/shared/ui/PageHeader'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/StateViews'
+import type { NewsStatus } from '../model/newsTypes'
 import { NEWS_STATUS_FILTERS, newsStatusDisplay } from '../viewModel/newsDisplay'
 import { useNewsListViewModel } from '../viewModel/useNewsViewModels'
 import { NewsCover } from './NewsCover'
@@ -31,16 +33,20 @@ export function NewsPage() {
           )
         }
       />
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
-        <SearchInput label="Tìm tin" placeholder="Tìm theo tiêu đề…" value={vm.keyword} onValueChange={vm.setKeyword} className="w-full sm:w-72" />
+      <FilterBar
+        className="mb-4"
+        search={<SearchInput label="Tìm tin" placeholder="Tìm theo tiêu đề…" value={vm.keyword} onValueChange={vm.setKeyword} />}
+        active={vm.status ? [{ key: 'status', label: newsStatusDisplay[vm.status].label, onRemove: () => vm.toggleStatus(vm.status as NewsStatus) }] : []}
+        onClear={() => vm.status && vm.toggleStatus(vm.status)}
+      >
         {vm.canManage && (
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Lọc theo trạng thái">
+          <FilterSection title="Trạng thái">
             {NEWS_STATUS_FILTERS.map((status) => (
               <FilterChip key={status} label={newsStatusDisplay[status].label} selected={vm.status === status} onToggle={() => vm.toggleStatus(status)} />
             ))}
-          </div>
+          </FilterSection>
         )}
-      </div>
+      </FilterBar>
 
       {vm.error ? (
         <ErrorState error={vm.error} onRetry={vm.retry} />

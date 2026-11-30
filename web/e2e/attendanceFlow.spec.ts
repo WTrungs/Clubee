@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { loginAs, openNavLink, openNotification, snap, switchUser, useDarkTheme } from './helpers.ts'
+import { closeFilters, loginAs, openFilters, openNavLink, openNotification, snap, switchUser, useDarkTheme } from './helpers.ts'
 
 test.describe('Sinh hoạt', () => {
   test('trưởng ban tạo buổi của ban, thành viên ban được báo và mở đúng trang', async ({ page }, testInfo) => {
@@ -117,7 +117,8 @@ test.describe('Sinh hoạt', () => {
     await page.getByRole('tab', { name: 'Đã qua' }).click()
     await expect(page).toHaveURL(/when=past/)
     await expect(page.getByRole('link', { name: /Workshop chụp ảnh sân khấu/ })).toBeVisible()
-    await page.getByRole('combobox', { name: 'Lọc theo phạm vi' }).selectOption({ label: 'Toàn CLB' })
+    await (await openFilters(page)).getByRole('combobox', { name: 'Phạm vi' }).selectOption({ label: 'Toàn CLB' })
+    await closeFilters(page)
     await expect(page.getByRole('link', { name: /Workshop chụp ảnh sân khấu/ })).toHaveCount(0)
     await expect(page.getByRole('link', { name: /luyện ngón fingerstyle/ })).toBeVisible()
     await snap(page, testInfo, 'sessionsPast')

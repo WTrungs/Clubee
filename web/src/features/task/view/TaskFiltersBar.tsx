@@ -1,12 +1,11 @@
 import { motion } from 'motion/react'
-import { FilterX, KanbanSquare, List } from 'lucide-react'
+import { KanbanSquare, List } from 'lucide-react'
 import { cn } from '@/shared/lib/cn'
 import { spring } from '@/shared/motion/presets'
-import { Button } from '@/shared/ui/Button'
-import { NativeSelect } from '@/shared/ui/Input'
+import { FilterBar, FilterSection, FilterSelect, type ActiveFilter } from '@/shared/ui/FilterMenu'
 import { FilterChip, SearchInput } from '@/shared/ui/ListControls'
 import type { DueFilter, TaskPriority } from '../model/taskTypes'
-import { ALL_STATUSES, PRIORITIES, taskPriorityDisplay, taskStatusDisplay } from '../viewModel/taskDisplay'
+import { ALL_STATUSES, BOARD_STATUSES, PRIORITIES, taskPriorityDisplay, taskStatusDisplay } from '../viewModel/taskDisplay'
 import type { TaskView, TaskWorkspaceViewModel } from '../viewModel/useTaskWorkspaceViewModel'
 
 const dueOptions: Array<{ value: DueFilter | ''; label: string }> = [
@@ -42,72 +41,68 @@ function ViewToggle({ view, onChange }: { view: TaskView; onChange: (view: TaskV
 
 export function TaskFiltersBar({ vm, hideStatusChips }: { vm: TaskWorkspaceViewModel; hideStatusChips: boolean }) {
   const { filters } = vm
+  const statusesChanged = filters.statuses.length !== BOARD_STATUSES.length || BOARD_STATUSES.some((status) => !filters.statuses.includes(status))
+  const club = filters.clubOptions.find((item) => item.id === filters.clubId)
+  const event = filters.eventOptions.find((item) => item.id === filters.eventId)
+  const active: ActiveFilter[] = [
+    ...(statusesChanged
+      ? filters.statuses.map((status) => ({ key: `status-${status}`, label: taskStatusDisplay[status].label, onRemove: () => filters.toggleStatus(status) }))
+      : []),
+    ...(filters.priority ? [{ key: 'priority', label: `Ưu tiên ${taskPriorityDisplay[filters.priority].label.toLowerCase()}`, onRemove: () => filters.setPriority('') }] : []),
+    ...(filters.due ? [{ key: 'due', label: dueOptions.find((option) => option.value === filters.due)?.label ?? '', onRemove: () => filters.setDue('') }] : []),
+    ...(filters.clubId ? [{ key: 'club', label: club?.name ?? '', onRemove: () => filters.setClubId('') }] : []),
+    ...(filters.eventId ? [{ key: 'event', label: event?.name ?? '', onRemove: () => filters.setEventId('') }] : []),
+  ]
   return (
-    <div className="mb-5 space-y-3">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <SearchInput label="Tìm công việc" placeholder="Tìm theo tên, mô tả…" value={filters.keyword} onValueChange={filters.setKeyword} className="flex-1" />
-        <ViewToggle view={vm.view} onChange={vm.setView} />
-      </div>
-      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-        <NativeSelect
-          aria-label="Lọc theo mức ưu tiên"
-          value={filters.priority}
-          onChange={(event) => filters.setPriority(event.target.value as TaskPriority | '')}
-          className="sm:w-44"
-        >
-          <option value="">Mọi mức ưu tiên</option>
-          {PRIORITIES.map((priority) => (
-            <option key={priority} value={priority}>
-              {taskPriorityDisplay[priority].label}
-            </option>
-          ))}
-        </NativeSelect>
-        <NativeSelect aria-label="Lọc theo hạn" value={filters.due} onChange={(event) => filters.setDue(event.target.value as DueFilter | '')} className="sm:w-40">
-          {dueOptions.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </NativeSelect>
-        {vm.source.kind === 'mine' && filters.clubOptions.length > 1 && (
-          <NativeSelect aria-label="Lọc theo CLB" value={filters.clubId} onChange={(event) => filters.setClubId(event.target.value)} className="sm:w-52">
-            <option value="">Mọi CLB</option>
-            {filters.clubOptions.map((club) => (
-              <option key={club.id} value={club.id}>
-                {club.name}
-              </option>
-            ))}
-          </NativeSelect>
-        )}
-        {filters.eventOptions.length > 0 && (
-          <NativeSelect aria-label="Lọc theo sự kiện" value={filters.eventId} onChange={(event) => filters.setEventId(event.target.value)} className="sm:w-52">
-            <option value="">Mọi sự kiện</option>
-            {filters.eventOptions.map((event) => (
-              <option key={event.id} value={event.id}>
-                {event.name}
-              </option>
-            ))}
-          </NativeSelect>
-        )}
-        {filters.activeCount > 0 && (
-          <Button variant="ghost" size="sm" onClick={filters.clear} className="col-span-2 justify-self-start">
-            <FilterX aria-hidden />
-            Xóa bộ lọc
-          </Button>
-        )}
-      </div>
+    <FilterBar
+      className="mb-5"
+      search={<SearchInput label="Tìm công việc" placeholder="Tìm theo tên, mô tả…" value={filters.keyword} onValueChange={filters.setKeyword} />}
+      extra={<ViewToggle view={vm.view} onChange={vm.setView} />}
+      active={active}
+      onClear={filters.clear}
+    >
       {!hideStatusChips && (
-        <div role="group" aria-label="Lọc theo trạng thái" className="flex flex-wrap gap-2">
+        <FilterSection title="Trạng thái">
           {ALL_STATUSES.map((status) => (
-            <FilterChip
-              key={status}
-              label={taskStatusDisplay[status].label}
-              selected={filters.statuses.includes(status)}
-              onToggle={() => filters.toggleStatus(status)}
-            />
+            <FilterChip key={status} label={taskStatusDisplay[status].label} selected={filters.statuses.includes(status)} onToggle={() => filters.toggleStatus(status)} />
           ))}
-        </div>
+        </FilterSection>
       )}
-    </div>
+      <FilterSelect label="Mức ưu tiên" value={filters.priority} onValueChange={(value) => filters.setPriority(value as TaskPriority | '')}>
+        <option value="">Mọi mức ưu tiên</option>
+        {PRIORITIES.map((priority) => (
+          <option key={priority} value={priority}>
+            {taskPriorityDisplay[priority].label}
+          </option>
+        ))}
+      </FilterSelect>
+      <FilterSelect label="Hạn" value={filters.due} onValueChange={(value) => filters.setDue(value as DueFilter | '')}>
+        {dueOptions.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </FilterSelect>
+      {vm.source.kind === 'mine' && filters.clubOptions.length > 1 && (
+        <FilterSelect label="CLB" value={filters.clubId} onValueChange={filters.setClubId}>
+          <option value="">Mọi CLB</option>
+          {filters.clubOptions.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.name}
+            </option>
+          ))}
+        </FilterSelect>
+      )}
+      {filters.eventOptions.length > 0 && (
+        <FilterSelect label="Sự kiện" value={filters.eventId} onValueChange={filters.setEventId}>
+          <option value="">Mọi sự kiện</option>
+          {filters.eventOptions.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.name}
+            </option>
+          ))}
+        </FilterSelect>
+      )}
+    </FilterBar>
   )
 }

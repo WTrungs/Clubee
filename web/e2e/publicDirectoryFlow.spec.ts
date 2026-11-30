@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { loginAs, snap } from './helpers.ts'
+import { closeFilters, loginAs, openFilters, snap } from './helpers.ts'
 
 test.describe('Danh bạ CLB công khai (FR-CLB-05)', () => {
   test('khách tìm CLB, xem trang CLB rồi đăng nhập để nộp đơn', async ({ page }, testInfo) => {
@@ -10,15 +10,16 @@ test.describe('Danh bạ CLB công khai (FR-CLB-05)', () => {
     const list = page.getByRole('list', { name: 'Danh sách CLB' })
     await expect(list.getByRole('listitem')).toHaveCount(3)
 
-    await page.getByRole('combobox', { name: 'Lọc theo lĩnh vực' }).selectOption('Âm nhạc')
+    await (await openFilters(page)).getByRole('combobox', { name: 'Lĩnh vực' }).selectOption('Âm nhạc')
+    await closeFilters(page)
     await expect(list.getByRole('listitem')).toHaveCount(1)
     await expect(list).toContainText('Đang tuyển')
     await snap(page, testInfo, 'publicDirectory')
-    await page.getByRole('button', { name: 'Bỏ lọc' }).click()
+    await page.getByRole('button', { name: 'Bỏ lọc Âm nhạc' }).click()
     await page.getByRole('searchbox', { name: 'Tìm CLB theo tên' }).fill('tinh nguyen')
     await expect(list.getByRole('listitem')).toHaveCount(1)
     await expect(list).toContainText('Đội Tình nguyện Xanh')
-    await page.getByRole('button', { name: 'Bỏ lọc' }).click()
+    await page.getByRole('button', { name: 'Xóa từ khóa' }).click()
 
     await list.getByRole('link', { name: /CLB Guitar Sinh viên/ }).click()
     await expect(page.getByRole('heading', { name: 'CLB Guitar Sinh viên', level: 1 })).toBeVisible()

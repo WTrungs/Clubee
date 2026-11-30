@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { loginAs, openNavLink, settleToast, snap, switchUser, useDarkTheme } from './helpers.ts'
+import { closeFilters, loginAs, openFilters, openNavLink, settleToast, snap, switchUser, useDarkTheme } from './helpers.ts'
 
 test.describe('Thành viên', () => {
   test('thành viên gửi yêu cầu gia nhập, MSSV bắt buộc khi CLB thu thập', async ({ page }, testInfo) => {
@@ -61,7 +61,11 @@ test.describe('Thành viên', () => {
     await expect(page.getByRole('button', { name: /Đặng Khánh Linh/ })).toBeVisible()
     await expect(page.getByRole('tab', { name: /Yêu cầu gia nhập/ })).toHaveCount(0)
     await expect(page.getByText('@demo.test')).toHaveCount(0)
-    await page.getByRole('button', { name: 'Tạm nghỉ', exact: true }).click()
+    const filters = await openFilters(page)
+    await filters.getByRole('button', { name: 'Tạm nghỉ', exact: true }).click()
+    await snap(page, testInfo, 'membersFilterMenu')
+    await closeFilters(page)
+    await expect(page.getByRole('list', { name: 'Bộ lọc đang bật' }).getByText('Tạm nghỉ')).toBeVisible()
     await expect(page.getByRole('button', { name: /Trịnh Hải Yến/ })).toBeVisible()
     await expect(page.getByRole('button', { name: /Đặng Khánh Linh/ })).toHaveCount(0)
     await snap(page, testInfo, 'membersFiltered')

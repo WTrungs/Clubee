@@ -1,7 +1,7 @@
 import { UsersRound } from 'lucide-react'
 import { cn } from '@/shared/lib/cn'
 import { Badge } from '@/shared/ui/Badge'
-import { NativeSelect } from '@/shared/ui/Input'
+import { FilterBar, FilterSelect } from '@/shared/ui/FilterMenu'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/StateViews'
 import { useWorkloadViewModel, workloadScopeKey } from '../viewModel/useWorkloadViewModel'
@@ -21,17 +21,17 @@ export function WorkloadPanel({ clubId, active }: { clubId: string; active: bool
   if (vm.noScope) return <EmptyState icon={UsersRound} title="Bạn không quản lý ban hay sự kiện nào" />
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        {vm.scopes.length > 1 && (
-          <NativeSelect aria-label="Phạm vi" value={vm.scopeKey} onChange={(event) => vm.setScopeKey(event.target.value)} className="sm:w-72">
+      {vm.scopes.length > 1 && (
+        <FilterBar active={[{ key: 'scope', label: vm.scopeName }]} onClear={() => undefined}>
+          <FilterSelect label="Phạm vi" value={vm.scopeKey} onValueChange={vm.setScopeKey}>
             {vm.scopes.map((scope) => (
               <option key={workloadScopeKey(scope)} value={workloadScopeKey(scope)}>
                 {scope.name}
               </option>
             ))}
-          </NativeSelect>
-        )}
-      </div>
+          </FilterSelect>
+        </FilterBar>
+      )}
 
       {vm.error ? (
         <ErrorState error={vm.error} onRetry={vm.retry} />

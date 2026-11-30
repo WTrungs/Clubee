@@ -1,6 +1,5 @@
-import { FilterX } from 'lucide-react'
 import { Button } from '@/shared/ui/Button'
-import { NativeSelect } from '@/shared/ui/Input'
+import { FilterBar, FilterSection, FilterSelect, type ActiveFilter } from '@/shared/ui/FilterMenu'
 import { FilterChip, SearchInput } from '@/shared/ui/ListControls'
 import type { MemberRoleFilter } from '../model/memberTypes'
 import { LISTABLE_STATUSES, memberStatusDisplay, roleFilterOptions } from '../viewModel/memberDisplay'
@@ -8,47 +7,52 @@ import type { MemberListViewModel } from '../viewModel/useMemberListViewModel'
 
 /** Lọc theo trạng thái, ban, chức vụ, năm gia nhập (FR-MEM-04). */
 export function MemberFiltersBar({ vm }: { vm: MemberListViewModel }) {
+  const department = vm.departments.find((item) => item.id === vm.departmentId)
+  const active: ActiveFilter[] = [
+    ...vm.statuses.map((status) => ({ key: `status-${status}`, label: memberStatusDisplay[status].label, onRemove: () => vm.toggleStatus(status) })),
+    ...(vm.departmentId ? [{ key: 'department', label: `Ban ${department?.name ?? ''}`, onRemove: () => vm.setDepartmentId('') }] : []),
+    ...(vm.role ? [{ key: 'role', label: roleFilterOptions.find((option) => option.value === vm.role)?.label ?? vm.role, onRemove: () => vm.setRole('') }] : []),
+    ...(vm.joinYear ? [{ key: 'year', label: `Gia nhập năm ${vm.joinYear}`, onRemove: () => vm.setJoinYear('') }] : []),
+  ]
   return (
     <div className="mb-5 space-y-3">
-      <SearchInput
-        label="Tìm thành viên"
-        placeholder={vm.canManage ? 'Tìm theo tên, email, MSSV…' : 'Tìm theo tên…'}
-        value={vm.keyword}
-        onValueChange={vm.setKeyword}
-        className="sm:max-w-md"
-      />
-      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-        <NativeSelect aria-label="Lọc theo ban" value={vm.departmentId} onChange={(event) => vm.setDepartmentId(event.target.value)} className="sm:w-48">
+      <FilterBar
+        search={
+          <SearchInput label="Tìm thành viên" placeholder={vm.canManage ? 'Tìm theo tên, email, MSSV…' : 'Tìm theo tên…'} value={vm.keyword} onValueChange={vm.setKeyword} />
+        }
+        active={active}
+        onClear={vm.clearFilters}
+      >
+        <FilterSection title="Trạng thái">
+          {LISTABLE_STATUSES.map((status) => (
+            <FilterChip key={status} label={memberStatusDisplay[status].label} selected={vm.statuses.includes(status)} onToggle={() => vm.toggleStatus(status)} />
+          ))}
+        </FilterSection>
+        <FilterSelect label="Ban" value={vm.departmentId} onValueChange={vm.setDepartmentId}>
           <option value="">Mọi ban</option>
-          {vm.departments.map((department) => (
-            <option key={department.id} value={department.id}>
-              {department.closed ? `${department.name} (đã đóng)` : department.name}
+          {vm.departments.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.closed ? `${item.name} (đã đóng)` : item.name}
             </option>
           ))}
-        </NativeSelect>
-        <NativeSelect aria-label="Lọc theo chức vụ" value={vm.role} onChange={(event) => vm.setRole(event.target.value as MemberRoleFilter | '')} className="sm:w-48">
+        </FilterSelect>
+        <FilterSelect label="Chức vụ" value={vm.role} onValueChange={(value) => vm.setRole(value as MemberRoleFilter | '')}>
           <option value="">Mọi chức vụ</option>
           {roleFilterOptions.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
             </option>
           ))}
-        </NativeSelect>
-        <NativeSelect aria-label="Lọc theo năm gia nhập" value={vm.joinYear} onChange={(event) => vm.setJoinYear(event.target.value)} className="sm:w-44">
+        </FilterSelect>
+        <FilterSelect label="Năm gia nhập" value={vm.joinYear} onValueChange={vm.setJoinYear}>
           <option value="">Mọi năm</option>
           {vm.joinYears.map((year) => (
             <option key={year} value={String(year)}>
               Năm {year}
             </option>
           ))}
-        </NativeSelect>
-        {vm.activeCount > 0 && (
-          <Button variant="ghost" size="sm" onClick={vm.clearFilters} className="justify-self-start">
-            <FilterX aria-hidden />
-            Xóa bộ lọc
-          </Button>
-        )}
-      </div>
+        </FilterSelect>
+      </FilterBar>
       {vm.facetsError && (
         <p role="alert" className="flex flex-wrap items-center gap-2 text-sm text-status-danger">
           Không tải được danh sách ban, năm gia nhập để lọc: {vm.facetsError}
@@ -57,11 +61,6 @@ export function MemberFiltersBar({ vm }: { vm: MemberListViewModel }) {
           </Button>
         </p>
       )}
-      <div role="group" aria-label="Lọc theo trạng thái" className="flex flex-wrap gap-2">
-        {LISTABLE_STATUSES.map((status) => (
-          <FilterChip key={status} label={memberStatusDisplay[status].label} selected={vm.statuses.includes(status)} onToggle={() => vm.toggleStatus(status)} />
-        ))}
-      </div>
     </div>
   )
 }

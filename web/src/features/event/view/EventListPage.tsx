@@ -2,6 +2,7 @@ import { motion } from 'motion/react'
 import { CalendarPlus, CalendarX2, Lightbulb } from 'lucide-react'
 import { listVariants } from '@/shared/motion/presets'
 import { Button } from '@/shared/ui/Button'
+import { FilterBar, FilterSection, type ActiveFilter } from '@/shared/ui/FilterMenu'
 import { FilterChip, Pagination, SearchInput } from '@/shared/ui/ListControls'
 import { PageHeader } from '@/shared/ui/PageHeader'
 import { Skeleton } from '@/shared/ui/Skeleton'
@@ -14,16 +15,22 @@ import { EventFormSheet } from './EventFormSheet'
 import { SharedEventsPanel } from './SharedEventsPanel'
 
 function ClubEvents({ vm }: { vm: EventListViewModel }) {
+  const selected = vm.filters.find((filter) => filter.key === vm.filterKey)
+  const active: ActiveFilter[] = selected && selected.key !== 'all' ? [{ key: 'status', label: selected.label, onRemove: () => vm.setFilterKey('all') }] : []
   return (
     <>
-      <div className="mb-5 space-y-3">
-        <SearchInput label="Tìm sự kiện" placeholder="Tìm theo tên, địa điểm…" value={vm.keyword} onValueChange={vm.setKeyword} className="sm:max-w-md" />
-        <div role="group" aria-label="Lọc theo trạng thái" className="flex flex-wrap gap-2">
+      <FilterBar
+        className="mb-5"
+        search={<SearchInput label="Tìm sự kiện" placeholder="Tìm theo tên, địa điểm…" value={vm.keyword} onValueChange={vm.setKeyword} />}
+        active={active}
+        onClear={() => vm.setFilterKey('all')}
+      >
+        <FilterSection title="Trạng thái">
           {vm.filters.map((filter) => (
             <FilterChip key={filter.key} label={filter.label} selected={vm.filterKey === filter.key} onToggle={() => vm.setFilterKey(filter.key)} />
           ))}
-        </div>
-      </div>
+        </FilterSection>
+      </FilterBar>
 
       {vm.loading && (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" role="status" aria-label="Đang tải sự kiện">

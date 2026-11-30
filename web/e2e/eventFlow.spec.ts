@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { loginAs, openNavLink, openNotification, settleToast, snap, switchUser, useDarkTheme } from './helpers.ts'
+import { closeFilters, loginAs, openFilters, openNavLink, openNotification, settleToast, snap, switchUser, useDarkTheme } from './helpers.ts'
 
 test.describe('Sự kiện', () => {
   test('danh sách và tổng quan CLB', async ({ page }, testInfo) => {
@@ -41,7 +41,9 @@ test.describe('Sự kiện', () => {
     await expect(page.getByText('Đề xuất bị từ chối:')).toBeVisible()
     // Hỏi lại máy chủ qua danh sách (không tải lại trang vì mock nằm trong trình duyệt): ban chủ nhiệm vẫn thấy đề xuất đã từ chối.
     await page.getByRole('link', { name: 'Tất cả sự kiện' }).click()
-    await page.getByRole('button', { name: 'Dự thảo' }).click()
+    const filters = await openFilters(page)
+    await filters.getByRole('button', { name: 'Dự thảo' }).click()
+    await closeFilters(page)
     await expect(page.getByRole('link', { name: /Biểu diễn đường phố gây quỹ/ })).toBeVisible()
   })
 

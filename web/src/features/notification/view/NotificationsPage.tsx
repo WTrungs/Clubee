@@ -3,6 +3,7 @@ import { BellOff, CheckCheck, SearchX, Settings2 } from 'lucide-react'
 import { Link } from 'react-router'
 import { itemVariants, listVariants } from '@/shared/motion/presets'
 import { Button } from '@/shared/ui/Button'
+import { FilterBar, FilterSection } from '@/shared/ui/FilterMenu'
 import { FilterChip, Pagination, SearchInput } from '@/shared/ui/ListControls'
 import { PageHeader } from '@/shared/ui/PageHeader'
 import { Skeleton } from '@/shared/ui/Skeleton'
@@ -54,14 +55,18 @@ export function NotificationsPage() {
       ) : (
         <>
 
-      <div className="mt-4 flex flex-col gap-3 lg:flex-row lg:items-center">
-        <SearchInput label="Tìm thông báo" placeholder="Tìm theo tiêu đề, tên CLB…" value={vm.keyword} onValueChange={vm.setKeyword} className="w-full lg:w-72" />
-        <div role="group" aria-label="Lọc theo loại" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
+      <FilterBar
+        className="mt-4"
+        search={<SearchInput label="Tìm thông báo" placeholder="Tìm theo tiêu đề, tên CLB…" value={vm.keyword} onValueChange={vm.setKeyword} />}
+        active={vm.category ? [{ key: 'category', label: notificationCategoryDisplay[vm.category].label, onRemove: () => vm.category && vm.toggleCategory(vm.category) }] : []}
+        onClear={() => vm.category && vm.toggleCategory(vm.category)}
+      >
+        <FilterSection title="Loại thông báo">
           {NOTIFICATION_CATEGORIES.map((category) => (
             <FilterChip key={category} label={notificationCategoryDisplay[category].label} selected={vm.category === category} onToggle={() => vm.toggleCategory(category)} />
           ))}
-        </div>
-      </div>
+        </FilterSection>
+      </FilterBar>
 
       <section className="mt-4 rounded-2xl border bg-card p-2 shadow-sm">
         {vm.loading && (
