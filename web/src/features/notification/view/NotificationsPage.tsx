@@ -92,7 +92,7 @@ export function NotificationsPage() {
         )}
       </section>
 
-      <Pagination className="mt-4" page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} />
+      <Pagination className="mt-4" page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} />
         </>
       )}
       <NotificationDetailSheet id={vm.openedId} onClose={vm.closeDetail} />

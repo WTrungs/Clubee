@@ -106,7 +106,7 @@ function EventsTab({ vm }: { vm: TermDetailViewModel }) {
           <EventCard key={event.id} event={event} />
         ))}
       </motion.ul>
-      <Pagination page={events.page} totalPages={events.totalPages} totalElements={events.totalElements} pageSize={events.pageSize} onPageChange={events.setPage} />
+      <Pagination page={events.page} totalPages={events.totalPages} onPageChange={events.setPage} />
     </>
   )
 }
@@ -130,7 +130,7 @@ function LedgerTab({ vm }: { vm: TermDetailViewModel }) {
           ))}
         </ul>
       )}
-      <Pagination page={ledger.page} totalPages={ledger.totalPages} totalElements={ledger.totalElements} pageSize={ledger.pageSize} onPageChange={ledger.setPage} />
+      <Pagination page={ledger.page} totalPages={ledger.totalPages} onPageChange={ledger.setPage} />
       <TransactionDetailSheet clubId={vm.clubId} transactionId={vm.transactionId} fundId={ledger.fundId} onOpenTransaction={vm.openTransaction} onClose={vm.closeTransaction} />
     </div>
   )

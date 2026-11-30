@@ -44,7 +44,7 @@ function MemberListPanel({ vm, onOpen }: { vm: MemberListViewModel; onOpen: (mem
             {formatNumber(vm.totalElements)} thành viên
           </p>
           <MemberTable members={vm.members} listKey={`${vm.page}-${vm.members.length}`} onOpen={(member) => onOpen(member.membershipId)} />
-          <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} />
+          <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} />
         </div>
       )}
     </div>

@@ -196,7 +196,7 @@ export function AdminTransfersPage() {
           ))}
         </motion.ul>
       )}
-      {!vm.error && <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} className="mt-5" />}
+      {!vm.error && <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} className="mt-5" />}
       <DecisionSheet vm={vm} />
     </div>
   )

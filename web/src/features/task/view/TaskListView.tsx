@@ -86,7 +86,7 @@ export function TaskListView({ vm, showClub }: { vm: TaskWorkspaceViewModel; sho
           ))}
         </motion.div>
       )}
-      <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} />
+      <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} />
     </div>
   )
 }

@@ -97,7 +97,7 @@ export function LeaveRequestList({ vm }: { vm: LeaveRequestsViewModel }) {
           })}
         </motion.ul>
       )}
-      {!vm.error && <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} />}
+      {!vm.error && <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} />}
 
       <ConfirmDialog
         open={approving !== null}

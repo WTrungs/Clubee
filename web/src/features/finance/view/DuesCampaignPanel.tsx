@@ -270,7 +270,7 @@ export function DuesCampaignPanel({ campaignId, onBack }: { campaignId: string; 
               {!vm.itemsError && vm.items.length > 0 && <ItemList vm={vm} pay={pay} fullAmount={campaign.amount} clubId={clubId} />}
             </div>
           </section>
-          <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} />
+          <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} />
           <EditDuesDialog vm={vm} />
           <ExemptionDialog vm={vm} />
           <ConfirmPaymentDialog vm={pay} />

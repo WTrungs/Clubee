@@ -232,7 +232,7 @@ export function FundPanel({ fundId }: { fundId: string }) {
   const ledger = (
     <>
       <Ledger vm={vm} />
-      <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} />
+      <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} />
     </>
   )
 
@@ -261,7 +261,7 @@ export function FundPanel({ fundId }: { fundId: string }) {
           {vm.canViewRequests && (
             <TabsContent value="requests" className="space-y-5 pt-5">
               <Requests vm={vm} />
-              <Pagination page={vm.requestPage} totalPages={vm.requestTotalPages} totalElements={vm.requestTotalElements} pageSize={vm.pageSize} onPageChange={vm.setRequestPage} />
+              <Pagination page={vm.requestPage} totalPages={vm.requestTotalPages} onPageChange={vm.setRequestPage} />
             </TabsContent>
           )}
           {vm.canViewAdvances && (

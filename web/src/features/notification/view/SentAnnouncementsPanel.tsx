@@ -43,7 +43,7 @@ export function SentAnnouncementsPanel() {
           </ul>
         )}
       </section>
-      <Pagination className="mt-4" page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} />
+      <Pagination className="mt-4" page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} />
 
       <Sheet open={opened !== null} onOpenChange={(open) => !open && vm.close()}>
         <SheetContent

@@ -213,7 +213,7 @@ function ChangeHistory({ vm }: { vm: PermissionMatrixViewModel }) {
           ))}
         </ul>
       )}
-      <Pagination page={vm.historyPage} totalPages={vm.historyTotalPages} totalElements={vm.historyTotal} pageSize={20} onPageChange={vm.setHistoryPage} />
+      <Pagination page={vm.historyPage} totalPages={vm.historyTotalPages} onPageChange={vm.setHistoryPage} />
     </section>
   )
 }

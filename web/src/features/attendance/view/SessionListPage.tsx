@@ -87,7 +87,7 @@ export function SessionListPage() {
           ))}
         </motion.ul>
       )}
-      <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} />
+      <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} />
 
       <SessionFormSheet clubId={vm.clubId} clubName={vm.clubName} scopes={vm.scopes} open={vm.formOpen} onOpenChange={vm.setFormOpen} />
     </div>

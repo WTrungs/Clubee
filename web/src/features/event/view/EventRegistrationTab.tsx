@@ -188,7 +188,7 @@ function RegistrationList({ clubId, eventId }: { clubId: string; eventId: string
           ))}
         </motion.ul>
       )}
-      <Pagination page={list.page} totalPages={list.totalPages} totalElements={list.totalElements} pageSize={list.pageSize} onPageChange={list.setPage} />
+      <Pagination page={list.page} totalPages={list.totalPages} onPageChange={list.setPage} />
     </section>
   )
 }

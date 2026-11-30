@@ -84,7 +84,7 @@ export function NewsPage() {
               </motion.li>
             ))}
           </motion.ul>
-          <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} className="mt-4" />
+          <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} className="mt-4" />
         </>
       )}
 

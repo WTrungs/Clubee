@@ -72,7 +72,7 @@ export function ClubContributionsPanel({ active }: { active: boolean }) {
               </li>
             ))}
           </ul>
-          <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} />
+          <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} />
         </>
       )}
       <MemberSheet person={vm.opened} period={vm.period.query} clubId={vm.clubId} onClose={vm.close} onAdjust={setAdjusting} />

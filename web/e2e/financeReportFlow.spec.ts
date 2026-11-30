@@ -28,7 +28,7 @@ test.describe('Báo cáo thu chi', () => {
 
     const unpaid = page.getByRole('region', { name: /Chưa nộp quỹ/ })
     await expect(unpaid.getByRole('link')).toHaveCount(5)
-    await expect(unpaid.getByText(/1–5/)).toBeVisible()
+    await expect(unpaid.getByText(/^1 \/ \d+$/)).toBeVisible()
     await unpaid.getByRole('link').first().click()
     await page.waitForURL((url) => url.searchParams.get('view') === 'dues' && url.searchParams.get('dues') === 'dues-guitar-hk1')
     await expect(page.getByRole('region', { name: 'Đợt Quỹ học kỳ 1' })).toBeVisible()

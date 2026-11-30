@@ -201,7 +201,7 @@ function AttentionLists({ vm, report, clubId }: { vm: FinanceReportViewModel; re
             </NativeSelect>
           )
         }
-        footer={<Pagination page={vm.unpaidPage} totalPages={vm.unpaidTotalPages} totalElements={vm.unpaidTotal} pageSize={vm.listSize} onPageChange={vm.setUnpaidPage} />}
+        footer={<Pagination page={vm.unpaidPage} totalPages={vm.unpaidTotalPages} onPageChange={vm.setUnpaidPage} />}
       >
         {vm.unpaid.map((row) =>
           linkRow(
@@ -220,7 +220,7 @@ function AttentionLists({ vm, report, clubId }: { vm: FinanceReportViewModel; re
         error={vm.overdueError}
         onRetry={vm.retryOverdue}
         empty="Không có tạm ứng quá hạn."
-        footer={<Pagination page={vm.overduePage} totalPages={vm.overdueTotalPages} totalElements={vm.overdueTotal} pageSize={vm.listSize} onPageChange={vm.setOverduePage} />}
+        footer={<Pagination page={vm.overduePage} totalPages={vm.overdueTotalPages} onPageChange={vm.setOverduePage} />}
       >
         {vm.overdueAdvances.map((advance) =>
           linkRow(`${finance}?adv=${encodeURIComponent(advance.id)}`, advance.purpose, `${advance.requester.fullName} · hạn ${formatDate(advance.settleBy)}`, formatMoney(advance.amount)),

@@ -8,7 +8,6 @@ import { FormField } from '@/shared/ui/FormField'
 import { Input } from '@/shared/ui/Input'
 import { useRegisterViewModel } from '../viewModel/useRegisterViewModel'
 import { PasswordInput } from './PasswordInput'
-import { PasswordStrengthMeter } from './PasswordStrengthMeter'
 
 export function RegisterPage() {
   const vm = useRegisterViewModel()
@@ -56,7 +55,6 @@ export function RegisterPage() {
         <FormField label="Mật khẩu" required error={formState.errors.password?.message} hint="Ít nhất 8 ký tự; nên có chữ hoa, số và ký hiệu.">
           <PasswordInput autoComplete="new-password" {...register('password')} />
         </FormField>
-        <PasswordStrengthMeter strength={vm.strength} />
         <FormField label="Nhập lại mật khẩu" required error={formState.errors.confirmPassword?.message}>
           <PasswordInput autoComplete="new-password" {...register('confirmPassword')} />
         </FormField>

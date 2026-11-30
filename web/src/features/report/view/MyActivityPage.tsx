@@ -117,7 +117,7 @@ function HistoryTab({ vm }: { vm: MyActivityViewModel }) {
           })}
         </ul>
       )}
-      <Pagination page={vm.page} totalPages={page.totalPages} totalElements={page.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} />
+      <Pagination page={vm.page} totalPages={page.totalPages} onPageChange={vm.setPage} />
     </div>
   )
 }

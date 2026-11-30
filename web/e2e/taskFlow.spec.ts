@@ -19,7 +19,9 @@ test.describe('Công việc', () => {
     await page.keyboard.press('Escape')
 
     await page.getByRole('button', { name: 'Danh sách' }).click()
-    await expect(page.getByRole('navigation', { name: 'Phân trang' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Thiết kế poster Đêm nhạc Mùa đông', exact: true }).filter({ visible: true }).first()).toBeVisible()
+    // Danh sách chỉ một trang thì không hiện thanh phân trang.
+    await expect(page.getByRole('navigation', { name: 'Phân trang' })).toHaveCount(0)
     await snap(page, testInfo, 'myTasksList')
   })
 

@@ -114,7 +114,7 @@ export function AdminAccountsPage() {
         </motion.ul>
       )}
       {!vm.error && (
-        <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} className="mt-5" />
+        <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} className="mt-5" />
       )}
 
       <ReasonDialog

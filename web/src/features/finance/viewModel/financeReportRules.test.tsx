@@ -280,7 +280,7 @@ describe('FinanceReportPanel (FR-FIN-12)', () => {
     const unpaid = await screen.findByRole('region', { name: /Chưa nộp quỹ/ })
     await waitFor(() => expect(within(unpaid).getAllByRole('link')).toHaveLength(5))
     await userEvent.setup().click(within(unpaid).getByRole('button', { name: 'Trang sau' }))
-    await waitFor(() => expect(within(unpaid).getByText(/6–10/)).toBeInTheDocument())
+    await waitFor(() => expect(within(unpaid).getByText(/^2 \/ \d+$/)).toBeInTheDocument())
   })
 
   it('shows the error with a retry', async () => {

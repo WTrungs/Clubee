@@ -65,7 +65,7 @@ export function RecruitmentsPage() {
               )
             })}
           </ul>
-          <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} />
+          <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} />
         </>
       )}
       {vm.canCreate && <RecruitmentFormSheet open={vm.formOpen} editing={null} onClose={vm.closeForm} />}

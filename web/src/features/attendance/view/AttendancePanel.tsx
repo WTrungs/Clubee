@@ -130,7 +130,7 @@ export function AttendancePanel({ activity, extra }: { activity: AttendanceActiv
           ))}
         </motion.ul>
       )}
-      <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} />
+      <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} />
 
       <p role="status" aria-atomic="true" className="sr-only">
         {vm.announcement}

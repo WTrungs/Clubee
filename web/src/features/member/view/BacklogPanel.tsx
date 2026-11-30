@@ -166,7 +166,7 @@ export function BacklogPanel({ formerMemberId, clearFormer }: { formerMemberId: 
         </p>
       )}
       <Groups vm={vm} />
-      <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} />
+      <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} />
 
       <ResolveBacklogSheet target={vm.resolving} onClose={vm.closeResolve} />
       <ReasonDialog

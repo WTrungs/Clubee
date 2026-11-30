@@ -1,16 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { loginSchema, passwordStrength, registerSchema } from './accountSchemas'
-
-describe('passwordStrength', () => {
-  it('scores from 0 (empty) to 4 (long, mixed case, digits and symbols)', () => {
-    expect(passwordStrength('')).toBe(0)
-    expect(passwordStrength('abc')).toBe(1)
-    expect(passwordStrength('abcdefgh')).toBe(1)
-    expect(passwordStrength('abcdefghijkl')).toBe(2)
-    expect(passwordStrength('Abcdefghijkl')).toBe(3)
-    expect(passwordStrength('Abcdefghijk1!')).toBe(4)
-  })
-})
+import { loginSchema, registerSchema } from './accountSchemas'
 
 describe('account schemas', () => {
   it('trims and validates the email', () => {

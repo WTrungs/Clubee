@@ -61,7 +61,7 @@ export function AssetLoansPanel({ vm }: { vm: LoansViewModel }) {
               )
             })}
           </ul>
-          <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} className="mt-4" />
+          <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} className="mt-4" />
         </>
       )}
       <LoanDetailSheet loanId={vm.openedId} onClose={vm.close} />

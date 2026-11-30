@@ -90,7 +90,7 @@ function DirectoryPanel() {
         </motion.ul>
       )}
       {!vm.error && (
-        <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} />
+        <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} />
       )}
 
       <JoinRequestDialog target={vm.joinTarget} onClose={vm.closeJoin} />

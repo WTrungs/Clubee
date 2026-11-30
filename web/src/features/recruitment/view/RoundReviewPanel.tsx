@@ -215,7 +215,7 @@ export function RoundReviewPanel({ clubId, recruitment, active }: { clubId: stri
               )
             })}
           </ul>
-          <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} />
+          <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} />
         </>
       )}
       <Dialog open={vm.target !== null} onOpenChange={(open) => !open && vm.close()}>

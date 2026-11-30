@@ -176,7 +176,7 @@ export function PositionsPanel({ active, termId }: { active: boolean; termId?: s
           {wide ? <PositionTable positions={vm.positions} /> : <PositionCards positions={vm.positions} />}
         </div>
       )}
-      {!vm.error && <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} />}
+      {!vm.error && <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} />}
     </div>
   )
 }
