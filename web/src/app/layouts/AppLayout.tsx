@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { Menu } from 'lucide-react'
+import { Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, NavLink, ScrollRestoration, useLocation, useMatch, useOutlet } from 'react-router'
@@ -14,41 +14,60 @@ import { NotificationBell } from '@/features/notification/view/NotificationBell'
 import { cn } from '@/shared/lib/cn'
 import { pageVariants, spring } from '@/shared/motion/presets'
 import { Button } from '@/shared/ui/Button'
-import { Logo } from '@/shared/ui/Logo'
+import { Logo, LogoMark } from '@/shared/ui/Logo'
 import { Sheet, SheetContent } from '@/shared/ui/Sheet'
+import { Tooltip } from '@/shared/ui/Tooltip'
 import { buildNavigation, type NavSection } from '../navigation'
 import { ThemeToggle } from '../ThemeToggle'
+import { useSidebarCollapsed } from './sidebarState'
 
-function NavList({ sections, indicatorId, onNavigate }: { sections: NavSection[]; indicatorId: string; onNavigate?: () => void }) {
+function NavList({ sections, indicatorId, onNavigate, collapsed = false }: { sections: NavSection[]; indicatorId: string; onNavigate?: () => void; collapsed?: boolean }) {
   return (
-    <nav aria-label="Điều hướng chính" className="space-y-6">
-      {sections.map((section) => (
+    <nav aria-label="Điều hướng chính" className={collapsed ? 'space-y-3' : 'space-y-6'}>
+      {sections.map((section, index) => (
         <div key={section.title}>
-          <p className="mb-2 truncate px-3 text-2xs font-bold tracking-wider text-muted-foreground uppercase">{section.title}</p>
+          {collapsed ? (
+            <>
+              <p className="sr-only">{section.title}</p>
+              {index > 0 && <div aria-hidden className="mx-2 mb-3 border-t" />}
+            </>
+          ) : (
+            <p className="mb-2 truncate px-3 text-2xs font-bold tracking-wider text-muted-foreground uppercase">{section.title}</p>
+          )}
           <ul className="space-y-1">
-            {section.items.map((item) => (
-              <li key={item.to}>
+            {section.items.map((item) => {
+              const link = (
                 <NavLink
                   to={item.to}
                   end={item.end}
                   onClick={onNavigate}
-                  className={({ isActive }) =>
-                    cn(
-                      'relative flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-colors',
-                      isActive ? 'text-on-primary-soft' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                    )
-                  }
+                  // Chuỗi chứ không phải hàm: Tooltip bọc link bằng Slot, Slot chỉ gộp được className dạng chuỗi.
+                  className={cn(
+                    'relative flex h-11 items-center gap-3 rounded-xl text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground aria-[current=page]:text-on-primary-soft aria-[current=page]:hover:bg-transparent',
+                    collapsed ? 'justify-center px-0' : 'px-3',
+                  )}
                 >
                   {({ isActive }) => (
                     <>
-                      {isActive && <motion.span layoutId={indicatorId} transition={spring} className="absolute inset-0 rounded-xl bg-primary-soft" />}
-                      <item.icon aria-hidden className="relative size-5" />
-                      <span className="relative truncate">{item.label}</span>
+                      {isActive && <motion.span layoutId={indicatorId} transition={spring} className="pointer-events-none absolute inset-0 rounded-xl bg-primary-soft" />}
+                      <item.icon aria-hidden className="relative size-5 shrink-0" />
+                      <span className={collapsed ? 'sr-only' : 'relative truncate'}>{item.label}</span>
                     </>
                   )}
                 </NavLink>
-              </li>
-            ))}
+              )
+              return (
+                <li key={item.to}>
+                  {collapsed ? (
+                    <Tooltip content={item.label} side="right">
+                      {link}
+                    </Tooltip>
+                  ) : (
+                    link
+                  )}
+                </li>
+              )
+            })}
           </ul>
         </div>
       ))}
@@ -63,6 +82,7 @@ export function AppLayout() {
   const routeClubId = clubMatch?.params.clubId
   const user = useCurrentUser()
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [collapsed, toggleCollapsed] = useSidebarCollapsed()
   // Người ngoài CLB đang làm BTC một sự kiện của CLB này là khách (FR-EVT-07); máy chủ vẫn tự kiểm từng trang.
   const guestClub = pickGuestClub(user.memberships, user.staffEvents, routeClubId)
   const clubName = guestClub?.clubName ?? user.memberships.find((membership) => membership.clubId === routeClubId)?.clubName
@@ -83,16 +103,40 @@ export function AppLayout() {
         Bỏ qua điều hướng
       </a>
 
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r bg-card lg:flex">
-        <Link to={home} className="flex h-16 items-center px-5" aria-label={admin ? 'Clubee, về trang quản trị' : 'Clubee, về danh sách CLB'}>
-          <Logo />
+      <aside
+        aria-label="Thanh bên"
+        className={cn(
+          'fixed inset-y-0 left-0 z-30 hidden flex-col border-r bg-card transition-[width] duration-200 motion-reduce:transition-none lg:flex',
+          collapsed ? 'w-[4.5rem]' : 'w-64',
+        )}
+      >
+        <Link
+          to={home}
+          className={cn('flex h-16 shrink-0 items-center', collapsed ? 'justify-center' : 'px-5')}
+          aria-label={admin ? 'Clubee, về trang quản trị' : 'Clubee, về danh sách CLB'}
+        >
+          {collapsed ? <LogoMark /> : <Logo />}
         </Link>
-        <div className="flex-1 overflow-y-auto px-3 py-4">
-          <NavList sections={sections} indicatorId="nav-desktop" />
+        <div className={cn('flex-1 overflow-x-hidden overflow-y-auto py-4', collapsed ? 'px-2' : 'px-3')}>
+          <NavList key={String(collapsed)} sections={sections} indicatorId={collapsed ? 'nav-rail' : 'nav-desktop'} collapsed={collapsed} />
+        </div>
+        <div className={cn('shrink-0 border-t p-2', collapsed && 'flex justify-center')}>
+          {collapsed ? (
+            <Tooltip content="Mở rộng thanh bên" side="right">
+              <Button variant="ghost" size="icon" aria-label="Mở rộng thanh bên" aria-expanded={false} onClick={toggleCollapsed}>
+                <PanelLeftOpen aria-hidden />
+              </Button>
+            </Tooltip>
+          ) : (
+            <Button variant="ghost" className="w-full justify-start text-muted-foreground" aria-label="Thu gọn thanh bên" aria-expanded onClick={toggleCollapsed}>
+              <PanelLeftClose aria-hidden />
+              Thu gọn
+            </Button>
+          )}
         </div>
       </aside>
 
-      <div className="relative lg:pl-64">
+      <div className={cn('relative transition-[padding] duration-200 motion-reduce:transition-none', collapsed ? 'lg:pl-[4.5rem]' : 'lg:pl-64')}>
         <header className="sticky top-0 z-20 border-b bg-card">
           <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:gap-3 sm:px-6 lg:px-8">
             <Button variant="ghost" size="icon" className="-ml-2 lg:hidden" aria-label="Mở menu" onClick={() => setDrawerOpen(true)}>
