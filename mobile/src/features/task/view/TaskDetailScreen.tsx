@@ -96,7 +96,7 @@ function TaskContent({ clubId, id }: { clubId: string; id: string }) {
             {c.allowedActions.includes('HIDE') && <Button variant="ghost" size="sm" onPress={() => setHiding(c)} disabled={hideComment.isPending}>Ẩn bình luận</Button>}
           </View>)}
           {comments.data?.canComment && <View className="gap-3">
-            <FormField label="Nội dung bình luận" required><Input multiline value={commentBody} maxLength={2000} onChangeText={setCommentBody} editable={!addComment.isPending} placeholder="Trao đổi tiến độ hoặc gửi tệp…" /></FormField>
+            <FormField label="Nội dung bình luận" required><Input multiline value={commentBody} maxLength={2000} onChangeText={setCommentBody} editable={!addComment.isPending} placeholder="Nhập cập nhật tiến độ hoặc nội dung trao đổi…" /></FormField>
             <FilePickerButton files={commentFiles} onChange={setCommentFiles} disabled={addComment.isPending} />
             <FormAlert message={commentError} /><Button loading={addComment.isPending} onPress={() => { if (!commentBody.trim()) { setCommentError('Nhập nội dung bình luận.'); return }; setCommentError(null); addComment.mutate() }}>Gửi bình luận</Button>
           </View>}
