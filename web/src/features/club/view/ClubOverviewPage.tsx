@@ -95,9 +95,6 @@ export function ClubOverviewPage() {
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
               {club.logoUrl && <ClubMonogram clubId={club.id} shortName={club.shortName} logoUrl={club.logoUrl} className="size-12 rounded-2xl border-0" />}
-              <p className="min-w-0 text-sm font-semibold opacity-90">
-                {club.field} - {club.shortName} - {club.currentTermName}
-              </p>
               {club.status !== 'ACTIVE' && (
                 <Badge tone={clubStatusDisplay[club.status].tone}>
                   {clubStatusDisplay[club.status].label}
@@ -150,15 +147,6 @@ export function ClubOverviewPage() {
           <h1 className="text-2xl font-extrabold tracking-tight text-balance sm:text-4xl">{club.name}</h1>
           <p className="max-w-2xl text-sm opacity-90 sm:text-base">{club.description}</p>
           <div className="flex flex-wrap items-center gap-2 pt-1 text-xs font-bold">
-            {club.myPositionTitles.length > 0 ? (
-              club.myPositionTitles.map((title) => (
-                <span key={title} className="rounded-full bg-brand-foreground/15 px-3 py-1">
-                  {title}
-                </span>
-              ))
-            ) : (
-              <span className="rounded-full bg-brand-foreground/15 px-3 py-1">Thành viên, không giữ chức vụ</span>
-            )}
             <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-foreground/15 px-3 py-1">
               <Flag aria-hidden className="size-3.5" />
               Thành lập {formatDate(club.foundedOn)}
