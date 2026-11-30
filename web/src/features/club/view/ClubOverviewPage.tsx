@@ -145,16 +145,24 @@ export function ClubOverviewPage() {
           </>
         )}
         <div className="w-full space-y-3">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              {club.status !== "ACTIVE" && (
-                <Badge tone={clubStatusDisplay[club.status].tone}>
-                  {clubStatusDisplay[club.status].label}
-                </Badge>
-              )}
-            </div>
+          {club.status !== "ACTIVE" && (
+            <Badge tone={clubStatusDisplay[club.status].tone}>
+              {clubStatusDisplay[club.status].label}
+            </Badge>
+          )}
+          <h1 className="text-2xl font-extrabold tracking-tight text-balance sm:text-4xl">
+            {club.name}
+          </h1>
+          <p className="max-w-2xl text-sm opacity-90 sm:text-base">
+            {club.description}
+          </p>
+          <div className="flex flex-wrap items-end justify-between gap-3 pt-1">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-foreground/15 px-3 py-1 text-xs font-bold">
+              <Flag aria-hidden className="size-3.5" />
+              Thành lập {formatDate(club.foundedOn)}
+            </span>
             {(vm.canSendAnnouncement || vm.canManageClub) && (
-              <div className="flex flex-wrap gap-2">
+              <div className="ml-auto flex flex-wrap gap-2">
                 {vm.canSendAnnouncement && (
                   <Button
                     variant="secondary"
@@ -174,7 +182,6 @@ export function ClubOverviewPage() {
                         className="max-sm:aspect-square max-sm:px-0"
                       >
                         <Settings2 aria-hidden />
-                        {/* Màn hẹp chỉ hiện biểu tượng để hai nút nằm một hàng; tên đọc màn hình giữ nguyên. */}
                         <span className="max-sm:sr-only">Quản lý CLB</span>
                         <ChevronDown aria-hidden className="max-sm:hidden" />
                       </Button>
@@ -203,18 +210,6 @@ export function ClubOverviewPage() {
                 )}
               </div>
             )}
-          </div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-balance sm:text-4xl">
-            {club.name}
-          </h1>
-          <p className="max-w-2xl text-sm opacity-90 sm:text-base">
-            {club.description}
-          </p>
-          <div className="flex flex-wrap items-center gap-2 pt-1 text-xs font-bold">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-foreground/15 px-3 py-1">
-              <Flag aria-hidden className="size-3.5" />
-              Thành lập {formatDate(club.foundedOn)}
-            </span>
           </div>
         </div>
       </motion.section>
