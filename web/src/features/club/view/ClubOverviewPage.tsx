@@ -80,14 +80,18 @@ export function ClubOverviewPage() {
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: duration.slow, ease: easeOut }}
-        className="overflow-hidden rounded-3xl bg-brand p-6 text-brand-foreground sm:p-8"
+        className={cn(
+          'relative isolate overflow-hidden rounded-3xl bg-brand p-6 text-brand-foreground sm:p-8',
+          club.coverUrl && 'flex min-h-80 flex-col justify-end sm:min-h-96',
+        )}
       >
         {club.coverUrl && (
-          <div className="-mx-6 -mt-6 mb-6 sm:-mx-8 sm:-mt-8 sm:mb-8">
-            <ClubCover coverUrl={club.coverUrl} className="h-36 w-full sm:h-56" />
-          </div>
+          <>
+            <ClubCover coverUrl={club.coverUrl} className="absolute inset-0 -z-10 size-full" />
+            <span aria-hidden className="absolute inset-0 -z-10 bg-linear-to-t from-brand via-brand/80 to-brand/20" />
+          </>
         )}
-        <div className="space-y-3">
+        <div className="w-full space-y-3">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
               {club.logoUrl && <ClubMonogram clubId={club.id} shortName={club.shortName} logoUrl={club.logoUrl} className="size-12 rounded-2xl border-0" />}
