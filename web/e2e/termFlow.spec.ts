@@ -18,7 +18,6 @@ test.describe('Nhiệm kỳ', () => {
     await openNavLink(page, 'Nhiệm kỳ')
     const current = page.getByRole('region', { name: 'Nhiệm kỳ 2026–2027' })
     await expect(current.getByText('Đang chạy').first()).toBeVisible()
-    await expect(page.getByText('Chưa có nhiệm kỳ kế tiếp.', { exact: false })).toBeVisible()
 
     await page.getByRole('button', { name: 'Khai báo nhiệm kỳ mới' }).click()
     const create = page.getByRole('dialog', { name: 'Khai báo nhiệm kỳ mới' })
@@ -97,7 +96,9 @@ test.describe('Nhiệm kỳ', () => {
     await expect(history).toContainText(newEnd)
     await expect(history).toContainText('6 chức vụ dời theo')
     await expect(history).toContainText('Lùi đại hội bầu ban chủ nhiệm vì trùng lịch thi cuối kỳ.')
-    await expect(current.getByText(new RegExp(`– ${newEnd}`))).toBeVisible()
+    await current.getByRole('button', { name: 'Thời gian nhiệm kỳ' }).click()
+    await expect(page.getByRole('dialog', { name: 'Thời gian nhiệm kỳ' })).toContainText(`– ${newEnd}`)
+    await page.keyboard.press('Escape')
     await expectNoHorizontalScroll(page)
     await snap(page, testInfo, 'termsExtended')
 
@@ -113,8 +114,6 @@ test.describe('Nhiệm kỳ', () => {
     await page.goto('/clubs/c-guitar')
     await openNavLink(page, 'Nhiệm kỳ')
     await expect(page.getByRole('region', { name: 'Nhiệm kỳ 2026–2027' })).toBeVisible()
-    // Thành viên thường không thấy câu gợi ý khai báo dành cho ban chủ nhiệm.
-    await expect(page.getByText(/^Chưa có nhiệm kỳ kế tiếp\. Nhiệm kỳ hiện tại kết thúc ngày \d{2}\/\d{2}\/\d{4}\.$/)).toBeVisible()
     await expect(page.getByRole('button', { name: 'Khai báo nhiệm kỳ mới' })).toHaveCount(0)
     await snap(page, testInfo, 'termsMemberView')
 

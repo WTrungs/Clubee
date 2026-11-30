@@ -34,15 +34,6 @@ export function termPeriod(term: Pick<Term, 'startOn' | 'endOn'>): string {
   return `${formatDate(term.startOn)} – ${formatDate(term.endOn)}`
 }
 
-/** Thời gian còn lại tính theo ngày kết thúc đã khai; ngày kết thúc vẫn thuộc nhiệm kỳ. */
-export function termRemainingText(endOn: string, now: Date = new Date()): string {
-  const days = daysUntil(endOn, now)
-  if (Number.isNaN(days)) return ''
-  if (days > 0) return `Còn ${days} ngày`
-  if (days === 0) return 'Kết thúc hôm nay'
-  return `Đã quá ngày kết thúc ${-days} ngày`
-}
-
 export interface TermGroups {
   current: Term | null
   preparing: Term | null
