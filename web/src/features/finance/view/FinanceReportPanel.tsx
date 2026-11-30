@@ -8,7 +8,7 @@ import { formatMoney } from '@/shared/format/formatMoney'
 import { cn } from '@/shared/lib/cn'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
-import { NativeSelect } from '@/shared/ui/Input'
+import { FilterBar, FilterSelect } from '@/shared/ui/FilterMenu'
 import { Pagination } from '@/shared/ui/ListControls'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/StateViews'
@@ -191,14 +191,23 @@ function AttentionLists({ vm, report, clubId }: { vm: FinanceReportViewModel; re
         empty={vm.unpaidCampaign ? 'Đợt này không ai còn thiếu.' : 'Không ai còn thiếu.'}
         toolbar={
           vm.campaigns.length > 0 && (
-            <NativeSelect aria-label="Lọc theo đợt đóng quỹ" value={vm.unpaidCampaign} onChange={(event) => vm.setUnpaidCampaign(event.target.value)}>
-              <option value="">Mọi đợt</option>
-              {vm.campaigns.map((campaign) => (
-                <option key={campaign.id} value={campaign.id}>
-                  {campaign.name}
-                </option>
-              ))}
-            </NativeSelect>
+            <FilterBar
+              active={
+                vm.unpaidCampaign
+                  ? [{ key: 'campaign', label: vm.campaigns.find((campaign) => campaign.id === vm.unpaidCampaign)?.name ?? '', onRemove: () => vm.setUnpaidCampaign('') }]
+                  : []
+              }
+              onClear={() => vm.setUnpaidCampaign('')}
+            >
+              <FilterSelect label="Đợt đóng quỹ" value={vm.unpaidCampaign} onValueChange={vm.setUnpaidCampaign}>
+                <option value="">Mọi đợt</option>
+                {vm.campaigns.map((campaign) => (
+                  <option key={campaign.id} value={campaign.id}>
+                    {campaign.name}
+                  </option>
+                ))}
+              </FilterSelect>
+            </FilterBar>
           )
         }
         footer={<Pagination page={vm.unpaidPage} totalPages={vm.unpaidTotalPages} onPageChange={vm.setUnpaidPage} />}
@@ -312,12 +321,11 @@ export function FinanceReportPanel({ active }: { active: boolean }) {
   const { clubId } = useCurrentClub()
   return (
     <div className="space-y-5">
-      <ReportPeriodPicker params={vm.periodParams} loading={vm.periodsLoading} />
-      {vm.canExport && (
-        <div className="flex justify-end">
-          <ExportMenu onExport={vm.exportReport} pending={vm.exporting} label="Xuất báo cáo" />
-        </div>
-      )}
+      <ReportPeriodPicker
+        params={vm.periodParams}
+        loading={vm.periodsLoading}
+        extra={vm.canExport && <ExportMenu onExport={vm.exportReport} pending={vm.exporting} label="Xuất báo cáo" />}
+      />
       {vm.periodsError && <ErrorState error={vm.periodsError} onRetry={vm.retryPeriods} />}
       {vm.loading && !vm.report && (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" role="status" aria-label="Đang tải báo cáo">

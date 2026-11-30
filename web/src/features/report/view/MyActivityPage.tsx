@@ -138,8 +138,13 @@ export function MyActivityPage() {
         <EmptyState icon={UserRoundX} title="Bạn chưa tham gia CLB nào" />
       ) : (
         <div className="space-y-5">
-          <ReportPeriodPicker params={vm.periodParams} loading={vm.periodsLoading}>
-            <FormField label="CLB" className="sm:w-64">
+          <ReportPeriodPicker
+            params={vm.periodParams}
+            loading={vm.periodsLoading}
+            active={vm.club ? [{ key: 'club', label: vm.club.clubName }] : []}
+            extra={vm.canExport && <ExportMenu onExport={vm.exportReport} pending={vm.exporting} label="Xuất báo cáo" />}
+          >
+            <FormField label="CLB">
               <NativeSelect value={vm.club?.clubId ?? ''} onChange={(event) => vm.setClubId(event.target.value)}>
                 {vm.clubs.map((entry) => (
                   <option key={entry.clubId} value={entry.clubId}>
@@ -150,11 +155,6 @@ export function MyActivityPage() {
               </NativeSelect>
             </FormField>
           </ReportPeriodPicker>
-          {vm.canExport && (
-            <div className="flex justify-end">
-              <ExportMenu onExport={vm.exportReport} pending={vm.exporting} label="Xuất báo cáo" />
-            </div>
-          )}
           {vm.club && (
             <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
               <Badge tone={memberStatusDisplay[vm.club.status].tone}>{memberStatusDisplay[vm.club.status].label}</Badge>

@@ -4,7 +4,7 @@ import { formatLongDate, formatTimeRange } from '@/shared/format/formatDate'
 import { cn } from '@/shared/lib/cn'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
-import { NativeSelect } from '@/shared/ui/Input'
+import { FilterBar, FilterSelect } from '@/shared/ui/FilterMenu'
 import { PageHeader } from '@/shared/ui/PageHeader'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/StateViews'
@@ -68,7 +68,7 @@ export function CalendarPage() {
     <div>
       <PageHeader title="Lịch của tôi" />
 
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="icon" onClick={vm.previous} aria-label="Tháng trước">
             <ChevronLeft aria-hidden />
@@ -85,14 +85,19 @@ export function CalendarPage() {
             </Button>
           )}
         </div>
-        <NativeSelect aria-label="Lọc theo CLB" value={vm.clubId} onChange={(event) => vm.setClubId(event.target.value)} className="sm:w-64">
-          <option value="">Mọi CLB</option>
-          {vm.clubs.map((club) => (
-            <option key={club.id} value={club.id}>
-              {club.name}
-            </option>
-          ))}
-        </NativeSelect>
+        <FilterBar
+          active={vm.clubId ? [{ key: 'club', label: vm.clubs.find((club) => club.id === vm.clubId)?.name ?? '', onRemove: () => vm.setClubId('') }] : []}
+          onClear={() => vm.setClubId('')}
+        >
+          <FilterSelect label="CLB" value={vm.clubId} onValueChange={vm.setClubId}>
+            <option value="">Mọi CLB</option>
+            {vm.clubs.map((club) => (
+              <option key={club.id} value={club.id}>
+                {club.name}
+              </option>
+            ))}
+          </FilterSelect>
+        </FilterBar>
       </div>
 
       {vm.loading ? (

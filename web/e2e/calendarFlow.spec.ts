@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { expectNoHorizontalScroll, loginAs, openNavLink, snap } from './helpers.ts'
+import { closeFilters, expectNoHorizontalScroll, loginAs, openFilters, openNavLink, snap } from './helpers.ts'
 
 const PLAN = 'Lên kế hoạch truyền thông Đêm nhạc Mùa đông'
 
@@ -16,9 +16,11 @@ test.describe('Lịch của tôi (FR-ATT-09)', () => {
     await expectNoHorizontalScroll(page)
     await snap(page, testInfo, 'calendar')
 
-    await page.getByRole('combobox', { name: 'Lọc theo CLB' }).selectOption('c-english')
+    await (await openFilters(page)).getByRole('combobox', { name: 'CLB' }).selectOption('c-english')
+    await closeFilters(page)
     await expect(page.getByRole('link', { name: new RegExp(PLAN) }).filter({ visible: true })).toHaveCount(0)
-    await page.getByRole('combobox', { name: 'Lọc theo CLB' }).selectOption('')
+    await (await openFilters(page)).getByRole('combobox', { name: 'CLB' }).selectOption('')
+    await closeFilters(page)
 
     const month = (await page.getByRole('heading', { level: 2 }).first().textContent()) ?? ''
     await page.getByRole('button', { name: 'Tháng sau' }).click()

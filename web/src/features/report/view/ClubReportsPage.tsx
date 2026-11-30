@@ -294,9 +294,14 @@ export function ClubReportsPage() {
         <TabsBar items={vm.tabs} active={vm.tab} aria-label="Loại báo cáo" />
         <div className="space-y-5 pt-5">
           {vm.usesPeriod && (
-            <ReportPeriodPicker params={vm.periodParams} loading={vm.periodsLoading}>
+            <ReportPeriodPicker
+              params={vm.periodParams}
+              loading={vm.periodsLoading}
+              active={vm.tab === 'department' && vm.department ? [{ key: 'department', label: `Ban ${vm.department.name}` }] : []}
+              extra={vm.canExport && <ExportMenu onExport={vm.exportReport} pending={vm.exporting} label="Xuất báo cáo" />}
+            >
               {vm.tab === 'department' && vm.departments.length > 1 && (
-                <FormField label="Ban" className="sm:w-56">
+                <FormField label="Ban">
                   <NativeSelect value={vm.department?.id ?? ''} onChange={(event) => vm.setDepartment(event.target.value)}>
                     {vm.departments.map((option) => (
                       <option key={option.id} value={option.id}>
@@ -308,7 +313,7 @@ export function ClubReportsPage() {
               )}
             </ReportPeriodPicker>
           )}
-          {vm.canExport && (
+          {!vm.usesPeriod && vm.canExport && (
             <div className="flex justify-end">
               <ExportMenu onExport={vm.exportReport} pending={vm.exporting} label="Xuất báo cáo" />
             </div>

@@ -85,7 +85,7 @@ export async function openNotification(page: Page, title: RegExp): Promise<void>
 
 /** Mở nút Lọc của danh sách và trả về bảng lọc; trang có nhiều thanh lọc thì truyền `scope` là vùng chứa thanh cần mở. */
 export async function openFilters(page: Page, scope: Locator | Page = page): Promise<Locator> {
-  await scope.getByRole('button', { name: /^Bộ lọc/ }).click()
+  await scope.getByRole('button', { name: /^Bộ lọc/ }).first().click()
   const panel = page.getByRole('dialog', { name: 'Bộ lọc' })
   await expect(panel).toBeVisible()
   return panel

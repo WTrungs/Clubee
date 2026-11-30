@@ -41,11 +41,12 @@ export function ClubContributionsPanel({ active }: { active: boolean }) {
   const [adjusting, setAdjusting] = useState<PersonRef | null>(null)
   return (
     <div className="space-y-5">
-      <ReportPeriodPicker params={vm.period.params} loading={vm.period.loading} />
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <SearchInput label="Tìm thành viên" placeholder="Tìm theo tên…" value={vm.keyword} onValueChange={vm.setKeyword} className="w-full sm:w-72" />
-        <ExportMenu onExport={vm.exportReport} pending={vm.exporting} label="Xuất báo cáo đóng góp" />
-      </div>
+      <ReportPeriodPicker
+        params={vm.period.params}
+        loading={vm.period.loading}
+        search={<SearchInput label="Tìm thành viên" placeholder="Tìm theo tên…" value={vm.keyword} onValueChange={vm.setKeyword} />}
+        extra={<ExportMenu onExport={vm.exportReport} pending={vm.exporting} label="Xuất báo cáo đóng góp" />}
+      />
       {vm.error ? (
         <ErrorState error={vm.error} onRetry={vm.retry} />
       ) : vm.loading ? (

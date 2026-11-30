@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { expectNoHorizontalScroll, loginAs, snap } from './helpers.ts'
+import { closeFilters, expectNoHorizontalScroll, loginAs, openFilters, snap } from './helpers.ts'
 
 test.describe('Báo cáo thu chi', () => {
   test('chủ nhiệm xem báo cáo tháng, lọc theo hạng mục, đổi sang học kỳ và mở danh sách chưa nộp', async ({ page }, testInfo) => {
@@ -7,7 +7,8 @@ test.describe('Báo cáo thu chi', () => {
     await page.goto('/clubs/c-guitar/finance')
     await page.getByRole('tab', { name: 'Báo cáo' }).click()
     await expect(page.getByText('Tổng thu')).toBeVisible()
-    await expect(page.getByRole('combobox', { name: 'Kỳ', exact: true })).toHaveValue(/^\d{4}-\d{2}$/)
+    await expect((await openFilters(page)).getByRole('combobox', { name: 'Kỳ', exact: true })).toHaveValue(/^\d{4}-\d{2}$/)
+    await closeFilters(page)
     await expectNoHorizontalScroll(page)
     await snap(page, testInfo, 'financeReport')
 
@@ -17,12 +18,14 @@ test.describe('Báo cáo thu chi', () => {
     await expect(page.getByRole('status').filter({ hasText: 'Đang lọc theo hạng mục Tài trợ' })).toBeVisible()
     await expect(categories.getByRole('button')).toHaveCount(0)
     await snap(page, testInfo, 'financeReportFiltered', { fullPage: false })
-    await page.getByRole('button', { name: 'Bỏ lọc' }).click()
+    await page.getByRole('button', { name: 'Bỏ lọc', exact: true }).click()
     await page.waitForURL((url) => !url.searchParams.has('category'))
 
-    await page.getByRole('combobox', { name: 'Loại kỳ' }).selectOption({ label: 'Học kỳ' })
+    const periodFilters = await openFilters(page)
+    await periodFilters.getByRole('combobox', { name: 'Loại kỳ' }).selectOption({ label: 'Học kỳ' })
     await page.waitForURL((url) => url.searchParams.get('period') === 'SEMESTER')
-    await expect(page.getByRole('combobox', { name: 'Kỳ', exact: true })).toHaveValue(/^\d{4}-(S1|S2|SUMMER)$/)
+    await expect(periodFilters.getByRole('combobox', { name: 'Kỳ', exact: true })).toHaveValue(/^\d{4}-(S1|S2|SUMMER)$/)
+    await closeFilters(page)
     await expect(page.getByText(/^Học kỳ \d.*: \d{2}\/\d{2}\/\d{4} – \d{2}\/\d{2}\/\d{4}$/)).toBeVisible()
     await snap(page, testInfo, 'financeReportSemester', { fullPage: false })
 
