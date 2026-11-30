@@ -1,6 +1,6 @@
 import { Boxes, SearchX } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { NativeSelect } from '@/shared/ui/Input'
+import { FilterBar, FilterSelect } from '@/shared/ui/FilterMenu'
 import { Pagination, SearchInput } from '@/shared/ui/ListControls'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/StateViews'
@@ -23,17 +23,21 @@ function AvailableText({ available, onLoan }: { available: number; onLoan: numbe
 export function AssetCatalogPanel({ vm, empty }: { vm: CatalogViewModel; empty: ReactNode }) {
   return (
     <div>
-      <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <SearchInput label="Tìm tài sản" placeholder="Tìm theo tên, vị trí…" value={vm.keyword} onValueChange={vm.setKeyword} />
-        <NativeSelect aria-label="Lọc theo loại" value={vm.category} onChange={(event) => vm.setCategory(event.target.value as AssetCategory | '')}>
+      <FilterBar
+        className="mb-4"
+        search={<SearchInput label="Tìm tài sản" placeholder="Tìm theo tên, vị trí…" value={vm.keyword} onValueChange={vm.setKeyword} />}
+        active={vm.category ? [{ key: 'category', label: assetCategoryLabel(vm.category), onRemove: () => vm.setCategory('') }] : []}
+        onClear={() => vm.setCategory('')}
+      >
+        <FilterSelect label="Loại" value={vm.category} onValueChange={(value) => vm.setCategory(value as AssetCategory | '')}>
           <option value="">Mọi loại</option>
           {ASSET_CATEGORY_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
             </option>
           ))}
-        </NativeSelect>
-      </div>
+        </FilterSelect>
+      </FilterBar>
       {vm.error ? (
         <ErrorState error={vm.error} onRetry={vm.retry} />
       ) : vm.loading ? (

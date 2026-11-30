@@ -6,6 +6,7 @@ import { formatDate, formatDateTime } from '@/shared/format/formatDate'
 import { Avatar } from '@/shared/ui/Avatar'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
+import { FilterBar, FilterSection } from '@/shared/ui/FilterMenu'
 import { FilterChip, Pagination } from '@/shared/ui/ListControls'
 import { ReasonDialog } from '@/shared/ui/ReasonDialog'
 import { Skeleton } from '@/shared/ui/Skeleton'
@@ -145,16 +146,24 @@ export function BacklogPanel({ formerMemberId, clearFormer }: { formerMemberId: 
   const vm = useBacklogViewModel(formerMemberId, clearFormer)
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Lọc theo trạng thái">
-        {vm.statusFilters.map((filter) => (
-          <FilterChip key={filter.value} label={filter.label} selected={vm.status === filter.value} onToggle={() => vm.setStatus(filter.value)} />
-        ))}
-      </div>
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Lọc theo loại">
-        {vm.kindFilters.map((filter) => (
-          <FilterChip key={filter.value || 'ALL'} label={filter.label} selected={vm.kind === filter.value} onToggle={() => vm.setKind(filter.value)} />
-        ))}
-      </div>
+      <FilterBar
+        active={[
+          ...vm.statusFilters.filter((filter) => filter.value === vm.status).map((filter) => ({ key: 'status', label: filter.label })),
+          ...(vm.kind ? [{ key: 'kind', label: vm.kindFilters.find((filter) => filter.value === vm.kind)?.label ?? '', onRemove: () => vm.setKind('') }] : []),
+        ]}
+        onClear={() => vm.setKind('')}
+      >
+        <FilterSection title="Tình trạng">
+          {vm.statusFilters.map((filter) => (
+            <FilterChip key={filter.value} label={filter.label} selected={vm.status === filter.value} onToggle={() => vm.setStatus(filter.value)} />
+          ))}
+        </FilterSection>
+        <FilterSection title="Loại">
+          {vm.kindFilters.map((filter) => (
+            <FilterChip key={filter.value || 'ALL'} label={filter.label} selected={vm.kind === filter.value} onToggle={() => vm.setKind(filter.value)} />
+          ))}
+        </FilterSection>
+      </FilterBar>
       {vm.formerMemberId && (
         <p className="flex flex-wrap items-center gap-2 text-sm">
           Chỉ hiện tồn đọng của <span className="font-semibold">{vm.formerName ?? 'người đã chọn'}</span>

@@ -1,10 +1,10 @@
-import { ArchiveRestore, Download, EyeOff, FilePlus2, FileText, FilterX, History, Upload } from 'lucide-react'
+import { ArchiveRestore, Download, EyeOff, FilePlus2, FileText, History, Upload } from 'lucide-react'
 import { formatDate, formatDateTime } from '@/shared/format/formatDate'
 import { formatFileSize } from '@/shared/lib/validateUploadFile'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog'
-import { NativeSelect } from '@/shared/ui/Input'
+import { FilterBar, FilterSection, FilterSelect } from '@/shared/ui/FilterMenu'
 import { FilterChip, Pagination, SearchInput } from '@/shared/ui/ListControls'
 import { PageHeader } from '@/shared/ui/PageHeader'
 import { ReasonDialog } from '@/shared/ui/ReasonDialog'
@@ -184,45 +184,58 @@ export function DocumentsPage() {
         }
       />
 
-      <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_auto]">
-        <SearchInput label="Tìm tài liệu" placeholder="Tìm theo tên, tệp, nhãn…" value={vm.keyword} onValueChange={vm.setKeyword} />
-        <NativeSelect aria-label="Lọc theo nhiệm kỳ" value={vm.termId} onChange={(event) => vm.setTermId(event.target.value)}>
+      <FilterBar
+        className="mb-4"
+        search={<SearchInput label="Tìm tài liệu" placeholder="Tìm theo tên, tệp, nhãn…" value={vm.keyword} onValueChange={vm.setKeyword} />}
+        active={[
+          ...(vm.termId ? [{ key: 'term', label: vm.facets.terms.find((term) => term.id === vm.termId)?.name ?? '', onRemove: () => vm.setTermId('') }] : []),
+          ...(vm.tag ? [{ key: 'tag', label: `Nhãn ${vm.tag}`, onRemove: () => vm.setTag('') }] : []),
+          ...(vm.owner
+            ? [
+                {
+                  key: 'owner',
+                  label: vm.facets.owners.find((owner) => (owner.type === 'CLUB' ? 'CLUB' : `${owner.type}:${owner.id ?? ''}`) === vm.owner)?.name ?? '',
+                  onRemove: () => vm.setOwner(''),
+                },
+              ]
+            : []),
+          ...(vm.showHidden ? [{ key: 'hidden', label: 'Tài liệu đã ẩn', onRemove: () => vm.setShowHidden(false) }] : []),
+        ]}
+        onClear={() => {
+          vm.clearFilters()
+          vm.setShowHidden(false)
+        }}
+      >
+        {vm.canViewHidden && (
+          <FilterSection title="Hiển thị">
+            <FilterChip label="Tài liệu đã ẩn" selected={vm.showHidden} onToggle={() => vm.setShowHidden(!vm.showHidden)} />
+          </FilterSection>
+        )}
+        <FilterSelect label="Nhiệm kỳ" value={vm.termId} onValueChange={vm.setTermId}>
           <option value="">Mọi nhiệm kỳ</option>
           {vm.facets.terms.map((term) => (
             <option key={term.id} value={term.id}>
               {term.name}
             </option>
           ))}
-        </NativeSelect>
-        <NativeSelect aria-label="Lọc theo nhãn" value={vm.tag} onChange={(event) => vm.setTag(event.target.value)}>
+        </FilterSelect>
+        <FilterSelect label="Nhãn" value={vm.tag} onValueChange={vm.setTag}>
           <option value="">Mọi nhãn</option>
           {vm.facets.tags.map((tag) => (
             <option key={tag} value={tag}>
               {tag}
             </option>
           ))}
-        </NativeSelect>
-        <NativeSelect aria-label="Lọc theo nơi sở hữu" value={vm.owner} onChange={(event) => vm.setOwner(event.target.value)}>
+        </FilterSelect>
+        <FilterSelect label="Nơi sở hữu" value={vm.owner} onValueChange={vm.setOwner}>
           <option value="">Mọi nơi sở hữu</option>
           {vm.facets.owners.map((owner) => (
             <option key={`${owner.type}:${owner.id ?? ''}`} value={owner.type === 'CLUB' ? 'CLUB' : `${owner.type}:${owner.id ?? ''}`}>
               {owner.name}
             </option>
           ))}
-        </NativeSelect>
-        {vm.filtered && (
-          <Button variant="ghost" onClick={vm.clearFilters}>
-            <FilterX aria-hidden />
-            Bỏ lọc
-          </Button>
-        )}
-      </div>
-
-      {vm.canViewHidden && (
-        <div className="mb-4">
-          <FilterChip label="Tài liệu đã ẩn" selected={vm.showHidden} onToggle={() => vm.setShowHidden(!vm.showHidden)} />
-        </div>
-      )}
+        </FilterSelect>
+      </FilterBar>
 
       {vm.loading ? (
         <div role="status" aria-label="Đang tải tài liệu">

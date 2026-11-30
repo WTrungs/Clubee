@@ -65,7 +65,7 @@ test.describe('Thành viên', () => {
     await filters.getByRole('button', { name: 'Tạm nghỉ', exact: true }).click()
     await snap(page, testInfo, 'membersFilterMenu')
     await closeFilters(page)
-    await expect(page.getByRole('list', { name: 'Bộ lọc đang bật' }).getByText('Tạm nghỉ')).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Bộ lọc đang bật' }).getByText('Tạm nghỉ')).toBeVisible()
     await expect(page.getByRole('button', { name: /Trịnh Hải Yến/ })).toBeVisible()
     await expect(page.getByRole('button', { name: /Đặng Khánh Linh/ })).toHaveCount(0)
     await snap(page, testInfo, 'membersFiltered')
@@ -223,7 +223,8 @@ test.describe('Thành viên', () => {
 
     await expect(page.getByText('Không còn tồn đọng chờ xử lý')).toBeVisible()
     await expect(page.getByRole('tab', { name: /Tồn đọng/ })).toContainText('0')
-    await page.getByRole('button', { name: 'Đã xử lý', exact: true }).click()
+    await (await openFilters(page)).getByRole('button', { name: 'Đã xử lý', exact: true }).click()
+    await closeFilters(page)
     await expect(group.getByRole('listitem')).toHaveCount(4)
     await expect(group.getByText(/^Đã giao lại cho Ngô Bảo Trâm - /)).toBeVisible()
     await expect(group.getByText(/^Không cần thay: Tiểu ban gộp vào Truyền thông\. - /)).toBeVisible()

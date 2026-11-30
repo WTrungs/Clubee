@@ -10,6 +10,7 @@ import { ConfirmDialog } from '@/shared/ui/ConfirmDialog'
 import { Dialog, DialogContent } from '@/shared/ui/Dialog'
 import { FormField } from '@/shared/ui/FormField'
 import { Input } from '@/shared/ui/Input'
+import { FilterBar, FilterSection } from '@/shared/ui/FilterMenu'
 import { FilterChip, Pagination, SearchInput } from '@/shared/ui/ListControls'
 import { MoneyInput } from '@/shared/ui/MoneyInput'
 import { ProgressBar } from '@/shared/ui/ProgressBar'
@@ -249,12 +250,17 @@ export function DuesCampaignPanel({ campaignId, onBack }: { campaignId: string; 
                 <Users aria-hidden className="size-5 text-muted-foreground" />
                 Người phải đóng
               </h3>
-              <SearchInput label="Tìm thành viên" placeholder="Tìm theo tên, ban…" value={vm.keyword} onValueChange={vm.setKeyword} className="sm:max-w-md" />
-              <div role="group" aria-label="Lọc theo tình trạng" className="flex flex-wrap gap-2">
-                {vm.filters.map((item) => (
-                  <FilterChip key={item.key} label={item.label} selected={vm.filter === item.key} onToggle={() => vm.setFilter(item.key)} />
-                ))}
-              </div>
+              <FilterBar
+                search={<SearchInput label="Tìm thành viên" placeholder="Tìm theo tên, ban…" value={vm.keyword} onValueChange={vm.setKeyword} />}
+                active={vm.filter !== 'ALL' ? [{ key: 'status', label: vm.filters.find((item) => item.key === vm.filter)?.label ?? '', onRemove: () => vm.setFilter('ALL') }] : []}
+                onClear={() => vm.setFilter('ALL')}
+              >
+                <FilterSection title="Tình trạng">
+                  {vm.filters.map((item) => (
+                    <FilterChip key={item.key} label={item.label} selected={vm.filter === item.key} onToggle={() => vm.setFilter(item.key)} />
+                  ))}
+                </FilterSection>
+              </FilterBar>
             </header>
             <div className="p-2">
               {vm.itemsLoading && (

@@ -268,7 +268,6 @@ export function useFundPanelViewModel(fundId: string) {
     },
     filtered: period !== 'ALL' || category !== '' || debouncedKeyword !== '',
     clearFilters: () => {
-      setKeyword('')
       setPeriod('ALL')
       setCategory('')
       setPage(0)

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { expectNoHorizontalScroll, loginAs, openNavLink, openNotification, settleToast, snap, switchUser } from './helpers.ts'
+import { closeFilters, expectNoHorizontalScroll, loginAs, openFilters, openNavLink, openNotification, settleToast, snap, switchUser } from './helpers.ts'
 
 const year = new Date().getFullYear() + 1
 const nextTerm = { name: `Nhiệm kỳ ${year}–${year + 1}`, start: `01/09/${year}`, end: `31/08/${year + 1}` }
@@ -126,7 +126,8 @@ test.describe('Bàn giao nhiệm kỳ', () => {
     const batch = page.getByRole('dialog', { name: 'Xác nhận các mục đang hiện' })
     await batch.getByRole('button', { name: /^Xác nhận \d+ mục$/ }).click()
     await expect(page.getByText(/^Đã xác nhận \d+ mục bàn giao\.$/)).toBeVisible()
-    await catalog.getByRole('button', { name: /^Chờ xác nhận/ }).click()
+    await (await openFilters(page, catalog)).getByRole('button', { name: /^Chờ xác nhận/ }).click()
+    await closeFilters(page)
     await expect(catalog.getByText('Không có mục nào ở trạng thái này')).toBeVisible()
     await snap(page, testInfo, 'handoverCatalogTasks')
   })

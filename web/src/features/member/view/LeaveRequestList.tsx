@@ -7,6 +7,7 @@ import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog'
 import { ConflictBanner } from '@/shared/ui/ConflictBanner'
+import { FilterBar, FilterSection } from '@/shared/ui/FilterMenu'
 import { FilterChip, Pagination } from '@/shared/ui/ListControls'
 import { ReasonDialog } from '@/shared/ui/ReasonDialog'
 import { Skeleton } from '@/shared/ui/Skeleton'
@@ -26,11 +27,13 @@ export function LeaveRequestList({ vm }: { vm: LeaveRequestsViewModel }) {
 
   return (
     <div className="space-y-4">
-      <div role="group" aria-label="Lọc yêu cầu tạm nghỉ" className="flex flex-wrap gap-2">
-        {filters.map((filter) => (
-          <FilterChip key={filter.value} label={filter.label} selected={vm.status === filter.value} onToggle={() => vm.setStatus(filter.value)} />
-        ))}
-      </div>
+      <FilterBar active={filters.filter((filter) => filter.value === vm.status).map((filter) => ({ key: 'status', label: filter.label }))} onClear={() => undefined}>
+        <FilterSection title="Tình trạng">
+          {filters.map((filter) => (
+            <FilterChip key={filter.value} label={filter.label} selected={vm.status === filter.value} onToggle={() => vm.setStatus(filter.value)} />
+          ))}
+        </FilterSection>
+      </FilterBar>
       <ConflictBanner show={vm.conflict} onReload={vm.reloadAfterConflict} />
       {vm.loading && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2" role="status" aria-label="Đang tải yêu cầu tạm nghỉ">

@@ -10,6 +10,7 @@ import { ConflictBanner } from '@/shared/ui/ConflictBanner'
 import { FormAlert } from '@/shared/ui/FormAlert'
 import { FormField } from '@/shared/ui/FormField'
 import { Input } from '@/shared/ui/Input'
+import { FilterBar, FilterSection } from '@/shared/ui/FilterMenu'
 import { FilterChip, Pagination } from '@/shared/ui/ListControls'
 import { Sheet, SheetContent } from '@/shared/ui/Sheet'
 import { Skeleton } from '@/shared/ui/Skeleton'
@@ -135,11 +136,16 @@ function InvitationList({ vm }: { vm: InvitationsViewModel }) {
       <h3 id={titleId} className="text-sm font-bold">
         Lời mời đã tạo
       </h3>
-      <div role="group" aria-label="Lọc lời mời" className="flex flex-wrap gap-2">
-        {INVITATION_FILTERS.map((filter) => (
-          <FilterChip key={filter.value || 'all'} label={filter.label} selected={vm.status === filter.value} onToggle={() => vm.setStatus(filter.value)} />
-        ))}
-      </div>
+      <FilterBar
+        active={vm.status ? [{ key: 'status', label: INVITATION_FILTERS.find((filter) => filter.value === vm.status)?.label ?? '', onRemove: () => vm.setStatus('') }] : []}
+        onClear={() => vm.setStatus('')}
+      >
+        <FilterSection title="Tình trạng">
+          {INVITATION_FILTERS.map((filter) => (
+            <FilterChip key={filter.value || 'all'} label={filter.label} selected={vm.status === filter.value} onToggle={() => vm.setStatus(filter.value)} />
+          ))}
+        </FilterSection>
+      </FilterBar>
       <ConflictBanner show={vm.conflict} onReload={vm.reloadAfterConflict} message="Lời mời vừa được người khác thay đổi. Tải lại danh sách rồi thử lại." />
       {vm.loading && (
         <div className="space-y-3" role="status" aria-label="Đang tải lời mời">

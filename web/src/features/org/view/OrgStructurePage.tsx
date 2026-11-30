@@ -6,6 +6,7 @@ import { TransferMembersSheet } from '@/features/member/view/TransferMembersShee
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
 import { itemVariants, listVariants } from '@/shared/motion/presets'
 import { Button } from '@/shared/ui/Button'
+import { FilterBar, FilterSection } from '@/shared/ui/FilterMenu'
 import { FilterChip } from '@/shared/ui/ListControls'
 import { PageHeader } from '@/shared/ui/PageHeader'
 import { ReasonDialog } from '@/shared/ui/ReasonDialog'
@@ -55,11 +56,16 @@ function ChartTab({ vm, treeMode, wide }: { vm: OrgStructureViewModel; treeMode:
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-base font-bold">{vm.status === 'ACTIVE' ? 'Sơ đồ CLB' : 'Ban đã đóng'}</h2>
-        <div role="group" aria-label="Lọc ban theo trạng thái" className="flex flex-wrap gap-2">
-          {statusFilters.map((filter) => (
-            <FilterChip key={filter.value} label={filter.label} selected={vm.status === filter.value} onToggle={() => vm.setStatus(filter.value)} />
-          ))}
-        </div>
+        <FilterBar
+          active={vm.status === 'CLOSED' ? [{ key: 'status', label: 'Ban đã đóng', onRemove: () => vm.setStatus('ACTIVE') }] : []}
+          onClear={() => vm.setStatus('ACTIVE')}
+        >
+          <FilterSection title="Trạng thái ban">
+            {statusFilters.map((filter) => (
+              <FilterChip key={filter.value} label={filter.label} selected={vm.status === filter.value} onToggle={() => vm.setStatus(filter.value)} />
+            ))}
+          </FilterSection>
+        </FilterBar>
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">

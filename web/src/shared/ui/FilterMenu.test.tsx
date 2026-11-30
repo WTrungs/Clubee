@@ -44,7 +44,7 @@ describe('FilterBar', () => {
     await user.click(within(panel).getByRole('button', { name: 'Xong' }))
     expect(screen.queryByRole('dialog', { name: 'Bộ lọc' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Bộ lọc, 2 đang bật' })).toBeInTheDocument()
-    const chips = screen.getByRole('list', { name: 'Bộ lọc đang bật' })
+    const chips = screen.getByRole('group', { name: 'Bộ lọc đang bật' })
     expect(within(chips).getByText('Ban Hậu cần')).toBeInTheDocument()
   })
 
@@ -60,7 +60,7 @@ describe('FilterBar', () => {
     expect(screen.queryByText('Tạm nghỉ')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Xóa tất cả' })).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Bỏ lọc Ban Hậu cần' }))
-    expect(screen.queryByRole('list', { name: 'Bộ lọc đang bật' })).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Bộ lọc đang bật' })).toBeNull()
   })
 
   it('bộ lọc bắt buộc hiện chip không có nút gỡ và không tính vào số trên nút', () => {

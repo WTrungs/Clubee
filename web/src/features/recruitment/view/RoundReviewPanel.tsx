@@ -10,6 +10,7 @@ import { Dialog, DialogContent } from '@/shared/ui/Dialog'
 import { FormAlert } from '@/shared/ui/FormAlert'
 import { FormField } from '@/shared/ui/FormField'
 import { Input, Textarea } from '@/shared/ui/Input'
+import { FilterBar, FilterSection } from '@/shared/ui/FilterMenu'
 import { FilterChip, Pagination } from '@/shared/ui/ListControls'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/StateViews'
@@ -147,11 +148,13 @@ export function RoundReviewPanel({ clubId, recruitment, active }: { clubId: stri
           <FilterChip key={round.id} label={round.label} count={round.pending} selected={vm.roundId === round.id} onToggle={() => vm.setRoundId(round.id)} />
         ))}
       </div>
-      <div role="group" aria-label="Lọc theo kết quả vòng" className="flex flex-wrap gap-2">
-        {vm.states.map((state) => (
-          <FilterChip key={state.value} label={state.label} count={state.count} selected={vm.roundState === state.value} onToggle={() => vm.setRoundState(state.value)} />
-        ))}
-      </div>
+      <FilterBar active={vm.states.filter((state) => state.value === vm.roundState).map((state) => ({ key: 'state', label: `${state.label} (${state.count})` }))} onClear={() => undefined}>
+        <FilterSection title="Kết quả vòng">
+          {vm.states.map((state) => (
+            <FilterChip key={state.value} label={state.label} count={state.count} selected={vm.roundState === state.value} onToggle={() => vm.setRoundState(state.value)} />
+          ))}
+        </FilterSection>
+      </FilterBar>
       {!vm.canReview && <p className="text-sm text-muted-foreground">Đợt tuyển đã chốt kết quả nên không sửa kết quả vòng được nữa.</p>}
       {vm.loading ? (
         <Skeleton role="status" aria-label="Đang tải đơn theo vòng" className="h-40 rounded-2xl" />

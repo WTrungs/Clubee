@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { expectNoHorizontalScroll, loginAs, openNavLink, settleToast, snap } from './helpers.ts'
+import { closeFilters, expectNoHorizontalScroll, loginAs, openFilters, openNavLink, settleToast, snap } from './helpers.ts'
 
 // Năm sau để đợt mới luôn ở Sắp mở.
 const year = new Date().getFullYear() + 1
@@ -166,7 +166,8 @@ test.describe('Tuyển thành viên', () => {
     await tuDialog.getByRole('textbox', { name: 'Nhận xét' }).fill('Chưa sắp xếp được lịch tập cố định.')
     await tuDialog.getByRole('button', { name: 'Ghi Loại' }).click()
     await settleToast(page, 'Đã loại Châu Minh Tú ở vòng này.')
-    await page.getByRole('group', { name: 'Lọc theo kết quả vòng' }).getByRole('button', { name: /^Loại/ }).click()
+    await (await openFilters(page)).getByRole('button', { name: /^Loại/ }).click()
+    await closeFilters(page)
     await expect(list.getByRole('listitem').filter({ hasText: 'Châu Minh Tú' })).toContainText('Chưa sắp xếp được lịch tập cố định.')
     await expect(list.getByRole('button', { name: 'Sửa kết quả: Châu Minh Tú' })).toBeVisible()
     await expectNoHorizontalScroll(page)

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { expectNoHorizontalScroll, loginAs, openNavLink, openNotification, settleToast, snap, switchUser } from './helpers.ts'
+import { closeFilters, expectNoHorizontalScroll, loginAs, openFilters, openNavLink, openNotification, settleToast, snap, switchUser } from './helpers.ts'
 
 /** Ngày dd/mm/yyyy cách hôm nay `days` ngày theo giờ Việt Nam. */
 function vnDateText(days: number): string {
@@ -40,9 +40,10 @@ test.describe('Đóng quỹ', () => {
 
     const summary = page.getByRole('region', { name: 'Đợt Quỹ học kỳ 2' })
     await expect(summary.getByText('1/16 người xong - 0 đ / 1.740.000 đ')).toBeVisible()
-    await page.getByRole('group', { name: 'Lọc theo tình trạng' }).getByRole('button', { name: 'Miễn' }).click()
+    await (await openFilters(page, page.getByRole('region', { name: 'Người phải đóng' }))).getByRole('button', { name: 'Miễn' }).click()
+    await closeFilters(page)
     await expect(page.getByText('Ngô Bảo Trâm').filter({ visible: true })).toBeVisible()
-    await page.getByRole('group', { name: 'Lọc theo tình trạng' }).getByRole('button', { name: 'Tất cả' }).click()
+    await page.getByRole('button', { name: 'Bỏ lọc Miễn' }).click()
     await expect(page.getByText('60.000 đ (giảm từ 120.000 đ)').filter({ visible: true })).toBeVisible()
     await expectNoHorizontalScroll(page)
     await snap(page, testInfo, 'duesCampaign')
@@ -61,7 +62,8 @@ test.describe('Đóng quỹ', () => {
     await confirmPaid('Đặng Khánh Linh', '50000')
     await settleToast(page, 'Đã xác nhận Đặng Khánh Linh nộp 50.000 đ. Còn thiếu 70.000 đ. Sổ Quỹ chung có khoản thu mới.')
     await expect(summary.getByText('2/16 người xong - 170.000 đ / 1.740.000 đ')).toBeVisible()
-    await page.getByRole('group', { name: 'Lọc theo tình trạng' }).getByRole('button', { name: 'Nộp một phần' }).click()
+    await (await openFilters(page, page.getByRole('region', { name: 'Người phải đóng' }))).getByRole('button', { name: 'Nộp một phần' }).click()
+    await closeFilters(page)
     await expect(page.getByRole('button', { name: 'Xác nhận đã nộp: Đặng Khánh Linh' }).filter({ visible: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Xác nhận đã nộp: Bùi Đức Long' })).toHaveCount(0)
     await expectNoHorizontalScroll(page)

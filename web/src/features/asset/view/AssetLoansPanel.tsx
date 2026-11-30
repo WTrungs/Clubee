@@ -1,6 +1,7 @@
 import { PackageOpen, SearchX } from 'lucide-react'
 import { formatDate } from '@/shared/format/formatDate'
 import { Badge } from '@/shared/ui/Badge'
+import { FilterBar, FilterSection } from '@/shared/ui/FilterMenu'
 import { FilterChip, Pagination } from '@/shared/ui/ListControls'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/StateViews'
@@ -14,13 +15,29 @@ type LoansViewModel = ReturnType<typeof useAssetLoansViewModel>
 export function AssetLoansPanel({ vm }: { vm: LoansViewModel }) {
   return (
     <div>
-      <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Lọc lượt mượn">
-        {LOAN_STATUS_FILTERS.map((status) => (
-          <FilterChip key={status} label={LOAN_STATUS_DISPLAY[status].label} selected={vm.status === status} onToggle={() => vm.toggleStatus(status)} />
-        ))}
-        <FilterChip label="Quá hạn" selected={vm.overdue} onToggle={vm.toggleOverdue} />
-        {vm.canManage && <FilterChip label="Của tôi" selected={vm.mine} onToggle={vm.toggleMine} />}
-      </div>
+      <FilterBar
+        className="mb-4"
+        active={[
+          ...(vm.status ? [{ key: 'status', label: LOAN_STATUS_DISPLAY[vm.status].label, onRemove: () => vm.status && vm.toggleStatus(vm.status) }] : []),
+          ...(vm.overdue ? [{ key: 'overdue', label: 'Quá hạn', onRemove: vm.toggleOverdue }] : []),
+          ...(vm.mine ? [{ key: 'mine', label: 'Của tôi', onRemove: vm.toggleMine }] : []),
+        ]}
+        onClear={() => {
+          if (vm.status) vm.toggleStatus(vm.status)
+          if (vm.overdue) vm.toggleOverdue()
+          if (vm.mine) vm.toggleMine()
+        }}
+      >
+        <FilterSection title="Trạng thái">
+          {LOAN_STATUS_FILTERS.map((status) => (
+            <FilterChip key={status} label={LOAN_STATUS_DISPLAY[status].label} selected={vm.status === status} onToggle={() => vm.toggleStatus(status)} />
+          ))}
+        </FilterSection>
+        <FilterSection title="Khác">
+          <FilterChip label="Quá hạn" selected={vm.overdue} onToggle={vm.toggleOverdue} />
+          {vm.canManage && <FilterChip label="Của tôi" selected={vm.mine} onToggle={vm.toggleMine} />}
+        </FilterSection>
+      </FilterBar>
       {vm.error ? (
         <ErrorState error={vm.error} onRetry={vm.retry} />
       ) : vm.loading ? (

@@ -85,9 +85,9 @@ function ActiveFilters({ active, onClear }: { active: ActiveFilter[]; onClear: (
   if (active.length === 0) return null
   const removable = active.filter((filter) => filter.onRemove).length
   return (
-    <ul aria-label="Bộ lọc đang bật" className="flex flex-wrap items-center gap-2">
+    <div role="group" aria-label="Bộ lọc đang bật" className="flex flex-wrap items-center gap-2">
       {active.map((filter) => (
-        <li
+        <span
           key={filter.key}
           className={cn(
             'inline-flex h-8 max-w-full items-center gap-1 rounded-full text-sm font-medium',
@@ -105,16 +105,14 @@ function ActiveFilters({ active, onClear }: { active: ActiveFilter[]; onClear: (
               <X aria-hidden className="size-3.5" />
             </button>
           )}
-        </li>
+        </span>
       ))}
       {removable >= 2 && (
-        <li>
-          <Button variant="link" size="sm" onClick={onClear}>
-            Xóa tất cả
-          </Button>
-        </li>
+        <Button variant="link" size="sm" onClick={onClear}>
+          Xóa tất cả
+        </Button>
       )}
-    </ul>
+    </div>
   )
 }
 

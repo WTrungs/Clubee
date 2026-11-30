@@ -10,6 +10,7 @@ import { Button } from '@/shared/ui/Button'
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog'
 import { FormField } from '@/shared/ui/FormField'
 import { Textarea } from '@/shared/ui/Input'
+import { FilterBar, FilterSection } from '@/shared/ui/FilterMenu'
 import { FilterChip, Pagination } from '@/shared/ui/ListControls'
 import { PageHeader } from '@/shared/ui/PageHeader'
 import { Sheet, SheetContent } from '@/shared/ui/Sheet'
@@ -178,11 +179,13 @@ export function AdminTransfersPage() {
         eyebrow="Quản trị hệ thống"
         title="Chuyển quyền chủ nhiệm"
       />
-      <div role="group" aria-label="Lọc yêu cầu" className="mb-4 flex flex-wrap gap-2">
-        {filters.map((filter) => (
-          <FilterChip key={filter.value} label={filter.label} selected={vm.status === filter.value} onToggle={() => vm.setStatus(filter.value)} />
-        ))}
-      </div>
+      <FilterBar className="mb-4" active={filters.filter((filter) => filter.value === vm.status).map((filter) => ({ key: 'status', label: filter.label }))} onClear={() => undefined}>
+        <FilterSection title="Tình trạng">
+          {filters.map((filter) => (
+            <FilterChip key={filter.value} label={filter.label} selected={vm.status === filter.value} onToggle={() => vm.setStatus(filter.value)} />
+          ))}
+        </FilterSection>
+      </FilterBar>
       {vm.loading && <Skeleton className="h-40 rounded-2xl" />}
       {vm.error && <ErrorState error={vm.error} onRetry={vm.refetch} />}
       {!vm.loading && !vm.error && vm.requests.length === 0 && (

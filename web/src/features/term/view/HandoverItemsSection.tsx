@@ -8,6 +8,7 @@ import { cn } from '@/shared/lib/cn'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog'
+import { FilterBar, FilterSection } from '@/shared/ui/FilterMenu'
 import { FilterChip, Pagination } from '@/shared/ui/ListControls'
 import { ProgressBar } from '@/shared/ui/ProgressBar'
 import { ReasonDialog } from '@/shared/ui/ReasonDialog'
@@ -315,11 +316,16 @@ export function HandoverItemsSection({ handover }: { handover: Handover }) {
         <TabsBar items={vm.kindTabs} active={vm.kind} aria-label="Loại mục bàn giao (số mục chờ xác nhận)" />
       </Tabs>
 
-      <div role="group" aria-label="Lọc theo trạng thái" className="flex flex-wrap gap-2">
-        {vm.statusFilters.map((filter) => (
-          <FilterChip key={filter.value || 'ALL'} label={filter.label} count={filter.count} selected={vm.status === filter.value} onToggle={() => vm.setStatus(filter.value)} />
-        ))}
-      </div>
+      <FilterBar
+        active={vm.status ? [{ key: 'status', label: vm.statusFilters.find((filter) => filter.value === vm.status)?.label ?? '', onRemove: () => vm.setStatus('') }] : []}
+        onClear={() => vm.setStatus('')}
+      >
+        <FilterSection title="Trạng thái">
+          {vm.statusFilters.map((filter) => (
+            <FilterChip key={filter.value || 'ALL'} label={filter.label} count={filter.count} selected={vm.status === filter.value} onToggle={() => vm.setStatus(filter.value)} />
+          ))}
+        </FilterSection>
+      </FilterBar>
 
       <div role="status" aria-atomic="true">
         {vm.notice && (

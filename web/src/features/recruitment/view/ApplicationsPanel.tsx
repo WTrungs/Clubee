@@ -1,7 +1,7 @@
 import { History, Inbox } from 'lucide-react'
 import { formatDate, formatDateTime } from '@/shared/format/formatDate'
 import { Badge } from '@/shared/ui/Badge'
-import { NativeSelect } from '@/shared/ui/Input'
+import { FilterBar, FilterSelect } from '@/shared/ui/FilterMenu'
 import { Pagination, SearchInput } from '@/shared/ui/ListControls'
 import { Sheet, SheetContent } from '@/shared/ui/Sheet'
 import { Skeleton } from '@/shared/ui/Skeleton'
@@ -117,25 +117,36 @@ export function ApplicationsPanel({ clubId, recruitment, active }: { clubId: str
   const vm = useApplicationsViewModel(clubId, recruitment, active)
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
-        <SearchInput label="Tìm ứng viên" placeholder="Tìm theo tên ứng viên…" value={vm.keyword} onValueChange={vm.setKeyword} />
-        <NativeSelect aria-label="Lọc theo trạng thái" value={vm.status} onChange={(event) => vm.setStatus(event.target.value as ApplicationStatus | '')}>
+      <FilterBar
+        search={<SearchInput label="Tìm ứng viên" placeholder="Tìm theo tên ứng viên…" value={vm.keyword} onValueChange={vm.setKeyword} />}
+        active={[
+          ...(vm.status ? [{ key: 'status', label: applicationStatusDisplay[vm.status].label, onRemove: () => vm.setStatus('') }] : []),
+          ...(vm.departmentId
+            ? [{ key: 'department', label: `Nguyện vọng ${vm.departments.find((department) => department.id === vm.departmentId)?.name ?? ''}`, onRemove: () => vm.setDepartmentId('') }]
+            : []),
+        ]}
+        onClear={() => {
+          vm.setStatus('')
+          vm.setDepartmentId('')
+        }}
+      >
+        <FilterSelect label="Trạng thái" value={vm.status} onValueChange={(value) => vm.setStatus(value as ApplicationStatus | '')}>
           <option value="">Mọi trạng thái</option>
           {STATUS_FILTERS.map((status) => (
             <option key={status} value={status}>
               {applicationStatusDisplay[status].label}
             </option>
           ))}
-        </NativeSelect>
-        <NativeSelect aria-label="Lọc theo nguyện vọng" value={vm.departmentId} onChange={(event) => vm.setDepartmentId(event.target.value)}>
+        </FilterSelect>
+        <FilterSelect label="Nguyện vọng" value={vm.departmentId} onValueChange={vm.setDepartmentId}>
           <option value="">Mọi ban</option>
           {vm.departments.map((department) => (
             <option key={department.id} value={department.id}>
               {department.name}
             </option>
           ))}
-        </NativeSelect>
-      </div>
+        </FilterSelect>
+      </FilterBar>
       {vm.loading ? (
         <Skeleton role="status" aria-label="Đang tải đơn ứng tuyển" className="h-40 rounded-2xl" />
       ) : vm.error ? (

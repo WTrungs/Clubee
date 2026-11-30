@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { expectNoHorizontalScroll, loginAs, openNavLink, snap, useDarkTheme } from './helpers.ts'
+import { closeFilters, expectNoHorizontalScroll, loginAs, openFilters, openNavLink, snap, useDarkTheme } from './helpers.ts'
 
 // Tên nút của thẻ ban bắt đầu bằng "Ban <tên> <số> người"; không dùng \b vì không khớp sau chữ có dấu.
 const departmentCard = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^Ban ${name} \\d+ người`) })
@@ -34,7 +34,8 @@ test.describe('Cơ cấu', () => {
     await close.getByRole('button', { name: 'Đóng ban' }).click()
     await expect(page.getByText('Đã đóng ban Hậu kỳ âm thanh. Ban vẫn tra cứu được ở mục Đã đóng.')).toBeVisible()
     await page.keyboard.press('Escape')
-    await page.getByRole('button', { name: 'Đã đóng', exact: true }).click()
+    await (await openFilters(page)).getByRole('button', { name: 'Đã đóng', exact: true }).click()
+    await closeFilters(page)
     await expect(departmentCard(page, 'Hậu kỳ âm thanh')).toBeVisible()
     await expect(departmentCard(page, 'Nhiếp ảnh')).toBeVisible()
   })
@@ -194,16 +195,19 @@ test.describe('Cơ cấu', () => {
     await expect(page.getByText(/^\d+ chức vụ$/)).toBeVisible()
     await expect(page.getByText('Nguyễn Minh Anh').first()).toBeVisible()
 
-    await page.getByRole('group', { name: 'Lọc theo phạm vi' }).getByRole('button', { name: 'Sự kiện' }).click()
+    await (await openFilters(page)).getByRole('button', { name: 'Sự kiện' }).click()
+    await closeFilters(page)
     await expect(page.getByText('Trần Quốc Bảo').first()).toBeVisible()
     await expect(page.getByText('Võ Ngọc Mai')).toHaveCount(0)
     await snap(page, testInfo, 'positionsLookup')
 
     // Chờ trang vẽ lại theo bộ lọc mới rồi mới thao tác tiếp, như người dùng thật.
-    const all = page.getByRole('group', { name: 'Lọc theo phạm vi' }).getByRole('button', { name: 'Tất cả' })
+    const filters = await openFilters(page)
+    const all = filters.getByRole('button', { name: 'Tất cả' })
     await all.click()
     await expect(all).toHaveAttribute('aria-pressed', 'true')
-    await page.getByRole('combobox', { name: 'Nhiệm kỳ' }).selectOption({ label: 'Nhiệm kỳ 2025–2026 (đã đóng)' })
+    await filters.getByRole('combobox', { name: 'Nhiệm kỳ' }).selectOption({ label: 'Nhiệm kỳ 2025–2026 (đã đóng)' })
+    await closeFilters(page)
     await expect(page.getByText('7 chức vụ')).toBeVisible()
     await expect(page.getByText('Hồ Tấn Đạt').first()).toBeVisible()
     await expect(page.getByText('Truyền thông và Sự kiện').first()).toBeVisible()

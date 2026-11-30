@@ -4,6 +4,7 @@ import { useId } from 'react'
 import { formatMoney } from '@/shared/format/formatMoney'
 import { itemVariants, listVariants } from '@/shared/motion/presets'
 import { Badge } from '@/shared/ui/Badge'
+import { FilterBar, FilterSection } from '@/shared/ui/FilterMenu'
 import { FilterChip, Pagination, SearchInput } from '@/shared/ui/ListControls'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/StateViews'
@@ -49,14 +50,29 @@ export function AdvanceList({ vm }: { vm: AdvanceListViewModel }) {
             <HandCoins aria-hidden className="size-5 text-muted-foreground" />
             Tạm ứng
           </h2>
-          <SearchInput label="Tìm tạm ứng" placeholder="Tìm theo mục đích, người ứng…" value={vm.keyword} onValueChange={vm.setKeyword} className="sm:max-w-md" />
-          <div role="group" aria-label="Lọc tạm ứng" className="flex flex-wrap gap-2">
-            {vm.filters.map((item) => (
-              <FilterChip key={item.key} label={item.label} selected={vm.filter === item.key} onToggle={() => vm.setFilter(item.key)} />
-            ))}
-            <FilterChip label="Của tôi" selected={vm.mine} onToggle={() => vm.setMine(!vm.mine)} />
-            <FilterChip label="Quá hạn" selected={vm.overdue} onToggle={() => vm.setOverdue(!vm.overdue)} />
-          </div>
+          <FilterBar
+            search={<SearchInput label="Tìm tạm ứng" placeholder="Tìm theo mục đích, người ứng…" value={vm.keyword} onValueChange={vm.setKeyword} />}
+            active={[
+              ...(vm.filter !== 'OPEN' ? [{ key: 'status', label: vm.filters.find((item) => item.key === vm.filter)?.label ?? '', onRemove: () => vm.setFilter('OPEN') }] : []),
+              ...(vm.mine ? [{ key: 'mine', label: 'Của tôi', onRemove: () => vm.setMine(false) }] : []),
+              ...(vm.overdue ? [{ key: 'overdue', label: 'Quá hạn', onRemove: () => vm.setOverdue(false) }] : []),
+            ]}
+            onClear={() => {
+              vm.setFilter('OPEN')
+              vm.setMine(false)
+              vm.setOverdue(false)
+            }}
+          >
+            <FilterSection title="Tình trạng">
+              {vm.filters.map((item) => (
+                <FilterChip key={item.key} label={item.label} selected={vm.filter === item.key} onToggle={() => vm.setFilter(item.key)} />
+              ))}
+            </FilterSection>
+            <FilterSection title="Khác">
+              <FilterChip label="Của tôi" selected={vm.mine} onToggle={() => vm.setMine(!vm.mine)} />
+              <FilterChip label="Quá hạn" selected={vm.overdue} onToggle={() => vm.setOverdue(!vm.overdue)} />
+            </FilterSection>
+          </FilterBar>
         </header>
         <div className="p-2">
           {vm.loading && (

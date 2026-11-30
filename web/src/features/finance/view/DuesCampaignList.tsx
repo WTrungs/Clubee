@@ -4,6 +4,7 @@ import { useId } from 'react'
 import { itemVariants, listVariants } from '@/shared/motion/presets'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
+import { FilterBar, FilterSection } from '@/shared/ui/FilterMenu'
 import { FilterChip, Pagination } from '@/shared/ui/ListControls'
 import { ProgressBar } from '@/shared/ui/ProgressBar'
 import { Skeleton } from '@/shared/ui/Skeleton'
@@ -53,11 +54,16 @@ export function DuesCampaignList({ vm }: { vm: DuesCampaignsViewModel }) {
               </Button>
             )}
           </div>
-          <div role="group" aria-label="Lọc đợt đóng quỹ" className="flex flex-wrap gap-2">
-            {vm.filters.map((item) => (
-              <FilterChip key={item.key} label={item.label} selected={vm.filter === item.key} onToggle={() => vm.setFilter(item.key)} />
-            ))}
-          </div>
+          <FilterBar
+            active={vm.filter !== 'ALL' ? [{ key: 'status', label: vm.filters.find((item) => item.key === vm.filter)?.label ?? '', onRemove: () => vm.setFilter('ALL') }] : []}
+            onClear={() => vm.setFilter('ALL')}
+          >
+            <FilterSection title="Tình trạng">
+              {vm.filters.map((item) => (
+                <FilterChip key={item.key} label={item.label} selected={vm.filter === item.key} onToggle={() => vm.setFilter(item.key)} />
+              ))}
+            </FilterSection>
+          </FilterBar>
         </header>
         <div className="p-2">
           {vm.loading && (
