@@ -136,7 +136,7 @@ export function JudgingPanel({ clubId, recruitment, active }: { clubId: string; 
     <div className="space-y-4">
       {vm.criteria.length > 0 && (
         <p className="text-sm text-muted-foreground">
-          Tiêu chí: {vm.criteria.map((criterion) => `${criterion.name} (${criterion.maxScore})`).join(', ')}. Tổng quy ra thang 100; sửa phiếu được tới khi ban chủ nhiệm ghi kết quả vòng.
+          Tiêu chí: {vm.criteria.map((criterion) => `${criterion.name} (${criterion.maxScore})`).join(', ')}
         </p>
       )}
       {vm.loading ? (

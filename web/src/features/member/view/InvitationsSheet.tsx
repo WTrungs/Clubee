@@ -149,7 +149,7 @@ function InvitationList({ vm }: { vm: InvitationsViewModel }) {
       )}
       {vm.error && <ErrorState error={vm.error} onRetry={vm.refetch} />}
       {!vm.loading && !vm.error && vm.invitations.length === 0 && (
-        <EmptyState icon={Inbox} title={vm.status ? 'Không có lời mời phù hợp' : 'Chưa có lời mời nào'} description="Tạo liên kết hoặc mời qua email ở phía trên." />
+        <EmptyState icon={Inbox} title={vm.status ? 'Không có lời mời phù hợp' : 'Chưa có lời mời nào'} />
       )}
       {!vm.error && vm.invitations.length > 0 && (
         <motion.ul variants={listVariants} initial="initial" animate="animate" key={`${vm.status}-${vm.page}`} className="space-y-3">

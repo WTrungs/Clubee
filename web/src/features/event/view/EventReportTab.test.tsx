@@ -107,6 +107,6 @@ describe('EventReportTab (FR-RPT-05)', () => {
     signInAs('u-anh')
     const { wrapper } = createTestWrapper()
     render(<EventReportTab clubId="c-guitar" eventId="e-exchange" />, { wrapper })
-    expect(await screen.findByText('Chưa có tiểu ban. Công việc tính theo việc của từng tiểu ban.')).toBeInTheDocument()
+    expect(await screen.findByText('Chưa có tiểu ban.')).toBeInTheDocument()
   })
 })

@@ -34,7 +34,6 @@ export function LeaderboardPanel({ active }: { active: boolean }) {
   return (
     <div className="space-y-5">
       <ReportPeriodPicker params={vm.period.params} loading={vm.period.loading} />
-      {vm.canConfigure && <p className="text-sm text-muted-foreground">Ban chủ nhiệm luôn xem được bảng này; thành viên chỉ thấy khi bật Bảng xếp hạng ở Tham số CLB.</p>}
       {vm.error ? (
         <ErrorState error={vm.error} onRetry={vm.retry} />
       ) : !board ? (

@@ -57,7 +57,6 @@ function Attendance({ days }: { days: EventAttendanceDay[] }) {
     <ReportSection
       title="Điểm danh"
       icon={<CalendarCheck2 aria-hidden className={icon} />}
-      description="Tỷ lệ = (Có mặt + Đi muộn) / (số người được ghi − Vắng có phép). Trước khi chốt, người chưa được ghi chưa tính vào tỷ lệ."
     >
       {days.length === 0 ? (
         <p className="rounded-2xl border border-dashed p-4 text-sm text-muted-foreground">Sự kiện chưa được duyệt hoặc đã hủy nên chưa có điểm danh.</p>
@@ -119,9 +118,9 @@ function Tasks({ progress }: { progress: EventProgress }) {
   const { total, subcommittees } = progress
   const overall = donePercent(total)
   return (
-    <ReportSection title="Công việc" icon={<ClipboardList aria-hidden className={icon} />} description="Chỉ số việc theo trạng thái, không hiện nội dung việc.">
+    <ReportSection title="Công việc" icon={<ClipboardList aria-hidden className={icon} />}>
       {subcommittees.length === 0 ? (
-        <p className="rounded-2xl border border-dashed p-4 text-sm text-muted-foreground">Chưa có tiểu ban. Công việc tính theo việc của từng tiểu ban.</p>
+        <p className="rounded-2xl border border-dashed p-4 text-sm text-muted-foreground">Chưa có tiểu ban.</p>
       ) : (
         <>
           <section aria-label="Tiến độ chung" className="space-y-3 rounded-2xl border bg-card p-5 shadow-sm">
@@ -165,7 +164,6 @@ function Staff({ rows }: { rows: EventStaffStats[] }) {
     <ReportSection
       title="Theo người"
       icon={<UsersRound aria-hidden className={icon} />}
-      description="Việc mình làm chính trong các tiểu ban; số ngày có mặt lấy từ điểm danh các ngày sự kiện. Chỉ Trưởng BTC và ban chủ nhiệm xem."
     >
       {rows.length === 0 ? (
         <p className="rounded-2xl border border-dashed p-4 text-sm text-muted-foreground">Sự kiện chưa có Trưởng BTC hay nhân sự nào.</p>
@@ -219,7 +217,7 @@ function Staff({ rows }: { rows: EventStaffStats[] }) {
 
 function Fund({ fund }: { fund: NonNullable<EventReport['fund']> }) {
   return (
-    <ReportSection title="Quỹ sự kiện" icon={<HandCoins aria-hidden className={icon} />} description="Tính theo giao dịch đã ghi sổ.">
+    <ReportSection title="Quỹ sự kiện" icon={<HandCoins aria-hidden className={icon} />}>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Stat label="Số dư" value={formatMoney(fund.balance)} />
         <Stat label="Đã thu" value={formatMoney(fund.income)} tone="success" />

@@ -69,6 +69,6 @@ describe('ClubReportsPage', () => {
   it('says so when the member has no report to see', async () => {
     const wrapper = await wrapperAs('u-ha', '/clubs/c-guitar/reports')
     render(<ClubReportsPage />, { wrapper })
-    expect(screen.getByText('Bạn chưa xem được báo cáo nào')).toBeInTheDocument()
+    expect(screen.getByText('Báo cáo chỉ dành cho ban chủ nhiệm, trưởng ban và phó ban')).toBeInTheDocument()
   })
 })

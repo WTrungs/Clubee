@@ -220,7 +220,6 @@ function ItemList({ vm }: { vm: HandoverItemsViewModel }) {
       <EmptyState
         icon={ListChecks}
         title={vm.status === '' ? `Không có mục ${vm.kindLabel.toLowerCase()} nào` : 'Không có mục nào ở trạng thái này'}
-        description={vm.status === '' ? 'Danh mục tự cập nhật theo dữ liệu hiện tại của CLB.' : 'Chọn bộ lọc khác để xem các mục còn lại.'}
       />
     )
   }
@@ -254,13 +253,10 @@ function SubstituteBar({ vm }: { vm: HandoverItemsViewModel }) {
   if (!vm.canSubstitute || (!vm.substituting && !vm.hasPending)) return null
   if (!vm.substituting) {
     return (
-      <div className="flex flex-col gap-3 rounded-xl border border-dashed p-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm text-muted-foreground">Người được bầu không nhận được bàn giao từ người cũ? Ban chủ nhiệm hiện tại xác nhận thay các mục đang chờ, kèm lý do.</p>
-        <Button variant="outline" className="w-full shrink-0 sm:w-auto" onClick={vm.startSubstitute}>
-          <UserRoundCheck aria-hidden />
-          Xác nhận thay
-        </Button>
-      </div>
+      <Button variant="outline" className="w-full sm:w-auto" onClick={vm.startSubstitute}>
+        <UserRoundCheck aria-hidden />
+        Xác nhận thay các mục đang chờ
+      </Button>
     )
   }
   return (

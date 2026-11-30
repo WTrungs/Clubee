@@ -24,7 +24,6 @@ export function MyInterviewSection({ recruitmentId, application }: { recruitment
     <section aria-label="Ca phỏng vấn" className="space-y-3 rounded-2xl border bg-card p-5 shadow-sm">
       <div>
         <h2 className="text-base font-bold">Ca phỏng vấn{interview?.round ? ` - vòng ${interview.round.name}` : ''}</h2>
-        <p className="text-sm text-muted-foreground">Chọn một ca; đổi hoặc bỏ được tới giờ bắt đầu ca.</p>
       </div>
       {vm.loading ? (
         <Skeleton role="status" aria-label="Đang tải ca phỏng vấn" className="h-24 rounded-xl" />

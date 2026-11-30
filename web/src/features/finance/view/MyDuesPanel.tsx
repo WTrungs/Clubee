@@ -88,7 +88,7 @@ export function MyDuesPanel({ clubId, active, highlightId }: { clubId: string; a
   if (vm.loading) return <Skeleton role="status" aria-label="Đang tải khoản đóng của tôi" className="h-48 rounded-2xl" />
   if (vm.error) return <ErrorState error={vm.error} onRetry={vm.refetch} />
   if (vm.items.length === 0) {
-    return <EmptyState icon={HandCoins} title="Bạn chưa có khoản đóng nào" description="Khi ban chủ nhiệm mở đợt đóng quỹ mà bạn thuộc danh sách phải đóng, đợt đó sẽ hiện ở đây." />
+    return <EmptyState icon={HandCoins} title="Bạn chưa có khoản đóng nào" />
   }
   return (
     <div className="space-y-4">

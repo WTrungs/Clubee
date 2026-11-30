@@ -41,7 +41,7 @@ export function AssetCatalogPanel({ vm, empty }: { vm: CatalogViewModel; empty: 
           <Skeleton className="h-64 w-full rounded-2xl" />
         </div>
       ) : vm.rows.length === 0 ? (
-        vm.filtered ? <EmptyState icon={SearchX} title="Không có tài sản phù hợp" description="Thử từ khóa hoặc loại khác." /> : (empty ?? <EmptyState icon={Boxes} title="Chưa có tài sản nào" />)
+        vm.filtered ? <EmptyState icon={SearchX} title="Không có tài sản phù hợp" /> : (empty ?? <EmptyState icon={Boxes} title="Chưa có tài sản nào" />)
       ) : (
         <>
           <div className="hidden overflow-hidden rounded-2xl border bg-card shadow-sm md:block">

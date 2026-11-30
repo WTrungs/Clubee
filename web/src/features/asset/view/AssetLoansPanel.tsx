@@ -29,9 +29,9 @@ export function AssetLoansPanel({ vm }: { vm: LoansViewModel }) {
         </div>
       ) : vm.rows.length === 0 ? (
         vm.filtered ? (
-          <EmptyState icon={SearchX} title="Không có lượt mượn phù hợp" description="Thử bộ lọc khác." />
+          <EmptyState icon={SearchX} title="Không có lượt mượn phù hợp" />
         ) : (
-          <EmptyState icon={PackageOpen} title="Chưa có lượt mượn nào" description={vm.canManage ? undefined : 'Mở một tài sản ở Danh mục rồi bấm Mượn.'} />
+          <EmptyState icon={PackageOpen} title="Chưa có lượt mượn nào" />
         )
       ) : (
         <>

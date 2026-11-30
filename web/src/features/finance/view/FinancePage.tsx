@@ -36,7 +36,7 @@ export function FinancePage() {
   const vm = useFinancePageViewModel()
   return (
     <div>
-      <PageHeader title="Tài chính" description={`Sổ quỹ của ${vm.clubName}. Mọi thành viên xem được các khoản thu, chi đã ghi sổ của Quỹ chung.`} />
+      <PageHeader eyebrow={vm.clubName} title="Tài chính" />
       {vm.eventFundsError && (
         <div role="alert" className="mb-4 flex flex-col gap-2 rounded-xl bg-status-warning-soft p-3 text-sm text-status-warning sm:flex-row sm:items-center">
           <p className="flex-1">Không tải được danh sách quỹ sự kiện: {getErrorMessage(vm.eventFundsError)}</p>

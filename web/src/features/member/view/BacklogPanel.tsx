@@ -117,7 +117,6 @@ function Groups({ vm }: { vm: BacklogViewModel }) {
       <EmptyState
         icon={Inbox}
         title={vm.status === 'OPEN' ? 'Không còn tồn đọng chờ xử lý' : 'Chưa có mục nào đã xử lý'}
-        description="Khi một người bị đưa ra khỏi CLB, việc dở và chức vụ của họ sẽ nằm ở đây để ban chủ nhiệm gán lại."
       />
     )
   }

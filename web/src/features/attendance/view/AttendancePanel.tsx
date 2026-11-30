@@ -111,7 +111,6 @@ export function AttendancePanel({ activity, extra }: { activity: AttendanceActiv
         <EmptyState
           icon={UsersRound}
           title={filtered ? 'Không có ai phù hợp' : 'Danh sách đang trống'}
-          description={filtered ? 'Thử từ khóa hoặc bộ lọc khác.' : activity.type === 'EVENT' ? 'Chưa có ai nhận chỗ ở sự kiện này.' : 'Buổi này chưa có thành viên nào trong phạm vi.'}
         />
       ) : (
         <motion.ul key={`${sheet.day}-${vm.filter}-${vm.page}`} variants={listVariants} initial="initial" animate="animate" className="space-y-2">

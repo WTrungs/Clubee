@@ -23,16 +23,16 @@ export function Stat({ label, value, hint, tone }: { label: string; value: React
   )
 }
 
-/** Một phần của trang báo cáo, có tiêu đề kèm biểu tượng. */
-export function ReportSection({ title, icon, description, children }: { title: string; icon: ReactNode; description?: ReactNode; children: ReactNode }) {
+/** Một phần của trang báo cáo, có tiêu đề kèm biểu tượng và liên kết tùy chọn bên phải. */
+export function ReportSection({ title, icon, action, children }: { title: string; icon: ReactNode; action?: ReactNode; children: ReactNode }) {
   return (
     <section aria-label={title} className="space-y-3">
-      <div className="space-y-1">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h2 className="flex items-center gap-2 text-base font-bold">
           {icon}
           {title}
         </h2>
-        {description && <p className="text-sm text-muted-foreground">{description}</p>}
+        {action}
       </div>
       {children}
     </section>

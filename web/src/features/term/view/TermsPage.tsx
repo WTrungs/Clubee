@@ -187,7 +187,6 @@ function PreparingTermCard({ term, canEdit, canStartHandover, onEdit, onEditPlan
             })}
           </ul>
         )}
-        <p className="text-xs text-muted-foreground">Kế hoạch chỉ áp dụng khi bàn giao hoàn tất; cơ cấu đang chạy chưa đổi.</p>
       </div>
 
       {(canEdit || canStartHandover) && (
@@ -223,7 +222,7 @@ function PastTerms({ terms, detailPath }: { terms: Term[]; detailPath: (term: Te
         Nhiệm kỳ đã qua
       </h2>
       {terms.length === 0 ? (
-        <EmptyState icon={History} title="Chưa có nhiệm kỳ nào đã đóng" description="Nhiệm kỳ kết thúc sau khi bàn giao xong sẽ nằm ở đây." />
+        <EmptyState icon={History} title="Chưa có nhiệm kỳ nào đã đóng" />
       ) : (
         <motion.ul variants={listVariants} initial="initial" animate="animate" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {terms.map((term) => (
@@ -260,7 +259,6 @@ export function TermsPage() {
       <PageHeader
         eyebrow={vm.clubName}
         title="Nhiệm kỳ"
-        description="Nhiệm kỳ đang chạy, nhiệm kỳ kế tiếp đang chuẩn bị và các nhiệm kỳ đã qua."
         actions={
           vm.canCreate && (
             <Button onClick={vm.openCreate}>

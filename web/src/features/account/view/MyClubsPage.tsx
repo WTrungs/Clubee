@@ -23,7 +23,6 @@ export function MyClubsPage() {
       <PageHeader
         eyebrow={`Xin chào, ${vm.firstName}`}
         title="CLB của tôi"
-        description="Chọn CLB để làm việc. Mọi thao tác sau đó gắn với CLB bạn chọn."
         actions={
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
             {vm.hasAnyClub && (
@@ -47,7 +46,6 @@ export function MyClubsPage() {
         <EmptyState
           icon={Compass}
           title="Bạn chưa tham gia CLB nào"
-          description="Tìm CLB và gửi yêu cầu gia nhập, hoặc tự tạo CLB mới. CLB bạn tham gia sẽ xuất hiện ở đây."
           action={
             <div className="flex flex-col gap-2 sm:flex-row">
               <Button asChild>
@@ -63,7 +61,7 @@ export function MyClubsPage() {
       )}
 
       {vm.hasAnyClub && vm.memberships.length === 0 && vm.staffEvents.length === 0 && (
-        <EmptyState icon={SearchX} title="Không có CLB phù hợp" description={`Không tìm thấy CLB nào khớp với “${vm.keyword}”.`} />
+        <EmptyState icon={SearchX} title="Không có CLB phù hợp" />
       )}
 
       {vm.memberships.length > 0 && (

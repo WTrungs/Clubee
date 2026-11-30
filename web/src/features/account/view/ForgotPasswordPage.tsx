@@ -70,7 +70,6 @@ export function ForgotPasswordPage() {
         <>
           <div className="space-y-1.5">
             <h1 className="text-3xl font-extrabold tracking-tight">Quên mật khẩu</h1>
-            <p className="text-muted-foreground">Nhập email đăng ký, chúng tôi sẽ gửi liên kết đặt lại mật khẩu.</p>
           </div>
           <form noValidate onSubmit={vm.submit} className="space-y-4">
             <FormField label="Email" required error={formState.errors.email?.message}>

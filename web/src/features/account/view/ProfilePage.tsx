@@ -23,7 +23,6 @@ function AvatarCard({ profile }: { profile: Profile }) {
     <Card>
       <CardHeader>
         <CardTitle>Ảnh đại diện</CardTitle>
-        <CardDescription>Hiện với thành viên các CLB bạn tham gia.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col items-center gap-4 text-center">
         <Avatar name={profile.fullName} imageUrl={profile.avatarUrl} size="lg" className="size-24 text-3xl" />
@@ -62,7 +61,6 @@ function ProfileInfoCard({ profile, className }: { profile: Profile; className?:
     <Card className={className}>
       <CardHeader>
         <CardTitle>Thông tin cá nhân</CardTitle>
-        <CardDescription>Dùng chung cho mọi CLB. SĐT và email chỉ ban chủ nhiệm và người cùng ban tổ chức sự kiện xem được.</CardDescription>
       </CardHeader>
       <CardContent>
         <ConflictBanner show={vm.conflict} onReload={() => void vm.reload()} message="Hồ sơ vừa được cập nhật ở nơi khác. Tải lại để xem bản mới nhất rồi sửa lại." />
@@ -183,7 +181,7 @@ export function ProfilePage() {
   const profile = useProfile()
   return (
     <div>
-      <PageHeader eyebrow="Tài khoản" title="Hồ sơ cá nhân" description="Một hồ sơ dùng chung cho mọi CLB bạn tham gia." />
+      <PageHeader eyebrow="Tài khoản" title="Hồ sơ cá nhân" />
       {/* Có dữ liệu thì luôn hiện form, kể cả khi lần tải lại nền bị lỗi, để không mất chữ người dùng đang gõ. */}
       {profile.data ? (
         <div className="space-y-4">

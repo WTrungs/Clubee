@@ -149,8 +149,7 @@ export function PositionsPanel({ active, termId }: { active: boolean; termId?: s
       {vm.closedTerm && (
         <p role="status" className="flex items-start gap-2 rounded-xl bg-muted/60 p-3 text-sm">
           <History aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-          {vm.closedTerm.name} ({formatDate(vm.closedTerm.startOn)} – {formatDate(vm.closedTerm.endOn)}) đã đóng. Tên ban theo lúc nhiệm kỳ đóng; chỉ
-          gồm chức vụ thường trực.
+          {vm.closedTerm.name} ({formatDate(vm.closedTerm.startOn)} – {formatDate(vm.closedTerm.endOn)}) đã đóng.
         </p>
       )}
       {vm.loading && (
@@ -165,7 +164,6 @@ export function PositionsPanel({ active, termId }: { active: boolean; termId?: s
         <EmptyState
           icon={BadgeCheck}
           title="Không có chức vụ phù hợp"
-          description={vm.keyword || vm.scopeType ? 'Thử từ khóa khác hoặc bỏ bộ lọc phạm vi.' : 'Nhiệm kỳ này chưa ghi nhận chức vụ nào.'}
         />
       )}
       {!vm.loading && !vm.error && vm.positions.length > 0 && (

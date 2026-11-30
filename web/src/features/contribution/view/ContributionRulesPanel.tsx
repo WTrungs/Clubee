@@ -28,7 +28,7 @@ export function ContributionRulesPanel() {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-muted-foreground">
-          {view.current ? `Áp dụng từ ${formatDateTime(view.current.effectiveFrom)}, do ${view.current.createdBy.fullName} lưu.` : 'CLB chưa đặt quy tắc: mọi mức là 0, chưa tính điểm.'} Đổi quy tắc chỉ áp dụng cho việc xảy ra sau khi lưu.
+          {view.current ? `Áp dụng từ ${formatDateTime(view.current.effectiveFrom)}, do ${view.current.createdBy.fullName} lưu.` : 'CLB chưa đặt quy tắc: mọi mức là 0, chưa tính điểm.'}
         </p>
         {vm.canEdit && !vm.editing && (
           <Button variant="outline" onClick={vm.startEdit} className="shrink-0">

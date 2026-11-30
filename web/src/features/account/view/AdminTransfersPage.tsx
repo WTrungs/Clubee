@@ -3,7 +3,7 @@ import { CircleAlert, Inbox, ScrollText } from 'lucide-react'
 import { useId } from 'react'
 import { formatDate, formatDateTime } from '@/shared/format/formatDate'
 import { cn } from '@/shared/lib/cn'
-import { BOARD_INACTIVE_DAYS, TRANSFER_NOTE_MAX } from '@/shared/lib/transferRules'
+import { TRANSFER_NOTE_MAX } from '@/shared/lib/transferRules'
 import { itemVariants, listVariants } from '@/shared/motion/presets'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
@@ -177,7 +177,6 @@ export function AdminTransfersPage() {
       <PageHeader
         eyebrow="Quản trị hệ thống"
         title="Chuyển quyền chủ nhiệm"
-        description={`Yêu cầu của thành viên Chính thức khi cả ban chủ nhiệm không đăng nhập quá ${BOARD_INACTIVE_DAYS} ngày.`}
       />
       <div role="group" aria-label="Lọc yêu cầu" className="mb-4 flex flex-wrap gap-2">
         {filters.map((filter) => (

@@ -183,7 +183,7 @@ export function ClubOverviewPage() {
           )}
           {vm.tasksError && <ErrorState error={vm.tasksError} onRetry={vm.retryTasks} className="border-0" />}
           {!vm.tasksLoading && !vm.tasksError && vm.nearestTasks.length === 0 && (
-            <EmptyState icon={ClipboardList} title="Không có việc đang mở" description="Bạn đã xong hết việc ở CLB này." className="border-0" />
+            <EmptyState icon={ClipboardList} title="Không có việc đang mở" className="border-0" />
           )}
           {vm.nearestTasks.length > 0 && (
             <motion.ul variants={listVariants} initial="initial" animate="animate" className="space-y-1">

@@ -22,7 +22,6 @@ export function NewsPage() {
       <PageHeader
         eyebrow={vm.clubName}
         title="Tin tức"
-        description={vm.canManage ? 'Soạn, xuất bản và ẩn tin. Tin đã xuất bản hiện cho thành viên và trên trang công khai.' : 'Tin mới của CLB.'}
         actions={
           vm.canManage && (
             <Button onClick={vm.openCreate}>
@@ -53,9 +52,9 @@ export function NewsPage() {
         </div>
       ) : vm.rows.length === 0 ? (
         vm.filtered ? (
-          <EmptyState icon={SearchX} title="Không có tin phù hợp" description="Thử từ khóa hoặc bộ lọc khác." />
+          <EmptyState icon={SearchX} title="Không có tin phù hợp" />
         ) : (
-          <EmptyState icon={Newspaper} title="Chưa có tin nào" description={vm.canManage ? 'Bấm Viết tin để đăng tin đầu tiên.' : 'CLB chưa đăng tin nào.'} />
+          <EmptyState icon={Newspaper} title="Chưa có tin nào" />
         )
       ) : (
         <>

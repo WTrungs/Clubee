@@ -14,14 +14,11 @@ import { SessionFormSheet } from './SessionFormSheet'
 
 export function SessionListPage() {
   const vm = useSessionListViewModel()
-  const filtered = vm.keyword !== '' || vm.scopeFilter !== ''
-
   return (
     <div>
       <PageHeader
         eyebrow={vm.clubName}
         title="Sinh hoạt"
-        description="Buổi sinh hoạt của CLB và các ban."
         actions={
           vm.scopes.length > 0 && (
             <Button onClick={() => vm.setFormOpen(true)}>
@@ -77,7 +74,6 @@ export function SessionListPage() {
         <EmptyState
           icon={CalendarX2}
           title={vm.when === 'UPCOMING' ? 'Chưa có buổi sắp tới' : 'Chưa có buổi đã qua'}
-          description={filtered ? 'Thử từ khóa hoặc phạm vi khác.' : vm.when === 'UPCOMING' ? 'Buổi mới tạo sẽ hiện ở đây.' : 'Buổi đã kết thúc sẽ hiện ở đây.'}
         />
       )}
       {!vm.loading && vm.sessions.length > 0 && (

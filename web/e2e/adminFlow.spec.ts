@@ -103,8 +103,7 @@ test.describe('Quản trị hệ thống', () => {
   test('tài khoản thường mở /admin thấy lý do không có quyền', async ({ page }, testInfo) => {
     await loginAs(page, 'ha.le@demo.test')
     await page.goto('/admin')
-    await expect(page.getByText('Không có quyền truy cập')).toBeVisible()
-    await expect(page.getByText('Trang này chỉ dành cho quản trị hệ thống.', { exact: false })).toBeVisible()
+    await expect(page.getByText('Trang này chỉ dành cho quản trị hệ thống')).toBeVisible()
     await snap(page, testInfo, 'adminForbidden')
   })
 })

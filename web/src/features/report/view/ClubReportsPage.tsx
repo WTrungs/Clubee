@@ -26,7 +26,7 @@ const dayLabel = (day: string) => formatDate(`${day}T12:00:00+07:00`)
 function RangeNote({ range }: { range: ClubReport['range'] }) {
   return (
     <p className="text-sm text-muted-foreground">
-      {range.label}: {dayLabel(range.from)} – {dayLabel(range.to)}. Tỷ lệ chuyên cần = (Có mặt + Đi muộn) / (số lượt được ghi − Vắng có phép).
+      {range.label}: {dayLabel(range.from)} – {dayLabel(range.to)}
     </p>
   )
 }
@@ -36,7 +36,7 @@ function ClubTab({ report, clubId }: { report: ClubReport; clubId: string }) {
   return (
     <div className="space-y-8">
       <RangeNote range={report.range} />
-      <ReportSection title="Thành viên" icon={<UsersRound aria-hidden className={icon} />} description="Sĩ số là hiện tại; số vào, số rời tính trong kỳ.">
+      <ReportSection title="Thành viên" icon={<UsersRound aria-hidden className={icon} />}>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
           <Stat label="Chính thức" value={members.active} />
           <Stat label="Thử việc" value={members.probation} />
@@ -46,7 +46,7 @@ function ClubTab({ report, clubId }: { report: ClubReport; clubId: string }) {
         </div>
       </ReportSection>
 
-      <ReportSection title="Chuyên cần" icon={<CalendarCheck2 aria-hidden className={icon} />} description="Các buổi sinh hoạt đã bắt đầu trong kỳ, không tính buổi đã hủy.">
+      <ReportSection title="Chuyên cần" icon={<CalendarCheck2 aria-hidden className={icon} />}>
         <AttendanceStats tally={attendance.overall} />
         {attendance.sessions.length === 0 ? (
           <p className="rounded-2xl border border-dashed p-4 text-sm text-muted-foreground">Không có buổi sinh hoạt nào trong kỳ này.</p>
@@ -109,7 +109,7 @@ function ClubTab({ report, clubId }: { report: ClubReport; clubId: string }) {
         )}
       </ReportSection>
 
-      <ReportSection title="Sự kiện" icon={<CalendarDays aria-hidden className={icon} />} description="Sự kiện bắt đầu trong kỳ, không tính bản dự thảo.">
+      <ReportSection title="Sự kiện" icon={<CalendarDays aria-hidden className={icon} />}>
         {events.total === 0 ? (
           <p className="rounded-2xl border border-dashed p-4 text-sm text-muted-foreground">Không có sự kiện nào trong kỳ này.</p>
         ) : (
@@ -127,13 +127,10 @@ function ClubTab({ report, clubId }: { report: ClubReport; clubId: string }) {
       <ReportSection
         title="Thu chi"
         icon={<Wallet aria-hidden className={icon} />}
-        description={
-          <>
-            Thu chi đã ghi sổ trong kỳ, không tính chuyển quỹ; số dư là hiện tại.{' '}
-            <Link to={`/clubs/${clubId}/finance?view=report`} className="font-semibold text-primary hover:underline">
-              Xem báo cáo thu chi
-            </Link>
-          </>
+        action={
+          <Link to={`/clubs/${clubId}/finance?view=report`} className="text-sm font-semibold text-primary hover:underline">
+            Xem báo cáo thu chi
+          </Link>
         }
       >
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
@@ -148,13 +145,10 @@ function ClubTab({ report, clubId }: { report: ClubReport; clubId: string }) {
       <ReportSection
         title="Tài sản"
         icon={<Boxes aria-hidden className={icon} />}
-        description={
-          <>
-            Số chiếc, giá trị và lượt đang cho mượn là hiện tại; lượt cho mượn, sự cố tính trong kỳ.{' '}
-            <Link to={`/clubs/${clubId}/assets`} className="font-semibold text-primary hover:underline">
-              Mở trang Tài sản
-            </Link>
-          </>
+        action={
+          <Link to={`/clubs/${clubId}/assets`} className="text-sm font-semibold text-primary hover:underline">
+            Mở trang Tài sản
+          </Link>
         }
       >
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
@@ -180,7 +174,6 @@ function DepartmentTab({ report }: { report: DepartmentReport }) {
       <ReportSection
         title={`Ban ${report.department.name}`}
         icon={<ClipboardList aria-hidden className={icon} />}
-        description="Việc mình làm chính: xong trong kỳ (đúng hạn, trễ hạn); đang làm và quá hạn tính tới hiện tại."
       >
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
           <Stat label="Thành viên" value={report.rows.length} />
@@ -263,9 +256,9 @@ function Body({ vm }: { vm: ClubReportsViewModel }) {
   }
   if (vm.invalidReasons) return <FormAlert message={vm.invalidReasons.join(' ')} />
   if (vm.periodsError) return <ErrorState error={vm.periodsError} onRetry={vm.retryPeriods} />
-  if (vm.noDepartments) return <EmptyState icon={ClipboardList} title="Chưa có ban nào" description="Báo cáo ban hiện khi CLB có ban đang hoạt động." />
+  if (vm.noDepartments) return <EmptyState icon={ClipboardList} title="Chưa có ban nào" />
   if (vm.waitingForPeriod) {
-    return <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground shadow-sm">Chọn kỳ để xem; với khoảng ngày, nhập ngày rồi bấm Xem.</p>
+    return <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground shadow-sm">Chưa chọn khoảng ngày.</p>
   }
   if (vm.loading || vm.periodsLoading || vm.departmentsLoading) {
     return (
@@ -290,13 +283,13 @@ export function ClubReportsPage() {
     return (
       <div>
         <PageHeader title="Báo cáo" />
-        <EmptyState icon={Lock} title="Bạn chưa xem được báo cáo nào" description="Báo cáo CLB dành cho ban chủ nhiệm; báo cáo ban dành cho trưởng, phó ban." />
+        <EmptyState icon={Lock} title="Báo cáo chỉ dành cho ban chủ nhiệm, trưởng ban và phó ban" />
       </div>
     )
   }
   return (
     <div>
-      <PageHeader title="Báo cáo" description="Sĩ số, chuyên cần, sự kiện, thu chi của CLB, tình hình từng ban theo kỳ và nhật ký thao tác." />
+      <PageHeader title="Báo cáo" />
       <Tabs value={vm.tab} onValueChange={vm.setTab}>
         <TabsBar items={vm.tabs} active={vm.tab} aria-label="Loại báo cáo" />
         <div className="space-y-5 pt-5">

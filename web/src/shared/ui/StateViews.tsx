@@ -9,12 +9,11 @@ import { Button } from './Button'
 interface EmptyStateProps {
   icon: LucideIcon
   title: string
-  description?: ReactNode
   action?: ReactNode
   className?: string
 }
 
-export function EmptyState({ icon: Icon, title, description, action, className }: EmptyStateProps) {
+export function EmptyState({ icon: Icon, title, action, className }: EmptyStateProps) {
   return (
     <motion.div
       variants={fadeVariants}
@@ -25,10 +24,7 @@ export function EmptyState({ icon: Icon, title, description, action, className }
       <span className="relative inline-flex size-14 items-center justify-center rounded-2xl bg-primary-soft text-primary">
         <Icon aria-hidden className="size-7" />
       </span>
-      <div className="max-w-sm space-y-1">
-        <p className="font-semibold">{title}</p>
-        {description && <p className="text-sm text-muted-foreground">{description}</p>}
-      </div>
+      <p className="max-w-sm font-semibold">{title}</p>
       {action}
     </motion.div>
   )

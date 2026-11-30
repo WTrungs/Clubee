@@ -265,7 +265,7 @@ export function DuesCampaignPanel({ campaignId, onBack }: { campaignId: string; 
               )}
               {vm.itemsError && !vm.itemsLoading && <ErrorState error={vm.itemsError} onRetry={vm.refetchItems} className="border-0" />}
               {!vm.itemsLoading && !vm.itemsError && vm.items.length === 0 && (
-                <EmptyState icon={Users} title="Không có ai phù hợp" description="Thử đổi bộ lọc hoặc từ khóa." className="border-0" />
+                <EmptyState icon={Users} title="Không có ai phù hợp" className="border-0" />
               )}
               {!vm.itemsError && vm.items.length > 0 && <ItemList vm={vm} pay={pay} fullAmount={campaign.amount} clubId={clubId} />}
             </div>

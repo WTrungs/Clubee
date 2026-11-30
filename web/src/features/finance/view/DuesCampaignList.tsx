@@ -71,7 +71,6 @@ export function DuesCampaignList({ vm }: { vm: DuesCampaignsViewModel }) {
             <EmptyState
               icon={WalletCards}
               title={vm.filter === 'ALL' ? 'Chưa có đợt đóng quỹ' : 'Không có đợt phù hợp'}
-              description={vm.canOpen ? 'Mở một đợt để thu quỹ thành viên theo kỳ.' : 'Thủ quỹ mở đợt để thu quỹ thành viên theo kỳ.'}
               className="border-0"
             />
           )}

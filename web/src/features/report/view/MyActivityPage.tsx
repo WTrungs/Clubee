@@ -26,8 +26,7 @@ function ReportTab({ report }: { report: MyReport }) {
   return (
     <div className="space-y-6">
       <p className="text-sm text-muted-foreground">
-        {report.range.label}: {formatDate(`${report.range.from}T12:00:00+07:00`)} – {formatDate(`${report.range.to}T12:00:00+07:00`)}. Tỷ lệ chuyên cần = (Có mặt + Đi muộn)
-        / (số buổi được ghi − Vắng có phép).
+        {report.range.label}: {formatDate(`${report.range.from}T12:00:00+07:00`)} – {formatDate(`${report.range.to}T12:00:00+07:00`)}
       </p>
       <Section title="Chuyên cần" icon={<CalendarCheck2 aria-hidden className="size-5 text-muted-foreground" />}>
         <AttendanceStats tally={report.attendance} />
@@ -85,7 +84,7 @@ function HistoryTab({ vm }: { vm: MyActivityViewModel }) {
     <div className="space-y-4">
       <AttendanceStats tally={page.tally} />
       {page.content.length === 0 ? (
-        <EmptyState icon={History} title="Chưa có bản ghi điểm danh trong kỳ này" description="Đổi kỳ để xem các buổi trước." />
+        <EmptyState icon={History} title="Chưa có bản ghi điểm danh trong kỳ này" />
       ) : (
         <ul className="divide-y overflow-hidden rounded-2xl border bg-card shadow-sm">
           {page.content.map((row) => {
@@ -128,7 +127,7 @@ export function MyActivityPage() {
 
   return (
     <div>
-      <PageHeader title="Hoạt động của tôi" description="Chuyên cần, công việc, đóng quỹ và lịch sử tham gia của bạn ở từng CLB." />
+      <PageHeader title="Hoạt động của tôi" />
       {vm.historyLoading ? (
         <div role="status" aria-label="Đang tải danh sách CLB">
           <Skeleton className="h-40 w-full rounded-2xl" />
@@ -136,7 +135,7 @@ export function MyActivityPage() {
       ) : vm.historyError ? (
         <ErrorState error={vm.historyError} onRetry={vm.retryHistory} />
       ) : vm.noClubs ? (
-        <EmptyState icon={UserRoundX} title="Bạn chưa tham gia CLB nào" description="Khi được nhận vào CLB, báo cáo của bạn sẽ hiện ở đây." />
+        <EmptyState icon={UserRoundX} title="Bạn chưa tham gia CLB nào" />
       ) : (
         <div className="space-y-5">
           <ReportPeriodPicker params={vm.periodParams} loading={vm.periodsLoading}>
@@ -178,7 +177,7 @@ export function MyActivityPage() {
               {vm.invalidReasons ? (
                 <FormAlert message={vm.invalidReasons.join(' ')} />
               ) : vm.waitingForPeriod ? (
-                <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground shadow-sm">Chọn kỳ để xem; với khoảng ngày, nhập ngày rồi bấm Xem.</p>
+                <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground shadow-sm">Chưa chọn khoảng ngày.</p>
               ) : vm.loading || vm.periodsLoading ? (
                 <div role="status" aria-label="Đang tải báo cáo">
                   <Skeleton className="h-64 w-full rounded-2xl" />

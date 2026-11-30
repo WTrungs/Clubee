@@ -44,7 +44,6 @@ export function LeaveRequestList({ vm }: { vm: LeaveRequestsViewModel }) {
         <EmptyState
           icon={Inbox}
           title={vm.status === 'PENDING' ? 'Không có yêu cầu tạm nghỉ đang chờ' : 'Chưa có yêu cầu nào đã xử lý'}
-          description="Thành viên Chính thức gửi yêu cầu tạm nghỉ ở thẻ Tư cách của tôi."
         />
       )}
       {!vm.error && vm.requests.length > 0 && (

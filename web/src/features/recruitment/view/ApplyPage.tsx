@@ -26,7 +26,7 @@ function ApplyForm({ recruitment }: { recruitment: PublicRecruitment }) {
       <h2 className="text-base font-bold">Nộp đơn</h2>
       <fieldset className="space-y-3">
         <legend className="text-sm font-semibold">Nguyện vọng ban</legend>
-        <p className="text-xs text-muted-foreground">Chọn tối đa 3 ban theo thứ tự ưu tiên; ban chủ nhiệm xếp bạn vào nguyện vọng đầu tiên còn chỉ tiêu.</p>
+        <p className="text-xs text-muted-foreground">Chọn tối đa 3 ban theo thứ tự ưu tiên.</p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           {[0, 1, 2].map((index) => (
             <FormField key={index} label={`Nguyện vọng ${index + 1}`} required={index === 0} error={errors.choices?.[index]?.message}>
@@ -74,12 +74,14 @@ export function ApplyPage() {
       <PageHeader
         eyebrow={recruitment?.club.name}
         title={recruitment?.name ?? 'Đợt tuyển'}
-        description={recruitment ? `Nhận đơn ${recruitmentPeriod(recruitment)}` : undefined}
         actions={
           recruitment && (
-            <Badge tone={recruitmentStatusDisplay[recruitment.status].tone}>
-              {recruitmentStatusDisplay[recruitment.status].label}
-            </Badge>
+            <>
+              <Badge tone="neutral">Nhận đơn {recruitmentPeriod(recruitment)}</Badge>
+              <Badge tone={recruitmentStatusDisplay[recruitment.status].tone}>
+                {recruitmentStatusDisplay[recruitment.status].label}
+              </Badge>
+            </>
           )
         }
       />

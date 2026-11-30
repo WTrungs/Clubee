@@ -174,7 +174,6 @@ export function DocumentsPage() {
     <div>
       <PageHeader
         title="Tài liệu"
-        description="Tài liệu của CLB, các ban và sự kiện mà bạn được xem."
         actions={
           vm.canUpload && (
             <Button onClick={() => vm.setUploadOpen(true)}>
@@ -235,7 +234,6 @@ export function DocumentsPage() {
         <EmptyState
           icon={vm.showHidden ? EyeOff : FileText}
           title={vm.filtered ? 'Không có tài liệu phù hợp' : vm.showHidden ? 'Không có tài liệu nào đang ẩn' : 'Chưa có tài liệu nào'}
-          description={vm.filtered ? 'Thử từ khóa hoặc bộ lọc khác.' : !vm.showHidden && vm.canUpload ? 'Bấm Tải lên để thêm tài liệu đầu tiên.' : undefined}
         />
       ) : (
         <>

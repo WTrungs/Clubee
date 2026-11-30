@@ -21,7 +21,6 @@ export function NotificationsPage() {
     <div>
       <PageHeader
         title="Thông báo"
-        description="Thông báo từ mọi CLB bạn tham gia. Mở thông báo thì trang liên quan kiểm tra lại quyền của bạn."
         actions={
           <>
             <Button variant="outline" onClick={vm.markAllRead} loading={vm.markingAll} disabled={vm.unreadCount === 0} className="w-full sm:w-auto">
@@ -77,7 +76,6 @@ export function NotificationsPage() {
           <EmptyState
             icon={vm.filtered ? SearchX : BellOff}
             title={vm.filtered ? 'Không có thông báo phù hợp' : 'Chưa có thông báo nào'}
-            description={vm.filtered ? 'Thử bỏ bớt bộ lọc hoặc từ khóa.' : 'Khi có việc mới, sự kiện hay thay đổi chức vụ liên quan đến bạn, thông báo sẽ hiện ở đây.'}
             className="border-0"
           />
         )}

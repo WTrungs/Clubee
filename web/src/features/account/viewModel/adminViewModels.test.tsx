@@ -72,8 +72,7 @@ describe('routes by account type (SRS 3.4, NFR-SEC-06)', () => {
   it('tells a normal account why the admin area is closed, with a way back', async () => {
     signInAs('u-ha')
     renderRoutes('/admin')
-    expect(await screen.findByText('Không có quyền truy cập')).toBeInTheDocument()
-    expect(screen.getByText('Trang này chỉ dành cho quản trị hệ thống. Tài khoản của bạn là tài khoản thành viên CLB.')).toBeInTheDocument()
+    expect(await screen.findByText('Trang này chỉ dành cho quản trị hệ thống')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Về CLB của tôi' })).toHaveAttribute('href', '/clubs')
     expect(screen.queryByText('Khu quản trị')).not.toBeInTheDocument()
   })

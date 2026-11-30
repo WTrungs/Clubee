@@ -20,7 +20,7 @@ export function ContributionSummaryView({ summary, clubId }: { summary: Contribu
         ))}
       </div>
       {summary.records.length === 0 ? (
-        <EmptyState icon={Award} title="Chưa có điểm trong kỳ" description="Điểm tự ghi khi chốt điểm danh, hoàn thành việc, đóng sự kiện theo quy tắc của CLB." />
+        <EmptyState icon={Award} title="Chưa có điểm trong kỳ" />
       ) : (
         <ul className="space-y-2" aria-label="Bản ghi điểm">
           {summary.records.map((record) => {

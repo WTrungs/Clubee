@@ -248,7 +248,7 @@ function ReportBody({ vm, report, clubId }: { vm: FinanceReportViewModel; report
   return (
     <div className={cn('space-y-5 transition-opacity', vm.refreshing && 'opacity-60')} aria-busy={vm.refreshing}>
       <p className="text-sm text-muted-foreground">
-        {report.label}: {formatDate(report.from)} – {formatDate(report.to)}. Chỉ tính khoản Đã ghi sổ; chuyển quỹ không tính.
+        {report.label}: {formatDate(report.from)} – {formatDate(report.to)}
       </p>
       {filtered && (
         <div role="status" className="flex flex-wrap items-center gap-2 rounded-xl bg-status-info-soft p-3 text-sm">
@@ -339,7 +339,7 @@ export function FinanceReportPanel({ active }: { active: boolean }) {
       {vm.error && <ErrorState error={vm.error} onRetry={vm.refetch} />}
       {!vm.error && !vm.invalidReasons && vm.report && <ReportBody vm={vm} report={vm.report} clubId={clubId} />}
       {!vm.error && !vm.invalidReasons && !vm.report && !vm.loading && vm.period === 'CUSTOM' && (
-        <EmptyState icon={AlertTriangle} title="Chọn khoảng ngày" description="Nhập ngày bắt đầu, ngày kết thúc rồi bấm Xem." />
+        <EmptyState icon={AlertTriangle} title="Chọn khoảng ngày" />
       )}
     </div>
   )

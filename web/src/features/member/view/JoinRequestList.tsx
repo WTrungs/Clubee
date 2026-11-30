@@ -29,7 +29,7 @@ export function JoinRequestList({ vm }: { vm: JoinRequestsViewModel }) {
       )}
       {vm.error && <ErrorState error={vm.error} onRetry={vm.refetch} />}
       {!vm.loading && !vm.error && vm.requests.length === 0 && (
-        <EmptyState icon={Inbox} title="Không có yêu cầu nào đang chờ" description="Yêu cầu gia nhập mới sẽ xuất hiện ở đây để ban chủ nhiệm xem xét." />
+        <EmptyState icon={Inbox} title="Không có yêu cầu nào đang chờ" />
       )}
       {!vm.error && vm.requests.length > 0 && (
         <motion.ul variants={listVariants} initial="initial" animate="animate" key={vm.page} className="grid grid-cols-1 gap-4 lg:grid-cols-2">

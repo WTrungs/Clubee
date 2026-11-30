@@ -232,7 +232,6 @@ export function PermissionMatrixPanel({ active }: { active: boolean }) {
     <div className="space-y-5 pb-20">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-1 text-sm text-muted-foreground">
-          <p>Thay đổi có hiệu lực ngay sau khi lưu. Quyền xem thông tin thành viên không nằm ở đây.</p>
           {!vm.canEdit && <p className="font-semibold text-foreground">Bạn chỉ xem được; người có quyền chỉnh bảng phân quyền mới sửa được.</p>}
           {matrix.updatedAt && (
             <p>

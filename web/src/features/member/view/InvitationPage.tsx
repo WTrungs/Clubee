@@ -62,7 +62,7 @@ export function InvitationPage() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <PageHeader title="Lời mời gia nhập" description="Xem CLB mời bạn, rồi gửi yêu cầu để ban chủ nhiệm duyệt." />
+      <PageHeader title="Lời mời gia nhập" />
       {vm.loading && (
         <div className="space-y-4" role="status" aria-label="Đang tải lời mời">
           <Skeleton className="h-56 rounded-2xl" />

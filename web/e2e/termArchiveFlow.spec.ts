@@ -22,7 +22,7 @@ test.describe('Tra cứu nhiệm kỳ đã qua', () => {
 
     await page.getByRole('tab', { name: 'Chức vụ' }).click()
     await expect(page.getByRole('combobox', { name: 'Nhiệm kỳ' })).toHaveCount(0)
-    await expect(page.getByText('Tên ban theo lúc nhiệm kỳ đóng', { exact: false })).toBeVisible()
+    await expect(page.getByRole('status').filter({ hasText: 'đã đóng.' })).toBeVisible()
     await expect(page.getByText('Hồ Tấn Đạt').first()).toBeVisible()
 
     await page.getByRole('tab', { name: 'Sự kiện' }).click()

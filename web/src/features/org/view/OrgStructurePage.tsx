@@ -83,7 +83,6 @@ function ChartTab({ vm, treeMode, wide }: { vm: OrgStructureViewModel; treeMode:
               <EmptyState
                 icon={Building2}
                 title={vm.status === 'ACTIVE' ? 'Chưa có ban chuyên môn' : 'Chưa có ban nào đã đóng'}
-                description={vm.status === 'ACTIVE' ? 'Ban chủ nhiệm khai báo ban để phân công thành viên.' : 'Ban được gộp hoặc bỏ sẽ nằm ở đây để tra cứu.'}
               />
             )}
             {!vm.loading && !vm.error && !treeMode && vm.departments.length > 0 && (
@@ -107,7 +106,7 @@ function ChartTab({ vm, treeMode, wide }: { vm: OrgStructureViewModel; treeMode:
 
         {wide && (
           <aside aria-label="Chi tiết ban" className="sticky top-20 max-h-[calc(100dvh-6rem)] self-start overflow-y-auto rounded-2xl border bg-card p-5 shadow-sm">
-            {vm.selected ? <SelectedDetail vm={vm} /> : <p className="text-sm text-muted-foreground">Chọn một ban để xem người phụ trách và thành viên.</p>}
+            {vm.selected ? <SelectedDetail vm={vm} /> : <p className="text-sm text-muted-foreground">Chưa chọn ban nào.</p>}
           </aside>
         )}
       </div>
@@ -128,7 +127,6 @@ export function OrgStructurePage() {
       <PageHeader
         eyebrow={vm.clubName}
         title="Cơ cấu"
-        description="Ban chủ nhiệm, các ban chuyên môn và người phụ trách trong nhiệm kỳ."
         actions={
           vm.canManage && (
             <div className="flex flex-col gap-2 sm:flex-row">

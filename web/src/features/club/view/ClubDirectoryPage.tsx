@@ -67,7 +67,7 @@ function DirectoryPanel() {
       )}
       {vm.error && <ErrorState error={vm.error} onRetry={vm.refetch} />}
       {!vm.loading && !vm.error && vm.clubs.length === 0 && (
-        <EmptyState icon={SearchX} title="Không có CLB phù hợp" description={vm.keyword ? 'Thử tìm theo tên viết tắt hoặc lĩnh vực khác.' : 'Chưa có CLB nào đang hoạt động.'} />
+        <EmptyState icon={SearchX} title="Không có CLB phù hợp" />
       )}
       {!vm.error && vm.clubs.length > 0 && (
         <motion.ul key={vm.page} variants={listVariants} initial="initial" animate="animate" className="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -110,7 +110,7 @@ export function ClubDirectoryPage() {
   const tab = TABS.find((candidate) => candidate.value === searchParams.get('tab'))?.value ?? 'directory'
   return (
     <div>
-      <PageHeader title="Tìm CLB" description="Các CLB, đội, nhóm đang hoạt động. Gửi yêu cầu gia nhập hoặc nộp đơn vào đợt tuyển đang mở." />
+      <PageHeader title="Tìm CLB" />
       <Tabs value={tab} onValueChange={(value) => setSearchParams(value === 'directory' ? {} : { tab: value }, { replace: true })}>
         <TabsBar aria-label="Tìm CLB" active={tab} items={TABS} />
         <TabsContent value="directory" className="pt-5">

@@ -46,7 +46,7 @@ test.describe('Danh bạ CLB công khai (FR-CLB-05)', () => {
 
   test('CLB không có thì báo không tìm thấy', async ({ page }) => {
     await page.goto('/explore/c-khong-co')
-    await expect(page.getByText('Không tìm thấy CLB, hoặc CLB không còn hoạt động.')).toBeVisible()
+    await expect(page.getByText('Không tìm thấy CLB, hoặc CLB không còn hoạt động')).toBeVisible()
   })
 
   test('khách đọc tin và mở sự kiện mở cho khách từ trang CLB (FR-CLB-07)', async ({ page }, testInfo) => {

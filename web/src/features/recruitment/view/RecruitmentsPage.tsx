@@ -18,7 +18,6 @@ export function RecruitmentsPage() {
       <PageHeader
         eyebrow={vm.clubName}
         title="Tuyển thành viên"
-        description="Các đợt tuyển của CLB: thời gian nhận đơn, chỉ tiêu theo ban và các vòng."
         actions={
           vm.canCreate && (
             <Button onClick={vm.openForm}>
@@ -35,7 +34,7 @@ export function RecruitmentsPage() {
       ) : vm.error ? (
         <ErrorState error={vm.error} onRetry={vm.refetch} />
       ) : vm.rows.length === 0 ? (
-        <EmptyState icon={UserPlus} title="Chưa có đợt tuyển nào" description="Bấm Mở đợt tuyển để khai báo đợt đầu tiên." />
+        <EmptyState icon={UserPlus} title="Chưa có đợt tuyển nào" />
       ) : (
         <>
           <ul aria-label="Đợt tuyển" className="mb-5 grid grid-cols-1 gap-3 md:grid-cols-2">

@@ -23,7 +23,7 @@ test.describe('Báo cáo thu chi', () => {
     await page.getByRole('combobox', { name: 'Loại kỳ' }).selectOption({ label: 'Học kỳ' })
     await page.waitForURL((url) => url.searchParams.get('period') === 'SEMESTER')
     await expect(page.getByRole('combobox', { name: 'Kỳ', exact: true })).toHaveValue(/^\d{4}-(S1|S2|SUMMER)$/)
-    await expect(page.getByText(/^Học kỳ \d.*Chỉ tính khoản Đã ghi sổ/)).toBeVisible()
+    await expect(page.getByText(/^Học kỳ \d.*: \d{2}\/\d{2}\/\d{4} – \d{2}\/\d{2}\/\d{4}$/)).toBeVisible()
     await snap(page, testInfo, 'financeReportSemester', { fullPage: false })
 
     const unpaid = page.getByRole('region', { name: /Chưa nộp quỹ/ })

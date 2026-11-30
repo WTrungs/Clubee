@@ -66,7 +66,7 @@ export function CalendarPage() {
 
   return (
     <div>
-      <PageHeader title="Lịch của tôi" description="Buổi sinh hoạt và sự kiện ở mọi CLB bạn tham gia." />
+      <PageHeader title="Lịch của tôi" />
 
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2">
@@ -137,7 +137,7 @@ export function CalendarPage() {
 
           <div className="md:hidden">
             {vm.agenda.length === 0 ? (
-              <EmptyState icon={CalendarX2} title="Tháng này chưa có hoạt động" description="Đổi tháng hoặc bỏ lọc CLB để xem thêm." />
+              <EmptyState icon={CalendarX2} title="Tháng này chưa có hoạt động" />
             ) : (
               <ol className="space-y-5">
                 {vm.agenda.map(({ day, items }) => (

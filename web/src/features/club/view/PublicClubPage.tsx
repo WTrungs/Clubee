@@ -1,6 +1,7 @@
 import { motion } from 'motion/react'
-import { ArrowLeft, CalendarClock, CalendarHeart, LogIn, MapPin, Newspaper, Send, UserPlus, Users } from 'lucide-react'
+import { ArrowLeft, Building2, CalendarClock, CalendarHeart, LogIn, MapPin, Newspaper, Send, UserPlus, Users } from 'lucide-react'
 import { Link, useParams } from 'react-router'
+import { ApiError } from '@/api/apiError'
 import { ClubMonogram } from '@/features/account/view/ClubMonogram'
 import { formatEventTime, publicSeatsText } from '@/features/event/viewModel/eventDisplay'
 import { NewsCover } from '@/features/news/view/NewsCover'
@@ -32,7 +33,17 @@ export function PublicClubPage() {
           <Skeleton className="h-32 rounded-2xl" />
         </div>
       )}
-      {vm.error && (
+      {vm.error instanceof ApiError && vm.error.status === 404 ? (
+        <EmptyState
+          icon={Building2}
+          title="Không tìm thấy CLB, hoặc CLB không còn hoạt động"
+          action={
+            <Button asChild variant="outline" size="sm">
+              <Link to="/explore">Về danh bạ</Link>
+            </Button>
+          }
+        />
+      ) : vm.error ? (
         <ErrorState
           error={vm.error}
           onRetry={vm.refetch}
@@ -42,7 +53,7 @@ export function PublicClubPage() {
             </Button>
           }
         />
-      )}
+      ) : null}
 
       {club && (
         <>
@@ -69,7 +80,7 @@ export function PublicClubPage() {
               Sự kiện mở cho khách
             </h2>
             {club.guestEvents.length === 0 ? (
-              <EmptyState icon={CalendarHeart} title="Chưa có sự kiện nào mở cho khách" description="Sự kiện mở cho khách đang nhận đăng ký sẽ hiện ở đây." />
+              <EmptyState icon={CalendarHeart} title="Chưa có sự kiện nào mở cho khách" />
             ) : (
               <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                 {club.guestEvents.map((event) => (
@@ -104,7 +115,7 @@ export function PublicClubPage() {
               Đợt tuyển đang nhận đơn
             </h2>
             {club.openRecruitments.length === 0 ? (
-              <EmptyState icon={Users} title="Chưa có đợt tuyển nào đang mở" description="Bạn vẫn có thể đăng nhập và gửi yêu cầu gia nhập CLB." />
+              <EmptyState icon={Users} title="Chưa có đợt tuyển nào đang mở" />
             ) : (
               <motion.ul variants={listVariants} initial="initial" animate="animate" className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                 {club.openRecruitments.map((recruitment) => (

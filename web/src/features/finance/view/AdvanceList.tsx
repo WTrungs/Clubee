@@ -70,7 +70,6 @@ export function AdvanceList({ vm }: { vm: AdvanceListViewModel }) {
             <EmptyState
               icon={HandCoins}
               title={filtered ? 'Không có tạm ứng phù hợp' : 'Chưa có tạm ứng đang mở'}
-              description={filtered ? 'Thử đổi bộ lọc hoặc từ khóa.' : 'Tạm ứng đang chờ duyệt, chờ ghi đã ứng hoặc chưa quyết toán sẽ hiện ở đây.'}
               className="border-0"
             />
           )}

@@ -81,10 +81,14 @@ export function HandoverPage() {
       <PageHeader
         eyebrow={vm.clubName}
         title="Bàn giao nhiệm kỳ"
-        description={handover ? `${handover.fromTerm.name} → ${handover.toTerm.name}` : undefined}
         actions={
-          (vm.canEditAppointments || vm.canComplete) && (
+          (handover || vm.canEditAppointments || vm.canComplete) && (
             <>
+              {handover && (
+                <Badge tone="neutral">
+                  {handover.fromTerm.name} → {handover.toTerm.name}
+                </Badge>
+              )}
               {vm.canEditAppointments && (
                 <Button variant={vm.canComplete ? 'outline' : 'primary'} onClick={vm.openAppointments}>
                   <Pencil aria-hidden />
@@ -145,10 +149,9 @@ export function HandoverPage() {
               <h2 id="appointments-title" className="text-base font-bold">
                 Kết quả bầu
               </h2>
-              <p className="text-sm text-muted-foreground">Chức vụ mới có hiệu lực khi bàn giao hoàn tất; tới lúc đó ban chủ nhiệm hiện tại vẫn giữ quyền.</p>
             </div>
             {handover.appointments.length === 0 ? (
-              <EmptyState icon={UsersRound} title="Chưa ghi kết quả bầu" description="Ban chủ nhiệm hiện tại ghi Chủ nhiệm, Phó chủ nhiệm, Thủ quỹ và trưởng, phó ban của nhiệm kỳ mới." />
+              <EmptyState icon={UsersRound} title="Chưa ghi kết quả bầu" />
             ) : (
               <>
                 <AppointmentList title="Ban chủ nhiệm mới" appointments={vm.groups.board} />

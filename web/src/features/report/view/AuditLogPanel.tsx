@@ -124,11 +124,11 @@ export function AuditLogPanel({ clubId }: { clubId: string }) {
       ) : vm.error ? (
         <ErrorState error={vm.error} onRetry={vm.refetch} />
       ) : vm.rows.length === 0 ? (
-        <EmptyState icon={ScrollText} title="Không có dòng nhật ký nào" description={vm.filtered ? 'Thử bỏ bớt điều kiện lọc.' : 'Thao tác quan trọng trong CLB sẽ được ghi ở đây.'} />
+        <EmptyState icon={ScrollText} title="Không có dòng nhật ký nào" />
       ) : (
         <div aria-busy={vm.refreshing} className={cn('space-y-4 transition-opacity', vm.refreshing && 'opacity-70')}>
           <p className="text-sm text-muted-foreground">
-            {vm.totalElements} dòng, mới nhất trước. Nhật ký chỉ ghi thêm, không sửa hay xóa được.
+            {vm.totalElements} dòng, mới nhất trước.
           </p>
           <ul aria-label="Nhật ký thao tác" className="divide-y overflow-hidden rounded-2xl border bg-card shadow-sm">
             {vm.rows.map((entry) => (

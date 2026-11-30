@@ -1,5 +1,5 @@
 import { motion } from 'motion/react'
-import { FilterX, Megaphone, SearchX } from 'lucide-react'
+import { FilterX, SearchX } from 'lucide-react'
 import { Link } from 'react-router'
 import { ClubMonogram } from '@/features/account/view/ClubMonogram'
 import { itemVariants, listVariants } from '@/shared/motion/presets'
@@ -17,7 +17,7 @@ export function PublicDirectoryPage() {
   const vm = usePublicDirectoryViewModel()
   return (
     <div>
-      <PageHeader title="Danh bạ CLB" description="Các CLB, đội, nhóm đang hoạt động. Mở một CLB để xem giới thiệu, liên hệ và đợt tuyển đang nhận đơn." />
+      <PageHeader title="Danh bạ CLB" />
 
       <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto]">
         <SearchInput label="Tìm CLB theo tên" placeholder="Tìm theo tên CLB…" value={vm.keyword} onValueChange={vm.setKeyword} />
@@ -46,7 +46,7 @@ export function PublicDirectoryPage() {
       ) : vm.error ? (
         <ErrorState error={vm.error} onRetry={vm.refetch} />
       ) : vm.clubs.length === 0 ? (
-        <EmptyState icon={SearchX} title="Không có CLB phù hợp" description={vm.filtered ? 'Thử tên khác hoặc bỏ lọc lĩnh vực.' : 'Chưa có CLB nào đang hoạt động.'} />
+        <EmptyState icon={SearchX} title="Không có CLB phù hợp" />
       ) : (
         <>
           <motion.ul
@@ -86,10 +86,6 @@ export function PublicDirectoryPage() {
         </>
       )}
 
-      <p className="mt-8 flex items-start gap-2 text-sm text-muted-foreground">
-        <Megaphone aria-hidden className="mt-0.5 size-4 shrink-0" />
-        Muốn tham gia? Đăng nhập rồi gửi yêu cầu gia nhập hoặc nộp đơn vào đợt tuyển đang mở.
-      </p>
     </div>
   )
 }

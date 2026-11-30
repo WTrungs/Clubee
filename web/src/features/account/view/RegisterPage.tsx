@@ -42,7 +42,6 @@ export function RegisterPage() {
     <div className="space-y-6">
       <div className="space-y-1.5">
         <h1 className="text-3xl font-extrabold tracking-tight">Tạo tài khoản</h1>
-        <p className="text-muted-foreground">Một tài khoản dùng cho mọi CLB bạn tham gia.</p>
       </div>
 
       <form noValidate onSubmit={vm.submit} className="space-y-4">

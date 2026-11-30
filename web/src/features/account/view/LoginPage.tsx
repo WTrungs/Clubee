@@ -18,7 +18,6 @@ export function LoginPage() {
     <div className="space-y-4">
       <div className="space-y-1.5">
         <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Chào mừng trở lại</h1>
-        <p className="text-muted-foreground">Đăng nhập để vào CLB của bạn.</p>
       </div>
 
       <form noValidate onSubmit={vm.submit} className="space-y-4">

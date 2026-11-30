@@ -74,7 +74,7 @@ export function AttendanceScanPage() {
       <p aria-live="polite" className="sr-only">
         {vm.announcement}
       </p>
-      <PageHeader title="Quét mã điểm danh" description="Hướng camera vào mã QR ban tổ chức đang chiếu. Mã đổi sau mỗi chu kỳ ngắn, nên quét mã đang hiện trên màn hình." />
+      <PageHeader title="Quét mã điểm danh" />
 
       <div className={cn('relative aspect-square overflow-hidden rounded-2xl border bg-brand', !cameraLive && 'hidden')}>
         <video ref={videoRef} playsInline muted autoPlay aria-label="Hình từ camera" className="size-full object-cover" />

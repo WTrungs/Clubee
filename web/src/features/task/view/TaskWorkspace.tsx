@@ -50,7 +50,7 @@ export function TaskWorkspace({ vm, showClub }: { vm: TaskWorkspaceViewModel; sh
       )}
 
       {vm.visibleStatuses.length === 0 && (
-        <EmptyState icon={ClipboardList} title="Chưa chọn trạng thái nào" description="Bật ít nhất một trạng thái trong bộ lọc để xem công việc." />
+        <EmptyState icon={ClipboardList} title="Chưa chọn trạng thái nào" />
       )}
       {vm.loading && (vm.view === 'board' ? <BoardSkeleton /> : <Skeleton className="h-64 w-full rounded-2xl" />)}
       {vm.error && <ErrorState error={vm.error} onRetry={vm.refetch} />}
@@ -58,7 +58,6 @@ export function TaskWorkspace({ vm, showClub }: { vm: TaskWorkspaceViewModel; sh
         <EmptyState
           icon={ClipboardList}
           title="Không có công việc phù hợp"
-          description={vm.filters.activeCount > 0 ? 'Thử bỏ bớt bộ lọc.' : 'Chưa có việc nào ở đây.'}
           action={
             vm.filters.activeCount > 0 ? (
               <Button variant="outline" size="sm" onClick={vm.filters.clear}>

@@ -22,9 +22,6 @@ export function WorkloadPanel({ clubId, active }: { clubId: string; active: bool
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <p className="max-w-2xl text-sm text-muted-foreground">
-          Đang làm là việc người đó làm chính còn mở (Mới giao, Đang làm, Chờ nghiệm thu); quá hạn là việc đang làm đã qua hạn. Việc của sự kiện đã đóng, đã hủy không tính.
-        </p>
         {vm.scopes.length > 1 && (
           <NativeSelect aria-label="Phạm vi" value={vm.scopeKey} onChange={(event) => vm.setScopeKey(event.target.value)} className="sm:w-72">
             {vm.scopes.map((scope) => (

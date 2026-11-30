@@ -24,7 +24,7 @@ export function ContributionsPage() {
   const tab = tabs.find((item) => item.value === searchParams.get('tab'))?.value ?? 'mine'
   return (
     <div>
-      <PageHeader eyebrow={club.name} title="Điểm đóng góp" description="Điểm tự ghi khi chốt điểm danh, hoàn thành việc và đóng sự kiện theo quy tắc của CLB." />
+      <PageHeader eyebrow={club.name} title="Điểm đóng góp" />
       <Tabs
         value={tab}
         onValueChange={(value) => {

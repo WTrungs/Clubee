@@ -57,7 +57,6 @@ function BalanceCard({ fund, vm }: { fund: FundDetail; vm: FundPanelViewModel })
       <p className="text-3xl font-extrabold tracking-tight tabular-nums sm:text-4xl">
         <AnimatedNumber value={fund.balance} /> đ
       </p>
-      <p className="mt-1 text-xs opacity-80">Tính từ các giao dịch đã ghi sổ, tại thời điểm bạn xem.</p>
       {fund.status === 'SETTLED' && fund.settledAt && (
         <p className="mt-3 text-sm opacity-90">
           Đã quyết toán ngày {formatDate(fund.settledAt)}
@@ -135,7 +134,6 @@ function Requests({ vm }: { vm: FundPanelViewModel }) {
           <EmptyState
             icon={ClipboardCheck}
             title={pendingView ? 'Không có khoản chi cần xử lý' : 'Chưa có khoản chi đã xử lý'}
-            description={pendingView ? 'Khoản chi chờ duyệt hoặc chờ ghi sổ sẽ hiện ở đây.' : 'Khoản đã ghi sổ, bị từ chối hoặc đã rút sẽ hiện ở đây.'}
             className="border-0"
           />
         )}
@@ -200,7 +198,6 @@ function Ledger({ vm }: { vm: FundPanelViewModel }) {
           <EmptyState
             icon={vm.filtered ? SearchX : ReceiptText}
             title={vm.filtered ? 'Không có giao dịch phù hợp' : 'Sổ quỹ chưa có giao dịch'}
-            description={vm.filtered ? 'Thử đổi kỳ, hạng mục hoặc từ khóa.' : 'Khoản thu, khoản chi đã ghi sổ sẽ hiện ở đây.'}
             action={
               vm.filtered ? (
                 <Button variant="outline" size="sm" onClick={vm.clearFilters}>

@@ -368,7 +368,7 @@ export function EventStaffTab({ event, clubId, canManage }: { event: EventDetail
       )}
       {staff.error && <ErrorState error={staff.error} onRetry={staff.refetch} />}
       {!staff.loading && !staff.error && staff.subcommittees.length === 0 && (
-        <EmptyState icon={UsersRound} title="Chưa có tiểu ban" description={canManage ? 'Lập tiểu ban đầu tiên để bắt đầu phân công.' : 'Trưởng BTC chưa lập tiểu ban.'} />
+        <EmptyState icon={UsersRound} title="Chưa có tiểu ban" />
       )}
       {staff.subcommittees.length > 0 && (
         <motion.ul variants={listVariants} initial="initial" animate="animate" className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">

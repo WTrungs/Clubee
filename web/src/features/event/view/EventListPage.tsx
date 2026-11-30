@@ -34,7 +34,7 @@ function ClubEvents({ vm }: { vm: EventListViewModel }) {
       )}
       {vm.error && <ErrorState error={vm.error} onRetry={vm.refetch} />}
       {!vm.loading && !vm.error && vm.events.length === 0 && (
-        <EmptyState icon={CalendarX2} title="Chưa có sự kiện phù hợp" description={vm.keyword ? 'Thử từ khóa khác.' : 'Chưa có sự kiện nào ở nhóm này.'} />
+        <EmptyState icon={CalendarX2} title="Chưa có sự kiện phù hợp" />
       )}
       {!vm.loading && vm.events.length > 0 && (
         <motion.ul
@@ -65,7 +65,6 @@ export function EventListPage() {
       <PageHeader
         eyebrow={vm.clubName}
         title="Sự kiện"
-        description="Sự kiện của CLB, từ đề xuất đến khi đóng."
         actions={
           vm.formMode && (
             <Button onClick={() => vm.setFormOpen(true)}>

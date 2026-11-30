@@ -123,7 +123,6 @@ test.describe('Nhiệm kỳ', () => {
     await expect(past.getByText('Nhiệm kỳ 2025–2026')).toBeVisible()
     await past.getByRole('link', { name: 'Xem Nhiệm kỳ 2025–2026' }).click()
     await expect(page.getByRole('heading', { name: 'Nhiệm kỳ 2025–2026' })).toBeVisible()
-    await expect(page.getByText('Tên ban theo lúc nhiệm kỳ đóng', { exact: false })).toBeVisible()
     await expect(page.getByText('Ban Truyền thông và Sự kiện')).toBeVisible()
   })
 
