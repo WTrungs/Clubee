@@ -15,6 +15,7 @@ import { Tabs, TabsBar, TabsContent } from '@/shared/ui/Tabs'
 import type { ClubDirectoryEntry } from '../model/clubTypes'
 import { directoryState, useClubDirectoryViewModel } from '../viewModel/useClubDirectoryViewModel'
 import { ClubContactList } from './ClubContactList'
+import { ClubCover } from './ClubCover'
 
 function ClubStatus({ entry, onJoin, onEnter }: { entry: ClubDirectoryEntry; onJoin: () => void; onEnter: () => void }) {
   const state = directoryState(entry)
@@ -72,7 +73,10 @@ function DirectoryPanel() {
       {!vm.error && vm.clubs.length > 0 && (
         <motion.ul key={vm.page} variants={listVariants} initial="initial" animate="animate" className="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {vm.clubs.map((entry) => (
-            <motion.li key={entry.id} variants={itemVariants} className="flex flex-col gap-4 rounded-2xl border bg-card p-5 shadow-sm">
+            <motion.li key={entry.id} variants={itemVariants} className="flex flex-col gap-4 overflow-hidden rounded-2xl border bg-card p-5 shadow-sm">
+              <div className="-mx-5 -mt-5">
+                <ClubCover coverUrl={entry.coverUrl} className="h-24 w-full" />
+              </div>
               <div className="flex items-start gap-3">
                 <ClubMonogram clubId={entry.id} shortName={entry.shortName} logoUrl={entry.logoUrl} />
                 <div className="min-w-0">

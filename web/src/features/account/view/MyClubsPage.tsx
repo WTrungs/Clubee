@@ -13,6 +13,7 @@ import { memberStatusDisplay } from '../viewModel/memberStatus'
 import { useMyClubsViewModel } from '../viewModel/useMyClubsViewModel'
 import { CreateClubSheet } from '@/features/club/view/CreateClubSheet'
 import { clubStatusDisplay } from '@/features/club/viewModel/clubStatusDisplay'
+import { ClubCover } from '@/features/club/view/ClubCover'
 import { ClubMonogram } from './ClubMonogram'
 
 export function MyClubsPage() {
@@ -79,7 +80,7 @@ export function MyClubsPage() {
                     enterable && 'transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-1 hover:border-primary/40 hover:shadow-lg',
                   )}
                 >
-                  <span aria-hidden className={cn('h-16 bg-brand transition-opacity', enterable ? 'opacity-90 group-hover:opacity-100' : 'opacity-40')} />
+                  <ClubCover coverUrl={membership.coverUrl} className={cn('h-20 w-full transition-opacity', enterable ? 'opacity-90 group-hover:opacity-100' : 'opacity-40')} />
                   <span className="relative -mt-7 flex flex-1 flex-col gap-3 p-5 pt-0">
                     <ClubMonogram clubId={membership.clubId} shortName={membership.shortName} logoUrl={membership.logoUrl} className="size-14 rounded-2xl text-base ring-4 ring-card" />
                     <span className="space-y-1">

@@ -2,6 +2,7 @@ import { motion } from 'motion/react'
 import { ArrowRight, CalendarClock, CircleAlert, Clock, Compass, UserPlus, UserRound } from 'lucide-react'
 import { Link } from 'react-router'
 import { ClubMonogram } from '@/features/account/view/ClubMonogram'
+import { ClubCover } from '@/features/club/view/ClubCover'
 import { ClubContactList } from '@/features/club/view/ClubContactList'
 import { formatDateTime } from '@/shared/format/formatDate'
 import { cn } from '@/shared/lib/cn'
@@ -76,8 +77,11 @@ export function InvitationPage() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: duration.slow, ease: easeOut }}
           aria-labelledby="invitation-club"
-          className="space-y-5 rounded-2xl border bg-card p-5 shadow-sm sm:p-6"
+          className="space-y-5 overflow-hidden rounded-2xl border bg-card p-5 shadow-sm sm:p-6"
         >
+          <div className="-mx-5 -mt-5 sm:-mx-6 sm:-mt-6">
+            <ClubCover coverUrl={preview.club.coverUrl} className="h-28 w-full sm:h-36" />
+          </div>
           <div className="flex items-start gap-4">
             <ClubMonogram clubId={preview.club.id} shortName={preview.club.shortName} logoUrl={preview.club.logoUrl} className="size-14 rounded-2xl" />
             <div className="min-w-0 space-y-1">

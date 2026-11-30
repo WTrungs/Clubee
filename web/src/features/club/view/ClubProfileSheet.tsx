@@ -12,11 +12,12 @@ import { Sheet, SheetContent } from '@/shared/ui/Sheet'
 import { Switch } from '@/shared/ui/Switch'
 import { useCurrentClub } from '../viewModel/clubContext'
 import { CLUB_DESCRIPTION_MAX, CLUB_FIELD_MAX, CLUB_FIELD_SUGGESTIONS, CLUB_NAME_MAX, CLUB_RULES_MAX, CLUB_SHORT_NAME_MAX } from '../viewModel/clubSchemas'
-import { useClubLogoUpload, useClubProfileViewModel } from '../viewModel/useClubProfileViewModel'
+import { useClubImageUpload, useClubProfileViewModel } from '../viewModel/useClubProfileViewModel'
+import { ClubCover } from './ClubCover'
 
 function LogoField() {
   const { club } = useCurrentClub()
-  const logo = useClubLogoUpload()
+  const logo = useClubImageUpload('logo')
   const inputRef = useRef<HTMLInputElement>(null)
   return (
     <div className="space-y-2">
@@ -48,6 +49,35 @@ function LogoField() {
   )
 }
 
+function CoverField() {
+  const { club } = useCurrentClub()
+  const cover = useClubImageUpload('cover')
+  const inputRef = useRef<HTMLInputElement>(null)
+  return (
+    <div className="space-y-2">
+      <p className="text-sm font-semibold">Ảnh bìa</p>
+      <ClubCover coverUrl={club.coverUrl} className="aspect-[3/1] w-full rounded-xl border" />
+      <input
+        ref={inputRef}
+        type="file"
+        accept={IMAGE_ACCEPT}
+        aria-label="Chọn ảnh bìa CLB"
+        tabIndex={-1}
+        className="sr-only"
+        onChange={(event) => {
+          cover.upload(event.target.files?.[0])
+          event.target.value = ''
+        }}
+      />
+      <Button type="button" variant="outline" size="sm" loading={cover.pending} onClick={() => inputRef.current?.click()}>
+        <ImageUp aria-hidden />
+        Đổi ảnh bìa
+      </Button>
+      <FormAlert message={cover.errorMessage} />
+    </div>
+  )
+}
+
 function ClubProfileForm({ onClose, onPendingChange }: { onClose: () => void; onPendingChange: (pending: boolean) => void }) {
   const formId = useId()
   const fieldListId = useId()
@@ -75,6 +105,7 @@ function ClubProfileForm({ onClose, onPendingChange }: { onClose: () => void; on
     >
       <div className="space-y-5 p-5">
         <LogoField />
+        <CoverField />
         <ConflictBanner show={vm.conflict} onReload={() => void vm.reload()} message="Hồ sơ CLB vừa được người khác sửa. Tải lại để xem bản mới nhất rồi sửa lại." />
         <form id={formId} noValidate onSubmit={vm.submit} className="space-y-5">
           <FormField label="Tên CLB" required error={errors.name?.message}>

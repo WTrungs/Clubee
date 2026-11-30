@@ -39,6 +39,8 @@ test.describe('CLB', () => {
 
     await sheet.getByLabel('Chọn logo CLB').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: PNG_1PX })
     await expect(page.getByText('Đã cập nhật logo CLB.')).toBeVisible()
+    await sheet.getByLabel('Chọn ảnh bìa CLB').setInputFiles({ name: 'bia.png', mimeType: 'image/png', buffer: PNG_1PX })
+    await expect(page.getByText('Đã cập nhật ảnh bìa CLB.')).toBeVisible()
 
     await sheet.getByRole('textbox', { name: 'Số điện thoại' }).fill('0283 725 2002')
     await sheet.getByRole('textbox', { name: 'Trang web hoặc fanpage' }).fill('javascript:alert(1)')

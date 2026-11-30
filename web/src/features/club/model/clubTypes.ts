@@ -101,6 +101,7 @@ export interface ClubDetail extends ClubContacts {
   description: string
   foundedOn: string
   logoUrl: string | null
+  coverUrl: string | null
   /** Nội quy dạng văn bản thuần, không phải HTML. */
   rules: string
   collectsStudentId: boolean
@@ -195,6 +196,7 @@ export interface ClubDirectoryEntry extends ClubContacts {
   field: string
   description: string
   logoUrl: string | null
+  coverUrl: string | null
   collectsStudentId: boolean
   myMembership: MyClubMembership | null
   allowedActions: Array<'REQUEST_TO_JOIN'>
@@ -214,6 +216,7 @@ export interface PublicClubCard extends ClubContacts {
   field: string
   description: string
   logoUrl: string | null
+  coverUrl: string | null
   openRecruitmentCount: number
 }
 

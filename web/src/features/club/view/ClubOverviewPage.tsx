@@ -39,6 +39,7 @@ import { useClubOverviewViewModel } from '../viewModel/useClubOverviewViewModel'
 import { ClubAboutPanel } from './ClubAboutPanel'
 import { ClubProfileSheet } from './ClubProfileSheet'
 import { ClubSettingsSheet } from './ClubSettingsSheet'
+import { ClubCover } from './ClubCover'
 
 function StatCard({ icon: Icon, label, value, tone, loading }: { icon: LucideIcon; label: string; value: number; tone: Tone; loading: boolean }) {
   return (
@@ -79,8 +80,13 @@ export function ClubOverviewPage() {
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: duration.slow, ease: easeOut }}
-        className="rounded-3xl bg-brand p-6 text-brand-foreground sm:p-8"
+        className="overflow-hidden rounded-3xl bg-brand p-6 text-brand-foreground sm:p-8"
       >
+        {club.coverUrl && (
+          <div className="-mx-6 -mt-6 mb-6 sm:-mx-8 sm:-mt-8 sm:mb-8">
+            <ClubCover coverUrl={club.coverUrl} className="h-36 w-full sm:h-56" />
+          </div>
+        )}
         <div className="space-y-3">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">

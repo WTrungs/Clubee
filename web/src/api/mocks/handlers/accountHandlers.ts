@@ -38,6 +38,7 @@ function toCurrentUser(user: DbUser): CurrentUser {
           clubName: club.name,
           shortName: club.shortName,
           logoUrl: club.logoUrl,
+          coverUrl: club.coverUrl,
           field: club.field,
           memberStatus: membership.status,
           departmentName: departmentNameOf(user.id, club.id),

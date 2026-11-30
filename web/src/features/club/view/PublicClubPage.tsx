@@ -13,6 +13,7 @@ import { Skeleton } from '@/shared/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/StateViews'
 import { usePublicClubViewModel } from '../viewModel/usePublicClubViewModels'
 import { ClubContactList } from './ClubContactList'
+import { ClubCover } from './ClubCover'
 
 /** FR-CLB-05, 07: thông tin công khai, sự kiện mở cho khách, đợt tuyển đang mở, tin đã xuất bản; không có cơ cấu, người giữ chức vụ. */
 export function PublicClubPage() {
@@ -57,7 +58,10 @@ export function PublicClubPage() {
 
       {club && (
         <>
-          <section className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
+          <section className="overflow-hidden rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
+            <div className="-mx-5 -mt-5 mb-5 sm:-mx-6 sm:-mt-6">
+              <ClubCover coverUrl={club.coverUrl} className="h-36 w-full sm:h-52" />
+            </div>
             <div className="flex items-start gap-4">
               <ClubMonogram clubId={club.id} shortName={club.shortName} logoUrl={club.logoUrl} className="size-14 rounded-2xl text-sm" />
               <div className="min-w-0 space-y-1.5">

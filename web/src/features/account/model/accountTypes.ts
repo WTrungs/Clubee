@@ -8,6 +8,7 @@ export interface ClubMembershipSummary {
   clubName: string
   shortName: string
   logoUrl: string | null
+  coverUrl: string | null
   field: string
   memberStatus: MemberStatus
   departmentName: string | null

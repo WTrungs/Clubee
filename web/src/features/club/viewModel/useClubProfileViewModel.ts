@@ -73,23 +73,24 @@ export function useClubProfileViewModel(onDone: () => void) {
   }
 }
 
-/** Logo CLB: JPG, PNG, tối đa 15 MB (IF-05); kiểm tra ở client trước, máy chủ vẫn kiểm tra lại. */
-export function useClubLogoUpload() {
+/** Logo, ảnh bìa CLB: JPG, PNG, tối đa 15 MB (IF-05); kiểm tra ở client trước, máy chủ vẫn kiểm tra lại. */
+export function useClubImageUpload(kind: 'logo' | 'cover') {
   const { clubId } = useCurrentClub()
   const applySaved = useApplySavedClub()
   const [fileError, setFileError] = useState<string | null>(null)
+  const label = kind === 'logo' ? 'Logo CLB' : 'Ảnh bìa CLB'
   const mutation = useMutation({
-    mutationFn: (file: File) => clubRepository.uploadLogo(clubId, file),
+    mutationFn: (file: File) => clubRepository.uploadImage(clubId, kind, file),
     meta: { silentError: true },
     onSuccess: (saved) => {
       applySaved(saved)
-      toast.success('Đã cập nhật logo CLB.')
+      toast.success(kind === 'logo' ? 'Đã cập nhật logo CLB.' : 'Đã cập nhật ảnh bìa CLB.')
     },
   })
   return {
     upload: (file: File | undefined) => {
       if (!file) return
-      const problem = validateImageFile(file, 'Logo CLB')
+      const problem = validateImageFile(file, label)
       setFileError(problem)
       if (!problem) mutation.mutate(file)
     },

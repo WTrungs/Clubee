@@ -10,6 +10,7 @@ import { PageHeader } from '@/shared/ui/PageHeader'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/StateViews'
 import { usePublicDirectoryViewModel } from '../viewModel/usePublicClubViewModels'
+import { ClubCover } from './ClubCover'
 
 /** FR-CLB-05: danh bạ CLB đang hoạt động, ai cũng xem được kể cả khi chưa đăng nhập (SRS 3.5). */
 export function PublicDirectoryPage() {
@@ -58,8 +59,11 @@ export function PublicDirectoryPage() {
               <motion.li key={club.id} variants={itemVariants} className="min-w-0">
                 <Link
                   to={`/explore/${encodeURIComponent(club.id)}`}
-                  className="flex h-full flex-col gap-3 rounded-2xl border bg-card p-5 shadow-sm transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg"
+                  className="flex h-full flex-col gap-3 overflow-hidden rounded-2xl border bg-card p-5 shadow-sm transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg"
                 >
+                  <div className="-mx-5 -mt-5 mb-1">
+                    <ClubCover coverUrl={club.coverUrl} className="h-24 w-full" />
+                  </div>
                   <div className="flex items-start gap-3">
                     <ClubMonogram clubId={club.id} shortName={club.shortName} logoUrl={club.logoUrl} />
                     <div className="min-w-0">

@@ -25,7 +25,7 @@ const entry = (myMembership: ClubDirectoryEntry['myMembership']): ClubDirectoryE
   shortName: 'X',
   field: 'Thử',
   description: '',
-  logoUrl: null,
+  logoUrl: null, coverUrl: null,
   contactEmail: null,
   contactPhone: null,
   contactUrl: null,

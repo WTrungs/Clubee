@@ -17,7 +17,7 @@ import { createTestWrapper, signInAs } from '@/testUtils'
 import { clubRepository } from '../model/clubRepository'
 import type { ClubDetail } from '../model/clubTypes'
 import { ClubContext } from './clubContext'
-import { useClubProfileViewModel } from './useClubProfileViewModel'
+import { useClubImageUpload, useClubProfileViewModel } from './useClubProfileViewModel'
 import { useCreateClubViewModel } from './useCreateClubViewModel'
 
 const fail = (promise: Promise<unknown>) => promise.then(() => null).catch((caught: unknown) => caught as ApiError)
@@ -164,6 +164,37 @@ describe('club profile (FR-CLB-02, NFR-SEC-03, NFR-REL-03)', () => {
     const error = await fail(httpClient.post('/clubs/c-guitar/logo', {}))
     expect(error?.status).toBe(403)
     expect({ logoUrl: guitar()?.logoUrl, version: guitar()?.version }).toEqual(before)
+  })
+
+  it('refuses a cover upload from members outside the board and changes nothing', async () => {
+    signInAs('u-ha')
+    const before = { coverUrl: guitar()?.coverUrl, version: guitar()?.version }
+    const error = await fail(httpClient.post('/clubs/c-guitar/cover', {}))
+    expect(error?.status).toBe(403)
+    expect({ coverUrl: guitar()?.coverUrl, version: guitar()?.version }).toEqual(before)
+  })
+
+  it('sample clubs ship with a logo and a cover; a new club has neither', async () => {
+    signInAs('u-anh')
+    const club = await clubRepository.getClub('c-guitar')
+    expect(club).toMatchObject({ logoUrl: '/mockMedia/clubs/guitarLogo.jpg', coverUrl: '/mockMedia/clubs/guitarCover.jpg' })
+    signInAs('u-ha')
+    expect(await clubRepository.create(newClub)).toMatchObject({ logoUrl: null, coverUrl: null })
+  })
+
+  it('checks the cover file on the client before uploading (IF-05)', async () => {
+    signInAs('u-anh')
+    const start = await clubRepository.getClub('c-guitar')
+    const { wrapper: Base } = createTestWrapper()
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <Base>
+        <ClubContext.Provider value={{ clubId: 'c-guitar', club: start }}>{children}</ClubContext.Provider>
+      </Base>
+    )
+    const { result } = renderHook(() => useClubImageUpload('cover'), { wrapper })
+    act(() => result.current.upload(new File(['x'], 'bia.pdf', { type: 'application/pdf' })))
+    expect(result.current.errorMessage).toContain('Ảnh bìa CLB')
+    expect(result.current.pending).toBe(false)
   })
 
   it('hides student IDs once the club stops collecting them (SRS 3.5)', async () => {

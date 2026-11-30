@@ -46,6 +46,7 @@ export function publicClubInfo(club: DbClub): InvitationClub {
     field: club.field,
     description: club.description,
     logoUrl: club.logoUrl,
+    coverUrl: club.coverUrl,
     contactEmail: club.contactEmail,
     contactPhone: club.contactPhone,
     contactUrl: club.contactUrl,
