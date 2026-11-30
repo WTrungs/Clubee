@@ -20,7 +20,7 @@ export function historyActionText(entry: Pick<TaskHistoryEntry, 'fromStatus' | '
 
 const peopleText = (names: string[]) => (names.length === 0 ? 'không có ai' : names.join(', '))
 
-/** Một lần đổi người, đổi hạn (FR-TASK-05), ví dụ "đổi hạn từ 01/12/2026 21:00 thành 05/12/2026 21:00". */
+/** Một lần đổi người, đổi hạn (FR-TASK-05), ví dụ "đổi hạn từ 21:00 01/12/2026 thành 21:00 05/12/2026". */
 export function changeText(change: TaskChange): string {
   if (change.field === 'DUE_AT') return `đổi hạn từ ${formatDateTime(change.fromDueAt)} thành ${formatDateTime(change.toDueAt)}`
   const what = { OWNER: 'người chính', ASSIGNER: 'người nghiệm thu', COLLABORATORS: 'người phối hợp' }[change.field]

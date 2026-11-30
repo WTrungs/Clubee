@@ -50,7 +50,7 @@ describe('backlog labels (FR-MEM-09)', () => {
     const by = { id: 'u-anh', fullName: 'Nguyễn Minh Anh' }
     const at = '2026-11-14T14:00:00Z'
     expect(backlogOutcome(item({ resolution: { action: 'REASSIGN', person: { id: 'u-tram', fullName: 'Ngô Bảo Trâm' }, reason: null, by, at } }))).toBe(
-      'Đã giao lại cho Ngô Bảo Trâm - Nguyễn Minh Anh, 14/11/2026 21:00',
+      'Đã giao lại cho Ngô Bảo Trâm - Nguyễn Minh Anh, 21:00 14/11/2026',
     )
     expect(backlogOutcome(item({ kind: 'TASK_REVIEW', resolution: { action: 'REASSIGN', person: { id: 'u-mai', fullName: 'Võ Ngọc Mai' }, reason: null, by, at } }))).toMatch(/^Võ Ngọc Mai nghiệm thu thay - /)
     expect(backlogOutcome(item({ kind: 'POSITION', resolution: { action: 'DISMISS', person: null, reason: 'Gộp tiểu ban.', by, at } }))).toMatch(/^Không cần thay: Gộp tiểu ban\. - /)

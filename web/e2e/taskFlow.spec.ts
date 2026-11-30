@@ -148,7 +148,7 @@ test.describe('Công việc', () => {
     const detail = page.getByRole('dialog', { name: 'Dịch phụ đề clip biểu diễn' })
     await expect(detail.getByText('(quá hạn)')).toBeAttached()
     await expect(detail.getByText('Từng quá hạn 1 lần; đổi hạn không xóa các mốc này.')).toBeVisible()
-    await expect(detail.getByText(/^Hệ thống ghi nhận quá hạn \(hạn \d{2}\/\d{2}\/\d{4} 21:00\)$/)).toBeVisible()
+    await expect(detail.getByText(/^Hệ thống ghi nhận quá hạn \(hạn 21:00 \d{2}\/\d{2}\/\d{4}\)$/)).toBeVisible()
     await snap(page, testInfo, 'taskOverdueHistory')
     await page.keyboard.press('Escape')
 

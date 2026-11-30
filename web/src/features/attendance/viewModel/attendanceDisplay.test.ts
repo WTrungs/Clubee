@@ -22,7 +22,7 @@ describe('attendanceDisplay', () => {
   it('writes the notice with Vietnamese date and time', () => {
     expect(attendanceNotice(sheet, Date.parse('2026-11-10T12:00:00+07:00'))).toBe('Điểm danh mở lúc 17:45, 10/11/2026.')
     expect(attendanceNotice({ ...sheet, closedAt: '2026-11-10T20:15:00+07:00', closedBy: { id: 'u-linh', fullName: 'Đặng Khánh Linh' } }, Date.now())).toBe(
-      'Đã chốt lúc 10/11/2026 20:15 bởi Đặng Khánh Linh. Danh sách chỉ xem được.',
+      'Đã chốt lúc 20:15 10/11/2026 bởi Đặng Khánh Linh. Danh sách chỉ xem được.',
     )
   })
 
@@ -30,12 +30,12 @@ describe('attendanceDisplay', () => {
     const closed = { ...sheet, closedAt: '2026-11-10T20:15:00+07:00', closedBy: null, editableUntil: '2026-11-12T20:15:00+07:00' }
     const before = Date.parse('2026-11-12T20:14:00+07:00')
     const after = Date.parse('2026-11-12T20:15:00+07:00')
-    expect(editWindowText({ ...closed, allowedActions: ['EDIT'] }, before)).toBe('Sửa được đến 12/11/2026 20:15, mỗi lần sửa cần lý do.')
-    expect(editWindowText({ ...closed, allowedActions: ['EDIT'] }, after)).toBe('Đã quá hạn sửa (12/11/2026 20:15); ban chủ nhiệm vẫn sửa được, mỗi lần sửa cần lý do.')
-    expect(editWindowText(closed, after)).toBe('Đã quá hạn sửa (12/11/2026 20:15); chỉ ban chủ nhiệm sửa được.')
+    expect(editWindowText({ ...closed, allowedActions: ['EDIT'] }, before)).toBe('Sửa được đến 20:15 12/11/2026, mỗi lần sửa cần lý do.')
+    expect(editWindowText({ ...closed, allowedActions: ['EDIT'] }, after)).toBe('Đã quá hạn sửa (20:15 12/11/2026); ban chủ nhiệm vẫn sửa được, mỗi lần sửa cần lý do.')
+    expect(editWindowText(closed, after)).toBe('Đã quá hạn sửa (20:15 12/11/2026); chỉ ban chủ nhiệm sửa được.')
     // Người xem được mà không sửa được (ví dụ nhân sự tiểu ban) còn trong hạn: không báo nhầm là đã quá hạn.
-    expect(editWindowText(closed, before)).toBe('Danh sách chỉ xem được; người chốt và ban chủ nhiệm sửa được đến 12/11/2026 20:15.')
-    expect(attendanceNotice({ ...closed, allowedActions: ['EDIT'] }, before)).toBe('Đã chốt lúc 10/11/2026 20:15. Sửa được đến 12/11/2026 20:15, mỗi lần sửa cần lý do.')
+    expect(editWindowText(closed, before)).toBe('Danh sách chỉ xem được; người chốt và ban chủ nhiệm sửa được đến 20:15 12/11/2026.')
+    expect(attendanceNotice({ ...closed, allowedActions: ['EDIT'] }, before)).toBe('Đã chốt lúc 20:15 10/11/2026. Sửa được đến 20:15 12/11/2026, mỗi lần sửa cần lý do.')
     expect(attendanceNotice({ ...sheet, readOnlyReason: 'Sự kiện đã đóng nên điểm danh chỉ xem được.' }, Date.now())).toBe('Sự kiện đã đóng nên điểm danh chỉ xem được.')
   })
 

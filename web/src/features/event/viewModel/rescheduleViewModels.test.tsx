@@ -75,7 +75,7 @@ describe('reschedule display', () => {
 
   it('reminds a registrant to confirm, and drops the separate cancel hint', () => {
     const pending = { status: 'RECONFIRM_PENDING' as const, reconfirmDeadline: '2026-11-19T10:00:00+07:00', cancelDeadline: '2026-11-19T10:00:00+07:00', allowedActions: ['RECONFIRM' as const, 'CANCEL' as const] }
-    expect(reconfirmHint(pending)).toBe('Sự kiện đã dời giờ. Xác nhận tham dự trước 19/11/2026 10:00 để giữ chỗ, quá hạn thì đăng ký bị hủy.')
+    expect(reconfirmHint(pending)).toBe('Sự kiện đã dời giờ. Xác nhận tham dự trước 10:00 19/11/2026 để giữ chỗ, quá hạn thì đăng ký bị hủy.')
     expect(reconfirmHint({ ...pending, allowedActions: [] })).toBeNull()
     expect(cancelHint(pending, { status: 'REGISTRATION_OPEN', startAt: '2026-11-29T19:00:00+07:00' }, Date.parse('2026-11-17T10:00:00+07:00'))).toBeNull()
     expect(scheduleChangeText({ fromStartAt: '2026-11-29T19:00:00+07:00', fromEndAt: '2026-11-29T22:00:00+07:00', toStartAt: '2026-12-01T18:00:00+07:00', toEndAt: '2026-12-01T21:00:00+07:00' })).toBe(
@@ -185,7 +185,7 @@ describe('reconfirming from the registration panel (FR-EVT-14)', () => {
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
     const { result } = renderHook(() => useRegistrationActionsViewModel('c-guitar', 'e-winter'), { wrapper })
     act(() => result.current.reconfirm(stored.id))
-    await waitFor(() => expect(failure).toHaveBeenCalledWith(expect.stringMatching(/^Đã quá hạn xác nhận \(\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}\) nên đăng ký đã bị hủy\.$/)))
+    await waitFor(() => expect(failure).toHaveBeenCalledWith(expect.stringMatching(/^Đã quá hạn xác nhận \(\d{2}:\d{2} \d{2}\/\d{2}\/\d{4}\) nên đăng ký đã bị hủy\.$/)))
     expect(invalidate).toHaveBeenCalledWith({ queryKey: eventQueryKeys.detail('c-guitar', 'e-winter') })
   })
 })

@@ -75,7 +75,7 @@ test.describe('Sự kiện', () => {
 
     await switchUser(page, 'Trần Quốc Bảo', 'ha.le@demo.test')
     await openWinterRegistrations()
-    await expect(page.getByText(/^Hủy được đến \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}\.$/)).toBeVisible()
+    await expect(page.getByText(/^Hủy được đến \d{2}:\d{2} \d{2}\/\d{2}\/\d{4}\.$/)).toBeVisible()
     await page.getByRole('button', { name: 'Hủy đăng ký' }).click()
     const confirm = page.getByRole('dialog', { name: 'Hủy đăng ký?' })
     await expect(confirm.getByText(/người đầu danh sách chờ được nhận chỗ thay/)).toBeVisible()

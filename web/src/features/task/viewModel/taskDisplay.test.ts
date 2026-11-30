@@ -17,7 +17,7 @@ describe('task changes (FR-TASK-05)', () => {
   const nobody: TaskChange = { id: 'c3', at: '2026-11-16T12:00:00+07:00', actor, reason: 'Gọn nhóm', field: 'COLLABORATORS', fromPeople: ['A', 'B'], toPeople: [] }
 
   it('says what changed from what to what', () => {
-    expect(changeText(due)).toBe('đổi hạn từ 18/11/2026 21:00 thành 20/11/2026 09:30')
+    expect(changeText(due)).toBe('đổi hạn từ 21:00 18/11/2026 thành 09:30 20/11/2026')
     expect(changeText(owner)).toBe('đổi người chính từ Lê Thu Hà thành Võ Tường Vy')
     expect(changeText(nobody)).toBe('đổi người phối hợp từ A, B thành không có ai')
     expect(changeText({ ...owner, field: 'ASSIGNER' })).toBe('đổi người nghiệm thu từ Lê Thu Hà thành Võ Tường Vy')
@@ -32,7 +32,7 @@ describe('task changes (FR-TASK-05)', () => {
       ['c1', 'u-linh', 'Lý do: Chờ in thử'],
       ['overdue-2026-11-15T21:00:00+07:00', null, null],
     ])
-    expect(taskTimeline({ history: [], changes: [], overdueHistory })[0]?.text).toBe('ghi nhận quá hạn (hạn 15/11/2026 21:00)')
+    expect(taskTimeline({ history: [], changes: [], overdueHistory })[0]?.text).toBe('ghi nhận quá hạn (hạn 21:00 15/11/2026)')
     expect([overdueSummary(0), overdueSummary(2)]).toEqual([null, 'Từng quá hạn 2 lần; đổi hạn không xóa các mốc này.'])
   })
 

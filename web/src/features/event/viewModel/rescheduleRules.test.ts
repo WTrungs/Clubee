@@ -101,7 +101,7 @@ describe('rescheduling an event (FR-EVT-14)', () => {
     expect(mai?.cancelDeadline).toBe(mai?.reconfirmDeadline)
     expect(await mineOf('u-son')).toMatchObject({ status: 'WAITLISTED', waitlistPosition: 1, reconfirmDeadline: null })
 
-    expect(await bodyOf('u-mai', movedTitle)).toMatch(/^Từ .+ sang .+\. Hãy xác nhận tham dự trước \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}, quá hạn thì đăng ký bị hủy\. Lý do: Hội trường bận sửa chữa\.$/)
+    expect(await bodyOf('u-mai', movedTitle)).toMatch(/^Từ .+ sang .+\. Hãy xác nhận tham dự trước \d{2}:\d{2} \d{2}\/\d{2}\/\d{4}, quá hạn thì đăng ký bị hủy\. Lý do: Hội trường bận sửa chữa\.$/)
     expect(await bodyOf('u-son', movedTitle)).toMatch(/Bạn vẫn giữ thứ tự trong danh sách chờ\. Lý do: /)
     // Vừa là BTC vừa đăng ký thì chỉ nhận một tin.
     expect(await eventNotices('u-ha', movedTitle)).toHaveLength(1)
@@ -167,7 +167,7 @@ describe('confirming again after a reschedule (FR-EVT-14)', () => {
 
     signInAs('u-mai')
     const late = await fail(eventRepository.reconfirmRegistration('c-guitar', 'e-winter', mai?.id ?? ''))
-    expect(late).toMatchObject({ status: 422, code: 'RECONFIRM_DEADLINE_PASSED', detail: expect.stringMatching(/^Đã quá hạn xác nhận \(\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}\)/) })
+    expect(late).toMatchObject({ status: 422, code: 'RECONFIRM_DEADLINE_PASSED', detail: expect.stringMatching(/^Đã quá hạn xác nhận \(\d{2}:\d{2} \d{2}\/\d{2}\/\d{4}\)/) })
   })
 
   it('refuses a late confirmation even before the expiry job has run', async () => {

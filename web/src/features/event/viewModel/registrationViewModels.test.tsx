@@ -22,8 +22,8 @@ describe('registration display (FR-EVT-13)', () => {
     const now = Date.parse('2026-11-17T10:00:00+07:00')
     const open = (startAt: string) => ({ status: 'REGISTRATION_OPEN' as const, startAt })
     const later = '2026-11-29T19:00:00+07:00'
-    expect(cancelHint({ status: 'CONFIRMED', allowedActions: ['CANCEL'], cancelDeadline: '2026-11-28T19:00:00+07:00' }, open(later), now)).toBe('Hủy được đến 28/11/2026 19:00.')
-    expect(cancelHint({ status: 'CONFIRMED', allowedActions: [], cancelDeadline: '2026-11-17T09:00:00+07:00' }, open('2026-11-18T09:00:00+07:00'), now)).toBe('Đã qua hạn hủy (17/11/2026 09:00).')
+    expect(cancelHint({ status: 'CONFIRMED', allowedActions: ['CANCEL'], cancelDeadline: '2026-11-28T19:00:00+07:00' }, open(later), now)).toBe('Hủy được đến 19:00 28/11/2026.')
+    expect(cancelHint({ status: 'CONFIRMED', allowedActions: [], cancelDeadline: '2026-11-17T09:00:00+07:00' }, open('2026-11-18T09:00:00+07:00'), now)).toBe('Đã qua hạn hủy (09:00 17/11/2026).')
     // Sự kiện đã bắt đầu: không còn gì để nhắc về hạn hủy.
     expect(cancelHint({ status: 'CONFIRMED', allowedActions: [], cancelDeadline: '2026-11-16T09:00:00+07:00' }, open('2026-11-17T09:00:00+07:00'), now)).toBeNull()
     // Sự kiện đã hủy: không nói gì về hạn, kể cả khi hạn đã qua.
@@ -32,7 +32,7 @@ describe('registration display (FR-EVT-13)', () => {
   })
 
   it('tells seat holders someone else gets the seat, with the deadline', () => {
-    expect(cancelRegistrationText('CONFIRMED', '2026-11-28T19:00:00+07:00')).toMatch(/người đầu danh sách chờ được nhận chỗ thay\. .+ Hạn hủy: 28\/11\/2026 19:00\.$/)
+    expect(cancelRegistrationText('CONFIRMED', '2026-11-28T19:00:00+07:00')).toMatch(/người đầu danh sách chờ được nhận chỗ thay\. .+ Hạn hủy: 19:00 28\/11\/2026\.$/)
     expect(cancelRegistrationText('WAITLISTED', '2026-11-29T19:00:00+07:00')).toMatch(/^Bạn sẽ rời danh sách chờ/)
   })
 })
