@@ -25,9 +25,6 @@ import { ExportMenu } from '@/shared/ui/ExportMenu'
 function ReportTab({ report }: { report: MyReport }) {
   return (
     <div className="space-y-6">
-      <p className="text-sm text-muted-foreground">
-        {report.range.label}: {formatDate(`${report.range.from}T12:00:00+07:00`)} – {formatDate(`${report.range.to}T12:00:00+07:00`)}
-      </p>
       <Section title="Chuyên cần" icon={<CalendarCheck2 aria-hidden className="size-5 text-muted-foreground" />}>
         <AttendanceStats tally={report.attendance} />
       </Section>

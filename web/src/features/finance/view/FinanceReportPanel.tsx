@@ -256,9 +256,6 @@ function ReportBody({ vm, report, clubId }: { vm: FinanceReportViewModel; report
   const filtered = report.category !== null || report.event !== null
   return (
     <div className={cn('space-y-5 transition-opacity', vm.refreshing && 'opacity-60')} aria-busy={vm.refreshing}>
-      <p className="text-sm text-muted-foreground">
-        {report.label}: {formatDate(report.from)} – {formatDate(report.to)}
-      </p>
       {filtered && (
         <div role="status" className="flex flex-wrap items-center gap-2 rounded-xl bg-status-info-soft p-3 text-sm">
           <span className="flex-1">

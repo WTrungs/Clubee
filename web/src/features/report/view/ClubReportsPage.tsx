@@ -23,19 +23,10 @@ import { ExportMenu } from '@/shared/ui/ExportMenu'
 const icon = 'size-5 text-muted-foreground'
 const dayLabel = (day: string) => formatDate(`${day}T12:00:00+07:00`)
 
-function RangeNote({ range }: { range: ClubReport['range'] }) {
-  return (
-    <p className="text-sm text-muted-foreground">
-      {range.label}: {dayLabel(range.from)} – {dayLabel(range.to)}
-    </p>
-  )
-}
-
 function ClubTab({ report, clubId }: { report: ClubReport; clubId: string }) {
   const { members, attendance, events, finance } = report
   return (
     <div className="space-y-8">
-      <RangeNote range={report.range} />
       <ReportSection title="Thành viên" icon={<UsersRound aria-hidden className={icon} />}>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
           <Stat label="Chính thức" value={members.active} />
