@@ -2,10 +2,10 @@ import { motion } from 'motion/react'
 import { ArrowLeft, Building2, CalendarClock, CalendarHeart, LogIn, MapPin, Newspaper, Send, UserPlus, Users } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '@/api/apiError'
-import { ClubMonogram } from '@/features/account/view/ClubMonogram'
 import { formatEventTime, publicSeatsText } from '@/features/event/viewModel/eventDisplay'
 import { NewsCover } from '@/features/news/view/NewsCover'
 import { formatDate, formatDateTime } from '@/shared/format/formatDate'
+import { cn } from '@/shared/lib/cn'
 import { itemVariants, listVariants } from '@/shared/motion/presets'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
@@ -58,25 +58,32 @@ export function PublicClubPage() {
 
       {club && (
         <>
-          <section className="overflow-hidden rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
-            <div className="-mx-5 -mt-5 mb-5 sm:-mx-6 sm:-mt-6">
-              <ClubCover coverUrl={club.coverUrl} className="h-36 w-full sm:h-52" />
-            </div>
-            <div className="flex items-start gap-4">
-              <ClubMonogram clubId={club.id} shortName={club.shortName} logoUrl={club.logoUrl} className="size-14 rounded-2xl text-sm" />
-              <div className="min-w-0 space-y-1.5">
-                <h1 className="text-2xl font-bold tracking-tight [overflow-wrap:anywhere] sm:text-3xl">{club.name}</h1>
-                <p className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
-                  <span className="font-semibold">{club.shortName}</span>
-                  <Badge tone="neutral">{club.field}</Badge>
-                </p>
+          <section
+            className={cn(
+              'relative isolate overflow-hidden rounded-3xl bg-brand p-6 text-brand-foreground sm:p-8',
+              club.coverUrl && 'flex min-h-80 flex-col justify-end sm:min-h-96',
+            )}
+          >
+            {club.coverUrl && (
+              <>
+                <ClubCover coverUrl={club.coverUrl} className="absolute inset-0 -z-10 size-full" />
+                <span aria-hidden className="absolute inset-0 -z-10 bg-linear-to-t from-brand via-brand/80 to-brand/20" />
+              </>
+            )}
+            <div className="w-full space-y-3">
+              <h1 className="text-2xl font-extrabold tracking-tight text-balance [overflow-wrap:anywhere] sm:text-4xl">{club.name}</h1>
+              <p className="max-w-2xl text-sm whitespace-pre-line opacity-90 [overflow-wrap:anywhere] sm:text-base">{club.description}</p>
+              <div className="flex flex-wrap items-center gap-2 pt-1 text-xs font-bold">
+                <span className="rounded-full bg-brand-foreground/15 px-3 py-1">{club.field}</span>
               </div>
             </div>
-            <p className="mt-4 leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">{club.description}</p>
-            <div className="mt-5 border-t pt-4">
-              <h2 className="mb-2 text-sm font-bold">Liên hệ</h2>
-              <ClubContactList contacts={club} emptyText="CLB chưa công bố liên hệ." />
-            </div>
+          </section>
+
+          <section aria-labelledby="public-club-contacts" className="rounded-2xl border bg-card p-5 shadow-sm">
+            <h2 id="public-club-contacts" className="mb-2 text-sm font-bold">
+              Liên hệ
+            </h2>
+            <ClubContactList contacts={club} emptyText="CLB chưa công bố liên hệ." />
           </section>
 
           <section aria-labelledby="public-guest-events" className="space-y-3">
