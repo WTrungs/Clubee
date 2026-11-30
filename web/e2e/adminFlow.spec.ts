@@ -97,7 +97,7 @@ test.describe('Quản trị hệ thống', () => {
     // Khối Ban chủ nhiệm hiện Anh giữ chức Chủ nhiệm.
     const board = page.getByRole('region', { name: 'Ban chủ nhiệm' })
     const anh = board.getByRole('listitem').filter({ hasText: 'Nguyễn Minh Anh' })
-    await expect(anh.getByText(/^Chủ nhiệm - /)).toBeVisible()
+    await expect(anh.getByText('Chủ nhiệm', { exact: true })).toBeVisible()
   })
 
   test('tài khoản thường mở /admin thấy lý do không có quyền', async ({ page }, testInfo) => {

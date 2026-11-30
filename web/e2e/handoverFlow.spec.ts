@@ -213,7 +213,7 @@ test.describe('Bàn giao nhiệm kỳ', () => {
     await expect(page.getByRole('button', { name: /^Ban Sự kiện/ })).toBeVisible()
     const board = page.getByRole('region', { name: 'Ban chủ nhiệm' })
     await expect(board.getByText('Đặng Khánh Linh')).toBeVisible()
-    await expect(board.getByText(/^Chủ nhiệm - \d{2}\/\d{2}\/\d{4}/)).toBeVisible()
+    await expect(board.getByRole('listitem').filter({ hasText: 'Đặng Khánh Linh' }).getByText('Chủ nhiệm', { exact: true })).toBeVisible()
     await expect(board.getByText('Võ Ngọc Mai')).toBeVisible()
     await expect(board.getByText('Nguyễn Minh Anh')).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Thêm ban' })).toHaveCount(0)

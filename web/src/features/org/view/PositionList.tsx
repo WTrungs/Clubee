@@ -10,10 +10,11 @@ interface PositionListProps {
   show: 'holder' | 'title'
   onRevoke: (position: Position) => void
   tone?: 'default' | 'brand'
+  showPeriod?: boolean
 }
 
 /** Chức vụ đang hoặc sắp có hiệu lực kèm thời hạn; nút Thu hồi chỉ hiện khi máy chủ cho phép. */
-export function PositionList({ positions, show, onRevoke, tone = 'default' }: PositionListProps) {
+export function PositionList({ positions, show, onRevoke, tone = 'default', showPeriod = true }: PositionListProps) {
   const muted = tone === 'brand' ? 'text-brand-foreground/75' : 'text-muted-foreground'
   return (
     <ul className="space-y-2">
@@ -23,8 +24,9 @@ export function PositionList({ positions, show, onRevoke, tone = 'default' }: Po
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold">{show === 'holder' ? position.holder.fullName : positionTitle(position)}</p>
             <p className={cn('text-xs', muted)}>
-              {show === 'holder' ? `${positionTitle(position)} - ` : ''}
-              {positionPeriod(position)}
+              {show === 'holder' && positionTitle(position)}
+              {show === 'holder' && showPeriod && ' - '}
+              {showPeriod && positionPeriod(position)}
               {position.status === 'UPCOMING' && <span className="font-semibold"> (chưa hiệu lực)</span>}
             </p>
           </div>

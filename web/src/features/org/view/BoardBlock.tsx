@@ -1,6 +1,5 @@
 import { CalendarRange } from 'lucide-react'
 import type { TermSummary } from '@/features/club/model/clubTypes'
-import { formatDate } from '@/shared/format/formatDate'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { ErrorState } from '@/shared/ui/StateViews'
 import type { Position } from '../model/orgTypes'
@@ -22,7 +21,7 @@ export function BoardBlock({ clubName, term, board, loading, error, onRevoke }: 
       <p className="flex items-center gap-1.5 text-xs font-semibold text-brand-foreground/75">
         <CalendarRange aria-hidden className="size-3.5" />
         {term
-          ? `${term.name} - ${formatDate(term.startOn)} – ${formatDate(term.endOn)}${term.status === 'HANDING_OVER' ? ' - Đang bàn giao' : ''}`
+          ? `${term.name}${term.status === 'HANDING_OVER' ? ' - Đang bàn giao' : ''}`
           : 'Chưa có nhiệm kỳ đang chạy'}
       </p>
       <h3 className="mt-1 text-xl font-bold">{clubName}</h3>
@@ -30,7 +29,7 @@ export function BoardBlock({ clubName, term, board, loading, error, onRevoke }: 
       {loading && <Skeleton className="h-16 w-full bg-brand-foreground/15" />}
       {Boolean(error) && <ErrorState error={error} className="rounded-xl bg-card text-card-foreground" />}
       {!loading && !error && board.length === 0 && <p className="text-sm text-brand-foreground/75">Chưa gán ban chủ nhiệm.</p>}
-      {!loading && !error && board.length > 0 && <PositionList positions={board} show="holder" onRevoke={onRevoke} tone="brand" />}
+      {!loading && !error && board.length > 0 && <PositionList positions={board} show="holder" onRevoke={onRevoke} tone="brand" showPeriod={false} />}
     </section>
   )
 }
