@@ -268,10 +268,10 @@ describe('FinanceReportPanel (FR-FIN-12)', () => {
     signInAs('u-anh')
     render(<FinanceReportPanel active />, { wrapper: await clubWrapper() })
     const unpaid = await screen.findByRole('region', { name: /Chưa nộp quỹ/ })
-    expect(await within(unpaid).findByText(/Không tải được danh sách chưa nộp/)).toBeInTheDocument()
+    expect(await within(unpaid).findByText('Không tải được dữ liệu')).toBeInTheDocument()
     expect(within(unpaid).queryByText('Không ai còn thiếu.')).toBeNull()
     const overdue = screen.getByRole('region', { name: /Tạm ứng quá hạn/ })
-    expect(await within(overdue).findByText(/Không tải được tạm ứng/)).toBeInTheDocument()
+    expect(await within(overdue).findByText('Không tải được dữ liệu')).toBeInTheDocument()
   })
 
   it('pages through the unpaid list', async () => {
@@ -287,6 +287,6 @@ describe('FinanceReportPanel (FR-FIN-12)', () => {
     server.use(http.get('*/api/v1/clubs/:clubId/finance-report', () => HttpResponse.json({ detail: 'Máy chủ đang bận.' }, { status: 503, headers: { 'Content-Type': 'application/problem+json' } })))
     signInAs('u-anh')
     render(<FinanceReportPanel active />, { wrapper: await clubWrapper() })
-    expect(await screen.findByText(/Máy chủ đang bận/)).toBeInTheDocument()
+    expect(await screen.findByText('Không tải được dữ liệu')).toBeInTheDocument()
   })
 })

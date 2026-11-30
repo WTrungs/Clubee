@@ -26,7 +26,7 @@ describe('TransferMembersSheet (FR-MEM-10)', () => {
   it('shows the load error with a retry instead of an empty department, and keeps submit locked', async () => {
     const onRetryMembers = vi.fn()
     await renderSheet({ membersError: new ApiError(503, { detail: 'Máy chủ đang bận.' }), onRetryMembers })
-    expect(await screen.findByText('Máy chủ đang bận.')).toBeInTheDocument()
+    expect(await screen.findByText('Không tải được dữ liệu')).toBeInTheDocument()
     expect(screen.queryByText('Ban không còn thành viên.')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Chuyển' })).toBeDisabled()
     await userEvent.click(screen.getByRole('button', { name: 'Thử lại' }))
