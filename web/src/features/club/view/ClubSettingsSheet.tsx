@@ -51,7 +51,7 @@ function Group({ icon: Icon, title, description, children }: { icon: LucideIcon;
 }
 
 /** Công tắc kèm nhãn, mô tả và lỗi theo ô; bấm vào nhãn cũng đổi công tắc. */
-function SwitchField({ control, name, label, description }: { control: Control<ClubSettingsFormValues>; name: 'probationStep' | 'splitSummer'; label: string; description: string }) {
+function SwitchField({ control, name, label, description }: { control: Control<ClubSettingsFormValues>; name: 'probationStep' | 'splitSummer' | 'contributionLeaderboardEnabled'; label: string; description: string }) {
   const switchId = useId()
   return (
     <Controller
@@ -110,6 +110,12 @@ function ClubSettingsForm({ settings, onClose, onPendingChange }: { settings: Cl
         </p>
         <Group icon={UsersRound} title="Thành viên" description="Duyệt gia nhập và lời mời.">
           <SwitchField control={control} name="probationStep" label="Có bước thử việc" description="Bật thì ban chủ nhiệm chọn được cho người mới vào Thử việc trước khi thành Chính thức." />
+          <SwitchField
+            control={control}
+            name="contributionLeaderboardEnabled"
+            label="Bảng xếp hạng điểm đóng góp"
+            description="Bật thì mọi thành viên xem được bảng xếp hạng toàn CLB; ban chủ nhiệm luôn xem được."
+          />
           <FormField label="Hạn liên kết mời" required error={errors.inviteLinkDays?.message} hint="Liên kết mời gia nhập hết hiệu lực sau số ngày này.">
             <UnitInput unit="ngày" {...register('inviteLinkDays')} />
           </FormField>

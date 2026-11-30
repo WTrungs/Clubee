@@ -1,6 +1,8 @@
 import { CircleCheck, Inbox, Info, UserRoundCog, UserX, X } from 'lucide-react'
+import { Link } from 'react-router'
+import { useCurrentClub } from '@/features/club/viewModel/clubContext'
 import { taskStatusDisplay } from '@/features/task/viewModel/taskDisplay'
-import { formatDateTime } from '@/shared/format/formatDate'
+import { formatDate, formatDateTime } from '@/shared/format/formatDate'
 import { Avatar } from '@/shared/ui/Avatar'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
@@ -14,6 +16,7 @@ import { useBacklogViewModel, type BacklogViewModel } from '../viewModel/useBack
 import { ResolveBacklogSheet } from './ResolveBacklogSheet'
 
 function ItemDetails({ item }: { item: BacklogItem }) {
+  const { clubId } = useCurrentClub()
   if (item.task) {
     return (
       <div className="space-y-0.5 text-sm text-muted-foreground">
@@ -26,6 +29,18 @@ function ItemDetails({ item }: { item: BacklogItem }) {
           {item.task.overdue && <span className="font-medium text-status-danger"> · Quá hạn</span>}
         </p>
       </div>
+    )
+  }
+  if (item.loan) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        Hạn trả {formatDate(item.loan.dueOn)}
+        {item.loan.overdue && <span className="font-medium text-status-danger"> · Quá hạn</span>}
+        {' · '}
+        <Link to={`/clubs/${encodeURIComponent(clubId)}/assets?tab=loans&loan=${encodeURIComponent(item.loan.loanId)}`} className="font-medium text-primary underline-offset-2 hover:underline">
+          Mở lượt mượn để nhận trả
+        </Link>
+      </p>
     )
   }
   if (item.position) {

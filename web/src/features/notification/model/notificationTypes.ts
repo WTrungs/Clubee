@@ -4,7 +4,7 @@ import type { PersonRef } from '@/api/commonTypes'
 export type NotificationKind = 'SYSTEM' | 'MANUAL'
 
 /** Loại để lọc hộp thông báo (FR-NOT-03). */
-export type NotificationCategory = 'MEMBERSHIP' | 'POSITION' | 'TASK' | 'EVENT' | 'SESSION' | 'FINANCE' | 'TERM' | 'ANNOUNCEMENT' | 'RECRUITMENT'
+export type NotificationCategory = 'MEMBERSHIP' | 'POSITION' | 'TASK' | 'EVENT' | 'SESSION' | 'FINANCE' | 'TERM' | 'ANNOUNCEMENT' | 'RECRUITMENT' | 'ASSET'
 
 /** Nghĩa của `id` theo loại: giao dịch (`FINANCE`), tạm ứng (`ADVANCE`), đợt đóng quỹ (`DUES`), phiên bàn giao, tab trang Thành viên, mã lời mời, đợt tuyển (`APPLICATION` phía ứng viên, `RECRUITMENT` phía ban chủ nhiệm). */
 export type NotificationTargetType =
@@ -24,6 +24,10 @@ export type NotificationTargetType =
   | 'INVITATION'
   | 'APPLICATION'
   | 'RECRUITMENT'
+  /** FR-AST-02..04: lượt mượn tài sản (`id` là mã lượt mượn). */
+  | 'ASSET_LOAN'
+  /** FR-KPI-03, 04: điểm đóng góp của tôi ở CLB. */
+  | 'CONTRIBUTION'
 
 /** Màn hình liên quan; mở ra thì màn đó tự kiểm tra quyền tại thời điểm mở (BR-SEC-02). */
 export interface NotificationTarget {

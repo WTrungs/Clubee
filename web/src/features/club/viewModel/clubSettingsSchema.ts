@@ -19,6 +19,7 @@ const monthDayOrInvalid = (text: string) => parseMonthDay(text) ?? 'invalid'
 export const clubSettingsSchema = z
   .object({
     probationStep: z.boolean(),
+    contributionLeaderboardEnabled: z.boolean(),
     inviteLinkDays: countField('inviteLinkDays'),
     registrationCancelHours: countField('registrationCancelHours'),
     rescheduleConfirmHours: countField('rescheduleConfirmHours'),
@@ -50,6 +51,7 @@ const SUMMER_SUGGESTION = '01/07'
 export function toClubSettingsFormValues(settings: ClubSettings): ClubSettingsFormValues {
   return {
     probationStep: settings.probationStep,
+    contributionLeaderboardEnabled: settings.contributionLeaderboardEnabled,
     inviteLinkDays: String(settings.inviteLinkDays),
     registrationCancelHours: String(settings.registrationCancelHours),
     rescheduleConfirmHours: String(settings.rescheduleConfirmHours),
@@ -70,6 +72,7 @@ export function toClubSettingsFormValues(settings: ClubSettings): ClubSettingsFo
 export function toUpdateClubSettingsRequest(values: ClubSettingsFormValues, version: number): UpdateClubSettingsRequest {
   return {
     probationStep: values.probationStep,
+    contributionLeaderboardEnabled: values.contributionLeaderboardEnabled,
     inviteLinkDays: parseCount(values.inviteLinkDays) ?? 0,
     registrationCancelHours: parseCount(values.registrationCancelHours) ?? 0,
     rescheduleConfirmHours: parseCount(values.rescheduleConfirmHours) ?? 0,

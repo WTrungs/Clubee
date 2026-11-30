@@ -7,6 +7,7 @@ import { duesItemStatus, paidOf } from '../mockDues'
 import { API, currentUser, networkDelay, paginate, problem } from '../mockHttp'
 import { reportPeriods, resolveReportRange } from '../mockReportPeriods'
 import { taskTallyOf } from '../mockTaskStats'
+import { contributionSummaryOf } from '../mockContributions'
 import { formatOf, myReportDocument, reportFileResponse } from '../mockReportExports'
 
 // FR-ATT-10, FR-RPT-02: lịch sử tham gia và báo cáo cá nhân; mỗi người chỉ xem dữ liệu của chính mình, kể cả ở CLB đã rời.
@@ -43,6 +44,7 @@ function myReportOf(userId: string, club: DbClub, range: ReportRange): MyReport 
       range,
     ),
     dues,
+    contribution: (({ total, bySource }) => ({ total, bySource }))(contributionSummaryOf(userId, club.id, range)),
   }
 }
 

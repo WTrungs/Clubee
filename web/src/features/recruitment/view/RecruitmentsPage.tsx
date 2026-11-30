@@ -28,8 +28,8 @@ export function RecruitmentsPage() {
           )
         }
       />
-      {!vm.canManage ? (
-        <EmptyState icon={UserPlus} title="Chỉ ban chủ nhiệm quản lý đợt tuyển" />
+      {!vm.canView ? (
+        <EmptyState icon={UserPlus} title="Chỉ ban chủ nhiệm và giám khảo xem đợt tuyển" />
       ) : vm.loading ? (
         <Skeleton role="status" aria-label="Đang tải đợt tuyển" className="h-48 rounded-2xl" />
       ) : vm.error ? (
@@ -68,7 +68,7 @@ export function RecruitmentsPage() {
           <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} />
         </>
       )}
-      {vm.canManage && <RecruitmentFormSheet open={vm.formOpen} editing={null} onClose={vm.closeForm} />}
+      {vm.canCreate && <RecruitmentFormSheet open={vm.formOpen} editing={null} onClose={vm.closeForm} />}
     </div>
   )
 }

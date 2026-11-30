@@ -20,6 +20,7 @@ import type { DbRoundResult } from './seed/recruitmentSeed'
 import { personRef } from './mockMembers'
 import { applicantHistoryOf, priorFlagsOf } from './mockApplicantHistory'
 import { canRespond } from './mockRecruitmentResults'
+import { canBookInterview, currentInterviewOf, interviewsOf } from './mockInterviews'
 import { recruitmentStatusOf } from './mockRecruitments'
 import { nowIso } from './mockTime'
 
@@ -74,7 +75,12 @@ export function toMyApplication(application: DbApplication): MyApplication {
     submittedAt: application.submittedAt,
     withdrawnAt: application.withdrawnAt,
     outcome: outcomeOf(application),
-    allowedActions: [...(application.status === 'SUBMITTED' && status === 'OPEN' ? (['WITHDRAW'] as const) : []), ...(canRespond(application) ? (['RESPOND'] as const) : [])],
+    interview: currentInterviewOf(application),
+    allowedActions: [
+      ...(application.status === 'SUBMITTED' && status === 'OPEN' ? (['WITHDRAW'] as const) : []),
+      ...(canRespond(application) ? (['RESPOND'] as const) : []),
+      ...(canBookInterview(application) ? (['BOOK_INTERVIEW'] as const) : []),
+    ],
     version: application.version,
   }
 }
@@ -162,6 +168,7 @@ export function toApplicationSummary(application: DbApplication): ApplicationSum
     totalScore: totalScoreOf(application),
     outcome: outcomeOf(application),
     priorHistory: priorFlagsOf(application),
+    interviews: interviewsOf(application),
     version: application.version,
   }
 }

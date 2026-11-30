@@ -1,4 +1,4 @@
-import { BadgeCheck, CalendarCheck, CalendarDays, CalendarRange, ClipboardList, Megaphone, Pin, UserPlus, Wallet, type LucideIcon } from 'lucide-react'
+import { BadgeCheck, Boxes, CalendarCheck, CalendarDays, CalendarRange, ClipboardList, Megaphone, Pin, UserPlus, Wallet, type LucideIcon } from 'lucide-react'
 import { formatDateTime } from '@/shared/format/formatDate'
 import { cn } from '@/shared/lib/cn'
 import { toneVariants } from '@/shared/ui/tone'
@@ -15,6 +15,7 @@ const categoryIcon: Record<NotificationCategory, LucideIcon> = {
   TERM: CalendarRange,
   RECRUITMENT: UserPlus,
   MEMBERSHIP: UserPlus,
+  ASSET: Boxes,
 }
 
 export function NotificationItem({ item, onOpen }: { item: NotificationSummary; onOpen: (item: NotificationSummary) => void }) {

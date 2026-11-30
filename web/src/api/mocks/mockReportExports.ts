@@ -35,7 +35,7 @@ export function auditExport(actorId: string, clubId: string, report: string, for
   audit({ actorId, clubId, action: 'EXPORT_REPORT', objectType: 'CLUB', objectId: clubId, objectLabel: report, before: null, after: { report, format: format.toUpperCase(), rows }, reason: null })
 }
 
-const slug = (text: string) =>
+export const slug = (text: string) =>
   text
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
@@ -64,6 +64,13 @@ export function clubReportDocument(report: ClubReport): ExportDocument {
         ['Chênh lệch', report.finance.net],
         ['Số dư Quỹ chung', report.finance.generalBalance],
         ['Số dư quỹ sự kiện', report.finance.eventFundsBalance],
+        ['Số tài sản', report.assets.assetCount],
+        ['Chiếc tốt, hỏng, mất, đã thanh lý', `${report.assets.good}, ${report.assets.damaged}, ${report.assets.lost}, ${report.assets.disposed}`],
+        ['Giá trị tài sản còn giữ', report.assets.heldValue],
+        ['Chiếc đang cho mượn', report.assets.onLoan],
+        ['Lượt mượn quá hạn', report.assets.overdueLoans],
+        ['Lượt cho mượn trong kỳ', report.assets.loansInRange],
+        ['Sự cố trong kỳ', report.assets.incidentsInRange],
       ]),
       {
         name: 'Chuyên cần theo buổi',
@@ -90,6 +97,8 @@ export function departmentReportDocument(report: DepartmentReport, clubName: str
   }
 }
 
+const SOURCE_LABELS = { ATTENDANCE: 'Điểm danh', ATTENDANCE_EDIT: 'Sửa điểm danh', TASK: 'Công việc', EVENT_ROLE: 'Vai trò BTC', MANUAL: 'Điều chỉnh thủ công' } as const
+
 export function myReportDocument(report: MyReport, fullName: string): ExportDocument {
   return {
     title: `Báo cáo cá nhân · ${fullName}`,
@@ -106,6 +115,8 @@ export function myReportDocument(report: MyReport, fullName: string): ExportDocu
         ['Việc xong trễ', report.tasks.doneLate],
         ['Việc đang làm', report.tasks.open],
         ['Việc quá hạn', report.tasks.overdue],
+        ['Điểm đóng góp trong kỳ', report.contribution.total],
+        ...report.contribution.bySource.map((row): [string, number] => [`Điểm từ ${SOURCE_LABELS[row.source].toLowerCase()}`, row.points]),
       ]),
       {
         name: 'Đóng quỹ',

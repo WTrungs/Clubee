@@ -2,6 +2,8 @@ import type { PermissionKey } from '@/features/org/model/permissionTypes'
 import type { DbAuditLog } from './mockAudit'
 import { createAdvanceSeed, type DbAdvance } from './seed/advanceSeed'
 import { createAuditSeed } from './seed/auditSeed'
+import { createContributionRecordSeed, createContributionRuleSeed, type DbContributionRecord, type DbContributionRuleSet } from './seed/contributionSeed'
+import { createAssetIncidentSeed, createAssetLoanSeed, createAssetSeed, seedLoanHistory, type DbAsset, type DbAssetIncident, type DbAssetLoan, type DbIncidentPhoto } from './seed/assetSeed'
 import { createDuesSeed, type DbDuesCampaign, type DbDuesItem } from './seed/duesSeed'
 import type { DbGuestMail } from './mockGuests'
 import type { DbStaffSignupRequest } from './mockStaffSignup'
@@ -26,6 +28,8 @@ import {
 import { createClubSeed, type DbClub } from './seed/clubSeed'
 import { createDocumentSeed, createDocumentVersionSeed, type DbDocument, type DbDocumentFile, type DbDocumentVersion } from './seed/documentSeed'
 import { createApplicationSeed, createRecruitmentSeed, type DbApplication, type DbRecruitment } from './seed/recruitmentSeed'
+import { createInterviewBookingSeed, createInterviewSlotSeed, type DbInterviewBooking, type DbInterviewSlot } from './seed/interviewSeed'
+import { createScorecardSeed, type DbScorecard } from './seed/scorecardSeed'
 import {
   createCoHostSeed,
   createEventSeed,
@@ -52,7 +56,11 @@ export type { DbAbsenceRequest, DbAttendance, DbAttendanceCode, DbAttendanceShee
 export type { DbClub } from './seed/clubSeed'
 export type { DbDocument, DbDocumentFile, DbDocumentVersion } from './seed/documentSeed'
 export type { DbApplication, DbRecruitment } from './seed/recruitmentSeed'
+export type { DbInterviewBooking, DbInterviewSlot } from './seed/interviewSeed'
+export type { DbScorecard } from './seed/scorecardSeed'
 export type { DbAdvance } from './seed/advanceSeed'
+export type { DbContributionRecord, DbContributionRuleSet } from './seed/contributionSeed'
+export type { DbAsset, DbAssetHistory, DbAssetIncident, DbAssetLoan, DbIncidentPhoto } from './seed/assetSeed'
 export type { DbDuesCampaign, DbDuesItem } from './seed/duesSeed'
 export type { DbFund, DbTransaction } from './seed/financeSeed'
 export type { DbInvitation } from './seed/invitationSeed'
@@ -69,8 +77,8 @@ export interface DbBacklogItem {
   clubId: string
   membershipId: string
   formerMemberId: string
-  /** Việc đang làm, việc chờ người giao nghiệm thu, hoặc chức vụ cần người thay. */
-  kind: 'TASK' | 'TASK_REVIEW' | 'POSITION'
+  /** Việc đang làm, việc chờ người giao nghiệm thu, chức vụ cần người thay, hoặc tài sản đang mượn chờ thu hồi. */
+  kind: 'TASK' | 'TASK_REVIEW' | 'POSITION' | 'ASSET_LOAN'
   refId: string
   createdAt: string
   /** Ban chủ nhiệm đã xử lý (FR-MEM-09); mục cũng tự thành đã xử lý khi đối tượng không cần thay nữa (`backlogState`). */
@@ -124,6 +132,9 @@ export interface MockDb {
   documentFiles: DbDocumentFile[]
   recruitments: DbRecruitment[]
   applications: DbApplication[]
+  interviewSlots: DbInterviewSlot[]
+  interviewBookings: DbInterviewBooking[]
+  scorecards: DbScorecard[]
   attendance: DbAttendance[]
   attendanceSheets: DbAttendanceSheet[]
   attendanceCodes: DbAttendanceCode[]
@@ -136,6 +147,12 @@ export interface MockDb {
   staffSignupRequests: DbStaffSignupRequest[]
   taskComments: DbTaskComment[]
   attachmentFiles: DbAttachmentFile[]
+  assets: DbAsset[]
+  assetLoans: DbAssetLoan[]
+  assetIncidents: DbAssetIncident[]
+  incidentPhotos: DbIncidentPhoto[]
+  contributionRuleSets: DbContributionRuleSet[]
+  contributionRecords: DbContributionRecord[]
 }
 
 export function createSeed(): MockDb {
@@ -178,6 +195,9 @@ export function createSeed(): MockDb {
     documentVersions: [],
     recruitments: createRecruitmentSeed(),
     applications: createApplicationSeed(),
+    interviewSlots: createInterviewSlotSeed(),
+    interviewBookings: createInterviewBookingSeed(),
+    scorecards: createScorecardSeed(),
     documentFiles: [],
     attendance: createAttendanceSeed(),
     attendanceSheets: createAttendanceSheetSeed(),
@@ -191,10 +211,18 @@ export function createSeed(): MockDb {
     staffSignupRequests: [],
     taskComments: [],
     attachmentFiles: [],
+    assets: createAssetSeed(),
+    assetLoans: createAssetLoanSeed(),
+    assetIncidents: createAssetIncidentSeed(),
+    incidentPhotos: [],
+    contributionRuleSets: createContributionRuleSeed(),
+    contributionRecords: [],
   }
   seed.sessionRegistrations = createSessionRegistrationSeed(seed)
   seed.auditLogs = createAuditSeed(seed)
   seed.documentVersions = createDocumentVersionSeed(seed.documents)
+  seedLoanHistory(seed.assets, seed.assetLoans)
+  seed.contributionRecords = createContributionRecordSeed(seed, seed.contributionRuleSets)
   return seed
 }
 

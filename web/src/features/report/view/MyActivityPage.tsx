@@ -1,7 +1,9 @@
-import { CalendarCheck2, ClipboardList, HandCoins, History, UserRoundX } from 'lucide-react'
+import { Award, CalendarCheck2, ClipboardList, HandCoins, History, UserRoundX } from 'lucide-react'
 import { Link } from 'react-router'
 import { memberStatusDisplay } from '@/features/account/viewModel/memberStatus'
 import { attendanceStatusDisplay } from '@/features/attendance/viewModel/attendanceDisplay'
+import { SOURCE_LABELS } from '@/features/contribution/viewModel/contributionDisplay'
+import { formatPoints } from '@/shared/lib/contributionRules'
 import { duesItemStatusDisplay } from '@/features/finance/viewModel/duesDisplay'
 import { formatDate } from '@/shared/format/formatDate'
 import { formatMoney } from '@/shared/format/formatMoney'
@@ -59,6 +61,17 @@ function ReportTab({ report }: { report: MyReport }) {
             ))}
           </ul>
         )}
+      </Section>
+      <Section title="Điểm đóng góp" icon={<Award aria-hidden className="size-5 text-muted-foreground" />}>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+          <Stat label="Tổng trong kỳ" value={formatPoints(report.contribution.total)} />
+          {report.contribution.bySource.map((row) => (
+            <Stat key={row.source} label={SOURCE_LABELS[row.source]} value={formatPoints(row.points)} />
+          ))}
+        </div>
+        <Link to={`/clubs/${encodeURIComponent(report.club.id)}/contributions?tab=mine`} className="text-sm font-semibold text-primary hover:underline">
+          Xem từng bản ghi điểm
+        </Link>
       </Section>
     </div>
   )

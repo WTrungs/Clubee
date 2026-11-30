@@ -44,6 +44,7 @@ const eventItem = (overrides: Partial<HandoverItem>): HandoverItem => ({
   fund: null,
   advance: null,
   documents: null,
+  assets: null,
   task: null,
   event: { status: 'REGISTRATION_OPEN', startAt: '2026-12-20T18:00:00+07:00', endAt: '2026-12-20T21:00:00+07:00', lead: { id: 'u-bao', fullName: 'Trần Quốc Bảo' }, openTaskCount: 0, needsLeadDecision: true },
   eventLead: null,

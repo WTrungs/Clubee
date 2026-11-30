@@ -16,11 +16,11 @@ const withEmailOff = (categories: NotificationChannelPreference[], category: str
 const recipient = (notificationId: string | undefined, userId: string) => db.notificationRecipients.find((row) => row.notificationId === notificationId && row.userId === userId)
 
 describe('tùy chọn thông báo (FR-ACC-07)', () => {
-  it('chưa lưu lần nào thì bật hết email và push cho 9 loại', async () => {
+  it('chưa lưu lần nào thì bật hết email và push cho 10 loại', async () => {
     signInAs('u-ha')
     const preferences = await notificationRepository.preferences()
     expect(preferences.version).toBe(0)
-    expect(preferences.categories).toHaveLength(9)
+    expect(preferences.categories).toHaveLength(10)
     expect(preferences.categories.every((item) => item.email && item.push)).toBe(true)
   })
 

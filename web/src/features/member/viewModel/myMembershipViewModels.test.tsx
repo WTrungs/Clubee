@@ -41,7 +41,8 @@ describe('leave and resign display (FR-MEM-07, BR-MEM-03)', () => {
     expect(resignBlockerLink({ kind: 'TASK_REVIEW', refId: 't-a b', clubId: 'c-english', title: 'A' })).toBe('/me/tasks?task=t-a%20b&taskClub=c-english')
     expect(resignBlockerLink({ kind: 'POSITION', refId: 'p-1', clubId: 'c-guitar', title: 'Trưởng ban' })).toBeNull()
     expect(resignBlockerLink({ kind: 'ADVANCE', refId: 'adv-1', clubId: 'c-guitar', title: 'Dây đàn' })).toBe('/clubs/c-guitar/finance?adv=adv-1')
-    expect(resignBlockerGroups.map((group) => group.kind)).toEqual(['POSITION', 'TASK', 'TASK_REVIEW', 'ADVANCE', 'APPOINTMENT'])
+    expect(resignBlockerLink({ kind: 'ASSET_LOAN', refId: 'loan-1', clubId: 'c-guitar', title: '1 Loa' })).toBe('/clubs/c-guitar/assets?tab=loans&loan=loan-1')
+    expect(resignBlockerGroups.map((group) => group.kind)).toEqual(['POSITION', 'TASK', 'TASK_REVIEW', 'ADVANCE', 'ASSET_LOAN', 'APPOINTMENT'])
   })
 })
 

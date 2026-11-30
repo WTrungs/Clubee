@@ -49,6 +49,13 @@ export type ClubAction =
   | 'MANAGE_NEWS'
   /** FR-MEM-11: ban chủ nhiệm xuất danh sách thành viên ra Excel. */
   | 'EXPORT_MEMBERS'
+  /** FR-AST-01: người có quyền Quản lý tài sản (mặc định ban chủ nhiệm) nhập tài sản, duyệt mượn, ghi sự cố. */
+  | 'MANAGE_ASSETS'
+  /** FR-KPI-01, 03, 04: ban chủ nhiệm sửa quy tắc điểm, điều chỉnh điểm, xem điểm mọi người. */
+  | 'MANAGE_CONTRIBUTIONS'
+  /** FR-KPI-05: xem bảng xếp hạng điểm (ban chủ nhiệm luôn; thành viên khi CLB bật). */
+  | 'VIEW_CONTRIBUTION_LEADERBOARD'
+  | 'VIEW_JUDGING'
 
 /** ST-CLB: Hoạt động ↔ Tạm ngừng; Hoạt động, Tạm ngừng → Giải thể. */
 export type ClubStatus = 'ACTIVE' | 'SUSPENDED' | 'DISSOLVED'
@@ -135,6 +142,8 @@ export interface UpdateClubRequest extends CreateClubRequest {
 export interface ClubSettingsValues {
   /** Có bước thử việc khi duyệt gia nhập. */
   probationStep: boolean
+  /** FR-KPI-05: bật bảng xếp hạng điểm đóng góp toàn CLB (mặc định tắt). */
+  contributionLeaderboardEnabled: boolean
   /** Số ngày liên kết mời gia nhập còn hiệu lực. */
   inviteLinkDays: number
   /** Số phút mở điểm danh QR trước giờ bắt đầu (BR-ATT-02). */

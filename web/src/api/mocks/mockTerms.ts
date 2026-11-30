@@ -302,7 +302,7 @@ export function lastPresidentHint(clubId: string): string {
 const TASK_FINISHED: TaskStatus[] = ['DONE', 'CANCELLED']
 /** Dự thảo là riêng tư của người đề xuất; Đã đóng, Đã hủy thì không còn gì để bàn giao. */
 const EVENT_NOT_HANDED_OVER: EventStatus[] = ['DRAFT', 'CLOSED', 'CANCELLED']
-const KIND_ORDER: Record<HandoverItemKind, number> = { FUND: 0, ADVANCE: 1, EVENT: 2, TASK: 3, DOCUMENTS: 4 }
+const KIND_ORDER: Record<HandoverItemKind, number> = { FUND: 0, ADVANCE: 1, EVENT: 2, TASK: 3, DOCUMENTS: 4, ASSETS: 5 }
 /** Tạm ứng còn tiền phải theo dõi: đã duyệt chưa ứng, đã ứng, quyết toán một phần. */
 const ADVANCE_HANDED_OVER: AdvanceStatus[] = ['APPROVED', 'DISBURSED', 'PARTIALLY_SETTLED']
 const ADVANCE_STATUS_LABEL: Record<AdvanceStatus, string> = {
@@ -327,6 +327,17 @@ export function isLeadCandidate(clubId: string, userId: string): boolean {
 /** Số tài liệu gắn một nhiệm kỳ (FR-TERM-04 bổ sung). */
 export const termDocumentCount = (termId: string) => db.documents.filter((document) => document.termId === termId).length
 
+const clubAssets = (clubId: string) => db.assets.filter((asset) => asset.clubId === clubId)
+
+/** Tổng số chiếc theo tình trạng của mọi tài sản, dạng chữ để so lệch, ví dụ "good:5|damaged:1|lost:0|disposed:0". */
+export function assetUnitsKey(clubId: string): string {
+  const total = { good: 0, damaged: 0, lost: 0, disposed: 0 }
+  for (const asset of clubAssets(clubId)) for (const key of Object.keys(total) as Array<keyof typeof total>) total[key] += asset.quantities[key]
+  return Object.entries(total).map(([key, value]) => `${key}:${value}`).join('|')
+}
+
+export const onLoanIdsOf = (clubId: string) => db.assetLoans.filter((loan) => loan.clubId === clubId && loan.status === 'ON_LOAN').map((loan) => loan.id)
+
 /** Tạm ứng đã ứng thì còn phải quyết toán phần chưa có chứng từ được xác nhận; đã duyệt chưa ứng thì cả khoản. */
 export function advanceOutstanding(advance: (typeof db.advances)[number]): number {
   return HELD_STATUSES.includes(advance.status) ? Math.max(0, advance.amount - confirmedAmountOf(advance)) : advance.amount
@@ -343,6 +354,7 @@ function handoverTargets(handover: DbHandover): Array<Pick<DbHandoverItem, 'kind
       .filter((task) => task.clubId === clubId && task.scopeType === 'DEPARTMENT' && !TASK_FINISHED.includes(task.status))
       .map((task) => ({ kind: 'TASK' as const, refId: task.id })),
     ...(termDocumentCount(handover.fromTermId) > 0 ? [{ kind: 'DOCUMENTS' as const, refId: handover.fromTermId }] : []),
+    ...(clubAssets(clubId).length > 0 ? [{ kind: 'ASSETS' as const, refId: clubId }] : []),
   ]
 }
 
@@ -355,6 +367,7 @@ function resolvedReason(item: Pick<DbHandoverItem, 'kind' | 'refId'>): string | 
     return status === 'REJECTED' ? 'Tạm ứng đã bị từ chối nên không cần bàn giao nữa.' : 'Tạm ứng đã quyết toán xong nên không cần bàn giao nữa.'
   }
   if (item.kind === 'DOCUMENTS') return termDocumentCount(item.refId) > 0 ? null : 'Nhiệm kỳ không còn tài liệu nào nên không cần bàn giao nữa.'
+  if (item.kind === 'ASSETS') return clubAssets(item.refId).length > 0 ? null : 'CLB không còn tài sản nào nên không cần bàn giao nữa.'
   if (item.kind === 'TASK') {
     const status = db.tasks.find((task) => task.id === item.refId)?.status
     if (status === 'DONE') return 'Công việc đã hoàn thành nên không cần bàn giao nữa.'
@@ -379,6 +392,7 @@ function currentSnapshot(item: Pick<DbHandoverItem, 'kind' | 'refId'>): DbHandov
     return { kind: 'ADVANCE', status: advance?.status ?? 'SETTLED', outstanding: advance ? advanceOutstanding(advance) : 0 }
   }
   if (item.kind === 'DOCUMENTS') return { kind: 'DOCUMENTS', count: termDocumentCount(item.refId) }
+  if (item.kind === 'ASSETS') return { kind: 'ASSETS', units: assetUnitsKey(item.refId), onLoanIds: onLoanIdsOf(item.refId) }
   const status = db.events.find((event) => event.id === item.refId)?.status
   return { kind: 'EVENT', leadId: positionHolderOf('EVENT_LEAD', item.refId), needsLeadDecision: status !== undefined && EVENT_STAFF_ACTIVE.includes(status) }
 }
@@ -405,6 +419,14 @@ function driftNote(item: DbHandoverItem, next: DbHandoverSnapshot, clubId: strin
   }
   if (before.kind === 'DOCUMENTS' && next.kind === 'DOCUMENTS') {
     return before.count === next.count ? null : `Số tài liệu đổi từ ${before.count} thành ${next.count} sau khi xác nhận.`
+  }
+  if (before.kind === 'ASSETS' && next.kind === 'ASSETS') {
+    const added = next.onLoanIds.filter((id) => !before.onLoanIds.includes(id)).length
+    const parts = [
+      ...(before.units !== next.units ? ['Số chiếc theo tình trạng của tài sản đã đổi sau khi xác nhận.'] : []),
+      ...(added > 0 ? [`Có thêm ${added} lượt cho mượn sau khi xác nhận.`] : []),
+    ]
+    return parts.length > 0 ? parts.join(' ') : null
   }
   if (before.kind === 'TASK' && next.kind === 'TASK') {
     return before.ownerId === next.ownerId ? null : `Người làm đổi từ ${nameOf(before.ownerId)} thành ${nameOf(next.ownerId)} sau khi xác nhận.`
@@ -470,7 +492,7 @@ export function syncHandoverItems(handover: DbHandover): void {
 
 export function handoverCounts(handoverId: string): HandoverCounts {
   const empty = (): HandoverItemCounts => ({ total: 0, pending: 0, confirmed: 0, resolved: 0 })
-  const counts: HandoverCounts = { ...empty(), byKind: { FUND: empty(), ADVANCE: empty(), EVENT: empty(), TASK: empty(), DOCUMENTS: empty() } }
+  const counts: HandoverCounts = { ...empty(), byKind: { FUND: empty(), ADVANCE: empty(), EVENT: empty(), TASK: empty(), DOCUMENTS: empty(), ASSETS: empty() } }
   const field = { PENDING: 'pending', CONFIRMED: 'confirmed', RESOLVED: 'resolved' } as const
   for (const item of handoverItemsOf(handoverId)) {
     for (const bucket of [counts, counts.byKind[item.kind]]) {
@@ -489,7 +511,7 @@ function itemSortKey(item: DbHandoverItem): string {
   }
   if (item.kind === 'EVENT') return db.events.find((event) => event.id === item.refId)?.startAt ?? ''
   if (item.kind === 'ADVANCE') return db.advances.find((advance) => advance.id === item.refId)?.settleBy ?? ''
-  if (item.kind === 'DOCUMENTS') return ''
+  if (item.kind === 'DOCUMENTS' || item.kind === 'ASSETS') return ''
   return db.tasks.find((task) => task.id === item.refId)?.dueAt ?? ''
 }
 

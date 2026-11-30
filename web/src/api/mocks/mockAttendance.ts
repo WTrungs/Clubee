@@ -23,6 +23,7 @@ import { absenceNoteOf, approvedAbsentees } from './mockAbsence'
 import { holdsSeat } from './mockRegistrations'
 import { activeSessionRegistrations } from './mockSessionRegistrations'
 import { audit } from './mockAudit'
+import { recordAttendanceEdit, recordAttendancePoints } from './mockContributions'
 import { eventTarget, notify, sessionTarget } from './mockNotifications'
 import { nowIso, shiftDate, toVnIso } from './mockTime'
 import { DEFAULT_ATTENDANCE_LEAD_MINUTES, DEFAULT_QR_ROTATE_SECONDS } from './seed/attendanceSeed'
@@ -396,6 +397,7 @@ export function closeAttendance(activity: AttendanceActivity, day: string | null
     })
   }
   Object.assign(sheet, { closedAt: at, closedBy: actorId, version: sheet.version + 1 })
+  recordAttendancePoints(activity, day, recordsOf(activity, day), at)
   return unmarked.length
 }
 
@@ -437,6 +439,7 @@ export function editClosedAttendance(
     db.attendance.push(record)
   }
   sheet.version += 1
+  if (sheet.closedAt) recordAttendanceEdit(activity, day, userId, from, status, sheet.closedAt, at)
   audit({
     actorId,
     clubId: activity.clubId,
