@@ -1,5 +1,5 @@
 import { motion } from 'motion/react'
-import { ArrowLeft, Building2, CalendarClock, CalendarHeart, LogIn, MapPin, Newspaper, Send, UserPlus, Users } from 'lucide-react'
+import { ArrowLeft, Building2, CalendarClock, CalendarHeart, LogIn, MapPin, Send, UserPlus, Users } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '@/api/apiError'
 import { formatEventTime, publicSeatsText } from '@/features/event/viewModel/eventDisplay'
@@ -93,7 +93,7 @@ export function PublicClubPage() {
             {club.guestEvents.length === 0 ? (
               <EmptyState icon={CalendarHeart} title="Chưa có sự kiện nào mở cho khách" />
             ) : (
-              <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+              <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {club.guestEvents.map((event) => (
                   <li key={event.id}>
                     <Link
@@ -128,7 +128,7 @@ export function PublicClubPage() {
             {club.openRecruitments.length === 0 ? (
               <EmptyState icon={Users} title="Chưa có đợt tuyển nào đang mở" />
             ) : (
-              <motion.ul variants={listVariants} initial="initial" animate="animate" className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+              <motion.ul variants={listVariants} initial="initial" animate="animate" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {club.openRecruitments.map((recruitment) => (
                   <motion.li key={recruitment.id} variants={itemVariants} className="flex min-w-0 flex-col gap-3 rounded-2xl border bg-card p-4 shadow-sm">
                     <div className="min-w-0 space-y-1">
@@ -159,8 +159,7 @@ export function PublicClubPage() {
 
           {club.news.length > 0 && (
             <section aria-labelledby="public-news" className="space-y-3">
-              <h2 id="public-news" className="flex items-center gap-2 text-lg font-bold">
-                <Newspaper aria-hidden className="size-5 text-primary" />
+              <h2 id="public-news" className="text-lg font-bold">
                 Tin tức
               </h2>
               <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -170,7 +169,7 @@ export function PublicClubPage() {
                       to={`/explore/${encodeURIComponent(club.id)}/news/${encodeURIComponent(news.id)}`}
                       className="flex h-full flex-col overflow-hidden rounded-2xl border bg-card shadow-sm transition-colors hover:border-primary/40"
                     >
-                      <NewsCover imageUrl={news.imageUrl} />
+                      {news.imageUrl && <NewsCover imageUrl={news.imageUrl} />}
                       <span className="flex flex-1 flex-col gap-1.5 p-4">
                         <span className="line-clamp-2 font-semibold">{news.title}</span>
                         <span className="line-clamp-3 text-sm text-muted-foreground">{news.excerpt}</span>
