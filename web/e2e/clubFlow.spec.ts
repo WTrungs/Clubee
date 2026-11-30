@@ -25,8 +25,7 @@ test.describe('CLB', () => {
 
     await expect(page.getByText('Đã tạo CLB Nhiếp ảnh Sinh viên.', { exact: false })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'CLB Nhiếp ảnh Sinh viên', level: 1 })).toBeVisible()
-    await expect(page.getByText('Nghệ thuật - NASV - Nhiệm kỳ đầu tiên')).toBeVisible()
-    await expect(page.getByText('Chủ nhiệm', { exact: true }).first()).toBeVisible()
+    await expect(page.getByText('Chụp ảnh, triển lãm và dạy nhiếp ảnh cơ bản cho tân sinh viên.')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Quản lý CLB' })).toBeVisible()
     await snap(page, testInfo, 'newClubOverview')
   })

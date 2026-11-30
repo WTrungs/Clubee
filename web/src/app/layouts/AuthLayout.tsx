@@ -79,7 +79,7 @@ export function AuthLayout() {
 
   return (
     <div className="grid min-h-dvh grid-cols-1 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
-      <aside className="hidden flex-col justify-between bg-brand p-10 text-brand-foreground lg:flex xl:p-14">
+      <aside className="hidden flex-col justify-between bg-brand p-10 text-brand-foreground lg:flex">
         <div className="inline-flex items-center gap-2.5 text-lg font-extrabold">
           Clubee
         </div>

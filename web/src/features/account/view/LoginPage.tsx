@@ -81,16 +81,16 @@ export function LoginPage() {
             className="flex items-center gap-2 text-sm font-bold"
           >
             <FlaskConical aria-hidden className="size-4 text-primary" />
-            Tài khoản demo (chế độ mock)
+            Tài khoản demo
           </h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Chọn vai trò; mật khẩu bất kỳ từ 8 ký tự.
+            Mật khẩu cho các tài khoản demo là 8 ký tự bất kỳ
           </p>
           <motion.ul
             variants={listVariants}
             initial="initial"
             animate="animate"
-            className="mt-2.5 grid grid-cols-2 gap-2"
+            className="mt-2.5 grid grid-cols-3 gap-2"
           >
             {vm.demoAccounts.map((account) => (
               <motion.li
@@ -104,7 +104,7 @@ export function LoginPage() {
                   onClick={() => vm.pickDemoAccount(account.email)}
                   className="flex min-h-12 w-full items-center gap-2 rounded-xl border bg-card px-2.5 py-2 text-left transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md"
                 >
-                  <Avatar name={account.fullName} size="sm" />
+                  <Avatar name={account.fullName} size="sm" className="max-sm:hidden" />
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-semibold">
                       {account.roleLabel}

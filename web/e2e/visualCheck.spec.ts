@@ -4,7 +4,7 @@ import { expectNoVerticalScroll, loginAs, snap, useDarkTheme } from './helpers.t
 test.describe('Tài khoản', () => {
   test('các trang khách', async ({ page }, testInfo) => {
     await page.goto('/login')
-    await expect(page.getByRole('heading', { name: 'Chào mừng trở lại' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Chào mừng bạn trở lại' })).toBeVisible()
     await expectNoVerticalScroll(page)
     const viewport = page.viewportSize()
     if (viewport) {
@@ -67,7 +67,7 @@ test.describe('Tài khoản', () => {
     await page.getByRole('button', { name: /Tài khoản:/ }).click()
     await page.getByRole('menuitem', { name: 'Đăng xuất' }).click()
     await page.waitForURL('**/login')
-    await expect(page.getByRole('heading', { name: 'Chào mừng trở lại' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Chào mừng bạn trở lại' })).toBeVisible()
     expect(errors).toEqual([])
   })
 

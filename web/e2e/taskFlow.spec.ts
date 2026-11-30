@@ -108,7 +108,7 @@ test.describe('Công việc', () => {
     await snap(page, testInfo, 'taskChangeDue', { fullPage: false })
     await due.getByRole('button', { name: 'Lưu hạn mới' }).click()
     await settleToast(page, 'Đã đổi hạn công việc.')
-    await expect(detail.getByText(new RegExp(`đổi hạn từ .+ thành ${nextDue}`))).toBeVisible()
+    await expect(detail.getByText(new RegExp(`đổi hạn từ .+ thành \\d{2}:\\d{2} ${nextDue}`))).toBeVisible()
     await page.keyboard.press('Escape')
 
     detail = await openTask('Viết bài giới thiệu thành viên mới')

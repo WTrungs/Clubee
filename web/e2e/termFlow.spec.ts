@@ -72,7 +72,9 @@ test.describe('Nhiệm kỳ', () => {
     await loginAs(page, 'anh.nguyen@demo.test')
     await page.goto('/clubs/c-guitar/terms')
     const current = page.getByRole('region', { name: 'Nhiệm kỳ 2026–2027' })
-    const period = (await current.getByText(/^\d{2}\/\d{2}\/\d{4} – \d{2}\/\d{2}\/\d{4}/).textContent()) ?? ''
+    await current.getByRole('button', { name: 'Thời gian nhiệm kỳ' }).click()
+    const period = (await page.getByRole('dialog', { name: 'Thời gian nhiệm kỳ' }).textContent()) ?? ''
+    await page.keyboard.press('Escape')
     const oldEnd = parseVn(period.split(' – ')[1]?.slice(0, 10) ?? '')
     const newEnd = vnText(addDays(oldEnd, 60))
 
