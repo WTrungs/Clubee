@@ -85,10 +85,7 @@ export function MyClubsPage() {
                     <ClubMonogram clubId={membership.clubId} shortName={membership.shortName} logoUrl={membership.logoUrl} className="size-14 rounded-2xl text-base ring-4 ring-card" />
                     <span className="space-y-1">
                       <span className="block text-lg leading-snug font-bold">{membership.clubName}</span>
-                      <span className="block text-sm text-muted-foreground">
-                        {membership.field}
-                        {membership.departmentName && ` - Ban ${membership.departmentName}`}
-                      </span>
+                      <span className="block text-sm text-muted-foreground">{membership.field}</span>
                     </span>
                     <span className="flex flex-wrap gap-1.5">
                       <Badge tone={status.tone}>
@@ -100,6 +97,7 @@ export function MyClubsPage() {
                           {title}
                         </Badge>
                       ))}
+                      {membership.departmentName && <Badge tone="neutral">Ban {membership.departmentName}</Badge>}
                     </span>
                     <span className="mt-auto flex items-center justify-between border-t pt-3 text-sm">
                       <span className="inline-flex items-center gap-1.5 text-muted-foreground">
