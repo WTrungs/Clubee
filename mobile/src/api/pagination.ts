@@ -15,3 +15,10 @@ export interface PageRequest {
 }
 
 export const DEFAULT_PAGE_SIZE = 20
+
+/** Đọc tiếp các trang khi API chưa có bộ lọc, để tìm kiếm không chỉ lọc trang đang thấy. */
+export async function collectPageContent<T>(first: Page<T>, loadPage: (page: number) => Promise<Page<T>>): Promise<T[]> {
+  const rows = [...first.content]
+  for (let page = 1; page < first.totalPages; page++) rows.push(...(await loadPage(page)).content)
+  return rows
+}

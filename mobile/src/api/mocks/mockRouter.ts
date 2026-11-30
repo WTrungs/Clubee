@@ -23,6 +23,7 @@ import { nowIso, vnDayAt } from '@/shared/format/formatDate'
 import { REASON_MAX, REASON_MIN } from '@/shared/lib/reasonRules'
 import { matchesKeyword } from '@/shared/lib/searchText'
 import { ALL_NOTIFICATION_CATEGORIES, buildClubDetail, buildCurrentUser, mockDb, type MockMembership, type MockUser } from './mockDb'
+import { dispatchMemberFeatureMock } from './memberFeaturesMock'
 
 function delay(ms = 180): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
@@ -678,5 +679,7 @@ export async function mockDispatch<T>(method: string, fullPath: string, body?: u
     return result as T
   }
 
+  const memberResult = dispatchMemberFeatureMock(method, path, query, body, requireUser())
+  if (memberResult !== undefined) return memberResult as T
   problem(404, `Mock chưa hỗ trợ endpoint: ${method} ${path}`, 'MOCK_NOT_IMPLEMENTED')
 }
