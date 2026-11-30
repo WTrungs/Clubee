@@ -43,6 +43,7 @@
     "android": "expo start --android",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
+    "test:member": "node --test tests/memberFeatures.test.cjs",
     "export:android": "expo export --platform android"
   },
   "private": true
