@@ -77,7 +77,7 @@ export function AttendanceScanPage() {
       <PageHeader title="Quét mã điểm danh" />
 
       <div className={cn('relative aspect-square overflow-hidden rounded-2xl border bg-brand', !cameraLive && 'hidden')}>
-        <video ref={videoRef} playsInline muted autoPlay aria-label="Hình từ camera" className="size-full object-cover" />
+        <video ref={videoRef} playsInline muted autoPlay aria-label="Hình từ camera" className={cn('size-full object-cover', vm.mirrorCamera && '-scale-x-100')} />
         <div aria-hidden className="pointer-events-none absolute inset-[14%] rounded-2xl border-2 border-brand-foreground/80" />
         {vm.cameraStatus === 'starting' && (
           <div className="absolute inset-0 flex items-center justify-center text-sm font-medium text-brand-foreground">
