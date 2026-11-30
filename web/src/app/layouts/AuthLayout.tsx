@@ -124,13 +124,16 @@ export function AuthLayout() {
         <div className="flex items-center justify-between gap-2">
           <Logo className="lg:invisible" />
           <div className="flex items-center gap-1">
-            <Link to="/explore" className="inline-flex h-11 items-center rounded-lg px-3 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+            <Link
+              to="/explore"
+              className="inline-flex h-11 items-center rounded-lg px-3 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
               Danh sách CLB
             </Link>
             <ThemeToggle />
           </div>
         </div>
-        <div className="flex flex-1 items-center justify-center py-8">
+        <div className="flex flex-1 items-center justify-center py-8 sm:pb-[max(2rem,14vh)]">
           <div className="w-full max-w-md">
             <AnimatePresence mode="wait" initial={false}>
               {outlet && (
