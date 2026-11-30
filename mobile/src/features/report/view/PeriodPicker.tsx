@@ -26,8 +26,8 @@ export function PeriodPicker({ clubId, value, onChange }: { clubId: string; valu
   return <View className="gap-3">
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>{kinds.map((k) => <FilterChip key={k.value} label={k.label} selected={kind === k.value} onPress={() => { setKind(k.value); setError(null); onChange(null) }} />)}</ScrollView>
     {periods.isPending ? <LoadingBlock label="Đang tải các kỳ…" /> : periods.error ? <ErrorState error={periods.error} onRetry={() => { void periods.refetch() }} /> : kind !== 'CUSTOM' ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>{options?.map((p) => <FilterChip key={p.key} label={p.label} selected={value?.key === p.key && value.period === p.kind} onPress={() => onChange({ period: p.kind, key: p.key })} />)}</ScrollView> : <>
-      <FormField label="Từ ngày (dd/mm/yyyy)"><Input value={fromText} onChangeText={setFromText} placeholder="01/11/2026" keyboardType="numbers-and-punctuation" maxLength={10} /></FormField>
-      <FormField label="Đến ngày (dd/mm/yyyy)"><Input value={toText} onChangeText={setToText} placeholder="30/11/2026" keyboardType="numbers-and-punctuation" maxLength={10} /></FormField>
+      <FormField label="Từ ngày (dd/mm/yyyy)"><Input value={fromText} onChangeText={setFromText} placeholder="01/11/2026" maxLength={10} /></FormField>
+      <FormField label="Đến ngày (dd/mm/yyyy)"><Input value={toText} onChangeText={setToText} placeholder="30/11/2026" maxLength={10} /></FormField>
       <FormAlert message={error} />
       <Button variant="outline" onPress={() => {
         const from = parseVnDate(fromText), to = parseVnDate(toText)

@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 import { Text, View } from 'react-native'
-import { getErrorMessage, isConflict } from '@/api/apiError'
+import { ApiError, getErrorMessage, isConflict } from '@/api/apiError'
 import type { FileRef, PickedFile } from '@/api/commonTypes'
 import { useSession } from '@/features/club/viewModel/ClubContext'
 import { formatDateTime } from '@/shared/format/formatDate'
@@ -12,7 +12,6 @@ import { Badge } from '@/shared/ui/Badge'
 import { BottomSheet } from '@/shared/ui/BottomSheet'
 import { Button } from '@/shared/ui/Button'
 import { Card } from '@/shared/ui/Card'
-import { ClubBannerHeader } from '@/shared/ui/ClubBannerHeader'
 import { ConfirmDialog } from '@/shared/ui/Dialogs'
 import { FilePickerButton } from '@/shared/ui/FilePickerButton'
 import { FormAlert, FormField, Input } from '@/shared/ui/Input'
@@ -43,7 +42,7 @@ function TaskContent({ clubId, id }: { clubId: string; id: string }) {
     const ids: string[] = []
     for (const file of picked) {
       const valid = validateUploadFile(file)
-      if (!valid.ok) throw new Error(valid.message)
+      if (!valid.ok) throw new ApiError(422, { detail: valid.message, code: 'INVALID_FILE' })
       ids.push((await taskRepository.upload(clubId, id, file)).id)
     }
     return ids
@@ -69,7 +68,7 @@ function TaskContent({ clubId, id }: { clubId: string; id: string }) {
     onError: (error) => { toast.error(getErrorMessage(error)); setHiding(null); void refresh() },
   })
   const task = detail.data, pending = mutation.isPending
-  return <ScreenContainer keyboard edges={['left', 'right', 'bottom']} header={<ClubBannerHeader title="Chi tiết công việc" />} refreshing={detail.isRefetching} onRefresh={() => { void refresh() }}>
+  return <ScreenContainer keyboard edges={['left', 'right', 'bottom']} refreshing={detail.isRefetching} onRefresh={() => { void refresh() }}>
     {detail.isPending ? <LoadingBlock /> : detail.error ? <ErrorState error={detail.error} onRetry={() => { void detail.refetch() }} /> : task ? <View className="gap-4 pb-4">
       {conflict && <FormAlert message="Dữ liệu vừa thay đổi. Đã tải lại bản mới nhất; kiểm tra nội dung rồi thao tác lại." />}
       <Card className="gap-3">

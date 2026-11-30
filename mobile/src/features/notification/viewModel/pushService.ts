@@ -55,12 +55,18 @@ export function resolveNotificationRoute(target: NotificationTarget | null): Hre
     case 'APPLICATION':
       return '/applications'
     case 'SESSION':
-      return '/(tabs)/schedule'
+      return target.id && target.clubId
+        ? { pathname: '/sessions/[id]', params: { id: target.id, clubId: target.clubId } }
+        : '/(tabs)/schedule'
     case 'EVENT':
     case 'EVENT_SHARED':
-      return '/(tabs)/schedule'
+      return target.id && target.clubId
+        ? { pathname: '/events/[id]', params: { id: target.id, clubId: target.clubId } }
+        : '/(tabs)/schedule'
     case 'TASK':
-      return '/(tabs)/tasks'
+      return target.id && target.clubId
+        ? { pathname: '/tasks/[id]', params: { id: target.id, clubId: target.clubId } }
+        : '/(tabs)/tasks'
     case 'DUES':
     case 'FINANCE':
       return '/personal-hub?section=dues'

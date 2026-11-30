@@ -11,7 +11,6 @@ import { useAppTheme } from '@/shared/theme/ThemeProvider'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
 import { Card } from '@/shared/ui/Card'
-import { ClubBannerHeader } from '@/shared/ui/ClubBannerHeader'
 import { ConfirmDialog, ReasonDialog } from '@/shared/ui/Dialogs'
 import { ScreenContainer } from '@/shared/ui/ScreenContainer'
 import { ErrorState, LoadingBlock } from '@/shared/ui/StateViews'
@@ -53,7 +52,7 @@ function ActivityContent({ kind, clubId, id }: { kind: 'SESSION' | 'EVENT'; club
   const canCancel = Boolean(reg?.allowedActions.includes('CANCEL') && Date.parse(reg.cancelDeadline) > Date.now())
   const canRegister = Boolean(data?.allowedActions.includes('REGISTER') && Date.parse(data.registrationDeadline ?? data.startAt) > Date.now())
   const count = event?.confirmedCount ?? session?.seats?.taken ?? 0, waitlist = event?.waitlistCount ?? session?.seats?.waitlist ?? 0
-  return <ScreenContainer edges={['left', 'right', 'bottom']} header={<ClubBannerHeader title={kind === 'EVENT' ? 'Chi tiết sự kiện' : 'Chi tiết buổi sinh hoạt'} />} refreshing={detail.isRefetching} onRefresh={() => { void detail.refetch() }}>
+  return <ScreenContainer edges={['left', 'right', 'bottom']} refreshing={detail.isRefetching} onRefresh={() => { void detail.refetch() }}>
     {detail.isPending ? <LoadingBlock /> : detail.error ? <ErrorState error={detail.error} onRetry={() => { void detail.refetch() }} /> : data ? <View className="gap-4 pb-4">
       <Card className="gap-3">
         <Badge label={event ? eventLabels[event.status] : cancelled ? 'Đã hủy' : session?.attendanceClosed ? 'Đã chốt điểm danh' : 'Buổi sinh hoạt'} tone={cancelled ? 'danger' : 'info'} />
