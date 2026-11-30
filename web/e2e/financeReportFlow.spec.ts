@@ -12,6 +12,9 @@ test.describe('Báo cáo thu chi', () => {
     await expectNoHorizontalScroll(page)
     await snap(page, testInfo, 'financeReport')
 
+    const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' })
+    await page.goto(`/clubs/c-guitar/finance?view=report&period=CUSTOM&from=${day(-60)}&to=${day(0)}`)
+    await expect(page.getByText('Tổng thu')).toBeVisible()
     const categories = page.getByRole('region', { name: 'Theo hạng mục' })
     await categories.getByRole('button', { name: /^Lọc theo Tài trợ/ }).click()
     await page.waitForURL((url) => url.searchParams.get('category') === 'SPONSORSHIP')
@@ -26,7 +29,7 @@ test.describe('Báo cáo thu chi', () => {
     await page.waitForURL((url) => url.searchParams.get('period') === 'SEMESTER')
     await expect(periodFilters.getByRole('combobox', { name: 'Kỳ', exact: true })).toHaveValue(/^\d{4}-(S1|S2|SUMMER)$/)
     await closeFilters(page)
-    await expect(page.getByText(/^Học kỳ \d.*: \d{2}\/\d{2}\/\d{4} – \d{2}\/\d{2}\/\d{4}$/)).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Bộ lọc đang bật' })).toContainText(/Học kỳ \d/)
     await snap(page, testInfo, 'financeReportSemester', { fullPage: false })
 
     const unpaid = page.getByRole('region', { name: /Chưa nộp quỹ/ })

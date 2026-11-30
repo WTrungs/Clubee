@@ -144,10 +144,11 @@ describe('report figures (FR-FIN-12, BR-FIN-02)', () => {
 describe('report filters and periods given by the caller (FR-FIN-12)', () => {
   it('filters by category and by event fund, together with the period', async () => {
     signInAs('u-anh')
-    const all = await monthReport()
+    const recent = { period: 'CUSTOM' as const, from: vnDate(-60), to: vnDate(0) }
+    const all = await financeReportRepository.get('c-guitar', recent)
     const category = all.byCategory[0]?.category
-    if (!category) throw new Error('Tháng này chưa có giao dịch')
-    const byCategory = await monthReport({ category })
+    if (!category) throw new Error('60 ngày qua chưa có giao dịch')
+    const byCategory = await financeReportRepository.get('c-guitar', { ...recent, category })
     expect(byCategory.category).toBe(category)
     expect(byCategory.byCategory.map((row) => row.category)).toEqual([category])
 
@@ -244,7 +245,7 @@ describe('useFinanceReportViewModel (FR-FIN-12)', () => {
 describe('FinanceReportPanel (FR-FIN-12)', () => {
   it('shows the figures and filters by a category row', async () => {
     signInAs('u-anh')
-    render(<FinanceReportPanel active />, { wrapper: await clubWrapper() })
+    render(<FinanceReportPanel active />, { wrapper: await clubWrapper(`/clubs/c-guitar/finance?view=report&period=CUSTOM&from=${vnDate(-60)}&to=${vnDate(0)}`) })
     expect(await screen.findByText('Tổng thu')).toBeInTheDocument()
     const categories = screen.getByRole('region', { name: 'Theo hạng mục' })
     const first = within(categories).getAllByRole('button')[0]
