@@ -90,7 +90,8 @@ export function AuthLayout() {
             transition={{ duration: duration.slow, ease: easeOut }}
           >
             <h2 className="max-w-md text-4xl leading-tight font-extrabold tracking-tight text-balance">
-              Mọi hoạt động của CLB gói gọn trong một nơi
+              Mọi hoạt động của CLB trong một nơi, giúp bạn quản lý dễ dàng và
+              hiệu quả hơn
             </h2>
           </motion.div>
           <FloatingPreview />

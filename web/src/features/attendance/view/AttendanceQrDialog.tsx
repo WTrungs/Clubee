@@ -104,7 +104,7 @@ function QrBody({ activity, vm, name, large }: QrBodyProps) {
         </div>
       </div>
 
-      <p className="text-center text-sm text-muted-foreground">Quét bằng ứng dụng Android hoặc mục Quét mã điểm danh trên web.</p>
+      <p className="text-center text-sm text-muted-foreground">Quét bằng ứng dụng Android hoặc nút Quét QR trên web.</p>
 
       {sheet && (
         <p role="status" className="text-center text-sm text-muted-foreground">
