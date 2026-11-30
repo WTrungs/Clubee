@@ -25,7 +25,7 @@ export function PublicClubPage() {
     <div className="space-y-6">
       <Link to="/explore" className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-foreground">
         <ArrowLeft aria-hidden className="size-4" />
-        Danh bạ CLB
+        Danh sách CLB
       </Link>
 
       {vm.loading && (
@@ -40,7 +40,7 @@ export function PublicClubPage() {
           title="Không tìm thấy CLB, hoặc CLB không còn hoạt động"
           action={
             <Button asChild variant="outline" size="sm">
-              <Link to="/explore">Về danh bạ</Link>
+              <Link to="/explore">Về danh sách CLB</Link>
             </Button>
           }
         />
@@ -50,7 +50,7 @@ export function PublicClubPage() {
           onRetry={vm.refetch}
           action={
             <Button asChild variant="outline" size="sm">
-              <Link to="/explore">Về danh bạ</Link>
+              <Link to="/explore">Về danh sách CLB</Link>
             </Button>
           }
         />

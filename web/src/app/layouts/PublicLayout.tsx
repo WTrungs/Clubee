@@ -19,7 +19,7 @@ export function PublicLayout() {
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-30 border-b bg-background">
         <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-2 px-4 sm:px-6">
-          <Link to="/explore" className="inline-flex min-w-0 items-center gap-2.5" aria-label="Clubee: danh bạ CLB">
+          <Link to="/explore" className="inline-flex min-w-0 items-center gap-2.5" aria-label="Clubee: danh sách CLB">
             <LogoMark />
             <span className="hidden text-lg font-extrabold tracking-tight sm:inline">
               Club<span className="text-primary">ee</span>

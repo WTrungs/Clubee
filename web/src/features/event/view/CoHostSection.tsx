@@ -47,7 +47,7 @@ function InviteCoHostSheet({ vm, eventName }: { vm: CoHostsViewModel; eventName:
             {vm.optionsError ? (
               <FormAlert message={vm.optionsError} />
             ) : vm.optionsLoading ? (
-              <div className="space-y-2" role="status" aria-label="Đang tải danh bạ CLB">
+              <div className="space-y-2" role="status" aria-label="Đang tải danh sách CLB">
                 <Skeleton className="h-14 w-full" />
                 <Skeleton className="h-14 w-full" />
               </div>

@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test'
 import { closeFilters, loginAs, openFilters, snap } from './helpers.ts'
 
-test.describe('Danh bạ CLB công khai (FR-CLB-05)', () => {
+test.describe('Danh sách CLB công khai (FR-CLB-05)', () => {
   test('khách tìm CLB, xem trang CLB rồi đăng nhập để nộp đơn', async ({ page }, testInfo) => {
     await page.goto('/login')
-    await page.getByRole('link', { name: 'Danh bạ CLB' }).click()
-    await expect(page.getByRole('heading', { name: 'Danh bạ CLB', level: 1 })).toBeVisible()
+    await page.getByRole('link', { name: 'Danh sách CLB' }).click()
+    await expect(page.getByRole('heading', { name: 'Danh sách CLB', level: 1 })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Đăng ký' })).toBeVisible()
     const list = page.getByRole('list', { name: 'Danh sách CLB' })
     await expect(list.getByRole('listitem')).toHaveCount(3)

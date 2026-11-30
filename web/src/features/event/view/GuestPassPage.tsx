@@ -24,7 +24,7 @@ export function GuestPassPage() {
           onRetry={vm.refetch}
           action={
             <Button asChild variant="outline" size="sm">
-              <Link to="/explore">Về danh bạ CLB</Link>
+              <Link to="/explore">Về danh sách CLB</Link>
             </Button>
           }
         />

@@ -17,7 +17,7 @@ export function PublicDirectoryPage() {
   const vm = usePublicDirectoryViewModel()
   return (
     <div>
-      <PageHeader title="Danh bạ CLB" />
+      <PageHeader title="Danh sách CLB" />
 
       <FilterBar
         className="mb-5"
@@ -36,7 +36,7 @@ export function PublicDirectoryPage() {
       </FilterBar>
 
       {vm.loading ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" role="status" aria-label="Đang tải danh bạ CLB">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" role="status" aria-label="Đang tải danh sách CLB">
           {[0, 1, 2].map((item) => (
             <Skeleton key={item} className="h-48 rounded-2xl" />
           ))}

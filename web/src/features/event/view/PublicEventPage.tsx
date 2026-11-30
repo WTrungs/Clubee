@@ -22,7 +22,7 @@ export function PublicEventPage() {
         className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft aria-hidden className="size-4" />
-        {event?.clubName ?? 'Danh bạ CLB'}
+        {event?.clubName ?? 'Danh sách CLB'}
       </Link>
       {vm.loading && (
         <div role="status" aria-label="Đang tải sự kiện" className="space-y-4">
@@ -36,7 +36,7 @@ export function PublicEventPage() {
           onRetry={vm.refetch}
           action={
             <Button asChild variant="outline" size="sm">
-              <Link to="/explore">Về danh bạ</Link>
+              <Link to="/explore">Về danh sách CLB</Link>
             </Button>
           }
         />

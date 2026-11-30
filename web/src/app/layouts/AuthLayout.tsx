@@ -125,7 +125,7 @@ export function AuthLayout() {
           <Logo className="lg:invisible" />
           <div className="flex items-center gap-1">
             <Link to="/explore" className="inline-flex h-11 items-center rounded-lg px-3 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
-              Danh bạ CLB
+              Danh sách CLB
             </Link>
             <ThemeToggle />
           </div>

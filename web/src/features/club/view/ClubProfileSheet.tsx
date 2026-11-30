@@ -91,7 +91,7 @@ function ClubProfileForm({ onClose, onPendingChange }: { onClose: () => void; on
   return (
     <SheetContent
       title="Sửa hồ sơ CLB"
-      description={`CLB hiện hành: ${club.name}. Tên, logo, lĩnh vực, mô tả và liên hệ hiện công khai ở danh bạ.`}
+      description={`CLB hiện hành: ${club.name}. Tên, logo, lĩnh vực, mô tả và liên hệ hiện công khai ở danh sách CLB.`}
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={vm.pending}>

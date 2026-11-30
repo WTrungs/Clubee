@@ -103,7 +103,7 @@ function DirectoryPanel() {
 }
 
 const TABS = [
-  { value: 'directory', label: 'Danh bạ' },
+  { value: 'directory', label: 'Danh sách CLB' },
   { value: 'recruitments', label: 'Đợt tuyển đang mở' },
   { value: 'applications', label: 'Đơn của tôi' },
 ]
