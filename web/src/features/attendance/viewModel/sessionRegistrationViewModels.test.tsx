@@ -31,16 +31,16 @@ describe('seat display (FR-ATT-03)', () => {
   it('states the cancel deadline, that it has passed, or nothing once the session started or was cancelled', () => {
     const now = Date.parse('2026-11-20T10:00:00+07:00')
     const session = { startAt: '2026-11-23T18:30:00+07:00', cancelled: false }
-    expect(sessionCancelHint({ allowedActions: ['CANCEL'], cancelDeadline: '2026-11-22T18:30:00+07:00' }, session, now)).toBe('Hủy được đến 22/11/2026 18:30.')
+    expect(sessionCancelHint({ allowedActions: ['CANCEL'], cancelDeadline: '2026-11-22T18:30:00+07:00' }, session, now)).toBe('Hủy được đến 18:30 22/11/2026.')
     expect(sessionCancelHint({ allowedActions: [], cancelDeadline: '2026-11-20T09:00:00+07:00' }, { ...session, startAt: '2026-11-21T09:00:00+07:00' }, now)).toBe(
-      'Đã qua hạn hủy (20/11/2026 09:00). Báo người phụ trách buổi nếu bạn không đến được.',
+      'Đã qua hạn hủy (09:00 20/11/2026). Báo người phụ trách buổi nếu bạn không đến được.',
     )
     expect(sessionCancelHint({ allowedActions: [], cancelDeadline: '2026-11-19T09:00:00+07:00' }, { ...session, startAt: '2026-11-20T09:00:00+07:00' }, now)).toBeNull()
     expect(sessionCancelHint({ allowedActions: [], cancelDeadline: '2026-11-22T18:30:00+07:00' }, { ...session, cancelled: true }, now)).toBeNull()
   })
 
   it('tells a seat holder someone else gets the seat, and a waiting person they leave the queue', () => {
-    expect(sessionCancelRegistrationText({ status: 'CONFIRMED', cancelDeadline: '2026-11-22T18:30:00+07:00' })).toMatch(/người đầu danh sách chờ được nhận chỗ thay\. .+ Hạn hủy: 22\/11\/2026 18:30\.$/)
+    expect(sessionCancelRegistrationText({ status: 'CONFIRMED', cancelDeadline: '2026-11-22T18:30:00+07:00' })).toMatch(/người đầu danh sách chờ được nhận chỗ thay\. .+ Hạn hủy: 18:30 22\/11\/2026\.$/)
     expect(sessionCancelRegistrationText({ status: 'WAITLISTED', cancelDeadline: '2026-11-23T18:30:00+07:00' })).toMatch(/^Bạn sẽ rời danh sách chờ/)
   })
 })

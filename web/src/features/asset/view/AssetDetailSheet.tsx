@@ -96,7 +96,7 @@ export function AssetDetailSheet({ assetId, onClose, onEdit, onBorrow, onRecordI
                       </p>
                       {entry.note && <p className="mt-1 [overflow-wrap:anywhere]">{entry.note}</p>}
                       <p className="mt-1 text-xs text-muted-foreground">
-                        {entry.by.fullName} · {formatDateTime(entry.at)}
+                        {entry.by.fullName} - {formatDateTime(entry.at)}
                       </p>
                     </li>
                   ))}

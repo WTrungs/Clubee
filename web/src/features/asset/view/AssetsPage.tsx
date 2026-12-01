@@ -33,7 +33,6 @@ export function AssetsPage() {
       <PageHeader
         eyebrow={club.name}
         title="Tài sản"
-        description={catalog.canManage ? 'Nhập tài sản, duyệt cho mượn, nhận trả và theo dõi tình trạng.' : 'Tài sản của CLB, số chiếc còn mượn được và lượt mượn của bạn.'}
         actions={
           catalog.canManage && (
             <Button onClick={catalog.openCreate}>
@@ -57,7 +56,7 @@ export function AssetsPage() {
         <TabsContent value="catalog">
           <AssetCatalogPanel
             vm={catalog}
-            empty={<EmptyState icon={Boxes} title="Chưa có tài sản nào" description={catalog.canManage ? 'Bấm Thêm tài sản để nhập tài sản đầu tiên.' : 'CLB chưa nhập tài sản nào.'} />}
+            empty={<EmptyState icon={Boxes} title="Chưa có tài sản nào" />}
           />
         </TabsContent>
         <TabsContent value="loans">

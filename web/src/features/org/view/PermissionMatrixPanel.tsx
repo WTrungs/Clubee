@@ -204,16 +204,16 @@ function ChangeHistory({ vm }: { vm: PermissionMatrixViewModel }) {
         <ul className="divide-y rounded-2xl border bg-card">
           {vm.history.map((change) => (
             <li key={change.id} className="px-4 py-3 text-sm">
-              <span className="font-semibold">{positionRoleLabel[change.role]}</span> · {permissionLabel(change.permission)}: {change.before ? 'bật' : 'tắt'} → {change.after ? 'bật' : 'tắt'}
+              <span className="font-semibold">{positionRoleLabel[change.role]}</span> - {permissionLabel(change.permission)}: {change.before ? 'bật' : 'tắt'} → {change.after ? 'bật' : 'tắt'}
               <span className="block text-xs text-muted-foreground">
-                {change.actor.fullName} · {formatDateTime(change.at)}
-                {change.reset && ' · khôi phục mặc định'}
+                {change.actor.fullName} - {formatDateTime(change.at)}
+                {change.reset && ' - khôi phục mặc định'}
               </span>
             </li>
           ))}
         </ul>
       )}
-      <Pagination page={vm.historyPage} totalPages={vm.historyTotalPages} totalElements={vm.historyTotal} pageSize={20} onPageChange={vm.setHistoryPage} />
+      <Pagination page={vm.historyPage} totalPages={vm.historyTotalPages} onPageChange={vm.setHistoryPage} />
     </section>
   )
 }
@@ -232,12 +232,11 @@ export function PermissionMatrixPanel({ active }: { active: boolean }) {
     <div className="space-y-5 pb-20">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-1 text-sm text-muted-foreground">
-          <p>Thay đổi có hiệu lực ngay sau khi lưu. Quyền xem thông tin thành viên không nằm ở đây.</p>
           {!vm.canEdit && <p className="font-semibold text-foreground">Bạn chỉ xem được; người có quyền chỉnh bảng phân quyền mới sửa được.</p>}
           {matrix.updatedAt && (
             <p>
               Sửa lần cuối {formatDateTime(matrix.updatedAt)}
-              {matrix.updatedBy && ` bởi ${matrix.updatedBy.fullName}`} · {matrix.changedFromDefault} ô khác mặc định
+              {matrix.updatedBy && ` bởi ${matrix.updatedBy.fullName}`} - {matrix.changedFromDefault} ô khác mặc định
             </p>
           )}
         </div>

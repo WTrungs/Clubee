@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { expectNoHorizontalScroll, loginAs, openNavLink, settleToast, snap, switchUser } from './helpers.ts'
+import { closeFilters, expectNoHorizontalScroll, loginAs, openFilters, openNavLink, settleToast, snap, switchUser } from './helpers.ts'
 
 const LONG_NAME = 'Bien_ban_hop_ban_chu_nhiem_thang_11_2026_ban_cuoi_cung_da_duyet.pdf'
 
@@ -94,7 +94,8 @@ test.describe('Tài liệu (FR-DOC-01, 02)', () => {
     await reason.getByRole('button', { name: 'Ẩn tài liệu' }).click()
     await settleToast(page, `Đã ẩn “${title}”. Ban chủ nhiệm khôi phục được khi cần.`)
     await expect(page.getByRole('button', { name: title, exact: true })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Tài liệu đã ẩn' })).toHaveCount(0)
+    await expect((await openFilters(page)).getByRole('button', { name: 'Tài liệu đã ẩn' })).toHaveCount(0)
+    await closeFilters(page)
 
     await switchUser(page, 'Đặng Khánh Linh', 'ha.le@demo.test')
     await openNavLink(page, 'Tài liệu')
@@ -103,7 +104,8 @@ test.describe('Tài liệu (FR-DOC-01, 02)', () => {
 
     await switchUser(page, 'Lê Thu Hà', 'anh.nguyen@demo.test')
     await openNavLink(page, 'Tài liệu')
-    await page.getByRole('button', { name: 'Tài liệu đã ẩn' }).click()
+    await (await openFilters(page)).getByRole('button', { name: 'Tài liệu đã ẩn' }).click()
+    await closeFilters(page)
     await expect(page.getByText('Đã ẩn bởi Đặng Khánh Linh', { exact: false }).filter({ visible: true }).first()).toContainText('Đã thay bằng kế hoạch truyền thông mới.')
     await expectNoHorizontalScroll(page)
     await snap(page, testInfo, 'documentsHidden')
@@ -111,7 +113,7 @@ test.describe('Tài liệu (FR-DOC-01, 02)', () => {
     await page.getByRole('dialog', { name: 'Khôi phục tài liệu' }).getByRole('button', { name: 'Khôi phục' }).click()
     await settleToast(page, `Đã khôi phục “${title}”.`)
     await expect(page.getByText('Không có tài liệu nào đang ẩn')).toBeVisible()
-    await page.getByRole('button', { name: 'Tài liệu đã ẩn' }).click()
+    await page.getByRole('button', { name: 'Bỏ lọc Tài liệu đã ẩn' }).click()
     await expect(page.getByRole('button', { name: title, exact: true }).filter({ visible: true })).toBeVisible()
   })
 })

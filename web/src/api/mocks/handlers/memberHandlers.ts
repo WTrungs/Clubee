@@ -471,7 +471,7 @@ export const memberHandlers = [
       ]),
     })
     const file = await exportFile(
-      { title: `Danh sách thành viên ${club?.name ?? ''}`, subtitle: `${members.length} người · xuất ngày ${formatDate(vnToday())}`, fileBase: `thanh-vien-${(club?.shortName ?? clubId).toLowerCase()}`, sheets: [sheet] },
+      { title: `Danh sách thành viên ${club?.name ?? ''}`, subtitle: `${members.length} người - xuất ngày ${formatDate(vnToday())}`, fileBase: `thanh-vien-${(club?.shortName ?? clubId).toLowerCase()}`, sheets: [sheet] },
       'xlsx',
     )
     audit({

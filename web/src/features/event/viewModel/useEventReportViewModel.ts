@@ -11,10 +11,10 @@ export function donePercent(counts: Pick<TaskProgressCounts, 'total' | 'done'>):
   return Math.floor((counts.done / counts.total) * 100)
 }
 
-/** Câu tóm tắt một tiểu ban, ví dụ "3/5 việc hoàn thành · 1 quá hạn". */
+/** Câu tóm tắt một tiểu ban, ví dụ "3/5 việc hoàn thành - 1 quá hạn". */
 export function progressSummary(counts: TaskProgressCounts): string {
   if (counts.total === 0) return 'Chưa có việc'
-  const overdue = counts.overdue > 0 ? ` · ${counts.overdue} quá hạn` : ''
+  const overdue = counts.overdue > 0 ? ` - ${counts.overdue} quá hạn` : ''
   return `${counts.done}/${counts.total} việc hoàn thành${overdue}`
 }
 
@@ -24,8 +24,8 @@ export const capacityLabel = (capacity: number | null) => (capacity === null ? '
 export function staffRoleLabel(row: Pick<EventStaffStats, 'role' | 'subcommitteeName'>): string {
   if (row.role === 'LEAD') return 'Trưởng BTC'
   const place = row.subcommitteeName ? `Tiểu ban ${row.subcommitteeName}` : 'Chưa vào tiểu ban'
-  if (row.role === 'COLLABORATOR') return `CTV · ${place}`
-  if (row.role === 'CO_HOST') return `CLB đồng tổ chức · ${place}`
+  if (row.role === 'COLLABORATOR') return `CTV - ${place}`
+  if (row.role === 'CO_HOST') return `CLB đồng tổ chức - ${place}`
   return place
 }
 

@@ -49,7 +49,7 @@ function CreateClubForm({ onClose, onPendingChange }: { onClose: () => void; onP
             ))}
           </datalist>
         </div>
-        <FormField label="Mô tả" required error={errors.description?.message} hint="Hiện công khai ở danh bạ CLB.">
+        <FormField label="Mô tả" required error={errors.description?.message} hint="Hiện công khai ở danh sách CLB.">
           <Textarea rows={5} maxLength={CLUB_DESCRIPTION_MAX} {...register('description')} />
         </FormField>
         <FormAlert message={vm.errorMessage} />

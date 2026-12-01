@@ -125,7 +125,7 @@ describe('usePositionsLookupViewModel', () => {
     await waitFor(() => expect(result.current.closedTerm?.id).toBe(OLD_TERM))
     await waitFor(() => expect(result.current.totalElements).toBe(7))
     expect(result.current.termOptions).toEqual([
-      { value: '', label: 'Hiện tại · Nhiệm kỳ 2026–2027' },
+      { value: '', label: 'Hiện tại - Nhiệm kỳ 2026–2027' },
       { value: OLD_TERM, label: 'Nhiệm kỳ 2025–2026 (đã đóng)' },
     ])
     expect(result.current.scopeFilters.map((filter) => filter.value)).toEqual(['', 'CLUB', 'DEPARTMENT'])

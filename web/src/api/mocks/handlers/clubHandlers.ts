@@ -89,6 +89,7 @@ function toClubDetail(club: DbClub, viewerId: string): ClubDetail {
     description: club.description,
     foundedOn: club.foundedOn,
     logoUrl: club.logoUrl,
+    coverUrl: club.coverUrl,
     contactEmail: club.contactEmail,
     contactPhone: club.contactPhone,
     contactUrl: club.contactUrl,
@@ -338,6 +339,7 @@ export const clubHandlers = [
       description,
       foundedOn: today,
       logoUrl: null,
+      coverUrl: null,
       contactEmail: null,
       contactPhone: null,
       contactUrl: null,
@@ -463,17 +465,21 @@ export const clubHandlers = [
     return HttpResponse.json(toClubDetail(club, user.value.id))
   }),
 
-  http.post(`${API}/clubs/:clubId/logo`, async ({ request, params }) => {
-    await networkDelay()
-    const user = writer(request)
-    if (!user.ok) return user.response
-    const target = editableClub(user.value.id, String(params.clubId))
-    if (!target.ok) return target.response
-    const file = (await request.formData()).get('file')
-    if (!(file instanceof File)) return problem(400, 'Thiếu tệp logo.', 'VALIDATION')
-    const invalid = validateImageFile(file, 'Logo CLB')
-    if (invalid) return problem(400, invalid, 'INVALID_FILE')
-    Object.assign(target.club, { logoUrl: await fileToDataUrl(file, imageContentType(file.name) ?? file.type), version: target.club.version + 1 })
-    return HttpResponse.json(toClubDetail(target.club, user.value.id))
-  }),
+  ...(['logo', 'cover'] as const).map((kind) =>
+    http.post(`${API}/clubs/:clubId/${kind}`, async ({ request, params }) => {
+      await networkDelay()
+      const user = writer(request)
+      if (!user.ok) return user.response
+      const target = editableClub(user.value.id, String(params.clubId))
+      if (!target.ok) return target.response
+      const label = kind === 'logo' ? 'Logo CLB' : 'Ảnh bìa CLB'
+      const file = (await request.formData()).get('file')
+      if (!(file instanceof File)) return problem(400, `Thiếu tệp ${label.toLowerCase()}.`, 'VALIDATION')
+      const invalid = validateImageFile(file, label)
+      if (invalid) return problem(400, invalid, 'INVALID_FILE')
+      const url = await fileToDataUrl(file, imageContentType(file.name) ?? file.type)
+      Object.assign(target.club, { [kind === 'logo' ? 'logoUrl' : 'coverUrl']: url, version: target.club.version + 1 })
+      return HttpResponse.json(toClubDetail(target.club, user.value.id))
+    }),
+  ),
 ]

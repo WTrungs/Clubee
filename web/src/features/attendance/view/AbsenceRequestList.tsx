@@ -35,14 +35,14 @@ export function AbsenceRequestList({ clubId, sessionId }: { clubId: string; sess
                   <div className="min-w-0 flex-1 space-y-1">
                     <p className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold">{row.requester.fullName}</span>
-                      <Badge tone={display.tone} dot>
+                      <Badge tone={display.tone}>
                         {display.label}
                       </Badge>
                     </p>
                     <p className="text-sm break-words">{row.reason}</p>
                     <p className="text-xs text-muted-foreground">
                       Gửi lúc {formatDateTime(row.createdAt)}
-                      {row.decision && ` · ${row.status === 'APPROVED' ? 'duyệt' : 'từ chối'} bởi ${row.decision.by.fullName}`}
+                      {row.decision && ` - ${row.status === 'APPROVED' ? 'duyệt' : 'từ chối'} bởi ${row.decision.by.fullName}`}
                       {row.decision?.note && `: ${row.decision.note}`}
                     </p>
                   </div>

@@ -18,7 +18,6 @@ export function RecruitmentsPage() {
       <PageHeader
         eyebrow={vm.clubName}
         title="Tuyển thành viên"
-        description="Các đợt tuyển của CLB: thời gian nhận đơn, chỉ tiêu theo ban và các vòng."
         actions={
           vm.canCreate && (
             <Button onClick={vm.openForm}>
@@ -35,7 +34,7 @@ export function RecruitmentsPage() {
       ) : vm.error ? (
         <ErrorState error={vm.error} onRetry={vm.refetch} />
       ) : vm.rows.length === 0 ? (
-        <EmptyState icon={UserPlus} title="Chưa có đợt tuyển nào" description="Bấm Mở đợt tuyển để khai báo đợt đầu tiên." />
+        <EmptyState icon={UserPlus} title="Chưa có đợt tuyển nào" />
       ) : (
         <>
           <ul aria-label="Đợt tuyển" className="mb-5 grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -49,14 +48,14 @@ export function RecruitmentsPage() {
                   >
                     <span className="flex flex-wrap items-start justify-between gap-2">
                       <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">{row.name}</span>
-                      <Badge tone={status.tone} dot>
+                      <Badge tone={status.tone}>
                         {status.label}
                       </Badge>
                     </span>
                     <span className="text-sm text-muted-foreground">{recruitmentPeriod(row)}</span>
                     <span className="mt-auto flex items-center justify-between gap-2 text-sm">
                       <span>
-                        Chỉ tiêu {row.quotaTotal} · {row.roundCount} vòng · {row.applicationCount} đơn
+                        Chỉ tiêu {row.quotaTotal} - {row.roundCount} vòng - {row.applicationCount} đơn
                       </span>
                       <ArrowRight aria-hidden className="size-4 text-muted-foreground" />
                     </span>
@@ -65,7 +64,7 @@ export function RecruitmentsPage() {
               )
             })}
           </ul>
-          <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} />
+          <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} />
         </>
       )}
       {vm.canCreate && <RecruitmentFormSheet open={vm.formOpen} editing={null} onClose={vm.closeForm} />}

@@ -19,7 +19,7 @@ test.describe('Đăng ký buổi giới hạn chỗ (FR-ATT-03)', () => {
     await expect(seats.getByText('Đã hết chỗ, đăng ký mới vào danh sách chờ')).toBeVisible()
     await seats.getByRole('button', { name: 'Vào danh sách chờ' }).click()
     await settleToast(page, 'Đã vào danh sách chờ, vị trí 1.')
-    await expect(seats.getByText('Danh sách chờ · #1')).toBeVisible()
+    await expect(seats.getByText('Danh sách chờ - #1')).toBeVisible()
     await expectNoHorizontalScroll(page)
     await snap(page, testInfo, 'sessionWaitlisted')
 

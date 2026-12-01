@@ -71,7 +71,7 @@ export function EventOverviewTab({ event }: { event: EventDetail }) {
         <Fact label={event.format === 'ONLINE' ? 'Hình thức' : 'Địa điểm'}>
           {event.format === 'ONLINE' && event.onlineUrl ? (
             <a href={event.onlineUrl} target="_blank" rel="noreferrer noopener" className="font-semibold text-primary hover:underline">
-              Trực tuyến · mở liên kết
+              Trực tuyến - mở liên kết
             </a>
           ) : (
             <EventPlace event={event} />

@@ -34,15 +34,6 @@ export function termPeriod(term: Pick<Term, 'startOn' | 'endOn'>): string {
   return `${formatDate(term.startOn)} – ${formatDate(term.endOn)}`
 }
 
-/** Thời gian còn lại tính theo ngày kết thúc đã khai; ngày kết thúc vẫn thuộc nhiệm kỳ. */
-export function termRemainingText(endOn: string, now: Date = new Date()): string {
-  const days = daysUntil(endOn, now)
-  if (Number.isNaN(days)) return ''
-  if (days > 0) return `Còn ${days} ngày`
-  if (days === 0) return 'Kết thúc hôm nay'
-  return `Đã quá ngày kết thúc ${-days} ngày`
-}
-
 export interface TermGroups {
   current: Term | null
   preparing: Term | null
@@ -75,7 +66,7 @@ export function planEntryKind(entry: PlanEntryShape): PlanEntryKind {
   return entry.currentName !== null && entry.name.trim() !== entry.currentName ? 'RENAME' : 'KEEP'
 }
 
-/** Ví dụ "Giữ 4 ban · đổi tên 1 · thêm 1 · bỏ 1"; phần bằng 0 thì không nêu. */
+/** Ví dụ "Giữ 4 ban - đổi tên 1 - thêm 1 - bỏ 1"; phần bằng 0 thì không nêu. */
 export function planSummary(plan: PlanEntryShape[]): string {
   const count = (kind: PlanEntryKind) => plan.filter((entry) => planEntryKind(entry) === kind).length
   const parts = [
@@ -84,7 +75,7 @@ export function planSummary(plan: PlanEntryShape[]): string {
     ...(count('NEW') > 0 ? [`thêm ${count('NEW')}`] : []),
     ...(count('DROP') > 0 ? [`bỏ ${count('DROP')}`] : []),
   ]
-  return parts.join(' · ')
+  return parts.join(' - ')
 }
 
 const ROLE_ORDER: StandingRole[] = ['PRESIDENT', 'VICE_PRESIDENT', 'TREASURER', 'DEPARTMENT_HEAD', 'DEPARTMENT_VICE_HEAD']

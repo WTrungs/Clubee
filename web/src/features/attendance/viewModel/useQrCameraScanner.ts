@@ -17,6 +17,10 @@ export function cameraErrorStatus(error: unknown): CameraStatus {
   return 'error'
 }
 
+export function shouldMirrorCamera(track: MediaStreamTrack | undefined): boolean {
+  return track?.getSettings().facingMode !== 'environment'
+}
+
 /** FR-ATT-06: camera sau qua getUserMedia, giải mã bằng jsQR (chạy cả Safari iPhone), khoảng 5 khung hình mỗi giây; tắt camera khi rời trang hoặc ẩn tab. */
 export function useQrCameraScanner(videoRef: RefObject<HTMLVideoElement | null>, onDetected: (text: string) => void) {
   const streamRef = useRef<MediaStream | null>(null)
@@ -27,6 +31,7 @@ export function useQrCameraScanner(videoRef: RefObject<HTMLVideoElement | null>,
   const attemptRef = useRef(0)
   const onDetectedRef = useRef(onDetected)
   const [status, setStatus] = useState<CameraStatus>('idle')
+  const [mirrored, setMirrored] = useState(false)
   const statusRef = useRef<CameraStatus>('idle')
 
   const changeStatus = useCallback((next: CameraStatus) => {
@@ -101,6 +106,7 @@ export function useQrCameraScanner(videoRef: RefObject<HTMLVideoElement | null>,
         return
       }
       streamRef.current = stream
+      setMirrored(shouldMirrorCamera(stream.getVideoTracks()[0]))
       const video = videoRef.current
       if (video) {
         video.srcObject = stream
@@ -136,5 +142,5 @@ export function useQrCameraScanner(videoRef: RefObject<HTMLVideoElement | null>,
     }
   }, [changeStatus, releaseCamera, start])
 
-  return { status, start }
+  return { status, start, mirrored }
 }

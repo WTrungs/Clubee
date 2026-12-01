@@ -174,7 +174,7 @@ export const contributionHandlers = [
     auditExport(user.value.id, clubId, 'Báo cáo điểm đóng góp', format, rows.length)
     return reportFileResponse(
       {
-        title: `Báo cáo điểm đóng góp · ${club.name}`,
+        title: `Báo cáo điểm đóng góp - ${club.name}`,
         subtitle: `Kỳ ${range.label} (${formatDate(range.from)} – ${formatDate(range.to)})`,
         fileBase: `diem-dong-gop-${slug(club.name)}`,
         sheets: [

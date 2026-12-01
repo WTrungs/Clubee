@@ -79,7 +79,7 @@ test.describe('Quản trị hệ thống', () => {
     await openNavLink(page, 'Chuyển quyền')
     const card = page.getByRole('list', { name: 'Yêu cầu chuyển quyền' }).getByRole('listitem').filter({ hasText: 'Đội Tình nguyện Xanh' })
     await card.getByRole('button', { name: 'Xem và xử lý' }).click()
-    const sheet = page.getByRole('dialog', { name: 'Chuyển quyền · Đội Tình nguyện Xanh' })
+    const sheet = page.getByRole('dialog', { name: 'Chuyển quyền - Đội Tình nguyện Xanh' })
     await sheet.getByRole('radio', { name: /Nguyễn Minh Anh/ }).check()
     await sheet.getByRole('textbox', { name: 'Ghi chú xử lý' }).fill('Đã xác minh với các thành viên của đội.')
     await snap(page, testInfo, 'adminTransferSheet', { fullPage: false })
@@ -97,14 +97,13 @@ test.describe('Quản trị hệ thống', () => {
     // Khối Ban chủ nhiệm hiện Anh giữ chức Chủ nhiệm.
     const board = page.getByRole('region', { name: 'Ban chủ nhiệm' })
     const anh = board.getByRole('listitem').filter({ hasText: 'Nguyễn Minh Anh' })
-    await expect(anh.getByText(/^Chủ nhiệm · /)).toBeVisible()
+    await expect(anh.getByText('Chủ nhiệm', { exact: true })).toBeVisible()
   })
 
   test('tài khoản thường mở /admin thấy lý do không có quyền', async ({ page }, testInfo) => {
     await loginAs(page, 'ha.le@demo.test')
     await page.goto('/admin')
-    await expect(page.getByText('Không có quyền truy cập')).toBeVisible()
-    await expect(page.getByText('Trang này chỉ dành cho quản trị hệ thống.', { exact: false })).toBeVisible()
+    await expect(page.getByText('Trang này chỉ dành cho quản trị hệ thống')).toBeVisible()
     await snap(page, testInfo, 'adminForbidden')
   })
 })

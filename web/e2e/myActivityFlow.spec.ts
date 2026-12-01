@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { expectNoHorizontalScroll, loginAs, openNavLink, snap } from './helpers.ts'
+import { closeFilters, expectNoHorizontalScroll, loginAs, openFilters, openNavLink, snap } from './helpers.ts'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const vnDay = (days: number) =>
@@ -10,10 +10,12 @@ test.describe('Hoạt động của tôi (FR-ATT-10, FR-RPT-02)', () => {
     await loginAs(page, 'ha.le@demo.test')
     await openNavLink(page, 'Hoạt động của tôi')
     await expect(page.getByRole('heading', { name: 'Hoạt động của tôi', level: 1 })).toBeVisible()
-    await page.getByRole('combobox', { name: 'Loại kỳ' }).selectOption('CUSTOM')
-    await page.getByRole('textbox', { name: 'Từ ngày' }).fill(vnDay(-30))
-    await page.getByRole('textbox', { name: 'Đến ngày' }).fill(vnDay(0))
-    await page.getByRole('button', { name: 'Xem' }).click()
+    const filters = await openFilters(page)
+    await filters.getByRole('combobox', { name: 'Loại kỳ' }).selectOption('CUSTOM')
+    await filters.getByRole('textbox', { name: 'Từ ngày' }).fill(vnDay(-30))
+    await filters.getByRole('textbox', { name: 'Đến ngày' }).fill(vnDay(0))
+    await filters.getByRole('button', { name: 'Xem' }).click()
+    await closeFilters(page)
     await expect(page.getByText('Tỷ lệ chuyên cần').first()).toBeVisible()
     await expect(page.getByText('100%')).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Công việc' })).toBeVisible()
@@ -35,7 +37,8 @@ test.describe('Hoạt động của tôi (FR-ATT-10, FR-RPT-02)', () => {
     await page.getByRole('button', { name: 'Đăng nhập' }).click()
     await page.waitForURL((url) => !url.pathname.startsWith('/login'))
     await openNavLink(page, 'Hoạt động của tôi')
-    await expect(page.getByRole('combobox', { name: 'CLB' })).toContainText('(Đã rời)')
+    await expect((await openFilters(page)).getByRole('combobox', { name: 'CLB' })).toContainText('(Đã rời)')
+    await closeFilters(page)
     await expect(page.getByText('Tỷ lệ chuyên cần').first()).toBeVisible()
   })
 })

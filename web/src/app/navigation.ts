@@ -16,7 +16,6 @@ import {
   ListTodo,
   Network,
   Newspaper,
-  ScanLine,
   Shuffle,
   type LucideIcon,
   UserCog,
@@ -72,7 +71,6 @@ export function buildNavigation(
         { to: '/me/tasks', label: 'Công việc của tôi', icon: ListTodo, end: true },
         { to: '/me/calendar', label: 'Lịch của tôi', icon: CalendarClock, end: true },
         { to: '/me/activity', label: 'Hoạt động của tôi', icon: ChartNoAxesColumn, end: true },
-        { to: '/scan', label: 'Quét mã điểm danh', icon: ScanLine, end: true },
       ],
     },
   ]

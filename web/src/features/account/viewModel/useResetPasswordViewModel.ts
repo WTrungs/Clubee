@@ -1,14 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useForm, useWatch } from 'react-hook-form'
+import { useForm } from 'react-hook-form'
 import { useSearchParams } from 'react-router'
 import { ApiError, getErrorMessage } from '@/api/apiError'
 import { sessionQueryKey } from '@/api/queryClient'
 import { applyServerFieldErrors } from '@/shared/form/applyServerFieldErrors'
 import { accountRepository } from '../model/accountRepository'
 import type { PasswordResetLink } from '../model/accountTypes'
-import { passwordStrength, resetPasswordSchema, type ResetPasswordValues } from './accountSchemas'
+import { resetPasswordSchema, type ResetPasswordValues } from './accountSchemas'
 
 export type ResetPageState = 'missing' | 'checking' | 'error' | 'notFound' | 'valid' | 'expired' | 'used' | 'done'
 
@@ -48,7 +48,6 @@ export function useResetPasswordViewModel() {
     gcTime: 0,
   })
   const form = useForm<ResetPasswordValues>({ resolver: zodResolver(resetPasswordSchema), defaultValues: { newPassword: '', confirmPassword: '' } })
-  const password = useWatch({ control: form.control, name: 'newPassword' })
   const [fieldErrorsApplied, setFieldErrorsApplied] = useState(false)
 
   const mutation = useMutation({
@@ -76,6 +75,5 @@ export function useResetPasswordViewModel() {
     submit: form.handleSubmit((values) => mutation.mutate(values)),
     pending: mutation.isPending,
     errorMessage: mutation.error && !fieldErrorsApplied ? getErrorMessage(mutation.error) : null,
-    strength: passwordStrength(password),
   }
 }

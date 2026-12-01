@@ -7,6 +7,7 @@ import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog'
 import { ConflictBanner } from '@/shared/ui/ConflictBanner'
+import { FilterBar, FilterSection } from '@/shared/ui/FilterMenu'
 import { FilterChip, Pagination } from '@/shared/ui/ListControls'
 import { ReasonDialog } from '@/shared/ui/ReasonDialog'
 import { Skeleton } from '@/shared/ui/Skeleton'
@@ -26,11 +27,13 @@ export function LeaveRequestList({ vm }: { vm: LeaveRequestsViewModel }) {
 
   return (
     <div className="space-y-4">
-      <div role="group" aria-label="Lọc yêu cầu tạm nghỉ" className="flex flex-wrap gap-2">
-        {filters.map((filter) => (
-          <FilterChip key={filter.value} label={filter.label} selected={vm.status === filter.value} onToggle={() => vm.setStatus(filter.value)} />
-        ))}
-      </div>
+      <FilterBar active={filters.filter((filter) => filter.value === vm.status).map((filter) => ({ key: 'status', label: filter.label }))} onClear={() => undefined}>
+        <FilterSection title="Tình trạng">
+          {filters.map((filter) => (
+            <FilterChip key={filter.value} label={filter.label} selected={vm.status === filter.value} onToggle={() => vm.setStatus(filter.value)} />
+          ))}
+        </FilterSection>
+      </FilterBar>
       <ConflictBanner show={vm.conflict} onReload={vm.reloadAfterConflict} />
       {vm.loading && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2" role="status" aria-label="Đang tải yêu cầu tạm nghỉ">
@@ -44,7 +47,6 @@ export function LeaveRequestList({ vm }: { vm: LeaveRequestsViewModel }) {
         <EmptyState
           icon={Inbox}
           title={vm.status === 'PENDING' ? 'Không có yêu cầu tạm nghỉ đang chờ' : 'Chưa có yêu cầu nào đã xử lý'}
-          description="Thành viên Chính thức gửi yêu cầu tạm nghỉ ở thẻ Tư cách của tôi."
         />
       )}
       {!vm.error && vm.requests.length > 0 && (
@@ -58,7 +60,7 @@ export function LeaveRequestList({ vm }: { vm: LeaveRequestsViewModel }) {
                   <div className="min-w-0 flex-1">
                     <h3 className="font-bold">{request.member.fullName}</h3>
                     <p className="text-xs text-muted-foreground">
-                      {request.department ? `Ban ${request.department.name}` : 'Chưa có ban'} · Gửi lúc {formatDateTime(request.createdAt)}
+                      {request.department ? `Ban ${request.department.name}` : 'Chưa có ban'} - Gửi lúc {formatDateTime(request.createdAt)}
                     </p>
                   </div>
                   <Badge tone={display.tone}>{display.label}</Badge>
@@ -66,7 +68,7 @@ export function LeaveRequestList({ vm }: { vm: LeaveRequestsViewModel }) {
                 <blockquote className="rounded-xl bg-muted/50 p-3 text-sm">{request.reason}</blockquote>
                 {request.decidedAt && request.status !== 'PENDING' && (
                   <p className="text-xs text-muted-foreground">
-                    {request.decidedBy?.fullName ?? '—'} · {formatDateTime(request.decidedAt)}
+                    {request.decidedBy?.fullName ?? '—'} - {formatDateTime(request.decidedAt)}
                     {request.decisionNote && `: ${request.decisionNote}`}
                   </p>
                 )}
@@ -97,7 +99,7 @@ export function LeaveRequestList({ vm }: { vm: LeaveRequestsViewModel }) {
           })}
         </motion.ul>
       )}
-      {!vm.error && <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} />}
+      {!vm.error && <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} />}
 
       <ConfirmDialog
         open={approving !== null}

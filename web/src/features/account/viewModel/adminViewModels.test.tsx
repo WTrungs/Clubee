@@ -13,10 +13,10 @@ describe('admin display (FR-ACC-09)', () => {
   it('labels account states, logins, clubs and the lock reason', () => {
     expect(accountStatusDisplay.LOCKED).toEqual({ label: 'Bị khóa', tone: 'danger' })
     expect(lastLoginText(null)).toBe('Chưa đăng nhập lần nào')
-    expect(lastLoginText('2026-11-16T08:30:00+07:00')).toBe('Đăng nhập lần cuối 16/11/2026 08:30')
+    expect(lastLoginText('2026-11-16T08:30:00+07:00')).toBe('Đăng nhập lần cuối 08:30 16/11/2026')
     expect(clubCountText(0)).toBe('Chưa tham gia CLB nào')
     expect(clubCountText(2)).toBe('Đang tham gia 2 CLB')
-    expect(lockLine({ status: 'LOCKED', lockReason: 'Spam.', lockedAt: '2026-11-01T10:00:00+07:00' })).toBe('Khóa lúc 01/11/2026 10:00: Spam.')
+    expect(lockLine({ status: 'LOCKED', lockReason: 'Spam.', lockedAt: '2026-11-01T10:00:00+07:00' })).toBe('Khóa lúc 10:00 01/11/2026: Spam.')
     expect(lockLine({ status: 'ACTIVE', lockReason: null, lockedAt: null })).toBeNull()
   })
 })
@@ -72,8 +72,7 @@ describe('routes by account type (SRS 3.4, NFR-SEC-06)', () => {
   it('tells a normal account why the admin area is closed, with a way back', async () => {
     signInAs('u-ha')
     renderRoutes('/admin')
-    expect(await screen.findByText('Không có quyền truy cập')).toBeInTheDocument()
-    expect(screen.getByText('Trang này chỉ dành cho quản trị hệ thống. Tài khoản của bạn là tài khoản thành viên CLB.')).toBeInTheDocument()
+    expect(await screen.findByText('Trang này chỉ dành cho quản trị hệ thống')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Về CLB của tôi' })).toHaveAttribute('href', '/clubs')
     expect(screen.queryByText('Khu quản trị')).not.toBeInTheDocument()
   })

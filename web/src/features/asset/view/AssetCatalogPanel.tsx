@@ -1,6 +1,6 @@
 import { Boxes, SearchX } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { NativeSelect } from '@/shared/ui/Input'
+import { FilterBar, FilterSelect } from '@/shared/ui/FilterMenu'
 import { Pagination, SearchInput } from '@/shared/ui/ListControls'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/StateViews'
@@ -14,7 +14,7 @@ type CatalogViewModel = ReturnType<typeof useAssetCatalogViewModel>
 function AvailableText({ available, onLoan }: { available: number; onLoan: number }) {
   return (
     <span className="text-xs text-muted-foreground">
-      <span className="font-semibold text-foreground tabular-nums">{available}</span> mượn được{onLoan > 0 ? ` · ${onLoan} đang cho mượn` : ''}
+      <span className="font-semibold text-foreground tabular-nums">{available}</span> mượn được{onLoan > 0 ? ` - ${onLoan} đang cho mượn` : ''}
     </span>
   )
 }
@@ -23,17 +23,21 @@ function AvailableText({ available, onLoan }: { available: number; onLoan: numbe
 export function AssetCatalogPanel({ vm, empty }: { vm: CatalogViewModel; empty: ReactNode }) {
   return (
     <div>
-      <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <SearchInput label="Tìm tài sản" placeholder="Tìm theo tên, vị trí…" value={vm.keyword} onValueChange={vm.setKeyword} />
-        <NativeSelect aria-label="Lọc theo loại" value={vm.category} onChange={(event) => vm.setCategory(event.target.value as AssetCategory | '')}>
+      <FilterBar
+        className="mb-4"
+        search={<SearchInput label="Tìm tài sản" placeholder="Tìm theo tên, vị trí…" value={vm.keyword} onValueChange={vm.setKeyword} />}
+        active={vm.category ? [{ key: 'category', label: assetCategoryLabel(vm.category), onRemove: () => vm.setCategory('') }] : []}
+        onClear={() => vm.setCategory('')}
+      >
+        <FilterSelect label="Loại" value={vm.category} onValueChange={(value) => vm.setCategory(value as AssetCategory | '')}>
           <option value="">Mọi loại</option>
           {ASSET_CATEGORY_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
             </option>
           ))}
-        </NativeSelect>
-      </div>
+        </FilterSelect>
+      </FilterBar>
       {vm.error ? (
         <ErrorState error={vm.error} onRetry={vm.retry} />
       ) : vm.loading ? (
@@ -41,7 +45,7 @@ export function AssetCatalogPanel({ vm, empty }: { vm: CatalogViewModel; empty: 
           <Skeleton className="h-64 w-full rounded-2xl" />
         </div>
       ) : vm.rows.length === 0 ? (
-        vm.filtered ? <EmptyState icon={SearchX} title="Không có tài sản phù hợp" description="Thử từ khóa hoặc loại khác." /> : (empty ?? <EmptyState icon={Boxes} title="Chưa có tài sản nào" />)
+        vm.filtered ? <EmptyState icon={SearchX} title="Không có tài sản phù hợp" /> : (empty ?? <EmptyState icon={Boxes} title="Chưa có tài sản nào" />)
       ) : (
         <>
           <div className="hidden overflow-hidden rounded-2xl border bg-card shadow-sm md:block">
@@ -62,7 +66,7 @@ export function AssetCatalogPanel({ vm, empty }: { vm: CatalogViewModel; empty: 
                         {asset.name}
                       </button>
                       <span className="block text-xs text-muted-foreground">
-                        {assetCategoryLabel(asset.category)} · {asset.total} chiếc
+                        {assetCategoryLabel(asset.category)} - {asset.total} chiếc
                       </span>
                     </td>
                     <td className="px-4 py-3">
@@ -87,14 +91,14 @@ export function AssetCatalogPanel({ vm, empty }: { vm: CatalogViewModel; empty: 
                   {asset.name}
                 </button>
                 <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                  {assetCategoryLabel(asset.category)} · {asset.location}
+                  {assetCategoryLabel(asset.category)} - {asset.location}
                 </p>
                 <ConditionBadges quantities={asset.quantities} />
                 <AvailableText available={asset.available} onLoan={asset.onLoan} />
               </li>
             ))}
           </ul>
-          <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} className="mt-4" />
+          <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} className="mt-4" />
         </>
       )}
     </div>

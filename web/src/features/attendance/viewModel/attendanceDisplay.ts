@@ -79,11 +79,11 @@ export function secondsLeft(expiresAt: number, now: number): number {
 
 /** Số người đã có mặt (gồm đi muộn) trên số cần có mặt, để người chiếu mã theo dõi lúc quét. */
 export function qrProgressText(counts: Pick<AttendanceCounts, 'present' | 'late' | 'unmarked'>): string {
-  return `${counts.present + counts.late} người có mặt · ${counts.unmarked} người chưa điểm danh`
+  return `${counts.present + counts.late} người có mặt - ${counts.unmarked} người chưa điểm danh`
 }
 
-/** Nhãn ngày của sự kiện nhiều ngày, ví dụ "Ngày 2 · 08/11". */
+/** Nhãn ngày của sự kiện nhiều ngày, ví dụ "Ngày 2 - 08/11". */
 export function dayLabel(day: string, index: number): string {
   const [, month, date] = day.split('-')
-  return `Ngày ${index + 1} · ${date}/${month}`
+  return `Ngày ${index + 1} - ${date}/${month}`
 }

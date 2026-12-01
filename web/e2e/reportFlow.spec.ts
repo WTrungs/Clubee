@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { expectNoHorizontalScroll, loginAs, openNavLink, snap, switchUser } from './helpers.ts'
+import { closeFilters, expectNoHorizontalScroll, loginAs, openFilters, openNavLink, snap, switchUser } from './helpers.ts'
 
 test.describe('Báo cáo CLB, báo cáo ban (FR-RPT-03, FR-RPT-04)', () => {
   test('ban chủ nhiệm xem báo cáo CLB theo kỳ và báo cáo từng ban', async ({ page }, testInfo) => {
@@ -7,7 +7,8 @@ test.describe('Báo cáo CLB, báo cáo ban (FR-RPT-03, FR-RPT-04)', () => {
     await page.goto('/clubs/c-guitar')
     await openNavLink(page, 'Báo cáo')
     await expect(page.getByRole('heading', { name: 'Báo cáo', level: 1 })).toBeVisible()
-    await page.getByRole('combobox', { name: 'Loại kỳ' }).selectOption('SEMESTER')
+    await (await openFilters(page)).getByRole('combobox', { name: 'Loại kỳ' }).selectOption('SEMESTER')
+    await closeFilters(page)
     await expect(page.getByRole('region', { name: 'Thành viên' }).getByText('Chính thức')).toBeVisible()
     await expect(page.getByRole('region', { name: 'Chuyên cần' }).getByText('Tỷ lệ chuyên cần')).toBeVisible()
     await expect(page.getByRole('region', { name: 'Thu chi' }).getByText('Quỹ chung hiện tại')).toBeVisible()
@@ -15,7 +16,8 @@ test.describe('Báo cáo CLB, báo cáo ban (FR-RPT-03, FR-RPT-04)', () => {
     await snap(page, testInfo, 'clubReport')
 
     await page.getByRole('tab', { name: 'Báo cáo ban' }).click()
-    await page.getByRole('combobox', { name: 'Ban' }).selectOption({ label: 'Truyền thông' })
+    await (await openFilters(page)).getByRole('combobox', { name: 'Ban' }).selectOption({ label: 'Truyền thông' })
+    await closeFilters(page)
     const department = page.getByRole('region', { name: 'Ban Truyền thông' })
     await expect(department.getByText('Đặng Khánh Linh').filter({ visible: true })).toBeVisible()
     await expect(department.getByText('Trưởng ban').filter({ visible: true }).first()).toBeVisible()
@@ -29,7 +31,8 @@ test.describe('Báo cáo CLB, báo cáo ban (FR-RPT-03, FR-RPT-04)', () => {
     await openNavLink(page, 'Báo cáo')
     await expect(page.getByRole('tab', { name: 'Báo cáo CLB' })).toHaveCount(0)
     await expect(page.getByRole('region', { name: 'Ban Truyền thông' })).toBeVisible()
-    await expect(page.getByRole('combobox', { name: 'Ban' })).toHaveCount(0)
+    await expect((await openFilters(page)).getByRole('combobox', { name: 'Ban' })).toHaveCount(0)
+    await closeFilters(page)
     await expectNoHorizontalScroll(page)
 
     await switchUser(page, 'Đặng Khánh Linh', 'ha.le@demo.test')

@@ -25,10 +25,6 @@ import { ExportMenu } from '@/shared/ui/ExportMenu'
 function ReportTab({ report }: { report: MyReport }) {
   return (
     <div className="space-y-6">
-      <p className="text-sm text-muted-foreground">
-        {report.range.label}: {formatDate(`${report.range.from}T12:00:00+07:00`)} – {formatDate(`${report.range.to}T12:00:00+07:00`)}. Tỷ lệ chuyên cần = (Có mặt + Đi muộn)
-        / (số buổi được ghi − Vắng có phép).
-      </p>
       <Section title="Chuyên cần" icon={<CalendarCheck2 aria-hidden className="size-5 text-muted-foreground" />}>
         <AttendanceStats tally={report.attendance} />
       </Section>
@@ -85,7 +81,7 @@ function HistoryTab({ vm }: { vm: MyActivityViewModel }) {
     <div className="space-y-4">
       <AttendanceStats tally={page.tally} />
       {page.content.length === 0 ? (
-        <EmptyState icon={History} title="Chưa có bản ghi điểm danh trong kỳ này" description="Đổi kỳ để xem các buổi trước." />
+        <EmptyState icon={History} title="Chưa có bản ghi điểm danh trong kỳ này" />
       ) : (
         <ul className="divide-y overflow-hidden rounded-2xl border bg-card shadow-sm">
           {page.content.map((row) => {
@@ -103,12 +99,12 @@ function HistoryTab({ vm }: { vm: MyActivityViewModel }) {
                     </Link>
                   )}
                   <span className="block text-xs text-muted-foreground">
-                    {row.activity.type === 'SESSION' ? 'Sinh hoạt' : 'Sự kiện'} · {formatDate(`${row.date}T12:00:00+07:00`)}
+                    {row.activity.type === 'SESSION' ? 'Sinh hoạt' : 'Sự kiện'} - {formatDate(`${row.date}T12:00:00+07:00`)}
                   </span>
                 </span>
                 <span className="flex flex-wrap items-center gap-2">
                   {row.edited && <Badge tone="info">Đã sửa</Badge>}
-                  <Badge tone={display.tone} dot>
+                  <Badge tone={display.tone}>
                     {display.label}
                   </Badge>
                 </span>
@@ -117,7 +113,7 @@ function HistoryTab({ vm }: { vm: MyActivityViewModel }) {
           })}
         </ul>
       )}
-      <Pagination page={vm.page} totalPages={page.totalPages} totalElements={page.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} />
+      <Pagination page={vm.page} totalPages={page.totalPages} onPageChange={vm.setPage} />
     </div>
   )
 }
@@ -128,7 +124,7 @@ export function MyActivityPage() {
 
   return (
     <div>
-      <PageHeader title="Hoạt động của tôi" description="Chuyên cần, công việc, đóng quỹ và lịch sử tham gia của bạn ở từng CLB." />
+      <PageHeader title="Hoạt động của tôi" />
       {vm.historyLoading ? (
         <div role="status" aria-label="Đang tải danh sách CLB">
           <Skeleton className="h-40 w-full rounded-2xl" />
@@ -136,11 +132,16 @@ export function MyActivityPage() {
       ) : vm.historyError ? (
         <ErrorState error={vm.historyError} onRetry={vm.retryHistory} />
       ) : vm.noClubs ? (
-        <EmptyState icon={UserRoundX} title="Bạn chưa tham gia CLB nào" description="Khi được nhận vào CLB, báo cáo của bạn sẽ hiện ở đây." />
+        <EmptyState icon={UserRoundX} title="Bạn chưa tham gia CLB nào" />
       ) : (
         <div className="space-y-5">
-          <ReportPeriodPicker params={vm.periodParams} loading={vm.periodsLoading}>
-            <FormField label="CLB" className="sm:w-64">
+          <ReportPeriodPicker
+            params={vm.periodParams}
+            loading={vm.periodsLoading}
+            active={vm.club ? [{ key: 'club', label: vm.club.clubName }] : []}
+            extra={vm.canExport && <ExportMenu onExport={vm.exportReport} pending={vm.exporting} label="Xuất báo cáo" />}
+          >
+            <FormField label="CLB">
               <NativeSelect value={vm.club?.clubId ?? ''} onChange={(event) => vm.setClubId(event.target.value)}>
                 {vm.clubs.map((entry) => (
                   <option key={entry.clubId} value={entry.clubId}>
@@ -151,17 +152,12 @@ export function MyActivityPage() {
               </NativeSelect>
             </FormField>
           </ReportPeriodPicker>
-          {vm.canExport && (
-            <div className="flex justify-end">
-              <ExportMenu onExport={vm.exportReport} pending={vm.exporting} label="Xuất báo cáo" />
-            </div>
-          )}
           {vm.club && (
             <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
               <Badge tone={memberStatusDisplay[vm.club.status].tone}>{memberStatusDisplay[vm.club.status].label}</Badge>
               {vm.club.departmentName && <span>Ban {vm.club.departmentName}</span>}
-              {vm.club.joinedOn && <span>· Gia nhập {formatDate(`${vm.club.joinedOn}T12:00:00+07:00`)}</span>}
-              {vm.club.leftOn && <span>· Rời {formatDate(`${vm.club.leftOn}T12:00:00+07:00`)}</span>}
+              {vm.club.joinedOn && <span>- Gia nhập {formatDate(`${vm.club.joinedOn}T12:00:00+07:00`)}</span>}
+              {vm.club.leftOn && <span>- Rời {formatDate(`${vm.club.leftOn}T12:00:00+07:00`)}</span>}
             </p>
           )}
           {vm.periodsError && <ErrorState error={vm.periodsError} onRetry={vm.retryPeriods} />}
@@ -178,7 +174,7 @@ export function MyActivityPage() {
               {vm.invalidReasons ? (
                 <FormAlert message={vm.invalidReasons.join(' ')} />
               ) : vm.waitingForPeriod ? (
-                <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground shadow-sm">Chọn kỳ để xem; với khoảng ngày, nhập ngày rồi bấm Xem.</p>
+                <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground shadow-sm">Chưa chọn khoảng ngày.</p>
               ) : vm.loading || vm.periodsLoading ? (
                 <div role="status" aria-label="Đang tải báo cáo">
                   <Skeleton className="h-64 w-full rounded-2xl" />

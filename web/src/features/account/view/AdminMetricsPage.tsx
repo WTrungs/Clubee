@@ -4,6 +4,7 @@ import { formatDateTime } from '@/shared/format/formatDate'
 import { cn } from '@/shared/lib/cn'
 import { itemVariants, listVariants } from '@/shared/motion/presets'
 import { AnimatedNumber } from '@/shared/ui/AnimatedNumber'
+import { Badge } from '@/shared/ui/Badge'
 import { PageHeader } from '@/shared/ui/PageHeader'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { ErrorState } from '@/shared/ui/StateViews'
@@ -35,7 +36,7 @@ export function AdminMetricsPage() {
       <PageHeader
         eyebrow="Quản trị hệ thống"
         title="Số liệu vận hành"
-        description={metrics ? `Cập nhật lúc ${formatDateTime(metrics.generatedAt)}.` : 'Tình hình tài khoản, CLB và yêu cầu cần xử lý.'}
+        actions={metrics && <Badge tone="neutral">Cập nhật lúc {formatDateTime(metrics.generatedAt)}</Badge>}
       />
       {vm.loading && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" role="status" aria-label="Đang tải số liệu">

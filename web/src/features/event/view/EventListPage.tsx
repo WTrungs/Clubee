@@ -2,6 +2,7 @@ import { motion } from 'motion/react'
 import { CalendarPlus, CalendarX2, Lightbulb } from 'lucide-react'
 import { listVariants } from '@/shared/motion/presets'
 import { Button } from '@/shared/ui/Button'
+import { FilterBar, FilterSection, type ActiveFilter } from '@/shared/ui/FilterMenu'
 import { FilterChip, Pagination, SearchInput } from '@/shared/ui/ListControls'
 import { PageHeader } from '@/shared/ui/PageHeader'
 import { Skeleton } from '@/shared/ui/Skeleton'
@@ -14,16 +15,22 @@ import { EventFormSheet } from './EventFormSheet'
 import { SharedEventsPanel } from './SharedEventsPanel'
 
 function ClubEvents({ vm }: { vm: EventListViewModel }) {
+  const selected = vm.filters.find((filter) => filter.key === vm.filterKey)
+  const active: ActiveFilter[] = selected && selected.key !== 'all' ? [{ key: 'status', label: selected.label, onRemove: () => vm.setFilterKey('all') }] : []
   return (
     <>
-      <div className="mb-5 space-y-3">
-        <SearchInput label="Tìm sự kiện" placeholder="Tìm theo tên, địa điểm…" value={vm.keyword} onValueChange={vm.setKeyword} className="sm:max-w-md" />
-        <div role="group" aria-label="Lọc theo trạng thái" className="flex flex-wrap gap-2">
+      <FilterBar
+        className="mb-5"
+        search={<SearchInput label="Tìm sự kiện" placeholder="Tìm theo tên, địa điểm…" value={vm.keyword} onValueChange={vm.setKeyword} />}
+        active={active}
+        onClear={() => vm.setFilterKey('all')}
+      >
+        <FilterSection title="Trạng thái">
           {vm.filters.map((filter) => (
             <FilterChip key={filter.key} label={filter.label} selected={vm.filterKey === filter.key} onToggle={() => vm.setFilterKey(filter.key)} />
           ))}
-        </div>
-      </div>
+        </FilterSection>
+      </FilterBar>
 
       {vm.loading && (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" role="status" aria-label="Đang tải sự kiện">
@@ -34,7 +41,7 @@ function ClubEvents({ vm }: { vm: EventListViewModel }) {
       )}
       {vm.error && <ErrorState error={vm.error} onRetry={vm.refetch} />}
       {!vm.loading && !vm.error && vm.events.length === 0 && (
-        <EmptyState icon={CalendarX2} title="Chưa có sự kiện phù hợp" description={vm.keyword ? 'Thử từ khóa khác.' : 'Chưa có sự kiện nào ở nhóm này.'} />
+        <EmptyState icon={CalendarX2} title="Chưa có sự kiện phù hợp" />
       )}
       {!vm.loading && vm.events.length > 0 && (
         <motion.ul
@@ -49,7 +56,7 @@ function ClubEvents({ vm }: { vm: EventListViewModel }) {
           ))}
         </motion.ul>
       )}
-      <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} />
+      <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} />
     </>
   )
 }
@@ -65,7 +72,6 @@ export function EventListPage() {
       <PageHeader
         eyebrow={vm.clubName}
         title="Sự kiện"
-        description="Sự kiện của CLB, từ đề xuất đến khi đóng."
         actions={
           vm.formMode && (
             <Button onClick={() => vm.setFormOpen(true)}>

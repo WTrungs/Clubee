@@ -102,7 +102,6 @@ test.describe('Thông báo', () => {
     await page.getByRole('button', { name: 'Tài khoản: Lê Thu Hà' }).click()
     await page.getByRole('menuitem', { name: 'Tùy chọn thông báo' }).click()
     await expect(page.getByRole('heading', { name: 'Tùy chọn thông báo', level: 1 })).toBeVisible()
-    await expect(page.getByText('Thông báo trong hệ thống luôn bật')).toBeVisible()
     const taskEmail = page.getByRole('switch', { name: 'Email: Công việc' })
     await expect(taskEmail).toBeChecked()
     await taskEmail.click()

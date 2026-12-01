@@ -24,7 +24,7 @@ export function MyAbsenceCard({ clubId, session }: { clubId: string; session: Se
           Xin phép vắng
         </h2>
         {display && (
-          <Badge tone={display.tone} dot>
+          <Badge tone={display.tone}>
             {display.label}
           </Badge>
         )}
@@ -58,7 +58,6 @@ export function MyAbsenceCard({ clubId, session }: { clubId: string; session: Se
         </div>
       ) : (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-muted-foreground">Không đến được? Gửi đơn trước giờ bắt đầu để được ghi Vắng có phép nếu được duyệt.</p>
           <Button variant="outline" onClick={() => vm.setRequestOpen(true)} className="self-start sm:self-auto">
             <FileText aria-hidden />
             Xin phép vắng

@@ -104,6 +104,7 @@ export function useAttendanceScanViewModel(videoRef: RefObject<HTMLVideoElement 
   return {
     phase,
     cameraStatus: scanner.status,
+    mirrorCamera: scanner.mirrored,
     cameraProblem: cameraProblem(scanner.status),
     canRetryCamera: canRetryCamera(scanner.status),
     outcome: phase.kind === 'done' ? scanOutcome(phase.result) : null,

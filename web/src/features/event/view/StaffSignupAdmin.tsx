@@ -19,7 +19,6 @@ export function StaffSignupAdmin({ event, canManage }: { event: EventDetail; can
             <p id="staff-signup-switch" className="text-sm font-semibold">
               Mở cho thành viên tự đăng ký
             </p>
-            <p className="text-xs text-muted-foreground">Thành viên chọn tiểu ban ở tab Tổng quan; tiểu ban đủ chỉ tiêu thì thành yêu cầu chờ Trưởng BTC duyệt.</p>
           </div>
           <Switch aria-labelledby="staff-signup-switch" checked={vm.open} disabled={vm.toggling} onCheckedChange={vm.toggle} />
         </div>
@@ -39,7 +38,7 @@ export function StaffSignupAdmin({ event, canManage }: { event: EventDetail; can
                       {request.person.fullName} → Tiểu ban {request.subcommitteeName}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {request.quota !== null && `${request.memberCount}/${request.quota} người · `}
+                      {request.quota !== null && `${request.memberCount}/${request.quota} người - `}
                       {formatDateTime(request.createdAt)}
                     </p>
                     <p className="break-words">“{request.note}”</p>

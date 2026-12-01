@@ -6,6 +6,7 @@ import { TransferMembersSheet } from '@/features/member/view/TransferMembersShee
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
 import { itemVariants, listVariants } from '@/shared/motion/presets'
 import { Button } from '@/shared/ui/Button'
+import { FilterBar, FilterSection } from '@/shared/ui/FilterMenu'
 import { FilterChip } from '@/shared/ui/ListControls'
 import { PageHeader } from '@/shared/ui/PageHeader'
 import { ReasonDialog } from '@/shared/ui/ReasonDialog'
@@ -55,11 +56,16 @@ function ChartTab({ vm, treeMode, wide }: { vm: OrgStructureViewModel; treeMode:
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-base font-bold">{vm.status === 'ACTIVE' ? 'Sơ đồ CLB' : 'Ban đã đóng'}</h2>
-        <div role="group" aria-label="Lọc ban theo trạng thái" className="flex flex-wrap gap-2">
-          {statusFilters.map((filter) => (
-            <FilterChip key={filter.value} label={filter.label} selected={vm.status === filter.value} onToggle={() => vm.setStatus(filter.value)} />
-          ))}
-        </div>
+        <FilterBar
+          active={vm.status === 'CLOSED' ? [{ key: 'status', label: 'Ban đã đóng', onRemove: () => vm.setStatus('ACTIVE') }] : []}
+          onClear={() => vm.setStatus('ACTIVE')}
+        >
+          <FilterSection title="Trạng thái ban">
+            {statusFilters.map((filter) => (
+              <FilterChip key={filter.value} label={filter.label} selected={vm.status === filter.value} onToggle={() => vm.setStatus(filter.value)} />
+            ))}
+          </FilterSection>
+        </FilterBar>
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -83,7 +89,6 @@ function ChartTab({ vm, treeMode, wide }: { vm: OrgStructureViewModel; treeMode:
               <EmptyState
                 icon={Building2}
                 title={vm.status === 'ACTIVE' ? 'Chưa có ban chuyên môn' : 'Chưa có ban nào đã đóng'}
-                description={vm.status === 'ACTIVE' ? 'Ban chủ nhiệm khai báo ban để phân công thành viên.' : 'Ban được gộp hoặc bỏ sẽ nằm ở đây để tra cứu.'}
               />
             )}
             {!vm.loading && !vm.error && !treeMode && vm.departments.length > 0 && (
@@ -107,7 +112,7 @@ function ChartTab({ vm, treeMode, wide }: { vm: OrgStructureViewModel; treeMode:
 
         {wide && (
           <aside aria-label="Chi tiết ban" className="sticky top-20 max-h-[calc(100dvh-6rem)] self-start overflow-y-auto rounded-2xl border bg-card p-5 shadow-sm">
-            {vm.selected ? <SelectedDetail vm={vm} /> : <p className="text-sm text-muted-foreground">Chọn một ban để xem người phụ trách và thành viên.</p>}
+            {vm.selected ? <SelectedDetail vm={vm} /> : <p className="text-sm text-muted-foreground">Chưa chọn ban nào.</p>}
           </aside>
         )}
       </div>
@@ -128,7 +133,6 @@ export function OrgStructurePage() {
       <PageHeader
         eyebrow={vm.clubName}
         title="Cơ cấu"
-        description="Ban chủ nhiệm, các ban chuyên môn và người phụ trách trong nhiệm kỳ."
         actions={
           vm.canManage && (
             <div className="flex flex-col gap-2 sm:flex-row">

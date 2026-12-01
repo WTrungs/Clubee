@@ -1,10 +1,10 @@
-import { ArchiveRestore, Download, EyeOff, FilePlus2, FileText, FilterX, History, Upload } from 'lucide-react'
+import { ArchiveRestore, Download, EyeOff, FilePlus2, FileText, History, Upload } from 'lucide-react'
 import { formatDate, formatDateTime } from '@/shared/format/formatDate'
 import { formatFileSize } from '@/shared/lib/validateUploadFile'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog'
-import { NativeSelect } from '@/shared/ui/Input'
+import { FilterBar, FilterSection, FilterSelect } from '@/shared/ui/FilterMenu'
 import { FilterChip, Pagination, SearchInput } from '@/shared/ui/ListControls'
 import { PageHeader } from '@/shared/ui/PageHeader'
 import { ReasonDialog } from '@/shared/ui/ReasonDialog'
@@ -72,11 +72,11 @@ function VersionHistory({ vm, document }: { vm: DocumentsViewModel; document: Do
                 {version.current && <Badge tone="success">Hiện hành</Badge>}
               </p>
               <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                {version.fileName} · {formatFileSize(version.fileSize)}
+                {version.fileName} - {formatFileSize(version.fileSize)}
               </p>
               {version.note && <p className="[overflow-wrap:anywhere]">{version.note}</p>}
               <p className="text-xs text-muted-foreground">
-                {version.uploadedBy.fullName} · {formatDateTime(version.uploadedAt)}
+                {version.uploadedBy.fullName} - {formatDateTime(version.uploadedAt)}
               </p>
             </div>
             <Button
@@ -100,7 +100,7 @@ function DocumentDetailSheet({ vm }: { vm: DocumentsViewModel }) {
   const document = vm.detail
   return (
     <Sheet open={vm.detailId !== null} onOpenChange={(open) => !open && vm.closeDetail()}>
-      <SheetContent title={document?.title ?? 'Tài liệu'} description={document ? `${document.fileName} · ${formatFileSize(document.fileSize)}` : undefined}>
+      <SheetContent title={document?.title ?? 'Tài liệu'} description={document ? `${document.fileName} - ${formatFileSize(document.fileSize)}` : undefined}>
         <div className="space-y-5 p-5">
           {vm.detailLoading && <Skeleton className="h-40 w-full rounded-2xl" />}
           {vm.detailError && <ErrorState error={vm.detailError} />}
@@ -122,7 +122,7 @@ function DocumentDetailSheet({ vm }: { vm: DocumentsViewModel }) {
                 <div>
                   <dt className="text-xs font-semibold text-muted-foreground">Tải lên</dt>
                   <dd>
-                    {document.uploadedBy.fullName} · {formatDateTime(document.uploadedAt)}
+                    {document.uploadedBy.fullName} - {formatDateTime(document.uploadedAt)}
                   </dd>
                 </div>
               </dl>
@@ -174,7 +174,6 @@ export function DocumentsPage() {
     <div>
       <PageHeader
         title="Tài liệu"
-        description="Tài liệu của CLB, các ban và sự kiện mà bạn được xem."
         actions={
           vm.canUpload && (
             <Button onClick={() => vm.setUploadOpen(true)}>
@@ -185,45 +184,58 @@ export function DocumentsPage() {
         }
       />
 
-      <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_auto]">
-        <SearchInput label="Tìm tài liệu" placeholder="Tìm theo tên, tệp, nhãn…" value={vm.keyword} onValueChange={vm.setKeyword} />
-        <NativeSelect aria-label="Lọc theo nhiệm kỳ" value={vm.termId} onChange={(event) => vm.setTermId(event.target.value)}>
+      <FilterBar
+        className="mb-4"
+        search={<SearchInput label="Tìm tài liệu" placeholder="Tìm theo tên, tệp, nhãn…" value={vm.keyword} onValueChange={vm.setKeyword} />}
+        active={[
+          ...(vm.termId ? [{ key: 'term', label: vm.facets.terms.find((term) => term.id === vm.termId)?.name ?? '', onRemove: () => vm.setTermId('') }] : []),
+          ...(vm.tag ? [{ key: 'tag', label: `Nhãn ${vm.tag}`, onRemove: () => vm.setTag('') }] : []),
+          ...(vm.owner
+            ? [
+                {
+                  key: 'owner',
+                  label: vm.facets.owners.find((owner) => (owner.type === 'CLUB' ? 'CLUB' : `${owner.type}:${owner.id ?? ''}`) === vm.owner)?.name ?? '',
+                  onRemove: () => vm.setOwner(''),
+                },
+              ]
+            : []),
+          ...(vm.showHidden ? [{ key: 'hidden', label: 'Tài liệu đã ẩn', onRemove: () => vm.setShowHidden(false) }] : []),
+        ]}
+        onClear={() => {
+          vm.clearFilters()
+          vm.setShowHidden(false)
+        }}
+      >
+        {vm.canViewHidden && (
+          <FilterSection title="Hiển thị">
+            <FilterChip label="Tài liệu đã ẩn" selected={vm.showHidden} onToggle={() => vm.setShowHidden(!vm.showHidden)} />
+          </FilterSection>
+        )}
+        <FilterSelect label="Nhiệm kỳ" value={vm.termId} onValueChange={vm.setTermId}>
           <option value="">Mọi nhiệm kỳ</option>
           {vm.facets.terms.map((term) => (
             <option key={term.id} value={term.id}>
               {term.name}
             </option>
           ))}
-        </NativeSelect>
-        <NativeSelect aria-label="Lọc theo nhãn" value={vm.tag} onChange={(event) => vm.setTag(event.target.value)}>
+        </FilterSelect>
+        <FilterSelect label="Nhãn" value={vm.tag} onValueChange={vm.setTag}>
           <option value="">Mọi nhãn</option>
           {vm.facets.tags.map((tag) => (
             <option key={tag} value={tag}>
               {tag}
             </option>
           ))}
-        </NativeSelect>
-        <NativeSelect aria-label="Lọc theo nơi sở hữu" value={vm.owner} onChange={(event) => vm.setOwner(event.target.value)}>
+        </FilterSelect>
+        <FilterSelect label="Nơi sở hữu" value={vm.owner} onValueChange={vm.setOwner}>
           <option value="">Mọi nơi sở hữu</option>
           {vm.facets.owners.map((owner) => (
             <option key={`${owner.type}:${owner.id ?? ''}`} value={owner.type === 'CLUB' ? 'CLUB' : `${owner.type}:${owner.id ?? ''}`}>
               {owner.name}
             </option>
           ))}
-        </NativeSelect>
-        {vm.filtered && (
-          <Button variant="ghost" onClick={vm.clearFilters}>
-            <FilterX aria-hidden />
-            Bỏ lọc
-          </Button>
-        )}
-      </div>
-
-      {vm.canViewHidden && (
-        <div className="mb-4">
-          <FilterChip label="Tài liệu đã ẩn" selected={vm.showHidden} onToggle={() => vm.setShowHidden(!vm.showHidden)} />
-        </div>
-      )}
+        </FilterSelect>
+      </FilterBar>
 
       {vm.loading ? (
         <div role="status" aria-label="Đang tải tài liệu">
@@ -235,7 +247,6 @@ export function DocumentsPage() {
         <EmptyState
           icon={vm.showHidden ? EyeOff : FileText}
           title={vm.filtered ? 'Không có tài liệu phù hợp' : vm.showHidden ? 'Không có tài liệu nào đang ẩn' : 'Chưa có tài liệu nào'}
-          description={vm.filtered ? 'Thử từ khóa hoặc bộ lọc khác.' : !vm.showHidden && vm.canUpload ? 'Bấm Tải lên để thêm tài liệu đầu tiên.' : undefined}
         />
       ) : (
         <>
@@ -260,8 +271,8 @@ export function DocumentsPage() {
                         {document.title}
                       </button>
                       <span className="block text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                        {document.fileName} · {formatFileSize(document.fileSize)}
-                        {document.currentVersion > 1 && ` · Bản ${document.currentVersion}`}
+                        {document.fileName} - {formatFileSize(document.fileSize)}
+                        {document.currentVersion > 1 && ` - Bản ${document.currentVersion}`}
                       </span>
                       <HiddenNote document={document} />
                       {document.tags.length > 0 && (
@@ -298,11 +309,11 @@ export function DocumentsPage() {
                   {document.title}
                 </button>
                 <p className="text-xs text-muted-foreground">
-                  {document.owner.name} · {document.term?.name ?? 'Không gắn nhiệm kỳ'}
+                  {document.owner.name} - {document.term?.name ?? 'Không gắn nhiệm kỳ'}
                 </p>
                 <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                  {document.fileName} · {formatFileSize(document.fileSize)}
-                  {document.currentVersion > 1 && ` · Bản ${document.currentVersion}`} · {document.uploadedBy.fullName}, {formatDate(document.uploadedAt)}
+                  {document.fileName} - {formatFileSize(document.fileSize)}
+                  {document.currentVersion > 1 && ` - Bản ${document.currentVersion}`} - {document.uploadedBy.fullName}, {formatDate(document.uploadedAt)}
                 </p>
                 <HiddenNote document={document} />
                 <div className="flex flex-wrap gap-2">
@@ -312,7 +323,7 @@ export function DocumentsPage() {
               </li>
             ))}
           </ul>
-          <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} />
+          <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} />
         </>
       )}
 

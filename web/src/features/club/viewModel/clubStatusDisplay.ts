@@ -10,13 +10,13 @@ export const clubStatusDisplay: Record<ClubStatus, { label: string; tone: Tone }
 export const clubTransitionDisplay: Record<ClubTransitionAction, { label: string; hint: string; confirm: string; done: string }> = {
   SUSPEND: {
     label: 'Tạm ngừng',
-    hint: 'Không tạo buổi sinh hoạt, sự kiện, đợt tuyển mới; việc đang chạy vẫn tiếp tục. CLB ẩn khỏi danh bạ công khai.',
+    hint: 'Không tạo buổi sinh hoạt, sự kiện, đợt tuyển mới; việc đang chạy vẫn tiếp tục. CLB ẩn khỏi danh sách CLB công khai.',
     confirm: 'Tạm ngừng CLB',
     done: 'Đã tạm ngừng CLB.',
   },
   REACTIVATE: {
     label: 'Hoạt động lại',
-    hint: 'CLB tạo được hoạt động mới và hiện lại trên danh bạ công khai.',
+    hint: 'CLB tạo được hoạt động mới và hiện lại trên danh sách CLB công khai.',
     confirm: 'Cho hoạt động lại',
     done: 'CLB đã hoạt động trở lại.',
   },

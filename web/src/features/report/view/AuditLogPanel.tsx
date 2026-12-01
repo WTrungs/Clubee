@@ -1,33 +1,45 @@
 import { ChevronDown, ScrollText } from 'lucide-react'
-import { formatDateTime } from '@/shared/format/formatDate'
+import { formatDate, formatDateTime } from '@/shared/format/formatDate'
 import { cn } from '@/shared/lib/cn'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
+import { FilterBar } from '@/shared/ui/FilterMenu'
 import { FormAlert } from '@/shared/ui/FormAlert'
 import { FormField } from '@/shared/ui/FormField'
 import { Input, NativeSelect } from '@/shared/ui/Input'
 import { Pagination } from '@/shared/ui/ListControls'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/StateViews'
-import type { AuditLogEntry } from '../model/auditLogTypes'
+import type { AuditLogEntry, AuditObjectType } from '../model/auditLogTypes'
 import { AUDIT_OBJECT_TYPES, auditActionLabel, auditChanges, auditObjectTypeLabel } from '../viewModel/auditDisplay'
 import { useAuditLogViewModel, type AuditLogViewModel } from '../viewModel/useAuditLogViewModel'
 import { ExportMenu } from '@/shared/ui/ExportMenu'
 
 function Filters({ vm }: { vm: AuditLogViewModel }) {
+  const actor = vm.actors.find((item) => item.id === vm.actorId)
+  const dayText = (day: string) => formatDate(`${day}T12:00:00+07:00`)
+  const range = vm.appliedFrom || vm.appliedTo ? `${vm.appliedFrom ? dayText(vm.appliedFrom) : '…'} – ${vm.appliedTo ? dayText(vm.appliedTo) : '…'}` : ''
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-sm sm:flex-row sm:flex-wrap sm:items-start">
-      <FormField label="Người làm" className="sm:w-56" error={vm.actorsError ? 'Không tải được danh sách người làm.' : undefined}>
+    <FilterBar
+      active={[
+        ...(vm.actorId ? [{ key: 'actor', label: actor?.fullName ?? 'Người làm', onRemove: () => vm.setActorId('') }] : []),
+        ...(vm.objectType ? [{ key: 'type', label: auditObjectTypeLabel[vm.objectType as AuditObjectType], onRemove: () => vm.setObjectType('') }] : []),
+        ...(range ? [{ key: 'range', label: range, onRemove: vm.clearRange }] : []),
+      ]}
+      onClear={vm.clearFilters}
+      extra={<ExportMenu onExport={vm.exportLog} pending={vm.exporting} label="Xuất nhật ký" />}
+    >
+      <FormField label="Người làm" error={vm.actorsError ? 'Không tải được danh sách người làm.' : undefined}>
         <NativeSelect value={vm.actorId} onChange={(event) => vm.setActorId(event.target.value)} disabled={vm.actorsLoading && vm.actorId !== ''}>
           <option value="">{vm.actorsLoading && vm.actorId !== '' ? 'Đang tải…' : 'Tất cả'}</option>
-          {vm.actors.map((actor) => (
-            <option key={actor.id} value={actor.id}>
-              {actor.fullName}
+          {vm.actors.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.fullName}
             </option>
           ))}
         </NativeSelect>
       </FormField>
-      <FormField label="Loại đối tượng" className="sm:w-56">
+      <FormField label="Loại đối tượng">
         <NativeSelect value={vm.objectType} onChange={(event) => vm.setObjectType(event.target.value)}>
           <option value="">Tất cả</option>
           {AUDIT_OBJECT_TYPES.map((type) => (
@@ -37,22 +49,20 @@ function Filters({ vm }: { vm: AuditLogViewModel }) {
           ))}
         </NativeSelect>
       </FormField>
-      <FormField label="Từ ngày" className="sm:w-36" error={vm.rangeError?.field === 'from' ? vm.rangeError.message : undefined}>
-        <Input inputMode="numeric" placeholder="dd/mm/yyyy" value={vm.fromText} onChange={(event) => vm.setFromText(event.target.value)} />
-      </FormField>
-      <FormField label="Đến ngày" className="sm:w-36" error={vm.rangeError?.field === 'to' ? vm.rangeError.message : undefined}>
-        <Input inputMode="numeric" placeholder="dd/mm/yyyy" value={vm.toText} onChange={(event) => vm.setToText(event.target.value)} />
-      </FormField>
-      <div className="flex flex-wrap gap-2 sm:mt-7">
-        <Button onClick={vm.applyRange}>Lọc theo ngày</Button>
-        {vm.filtered && (
-          <Button variant="ghost" onClick={vm.clearFilters}>
-            Bỏ lọc
-          </Button>
-        )}
-        <ExportMenu onExport={vm.exportLog} pending={vm.exporting} label="Xuất nhật ký" />
+      <div className="space-y-3">
+        <div className="grid grid-cols-2 gap-3">
+          <FormField label="Từ ngày" error={vm.rangeError?.field === 'from' ? vm.rangeError.message : undefined}>
+            <Input inputMode="numeric" placeholder="dd/mm/yyyy" value={vm.fromText} onChange={(event) => vm.setFromText(event.target.value)} />
+          </FormField>
+          <FormField label="Đến ngày" error={vm.rangeError?.field === 'to' ? vm.rangeError.message : undefined}>
+            <Input inputMode="numeric" placeholder="dd/mm/yyyy" value={vm.toText} onChange={(event) => vm.setToText(event.target.value)} />
+          </FormField>
+        </div>
+        <Button variant="outline" onClick={vm.applyRange} className="w-full">
+          Lọc theo ngày
+        </Button>
       </div>
-    </div>
+    </FilterBar>
   )
 }
 
@@ -75,7 +85,7 @@ function Entry({ entry, open, onToggle }: { entry: AuditLogEntry; open: boolean;
           </span>
           <span className="block text-sm [overflow-wrap:anywhere]">{entry.objectLabel}</span>
           <span className="block text-xs text-muted-foreground">
-            {entry.actor.fullName} · {formatDateTime(entry.at)}
+            {entry.actor.fullName} - {formatDateTime(entry.at)}
           </span>
         </span>
         <ChevronDown aria-hidden className={cn('mt-1 size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} />
@@ -124,18 +134,18 @@ export function AuditLogPanel({ clubId }: { clubId: string }) {
       ) : vm.error ? (
         <ErrorState error={vm.error} onRetry={vm.refetch} />
       ) : vm.rows.length === 0 ? (
-        <EmptyState icon={ScrollText} title="Không có dòng nhật ký nào" description={vm.filtered ? 'Thử bỏ bớt điều kiện lọc.' : 'Thao tác quan trọng trong CLB sẽ được ghi ở đây.'} />
+        <EmptyState icon={ScrollText} title="Không có dòng nhật ký nào" />
       ) : (
         <div aria-busy={vm.refreshing} className={cn('space-y-4 transition-opacity', vm.refreshing && 'opacity-70')}>
           <p className="text-sm text-muted-foreground">
-            {vm.totalElements} dòng, mới nhất trước. Nhật ký chỉ ghi thêm, không sửa hay xóa được.
+            {vm.totalElements} dòng, mới nhất trước.
           </p>
           <ul aria-label="Nhật ký thao tác" className="divide-y overflow-hidden rounded-2xl border bg-card shadow-sm">
             {vm.rows.map((entry) => (
               <Entry key={entry.id} entry={entry} open={vm.expanded === entry.id} onToggle={() => vm.toggle(entry.id)} />
             ))}
           </ul>
-          <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} />
+          <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} />
         </div>
       )}
     </div>

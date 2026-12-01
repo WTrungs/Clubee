@@ -36,7 +36,7 @@ function RecruitmentInfo({ recruitment }: { recruitment: RecruitmentDetail }) {
         </p>
         {recruitment.description && <p className="text-sm whitespace-pre-line text-muted-foreground [overflow-wrap:anywhere]">{recruitment.description}</p>}
         <p className="text-xs text-muted-foreground">
-          Mở bởi {recruitment.createdBy.fullName} · {formatDateTime(recruitment.createdAt)}
+          Mở bởi {recruitment.createdBy.fullName} - {formatDateTime(recruitment.createdAt)}
         </p>
       </InfoCard>
       <InfoCard title={`Chỉ tiêu (${recruitment.quotaTotal})`}>
@@ -94,7 +94,7 @@ function RecruitmentInfo({ recruitment }: { recruitment: RecruitmentDetail }) {
               {recruitment.questions.map((question) => (
                 <li key={question.id} className="[overflow-wrap:anywhere]">
                   {question.text}
-                  {question.required && <span className="text-xs font-semibold text-destructive"> · bắt buộc</span>}
+                  {question.required && <span className="text-xs font-semibold text-destructive"> - bắt buộc</span>}
                 </li>
               ))}
             </ol>
@@ -121,7 +121,7 @@ export function RecruitmentDetailPage() {
         actions={
           recruitment && (
             <div className="flex flex-wrap items-center gap-2">
-              <Badge tone={recruitmentStatusDisplay[recruitment.status].tone} dot>
+              <Badge tone={recruitmentStatusDisplay[recruitment.status].tone}>
                 {recruitmentStatusDisplay[recruitment.status].label}
               </Badge>
               {vm.canEdit && (

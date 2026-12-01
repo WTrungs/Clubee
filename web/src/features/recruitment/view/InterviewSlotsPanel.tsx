@@ -86,7 +86,7 @@ export function InterviewSlotsPanel({ clubId, recruitment, active }: { clubId: s
       ) : vm.error ? (
         <ErrorState error={vm.error} onRetry={vm.refetch} />
       ) : vm.rows.length === 0 ? (
-        <EmptyState icon={CalendarClock} title={`Vòng ${vm.roundName} chưa có ca phỏng vấn`} description={vm.canManage ? 'Thêm ca để ứng viên ở vòng này tự chọn giờ.' : undefined} />
+        <EmptyState icon={CalendarClock} title={`Vòng ${vm.roundName} chưa có ca phỏng vấn`} />
       ) : (
         <ul aria-label="Ca phỏng vấn" className="divide-y rounded-2xl border bg-card shadow-sm">
           {vm.rows.map((slot) => (

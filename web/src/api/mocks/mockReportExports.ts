@@ -84,7 +84,7 @@ export function clubReportDocument(report: ClubReport): ExportDocument {
 
 export function departmentReportDocument(report: DepartmentReport, clubName: string): ExportDocument {
   return {
-    title: `Báo cáo Ban ${report.department.name} · ${clubName}`,
+    title: `Báo cáo Ban ${report.department.name} - ${clubName}`,
     subtitle: `Kỳ ${report.range.label} (${formatDate(report.range.from)} – ${formatDate(report.range.to)})`,
     fileBase: `bao-cao-ban-${slug(report.department.name)}`,
     sheets: [
@@ -101,8 +101,8 @@ const SOURCE_LABELS = { ATTENDANCE: 'Điểm danh', ATTENDANCE_EDIT: 'Sửa đi�
 
 export function myReportDocument(report: MyReport, fullName: string): ExportDocument {
   return {
-    title: `Báo cáo cá nhân · ${fullName}`,
-    subtitle: `${report.club.name} · kỳ ${report.range.label} (${formatDate(report.range.from)} – ${formatDate(report.range.to)})`,
+    title: `Báo cáo cá nhân - ${fullName}`,
+    subtitle: `${report.club.name} - kỳ ${report.range.label} (${formatDate(report.range.from)} – ${formatDate(report.range.to)})`,
     fileBase: `bao-cao-ca-nhan-${slug(report.club.name)}`,
     sheets: [
       pairs([
@@ -176,7 +176,7 @@ export function financeReportDocument(report: FinanceReport, clubName: string, u
   const filters = [report.category ? `hạng mục ${financeCategoryLabel[report.category]}` : null, report.event ? `sự kiện ${report.event.name}` : null].filter(Boolean).join(', ')
   return {
     title: `Báo cáo thu chi ${clubName}`,
-    subtitle: `Kỳ ${report.label} (${formatDate(report.from)} – ${formatDate(report.to)})${filters ? ` · ${filters}` : ''}`,
+    subtitle: `Kỳ ${report.label} (${formatDate(report.from)} – ${formatDate(report.to)})${filters ? ` - ${filters}` : ''}`,
     fileBase: `bao-cao-thu-chi-${slug(clubName)}`,
     sheets: [
       pairs([

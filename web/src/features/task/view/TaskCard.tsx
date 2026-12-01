@@ -70,8 +70,8 @@ export function TaskCard({ task, showClub, pending = false, ghost = false, overl
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="max-w-full truncate rounded-md bg-muted px-1.5 py-0.5 text-2xs font-semibold text-muted-foreground">
-              {showClub ? `${task.clubName} · ` : ''}
-              {task.scope.eventName ? `${task.scope.eventName} · ` : ''}
+              {showClub ? `${task.clubName} - ` : ''}
+              {task.scope.eventName ? `${task.scope.eventName} - ` : ''}
               {task.scope.name}
             </span>
             <TaskPriorityBadge priority={task.priority} />

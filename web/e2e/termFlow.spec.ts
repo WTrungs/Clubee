@@ -18,7 +18,6 @@ test.describe('Nhiệm kỳ', () => {
     await openNavLink(page, 'Nhiệm kỳ')
     const current = page.getByRole('region', { name: 'Nhiệm kỳ 2026–2027' })
     await expect(current.getByText('Đang chạy').first()).toBeVisible()
-    await expect(page.getByText('Chưa có nhiệm kỳ kế tiếp.', { exact: false })).toBeVisible()
 
     await page.getByRole('button', { name: 'Khai báo nhiệm kỳ mới' }).click()
     const create = page.getByRole('dialog', { name: 'Khai báo nhiệm kỳ mới' })
@@ -53,12 +52,12 @@ test.describe('Nhiệm kỳ', () => {
     await plan.getByRole('button', { name: 'Lưu kế hoạch' }).click()
     await expect(fresh.getByText('Kế hoạch đã có ban trùng tên.')).toBeVisible()
     await fresh.getByRole('textbox', { name: 'Tên ban' }).fill('Sự kiện')
-    await expect(plan.getByText('Giữ 5 ban · đổi tên 1 · thêm 1')).toBeVisible()
+    await expect(plan.getByText('Giữ 5 ban - đổi tên 1 - thêm 1')).toBeVisible()
     await snap(page, testInfo, 'termsPlanSheet')
     await plan.getByRole('button', { name: 'Lưu kế hoạch' }).click()
     await expect(page.getByText('Đã lưu kế hoạch ban.')).toBeVisible()
 
-    await expect(preparing.getByText('Giữ 5 ban · đổi tên 1 · thêm 1')).toBeVisible()
+    await expect(preparing.getByText('Giữ 5 ban - đổi tên 1 - thêm 1')).toBeVisible()
     const planList = preparing.getByRole('list', { name: 'Kế hoạch ban' })
     await expect(planList.getByRole('listitem').filter({ hasText: 'Truyền thông – Nội dung' })).toContainText('Đổi tên')
     await expect(planList.getByRole('listitem').filter({ hasText: 'Sự kiện' })).toContainText('Ban mới')
@@ -73,7 +72,9 @@ test.describe('Nhiệm kỳ', () => {
     await loginAs(page, 'anh.nguyen@demo.test')
     await page.goto('/clubs/c-guitar/terms')
     const current = page.getByRole('region', { name: 'Nhiệm kỳ 2026–2027' })
-    const period = (await current.getByText(/^\d{2}\/\d{2}\/\d{4} – \d{2}\/\d{2}\/\d{4}/).textContent()) ?? ''
+    await current.getByRole('button', { name: 'Thời gian nhiệm kỳ' }).click()
+    const period = (await page.getByRole('dialog', { name: 'Thời gian nhiệm kỳ' }).textContent()) ?? ''
+    await page.keyboard.press('Escape')
     const oldEnd = parseVn(period.split(' – ')[1]?.slice(0, 10) ?? '')
     const newEnd = vnText(addDays(oldEnd, 60))
 
@@ -97,7 +98,9 @@ test.describe('Nhiệm kỳ', () => {
     await expect(history).toContainText(newEnd)
     await expect(history).toContainText('6 chức vụ dời theo')
     await expect(history).toContainText('Lùi đại hội bầu ban chủ nhiệm vì trùng lịch thi cuối kỳ.')
-    await expect(current.getByText(new RegExp(`– ${newEnd}`))).toBeVisible()
+    await current.getByRole('button', { name: 'Thời gian nhiệm kỳ' }).click()
+    await expect(page.getByRole('dialog', { name: 'Thời gian nhiệm kỳ' })).toContainText(`– ${newEnd}`)
+    await page.keyboard.press('Escape')
     await expectNoHorizontalScroll(page)
     await snap(page, testInfo, 'termsExtended')
 
@@ -113,8 +116,6 @@ test.describe('Nhiệm kỳ', () => {
     await page.goto('/clubs/c-guitar')
     await openNavLink(page, 'Nhiệm kỳ')
     await expect(page.getByRole('region', { name: 'Nhiệm kỳ 2026–2027' })).toBeVisible()
-    // Thành viên thường không thấy câu gợi ý khai báo dành cho ban chủ nhiệm.
-    await expect(page.getByText(/^Chưa có nhiệm kỳ kế tiếp\. Nhiệm kỳ hiện tại kết thúc ngày \d{2}\/\d{2}\/\d{4}\.$/)).toBeVisible()
     await expect(page.getByRole('button', { name: 'Khai báo nhiệm kỳ mới' })).toHaveCount(0)
     await snap(page, testInfo, 'termsMemberView')
 
@@ -123,7 +124,6 @@ test.describe('Nhiệm kỳ', () => {
     await expect(past.getByText('Nhiệm kỳ 2025–2026')).toBeVisible()
     await past.getByRole('link', { name: 'Xem Nhiệm kỳ 2025–2026' }).click()
     await expect(page.getByRole('heading', { name: 'Nhiệm kỳ 2025–2026' })).toBeVisible()
-    await expect(page.getByText('Tên ban theo lúc nhiệm kỳ đóng', { exact: false })).toBeVisible()
     await expect(page.getByText('Ban Truyền thông và Sự kiện')).toBeVisible()
   })
 

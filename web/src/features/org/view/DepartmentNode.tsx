@@ -37,7 +37,7 @@ export function DepartmentNode({ department, selected, onSelect }: DepartmentNod
         {head ? `${positionRoleLabel.DEPARTMENT_HEAD}: ${head.holder.fullName}` : department.status === 'CLOSED' ? (department.closeReason ?? '—') : 'Chưa có trưởng ban'}
       </span>
       <span className="flex flex-wrap items-center gap-2">
-        <Badge tone={health.tone} dot>
+        <Badge tone={health.tone}>
           {health.label}
         </Badge>
         {department.status === 'CLOSED' && department.closedOn && <span className="text-xs text-muted-foreground">Đóng ngày {formatDate(department.closedOn)}</span>}

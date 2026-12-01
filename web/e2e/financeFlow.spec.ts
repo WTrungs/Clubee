@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { loginAs, openNavLink, openNotification, snap, switchUser } from './helpers.ts'
+import { closeFilters, loginAs, openFilters, openNavLink, openNotification, snap, switchUser } from './helpers.ts'
 
 test.describe('Tài chính', () => {
   test('thủ quỹ ghi khoản thu kèm chứng từ, số dư tăng và mở được chi tiết', async ({ page }, testInfo) => {
@@ -242,7 +242,8 @@ test.describe('Tài chính', () => {
     await expect(page.getByRole('tab', { name: /Khoản chi/ })).toHaveCount(0)
     await expect(page.getByRole('button', { name: /In standee/ })).toHaveCount(0)
 
-    await page.getByRole('combobox', { name: 'Lọc theo hạng mục' }).selectOption({ label: 'Thuê địa điểm' })
+    await (await openFilters(page, page.getByRole('region', { name: 'Sổ quỹ' }))).getByRole('combobox', { name: 'Hạng mục' }).selectOption({ label: 'Thuê địa điểm' })
+    await closeFilters(page)
     await expect(page.getByRole('button', { name: /Thuê phòng tập tháng 10/ })).toBeVisible()
     await expect(page.getByRole('button', { name: /In poster tuyển thành viên/ })).toHaveCount(0)
     await expect(page.getByText(/−600\.000 đ/)).toBeVisible()

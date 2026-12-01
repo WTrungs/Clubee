@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { expectNoHorizontalScroll, loginAs, openNavLink, settleToast, snap } from './helpers.ts'
+import { closeFilters, expectNoHorizontalScroll, loginAs, openFilters, openNavLink, settleToast, snap } from './helpers.ts'
 
 // Năm sau để đợt mới luôn ở Sắp mở.
 const year = new Date().getFullYear() + 1
@@ -83,7 +83,7 @@ test.describe('Tuyển thành viên', () => {
     await settleToast(page, 'Đã nộp đơn. Theo dõi kết quả ở đây hoặc ở tab Đơn của tôi.')
     const mine = page.getByRole('region', { name: 'Đơn của bạn' })
     await expect(mine.getByText('Đã nộp')).toBeVisible()
-    await expect(mine).toContainText('1. Chuyên môn · 2. Truyền thông')
+    await expect(mine).toContainText('1. Chuyên môn - 2. Truyền thông')
 
     await openNavLink(page, 'Tìm CLB')
     await page.getByRole('tab', { name: 'Đơn của tôi' }).click()
@@ -134,8 +134,8 @@ test.describe('Tuyển thành viên', () => {
     await applications.getByRole('button', { name: /Hồ Tấn Đạt/ }).click()
     const history = page.getByRole('dialog').getByRole('region', { name: 'Lịch sử ở CLB' })
     await expect(history).toContainText('Tuyển thành viên học kỳ 1 năm học 2025–2026')
-    await expect(history).toContainText('Lọc đơn: Đạt · 70 điểm')
-    await expect(history).toContainText('Phỏng vấn: Loại · Chưa sắp xếp được lịch sinh hoạt cố định.')
+    await expect(history).toContainText('Lọc đơn: Đạt - 70 điểm')
+    await expect(history).toContainText('Phỏng vấn: Loại - Chưa sắp xếp được lịch sinh hoạt cố định.')
     await expect(history).toContainText('Bị đưa ra khỏi CLB')
     await expect(history).toContainText('Vắng sinh hoạt nhiều buổi liên tiếp không báo.')
     await expectNoHorizontalScroll(page)
@@ -166,7 +166,8 @@ test.describe('Tuyển thành viên', () => {
     await tuDialog.getByRole('textbox', { name: 'Nhận xét' }).fill('Chưa sắp xếp được lịch tập cố định.')
     await tuDialog.getByRole('button', { name: 'Ghi Loại' }).click()
     await settleToast(page, 'Đã loại Châu Minh Tú ở vòng này.')
-    await page.getByRole('group', { name: 'Lọc theo kết quả vòng' }).getByRole('button', { name: /^Loại/ }).click()
+    await (await openFilters(page)).getByRole('button', { name: /^Loại/ }).click()
+    await closeFilters(page)
     await expect(list.getByRole('listitem').filter({ hasText: 'Châu Minh Tú' })).toContainText('Chưa sắp xếp được lịch tập cố định.')
     await expect(list.getByRole('button', { name: 'Sửa kết quả: Châu Minh Tú' })).toBeVisible()
     await expectNoHorizontalScroll(page)

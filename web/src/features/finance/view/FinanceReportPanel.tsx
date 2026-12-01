@@ -8,7 +8,7 @@ import { formatMoney } from '@/shared/format/formatMoney'
 import { cn } from '@/shared/lib/cn'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
-import { NativeSelect } from '@/shared/ui/Input'
+import { FilterBar, FilterSelect } from '@/shared/ui/FilterMenu'
 import { Pagination } from '@/shared/ui/ListControls'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/StateViews'
@@ -191,23 +191,32 @@ function AttentionLists({ vm, report, clubId }: { vm: FinanceReportViewModel; re
         empty={vm.unpaidCampaign ? 'Đợt này không ai còn thiếu.' : 'Không ai còn thiếu.'}
         toolbar={
           vm.campaigns.length > 0 && (
-            <NativeSelect aria-label="Lọc theo đợt đóng quỹ" value={vm.unpaidCampaign} onChange={(event) => vm.setUnpaidCampaign(event.target.value)}>
-              <option value="">Mọi đợt</option>
-              {vm.campaigns.map((campaign) => (
-                <option key={campaign.id} value={campaign.id}>
-                  {campaign.name}
-                </option>
-              ))}
-            </NativeSelect>
+            <FilterBar
+              active={
+                vm.unpaidCampaign
+                  ? [{ key: 'campaign', label: vm.campaigns.find((campaign) => campaign.id === vm.unpaidCampaign)?.name ?? '', onRemove: () => vm.setUnpaidCampaign('') }]
+                  : []
+              }
+              onClear={() => vm.setUnpaidCampaign('')}
+            >
+              <FilterSelect label="Đợt đóng quỹ" value={vm.unpaidCampaign} onValueChange={vm.setUnpaidCampaign}>
+                <option value="">Mọi đợt</option>
+                {vm.campaigns.map((campaign) => (
+                  <option key={campaign.id} value={campaign.id}>
+                    {campaign.name}
+                  </option>
+                ))}
+              </FilterSelect>
+            </FilterBar>
           )
         }
-        footer={<Pagination page={vm.unpaidPage} totalPages={vm.unpaidTotalPages} totalElements={vm.unpaidTotal} pageSize={vm.listSize} onPageChange={vm.setUnpaidPage} />}
+        footer={<Pagination page={vm.unpaidPage} totalPages={vm.unpaidTotalPages} onPageChange={vm.setUnpaidPage} />}
       >
         {vm.unpaid.map((row) =>
           linkRow(
             `${finance}?view=dues&dues=${encodeURIComponent(row.campaignId)}`,
             row.member.fullName,
-            `${row.campaignName} · ${row.overdue ? 'quá hạn' : 'hạn'} ${formatDate(row.dueOn)}`,
+            `${row.campaignName} - ${row.overdue ? 'quá hạn' : 'hạn'} ${formatDate(row.dueOn)}`,
             formatMoney(row.owed),
           ),
         )}
@@ -220,10 +229,10 @@ function AttentionLists({ vm, report, clubId }: { vm: FinanceReportViewModel; re
         error={vm.overdueError}
         onRetry={vm.retryOverdue}
         empty="Không có tạm ứng quá hạn."
-        footer={<Pagination page={vm.overduePage} totalPages={vm.overdueTotalPages} totalElements={vm.overdueTotal} pageSize={vm.listSize} onPageChange={vm.setOverduePage} />}
+        footer={<Pagination page={vm.overduePage} totalPages={vm.overdueTotalPages} onPageChange={vm.setOverduePage} />}
       >
         {vm.overdueAdvances.map((advance) =>
-          linkRow(`${finance}?adv=${encodeURIComponent(advance.id)}`, advance.purpose, `${advance.requester.fullName} · hạn ${formatDate(advance.settleBy)}`, formatMoney(advance.amount)),
+          linkRow(`${finance}?adv=${encodeURIComponent(advance.id)}`, advance.purpose, `${advance.requester.fullName} - hạn ${formatDate(advance.settleBy)}`, formatMoney(advance.amount)),
         )}
       </AttentionList>
       <AttentionList
@@ -236,7 +245,7 @@ function AttentionLists({ vm, report, clubId }: { vm: FinanceReportViewModel; re
         empty="Không có khoản nào trong kỳ."
       >
         {report.flagged.map((row) =>
-          linkRow(`${finance}?tx=${encodeURIComponent(row.transactionId)}`, row.description, `${row.person.fullName} · ${formatDate(row.occurredOn)} · ${row.fundName}`, formatMoney(row.amount)),
+          linkRow(`${finance}?tx=${encodeURIComponent(row.transactionId)}`, row.description, `${row.person.fullName} - ${formatDate(row.occurredOn)} - ${row.fundName}`, formatMoney(row.amount)),
         )}
       </AttentionList>
     </div>
@@ -247,9 +256,6 @@ function ReportBody({ vm, report, clubId }: { vm: FinanceReportViewModel; report
   const filtered = report.category !== null || report.event !== null
   return (
     <div className={cn('space-y-5 transition-opacity', vm.refreshing && 'opacity-60')} aria-busy={vm.refreshing}>
-      <p className="text-sm text-muted-foreground">
-        {report.label}: {formatDate(report.from)} – {formatDate(report.to)}. Chỉ tính khoản Đã ghi sổ; chuyển quỹ không tính.
-      </p>
       {filtered && (
         <div role="status" className="flex flex-wrap items-center gap-2 rounded-xl bg-status-info-soft p-3 text-sm">
           <span className="flex-1">
@@ -312,12 +318,11 @@ export function FinanceReportPanel({ active }: { active: boolean }) {
   const { clubId } = useCurrentClub()
   return (
     <div className="space-y-5">
-      <ReportPeriodPicker params={vm.periodParams} loading={vm.periodsLoading} />
-      {vm.canExport && (
-        <div className="flex justify-end">
-          <ExportMenu onExport={vm.exportReport} pending={vm.exporting} label="Xuất báo cáo" />
-        </div>
-      )}
+      <ReportPeriodPicker
+        params={vm.periodParams}
+        loading={vm.periodsLoading}
+        extra={vm.canExport && <ExportMenu onExport={vm.exportReport} pending={vm.exporting} label="Xuất báo cáo" />}
+      />
       {vm.periodsError && <ErrorState error={vm.periodsError} onRetry={vm.retryPeriods} />}
       {vm.loading && !vm.report && (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" role="status" aria-label="Đang tải báo cáo">
@@ -339,7 +344,7 @@ export function FinanceReportPanel({ active }: { active: boolean }) {
       {vm.error && <ErrorState error={vm.error} onRetry={vm.refetch} />}
       {!vm.error && !vm.invalidReasons && vm.report && <ReportBody vm={vm} report={vm.report} clubId={clubId} />}
       {!vm.error && !vm.invalidReasons && !vm.report && !vm.loading && vm.period === 'CUSTOM' && (
-        <EmptyState icon={AlertTriangle} title="Chọn khoảng ngày" description="Nhập ngày bắt đầu, ngày kết thúc rồi bấm Xem." />
+        <EmptyState icon={AlertTriangle} title="Chọn khoảng ngày" />
       )}
     </div>
   )

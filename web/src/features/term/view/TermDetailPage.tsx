@@ -54,13 +54,11 @@ function FundSummary({ fund }: { fund: TermFundSummary }) {
         <FundStat label="Tổng chi" value={fund.expense} tone="danger" />
         <FundStat label="Số dư cuối kỳ" value={fund.closingBalance} />
       </div>
-      <p className="text-xs text-muted-foreground">Tính theo ngày phát sinh của giao dịch đã ghi sổ, gồm cả chuyển quỹ.</p>
     </section>
   )
 }
 
 function StructureTab({ overview }: { overview: TermOverview }) {
-  const closed = overview.term.status === 'CLOSED'
   return (
     <div className="grid grid-cols-1 gap-5">
       <section aria-labelledby="term-board-title" className="space-y-3 rounded-2xl border bg-card p-5 shadow-sm">
@@ -70,12 +68,9 @@ function StructureTab({ overview }: { overview: TermOverview }) {
         <HolderList holders={overview.board} label="Ban chủ nhiệm trong nhiệm kỳ" />
       </section>
       <section aria-labelledby="term-departments-title" className="space-y-3">
-        <div className="space-y-1">
-          <h2 id="term-departments-title" className="text-base font-bold">
-            Các ban
-          </h2>
-          {closed && <p className="text-sm text-muted-foreground">Tên ban theo lúc nhiệm kỳ đóng.</p>}
-        </div>
+        <h2 id="term-departments-title" className="text-base font-bold">
+          Các ban
+        </h2>
         {overview.departments.length === 0 ? (
           <EmptyState icon={Users} title="Nhiệm kỳ không có ban nào" />
         ) : (
@@ -106,7 +101,7 @@ function EventsTab({ vm }: { vm: TermDetailViewModel }) {
           <EventCard key={event.id} event={event} />
         ))}
       </motion.ul>
-      <Pagination page={events.page} totalPages={events.totalPages} totalElements={events.totalElements} pageSize={events.pageSize} onPageChange={events.setPage} />
+      <Pagination page={events.page} totalPages={events.totalPages} onPageChange={events.setPage} />
     </>
   )
 }
@@ -118,7 +113,6 @@ function LedgerTab({ vm }: { vm: TermDetailViewModel }) {
   if (ledger.error) return <ErrorState error={ledger.error} onRetry={ledger.refetch} />
   return (
     <div className="space-y-3">
-      <p className="text-sm text-muted-foreground">Giao dịch đã ghi sổ của Quỹ chung, phát sinh trong khoảng nhiệm kỳ.</p>
       {ledger.rows.length === 0 ? (
         <EmptyState icon={ReceiptText} title="Không có giao dịch nào trong nhiệm kỳ" />
       ) : (
@@ -130,7 +124,7 @@ function LedgerTab({ vm }: { vm: TermDetailViewModel }) {
           ))}
         </ul>
       )}
-      <Pagination page={ledger.page} totalPages={ledger.totalPages} totalElements={ledger.totalElements} pageSize={ledger.pageSize} onPageChange={ledger.setPage} />
+      <Pagination page={ledger.page} totalPages={ledger.totalPages} onPageChange={ledger.setPage} />
       <TransactionDetailSheet clubId={vm.clubId} transactionId={vm.transactionId} fundId={ledger.fundId} onOpenTransaction={vm.openTransaction} onClose={vm.closeTransaction} />
     </div>
   )
@@ -149,12 +143,14 @@ export function TermDetailPage() {
       <PageHeader
         eyebrow={vm.clubName}
         title={term?.name ?? 'Nhiệm kỳ'}
-        description={term ? termPeriod(term) : undefined}
         actions={
           term && (
-            <Badge tone={termStatusDisplay[term.status].tone} dot>
-              {termStatusDisplay[term.status].label}
-            </Badge>
+            <>
+              <Badge tone="neutral">{termPeriod(term)}</Badge>
+              <Badge tone={termStatusDisplay[term.status].tone}>
+                {termStatusDisplay[term.status].label}
+              </Badge>
+            </>
           )
         }
       />

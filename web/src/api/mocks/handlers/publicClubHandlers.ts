@@ -32,6 +32,7 @@ function toCard(club: DbClub): PublicClubCard {
     field: info.field,
     description: info.description,
     logoUrl: info.logoUrl,
+    coverUrl: info.coverUrl,
     contactEmail: info.contactEmail,
     contactPhone: info.contactPhone,
     contactUrl: info.contactUrl,

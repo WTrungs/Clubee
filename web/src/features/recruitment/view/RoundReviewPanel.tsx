@@ -10,6 +10,7 @@ import { Dialog, DialogContent } from '@/shared/ui/Dialog'
 import { FormAlert } from '@/shared/ui/FormAlert'
 import { FormField } from '@/shared/ui/FormField'
 import { Input, Textarea } from '@/shared/ui/Input'
+import { FilterBar, FilterSection } from '@/shared/ui/FilterMenu'
 import { FilterChip, Pagination } from '@/shared/ui/ListControls'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/StateViews'
@@ -25,7 +26,7 @@ function ScorecardList({ scorecards }: { scorecards: ReturnType<typeof useRoundS
   if (scorecards.cards.length === 0) return <p className="text-sm text-muted-foreground">Chưa có phiếu chấm của giám khảo.</p>
   return (
     <section aria-label="Phiếu chấm" className="space-y-2 rounded-xl bg-muted/60 p-3">
-      <p className="text-sm font-semibold">Phiếu chấm{scorecards.average !== null ? ` · trung bình ${scorecards.average}/100` : ''}</p>
+      <p className="text-sm font-semibold">Phiếu chấm{scorecards.average !== null ? ` - trung bình ${scorecards.average}/100` : ''}</p>
       <ul className="space-y-2">
         {scorecards.cards.map((card) => (
           <li key={card.id} className="text-sm">
@@ -77,7 +78,7 @@ function ReviewForm({ clubId, recruitmentId, target, vm }: { clubId: string; rec
   return (
     <DialogContent
       title={`Xét vòng: ${target.application.applicant.fullName}`}
-      description={`${target.roundName} · nguyện vọng ${choicesText(target.application.choices)}.`}
+      description={`${target.roundName} - nguyện vọng ${choicesText(target.application.choices)}.`}
       footer={
         <>
           <Button variant="ghost" onClick={vm.close} disabled={vm.pending}>
@@ -147,11 +148,13 @@ export function RoundReviewPanel({ clubId, recruitment, active }: { clubId: stri
           <FilterChip key={round.id} label={round.label} count={round.pending} selected={vm.roundId === round.id} onToggle={() => vm.setRoundId(round.id)} />
         ))}
       </div>
-      <div role="group" aria-label="Lọc theo kết quả vòng" className="flex flex-wrap gap-2">
-        {vm.states.map((state) => (
-          <FilterChip key={state.value} label={state.label} count={state.count} selected={vm.roundState === state.value} onToggle={() => vm.setRoundState(state.value)} />
-        ))}
-      </div>
+      <FilterBar active={vm.states.filter((state) => state.value === vm.roundState).map((state) => ({ key: 'state', label: `${state.label} (${state.count})` }))} onClear={() => undefined}>
+        <FilterSection title="Kết quả vòng">
+          {vm.states.map((state) => (
+            <FilterChip key={state.value} label={state.label} count={state.count} selected={vm.roundState === state.value} onToggle={() => vm.setRoundState(state.value)} />
+          ))}
+        </FilterSection>
+      </FilterBar>
       {!vm.canReview && <p className="text-sm text-muted-foreground">Đợt tuyển đã chốt kết quả nên không sửa kết quả vòng được nữa.</p>}
       {vm.loading ? (
         <Skeleton role="status" aria-label="Đang tải đơn theo vòng" className="h-40 rounded-2xl" />
@@ -175,16 +178,16 @@ export function RoundReviewPanel({ clubId, recruitment, active }: { clubId: stri
                     </p>
                     {application.priorHistory && <p className="text-xs text-status-warning">{priorHistoryText(application.priorHistory)}</p>}
                     <p className="text-xs text-muted-foreground">
-                      {choicesText(application.choices)} · tổng điểm {application.totalScore}
+                      {choicesText(application.choices)} - tổng điểm {application.totalScore}
                     </p>
                     {interview && (
                       <p className="text-xs">
-                        <span className="font-semibold">Ca phỏng vấn:</span> {formatTimeRange(interview.startsAt, interview.endsAt)} · {interview.location}
+                        <span className="font-semibold">Ca phỏng vấn:</span> {formatTimeRange(interview.startsAt, interview.endsAt)} - {interview.location}
                       </p>
                     )}
                     {result && (
                       <p className="text-sm [overflow-wrap:anywhere]">
-                        <Badge tone={result.result === 'PASS' ? 'success' : 'danger'}>{result.result === 'PASS' ? `Đạt · ${result.score ?? 0} điểm` : 'Loại'}</Badge>
+                        <Badge tone={result.result === 'PASS' ? 'success' : 'danger'}>{result.result === 'PASS' ? `Đạt - ${result.score ?? 0} điểm` : 'Loại'}</Badge>
                         {result.note && <span className="ml-2 text-muted-foreground">{result.note}</span>}
                       </p>
                     )}
@@ -215,7 +218,7 @@ export function RoundReviewPanel({ clubId, recruitment, active }: { clubId: stri
               )
             })}
           </ul>
-          <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} />
+          <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} />
         </>
       )}
       <Dialog open={vm.target !== null} onOpenChange={(open) => !open && vm.close()}>

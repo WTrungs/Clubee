@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cameraErrorStatus, useQrCameraScanner } from './useQrCameraScanner'
+import { cameraErrorStatus, shouldMirrorCamera, useQrCameraScanner } from './useQrCameraScanner'
 
 const decode = vi.hoisted(() => vi.fn())
 vi.mock('jsqr', () => ({ default: decode }))
@@ -8,8 +8,8 @@ vi.mock('jsqr', () => ({ default: decode }))
 const PAYLOAD = 'clubee://attendance?type=SESSION&club=c-guitar&id=s-1&code=abc'
 
 function fakeStream() {
-  const track = { stop: vi.fn() }
-  return { track, stream: { active: true, getTracks: () => [track] } as unknown as MediaStream }
+  const track = { stop: vi.fn(), getSettings: () => ({ facingMode: 'environment' }) }
+  return { track, stream: { active: true, getTracks: () => [track], getVideoTracks: () => [track] } as unknown as MediaStream }
 }
 
 /** Video giả đủ cho hook: jsdom không phát được video. */
@@ -154,5 +154,18 @@ describe('useQrCameraScanner (FR-ATT-06)', () => {
     const { result } = renderScanner()
     await startCamera(result)
     expect(result.current.status).toBe('denied')
+  })
+})
+
+describe('shouldMirrorCamera', () => {
+  const track = (facingMode?: string) => ({ getSettings: () => (facingMode ? { facingMode } : {}) }) as unknown as MediaStreamTrack
+
+  it('mirrors the front camera and webcams that do not report a direction', () => {
+    expect(shouldMirrorCamera(track('user'))).toBe(true)
+    expect(shouldMirrorCamera(track())).toBe(true)
+  })
+
+  it('keeps the back camera as is', () => {
+    expect(shouldMirrorCamera(track('environment'))).toBe(false)
   })
 })

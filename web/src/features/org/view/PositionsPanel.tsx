@@ -1,6 +1,5 @@
 import { motion } from 'motion/react'
 import { BadgeCheck, History } from 'lucide-react'
-import { useId } from 'react'
 import { getErrorMessage } from '@/api/apiError'
 import { formatDate } from '@/shared/format/formatDate'
 import { formatNumber } from '@/shared/format/formatMoney'
@@ -10,7 +9,7 @@ import { itemVariants, listVariants } from '@/shared/motion/presets'
 import { Avatar } from '@/shared/ui/Avatar'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
-import { NativeSelect } from '@/shared/ui/Input'
+import { FilterBar, FilterSection, FilterSelect } from '@/shared/ui/FilterMenu'
 import { FilterChip, Pagination, SearchInput } from '@/shared/ui/ListControls'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/StateViews'
@@ -87,7 +86,7 @@ function PositionCards({ positions }: { positions: Position[] }) {
               <div className="min-w-0 flex-1">
                 <p className="font-semibold">{position.holder.fullName}</p>
                 <p className="text-sm">
-                  {positionRoleLabel[position.role]} · {position.scope.name}
+                  {positionRoleLabel[position.role]} - {position.scope.name}
                 </p>
               </div>
               <StatusBadge position={position} />
@@ -102,26 +101,36 @@ function PositionCards({ positions }: { positions: Position[] }) {
 }
 
 function Controls({ vm }: { vm: PositionsLookupViewModel }) {
-  const termSelectId = useId()
+  const scope = vm.scopeFilters.find((filter) => filter.value === vm.scopeType)
+  const term = vm.termOptions.find((option) => option.value === vm.termId)
   return (
     <div className="space-y-3">
-      <div className={vm.termFixed ? 'grid grid-cols-1' : 'grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] sm:items-end'}>
+      <FilterBar
+        search={<SearchInput label="Tìm theo tên người, ban hoặc sự kiện" placeholder="Tìm theo tên người, ban, sự kiện…" value={vm.keyword} onValueChange={vm.setKeyword} />}
+        active={[
+          ...(!vm.termFixed && vm.termId ? [{ key: 'term', label: term?.label ?? '', onRemove: () => vm.setTermId('') }] : []),
+          ...(vm.scopeType ? [{ key: 'scope', label: scope?.label ?? '', onRemove: () => vm.setScopeType('') }] : []),
+        ]}
+        onClear={() => {
+          if (!vm.termFixed) vm.setTermId('')
+          vm.setScopeType('')
+        }}
+      >
         {!vm.termFixed && (
-          <div className="space-y-1.5">
-            <label htmlFor={termSelectId} className="text-sm font-semibold">
-              Nhiệm kỳ
-            </label>
-            <NativeSelect id={termSelectId} value={vm.termId} onChange={(event) => vm.setTermId(event.target.value)}>
-              {vm.termOptions.map((option) => (
-                <option key={option.value || 'current'} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </NativeSelect>
-          </div>
+          <FilterSelect label="Nhiệm kỳ" value={vm.termId} onValueChange={vm.setTermId}>
+            {vm.termOptions.map((option) => (
+              <option key={option.value || 'current'} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </FilterSelect>
         )}
-        <SearchInput label="Tìm theo tên người, ban hoặc sự kiện" placeholder="Tìm theo tên người, ban, sự kiện…" value={vm.keyword} onValueChange={vm.setKeyword} />
-      </div>
+        <FilterSection title="Phạm vi">
+          {vm.scopeFilters.map((filter) => (
+            <FilterChip key={filter.value || 'all'} label={filter.label} selected={vm.scopeType === filter.value} onToggle={() => vm.setScopeType(filter.value)} />
+          ))}
+        </FilterSection>
+      </FilterBar>
       {vm.termsError !== null && !vm.termFixed && (
         <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
           <span>Chưa tải được danh sách nhiệm kỳ đã đóng. {getErrorMessage(vm.termsError)}</span>
@@ -130,11 +139,6 @@ function Controls({ vm }: { vm: PositionsLookupViewModel }) {
           </Button>
         </div>
       )}
-      <div role="group" aria-label="Lọc theo phạm vi" className="flex flex-wrap gap-2">
-        {vm.scopeFilters.map((filter) => (
-          <FilterChip key={filter.value || 'all'} label={filter.label} selected={vm.scopeType === filter.value} onToggle={() => vm.setScopeType(filter.value)} />
-        ))}
-      </div>
     </div>
   )
 }
@@ -149,8 +153,7 @@ export function PositionsPanel({ active, termId }: { active: boolean; termId?: s
       {vm.closedTerm && (
         <p role="status" className="flex items-start gap-2 rounded-xl bg-muted/60 p-3 text-sm">
           <History aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-          {vm.closedTerm.name} ({formatDate(vm.closedTerm.startOn)} – {formatDate(vm.closedTerm.endOn)}) đã đóng. Tên ban theo lúc nhiệm kỳ đóng; chỉ
-          gồm chức vụ thường trực.
+          {vm.closedTerm.name} ({formatDate(vm.closedTerm.startOn)} – {formatDate(vm.closedTerm.endOn)}) đã đóng.
         </p>
       )}
       {vm.loading && (
@@ -165,7 +168,6 @@ export function PositionsPanel({ active, termId }: { active: boolean; termId?: s
         <EmptyState
           icon={BadgeCheck}
           title="Không có chức vụ phù hợp"
-          description={vm.keyword || vm.scopeType ? 'Thử từ khóa khác hoặc bỏ bộ lọc phạm vi.' : 'Nhiệm kỳ này chưa ghi nhận chức vụ nào.'}
         />
       )}
       {!vm.loading && !vm.error && vm.positions.length > 0 && (
@@ -176,7 +178,7 @@ export function PositionsPanel({ active, termId }: { active: boolean; termId?: s
           {wide ? <PositionTable positions={vm.positions} /> : <PositionCards positions={vm.positions} />}
         </div>
       )}
-      {!vm.error && <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} />}
+      {!vm.error && <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} />}
     </div>
   )
 }

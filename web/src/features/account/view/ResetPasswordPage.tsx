@@ -12,7 +12,6 @@ import { Skeleton } from '@/shared/ui/Skeleton'
 import { ErrorState } from '@/shared/ui/StateViews'
 import { useResetPasswordViewModel, type ResetPageState } from '../viewModel/useResetPasswordViewModel'
 import { PasswordInput } from './PasswordInput'
-import { PasswordStrengthMeter } from './PasswordStrengthMeter'
 
 const deadEnds: Partial<Record<ResetPageState, { title: string; text: string }>> = {
   missing: { title: 'Thiếu liên kết đặt lại', text: 'Mở đúng liên kết trong email đặt lại mật khẩu, hoặc gửi yêu cầu mới.' },
@@ -100,7 +99,6 @@ export function ResetPasswordPage() {
             <FormField label="Mật khẩu mới" required error={formState.errors.newPassword?.message} hint="Ít nhất 8 ký tự; nên có chữ hoa, số và ký hiệu.">
               <PasswordInput autoComplete="new-password" {...register('newPassword')} />
             </FormField>
-            <PasswordStrengthMeter strength={vm.strength} />
             <FormField label="Nhập lại mật khẩu mới" required error={formState.errors.confirmPassword?.message}>
               <PasswordInput autoComplete="new-password" {...register('confirmPassword')} />
             </FormField>

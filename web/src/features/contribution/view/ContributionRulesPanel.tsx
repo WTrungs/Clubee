@@ -26,9 +26,9 @@ export function ContributionRulesPanel() {
   const values = vm.values
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-muted-foreground">
-          {view.current ? `Áp dụng từ ${formatDateTime(view.current.effectiveFrom)}, do ${view.current.createdBy.fullName} lưu.` : 'CLB chưa đặt quy tắc: mọi mức là 0, chưa tính điểm.'} Đổi quy tắc chỉ áp dụng cho việc xảy ra sau khi lưu.
+          {view.current ? `Áp dụng từ ${formatDateTime(view.current.effectiveFrom)}, do ${view.current.createdBy.fullName} lưu.` : 'CLB chưa đặt quy tắc: mọi mức là 0, chưa tính điểm.'}
         </p>
         {vm.canEdit && !vm.editing && (
           <Button variant="outline" onClick={vm.startEdit} className="shrink-0">
@@ -90,12 +90,18 @@ export function ContributionRulesPanel() {
           </h3>
           <ul className="space-y-2" aria-label="Các bộ quy tắc trước">
             {view.history.map((set) => (
-              <li key={set.id} className="rounded-xl bg-muted/60 p-3 text-sm">
-                <p className="font-semibold">Áp dụng từ {formatDateTime(set.effectiveFrom)}</p>
-                <p className="text-muted-foreground [overflow-wrap:anywhere]">
-                  {set.createdBy.fullName} lưu · Có mặt {formatPoints(set.rules.attendance.PRESENT)}, Vắng không phép {formatPoints(set.rules.attendance.ABSENT)}, Hoàn thành việc{' '}
-                  {formatPoints(set.rules.taskDone)}, Trưởng BTC {formatPoints(set.rules.eventRoles.EVENT_LEAD)}
+              <li key={set.id} className="space-y-2 rounded-xl bg-muted/60 p-3 text-sm">
+                <p>
+                  <span className="font-semibold">Áp dụng từ {formatDateTime(set.effectiveFrom)}</span>
+                  <span className="text-muted-foreground"> - {set.createdBy.fullName} lưu</span>
                 </p>
+                <ul className="flex flex-wrap gap-1.5" aria-label="Mức điểm">
+                  {RULE_FIELDS.flatMap((group) => group.fields).map((field) => (
+                    <li key={field.path} className="rounded-full bg-card px-2.5 py-0.5 text-xs">
+                      {field.label} <span className="font-semibold tabular-nums">{formatPoints(ruleValue(set.rules, field.path))}</span>
+                    </li>
+                  ))}
+                </ul>
               </li>
             ))}
           </ul>

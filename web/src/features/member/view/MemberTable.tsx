@@ -17,7 +17,7 @@ interface MemberTableProps {
 export function MemberStatusBadge({ status }: { status: MemberSummary['status'] }) {
   const display = memberStatusDisplay[status]
   return (
-    <Badge tone={display.tone} dot>
+    <Badge tone={display.tone}>
       {display.label}
     </Badge>
   )
@@ -126,7 +126,7 @@ export function MemberTable({ members, listKey, onOpen }: MemberTableProps) {
               {member.displayTitle && <span className="block truncate text-xs font-medium">{member.displayTitle}</span>}
               <span className="block truncate text-xs text-muted-foreground">
                 {member.department ? `Ban ${member.department.name}` : 'Chưa có ban'}
-                {member.positionTitles.length > 0 && ` · ${member.positionTitles.join(', ')}`}
+                {member.positionTitles.length > 0 && ` - ${member.positionTitles.join(', ')}`}
               </span>
               {member.contact && <span className="block truncate text-xs text-muted-foreground">{member.contact.email}</span>}
             </span>

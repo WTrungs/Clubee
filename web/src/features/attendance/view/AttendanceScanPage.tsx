@@ -47,7 +47,7 @@ function ResultCard({ result, outcome, onScanAgain }: { result: AttendanceCheckI
         <div>
           <dt className="text-xs text-muted-foreground">Trạng thái</dt>
           <dd className="mt-1">
-            <Badge tone={status.tone} dot>
+            <Badge tone={status.tone}>
               {status.label}
             </Badge>
           </dd>
@@ -74,10 +74,10 @@ export function AttendanceScanPage() {
       <p aria-live="polite" className="sr-only">
         {vm.announcement}
       </p>
-      <PageHeader title="Quét mã điểm danh" description="Hướng camera vào mã QR ban tổ chức đang chiếu. Mã đổi sau mỗi chu kỳ ngắn, nên quét mã đang hiện trên màn hình." />
+      <PageHeader title="Quét mã điểm danh" />
 
       <div className={cn('relative aspect-square overflow-hidden rounded-2xl border bg-brand', !cameraLive && 'hidden')}>
-        <video ref={videoRef} playsInline muted autoPlay aria-label="Hình từ camera" className="size-full object-cover" />
+        <video ref={videoRef} playsInline muted autoPlay aria-label="Hình từ camera" className={cn('size-full object-cover', vm.mirrorCamera && '-scale-x-100')} />
         <div aria-hidden className="pointer-events-none absolute inset-[14%] rounded-2xl border-2 border-brand-foreground/80" />
         {vm.cameraStatus === 'starting' && (
           <div className="absolute inset-0 flex items-center justify-center text-sm font-medium text-brand-foreground">

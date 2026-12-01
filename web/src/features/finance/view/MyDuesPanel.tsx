@@ -39,11 +39,11 @@ function DuesCard({ clubId, item, highlighted }: { clubId: string; item: MyDuesI
         <div className="min-w-0">
           <h3 className="font-bold [overflow-wrap:anywhere]">{item.campaign.name}</h3>
           <p className="text-sm text-muted-foreground">
-            {duesDeadlineText(item.campaign.dueOn)} · {duesCampaignStatusDisplay[item.campaign.status].label}
+            {duesDeadlineText(item.campaign.dueOn)} - {duesCampaignStatusDisplay[item.campaign.status].label}
           </p>
         </div>
         <p className="flex flex-wrap gap-1.5">
-          <Badge tone={status.tone} dot>
+          <Badge tone={status.tone}>
             {status.label}
           </Badge>
           {item.overdue && <Badge tone="danger">Quá hạn</Badge>}
@@ -72,7 +72,7 @@ function DuesCard({ clubId, item, highlighted }: { clubId: string; item: MyDuesI
                 >
                   {formatMoney(payment.amount)} ngày {formatDate(payment.paidOn)}
                 </Link>
-                <span className="text-muted-foreground">· {payment.confirmedBy.fullName} xác nhận</span>
+                <span className="text-muted-foreground">- {payment.confirmedBy.fullName} xác nhận</span>
               </li>
             ))}
           </ul>
@@ -88,7 +88,7 @@ export function MyDuesPanel({ clubId, active, highlightId }: { clubId: string; a
   if (vm.loading) return <Skeleton role="status" aria-label="Đang tải khoản đóng của tôi" className="h-48 rounded-2xl" />
   if (vm.error) return <ErrorState error={vm.error} onRetry={vm.refetch} />
   if (vm.items.length === 0) {
-    return <EmptyState icon={HandCoins} title="Bạn chưa có khoản đóng nào" description="Khi ban chủ nhiệm mở đợt đóng quỹ mà bạn thuộc danh sách phải đóng, đợt đó sẽ hiện ở đây." />
+    return <EmptyState icon={HandCoins} title="Bạn chưa có khoản đóng nào" />
   }
   return (
     <div className="space-y-4">

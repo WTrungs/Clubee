@@ -41,11 +41,12 @@ export function ClubContributionsPanel({ active }: { active: boolean }) {
   const [adjusting, setAdjusting] = useState<PersonRef | null>(null)
   return (
     <div className="space-y-5">
-      <ReportPeriodPicker params={vm.period.params} loading={vm.period.loading} />
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <SearchInput label="Tìm thành viên" placeholder="Tìm theo tên…" value={vm.keyword} onValueChange={vm.setKeyword} className="w-full sm:w-72" />
-        <ExportMenu onExport={vm.exportReport} pending={vm.exporting} label="Xuất báo cáo đóng góp" />
-      </div>
+      <ReportPeriodPicker
+        params={vm.period.params}
+        loading={vm.period.loading}
+        search={<SearchInput label="Tìm thành viên" placeholder="Tìm theo tên…" value={vm.keyword} onValueChange={vm.setKeyword} />}
+        extra={<ExportMenu onExport={vm.exportReport} pending={vm.exporting} label="Xuất báo cáo đóng góp" />}
+      />
       {vm.error ? (
         <ErrorState error={vm.error} onRetry={vm.retry} />
       ) : vm.loading ? (
@@ -64,7 +65,7 @@ export function ClubContributionsPanel({ active }: { active: boolean }) {
                     <span className="block font-semibold [overflow-wrap:anywhere]">{row.person.fullName}</span>
                     <span className="block text-xs text-muted-foreground [overflow-wrap:anywhere]">
                       {row.departmentName ? `Ban ${row.departmentName}` : 'Chưa có ban'}
-                      {row.bySource.length > 0 && ` · ${row.bySource.map((item) => `${SOURCE_LABELS[item.source]} ${formatPoints(item.points)}`).join(', ')}`}
+                      {row.bySource.length > 0 && ` - ${row.bySource.map((item) => `${SOURCE_LABELS[item.source]} ${formatPoints(item.points)}`).join(', ')}`}
                     </span>
                   </span>
                   <span className={cn('shrink-0 text-lg font-bold tabular-nums', row.total < 0 && 'text-status-danger')}>{formatPoints(row.total)}</span>
@@ -72,7 +73,7 @@ export function ClubContributionsPanel({ active }: { active: boolean }) {
               </li>
             ))}
           </ul>
-          <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} />
+          <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} />
         </>
       )}
       <MemberSheet person={vm.opened} period={vm.period.query} clubId={vm.clubId} onClose={vm.close} onAdjust={setAdjusting} />

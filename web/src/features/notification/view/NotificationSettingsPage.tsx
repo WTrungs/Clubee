@@ -1,4 +1,3 @@
-import { BellRing } from 'lucide-react'
 import { formatDateTime } from '@/shared/format/formatDate'
 import { Button } from '@/shared/ui/Button'
 import { ConflictBanner } from '@/shared/ui/ConflictBanner'
@@ -19,7 +18,7 @@ export function NotificationSettingsPage() {
   const vm = useNotificationSettingsViewModel()
   return (
     <div>
-      <PageHeader eyebrow="Tài khoản" title="Tùy chọn thông báo" description="Chọn loại thông báo nào gửi thêm qua email và push. Push gửi tới ứng dụng Clubee trên Android." />
+      <PageHeader eyebrow="Tài khoản" title="Tùy chọn thông báo" />
       {vm.error ? (
         <ErrorState error={vm.error} onRetry={vm.retry} />
       ) : vm.loading || !vm.values ? (
@@ -27,10 +26,6 @@ export function NotificationSettingsPage() {
       ) : (
         <div className="space-y-4">
           <ConflictBanner show={vm.conflict} onReload={() => void vm.reload()} message="Tùy chọn vừa được lưu ở nơi khác. Tải lại để xem bản mới nhất rồi chỉnh lại." />
-          <p className="flex items-start gap-2 rounded-xl bg-primary-soft p-3 text-sm text-on-primary-soft">
-            <BellRing aria-hidden className="mt-0.5 size-4 shrink-0" />
-            Thông báo trong hệ thống luôn bật cho mọi loại, kể cả khi bạn tắt email và push.
-          </p>
           <section aria-label="Kênh gửi theo loại thông báo" className="overflow-hidden rounded-2xl border bg-card shadow-sm">
             <div className="grid grid-cols-[minmax(0,1fr)_repeat(2,3.75rem)] items-center gap-2 border-b bg-muted/50 px-4 py-2.5 text-xs font-semibold text-muted-foreground sm:grid-cols-[minmax(0,1fr)_repeat(2,6rem)]">
               <span>Loại thông báo</span>

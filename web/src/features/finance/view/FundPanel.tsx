@@ -10,7 +10,8 @@ import { ConfirmDialog } from '@/shared/ui/ConfirmDialog'
 import { ConflictBanner } from '@/shared/ui/ConflictBanner'
 import { FormAlert } from '@/shared/ui/FormAlert'
 import { FormField } from '@/shared/ui/FormField'
-import { Input, NativeSelect } from '@/shared/ui/Input'
+import { FilterBar, FilterSection, FilterSelect } from '@/shared/ui/FilterMenu'
+import { Input } from '@/shared/ui/Input'
 import { FilterChip, Pagination, SearchInput } from '@/shared/ui/ListControls'
 import { MoneyInput } from '@/shared/ui/MoneyInput'
 import { Skeleton } from '@/shared/ui/Skeleton'
@@ -57,7 +58,6 @@ function BalanceCard({ fund, vm }: { fund: FundDetail; vm: FundPanelViewModel })
       <p className="text-3xl font-extrabold tracking-tight tabular-nums sm:text-4xl">
         <AnimatedNumber value={fund.balance} /> đ
       </p>
-      <p className="mt-1 text-xs opacity-80">Tính từ các giao dịch đã ghi sổ, tại thời điểm bạn xem.</p>
       {fund.status === 'SETTLED' && fund.settledAt && (
         <p className="mt-3 text-sm opacity-90">
           Đã quyết toán ngày {formatDate(fund.settledAt)}
@@ -116,12 +116,22 @@ function Requests({ vm }: { vm: FundPanelViewModel }) {
           <ClipboardCheck aria-hidden className="size-5 text-muted-foreground" />
           Khoản chi
         </h2>
-        <div role="group" aria-label="Lọc khoản chi" className="flex flex-wrap gap-2">
-          {(Object.keys(requestFilterDisplay) as RequestFilter[]).map((filter) => (
-            <FilterChip key={filter} label={requestFilterDisplay[filter].label} selected={vm.requestFilter === filter} onToggle={() => vm.setRequestFilter(filter)} />
-          ))}
-          <FilterChip label="Của tôi" selected={vm.mineOnly} onToggle={vm.toggleMineOnly} />
-        </div>
+        <FilterBar
+          active={[
+            { key: 'state', label: requestFilterDisplay[vm.requestFilter].label },
+            ...(vm.mineOnly ? [{ key: 'mine', label: 'Của tôi', onRemove: vm.toggleMineOnly }] : []),
+          ]}
+          onClear={() => vm.mineOnly && vm.toggleMineOnly()}
+        >
+          <FilterSection title="Tình trạng">
+            {(Object.keys(requestFilterDisplay) as RequestFilter[]).map((filter) => (
+              <FilterChip key={filter} label={requestFilterDisplay[filter].label} selected={vm.requestFilter === filter} onToggle={() => vm.setRequestFilter(filter)} />
+            ))}
+          </FilterSection>
+          <FilterSection title="Người đề xuất">
+            <FilterChip label="Của tôi" selected={vm.mineOnly} onToggle={vm.toggleMineOnly} />
+          </FilterSection>
+        </FilterBar>
       </header>
       <div className="p-2">
         {vm.requestsLoading && (
@@ -135,7 +145,6 @@ function Requests({ vm }: { vm: FundPanelViewModel }) {
           <EmptyState
             icon={ClipboardCheck}
             title={pendingView ? 'Không có khoản chi cần xử lý' : 'Chưa có khoản chi đã xử lý'}
-            description={pendingView ? 'Khoản chi chờ duyệt hoặc chờ ghi sổ sẽ hiện ở đây.' : 'Khoản đã ghi sổ, bị từ chối hoặc đã rút sẽ hiện ở đây.'}
             className="border-0"
           />
         )}
@@ -155,24 +164,30 @@ function Requests({ vm }: { vm: FundPanelViewModel }) {
 
 function LedgerFilters({ vm }: { vm: FundPanelViewModel }) {
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_12rem_14rem]">
-      <SearchInput label="Tìm trong sổ quỹ" placeholder="Tìm theo nội dung, người tạo…" value={vm.keyword} onValueChange={vm.setKeyword} className="sm:col-span-2 lg:col-span-1" />
-      <NativeSelect aria-label="Lọc theo kỳ" value={vm.period} onChange={(event) => vm.setPeriod(event.target.value as LedgerPeriod)}>
+    <FilterBar
+      search={<SearchInput label="Tìm trong sổ quỹ" placeholder="Tìm theo nội dung, người tạo…" value={vm.keyword} onValueChange={vm.setKeyword} />}
+      active={[
+        ...(vm.period !== 'ALL' ? [{ key: 'period', label: ledgerPeriodLabel[vm.period], onRemove: () => vm.setPeriod('ALL') }] : []),
+        ...(vm.category ? [{ key: 'category', label: financeCategoryLabel[vm.category], onRemove: () => vm.setCategory('') }] : []),
+      ]}
+      onClear={vm.clearFilters}
+    >
+      <FilterSelect label="Kỳ" value={vm.period} onValueChange={(value) => vm.setPeriod(value as LedgerPeriod)}>
         {LEDGER_PERIODS.map((period) => (
           <option key={period} value={period} disabled={period === 'TERM' && !vm.termAvailable}>
             {ledgerPeriodLabel[period]}
           </option>
         ))}
-      </NativeSelect>
-      <NativeSelect aria-label="Lọc theo hạng mục" value={vm.category} onChange={(event) => vm.setCategory(event.target.value as FinanceCategory | '')}>
+      </FilterSelect>
+      <FilterSelect label="Hạng mục" value={vm.category} onValueChange={(value) => vm.setCategory(value as FinanceCategory | '')}>
         <option value="">Mọi hạng mục</option>
         {LEDGER_CATEGORIES.map((category) => (
           <option key={category} value={category}>
             {financeCategoryLabel[category]}
           </option>
         ))}
-      </NativeSelect>
-    </div>
+      </FilterSelect>
+    </FilterBar>
   )
 }
 
@@ -200,7 +215,6 @@ function Ledger({ vm }: { vm: FundPanelViewModel }) {
           <EmptyState
             icon={vm.filtered ? SearchX : ReceiptText}
             title={vm.filtered ? 'Không có giao dịch phù hợp' : 'Sổ quỹ chưa có giao dịch'}
-            description={vm.filtered ? 'Thử đổi kỳ, hạng mục hoặc từ khóa.' : 'Khoản thu, khoản chi đã ghi sổ sẽ hiện ở đây.'}
             action={
               vm.filtered ? (
                 <Button variant="outline" size="sm" onClick={vm.clearFilters}>
@@ -232,7 +246,7 @@ export function FundPanel({ fundId }: { fundId: string }) {
   const ledger = (
     <>
       <Ledger vm={vm} />
-      <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} />
+      <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} />
     </>
   )
 
@@ -261,7 +275,7 @@ export function FundPanel({ fundId }: { fundId: string }) {
           {vm.canViewRequests && (
             <TabsContent value="requests" className="space-y-5 pt-5">
               <Requests vm={vm} />
-              <Pagination page={vm.requestPage} totalPages={vm.requestTotalPages} totalElements={vm.requestTotalElements} pageSize={vm.pageSize} onPageChange={vm.setRequestPage} />
+              <Pagination page={vm.requestPage} totalPages={vm.requestTotalPages} onPageChange={vm.setRequestPage} />
             </TabsContent>
           )}
           {vm.canViewAdvances && (

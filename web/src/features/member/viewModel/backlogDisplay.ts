@@ -42,15 +42,15 @@ export function resolveSheetText(item: Pick<BacklogItem, 'kind' | 'title' | 'for
   return { title: 'Giao lại việc', description: `Việc ${item.title} đang do ${item.formerMember.fullName} làm. Người nhận phải thuộc phạm vi của việc.`, submitLabel: 'Giao lại' }
 }
 
-/** Ví dụ "Đã giao lại cho Hoàng Thảo Vy · Nguyễn Minh Anh, 14/11/2026 21:00"; mục tự xong thì nêu lý do. */
+/** Ví dụ "Đã giao lại cho Hoàng Thảo Vy - Nguyễn Minh Anh, 21:00 14/11/2026"; mục tự xong thì nêu lý do. */
 export function backlogOutcome(item: Pick<BacklogItem, 'kind' | 'resolution' | 'resolvedNote'>): string | null {
   const resolution = item.resolution
   if (!resolution) return item.resolvedNote
   const by = `${resolution.by.fullName}, ${formatDateTime(resolution.at)}`
   const person = resolution.person?.fullName ?? ''
-  if (resolution.action === 'DISMISS') return `Không cần thay: ${resolution.reason ?? ''} · ${by}`
-  if (resolution.action === 'APPOINT') return `Đã chỉ định ${person} · ${by}`
-  return item.kind === 'TASK_REVIEW' ? `${person} nghiệm thu thay · ${by}` : `Đã giao lại cho ${person} · ${by}`
+  if (resolution.action === 'DISMISS') return `Không cần thay: ${resolution.reason ?? ''} - ${by}`
+  if (resolution.action === 'APPOINT') return `Đã chỉ định ${person} - ${by}`
+  return item.kind === 'TASK_REVIEW' ? `${person} nghiệm thu thay - ${by}` : `Đã giao lại cho ${person} - ${by}`
 }
 
 export interface BacklogGroup {

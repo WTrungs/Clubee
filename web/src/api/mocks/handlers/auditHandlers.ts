@@ -101,7 +101,7 @@ export const auditHandlers = [
     const from = url.searchParams.get('from')
     const to = url.searchParams.get('to')
     const range = from || to ? `Từ ${from ?? '…'} đến ${to ?? '…'}` : 'Mọi thời điểm'
-    const document = auditLogDocument(entries, clubName, `${range} · ${entries.length} dòng`)
+    const document = auditLogDocument(entries, clubName, `${range} - ${entries.length} dòng`)
     auditExport(user.value.id, clubId, 'Nhật ký thao tác', format, entries.length)
     return reportFileResponse(document, format)
   }),

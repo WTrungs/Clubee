@@ -52,7 +52,7 @@ export function AttendanceListItem({ row, canMark, pending, now, onMark, canEdit
           </p>
           <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
             <span>{row.departmentName ? `Ban ${row.departmentName}` : 'Chưa có ban'}</span>
-            <span aria-hidden>·</span>
+            <span aria-hidden>-</span>
             {record ? (
               <span className="inline-flex items-center gap-1">
                 {record.method === 'QR' && <QrCode aria-hidden className="size-3.5" />}
@@ -91,7 +91,7 @@ export function AttendanceListItem({ row, canMark, pending, now, onMark, canEdit
       ) : canEdit ? (
         <div className="flex shrink-0 items-center gap-2 self-start sm:self-center">
           {record && (
-            <Badge tone={attendanceStatusDisplay[record.status].tone} dot>
+            <Badge tone={attendanceStatusDisplay[record.status].tone}>
               {attendanceStatusDisplay[record.status].label}
             </Badge>
           )}
@@ -101,7 +101,7 @@ export function AttendanceListItem({ row, canMark, pending, now, onMark, canEdit
           </Button>
         </div>
       ) : record ? (
-        <Badge tone={attendanceStatusDisplay[record.status].tone} dot className="self-start sm:self-center">
+        <Badge tone={attendanceStatusDisplay[record.status].tone} className="self-start sm:self-center">
           {attendanceStatusDisplay[record.status].label}
         </Badge>
       ) : (

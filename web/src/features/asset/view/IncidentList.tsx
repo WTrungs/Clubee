@@ -28,7 +28,7 @@ export function IncidentList({ vm, showAsset = true }: { vm: IncidentsViewModel;
           return (
             <li key={incident.id} className="space-y-2 rounded-2xl border bg-card p-4 text-sm shadow-sm">
               <p className="flex flex-wrap items-center gap-2 font-semibold">
-                <Badge tone={kind.tone} dot>
+                <Badge tone={kind.tone}>
                   {kind.label} {incident.quantity}
                 </Badge>
                 {showAsset && <span className="[overflow-wrap:anywhere]">{incident.asset.name}</span>}
@@ -48,14 +48,14 @@ export function IncidentList({ vm, showAsset = true }: { vm: IncidentsViewModel;
                 </ul>
               )}
               <p className="text-xs text-muted-foreground">
-                {incident.borrower ? `Khi ${incident.borrower.fullName} mượn · ` : ''}
+                {incident.borrower ? `Khi ${incident.borrower.fullName} mượn - ` : ''}
                 {incident.reportedBy.fullName} ghi lúc {formatDateTime(incident.reportedAt)}
               </p>
             </li>
           )
         })}
       </ul>
-      <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} className="mt-4" />
+      <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} className="mt-4" />
     </>
   )
 }

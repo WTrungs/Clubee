@@ -55,7 +55,7 @@ function SharedEventCard({ item, actions }: { item: SharedEvent; actions?: React
       {note && <p className="text-sm text-muted-foreground">{note}</p>}
       <p className="text-xs text-muted-foreground">
         {item.invitedBy.fullName} mời lúc {formatDateTime(item.invitedAt)}
-        {item.decidedBy && item.decidedAt ? ` · ${item.decidedBy.fullName} trả lời lúc ${formatDateTime(item.decidedAt)}` : ''}
+        {item.decidedBy && item.decidedAt ? ` - ${item.decidedBy.fullName} trả lời lúc ${formatDateTime(item.decidedAt)}` : ''}
       </p>
       {actions}
     </li>
@@ -74,7 +74,7 @@ export function SharedEventsPanel({ vm }: { vm: CoHostInvitationsViewModel }) {
   }
   if (vm.error) return <ErrorState error={vm.error} onRetry={vm.refetch} />
   if (vm.total === 0) {
-    return <EmptyState icon={Handshake} title="Chưa có sự kiện chung" description="Khi CLB khác mời cùng tổ chức sự kiện, lời mời hiện ở đây để ban chủ nhiệm trả lời." />
+    return <EmptyState icon={Handshake} title="Chưa có sự kiện chung" />
   }
   return (
     <div className="space-y-6">

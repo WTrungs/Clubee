@@ -87,7 +87,7 @@ function DecisionForm({ item, items }: { item: HandoverItem; items: HandoverItem
               <option value="">{vm.candidatesLoading ? 'Đang tải…' : vm.options.length === 0 ? 'Không có thành viên phù hợp' : 'Chọn người…'}</option>
               {vm.options.map((candidate) => (
                 <option key={candidate.id} value={candidate.id}>
-                  {candidate.departmentName ? `${candidate.fullName} · Ban ${candidate.departmentName}` : candidate.fullName}
+                  {candidate.departmentName ? `${candidate.fullName} - Ban ${candidate.departmentName}` : candidate.fullName}
                 </option>
               ))}
             </NativeSelect>

@@ -43,11 +43,11 @@ export function NotificationItem({ item, onOpen }: { item: NotificationSummary; 
           {item.pinned && (
             <span className="mr-1.5 inline-flex items-center gap-1 font-semibold text-primary">
               <Pin aria-hidden className="size-3" />
-              Đã ghim ·
+              Đã ghim -
             </span>
           )}
           {display.label}
-          {item.clubName ? ` · ${item.clubName}` : ''} · {formatDateTime(item.createdAt)}
+          {item.clubName ? ` - ${item.clubName}` : ''} - {formatDateTime(item.createdAt)}
         </span>
       </span>
       {unread && <span aria-hidden className="mt-1.5 size-2.5 shrink-0 rounded-full bg-primary" />}

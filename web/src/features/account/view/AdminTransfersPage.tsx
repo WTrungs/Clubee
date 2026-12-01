@@ -3,13 +3,14 @@ import { CircleAlert, Inbox, ScrollText } from 'lucide-react'
 import { useId } from 'react'
 import { formatDate, formatDateTime } from '@/shared/format/formatDate'
 import { cn } from '@/shared/lib/cn'
-import { BOARD_INACTIVE_DAYS, TRANSFER_NOTE_MAX } from '@/shared/lib/transferRules'
+import { TRANSFER_NOTE_MAX } from '@/shared/lib/transferRules'
 import { itemVariants, listVariants } from '@/shared/motion/presets'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog'
 import { FormField } from '@/shared/ui/FormField'
 import { Textarea } from '@/shared/ui/Input'
+import { FilterBar, FilterSection } from '@/shared/ui/FilterMenu'
 import { FilterChip, Pagination } from '@/shared/ui/ListControls'
 import { PageHeader } from '@/shared/ui/PageHeader'
 import { Sheet, SheetContent } from '@/shared/ui/Sheet'
@@ -49,8 +50,8 @@ function RequestCard({ request, onOpen }: { request: AdminTransferRequest; onOpe
       {request.status !== 'PENDING' && request.decisionNote && (
         <p className="text-xs text-muted-foreground">
           {request.handledBy?.fullName ?? 'Quản trị hệ thống'}
-          {request.handledAt && ` · ${formatDateTime(request.handledAt)}`}
-          {request.newPresident && ` · Chủ nhiệm mới: ${request.newPresident.fullName}`}: {request.decisionNote}
+          {request.handledAt && ` - ${formatDateTime(request.handledAt)}`}
+          {request.newPresident && ` - Chủ nhiệm mới: ${request.newPresident.fullName}`}: {request.decisionNote}
         </p>
       )}
       {request.allowedActions.includes('DECIDE') && (
@@ -70,7 +71,7 @@ function DecisionSheet({ vm }: { vm: AdminTransfersViewModel }) {
     <Sheet open={request !== null} onOpenChange={(open) => !open && vm.closeRequest()}>
       {request && (
         <SheetContent
-          title={`Chuyển quyền · ${request.club.name}`}
+          title={`Chuyển quyền - ${request.club.name}`}
           description={`${request.requester.fullName} gửi lúc ${formatDateTime(request.createdAt)}.`}
           footer={
             <>
@@ -132,7 +133,7 @@ function DecisionSheet({ vm }: { vm: AdminTransfersViewModel }) {
                         <span className="text-sm font-semibold">{candidate.fullName}</span>
                         <span className="text-xs text-muted-foreground">
                           {candidate.departmentName ? `Ban ${candidate.departmentName}` : 'Chưa có ban'}
-                          {candidate.joinedOn && ` · Gia nhập ${formatDate(candidate.joinedOn)}`}
+                          {candidate.joinedOn && ` - Gia nhập ${formatDate(candidate.joinedOn)}`}
                         </span>
                       </label>
                     </li>
@@ -177,13 +178,14 @@ export function AdminTransfersPage() {
       <PageHeader
         eyebrow="Quản trị hệ thống"
         title="Chuyển quyền chủ nhiệm"
-        description={`Yêu cầu của thành viên Chính thức khi cả ban chủ nhiệm không đăng nhập quá ${BOARD_INACTIVE_DAYS} ngày.`}
       />
-      <div role="group" aria-label="Lọc yêu cầu" className="mb-4 flex flex-wrap gap-2">
-        {filters.map((filter) => (
-          <FilterChip key={filter.value} label={filter.label} selected={vm.status === filter.value} onToggle={() => vm.setStatus(filter.value)} />
-        ))}
-      </div>
+      <FilterBar className="mb-4" active={filters.filter((filter) => filter.value === vm.status).map((filter) => ({ key: 'status', label: filter.label }))} onClear={() => undefined}>
+        <FilterSection title="Tình trạng">
+          {filters.map((filter) => (
+            <FilterChip key={filter.value} label={filter.label} selected={vm.status === filter.value} onToggle={() => vm.setStatus(filter.value)} />
+          ))}
+        </FilterSection>
+      </FilterBar>
       {vm.loading && <Skeleton className="h-40 rounded-2xl" />}
       {vm.error && <ErrorState error={vm.error} onRetry={vm.refetch} />}
       {!vm.loading && !vm.error && vm.requests.length === 0 && (
@@ -196,7 +198,7 @@ export function AdminTransfersPage() {
           ))}
         </motion.ul>
       )}
-      {!vm.error && <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} className="mt-5" />}
+      {!vm.error && <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} className="mt-5" />}
       <DecisionSheet vm={vm} />
     </div>
   )

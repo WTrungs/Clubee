@@ -23,8 +23,7 @@ export function MyInterviewSection({ recruitmentId, application }: { recruitment
   return (
     <section aria-label="Ca phỏng vấn" className="space-y-3 rounded-2xl border bg-card p-5 shadow-sm">
       <div>
-        <h2 className="text-base font-bold">Ca phỏng vấn{interview?.round ? ` · vòng ${interview.round.name}` : ''}</h2>
-        <p className="text-sm text-muted-foreground">Chọn một ca; đổi hoặc bỏ được tới giờ bắt đầu ca.</p>
+        <h2 className="text-base font-bold">Ca phỏng vấn{interview?.round ? ` - vòng ${interview.round.name}` : ''}</h2>
       </div>
       {vm.loading ? (
         <Skeleton role="status" aria-label="Đang tải ca phỏng vấn" className="h-24 rounded-xl" />
@@ -35,7 +34,7 @@ export function MyInterviewSection({ recruitmentId, application }: { recruitment
           {interview.booking && (
             <div className="flex flex-col gap-2 rounded-xl bg-primary/5 p-3 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-sm">
-                <span className="font-semibold">Ca đã chọn:</span> {formatTimeRange(interview.booking.startsAt, interview.booking.endsAt)} · {interview.booking.location}
+                <span className="font-semibold">Ca đã chọn:</span> {formatTimeRange(interview.booking.startsAt, interview.booking.endsAt)} - {interview.booking.location}
               </p>
               {interview.canChange && (
                 <Button size="sm" variant="ghost" className="self-start sm:self-auto" onClick={vm.cancel} loading={vm.cancelPending} disabled={vm.pending}>

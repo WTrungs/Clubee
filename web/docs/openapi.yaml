@@ -1176,6 +1176,40 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /clubs/{clubId}/cover:
+    post:
+      tags: [CLB]
+      operationId: uploadClubCover
+      summary: Đổi ảnh bìa CLB (FR-CLB-02)
+      description: |
+        Chỉ ban chủ nhiệm. Trường `file`: JPG, PNG (đuôi tệp và kiểu khớp nhau), tối đa 15 MB (IF-05). Tăng `version` của CLB.
+        Lỗi: 400 `VALIDATION` (thiếu tệp), `INVALID_FILE`; 403 `NOT_A_MEMBER`, `FORBIDDEN`; 404 `CLUB_NOT_FOUND`.
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  contentMediaType: application/octet-stream
+      responses:
+        '200':
+          description: CLB với ảnh bìa mới.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClubDetail' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /clubs/{clubId}/transitions:
     post:
       tags: [CLB]
@@ -8698,12 +8732,13 @@ components:
       enum: [PENDING, PROBATION, ACTIVE, ON_LEAVE, LEFT]
     ClubMembershipSummary:
       type: object
-      required: [clubId, clubName, shortName, logoUrl, field, memberStatus, departmentName, positionTitles, memberCount, clubStatus]
+      required: [clubId, clubName, shortName, logoUrl, coverUrl, field, memberStatus, departmentName, positionTitles, memberCount, clubStatus]
       properties:
         clubId: { type: string }
         clubName: { type: string }
         shortName: { type: string }
         logoUrl: { $ref: '#/components/schemas/NullableString' }
+        coverUrl: { $ref: '#/components/schemas/NullableString' }
         field: { type: string }
         memberStatus: { $ref: '#/components/schemas/MemberStatus' }
         departmentName: { $ref: '#/components/schemas/NullableString' }
@@ -9121,6 +9156,7 @@ components:
         - description
         - foundedOn
         - logoUrl
+        - coverUrl
         - contactEmail
         - contactPhone
         - contactUrl
@@ -9144,6 +9180,7 @@ components:
         description: { type: string }
         foundedOn: { type: string, format: date }
         logoUrl: { $ref: '#/components/schemas/NullableString' }
+        coverUrl: { $ref: '#/components/schemas/NullableString' }
         contactEmail: { $ref: '#/components/schemas/NullableString' }
         contactPhone: { $ref: '#/components/schemas/NullableString' }
         contactUrl:
@@ -9305,7 +9342,7 @@ components:
     ClubDirectoryEntry:
       type: object
       description: Thông tin công khai trong danh bạ (SRS 3.5).
-      required: [id, name, shortName, field, description, logoUrl, contactEmail, contactPhone, contactUrl, collectsStudentId, myMembership, allowedActions]
+      required: [id, name, shortName, field, description, logoUrl, coverUrl, contactEmail, contactPhone, contactUrl, collectsStudentId, myMembership, allowedActions]
       properties:
         id: { type: string }
         name: { type: string }
@@ -9313,6 +9350,7 @@ components:
         field: { type: string }
         description: { type: string }
         logoUrl: { $ref: '#/components/schemas/NullableString' }
+        coverUrl: { $ref: '#/components/schemas/NullableString' }
         contactEmail: { $ref: '#/components/schemas/NullableString' }
         contactPhone: { $ref: '#/components/schemas/NullableString' }
         contactUrl:
@@ -9340,7 +9378,7 @@ components:
     PublicClubCard:
       type: object
       description: Thẻ CLB ở danh bạ công khai (SRS 3.5).
-      required: [id, name, shortName, field, description, logoUrl, contactEmail, contactPhone, contactUrl, openRecruitmentCount]
+      required: [id, name, shortName, field, description, logoUrl, coverUrl, contactEmail, contactPhone, contactUrl, openRecruitmentCount]
       properties:
         id: { type: string }
         name: { type: string }
@@ -9348,6 +9386,7 @@ components:
         field: { type: string }
         description: { type: string }
         logoUrl: { $ref: '#/components/schemas/NullableString' }
+        coverUrl: { $ref: '#/components/schemas/NullableString' }
         contactEmail: { $ref: '#/components/schemas/NullableString' }
         contactPhone: { $ref: '#/components/schemas/NullableString' }
         contactUrl:
@@ -9970,7 +10009,7 @@ components:
         club:
           type: object
           description: Thông tin công khai như ở danh bạ (SRS 3.5).
-          required: [id, name, shortName, field, description, logoUrl, contactEmail, contactPhone, contactUrl, collectsStudentId]
+          required: [id, name, shortName, field, description, logoUrl, coverUrl, contactEmail, contactPhone, contactUrl, collectsStudentId]
           properties:
             id: { type: string }
             name: { type: string }
@@ -9978,6 +10017,7 @@ components:
             field: { type: string }
             description: { type: string }
             logoUrl: { $ref: '#/components/schemas/NullableString' }
+            coverUrl: { $ref: '#/components/schemas/NullableString' }
             contactEmail: { $ref: '#/components/schemas/NullableString' }
             contactPhone: { $ref: '#/components/schemas/NullableString' }
             contactUrl: { $ref: '#/components/schemas/NullableString' }

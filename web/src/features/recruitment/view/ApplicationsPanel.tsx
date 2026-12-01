@@ -1,7 +1,7 @@
 import { History, Inbox } from 'lucide-react'
 import { formatDate, formatDateTime } from '@/shared/format/formatDate'
 import { Badge } from '@/shared/ui/Badge'
-import { NativeSelect } from '@/shared/ui/Input'
+import { FilterBar, FilterSelect } from '@/shared/ui/FilterMenu'
 import { Pagination, SearchInput } from '@/shared/ui/ListControls'
 import { Sheet, SheetContent } from '@/shared/ui/Sheet'
 import { Skeleton } from '@/shared/ui/Skeleton'
@@ -26,14 +26,14 @@ function ApplicantHistorySection({ history }: { history: ApplicantHistory }) {
           <li key={application.id} className="rounded-lg bg-card p-3">
             <p className="font-semibold [overflow-wrap:anywhere]">{application.recruitment.name}</p>
             <p className="text-xs text-muted-foreground">
-              Nộp {formatDate(application.submittedAt)} · {applicationStatusDisplay[application.status].label}
-              {application.outcome?.departmentName ? ` · Ban ${application.outcome.departmentName}` : ''} · tổng điểm {application.totalScore}
+              Nộp {formatDate(application.submittedAt)} - {applicationStatusDisplay[application.status].label}
+              {application.outcome?.departmentName ? ` - Ban ${application.outcome.departmentName}` : ''} - tổng điểm {application.totalScore}
             </p>
             {application.roundResults.length > 0 && (
               <ul className="mt-1 space-y-0.5">
                 {application.roundResults.map((result) => (
                   <li key={result.roundName} className="[overflow-wrap:anywhere]">
-                    {result.roundName}: {result.result === 'PASS' ? `Đạt · ${result.score ?? 0} điểm` : `Loại · ${result.note}`}
+                    {result.roundName}: {result.result === 'PASS' ? `Đạt - ${result.score ?? 0} điểm` : `Loại - ${result.note}`}
                   </li>
                 ))}
               </ul>
@@ -66,7 +66,7 @@ function ApplicationDetailSheet({ vm }: { vm: ApplicationsViewModel }) {
           {detail && (
             <>
               <div className="flex flex-wrap items-center gap-2">
-                <Badge tone={applicationStatusDisplay[detail.status].tone} dot>
+                <Badge tone={applicationStatusDisplay[detail.status].tone}>
                   {applicationStatusDisplay[detail.status].label}
                 </Badge>
                 {detail.studentId && <span className="text-sm text-muted-foreground">MSSV {detail.studentId}</span>}
@@ -77,16 +77,16 @@ function ApplicationDetailSheet({ vm }: { vm: ApplicationsViewModel }) {
               <ApplicantHistorySection history={detail.history} />
               {detail.roundResults.length > 0 && (
                 <section aria-label="Kết quả từng vòng" className="space-y-2">
-                  <h3 className="text-sm font-bold">Kết quả từng vòng · tổng điểm {detail.totalScore}</h3>
+                  <h3 className="text-sm font-bold">Kết quả từng vòng - tổng điểm {detail.totalScore}</h3>
                   <ol className="space-y-2">
                     {detail.roundResults.map((result) => (
                       <li key={result.roundId} className="rounded-xl bg-muted/60 p-3 text-sm">
                         <p className="font-semibold">
-                          {result.roundName}: {result.result === 'PASS' ? `Đạt · ${result.score ?? 0} điểm` : 'Loại'}
+                          {result.roundName}: {result.result === 'PASS' ? `Đạt - ${result.score ?? 0} điểm` : 'Loại'}
                         </p>
                         {result.note && <p className="text-muted-foreground [overflow-wrap:anywhere]">{result.note}</p>}
                         <p className="text-xs text-muted-foreground">
-                          {result.by.fullName} · {formatDateTime(result.at)}
+                          {result.by.fullName} - {formatDateTime(result.at)}
                         </p>
                       </li>
                     ))}
@@ -117,25 +117,36 @@ export function ApplicationsPanel({ clubId, recruitment, active }: { clubId: str
   const vm = useApplicationsViewModel(clubId, recruitment, active)
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
-        <SearchInput label="Tìm ứng viên" placeholder="Tìm theo tên ứng viên…" value={vm.keyword} onValueChange={vm.setKeyword} />
-        <NativeSelect aria-label="Lọc theo trạng thái" value={vm.status} onChange={(event) => vm.setStatus(event.target.value as ApplicationStatus | '')}>
+      <FilterBar
+        search={<SearchInput label="Tìm ứng viên" placeholder="Tìm theo tên ứng viên…" value={vm.keyword} onValueChange={vm.setKeyword} />}
+        active={[
+          ...(vm.status ? [{ key: 'status', label: applicationStatusDisplay[vm.status].label, onRemove: () => vm.setStatus('') }] : []),
+          ...(vm.departmentId
+            ? [{ key: 'department', label: `Nguyện vọng ${vm.departments.find((department) => department.id === vm.departmentId)?.name ?? ''}`, onRemove: () => vm.setDepartmentId('') }]
+            : []),
+        ]}
+        onClear={() => {
+          vm.setStatus('')
+          vm.setDepartmentId('')
+        }}
+      >
+        <FilterSelect label="Trạng thái" value={vm.status} onValueChange={(value) => vm.setStatus(value as ApplicationStatus | '')}>
           <option value="">Mọi trạng thái</option>
           {STATUS_FILTERS.map((status) => (
             <option key={status} value={status}>
               {applicationStatusDisplay[status].label}
             </option>
           ))}
-        </NativeSelect>
-        <NativeSelect aria-label="Lọc theo nguyện vọng" value={vm.departmentId} onChange={(event) => vm.setDepartmentId(event.target.value)}>
+        </FilterSelect>
+        <FilterSelect label="Nguyện vọng" value={vm.departmentId} onValueChange={vm.setDepartmentId}>
           <option value="">Mọi ban</option>
           {vm.departments.map((department) => (
             <option key={department.id} value={department.id}>
               {department.name}
             </option>
           ))}
-        </NativeSelect>
-      </div>
+        </FilterSelect>
+      </FilterBar>
       {vm.loading ? (
         <Skeleton role="status" aria-label="Đang tải đơn ứng tuyển" className="h-40 rounded-2xl" />
       ) : vm.error ? (
@@ -158,17 +169,17 @@ export function ApplicationsPanel({ clubId, recruitment, active }: { clubId: str
                       )}
                     </span>
                     <span className="block text-xs text-muted-foreground">
-                      {choicesText(row.choices)} · {formatDate(row.submittedAt)}
+                      {choicesText(row.choices)} - {formatDate(row.submittedAt)}
                     </span>
                   </span>
-                  <Badge tone={applicationStatusDisplay[row.status].tone} dot>
+                  <Badge tone={applicationStatusDisplay[row.status].tone}>
                     {applicationStatusDisplay[row.status].label}
                   </Badge>
                 </button>
               </li>
             ))}
           </ul>
-          <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} />
+          <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} />
         </>
       )}
       <ApplicationDetailSheet vm={vm} />

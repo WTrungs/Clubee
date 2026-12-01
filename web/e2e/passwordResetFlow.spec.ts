@@ -34,7 +34,7 @@ test.describe('Đặt lại mật khẩu (FR-ACC-03)', () => {
     await snap(page, testInfo, 'resetPasswordDone')
 
     await page.getByRole('link', { name: 'Đăng nhập', exact: true }).click()
-    await expect(page.getByRole('heading', { name: 'Chào mừng trở lại' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Chào mừng bạn trở lại' })).toBeVisible()
     await page.getByRole('textbox', { name: 'Email' }).fill('ha.le@demo.test')
     await page.getByRole('textbox', { name: 'Mật khẩu', exact: true }).fill('mot-chuoi-bat-ky')
     await page.getByRole('button', { name: 'Đăng nhập' }).click()

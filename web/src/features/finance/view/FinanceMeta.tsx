@@ -9,7 +9,7 @@ import { financeCategoryLabel, flowLabel, signedAmount, transactionStatusDisplay
 export function TransactionStatusBadge({ status }: { status: TransactionStatus }) {
   const display = transactionStatusDisplay[status]
   return (
-    <Badge tone={display.tone} dot>
+    <Badge tone={display.tone}>
       {display.label}
     </Badge>
   )
@@ -53,7 +53,7 @@ export function RequestRow({ entry, onOpen }: { entry: TransactionSummary; onOpe
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-semibold break-words">{entry.description}</span>
         <span className="mt-0.5 block text-xs text-muted-foreground">
-          {entry.proposer.fullName} · {formatDate(entry.createdAt)} · {entry.type === 'ADJUSTMENT' ? transactionTypeLabel.ADJUSTMENT : financeCategoryLabel[entry.category]}
+          {entry.proposer.fullName} - {formatDate(entry.createdAt)} - {entry.type === 'ADJUSTMENT' ? transactionTypeLabel.ADJUSTMENT : financeCategoryLabel[entry.category]}
         </span>
         <span className="mt-1.5 block">
           <TransactionStatusBadge status={entry.status} />
@@ -78,8 +78,8 @@ export function LedgerRow({ entry, onOpen }: { entry: TransactionSummary; onOpen
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-semibold break-words">{entry.description}</span>
         <span className="mt-0.5 block text-xs text-muted-foreground">
-          {entry.occurredOn ? formatDate(entry.occurredOn) : formatDate(entry.createdAt)} · {financeCategoryLabel[entry.category]}
-          {special ? ` · ${transactionTypeLabel[entry.type]}` : ''}
+          {entry.occurredOn ? formatDate(entry.occurredOn) : formatDate(entry.createdAt)} - {financeCategoryLabel[entry.category]}
+          {special ? ` - ${transactionTypeLabel[entry.type]}` : ''}
         </span>
       </span>
       <AmountText amount={entry.amount} flow={entry.flow} className="shrink-0 pt-0.5 text-right text-sm" />

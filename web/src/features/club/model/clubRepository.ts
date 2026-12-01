@@ -12,10 +12,11 @@ export const clubRepository = {
   create: (request: CreateClubRequest) => httpClient.post<ClubDetail>('/clubs', request),
   /** FR-CLB-02. */
   update: (clubId: string, request: UpdateClubRequest) => httpClient.patch<ClubDetail>(club(clubId), request),
-  uploadLogo: (clubId: string, file: File) => {
+  /** Logo hoặc ảnh bìa (FR-CLB-02). */
+  uploadImage: (clubId: string, kind: 'logo' | 'cover', file: File) => {
     const form = new FormData()
     form.append('file', file)
-    return httpClient.post<ClubDetail>(`${club(clubId)}/logo`, form)
+    return httpClient.post<ClubDetail>(`${club(clubId)}/${kind}`, form)
   },
   /** FR-CLB-03. */
   settings: (clubId: string) => httpClient.get<ClubSettings>(`${club(clubId)}/settings`),

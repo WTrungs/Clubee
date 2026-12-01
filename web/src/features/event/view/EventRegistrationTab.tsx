@@ -76,7 +76,7 @@ function SeatPanel({ event, vm }: { event: EventDetail; vm: EventDetailViewModel
             <span className="inline-flex items-center gap-1.5">
               <Hourglass aria-hidden className="size-4" />
               {event.registrationDeadline
-                ? `Hạn đăng ký ${formatDateTime(event.registrationDeadline)}${deadlinePassed ? ' (đã qua)' : ` · ${describeDueDate(event.registrationDeadline).toLowerCase()}`}`
+                ? `Hạn đăng ký ${formatDateTime(event.registrationDeadline)}${deadlinePassed ? ' (đã qua)' : ` - ${describeDueDate(event.registrationDeadline).toLowerCase()}`}`
                 : 'Nhận đăng ký đến khi bắt đầu'}
             </span>
             {seats.limited && (
@@ -180,7 +180,7 @@ function RegistrationList({ clubId, eventId }: { clubId: string; eventId: string
                 </span>
                 <span className="block text-xs text-muted-foreground">
                   {formatDateTime(row.registeredAt)}
-                  {row.promotedAt && ` · được đôn lúc ${formatDateTime(row.promotedAt)}`}
+                  {row.promotedAt && ` - được đôn lúc ${formatDateTime(row.promotedAt)}`}
                 </span>
               </span>
               <RegistrationBadge status={row.status} waitlistPosition={row.waitlistPosition} />
@@ -188,7 +188,7 @@ function RegistrationList({ clubId, eventId }: { clubId: string; eventId: string
           ))}
         </motion.ul>
       )}
-      <Pagination page={list.page} totalPages={list.totalPages} totalElements={list.totalElements} pageSize={list.pageSize} onPageChange={list.setPage} />
+      <Pagination page={list.page} totalPages={list.totalPages} onPageChange={list.setPage} />
     </section>
   )
 }

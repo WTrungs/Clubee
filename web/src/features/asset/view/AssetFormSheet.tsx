@@ -85,7 +85,7 @@ export function AssetFormSheet({ open, editing, onClose, onSaved }: AssetFormShe
               {vm.custodians.map((candidate) => (
                 <option key={candidate.id} value={candidate.id}>
                   {candidate.fullName}
-                  {candidate.departmentName ? ` · ${candidate.departmentName}` : ''}
+                  {candidate.departmentName ? ` - ${candidate.departmentName}` : ''}
                 </option>
               ))}
             </NativeSelect>

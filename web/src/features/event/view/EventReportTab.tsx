@@ -57,7 +57,6 @@ function Attendance({ days }: { days: EventAttendanceDay[] }) {
     <ReportSection
       title="Điểm danh"
       icon={<CalendarCheck2 aria-hidden className={icon} />}
-      description="Tỷ lệ = (Có mặt + Đi muộn) / (số người được ghi − Vắng có phép). Trước khi chốt, người chưa được ghi chưa tính vào tỷ lệ."
     >
       {days.length === 0 ? (
         <p className="rounded-2xl border border-dashed p-4 text-sm text-muted-foreground">Sự kiện chưa được duyệt hoặc đã hủy nên chưa có điểm danh.</p>
@@ -68,12 +67,12 @@ function Attendance({ days }: { days: EventAttendanceDay[] }) {
               <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
                 <tr>
                   <th className="px-4 py-2.5 font-semibold">Ngày</th>
-                  <th className="px-4 py-2.5 text-right font-semibold">Đối tượng</th>
-                  <th className="px-4 py-2.5 text-right font-semibold">Có mặt</th>
-                  <th className="px-4 py-2.5 text-right font-semibold">Đi muộn</th>
-                  <th className="px-4 py-2.5 text-right font-semibold">Vắng có phép</th>
-                  <th className="px-4 py-2.5 text-right font-semibold">Vắng không phép</th>
-                  <th className="px-4 py-2.5 text-right font-semibold">Tỷ lệ</th>
+                  <th className="px-4 py-2.5 text-center font-semibold">Đối tượng</th>
+                  <th className="px-4 py-2.5 text-center font-semibold">Có mặt</th>
+                  <th className="px-4 py-2.5 text-center font-semibold">Đi muộn</th>
+                  <th className="px-4 py-2.5 text-center font-semibold">Vắng có phép</th>
+                  <th className="px-4 py-2.5 text-center font-semibold">Vắng không phép</th>
+                  <th className="px-4 py-2.5 text-center font-semibold">Tỷ lệ</th>
                 </tr>
               </thead>
               <tbody className="divide-y tabular-nums">
@@ -82,12 +81,12 @@ function Attendance({ days }: { days: EventAttendanceDay[] }) {
                     <td className="px-4 py-3 font-semibold">
                       {dayLabel(row.day)} {!row.closed && <Badge tone="neutral">Chưa chốt</Badge>}
                     </td>
-                    <td className="px-4 py-3 text-right">{row.expected}</td>
-                    <td className="px-4 py-3 text-right">{row.tally.present}</td>
-                    <td className="px-4 py-3 text-right">{row.tally.late}</td>
-                    <td className="px-4 py-3 text-right">{row.tally.excused}</td>
-                    <td className="px-4 py-3 text-right">{row.tally.absent}</td>
-                    <td className="px-4 py-3 text-right font-semibold">{rateLabel(row.tally.rate)}</td>
+                    <td className="px-4 py-3 text-center">{row.expected}</td>
+                    <td className="px-4 py-3 text-center">{row.tally.present}</td>
+                    <td className="px-4 py-3 text-center">{row.tally.late}</td>
+                    <td className="px-4 py-3 text-center">{row.tally.excused}</td>
+                    <td className="px-4 py-3 text-center">{row.tally.absent}</td>
+                    <td className="px-4 py-3 text-center font-semibold">{rateLabel(row.tally.rate)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -101,10 +100,10 @@ function Attendance({ days }: { days: EventAttendanceDay[] }) {
                   {!row.closed && <Badge tone="neutral">Chưa chốt</Badge>}
                 </div>
                 <p className="text-sm">
-                  Tỷ lệ <span className="font-bold">{rateLabel(row.tally.rate)}</span> · {row.expected} đối tượng
+                  Tỷ lệ <span className="font-bold">{rateLabel(row.tally.rate)}</span> - {row.expected} đối tượng
                 </p>
                 <p className="text-sm text-muted-foreground">
-                  Có mặt {row.tally.present} · Đi muộn {row.tally.late} · Vắng có phép {row.tally.excused} · Vắng không phép {row.tally.absent}
+                  Có mặt {row.tally.present} - Đi muộn {row.tally.late} - Vắng có phép {row.tally.excused} - Vắng không phép {row.tally.absent}
                 </p>
               </li>
             ))}
@@ -119,9 +118,9 @@ function Tasks({ progress }: { progress: EventProgress }) {
   const { total, subcommittees } = progress
   const overall = donePercent(total)
   return (
-    <ReportSection title="Công việc" icon={<ClipboardList aria-hidden className={icon} />} description="Chỉ số việc theo trạng thái, không hiện nội dung việc.">
+    <ReportSection title="Công việc" icon={<ClipboardList aria-hidden className={icon} />}>
       {subcommittees.length === 0 ? (
-        <p className="rounded-2xl border border-dashed p-4 text-sm text-muted-foreground">Chưa có tiểu ban. Công việc tính theo việc của từng tiểu ban.</p>
+        <p className="rounded-2xl border border-dashed p-4 text-sm text-muted-foreground">Chưa có tiểu ban.</p>
       ) : (
         <>
           <section aria-label="Tiến độ chung" className="space-y-3 rounded-2xl border bg-card p-5 shadow-sm">
@@ -165,7 +164,6 @@ function Staff({ rows }: { rows: EventStaffStats[] }) {
     <ReportSection
       title="Theo người"
       icon={<UsersRound aria-hidden className={icon} />}
-      description="Việc mình làm chính trong các tiểu ban; số ngày có mặt lấy từ điểm danh các ngày sự kiện. Chỉ Trưởng BTC và ban chủ nhiệm xem."
     >
       {rows.length === 0 ? (
         <p className="rounded-2xl border border-dashed p-4 text-sm text-muted-foreground">Sự kiện chưa có Trưởng BTC hay nhân sự nào.</p>
@@ -177,10 +175,10 @@ function Staff({ rows }: { rows: EventStaffStats[] }) {
                 <tr>
                   <th className="px-4 py-2.5 font-semibold">Họ tên</th>
                   <th className="px-4 py-2.5 font-semibold">Vai trò</th>
-                  <th className="px-4 py-2.5 text-right font-semibold">Đang làm</th>
-                  <th className="px-4 py-2.5 text-right font-semibold">Xong</th>
-                  <th className="px-4 py-2.5 text-right font-semibold">Quá hạn</th>
-                  <th className="px-4 py-2.5 text-right font-semibold">Có mặt</th>
+                  <th className="px-4 py-2.5 text-center font-semibold">Đang làm</th>
+                  <th className="px-4 py-2.5 text-center font-semibold">Xong</th>
+                  <th className="px-4 py-2.5 text-center font-semibold">Quá hạn</th>
+                  <th className="px-4 py-2.5 text-center font-semibold">Có mặt</th>
                 </tr>
               </thead>
               <tbody className="divide-y tabular-nums">
@@ -188,10 +186,10 @@ function Staff({ rows }: { rows: EventStaffStats[] }) {
                   <tr key={row.person.id}>
                     <td className="max-w-0 px-4 py-3 font-semibold [overflow-wrap:anywhere] lg:w-1/4">{row.person.fullName}</td>
                     <td className="max-w-0 px-4 py-3 text-muted-foreground [overflow-wrap:anywhere]">{staffRoleLabel(row)}</td>
-                    <td className="px-4 py-3 text-right">{row.open}</td>
-                    <td className="px-4 py-3 text-right">{row.done}</td>
-                    <td className={row.overdue > 0 ? 'px-4 py-3 text-right font-semibold text-status-danger' : 'px-4 py-3 text-right'}>{row.overdue}</td>
-                    <td className="px-4 py-3 text-right">{presentDaysLabel(row)}</td>
+                    <td className="px-4 py-3 text-center">{row.open}</td>
+                    <td className="px-4 py-3 text-center">{row.done}</td>
+                    <td className={row.overdue > 0 ? 'px-4 py-3 text-center font-semibold text-status-danger' : 'px-4 py-3 text-center'}>{row.overdue}</td>
+                    <td className="px-4 py-3 text-center">{presentDaysLabel(row)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -206,7 +204,7 @@ function Staff({ rows }: { rows: EventStaffStats[] }) {
                 </div>
                 <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{staffRoleLabel(row)}</p>
                 <p className="text-sm">
-                  Đang làm {row.open} · Xong {row.done} · Có mặt {presentDaysLabel(row)}
+                  Đang làm {row.open} - Xong {row.done} - Có mặt {presentDaysLabel(row)}
                 </p>
               </li>
             ))}
@@ -219,7 +217,7 @@ function Staff({ rows }: { rows: EventStaffStats[] }) {
 
 function Fund({ fund }: { fund: NonNullable<EventReport['fund']> }) {
   return (
-    <ReportSection title="Quỹ sự kiện" icon={<HandCoins aria-hidden className={icon} />} description="Tính theo giao dịch đã ghi sổ.">
+    <ReportSection title="Quỹ sự kiện" icon={<HandCoins aria-hidden className={icon} />}>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Stat label="Số dư" value={formatMoney(fund.balance)} />
         <Stat label="Đã thu" value={formatMoney(fund.income)} tone="success" />
