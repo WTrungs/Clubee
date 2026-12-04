@@ -11,7 +11,6 @@ import type { DbAttachmentFile, DbTaskComment } from './mockTaskComments'
 import type { DbNotificationPreference } from './mockNotificationPreferences'
 import type { DbPasswordReset } from './mockPasswordResets'
 import type { DbPermissionMatrixMeta } from './mockPermissionMatrix'
-import type { DbTransferRequest } from './mockTransfers'
 import {
   createAbsenceRequestSeed,
   createAttendanceSeed,
@@ -139,7 +138,6 @@ export interface MockDb {
   attendanceSheets: DbAttendanceSheet[]
   attendanceCodes: DbAttendanceCode[]
   auditLogs: DbAuditLog[]
-  transferRequests: DbTransferRequest[]
   passwordResets: DbPasswordReset[]
   notificationPreferences: DbNotificationPreference[]
   news: DbNews[]
@@ -203,7 +201,6 @@ export function createSeed(): MockDb {
     attendanceSheets: createAttendanceSheetSeed(),
     attendanceCodes: [],
     auditLogs: [],
-    transferRequests: [],
     passwordResets: [],
     notificationPreferences: [],
     news: createNewsSeed(),

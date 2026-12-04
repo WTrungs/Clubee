@@ -35,6 +35,6 @@ export const demoAccounts: DemoAccount[] = [
     email: 'admin@demo.test',
     fullName: 'Quản trị hệ thống',
     roleLabel: 'Quản trị',
-    description: 'Xem số liệu hệ thống, khóa và mở khóa tài khoản, duyệt chuyển quyền chủ nhiệm.',
+    description: 'Xem số liệu hệ thống, danh sách tài khoản và CLB, khóa và mở khóa tài khoản.',
   },
 ]

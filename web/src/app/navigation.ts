@@ -1,6 +1,7 @@
 import {
   Award,
   Boxes,
+  Building2,
   CalendarCheck,
   CalendarClock,
   CalendarDays,
@@ -16,7 +17,6 @@ import {
   ListTodo,
   Network,
   Newspaper,
-  Shuffle,
   type LucideIcon,
   UserCog,
   UserPlus,
@@ -57,7 +57,7 @@ export function buildNavigation(
         items: [
           { to: '/admin', label: 'Số liệu', icon: Gauge, end: true },
           { to: '/admin/accounts', label: 'Tài khoản', icon: UserCog, end: true },
-          { to: '/admin/transfers', label: 'Chuyển quyền', icon: Shuffle, end: true },
+          { to: '/admin/clubs', label: 'CLB', icon: Building2, end: true },
         ],
       },
     ]

@@ -1,21 +1,20 @@
 import { http, HttpResponse } from 'msw'
-import type { AccountStatus, AccountTransitionRequest, AdminAccount, AdminAccountAction, AdminMetrics } from '@/features/account/model/adminTypes'
-import type { TransferCandidate, TransferDecisionRequest } from '@/features/account/model/presidencyTransferTypes'
-import { ADMIN_EMAIL_QUERY_MIN as EMAIL_QUERY_MIN } from '@/shared/lib/accountRules'
+import type { AccountType } from '@/features/account/model/accountTypes'
+import type { AccountStatus, AccountTransitionRequest, AdminAccount, AdminAccountAction, AdminAccountDetail, AdminClub, AdminMetrics } from '@/features/account/model/adminTypes'
+import type { ClubStatus } from '@/features/club/model/clubTypes'
 import { REASON_MAX, REASON_MIN } from '@/shared/lib/reasonRules'
-import { TRANSFER_NOTE_MAX, TRANSFER_NOTE_MIN } from '@/shared/lib/transferRules'
 import { db, type DbUser } from '../db'
 import { audit } from '../mockAudit'
 import { API, currentUser, networkDelay, paginate, problem, writer, type Guarded } from '../mockHttp'
-import { departmentNameOf, membershipOf, personRef, ROSTER_STATUSES } from '../mockMembers'
-import { notify, structureTarget } from '../mockNotifications'
+import { memberCountOf, personRef, ROSTER_STATUSES } from '../mockMembers'
 import { issueResetLink } from '../mockPasswordResets'
-import { endPositions, grantPosition, hasPosition, isPositionOpen } from '../mockPermissions'
 import { nowIso } from '../mockTime'
-import { boardCheck, toAdminTransferRequest } from '../mockTransfers'
 
 const accountLabel = (user: Pick<DbUser, 'fullName'>) => `Tài khoản của ${user.fullName}`
-const transferLabel = (clubId: string) => `Yêu cầu chuyển quyền Chủ nhiệm ${db.clubs.find((club) => club.id === clubId)?.name ?? 'CLB'}`
+const ACCOUNT_STATUSES: AccountStatus[] = ['PENDING_VERIFICATION', 'ACTIVE', 'LOCKED']
+const ACCOUNT_TYPES: AccountType[] = ['USER', 'ADMIN']
+const CLUB_STATUSES: ClubStatus[] = ['ACTIVE', 'SUSPENDED', 'DISSOLVED']
+const normalize = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase()
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -36,7 +35,6 @@ function accountActions(target: DbUser, adminId: string): AdminAccountAction[] {
   return actions
 }
 
-/** Không trả SĐT, ngày sinh hay tên CLB (SRS 3.4). */
 function toAdminAccount(target: DbUser, adminId: string): AdminAccount {
   return {
     id: target.id,
@@ -51,6 +49,32 @@ function toAdminAccount(target: DbUser, adminId: string): AdminAccount {
     lockedAt: target.lockedAt,
     allowedActions: accountActions(target, adminId),
     version: target.version,
+  }
+}
+
+function toAdminAccountDetail(target: DbUser, adminId: string): AdminAccountDetail {
+  const memberships = db.memberships
+    .filter((membership) => membership.userId === target.id && membership.status !== 'PENDING')
+    .toSorted((a, b) => (b.joinedOn ?? b.requestedAt).localeCompare(a.joinedOn ?? a.requestedAt))
+    .map((membership) => ({
+      clubId: membership.clubId,
+      clubName: db.clubs.find((club) => club.id === membership.clubId)?.name ?? 'CLB',
+      status: membership.status,
+      joinedOn: membership.joinedOn,
+      leftOn: membership.leftOn,
+    }))
+  const lockHistory = db.auditLogs
+    .filter((log) => log.objectType === 'ACCOUNT' && log.objectId === target.id && (log.action === 'LOCK_ACCOUNT' || log.action === 'UNLOCK_ACCOUNT'))
+    .toSorted((a, b) => b.at.localeCompare(a.at))
+    .map((log) => ({ action: log.action === 'LOCK_ACCOUNT' ? ('LOCK' as const) : ('UNLOCK' as const), at: log.at, by: personRef(log.actorId), reason: log.reason }))
+  return {
+    ...toAdminAccount(target, adminId),
+    pendingEmail: target.pendingEmail,
+    phone: target.phone,
+    birthDate: target.birthDate,
+    avatarUrl: target.avatarUrl,
+    memberships,
+    lockHistory,
   }
 }
 
@@ -84,7 +108,6 @@ export const adminHandlers = [
       clubCount: db.clubs.length,
       accounts: { ACTIVE: count('ACTIVE'), LOCKED: count('LOCKED'), PENDING_VERIFICATION: count('PENDING_VERIFICATION') },
       activeLast30Days: users.filter((candidate) => candidate.lastLoginAt !== null && Date.parse(candidate.lastLoginAt) >= since).length,
-      pendingTransferRequests: db.transferRequests.filter((transfer) => transfer.status === 'PENDING').length,
       systemErrorsLast24h: 0,
       generatedAt: nowIso(),
     }
@@ -96,14 +119,44 @@ export const adminHandlers = [
     const user = requireAdmin(currentUser())
     if (!user.ok) return user.response
     const url = new URL(request.url)
-    const email = (url.searchParams.get('email') ?? '').trim().toLowerCase()
-    // Không liệt kê toàn bộ người dùng: bắt buộc nhập một phần email.
-    if (email.length < EMAIL_QUERY_MIN) {
-      return problem(400, `Nhập ít nhất ${EMAIL_QUERY_MIN} ký tự của email để tìm.`, 'VALIDATION', [{ field: 'email', message: `Nhập ít nhất ${EMAIL_QUERY_MIN} ký tự.` }])
-    }
-    const rows = db.users.filter((candidate) => candidate.email.toLowerCase().includes(email)).toSorted((a, b) => a.email.localeCompare(b.email))
+    const keyword = normalize((url.searchParams.get('q') ?? '').trim())
+    const status = url.searchParams.get('status')
+    const type = url.searchParams.get('type')
+    if (status && !ACCOUNT_STATUSES.includes(status as AccountStatus)) return problem(400, 'Trạng thái lọc không hợp lệ.', 'VALIDATION', [{ field: 'status', message: 'Trạng thái lọc không hợp lệ.' }])
+    if (type && !ACCOUNT_TYPES.includes(type as AccountType)) return problem(400, 'Loại tài khoản không hợp lệ.', 'VALIDATION', [{ field: 'type', message: 'Loại tài khoản không hợp lệ.' }])
+    const rows = db.users
+      .filter((candidate) => !keyword || normalize(candidate.fullName).includes(keyword) || candidate.email.toLowerCase().includes(keyword))
+      .filter((candidate) => !status || candidate.status === status)
+      .filter((candidate) => !type || candidate.accountType === type)
+      .toSorted((a, b) => b.createdAt.localeCompare(a.createdAt) || a.email.localeCompare(b.email))
     const page = paginate(rows, url, 20)
     return HttpResponse.json({ ...page, content: page.content.map((target) => toAdminAccount(target, user.value.id)) })
+  }),
+
+  http.get(`${API}/admin/accounts/:userId`, async ({ params }) => {
+    await networkDelay()
+    const user = requireAdmin(currentUser())
+    if (!user.ok) return user.response
+    const target = db.users.find((candidate) => candidate.id === String(params.userId))
+    if (!target) return problem(404, 'Không tìm thấy tài khoản.', 'ACCOUNT_NOT_FOUND')
+    audit({ actorId: user.value.id, clubId: null, action: 'VIEW_ACCOUNT', objectType: 'ACCOUNT', objectId: target.id, objectLabel: accountLabel(target), before: null, after: null, reason: null })
+    return HttpResponse.json(toAdminAccountDetail(target, user.value.id))
+  }),
+
+  http.get(`${API}/admin/clubs`, async ({ request }) => {
+    await networkDelay()
+    const user = requireAdmin(currentUser())
+    if (!user.ok) return user.response
+    const url = new URL(request.url)
+    const keyword = normalize((url.searchParams.get('q') ?? '').trim())
+    const status = url.searchParams.get('status')
+    if (status && !CLUB_STATUSES.includes(status as ClubStatus)) return problem(400, 'Trạng thái lọc không hợp lệ.', 'VALIDATION', [{ field: 'status', message: 'Trạng thái lọc không hợp lệ.' }])
+    const rows: AdminClub[] = db.clubs
+      .filter((club) => !keyword || normalize(club.name).includes(keyword) || normalize(club.shortName).includes(keyword))
+      .filter((club) => !status || club.status === status)
+      .toSorted((a, b) => a.name.localeCompare(b.name, 'vi'))
+      .map((club) => ({ id: club.id, name: club.name, shortName: club.shortName, field: club.field, status: club.status, logoUrl: club.logoUrl, foundedOn: club.foundedOn, memberCount: memberCountOf(club.id) }))
+    return HttpResponse.json(paginate(rows, url, 20))
   }),
 
   http.post(`${API}/admin/accounts/:userId/transitions`, async ({ request, params }) => {
@@ -150,91 +203,5 @@ export const adminHandlers = [
     issueResetLink(target)
     audit({ actorId: user.value.id, clubId: null, action: 'SEND_PASSWORD_RESET', objectType: 'ACCOUNT', objectId: target.id, objectLabel: accountLabel(target), before: null, after: null, reason: null })
     return new HttpResponse(null, { status: 202 })
-  }),
-
-  http.get(`${API}/admin/presidency-transfer-requests`, async ({ request }) => {
-    await networkDelay()
-    const user = requireAdmin(currentUser())
-    if (!user.ok) return user.response
-    const url = new URL(request.url)
-    const status = url.searchParams.get('status') ?? 'PENDING'
-    if (status !== 'PENDING' && status !== 'HANDLED') {
-      return problem(400, 'Trạng thái lọc không hợp lệ.', 'VALIDATION', [{ field: 'status', message: 'Trạng thái lọc không hợp lệ.' }])
-    }
-    const rows = db.transferRequests
-      .filter((transfer) => (status === 'PENDING' ? transfer.status === 'PENDING' : transfer.status !== 'PENDING'))
-      .toSorted((a, b) => (status === 'PENDING' ? a.createdAt.localeCompare(b.createdAt) : (b.handledAt ?? '').localeCompare(a.handledAt ?? '')))
-    const page = paginate(rows, url, 20)
-    return HttpResponse.json({ ...page, content: page.content.map(toAdminTransferRequest) })
-  }),
-
-  http.get(`${API}/admin/presidency-transfer-requests/:requestId/candidates`, async ({ params }) => {
-    await networkDelay()
-    const user = requireAdmin(currentUser())
-    if (!user.ok) return user.response
-    const transfer = db.transferRequests.find((candidate) => candidate.id === String(params.requestId))
-    if (!transfer) return problem(404, 'Không tìm thấy yêu cầu.', 'TRANSFER_REQUEST_NOT_FOUND')
-    // R-04: Admin chỉ xem thành viên của đúng CLB có yêu cầu, và chỉ khi yêu cầu còn chờ.
-    if (transfer.status !== 'PENDING') return problem(422, 'Yêu cầu đã được xử lý nên không xem danh sách thành viên được nữa.', 'TRANSFER_NOT_PENDING')
-    const candidates: TransferCandidate[] = db.memberships
-      // Chủ nhiệm đang giữ chức không nhận lại chính chức đó nên không đưa vào danh sách.
-      .filter((membership) => membership.clubId === transfer.clubId && membership.status === 'ACTIVE' && !hasPosition(membership.userId, 'PRESIDENT', transfer.clubId))
-      .map((membership) => ({ id: membership.userId, fullName: personRef(membership.userId).fullName, departmentName: departmentNameOf(membership.userId, transfer.clubId), joinedOn: membership.joinedOn }))
-      .toSorted((a, b) => a.fullName.localeCompare(b.fullName, 'vi'))
-    audit({ actorId: user.value.id, clubId: transfer.clubId, action: 'VIEW_TRANSFER_CANDIDATES', objectType: 'TRANSFER_REQUEST', objectId: transfer.id, objectLabel: transferLabel(transfer.clubId), before: null, after: null, reason: null })
-    return HttpResponse.json(candidates)
-  }),
-
-  http.post(`${API}/admin/presidency-transfer-requests/:requestId/decision`, async ({ request, params }) => {
-    await networkDelay()
-    const user = requireAdmin(writer(request))
-    if (!user.ok) return user.response
-    const transfer = db.transferRequests.find((candidate) => candidate.id === String(params.requestId))
-    if (!transfer) return problem(404, 'Không tìm thấy yêu cầu.', 'TRANSFER_REQUEST_NOT_FOUND')
-    const body = (await request.json()) as Partial<TransferDecisionRequest>
-    if (body.action !== 'APPROVE' && body.action !== 'REJECT') {
-      return problem(400, 'Thao tác không hợp lệ.', 'VALIDATION', [{ field: 'action', message: 'Chọn chuyển quyền hoặc từ chối.' }])
-    }
-    if (body.version !== transfer.version) return problem(409, 'Yêu cầu vừa thay đổi. Tải lại để xem trạng thái mới nhất.', 'VERSION_CONFLICT')
-    if (transfer.status !== 'PENDING') return problem(422, 'Yêu cầu đã được xử lý hoặc đã bị hủy.', 'TRANSFER_NOT_PENDING')
-    const club = db.clubs.find((candidate) => candidate.id === transfer.clubId)
-    if (!club) return problem(404, 'Không tìm thấy CLB.', 'CLUB_NOT_FOUND')
-    // Kiểm lại lúc xử lý: ban chủ nhiệm đăng nhập lại thì chỉ còn từ chối được.
-    if (body.action === 'APPROVE' && !boardCheck(club.id).boardInactive) {
-      return problem(422, 'Ban chủ nhiệm đã hoạt động trở lại nên không chuyển quyền được; chỉ từ chối được yêu cầu này.', 'BOARD_ACTIVE')
-    }
-    const note = typeof body.note === 'string' ? body.note.trim() : ''
-    const newPresidentId = typeof body.newPresidentId === 'string' ? body.newPresidentId : ''
-    const errors = [
-      ...(note.length < TRANSFER_NOTE_MIN || note.length > TRANSFER_NOTE_MAX ? [{ field: 'note', message: `Nhập từ ${TRANSFER_NOTE_MIN} đến ${TRANSFER_NOTE_MAX} ký tự.` }] : []),
-      ...(body.action === 'APPROVE' && membershipOf(newPresidentId, club.id)?.status !== 'ACTIVE'
-        ? [{ field: 'newPresidentId', message: 'Chọn một thành viên Chính thức của CLB này.' }]
-        : []),
-      ...(body.action === 'APPROVE' && hasPosition(newPresidentId, 'PRESIDENT', club.id) ? [{ field: 'newPresidentId', message: 'Người này đang là Chủ nhiệm.' }] : []),
-    ]
-    if (errors.length > 0) return problem(400, 'Thông tin xử lý chưa hợp lệ.', 'VALIDATION', errors)
-    const now = nowIso()
-    if (body.action === 'REJECT') {
-      Object.assign(transfer, { status: 'REJECTED', handledBy: user.value.id, handledAt: now, decisionNote: note, version: transfer.version + 1 })
-      audit({ actorId: user.value.id, clubId: club.id, action: 'REJECT_PRESIDENCY_TRANSFER', objectType: 'TRANSFER_REQUEST', objectId: transfer.id, objectLabel: transferLabel(club.id), before: { status: 'PENDING' }, after: { status: 'REJECTED' }, reason: note })
-      notify([transfer.requesterId], { clubId: club.id, category: 'POSITION', title: 'Yêu cầu chuyển quyền Chủ nhiệm bị từ chối', body: `Lý do: ${note}`, target: structureTarget(club.id), actorId: user.value.id })
-      return HttpResponse.json(toAdminTransferRequest(transfer))
-    }
-    // Ngoại lệ của Admin (FR-ACC-08): không xét nhiệm kỳ quá hạn hay đang bàn giao; chỉ thu hồi Chủ nhiệm cũ, các chức khác giữ nguyên.
-    const before = { presidents: db.positions.filter((position) => position.clubId === club.id && position.role === 'PRESIDENT' && isPositionOpen(position)).map((position) => position.userId) }
-    endPositions((position) => position.clubId === club.id && position.role === 'PRESIDENT', { reason: `Quản trị hệ thống chuyển quyền Chủ nhiệm: ${note}`, actorId: user.value.id })
-    grantPosition({ userId: newPresidentId, clubId: club.id, role: 'PRESIDENT', scopeId: club.id, assignedBy: user.value.id })
-    Object.assign(transfer, { status: 'APPROVED', handledBy: user.value.id, handledAt: now, newPresidentId, decisionNote: note, version: transfer.version + 1 })
-    audit({ actorId: user.value.id, clubId: club.id, action: 'APPROVE_PRESIDENCY_TRANSFER', objectType: 'TRANSFER_REQUEST', objectId: transfer.id, objectLabel: transferLabel(club.id), before, after: { presidents: [newPresidentId] }, reason: note })
-    const members = db.memberships.filter((membership) => membership.clubId === club.id && ROSTER_STATUSES.includes(membership.status)).map((membership) => membership.userId)
-    notify(members, {
-      clubId: club.id,
-      category: 'POSITION',
-      title: `${personRef(newPresidentId).fullName} là Chủ nhiệm mới của ${club.name}`,
-      body: `Quản trị hệ thống chuyển quyền theo yêu cầu của thành viên vì ban chủ nhiệm không hoạt động. Lý do: ${note}`,
-      target: structureTarget(club.id),
-      actorId: user.value.id,
-    })
-    return HttpResponse.json(toAdminTransferRequest(transfer))
   }),
 ]

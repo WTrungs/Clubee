@@ -1,11 +1,13 @@
-import type { AccountType } from './accountTypes'
+import type { PersonRef } from '@/api/commonTypes'
+import type { ClubStatus } from '@/features/club/model/clubTypes'
+import type { AccountType, MemberStatus } from './accountTypes'
 
 /** ST-ACC: Chờ xác thực, Hoạt động, Bị khóa. */
 export type AccountStatus = 'PENDING_VERIFICATION' | 'ACTIVE' | 'LOCKED'
 
 export type AdminAccountAction = 'LOCK' | 'UNLOCK' | 'SEND_PASSWORD_RESET'
 
-/** FR-ACC-09: Admin chỉ thấy thông tin tài khoản, không thấy SĐT hay dữ liệu CLB (SRS 3.4). */
+/** FR-ACC-09: một dòng trong danh sách mọi tài khoản. */
 export interface AdminAccount {
   id: string
   fullName: string
@@ -14,7 +16,6 @@ export interface AdminAccount {
   accountType: AccountType
   createdAt: string
   lastLoginAt: string | null
-  /** Số CLB đang có tư cách hoạt động, không nêu tên CLB. */
   clubCount: number
   lockReason: string | null
   lockedAt: string | null
@@ -23,7 +24,51 @@ export interface AdminAccount {
 }
 
 export interface AdminAccountQuery {
-  email: string
+  q?: string
+  status?: AccountStatus | ''
+  type?: AccountType | ''
+  page?: number
+  size?: number
+}
+
+export interface AdminAccountMembership {
+  clubId: string
+  clubName: string
+  status: MemberStatus
+  joinedOn: string | null
+  leftOn: string | null
+}
+
+export interface AdminLockEvent {
+  action: 'LOCK' | 'UNLOCK'
+  at: string
+  by: PersonRef | null
+  reason: string | null
+}
+
+export interface AdminAccountDetail extends AdminAccount {
+  pendingEmail: string | null
+  phone: string | null
+  birthDate: string | null
+  avatarUrl: string | null
+  memberships: AdminAccountMembership[]
+  lockHistory: AdminLockEvent[]
+}
+
+export interface AdminClub {
+  id: string
+  name: string
+  shortName: string
+  field: string
+  status: ClubStatus
+  logoUrl: string | null
+  foundedOn: string
+  memberCount: number
+}
+
+export interface AdminClubQuery {
+  q?: string
+  status?: ClubStatus | ''
   page?: number
   size?: number
 }
@@ -38,10 +83,7 @@ export interface AccountTransitionRequest {
 export interface AdminMetrics {
   clubCount: number
   accounts: Record<AccountStatus, number>
-  /** Người dùng (không tính Admin) đăng nhập trong 30 ngày qua. */
   activeLast30Days: number
-  pendingTransferRequests: number
-  /** Nguồn thật ở máy chủ (log lỗi); mock luôn trả 0. */
   systemErrorsLast24h: number
   generatedAt: string
 }

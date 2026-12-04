@@ -17,13 +17,13 @@ const adminLog = (id: string, clubId: string | null, at: string) => ({
   actorId: 'u-admin',
   actorName: 'Quản trị hệ thống',
   clubId,
-  action: 'APPROVE_PRESIDENCY_TRANSFER',
-  objectType: 'TRANSFER_REQUEST' as const,
-  objectId: 'tr-x',
-  objectLabel: 'Chuyển quyền Chủ nhiệm',
-  before: { presidents: ['u-anh'] },
-  after: { presidents: ['u-huy'] },
-  reason: 'Chủ nhiệm cũ không còn hoạt động.',
+  action: 'HANDOVER_SUBSTITUTE_CONFIRM',
+  objectType: 'HANDOVER_ITEM' as const,
+  objectId: 'hi-y',
+  objectLabel: 'Mục bàn giao',
+  before: { eventLead: 'u-anh' },
+  after: { eventLead: 'u-huy' },
+  reason: 'Người cũ không còn hoạt động.',
   names: { 'u-anh': 'Nguyễn Minh Anh', 'u-huy': 'Phạm Gia Huy' },
 })
 
@@ -112,7 +112,7 @@ describe('audit display (FR-RPT-06)', () => {
     expect(formatAuditValue(entry, 'amount', 450_000)).toMatch(/^450\.000/)
     expect(formatAuditValue(entry, 'endOn', '9999-12-31')).toBe('Không thời hạn')
     expect(formatAuditValue(entry, 'endOn', '2026-11-20')).toBe('20/11/2026')
-    expect(formatAuditValue(entry, 'presidents', ['u-huy'])).toBe('Phạm Gia Huy')
+    expect(formatAuditValue(entry, 'eventLead', 'u-huy')).toBe('Phạm Gia Huy')
     expect(formatAuditValue(entry, 'enabled', false)).toBe('Không')
     expect(formatAuditValue(entry, 'status', null)).toBe('—')
   })

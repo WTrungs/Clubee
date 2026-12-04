@@ -1,39 +1,66 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { getErrorMessage, isConflict } from '@/api/apiError'
 import { useClampPage } from '@/shared/hooks/useClampPage'
 import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue'
 import { adminRepository } from '../model/adminRepository'
-import type { AdminAccount, AdminAccountQuery } from '../model/adminTypes'
-import { ADMIN_EMAIL_QUERY_MIN } from './adminDisplay'
+import type { AccountType } from '../model/accountTypes'
+import type { AccountStatus, AdminAccount, AdminAccountQuery } from '../model/adminTypes'
 import { adminQueryKeys } from './adminQueryKeys'
 
 const PAGE_SIZE = 20
 
 export type AdminAccountDialog = { account: AdminAccount; mode: 'LOCK' | 'UNLOCK' | 'SEND_PASSWORD_RESET' }
 
-/** FR-ACC-09: tìm tài khoản theo email rồi khóa, mở khóa hoặc gửi lại liên kết đặt mật khẩu; 409 thì báo và tải lại. */
+/** FR-ACC-09: danh sách mọi tài khoản, xem chi tiết, khóa, mở khóa hoặc gửi lại liên kết đặt mật khẩu; 409 thì báo và tải lại. */
 export function useAdminAccountsViewModel() {
   const queryClient = useQueryClient()
-  const [email, setEmail] = useState('')
-  const debouncedEmail = useDebouncedValue(email.trim().toLowerCase(), 300)
+  const [keyword, setKeyword] = useState('')
+  const debouncedKeyword = useDebouncedValue(keyword.trim(), 300)
+  const [status, setStatus] = useState<AccountStatus | ''>('')
+  const [type, setType] = useState<AccountType | ''>('')
   const [page, setPage] = useState(0)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const openedId = searchParams.get('account')
+  const setOpenedId = (next: string | null) =>
+    setSearchParams(
+      (current) => {
+        const params = new URLSearchParams(current)
+        if (next) params.set('account', next)
+        else params.delete('account')
+        return params
+      },
+      { replace: true },
+    )
   const [dialog, setDialog] = useState<AdminAccountDialog | null>(null)
   // Hộp thoại vừa đóng vẫn cần chữ cũ trong lúc chạy hiệu ứng đóng.
   const [shownDialog, setShownDialog] = useState<AdminAccountDialog | null>(null)
   const [conflict, setConflict] = useState(false)
-  const ready = debouncedEmail.length >= ADMIN_EMAIL_QUERY_MIN
-  const query: AdminAccountQuery = { email: debouncedEmail, page, size: PAGE_SIZE }
+  const query: AdminAccountQuery = { q: debouncedKeyword, status, type, page, size: PAGE_SIZE }
 
   const accounts = useQuery({
     queryKey: adminQueryKeys.accounts(query),
     queryFn: () => adminRepository.accounts(query),
-    enabled: ready,
     placeholderData: keepPreviousData,
   })
+  const detail = useQuery({
+    queryKey: adminQueryKeys.account(openedId ?? ''),
+    queryFn: () => adminRepository.account(openedId ?? ''),
+    enabled: openedId !== null,
+  })
   useClampPage(page, accounts.data?.totalPages, setPage)
-  const refresh = () => Promise.all([queryClient.invalidateQueries({ queryKey: adminQueryKeys.accountLists }), queryClient.invalidateQueries({ queryKey: adminQueryKeys.metrics })])
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: adminQueryKeys.accountLists }),
+      queryClient.invalidateQueries({ queryKey: adminQueryKeys.accountDetails }),
+      queryClient.invalidateQueries({ queryKey: adminQueryKeys.metrics }),
+    ])
+  const resetPage = <T,>(setter: (value: T) => void) => (value: T) => {
+    setter(value)
+    setPage(0)
+  }
 
   const onError = (error: unknown) => {
     setDialog(null)
@@ -66,25 +93,33 @@ export function useAdminAccountsViewModel() {
 
   const pending = transition.isPending || sendReset.isPending
   return {
-    email,
-    setEmail: (value: string) => {
-      setEmail(value)
+    keyword,
+    setKeyword: resetPage(setKeyword),
+    status,
+    setStatus: resetPage(setStatus),
+    type,
+    setType: resetPage(setType),
+    clearFilters: () => {
+      setStatus('')
+      setType('')
       setPage(0)
     },
-    /** Chưa đủ ký tự thì chưa tìm, để không liệt kê toàn bộ người dùng. */
-    needsMoreInput: email.trim().length < ADMIN_EMAIL_QUERY_MIN,
-    accounts: ready ? (accounts.data?.content ?? []) : [],
-    loading: ready && accounts.isPending,
-    /** Đang tìm theo từ khóa mới, danh sách đang hiện là kết quả cũ. */
+    accounts: accounts.data?.content ?? [],
+    loading: accounts.isPending,
     refreshing: accounts.isPlaceholderData,
-    searched: ready && accounts.data !== undefined,
-    error: ready ? accounts.error : null,
+    error: accounts.error,
     refetch: () => void accounts.refetch(),
     page: accounts.data?.page ?? 0,
-    totalPages: ready ? (accounts.data?.totalPages ?? 0) : 0,
-    totalElements: ready ? (accounts.data?.totalElements ?? 0) : 0,
-    pageSize: PAGE_SIZE,
+    totalPages: accounts.data?.totalPages ?? 0,
+    totalElements: accounts.data?.totalElements ?? 0,
     setPage,
+    openedId,
+    openDetail: (account: AdminAccount) => setOpenedId(account.id),
+    closeDetail: () => setOpenedId(null),
+    detail: detail.data ?? null,
+    detailLoading: openedId !== null && detail.isPending,
+    detailError: openedId !== null ? detail.error : null,
+    retryDetail: () => void detail.refetch(),
     dialog,
     shownDialog,
     openDialog: (account: AdminAccount, mode: AdminAccountDialog['mode']) => {

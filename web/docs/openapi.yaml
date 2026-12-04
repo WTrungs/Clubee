@@ -203,7 +203,7 @@ paths:
       summary: Số liệu vận hành cho quản trị hệ thống (FR-ACC-09)
       description: |
         Chỉ tài khoản Admin. Số CLB, số tài khoản người dùng theo trạng thái, số người đăng nhập trong 30 ngày,
-        số yêu cầu chuyển quyền chờ xử lý, số lỗi hệ thống 24 giờ qua. Không có dữ liệu nội bộ của CLB (SRS 3.4).
+        số lỗi hệ thống 24 giờ qua. Không có dữ liệu nội bộ của CLB (SRS 3.4).
         Lỗi: 403 `ADMIN_ONLY`.
       responses:
         '200':
@@ -216,17 +216,23 @@ paths:
   /admin/accounts:
     get:
       tags: [ACC]
-      operationId: searchAdminAccounts
-      summary: Tìm tài khoản theo email (FR-ACC-09)
+      operationId: listAdminAccounts
+      summary: Danh sách mọi tài khoản (FR-ACC-09)
       description: |
-        Chỉ tài khoản Admin. Bắt buộc `email` từ 3 ký tự (khớp chứa, không phân biệt hoa thường) để không liệt kê toàn bộ
-        người dùng. Không trả SĐT, ngày sinh, tên CLB; chỉ số CLB đang tham gia (SRS 3.4).
-        Lỗi: 400 `VALIDATION`; 403 `ADMIN_ONLY`.
+        Chỉ tài khoản Admin. Mới tạo trước. `q` khớp chứa họ tên (không phân biệt dấu) hoặc email.
+        Lỗi: 400 `VALIDATION` (trạng thái, loại không hợp lệ); 403 `ADMIN_ONLY`.
       parameters:
-        - name: email
+        - name: q
           in: query
-          required: true
-          schema: { type: string, minLength: 3 }
+          schema: { type: string }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/AccountStatus' }
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [USER, ADMIN]
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Size'
       responses:
@@ -235,6 +241,57 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AdminAccountPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/accounts/{userId}:
+    get:
+      tags: [ACC]
+      operationId: getAdminAccount
+      summary: Mọi thông tin của một tài khoản trừ mật khẩu (FR-ACC-09)
+      description: |
+        Chỉ tài khoản Admin. Gồm hồ sơ, các CLB đã và đang tham gia (tên CLB, trạng thái tư cách, ngày vào, ngày rời) và
+        lịch sử khóa, mở khóa. Mỗi lần xem ghi nhật ký `VIEW_ACCOUNT`.
+        Lỗi: 403 `ADMIN_ONLY`; 404 `ACCOUNT_NOT_FOUND`.
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Thông tin tài khoản.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminAccountDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/clubs:
+    get:
+      tags: [ACC]
+      operationId: listAdminClubs
+      summary: Danh sách mọi CLB cho Admin
+      description: |
+        Chỉ tài khoản Admin. Chỉ thông tin công khai và số thành viên; không có dữ liệu nội bộ của CLB.
+        Lỗi: 400 `VALIDATION`; 403 `ADMIN_ONLY`.
+      parameters:
+        - name: q
+          in: query
+          schema: { type: string }
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [ACTIVE, SUSPENDED, DISSOLVED]
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Trang CLB.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminClubPage' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -295,92 +352,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '422': { $ref: '#/components/responses/UnprocessableEntity' }
-  /admin/presidency-transfer-requests:
-    get:
-      tags: [ACC]
-      operationId: listAdminTransferRequests
-      summary: Yêu cầu chuyển quyền Chủ nhiệm cho Admin (FR-ACC-08)
-      description: |
-        Chỉ tài khoản Admin. `PENDING` cũ nhất trước; `HANDLED` (đã duyệt, từ chối, hủy) mới xử lý nhất trước.
-        Yêu cầu đang chờ có `checkNow` để so với kết quả kiểm lúc gửi.
-        Lỗi: 400 `VALIDATION`; 403 `ADMIN_ONLY`.
-      parameters:
-        - name: status
-          in: query
-          schema:
-            type: string
-            enum: [PENDING, HANDLED]
-            default: PENDING
-        - $ref: '#/components/parameters/Page'
-        - $ref: '#/components/parameters/Size'
-      responses:
-        '200':
-          description: Trang yêu cầu.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/AdminTransferRequestPage' }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-  /admin/presidency-transfer-requests/{requestId}/candidates:
-    get:
-      tags: [ACC]
-      operationId: listTransferCandidates
-      summary: Thành viên Chính thức của CLB có yêu cầu (FR-ACC-08, R-04)
-      description: |
-        Chỉ tài khoản Admin, chỉ khi yêu cầu còn chờ. Chỉ tên, ban, ngày gia nhập của thành viên Chính thức của đúng CLB đó,
-        trừ người đang là Chủ nhiệm.
-        Mỗi lần gọi ghi nhật ký (SRS 3.4).
-        Lỗi: 403 `ADMIN_ONLY`; 404 `TRANSFER_REQUEST_NOT_FOUND`; 422 `TRANSFER_NOT_PENDING`.
-      parameters:
-        - $ref: '#/components/parameters/RequestId'
-      responses:
-        '200':
-          description: Danh sách người có thể nhận chức.
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: '#/components/schemas/TransferCandidate' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '422': { $ref: '#/components/responses/UnprocessableEntity' }
-  /admin/presidency-transfer-requests/{requestId}/decision:
-    post:
-      tags: [ACC]
-      operationId: decideTransferRequest
-      summary: Chuyển quyền hoặc từ chối (FR-ACC-08)
-      description: |
-        Chỉ tài khoản Admin. Ghi chú bắt buộc (5–1000 ký tự) cho cả hai nhánh. Thứ tự kiểm: quyền → version → trạng thái →
-        kiểm lại ban chủ nhiệm (chỉ khi duyệt) → dữ liệu.
-        Duyệt: kết thúc mọi chức Chủ nhiệm còn mở (ngày cuối là hôm qua), gán Chủ nhiệm mới tới hết nhiệm kỳ; Phó chủ nhiệm,
-        Thủ quỹ giữ nguyên; không xét nhiệm kỳ quá hạn hay đang bàn giao. Cả CLB nhận thông báo kèm lý do. Từ chối thì báo người gửi.
-        Ghi nhật ký trước, sau, lý do (BR-DATA-03).
-        Lỗi: 400 `VALIDATION` (ghi chú; người nhận không phải thành viên Chính thức của CLB hoặc đang là Chủ nhiệm);
-        403 `ADMIN_ONLY`; 404; 409 `VERSION_CONFLICT`; 422 `TRANSFER_NOT_PENDING`, `BOARD_ACTIVE` (ban chủ nhiệm đã đăng nhập lại).
-      security:
-        - sessionCookie: []
-          csrfHeader: []
-      parameters:
-        - $ref: '#/components/parameters/RequestId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/TransferDecisionRequest' }
-      responses:
-        '200':
-          description: Yêu cầu sau khi xử lý.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/AdminTransferRequest' }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/UnprocessableEntity' }
   /me/profile:
     get:
@@ -1006,90 +977,6 @@ paths:
               schema: { $ref: '#/components/schemas/PermissionMatrixChangePage' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-  /clubs/{clubId}/presidency-transfer-request:
-    get:
-      tags: [ACC]
-      operationId: getPresidencyTransferOverview
-      summary: Điều kiện và yêu cầu chuyển quyền Chủ nhiệm của CLB (FR-ACC-08)
-      description: |
-        Mọi thành viên xem được. `boardInactive` khi mọi người giữ chức ban chủ nhiệm không đăng nhập quá 30 ngày (tham số hệ
-        thống) hoặc không còn ai giữ chức. `request` là yêu cầu đang chờ của CLB, không có thì yêu cầu gần nhất của người xem;
-        lý do, ghi chú xử lý chỉ người gửi nhận.
-        Lỗi: 403 `NOT_A_MEMBER`.
-      parameters:
-        - $ref: '#/components/parameters/ClubId'
-      responses:
-        '200':
-          description: Điều kiện và yêu cầu.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/PresidencyTransferOverview' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-  /clubs/{clubId}/presidency-transfer-requests:
-    post:
-      tags: [ACC]
-      operationId: requestPresidencyTransfer
-      summary: Yêu cầu Admin chuyển quyền Chủ nhiệm (FR-ACC-08)
-      description: |
-        Chỉ thành viên Chính thức. Lưu kết quả kiểm ban chủ nhiệm lúc gửi.
-        Lỗi: 400 `VALIDATION` (lý do 10–1000 ký tự); 403 `NOT_A_MEMBER`, `FORBIDDEN`; 409 `TRANSFER_REQUEST_EXISTS`;
-        422 `BOARD_ACTIVE`.
-      security:
-        - sessionCookie: []
-          csrfHeader: []
-      parameters:
-        - $ref: '#/components/parameters/ClubId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [reason]
-              properties:
-                reason: { type: string, minLength: 10, maxLength: 1000 }
-      responses:
-        '201':
-          description: Yêu cầu vừa gửi.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/MemberTransferRequest' }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '409': { $ref: '#/components/responses/Conflict' }
-        '422': { $ref: '#/components/responses/UnprocessableEntity' }
-  /clubs/{clubId}/presidency-transfer-requests/{requestId}/cancellation:
-    post:
-      tags: [ACC]
-      operationId: cancelPresidencyTransfer
-      summary: Hủy yêu cầu chuyển quyền (FR-ACC-08)
-      description: |
-        Chỉ người gửi, chỉ khi yêu cầu còn chờ.
-        Lỗi: 403 `NOT_A_MEMBER`, `FORBIDDEN`; 404 `TRANSFER_REQUEST_NOT_FOUND`; 409 `VERSION_CONFLICT`; 422 `TRANSFER_NOT_PENDING`.
-      security:
-        - sessionCookie: []
-          csrfHeader: []
-      parameters:
-        - $ref: '#/components/parameters/ClubId'
-        - $ref: '#/components/parameters/RequestId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/VersionOnly' }
-      responses:
-        '200':
-          description: Yêu cầu sau khi hủy.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/MemberTransferRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
-        '422': { $ref: '#/components/responses/UnprocessableEntity' }
   /clubs/{clubId}/settings:
     get:
       tags: [CLB]
@@ -7091,7 +6978,7 @@ paths:
       summary: Xem nhật ký thao tác của CLB (FR-RPT-06, NFR-SEC-05)
       description: |
         Chỉ ban chủ nhiệm. Chỉ đọc: không có route sửa hay xóa nhật ký. Mới nhất trước, 50 dòng một trang. Thao tác của Admin chỉ
-        có khi gắn với CLB này (ví dụ duyệt chuyển quyền Chủ nhiệm); thao tác cấp hệ thống như khóa tài khoản không hiện.
+        có khi gắn với CLB này; thao tác cấp hệ thống như khóa tài khoản không hiện.
         `actor.fullName`, `objectLabel` chụp lúc ghi (BR-DATA-02). `names`: họ tên lúc ghi của mã người dùng nằm trong `before`, `after` (BR-DATA-02).
         `from`, `to` là ngày theo giờ Việt Nam, tính cả hai đầu.
         Lỗi: 400 `VALIDATION` (`objectType`, `from`, `to`); 403 `NOT_A_MEMBER`, `FORBIDDEN`; 404 `CLUB_NOT_FOUND`.
@@ -8794,7 +8681,7 @@ components:
         lastLoginAt:
           type: [string, 'null']
           format: date-time
-        clubCount: { type: integer, minimum: 0, description: Số CLB đang có tư cách hoạt động; không nêu tên CLB. }
+        clubCount: { type: integer, minimum: 0, description: Số CLB đang có tư cách hoạt động. }
         lockReason: { $ref: '#/components/schemas/NullableString' }
         lockedAt:
           type: [string, 'null']
@@ -8805,6 +8692,71 @@ components:
             type: string
             enum: [LOCK, UNLOCK, SEND_PASSWORD_RESET]
         version: { type: integer }
+    AdminAccountDetail:
+      allOf:
+        - $ref: '#/components/schemas/AdminAccount'
+        - type: object
+          required: [pendingEmail, phone, birthDate, avatarUrl, memberships, lockHistory]
+          properties:
+            pendingEmail: { $ref: '#/components/schemas/NullableString' }
+            phone: { $ref: '#/components/schemas/NullableString' }
+            birthDate:
+              type: [string, 'null']
+              format: date
+            avatarUrl: { $ref: '#/components/schemas/NullableString' }
+            memberships:
+              type: array
+              items:
+                type: object
+                required: [clubId, clubName, status, joinedOn, leftOn]
+                properties:
+                  clubId: { type: string }
+                  clubName: { type: string }
+                  status: { $ref: '#/components/schemas/MemberStatus' }
+                  joinedOn:
+                    type: [string, 'null']
+                    format: date
+                  leftOn:
+                    type: [string, 'null']
+                    format: date
+            lockHistory:
+              type: array
+              items:
+                type: object
+                required: [action, at, by, reason]
+                properties:
+                  action:
+                    type: string
+                    enum: [LOCK, UNLOCK]
+                  at: { type: string, format: date-time }
+                  by:
+                    oneOf:
+                      - $ref: '#/components/schemas/PersonRef'
+                      - type: 'null'
+                  reason: { $ref: '#/components/schemas/NullableString' }
+    AdminClub:
+      type: object
+      required: [id, name, shortName, field, status, logoUrl, foundedOn, memberCount]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        shortName: { type: string }
+        field: { type: string }
+        status:
+          type: string
+          enum: [ACTIVE, SUSPENDED, DISSOLVED]
+        logoUrl: { $ref: '#/components/schemas/NullableString' }
+        foundedOn: { type: string, format: date }
+        memberCount: { type: integer, minimum: 0 }
+    AdminClubPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [content]
+          properties:
+            content:
+              type: array
+              items: { $ref: '#/components/schemas/AdminClub' }
     AdminAccountPage:
       allOf:
         - $ref: '#/components/schemas/PageMeta'
@@ -8901,125 +8853,9 @@ components:
             content:
               type: array
               items: { $ref: '#/components/schemas/PermissionMatrixChange' }
-    TransferRequestStatus:
-      type: string
-      enum: [PENDING, APPROVED, REJECTED, CANCELLED]
-    BoardActivityCheck:
-      type: object
-      required: [boardInactive, inactiveDays, lastBoardLoginAt, checkedAt]
-      properties:
-        boardInactive: { type: boolean }
-        inactiveDays: { type: integer, description: Số ngày không đăng nhập để coi là không hoạt động (tham số hệ thống). }
-        lastBoardLoginAt:
-          type: [string, 'null']
-          format: date-time
-        checkedAt: { type: string, format: date-time }
-    MemberTransferRequest:
-      type: object
-      required: [id, status, requester, mine, reason, createdAt, handledAt, decisionNote, newPresident, allowedActions, version]
-      properties:
-        id: { type: string }
-        status: { $ref: '#/components/schemas/TransferRequestStatus' }
-        requester: { $ref: '#/components/schemas/PersonRef' }
-        mine: { type: boolean }
-        reason: { $ref: '#/components/schemas/NullableString' }
-        createdAt: { type: string, format: date-time }
-        handledAt:
-          type: [string, 'null']
-          format: date-time
-        decisionNote: { $ref: '#/components/schemas/NullableString' }
-        newPresident:
-          oneOf:
-            - $ref: '#/components/schemas/PersonRef'
-            - type: 'null'
-        allowedActions:
-          type: array
-          items: { type: string, enum: [CANCEL] }
-        version: { type: integer }
-    PresidencyTransferOverview:
-      type: object
-      required: [boardInactive, inactiveDays, request, allowedActions]
-      properties:
-        boardInactive: { type: boolean }
-        inactiveDays: { type: integer }
-        request:
-          oneOf:
-            - $ref: '#/components/schemas/MemberTransferRequest'
-            - type: 'null'
-        allowedActions:
-          type: array
-          items: { type: string, enum: [REQUEST] }
-    AdminTransferRequest:
-      type: object
-      required: [id, club, requester, reason, status, createdAt, checkAtRequest, checkNow, handledBy, handledAt, newPresident, decisionNote, allowedActions, version]
-      properties:
-        id: { type: string }
-        club:
-          type: object
-          required: [id, name, shortName]
-          properties:
-            id: { type: string }
-            name: { type: string }
-            shortName: { type: string }
-        requester: { $ref: '#/components/schemas/PersonRef' }
-        reason: { type: string }
-        status: { $ref: '#/components/schemas/TransferRequestStatus' }
-        createdAt: { type: string, format: date-time }
-        checkAtRequest: { $ref: '#/components/schemas/BoardActivityCheck' }
-        checkNow:
-          oneOf:
-            - $ref: '#/components/schemas/BoardActivityCheck'
-            - type: 'null'
-        handledBy:
-          oneOf:
-            - $ref: '#/components/schemas/PersonRef'
-            - type: 'null'
-        handledAt:
-          type: [string, 'null']
-          format: date-time
-        newPresident:
-          oneOf:
-            - $ref: '#/components/schemas/PersonRef'
-            - type: 'null'
-        decisionNote: { $ref: '#/components/schemas/NullableString' }
-        allowedActions:
-          type: array
-          items: { type: string, enum: [DECIDE] }
-        version: { type: integer }
-    AdminTransferRequestPage:
-      allOf:
-        - $ref: '#/components/schemas/PageMeta'
-        - type: object
-          required: [content]
-          properties:
-            content:
-              type: array
-              items: { $ref: '#/components/schemas/AdminTransferRequest' }
-    TransferCandidate:
-      type: object
-      required: [id, fullName, departmentName, joinedOn]
-      properties:
-        id: { type: string }
-        fullName: { type: string }
-        departmentName: { $ref: '#/components/schemas/NullableString' }
-        joinedOn:
-          type: [string, 'null']
-          format: date
-    TransferDecisionRequest:
-      type: object
-      required: [action, note, version]
-      properties:
-        action:
-          type: string
-          enum: [APPROVE, REJECT]
-        newPresidentId:
-          type: string
-          description: Bắt buộc khi duyệt.
-        note: { type: string, minLength: 5, maxLength: 1000 }
-        version: { type: integer }
     AdminMetrics:
       type: object
-      required: [clubCount, accounts, activeLast30Days, pendingTransferRequests, systemErrorsLast24h, generatedAt]
+      required: [clubCount, accounts, activeLast30Days, systemErrorsLast24h, generatedAt]
       properties:
         clubCount: { type: integer }
         accounts:
@@ -9031,7 +8867,6 @@ components:
             ACTIVE: { type: integer }
             LOCKED: { type: integer }
         activeLast30Days: { type: integer }
-        pendingTransferRequests: { type: integer }
         systemErrorsLast24h: { type: integer }
         generatedAt: { type: string, format: date-time }
     LoginRequest:
@@ -9125,8 +8960,6 @@ components:
         `CREATE_TERM`: khai báo được nhiệm kỳ mới (ban chủ nhiệm, nhiệm kỳ hiện tại Đang chạy, chưa có nhiệm kỳ Chuẩn bị; FR-TERM-01).
         `ASSIGN_POSITION`: gán được chức vụ thường trực mới (ban chủ nhiệm, nhiệm kỳ Đang chạy và chưa quá ngày kết thúc, không
         đang bàn giao; FR-ORG-02, FR-TERM-03).
-        `REQUEST_PRESIDENCY_TRANSFER`: thành viên Chính thức, mọi người giữ chức ban chủ nhiệm không đăng nhập quá 30 ngày và CLB
-        chưa có yêu cầu chuyển quyền chờ xử lý (FR-ACC-08).
         `VIEW_PERMISSIONS`: thuộc ban chủ nhiệm, xem được bảng phân quyền (FR-ORG-05).
         `VIEW_SHARED_EVENTS`: thuộc ban chủ nhiệm, xem và trả lời lời mời đồng tổ chức ở tab Sự kiện chung (FR-EVT-08).
         `VIEW_DUES`: thuộc ban chủ nhiệm, xem tab Đóng quỹ (FR-FIN-09). `OPEN_DUES`: ban chủ nhiệm có `RECORD_LEDGER`, mở đợt đóng quỹ.
@@ -9135,7 +8968,7 @@ components:
         `CHANGE_CLUB_STATUS`, `MANAGE_NEWS`, `EXPORT_MEMBERS`: ban chủ nhiệm (FR-CLB-04, 06, FR-MEM-11). `CREATE_RECRUITMENT`: có quyền Quản lý thành viên và CLB đang Hoạt động.
         CLB Tạm ngừng không có `CREATE_EVENT`, `PROPOSE_EVENT`, `CREATE_RECRUITMENT`; CLB Giải thể chỉ còn các hành động `VIEW_*`.
         `VIEW_CLUB_REPORT`, `VIEW_AUDIT_LOG`: ban chủ nhiệm (FR-RPT-04, 06). `VIEW_HIDDEN_DOCUMENTS`: ban chủ nhiệm (FR-DOC-04). `VIEW_WORKLOAD`: có ít nhất một phạm vi xem khối lượng việc (FR-TASK-08). `VIEW_DEPARTMENT_REPORTS`: ban chủ nhiệm, trưởng hoặc phó của một ban đang hoạt động (FR-RPT-03).
-      enum: [CREATE_EVENT, PROPOSE_EVENT, ASSIGN_TASK, MANAGE_MEMBERS, MANAGE_ORG, ASSIGN_PRESIDENCY, EDIT_CLUB, SEND_ANNOUNCEMENT, CREATE_TERM, ASSIGN_POSITION, REQUEST_PRESIDENCY_TRANSFER, VIEW_PERMISSIONS, VIEW_SHARED_EVENTS, VIEW_DUES, OPEN_DUES, VIEW_FINANCE_REPORT, MANAGE_RECRUITMENT, VIEW_CLUB_REPORT, VIEW_DEPARTMENT_REPORTS, VIEW_AUDIT_LOG, VIEW_HIDDEN_DOCUMENTS, VIEW_WORKLOAD, CHANGE_CLUB_STATUS, CREATE_RECRUITMENT, MANAGE_NEWS, EXPORT_MEMBERS, MANAGE_ASSETS, MANAGE_CONTRIBUTIONS, VIEW_CONTRIBUTION_LEADERBOARD, VIEW_JUDGING]
+      enum: [CREATE_EVENT, PROPOSE_EVENT, ASSIGN_TASK, MANAGE_MEMBERS, MANAGE_ORG, ASSIGN_PRESIDENCY, EDIT_CLUB, SEND_ANNOUNCEMENT, CREATE_TERM, ASSIGN_POSITION, VIEW_PERMISSIONS, VIEW_SHARED_EVENTS, VIEW_DUES, OPEN_DUES, VIEW_FINANCE_REPORT, MANAGE_RECRUITMENT, VIEW_CLUB_REPORT, VIEW_DEPARTMENT_REPORTS, VIEW_AUDIT_LOG, VIEW_HIDDEN_DOCUMENTS, VIEW_WORKLOAD, CHANGE_CLUB_STATUS, CREATE_RECRUITMENT, MANAGE_NEWS, EXPORT_MEMBERS, MANAGE_ASSETS, MANAGE_CONTRIBUTIONS, VIEW_CONTRIBUTION_LEADERBOARD, VIEW_JUDGING]
     TermSummary:
       type: object
       description: Nhiệm kỳ đang phụ trách CLB (Đang chạy hoặc Đang bàn giao).
@@ -12852,7 +12685,7 @@ components:
                   edited: { type: boolean }
     AuditObjectType:
       type: string
-      enum: [ACCOUNT, CLUB, POSITION, PERMISSION, TRANSFER_REQUEST, MEMBERSHIP, TRANSACTION, ATTENDANCE, TERM, HANDOVER_ITEM, CONTRIBUTION]
+      enum: [ACCOUNT, CLUB, POSITION, PERMISSION, MEMBERSHIP, TRANSACTION, ATTENDANCE, TERM, HANDOVER_ITEM, CONTRIBUTION]
     AuditLogEntry:
       type: object
       required: [id, at, actor, action, objectType, objectId, objectLabel, before, after, reason, names]

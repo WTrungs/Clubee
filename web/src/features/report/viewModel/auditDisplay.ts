@@ -20,7 +20,6 @@ export const auditObjectTypeLabel: Record<AuditObjectType, string> = {
   ATTENDANCE: 'Điểm danh',
   TERM: 'Nhiệm kỳ',
   HANDOVER_ITEM: 'Mục bàn giao',
-  TRANSFER_REQUEST: 'Chuyển quyền Chủ nhiệm',
   CLUB: 'Thông tin CLB',
   ACCOUNT: 'Tài khoản',
   CONTRIBUTION: 'Điểm đóng góp',
@@ -39,12 +38,10 @@ const actionLabels: Record<string, string> = {
   ATTENDANCE_EDIT: 'Sửa điểm danh sau khi chốt',
   TERM_EXTEND: 'Gia hạn nhiệm kỳ',
   HANDOVER_SUBSTITUTE_CONFIRM: 'Xác nhận thay mục bàn giao',
-  VIEW_TRANSFER_CANDIDATES: 'Xem ứng viên chuyển quyền',
-  APPROVE_PRESIDENCY_TRANSFER: 'Duyệt chuyển quyền Chủ nhiệm',
-  REJECT_PRESIDENCY_TRANSFER: 'Từ chối chuyển quyền Chủ nhiệm',
   LOCK_ACCOUNT: 'Khóa tài khoản',
   UNLOCK_ACCOUNT: 'Mở khóa tài khoản',
   SEND_PASSWORD_RESET: 'Gửi đặt lại mật khẩu',
+  VIEW_ACCOUNT: 'Xem thông tin tài khoản',
   CHANGE_CLUB_STATUS: 'Đổi trạng thái CLB',
   EXPORT_MEMBERS: 'Xuất danh sách thành viên',
   EXPORT_REPORT: 'Xuất báo cáo',
@@ -62,7 +59,6 @@ const fieldLabels: Record<string, string> = {
   amount: 'Số tiền',
   eventLead: 'Trưởng BTC giữ lại',
   movedPositions: 'Số chức vụ được dời',
-  presidents: 'Chủ nhiệm',
   rows: 'Số dòng',
   filters: 'Bộ lọc',
   report: 'Báo cáo',
@@ -70,16 +66,14 @@ const fieldLabels: Record<string, string> = {
 }
 /** Trường kỹ thuật, không có ý nghĩa với người đọc. */
 const HIDDEN_FIELDS = new Set(['positionIds'])
-const PERSON_FIELDS = new Set(['eventLead', 'presidents'])
+const PERSON_FIELDS = new Set(['eventLead'])
 const NO_END = '9999-12-31'
-const transferStatusLabel: Record<string, string> = { PENDING: 'Chờ xử lý', APPROVED: 'Đã duyệt', REJECTED: 'Đã từ chối' }
 
 function statusLabel(objectType: AuditObjectType, value: string): string {
   if (objectType === 'MEMBERSHIP') return memberStatusDisplay[value as MemberStatus]?.label ?? value
   if (objectType === 'TRANSACTION') return transactionStatusDisplay[value as TransactionStatus]?.label ?? value
   if (objectType === 'ATTENDANCE') return attendanceStatusDisplay[value as AttendanceStatus]?.label ?? value
   if (objectType === 'HANDOVER_ITEM') return handoverItemStatusDisplay[value as HandoverItemStatus]?.label ?? value
-  if (objectType === 'TRANSFER_REQUEST') return transferStatusLabel[value] ?? value
   if (objectType === 'CLUB') return clubStatusDisplay[value as ClubStatus]?.label ?? value
   return value
 }

@@ -22,15 +22,14 @@ describe('admin display (FR-ACC-09)', () => {
 })
 
 describe('useAdminAccountsViewModel (FR-ACC-09, NFR-REL-03)', () => {
-  it('waits for three characters, then reports a conflict instead of locking a changed account', async () => {
+  it('lists accounts at once, opens the detail from the URL, and reports a conflict instead of locking a changed account', async () => {
     signInAs('u-admin')
-    const { wrapper } = createTestWrapper('/admin/accounts')
+    const { wrapper } = createTestWrapper('/admin/accounts?account=u-ha')
     const { result } = renderHook(() => useAdminAccountsViewModel(), { wrapper })
-    act(() => result.current.setEmail('ha'))
-    expect(result.current.needsMoreInput).toBe(true)
-    expect(result.current.accounts).toEqual([])
+    await waitFor(() => expect(result.current.accounts.length).toBeGreaterThan(0))
+    await waitFor(() => expect(result.current.detail?.id).toBe('u-ha'))
 
-    act(() => result.current.setEmail('ha.le'))
+    act(() => result.current.setKeyword('ha.le'))
     await waitFor(() => expect(result.current.accounts.map((account) => account.id)).toEqual(['u-ha']))
     const ha = result.current.accounts[0]
     if (!ha) throw new Error('Thiếu u-ha')

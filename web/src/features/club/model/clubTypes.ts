@@ -17,8 +17,6 @@ export type ClubAction =
   | 'SEND_ANNOUNCEMENT'
   | 'CREATE_TERM'
   | 'ASSIGN_POSITION'
-  /** FR-ACC-08: thành viên Chính thức yêu cầu Admin chuyển quyền khi ban chủ nhiệm không hoạt động. */
-  | 'REQUEST_PRESIDENCY_TRANSFER'
   /** FR-ORG-05: ban chủ nhiệm xem bảng phân quyền; sửa được hay không nằm ở `allowedActions` của bảng phân quyền. */
   | 'VIEW_PERMISSIONS'
   /** FR-EVT-08: ban chủ nhiệm xem và trả lời lời mời đồng tổ chức ở tab Sự kiện chung. */

@@ -1,7 +1,6 @@
 import { motion } from 'motion/react'
 import { Link } from 'react-router'
 import { Building2, Plus, UserPlus } from 'lucide-react'
-import { PresidencyTransferBanner } from '@/features/account/view/PresidencyTransferBanner'
 import { TransferMembersSheet } from '@/features/member/view/TransferMembersSheet'
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
 import { itemVariants, listVariants } from '@/shared/motion/presets'
@@ -70,7 +69,6 @@ function ChartTab({ vm, treeMode, wide }: { vm: OrgStructureViewModel; treeMode:
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div>
-          <PresidencyTransferBanner />
           <BoardBlock clubName={vm.clubName} term={vm.term} board={vm.board} loading={vm.boardLoading} error={vm.boardError} onRevoke={vm.openRevoke} />
           {/* Màn rộng vẽ cây nối thẳng từ khối CLB; màn hẹp và ban đã đóng thành danh sách thẻ. */}
           {!vm.loading && !vm.error && treeMode && vm.departments.length > 0 && (

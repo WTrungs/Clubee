@@ -174,7 +174,6 @@ export function createUserSeed(): DbUser[] {
       phone: `0900 000 ${String(101 + index)}`,
       status: 'ACTIVE',
       createdAt: vnDayAt(-500 + index, 9),
-      // Chủ nhiệm Đội Tình nguyện không đăng nhập hơn 30 ngày (dữ liệu cho FR-ACC-08).
       lastLoginAt: id === 'u-tam' ? vnDayAt(-45, 20) : vnDayAt(-(index % 6), 8 + (index % 10)),
     }),
   )
@@ -282,7 +281,6 @@ export function createMembershipSeed(): DbMembership[] {
     { userId: 'u-tam', clubId: 'c-english', departmentId: 'd-en-content', status: 'ACTIVE', joinedDaysAgo: 280 },
     { userId: 'u-anh', clubId: 'c-volunteer', departmentId: 'd-vol-field', status: 'ACTIVE', joinedDaysAgo: 150 },
     { userId: 'u-tam', clubId: 'c-volunteer', departmentId: 'd-vol-field', status: 'ACTIVE', joinedDaysAgo: 500 },
-    // Để danh sách chọn Chủ nhiệm mới khi chuyển quyền cưỡng chế có nhiều người (FR-ACC-08).
     { userId: 'u-hieu', clubId: 'c-volunteer', departmentId: 'd-vol-field', status: 'ACTIVE', joinedDaysAgo: 120 },
     { userId: 'u-quan', clubId: 'c-volunteer', departmentId: 'd-vol-field', status: 'ACTIVE', joinedDaysAgo: 90 },
   ]

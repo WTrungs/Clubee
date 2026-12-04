@@ -76,8 +76,8 @@ export const router = createBrowserRouter([
                     lazy: () => import('@/features/account/view/AdminAccountsPage').then((module) => ({ Component: module.AdminAccountsPage })),
                   },
                   {
-                    path: '/admin/transfers',
-                    lazy: () => import('@/features/account/view/AdminTransfersPage').then((module) => ({ Component: module.AdminTransfersPage })),
+                    path: '/admin/clubs',
+                    lazy: () => import('@/features/account/view/AdminClubsPage').then((module) => ({ Component: module.AdminClubsPage })),
                   },
                 ],
               },

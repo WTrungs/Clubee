@@ -30,7 +30,6 @@ import { assignableScopes } from '../mockScopes'
 import { isEventGuest } from '../mockStaffEvents'
 import { canAssignStanding, canCreateTerm } from '../mockTerms'
 import { nowIso, vnToday } from '../mockTime'
-import { canRequestTransfer } from '../mockTransfers'
 import { reportDepartmentsOf } from '../mockClubReport'
 import { workloadScopesOf } from '../mockWorkload'
 import { audit } from '../mockAudit'
@@ -58,7 +57,6 @@ function clubActionsFor(userId: string, clubId: string): ClubAction[] {
   const canAssign = membershipOf(userId, clubId)?.status !== 'ON_LEAVE' && assignableScopes(userId, clubId).length > 0
   if (canAssign) actions.push('ASSIGN_TASK')
   if (announcementAudiences(userId, clubId).length > 0) actions.push('SEND_ANNOUNCEMENT')
-  if (canRequestTransfer(userId, clubId)) actions.push('REQUEST_PRESIDENCY_TRANSFER')
   if (isBoardMember(userId, clubId)) actions.push('VIEW_PERMISSIONS', 'VIEW_SHARED_EVENTS', 'VIEW_DUES', 'VIEW_FINANCE_REPORT')
   if (isBoardMember(userId, clubId) && keepsLedger(userId, clubId)) actions.push('OPEN_DUES')
   if (isBoardMember(userId, clubId)) actions.push('VIEW_CLUB_REPORT', 'VIEW_AUDIT_LOG', 'VIEW_HIDDEN_DOCUMENTS')
