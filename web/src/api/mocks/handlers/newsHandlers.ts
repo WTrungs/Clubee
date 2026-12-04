@@ -3,6 +3,7 @@ import type { NewsRequest, NewsStatus, UpdateNewsRequest } from '@/features/news
 import { NEWS_BODY_MAX, NEWS_BODY_MIN, NEWS_TITLE_MAX, NEWS_TITLE_MIN } from '@/shared/lib/newsRules'
 import { imageContentType, validateImageFile } from '@/shared/lib/validateImageFile'
 import { db, type DbNews } from '../db'
+import { forbidden } from '../mockAccess'
 import { API, currentUser, fileToDataUrl, matchesKeyword, networkDelay, newId, paginate, problem, writer } from '../mockHttp'
 import { canAccessClub } from '../mockMembers'
 import { byNewest, managesNews, toNewsDetail, toNewsSummary } from '../mockNews'
@@ -10,7 +11,7 @@ import { nowIso } from '../mockTime'
 
 const STATUSES: NewsStatus[] = ['DRAFT', 'PUBLISHED', 'HIDDEN']
 const notMember = () => problem(403, 'Bạn không phải thành viên của CLB này.', 'NOT_A_MEMBER')
-const notManager = () => problem(403, 'Chỉ ban chủ nhiệm soạn và quản lý tin tức.', 'FORBIDDEN')
+const notManager = (clubId: string) => forbidden(clubId, 'CLB-04', 'soạn và quản lý tin tức')
 const notFound = () => problem(404, 'Không tìm thấy tin.', 'NEWS_NOT_FOUND')
 const conflict = () => problem(409, 'Tin vừa được người khác sửa. Tải lại để xem bản mới nhất.', 'VERSION_CONFLICT')
 
@@ -44,7 +45,7 @@ function managedNews(request: Request, params: Record<string, string | readonly 
   if (!canAccessClub(user.value.id, clubId)) return { ok: false, response: notMember() }
   const news = db.news.find((candidate) => candidate.id === params.newsId && candidate.clubId === clubId)
   if (!news) return { ok: false, response: notFound() }
-  if (!managesNews(user.value.id, clubId)) return { ok: false, response: notManager() }
+  if (!managesNews(user.value.id, clubId)) return { ok: false, response: notManager(clubId) }
   return { ok: true, news, userId: user.value.id }
 }
 
@@ -96,7 +97,7 @@ export const newsHandlers = [
     if (!user.ok) return user.response
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
-    if (!managesNews(user.value.id, clubId)) return notManager()
+    if (!managesNews(user.value.id, clubId)) return notManager(clubId)
     const { title, text, errors } = newsErrors((await request.json()) as Partial<NewsRequest>)
     if (errors.length > 0) return problem(400, 'Tin chưa hợp lệ.', 'VALIDATION', errors)
     const at = nowIso()

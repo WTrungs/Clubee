@@ -52,9 +52,9 @@ describe('department form and labels (FR-ORG-01)', () => {
     expect(needsDepartment('TREASURER')).toBe(false)
   })
 
-  it('offers president and vice president only to those who may assign them', () => {
-    expect(assignableRoles(true)).toEqual(['PRESIDENT', 'VICE_PRESIDENT', 'TREASURER', 'DEPARTMENT_HEAD', 'DEPARTMENT_VICE_HEAD'])
-    expect(assignableRoles(false)).toEqual(['TREASURER', 'DEPARTMENT_HEAD', 'DEPARTMENT_VICE_HEAD'])
+  it('offers level 2 roles only to a level 1 assigner and never the level 1 role (BR-ACL-04)', () => {
+    expect(assignableRoles(true)).toEqual(['VICE_PRESIDENT', 'TREASURER', 'DEPARTMENT_HEAD', 'DEPARTMENT_VICE_HEAD'])
+    expect(assignableRoles(false)).toEqual(['DEPARTMENT_HEAD', 'DEPARTMENT_VICE_HEAD'])
   })
 })
 

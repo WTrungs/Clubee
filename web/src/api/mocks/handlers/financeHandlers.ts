@@ -22,8 +22,9 @@ import { formatMoney } from '@/shared/format/formatMoney'
 import { REASON_MAX, REASON_MIN } from '@/shared/lib/reasonRules'
 import { validateUploadFile } from '@/shared/lib/validateUploadFile'
 import { db, type DbFund, type DbTransaction } from '../db'
-import { forbidden } from '../mockAccess'
+import { forbidden, can } from '../mockAccess'
 import {
+  approvalCodeOf,
   approversOf,
   canApproveIn,
   canProposeIn,
@@ -46,7 +47,6 @@ import {
 } from '../mockFinance'
 import { API, currentUser, matchesKeyword, networkDelay, newId, paginate, problem, writer } from '../mockHttp'
 import { personRef } from '../mockMembers'
-import { isBoardMember } from '../mockPermissions'
 import { financeTarget, notify, sharedEventsTarget } from '../mockNotifications'
 import { canListAdvances, openAdvanceCountOf } from '../mockAdvances'
 import { clubNameOf, coHostDeciders } from '../mockCoHosts'
@@ -85,12 +85,13 @@ function fundActions(userId: string, fund: DbFund): FundAction[] {
   const actions: FundAction[] = []
   const open = fund.status === 'OPEN'
   const proposer = canProposeIn(userId, fund)
-  if (open && keepsLedger(userId, fund.clubId)) actions.push('RECORD_INCOME')
-  if (open && proposer) actions.push('PROPOSE_EXPENSE', 'PROPOSE_ADVANCE')
+  if (open && keepsLedger(userId, fund.clubId, 'FIN-02')) actions.push('RECORD_INCOME')
+  if (open && proposer) actions.push('PROPOSE_EXPENSE')
+  if (open && canProposeIn(userId, fund, 'FIN-07')) actions.push('PROPOSE_ADVANCE')
   // Người đề xuất được thấy tab khoản chi để theo dõi khoản của mình.
-  if (proposer || canViewRequests(userId, fund)) actions.push('VIEW_REQUESTS')
+  if (proposer || canProposeIn(userId, fund, 'FIN-07') || canViewRequests(userId, fund)) actions.push('VIEW_REQUESTS')
   if (canListAdvances(userId, fund)) actions.push('VIEW_ADVANCES')
-  if (settleBlocker(fund) === null && keepsLedger(userId, fund.clubId)) actions.push('SETTLE')
+  if (settleBlocker(fund) === null && keepsLedger(userId, fund.clubId, 'FIN-12')) actions.push('SETTLE')
   return actions
 }
 
@@ -281,7 +282,7 @@ function adjustable(transaction: DbTransaction): boolean {
 }
 
 /** Hủy khoản chi đã duyệt mà chưa ghi sổ: người đề xuất hoặc ban chủ nhiệm (báo cáo 17/11, nhóm chốt ngày 17/11). */
-const canCancelExpense = (userId: string, transaction: DbTransaction) => transaction.proposerId === userId || isBoardMember(userId, transaction.clubId)
+const canCancelExpense = (userId: string, transaction: DbTransaction) => transaction.proposerId === userId || can(userId, transaction.clubId, 'FIN-04')
 
 /** ST-EXP: rút khi còn Đề xuất (người tạo); duyệt, từ chối (ban chủ nhiệm khác người tạo, BR-ACL-01); ghi sổ khoản chi đã duyệt (Thủ quỹ) hoặc hủy (người đề xuất, ban chủ nhiệm); điều chỉnh khoản đã ghi sổ (Thủ quỹ). */
 function transactionActions(userId: string, transaction: DbTransaction): TransactionAction[] {
@@ -290,17 +291,16 @@ function transactionActions(userId: string, transaction: DbTransaction): Transac
     if (transaction.proposerId === userId) actions.push('WITHDRAW')
     else if (canApproveTransaction(userId, transaction)) actions.push('APPROVE', 'REJECT')
   }
-  const treasurer = keepsLedger(userId, transaction.clubId)
   const approvedExpense = transaction.status === 'APPROVED' && transaction.type === 'EXPENSE'
-  if (approvedExpense && treasurer) actions.push('POST')
+  if (approvedExpense && keepsLedger(userId, transaction.clubId, 'FIN-03')) actions.push('POST')
   if (approvedExpense && canCancelExpense(userId, transaction)) actions.push('CANCEL')
-  if (treasurer && adjustable(transaction)) actions.push('ADJUST')
+  if (keepsLedger(userId, transaction.clubId, 'FIN-05') && adjustable(transaction)) actions.push('ADJUST')
   return actions
 }
 
 function canApproveTransaction(userId: string, transaction: DbTransaction): boolean {
   const fund = fundById(transaction.fundId)
-  return fund !== undefined && canApproveIn(userId, fund)
+  return fund !== undefined && canApproveIn(userId, fund, approvalCodeOf(transaction))
 }
 
 /** Tên loại khoản trong thông báo và câu báo lỗi. */
@@ -376,7 +376,7 @@ const newTransaction = (fields: NewTransactionFields) => recordTransaction(field
 
 /** FR-FIN-01: Thủ quỹ ghi khoản thu, ghi thẳng vào Đã ghi sổ. */
 function recordIncome(body: Partial<CreateTransactionRequest>, fund: DbFund, userId: string): Response {
-  if (!keepsLedger(userId, fund.clubId)) return forbidden(fund.clubId, 'RECORD_LEDGER', 'ghi khoản thu')
+  if (!keepsLedger(userId, fund.clubId, 'FIN-02')) return forbidden(fund.clubId, 'FIN-02', 'ghi khoản thu')
   if (fund.status !== 'OPEN') return problem(422, 'Quỹ đã quyết toán, không ghi thêm giao dịch.', 'FUND_SETTLED')
   const errors = commonErrors(body, userId, fund.clubId)
   const category = INCOME_CATEGORIES.find((candidate) => candidate === body.category)
@@ -437,7 +437,7 @@ function proposeExpense(body: Partial<CreateTransactionRequest>, fund: DbFund, u
 
 /** FR-FIN-05: Thủ quỹ điều chỉnh giao dịch đã ghi sổ kèm lý do (BR-FIN-01); tăng quỹ ghi sổ ngay, giảm quỹ chờ ban chủ nhiệm khác duyệt. */
 function createAdjustment(body: Partial<CreateTransactionRequest>, fund: DbFund, userId: string): Response {
-  if (!keepsLedger(userId, fund.clubId)) return forbidden(fund.clubId, 'RECORD_LEDGER', 'tạo giao dịch điều chỉnh')
+  if (!keepsLedger(userId, fund.clubId, 'FIN-05')) return forbidden(fund.clubId, 'FIN-05', 'tạo giao dịch điều chỉnh')
   if (fund.status !== 'OPEN') return problem(422, 'Quỹ đã quyết toán, không ghi thêm giao dịch.', 'FUND_SETTLED')
   const original = db.transactions.find((candidate) => candidate.id === body.originalTransactionId && candidate.fundId === fund.id)
   if (!original || !adjustable(original)) {
@@ -465,7 +465,7 @@ function createAdjustment(body: Partial<CreateTransactionRequest>, fund: DbFund,
   })
   if (!increase) {
     notifyFinance(
-      approversOf(fund),
+      approversOf(fund, 'FIN-06'),
       transaction,
       `Điều chỉnh giảm quỹ cần duyệt: ${original.description}`,
       userId,
@@ -504,7 +504,7 @@ function transitionTransaction(transaction: DbTransaction, body: Partial<Transac
       break
     case 'APPROVE':
     case 'REJECT': {
-      if (!approver) return forbidden(transaction.clubId, 'APPROVE_EXPENSE', `duyệt hoặc từ chối ${kindOf(transaction).toLowerCase()}`)
+      if (!approver) return forbidden(transaction.clubId, approvalCodeOf(transaction), `duyệt hoặc từ chối ${kindOf(transaction).toLowerCase()}`)
       if (transaction.proposerId === userId) return problem(403, 'Người đề xuất không được tự duyệt hay từ chối khoản của mình, kể cả Chủ nhiệm.', 'SELF_APPROVAL')
       if (body.version !== transaction.version) return conflict()
       if (transaction.status !== 'PROPOSED') return invalid()
@@ -542,7 +542,7 @@ function transitionTransaction(transaction: DbTransaction, body: Partial<Transac
       break
     }
     case 'POST': {
-      if (!keepsLedger(userId, transaction.clubId)) return forbidden(transaction.clubId, 'RECORD_LEDGER', 'ghi sổ khoản chi')
+      if (!keepsLedger(userId, transaction.clubId, 'FIN-03')) return forbidden(transaction.clubId, 'FIN-03', 'ghi sổ khoản chi')
       if (body.version !== transaction.version) return conflict()
       if (transaction.status !== 'APPROVED' || transaction.type !== 'EXPENSE') return invalid()
       if (settled) return fundSettled()
@@ -672,7 +672,7 @@ export const financeHandlers = [
     if (!canViewFund(user.value.id, fund)) return fundForbidden(fund)
     const body = (await request.json()) as Partial<FundTransitionRequest>
     if (body.action !== 'SETTLE') return problem(400, 'Thao tác không hợp lệ.', 'VALIDATION')
-    if (!keepsLedger(user.value.id, fund.clubId)) return forbidden(fund.clubId, 'RECORD_LEDGER', 'quyết toán quỹ sự kiện')
+    if (!keepsLedger(user.value.id, fund.clubId, 'FIN-12')) return forbidden(fund.clubId, 'FIN-12', 'quyết toán quỹ sự kiện')
     if (body.version !== fund.version) return problem(409, 'Quỹ vừa được người khác cập nhật. Tải lại để xem số dư mới nhất.', 'VERSION_CONFLICT')
     const blocked = settleBlocker(fund)
     if (blocked) return blocked

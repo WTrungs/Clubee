@@ -43,7 +43,7 @@ async function managedLoan(request: Request, params: Record<string, string | rea
   if (!canAccessClub(user.value.id, clubId)) return { ok: false, response: notMember() }
   const loan = db.assetLoans.find((candidate) => candidate.id === params.loanId && candidate.clubId === clubId)
   if (!loan) return { ok: false, response: loanNotFound() }
-  if (!managesAssets(user.value.id, clubId)) return { ok: false, response: notAssetManager(clubId) }
+  if (!managesAssets(user.value.id, clubId, 'AST-02')) return { ok: false, response: notAssetManager(clubId, 'AST-02') }
   const body = (await request.json()) as Record<string, unknown>
   if (body.version !== loan.version) return { ok: false, response: conflict() }
   return { ok: true, loan, userId: user.value.id, body }
@@ -124,7 +124,7 @@ export const assetLoanHandlers = [
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
     const url = new URL(request.url)
-    const mine = url.searchParams.get('mine') === 'true' || !managesAssets(user.value.id, clubId)
+    const mine = url.searchParams.get('mine') === 'true' || !managesAssets(user.value.id, clubId, 'AST-05')
     const status = STATUSES.find((candidate) => candidate === url.searchParams.get('status'))
     const overdue = url.searchParams.get('overdue') === 'true'
     const assetId = url.searchParams.get('assetId')
@@ -144,7 +144,7 @@ export const assetLoanHandlers = [
     if (!canAccessClub(user.value.id, clubId)) return notMember()
     const loan = db.assetLoans.find((candidate) => candidate.id === params.loanId && candidate.clubId === clubId)
     // Lượt mượn của người khác coi như không có với người không quản lý tài sản.
-    if (!loan || (loan.borrowerId !== user.value.id && !managesAssets(user.value.id, clubId))) return loanNotFound()
+    if (!loan || (loan.borrowerId !== user.value.id && !managesAssets(user.value.id, clubId, 'AST-05'))) return loanNotFound()
     return HttpResponse.json(toAssetLoan(loan, user.value.id))
   }),
 

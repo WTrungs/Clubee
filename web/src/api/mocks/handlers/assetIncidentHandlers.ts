@@ -21,7 +21,7 @@ export const assetIncidentHandlers = [
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
     // Kiểm quyền trước khi đọc tệp.
-    if (!managesAssets(user.value.id, clubId)) return notAssetManager(clubId)
+    if (!managesAssets(user.value.id, clubId, 'AST-04')) return notAssetManager(clubId, 'AST-04')
     const file = (await request.formData()).get('file')
     if (!(file instanceof File)) return problem(400, 'Thiếu tệp ảnh.', 'VALIDATION')
     const invalid = validateImageFile(file, 'Ảnh sự cố')
@@ -39,7 +39,7 @@ export const assetIncidentHandlers = [
     if (!canAccessClub(user.value.id, clubId)) return notMember()
     const asset = assetOf(clubId, params.assetId)
     if (!asset) return assetNotFound()
-    if (!managesAssets(user.value.id, clubId)) return notAssetManager(clubId)
+    if (!managesAssets(user.value.id, clubId, 'AST-04')) return notAssetManager(clubId, 'AST-04')
     const body = (await request.json()) as Partial<IncidentRequest>
     const description = (body.description ?? '').trim()
     const errors = [
@@ -68,7 +68,7 @@ export const assetIncidentHandlers = [
     if (!user.ok) return user.response
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
-    if (!managesAssets(user.value.id, clubId)) return notAssetManager(clubId)
+    if (!managesAssets(user.value.id, clubId, 'AST-04')) return notAssetManager(clubId, 'AST-04')
     const url = new URL(request.url)
     const assetId = url.searchParams.get('assetId')
     const rows = db.assetIncidents

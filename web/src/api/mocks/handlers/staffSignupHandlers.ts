@@ -38,8 +38,8 @@ export const staffSignupHandlers = [
     if (!user.ok) return user.response
     const event = eventOf(params)
     if (!event || !canAccessClub(user.value.id, event.clubId)) return notFound()
-    if (!can(user.value.id, event.clubId, 'MANAGE_EVENT_STAFF', eventScope(event))) {
-      return forbidden(event.clubId, 'MANAGE_EVENT_STAFF', 'mở đăng ký nhân sự', eventScope(event))
+    if (!can(user.value.id, event.clubId, 'EVT-11', eventScope(event))) {
+      return forbidden(event.clubId, 'EVT-11', 'mở đăng ký nhân sự', eventScope(event))
     }
     const body = (await request.json()) as Partial<StaffSignupSetting>
     if (body.version !== event.version) return problem(409, 'Sự kiện vừa thay đổi. Tải lại rồi thử lại.', 'VERSION_CONFLICT')

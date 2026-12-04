@@ -16,7 +16,7 @@ import type {
   UpdateDepartmentRequest,
 } from '@/features/org/model/orgTypes'
 import { db, type DbDepartment, type DbPosition, type PositionRole } from '../db'
-import { can, forbidden, roleOf } from '../mockAccess'
+import { can, forbidden, levelBlocked, outranks, personLevelOf, roleOf, templateRoleOfClub } from '../mockAccess'
 import { API, currentUser, matchesKeyword, newId, networkDelay, paginate, problem, writer } from '../mockHttp'
 import { canAccessClub, departmentMemberCount, eligibleMembers, personRef } from '../mockMembers'
 import {
@@ -27,13 +27,11 @@ import {
   endPositions,
   NO_END,
   grantPosition,
-  isBoardMember,
   isPositionListed,
   isPositionOpen,
-  isPresidency,
   positionTitleOf,
   positionTitles,
-  PRESIDENCY_ROLES,
+  holdsRoleAdmin,
   presidentsCoverTerm,
   STANDING_ROLES,
 } from '../mockPermissions'
@@ -49,7 +47,12 @@ const NAME_MAX = 80
 const DESCRIPTION_MAX = 500
 
 const notMember = () => problem(403, 'Bạn không phải thành viên của CLB này.', 'NOT_A_MEMBER')
-const presidencyOnly = () => problem(403, 'Chỉ Chủ nhiệm, Phó chủ nhiệm được gán chức Chủ nhiệm, Phó chủ nhiệm.', 'FORBIDDEN')
+function assignLevelBlocked(userId: string, clubId: string, role: PositionRole): Response | null {
+  const target = templateRoleOfClub(clubId, role)
+  if (!target) return problem(422, 'CLB đã xóa role mẫu này; khôi phục role mẫu ở trang Phân quyền để gán.', 'ROLE_MISSING')
+  if (outranks(userId, clubId, 'ORG-11', target.level)) return null
+  return levelBlocked(clubId, userId, 'ORG-11', `gán role`)
+}
 const isStanding = (role: unknown): role is StandingRole => STANDING_ROLES.includes(role as StandingRole)
 
 /** Tên ban lấy theo lúc nhiệm kỳ đóng (`departmentNames`), không có thì theo tên hiện tại (BR-DATA-02). */
@@ -64,6 +67,18 @@ function scopeOf(position: DbPosition, departmentNames?: ReadonlyMap<string, str
   return { type: 'SUBCOMMITTEE', id: position.scopeId, name: subcommittee?.name ?? 'Tiểu ban' }
 }
 
+/** BR-ACL-06, 07: thu hồi người có cấp thấp hơn hẳn thẩm quyền; tự thu hồi chỉ role thấp hơn hẳn cấp cao nhất của mình. */
+function revokeBlockedReason(actorId: string, position: DbPosition): string | null {
+  const roleLevel = roleOf(position)?.level ?? 5
+  if (position.userId === actorId) {
+    const own = personLevelOf(actorId, position.clubId)
+    return own !== null && roleLevel > own ? null : 'Không tự thu hồi role có cấp bằng cấp cao nhất của mình; người cấp cao hơn hoặc bàn giao mới thu hồi được.'
+  }
+  const holderLevel = Math.min(roleLevel, personLevelOf(position.userId, position.clubId) ?? roleLevel)
+  if (outranks(actorId, position.clubId, 'ORG-12', holderLevel)) return null
+  return 'Chỉ thu hồi được role của người có cấp thấp hơn cấp của bạn.'
+}
+
 export function roleRefOf(position: DbPosition): RoleRef {
   const role = roleOf(position)
   return { id: position.roleId, name: role?.name ?? positionTitles[position.role], color: role?.color ?? 'slate', level: role?.level ?? 5, templateKey: role?.templateKey ?? null }
@@ -76,7 +91,7 @@ function positionStatus(position: DbPosition): PositionStatus {
 
 /** Chức vụ sự kiện do module Sự kiện quản lý nên màn Cơ cấu chỉ thu hồi chức vụ thường trực; lý do thu hồi chỉ ban chủ nhiệm xem (SRS 3.5). */
 function toPosition(position: DbPosition, viewerId: string, departmentNames?: ReadonlyMap<string, string>): Position {
-  const revocable = can(viewerId, position.clubId, 'ASSIGN_POSITIONS') && STANDING_ROLES.includes(position.role) && isPositionOpen(position)
+  const revocable = can(viewerId, position.clubId, 'ORG-12') && STANDING_ROLES.includes(position.role) && isPositionOpen(position) && revokeBlockedReason(viewerId, position) === null
   return {
     id: position.id,
     role: position.role,
@@ -88,7 +103,7 @@ function toPosition(position: DbPosition, viewerId: string, departmentNames?: Re
     status: positionStatus(position),
     untilHandover: position.endOn !== null && effectiveEndOf(position) === null,
     revokedOn: position.revokedAt?.slice(0, 10) ?? null,
-    revokeReason: isBoardMember(viewerId, position.clubId) ? position.revokeReason : null,
+    revokeReason: can(viewerId, position.clubId, 'ORG-03') ? position.revokeReason : null,
     assignedBy: position.assignedBy ? personRef(position.assignedBy) : null,
     allowedActions: revocable ? ['REVOKE'] : [],
     version: position.version,
@@ -110,10 +125,10 @@ function toDepartment(department: DbDepartment, viewerId: string): Department {
     .filter((position) => position.scopeId === department.id && DEPARTMENT_ROLES.includes(position.role) && isPositionListed(position))
     .toSorted((a, b) => roleOrder(a) - roleOrder(b))
   const active = department.status === 'ACTIVE'
-  const manage = active && can(viewerId, department.clubId, 'MANAGE_DEPARTMENTS')
-  const assign = active && can(viewerId, department.clubId, 'ASSIGN_POSITIONS') && canAssignStanding(department.clubId)
+  const manage = active && can(viewerId, department.clubId, 'ORG-02')
+  const assign = active && can(viewerId, department.clubId, 'ORG-11') && canAssignStanding(department.clubId)
   const memberCount = departmentMemberCount(department.id)
-  const transfer = active && memberCount > 0 && can(viewerId, department.clubId, 'MANAGE_MEMBERS')
+  const transfer = active && memberCount > 0 && can(viewerId, department.clubId, 'MEM-10')
   return {
     id: department.id,
     name: department.name,
@@ -183,7 +198,7 @@ export const orgHandlers = [
     if (!user.ok) return user.response
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
-    if (!can(user.value.id, clubId, 'MANAGE_DEPARTMENTS')) return forbidden(clubId, 'MANAGE_DEPARTMENTS', 'khai báo ban chuyên môn')
+    if (!can(user.value.id, clubId, 'ORG-01')) return forbidden(clubId, 'ORG-01', 'khai báo ban chuyên môn')
     const term = currentTermOf(clubId)
     if (!term) return problem(422, 'CLB chưa có nhiệm kỳ đang chạy nên chưa khai báo được ban.', 'NO_RUNNING_TERM')
     const { name, description, errors } = departmentErrors(clubId, (await request.json()) as Partial<DepartmentRequest>)
@@ -212,7 +227,7 @@ export const orgHandlers = [
     if (!canAccessClub(user.value.id, clubId)) return notMember()
     const department = db.departments.find((candidate) => candidate.id === params.departmentId && candidate.clubId === clubId)
     if (!department) return problem(404, 'Không tìm thấy ban.', 'DEPARTMENT_NOT_FOUND')
-    if (!can(user.value.id, clubId, 'MANAGE_DEPARTMENTS')) return forbidden(clubId, 'MANAGE_DEPARTMENTS', 'sửa thông tin ban')
+    if (!can(user.value.id, clubId, 'ORG-01')) return forbidden(clubId, 'ORG-01', 'sửa thông tin ban')
     const body = (await request.json()) as Partial<UpdateDepartmentRequest>
     if (body.version !== department.version) return problem(409, 'Ban vừa được người khác cập nhật. Tải lại để xem thông tin mới nhất.', 'VERSION_CONFLICT')
     if (department.status === 'CLOSED') return problem(422, 'Ban đã đóng chỉ để tra cứu, không sửa được.', 'DEPARTMENT_CLOSED')
@@ -232,7 +247,7 @@ export const orgHandlers = [
     if (!canAccessClub(user.value.id, clubId)) return notMember()
     const department = db.departments.find((candidate) => candidate.id === params.departmentId && candidate.clubId === clubId)
     if (!department) return problem(404, 'Không tìm thấy ban.', 'DEPARTMENT_NOT_FOUND')
-    if (!can(user.value.id, clubId, 'MANAGE_DEPARTMENTS')) return forbidden(clubId, 'MANAGE_DEPARTMENTS', 'đóng ban')
+    if (!can(user.value.id, clubId, 'ORG-02')) return forbidden(clubId, 'ORG-02', 'đóng ban')
     const body = (await request.json()) as Partial<CloseDepartmentRequest>
     if (body.action !== 'CLOSE') return problem(400, 'Thao tác không hợp lệ.', 'VALIDATION')
     if (body.version !== department.version) return problem(409, 'Ban vừa được người khác cập nhật. Tải lại để xem thông tin mới nhất.', 'VERSION_CONFLICT')
@@ -294,12 +309,13 @@ export const orgHandlers = [
     if (!user.ok) return user.response
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
-    if (!can(user.value.id, clubId, 'ASSIGN_POSITIONS')) return forbidden(clubId, 'ASSIGN_POSITIONS', 'gán chức vụ')
+    if (!can(user.value.id, clubId, 'ORG-11')) return forbidden(clubId, 'ORG-11', 'gán chức vụ')
     const url = new URL(request.url)
     const role = url.searchParams.get('role')
     const scopeId = url.searchParams.get('scopeId')
     if (!isStanding(role) || !scopeId || !validScope(clubId, role, scopeId)) return problem(400, 'Chức vụ hoặc phạm vi không hợp lệ.', 'VALIDATION')
-    if (PRESIDENCY_ROLES.includes(role) && !isPresidency(user.value.id, clubId)) return presidencyOnly()
+    const blocked = assignLevelBlocked(user.value.id, clubId, role)
+    if (blocked) return blocked
     return HttpResponse.json(candidatesFor(clubId, role, scopeId))
   }),
 
@@ -309,11 +325,12 @@ export const orgHandlers = [
     if (!user.ok) return user.response
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
-    if (!can(user.value.id, clubId, 'ASSIGN_POSITIONS')) return forbidden(clubId, 'ASSIGN_POSITIONS', 'gán chức vụ')
+    if (!can(user.value.id, clubId, 'ORG-11')) return forbidden(clubId, 'ORG-11', 'gán chức vụ')
     const body = (await request.json()) as Partial<CreatePositionRequest>
     const role = body.role
     if (!isStanding(role)) return problem(400, 'Chức vụ không hợp lệ.', 'VALIDATION', [{ field: 'role', message: 'Chọn một chức vụ thường trực.' }])
-    if (PRESIDENCY_ROLES.includes(role) && !isPresidency(user.value.id, clubId)) return presidencyOnly()
+    const levelError = assignLevelBlocked(user.value.id, clubId, role)
+    if (levelError) return levelError
     if (openHandoverOf(clubId)) {
       return problem(422, 'CLB đang bàn giao nhiệm kỳ nên chưa gán chức vụ thường trực mới. Người của nhiệm kỳ mới ghi ở kết quả bầu.', 'HANDOVER_IN_PROGRESS')
     }
@@ -362,8 +379,10 @@ export const orgHandlers = [
     if (!canAccessClub(user.value.id, clubId)) return notMember()
     const position = db.positions.find((candidate) => candidate.id === params.positionId && candidate.clubId === clubId)
     if (!position) return problem(404, 'Không tìm thấy chức vụ.', 'POSITION_NOT_FOUND')
-    if (!can(user.value.id, clubId, 'ASSIGN_POSITIONS')) return forbidden(clubId, 'ASSIGN_POSITIONS', 'thu hồi chức vụ')
+    if (!can(user.value.id, clubId, 'ORG-12')) return forbidden(clubId, 'ORG-12', 'thu hồi chức vụ')
     if (!STANDING_ROLES.includes(position.role)) return problem(422, 'Chức vụ trong sự kiện được thay đổi ở trang sự kiện đó.', 'EVENT_POSITION')
+    const revokeBlocked = revokeBlockedReason(user.value.id, position)
+    if (revokeBlocked) return problem(403, revokeBlocked, 'LEVEL_TOO_HIGH')
     const body = (await request.json()) as Partial<RevokePositionRequest>
     if (body.version !== position.version) return problem(409, 'Chức vụ vừa được người khác cập nhật. Tải lại để xem thông tin mới nhất.', 'VERSION_CONFLICT')
     if (!isPositionOpen(position)) return problem(422, 'Chức vụ này đã kết thúc.', 'INVALID_TRANSITION')
@@ -378,10 +397,10 @@ export const orgHandlers = [
     ]
     if (errors.length > 0) return problem(400, 'Thông tin thu hồi chưa hợp lệ.', 'VALIDATION', errors)
     const kept = { startOn: position.startOn, endOn: shiftDate(handoverOn, -1) }
-    if (position.role === 'PRESIDENT' && !presidentsCoverTerm(clubId, (candidate) => candidate.id === position.id, [kept])) {
+    if (holdsRoleAdmin(position) && !presidentsCoverTerm(clubId, (candidate) => candidate.id === position.id, [kept])) {
       return problem(
         422,
-        `CLB phải luôn có ít nhất một Chủ nhiệm đến hết nhiệm kỳ. ${lastPresidentHint(clubId)}`,
+        `CLB phải luôn có ít nhất một người giữ role có quyền Sửa role và Gán chức vụ đến hết nhiệm kỳ (BR-ORG-02). ${lastPresidentHint(clubId)}`,
         'LAST_PRESIDENT',
       )
     }

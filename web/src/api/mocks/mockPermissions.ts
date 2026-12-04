@@ -65,15 +65,8 @@ export function boardMembersOf(clubId: string): string[] {
   return [...new Set(db.positions.filter((position) => position.clubId === clubId && BOARD_ROLES.includes(position.role) && isPositionEffective(position)).map((position) => position.userId))]
 }
 
-export const PRESIDENCY_ROLES: PositionRole[] = ['PRESIDENT', 'VICE_PRESIDENT']
-
 /** Mốc xa nhất để so ngày dạng yyyy-mm-dd; chức vụ chưa có hạn coi như kéo tới đây. */
 export const NO_END = '9999-12-31'
-
-/** Làm rõ SRS 3.2 cho giữa nhiệm kỳ: chỉ Chủ nhiệm, Phó chủ nhiệm đang giữ chức gán được hai chức này (nhóm chốt ngày 05/11). */
-export function isPresidency(userId: string, clubId: string): boolean {
-  return positionsIn(userId, clubId).some((position) => PRESIDENCY_ROLES.includes(position.role))
-}
 
 export function hasPosition(userId: string, role: PositionRole, scopeId: string): boolean {
   return db.positions.some((position) => position.userId === userId && position.role === role && position.scopeId === scopeId && isPositionEffective(position))
@@ -102,7 +95,15 @@ export function positionTitlesOf(userId: string, clubId: string): string[] {
     .map(positionTitleOf)
 }
 
-/** BR-ORG-02: Chủ nhiệm còn lại (bỏ `exclude`, thêm phần còn giữ `extra`) phải phủ kín mọi ngày từ hôm nay đến hết nhiệm kỳ. */
+const ROLE_ADMIN_CODES = ['ORG-06', 'ORG-11']
+
+/** BR-ORG-02: chức vụ có role chứa cả quyền Sửa role và Gán chức vụ. */
+export function holdsRoleAdmin(position: DbPosition): boolean {
+  const role = db.roles.find((candidate) => candidate.id === position.roleId && candidate.archivedAt === null)
+  return role !== undefined && ROLE_ADMIN_CODES.every((code) => role.permissions.includes(code))
+}
+
+/** BR-ORG-02: người giữ role có quyền Sửa role và Gán chức vụ còn lại (bỏ `exclude`, thêm phần còn giữ `extra`) phải phủ kín mọi ngày từ hôm nay đến hết nhiệm kỳ. */
 export function presidentsCoverTerm(clubId: string, exclude: (position: DbPosition) => boolean, extra: Array<{ startOn: string; endOn: string }> = []): boolean {
   const term = currentTermOf(clubId)
   if (!term) return true
@@ -111,7 +112,7 @@ export function presidentsCoverTerm(clubId: string, exclude: (position: DbPositi
   const horizon = today > term.endOn ? NO_END : term.endOn
   const intervals = [
     ...db.positions
-      .filter((position) => position.clubId === clubId && position.role === 'PRESIDENT' && isPositionListed(position) && !exclude(position))
+      .filter((position) => position.clubId === clubId && holdsRoleAdmin(position) && isPositionListed(position) && !exclude(position))
       .map((position) => ({ startOn: position.startOn, endOn: effectiveEndOf(position) ?? NO_END })),
     ...extra.filter((interval) => interval.startOn <= interval.endOn),
   ].toSorted((a, b) => a.startOn.localeCompare(b.startOn))

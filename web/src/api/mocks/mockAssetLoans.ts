@@ -10,9 +10,8 @@ import { registerJob, SYSTEM_ACTOR } from './mockSchedule'
 import { nowIso, vnToday } from './mockTime'
 
 function loanActions(loan: DbAssetLoan, viewerId: string): LoanAction[] {
-  if (!managesAssets(viewerId, loan.clubId)) return []
-  if (loan.status === 'PENDING') return ['APPROVE', 'REJECT']
-  return loan.status === 'ON_LOAN' ? ['RECEIVE_RETURN'] : []
+  if (loan.status === 'PENDING') return managesAssets(viewerId, loan.clubId, 'AST-02') ? ['APPROVE', 'REJECT'] : []
+  return loan.status === 'ON_LOAN' && managesAssets(viewerId, loan.clubId, 'AST-03') ? ['RECEIVE_RETURN'] : []
 }
 
 export function toAssetLoan(loan: DbAssetLoan, viewerId: string): AssetLoan {
@@ -47,7 +46,7 @@ export function assetLoanResignBlockers(userId: string, clubId: string): ResignB
 }
 
 /** Người nhận tin về tài sản: những người đang có quyền Quản lý tài sản. */
-export const assetManagersOf = (clubId: string) => holdersOf(clubId, 'MANAGE_ASSETS')
+export const assetManagersOf = (clubId: string) => holdersOf(clubId, 'AST-02')
 
 /** Thứ tự danh sách: chờ duyệt trước, rồi đang mượn quá hạn, đang mượn, còn lại mới nhất trước. */
 export function loanSortKey(loan: DbAssetLoan): number {

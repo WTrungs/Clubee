@@ -156,7 +156,7 @@ describe('useSetLeadViewModel (FR-EVT-08)', () => {
     expect(result.current.target).not.toBeNull()
 
     // Ban chủ nhiệm vừa tắt quyền nhân sự sự kiện của Trưởng BTC.
-    setTemplatePermission('c-guitar', 'EVENT_LEAD', 'MANAGE_EVENT_STAFF', false)
+    setTemplatePermission('c-guitar', 'EVENT_LEAD', ['EVT-06', 'EVT-07', 'EVT-08', 'EVT-11', 'EVT-12'], false)
     act(() => result.current.setUserId('u-khoa'))
     act(() => result.current.submit())
     await waitFor(() => expect(result.current.formError).toMatch(/đổi trưởng tiểu ban/))

@@ -15,11 +15,10 @@ export const positionRoleLabel: Record<PositionRole, string> = {
 export const BOARD_ROLES = ['PRESIDENT', 'VICE_PRESIDENT', 'TREASURER'] as const satisfies readonly StandingRole[]
 export const DEPARTMENT_ROLES = ['DEPARTMENT_HEAD', 'DEPARTMENT_VICE_HEAD'] as const satisfies readonly StandingRole[]
 export const STANDING_ROLES = [...BOARD_ROLES, ...DEPARTMENT_ROLES] as const
-const PRESIDENCY_ROLES: readonly StandingRole[] = ['PRESIDENT', 'VICE_PRESIDENT']
 
-/** Chức vụ được chọn khi gán; chỉ Chủ nhiệm, Phó chủ nhiệm gán được chức Chủ nhiệm, Phó chủ nhiệm (máy chủ trả `ASSIGN_PRESIDENCY`). */
-export function assignableRoles(canAssignPresidency: boolean): StandingRole[] {
-  return STANDING_ROLES.filter((role) => canAssignPresidency || !PRESIDENCY_ROLES.includes(role))
+/** Chức vụ được chọn khi gán; role cấp 2 chỉ hiện khi máy chủ trả `ASSIGN_PRESIDENCY`, role cấp 1 chỉ đổi qua bàn giao (BR-ACL-04). */
+export function assignableRoles(canAssignLevelTwo: boolean): StandingRole[] {
+  return STANDING_ROLES.filter((role) => role !== 'PRESIDENT' && (canAssignLevelTwo || (role !== 'VICE_PRESIDENT' && role !== 'TREASURER')))
 }
 
 /** Chức vụ cấp ban cần chọn ban; chức vụ ban chủ nhiệm có phạm vi là cả CLB (SRS 3.2). */

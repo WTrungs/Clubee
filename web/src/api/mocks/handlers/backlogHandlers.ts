@@ -16,7 +16,7 @@ const KINDS: BacklogKind[] = ['TASK', 'TASK_REVIEW', 'POSITION', 'ASSET_LOAN']
 const STATUSES: BacklogStatus[] = ['OPEN', 'RESOLVED']
 
 const notMember = () => problem(403, 'Bạn không phải thành viên của CLB này.', 'NOT_A_MEMBER')
-const boardOnly = (clubId: string) => forbidden(clubId, 'MANAGE_MEMBERS', 'xem và xử lý tồn đọng của người đã rời CLB')
+const boardOnly = (clubId: string) => forbidden(clubId, 'MEM-09', 'xem và xử lý tồn đọng của người đã rời CLB')
 
 function findItem(params: Record<string, string | readonly string[] | undefined>): DbBacklogItem | undefined {
   return db.backlogItems.find((item) => item.id === params.itemId && item.clubId === params.clubId)
@@ -113,7 +113,7 @@ export const backlogHandlers = [
     if (!user.ok) return user.response
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
-    if (!can(user.value.id, clubId, 'MANAGE_MEMBERS')) return boardOnly(clubId)
+    if (!can(user.value.id, clubId, 'MEM-09')) return boardOnly(clubId)
     const url = new URL(request.url)
     const status = url.searchParams.get('status')
     const kind = url.searchParams.get('kind')
@@ -135,7 +135,7 @@ export const backlogHandlers = [
     if (!user.ok) return user.response
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
-    if (!can(user.value.id, clubId, 'MANAGE_MEMBERS')) return boardOnly(clubId)
+    if (!can(user.value.id, clubId, 'MEM-09')) return boardOnly(clubId)
     const item = findItem(params)
     if (!item) return problem(404, 'Không tìm thấy mục tồn đọng.', 'BACKLOG_NOT_FOUND')
     return HttpResponse.json(backlogCandidates(item, new URL(request.url).searchParams.get('q')))
@@ -147,7 +147,7 @@ export const backlogHandlers = [
     if (!user.ok) return user.response
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
-    if (!can(user.value.id, clubId, 'MANAGE_MEMBERS')) return boardOnly(clubId)
+    if (!can(user.value.id, clubId, 'MEM-09')) return boardOnly(clubId)
     const item = findItem(params)
     if (!item) return problem(404, 'Không tìm thấy mục tồn đọng.', 'BACKLOG_NOT_FOUND')
     const body = (await request.json()) as Partial<ResolveBacklogRequest>

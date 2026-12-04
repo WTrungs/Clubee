@@ -80,7 +80,7 @@ describe('danh mục tài sản (FR-AST-01, BR-AST-01)', () => {
   })
 
   it('người có quyền Quản lý tài sản theo role của CLB; tắt ở Thủ quỹ thì Thủ quỹ không thêm được', async () => {
-    setTemplatePermission('c-guitar', 'TREASURER', 'MANAGE_ASSETS', false)
+    setTemplatePermission('c-guitar', 'TREASURER', ['AST-01', 'AST-02', 'AST-03', 'AST-04', 'AST-05'], false)
     signInAs('u-mai')
     expect(await fail(assetRepository.create('c-guitar', request))).toMatchObject({ status: 403 })
     expect((await clubRepository.getClub('c-guitar')).allowedActions).not.toContain('MANAGE_ASSETS')

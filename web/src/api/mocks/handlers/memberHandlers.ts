@@ -20,14 +20,14 @@ import type {
 import { formatDate } from '@/shared/format/formatDate'
 import { DISPLAY_TITLE_MAX, INTERNAL_NOTE_MAX } from '@/shared/lib/memberInfoRules'
 import { db, type DbBacklogItem, type DbInvitation, type DbMembership, type DbPosition } from '../db'
-import { can, forbidden } from '../mockAccess'
+import { can, canAny, forbidden, levelBlocked, outranks, personLevelOf, type AccessScope, type PermissionRef } from '../mockAccess'
 import { backlogState } from '../mockBacklog'
 import { API, currentUser, downloadResponse, matchesKeyword, networkDelay, newId, paginate, problem, writer } from '../mockHttp'
 import { audit } from '../mockAudit'
 import { dropEmptyColumns, exportFile } from '../mockExport'
 import { invitationIsFor, invitationStatus } from '../mockInvitations'
 import { canAccessClub, closeDepartmentStint, membershipOf, openDepartmentStint, personRef, recordMembershipChange, ROSTER_STATUSES, studentFieldsOf, studentInfoOf, transferDepartment } from '../mockMembers'
-import { DEPARTMENT_ROLES, endPositions, isBoardMember, isPositionOpen, positionsIn, positionTitleOf, positionTitlesOf, presidentsCoverTerm, STANDING_ROLES } from '../mockPermissions'
+import { DEPARTMENT_ROLES, endPositions, isPositionOpen, positionsIn, positionTitleOf, positionTitlesOf, holdsRoleAdmin, presidentsCoverTerm, STANDING_ROLES } from '../mockPermissions'
 import { endCoHostStaffOf } from '../mockCoHosts'
 import { closePendingLeaveRequest, putOnLeaveBlock } from '../mockMembership'
 import { clubTarget, notify, structureTarget } from '../mockNotifications'
@@ -48,8 +48,29 @@ export const MEMBER_TRANSITIONS: Record<MemberTransitionAction, { from: MemberSt
 }
 
 const ACTIONS = Object.keys(MEMBER_TRANSITIONS) as MemberTransitionAction[]
+const TRANSITION_WHAT: Record<MemberTransitionAction, string> = {
+  APPROVE_PROBATION: 'duyệt yêu cầu gia nhập',
+  APPROVE_ACTIVE: 'duyệt yêu cầu gia nhập',
+  REJECT: 'từ chối yêu cầu gia nhập',
+  CONFIRM: 'đổi trạng thái thành viên',
+  PUT_ON_LEAVE: 'đổi trạng thái thành viên',
+  RETURN: 'đổi trạng thái thành viên',
+  REMOVE: 'đưa thành viên ra khỏi CLB',
+}
+const TRANSITION_PERMISSION: Record<MemberTransitionAction, PermissionRef> = {
+  APPROVE_PROBATION: 'MEM-03',
+  APPROVE_ACTIVE: 'MEM-03',
+  REJECT: 'MEM-03',
+  CONFIRM: 'MEM-07',
+  PUT_ON_LEAVE: 'MEM-07',
+  RETURN: 'MEM-07',
+  REMOVE: 'MEM-08',
+}
 const APPROVALS: MemberTransitionAction[] = ['APPROVE_PROBATION', 'APPROVE_ACTIVE']
 const LISTABLE: MemberStatus[] = ['PROBATION', 'ACTIVE', 'ON_LEAVE', 'LEFT']
+const editsInfoOf = (actorId: string, membership: DbMembership) =>
+  membership.userId === actorId || outranks(actorId, membership.clubId, 'MEM-06', personLevelOf(membership.userId, membership.clubId))
+
 /** Người đang sinh hoạt (kể cả Tạm nghỉ) mới có ban chính để chuyển (FR-MEM-10). */
 const TRANSFERABLE: MemberStatus[] = ['PROBATION', 'ACTIVE', 'ON_LEAVE']
 const TRANSFER_MAX = 50
@@ -73,20 +94,31 @@ const departmentRef = (departmentId: string | null) => {
 
 /** Chuyển máy chủ cho phép người xem thực hiện; không ai tự chuyển trạng thái của mình (FR-MEM-07 là luồng riêng). */
 function memberActions(membership: DbMembership, viewerId: string): MemberTransitionAction[] {
-  if (membership.userId === viewerId || !can(viewerId, membership.clubId, 'MANAGE_MEMBERS')) return []
+  if (membership.userId === viewerId) return []
   const probation = clubOf(membership.clubId)?.probationStep ?? true
   const appointee = openHandoverOf(membership.clubId)?.appointments.some((appointment) => appointment.userId === membership.userId) ?? false
   return ACTIONS.filter(
     (action) =>
+      can(viewerId, membership.clubId, TRANSITION_PERMISSION[action]) &&
+      (APPROVALS.includes(action) || action === 'REJECT' || outranks(viewerId, membership.clubId, TRANSITION_PERMISSION[action], personLevelOf(membership.userId, membership.clubId))) &&
       MEMBER_TRANSITIONS[action].from.includes(membership.status) && (action !== 'APPROVE_PROBATION' || probation) && (action !== 'PUT_ON_LEAVE' || !appointee),
   )
 }
 
+const memberScope = (membership: DbMembership): AccessScope => (membership.departmentId ? { type: 'DEPARTMENT', id: membership.departmentId } : { type: 'CLUB' })
+
+/** Mục 1.6: SĐT, email (MEM-04) và MSSV (MEM-01) theo phạm vi role của người xem; Trưởng ban, Phó ban chỉ thấy thành viên ban mình. */
+function seesContact(viewerId: string, membership: DbMembership): boolean {
+  return can(viewerId, membership.clubId, 'MEM-04', memberScope(membership))
+}
+
+function seesStudentId(viewerId: string, membership: DbMembership): boolean {
+  return (clubOf(membership.clubId)?.collectsStudentId ?? false) && can(viewerId, membership.clubId, 'MEM-01', memberScope(membership))
+}
+
 function toSummary(membership: DbMembership, viewerId: string): MemberSummary {
-  const board = isBoardMember(viewerId, membership.clubId)
   const user = db.users.find((candidate) => candidate.id === membership.userId)
-  const collects = clubOf(membership.clubId)?.collectsStudentId ?? false
-  const student = board && collects ? studentInfoOf(membership.userId) : null
+  const student = seesStudentId(viewerId, membership) ? studentInfoOf(membership.userId) : null
   return {
     membershipId: membership.id,
     person: personRef(membership.userId),
@@ -95,8 +127,7 @@ function toSummary(membership: DbMembership, viewerId: string): MemberSummary {
     positionTitles: membership.status === 'LEFT' ? [] : positionTitlesOf(membership.userId, membership.clubId),
     displayTitle: membership.displayTitle,
     joinedOn: membership.joinedOn,
-    // SĐT, email, MSSV chỉ trả cho ban chủ nhiệm (SRS 3.5, NFR-SEC-04).
-    contact: board && user ? { email: user.email, phone: user.phone } : null,
+    contact: seesContact(viewerId, membership) && user ? { email: user.email, phone: user.phone } : null,
     studentId: student?.studentId ?? null,
     facultyName: student?.facultyName ?? null,
     className: student?.className ?? null,
@@ -144,7 +175,7 @@ function departmentHistoryOf(membership: DbMembership): DepartmentStint[] {
 }
 
 function toDetail(membership: DbMembership, viewerId: string): MemberDetail {
-  const board = isBoardMember(viewerId, membership.clubId)
+  const board = can(viewerId, membership.clubId, 'MEM-11')
   return {
     ...toSummary(membership, viewerId),
     // Ngày và hình thức rời (bị từ chối, bị đưa ra) là thông tin nội bộ của ban chủ nhiệm (SRS 3.5).
@@ -164,10 +195,10 @@ function toDetail(membership: DbMembership, viewerId: string): MemberDetail {
     // BR-ORG-01: chức vụ thường trực chỉ gán cho thành viên Chính thức.
     allowedActions: [
       ...memberActions(membership, viewerId),
-      ...(membership.status === 'ACTIVE' && can(viewerId, membership.clubId, 'ASSIGN_POSITIONS') && canAssignStanding(membership.clubId) ? (['ASSIGN_POSITION'] as const) : []),
+      ...(membership.status === 'ACTIVE' && can(viewerId, membership.clubId, 'ORG-11') && canAssignStanding(membership.clubId) ? (['ASSIGN_POSITION'] as const) : []),
       // Hồ sơ của người đã rời giữ nguyên như lúc rời (BR-DATA-02).
-      ...(membership.status !== 'LEFT' && can(viewerId, membership.clubId, 'MANAGE_MEMBERS') ? (['EDIT_INFO'] as const) : []),
-      ...(TRANSFERABLE.includes(membership.status) && can(viewerId, membership.clubId, 'MANAGE_MEMBERS') ? (['TRANSFER_DEPARTMENT'] as const) : []),
+      ...(membership.status !== 'LEFT' && can(viewerId, membership.clubId, 'MEM-06') && editsInfoOf(viewerId, membership) ? (['EDIT_INFO'] as const) : []),
+      ...(TRANSFERABLE.includes(membership.status) && can(viewerId, membership.clubId, 'MEM-10') ? (['TRANSFER_DEPARTMENT'] as const) : []),
     ],
     version: membership.version,
   }
@@ -313,8 +344,6 @@ function filteredMembers(viewerId: string, clubId: string, url: URL): DbMembersh
   const departmentId = url.searchParams.get('departmentId')
   const joinYear = url.searchParams.get('joinYear')
   const keyword = url.searchParams.get('q')
-  const board = isBoardMember(viewerId, clubId)
-  const collects = clubOf(clubId)?.collectsStudentId ?? false
   return db.memberships
     .filter((membership) => membership.clubId === clubId && statuses.includes(membership.status) && wasMember(membership))
     .filter((membership) => !departmentId || membership.departmentId === departmentId)
@@ -322,9 +351,8 @@ function filteredMembers(viewerId: string, clubId: string, url: URL): DbMembersh
     .filter((membership) => matchesRole(membership, url.searchParams.get('role')))
     .filter((membership) => {
       const user = db.users.find((candidate) => candidate.id === membership.userId)
-      // Chỉ ban chủ nhiệm tìm được theo email, MSSV vì chỉ họ được xem các trường này.
       const visible = `${user?.fullName ?? ''} ${membership.displayTitle ?? ''}`
-      const searchable = board ? `${visible} ${user?.email ?? ''} ${collects ? (user?.studentId ?? '') : ''}` : visible
+      const searchable = `${visible} ${seesContact(viewerId, membership) ? (user?.email ?? '') : ''} ${seesStudentId(viewerId, membership) ? (user?.studentId ?? '') : ''}`
       return matchesKeyword(searchable, keyword)
     })
     .toSorted((a, b) => personRef(a.userId).fullName.localeCompare(personRef(b.userId).fullName, 'vi'))
@@ -408,7 +436,7 @@ export const memberHandlers = [
     if (!user.ok) return user.response
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
-    if (!can(user.value.id, clubId, 'MANAGE_MEMBERS')) return forbidden(clubId, 'MANAGE_MEMBERS', 'xem yêu cầu gia nhập')
+    if (!can(user.value.id, clubId, 'MEM-03')) return forbidden(clubId, 'MEM-03', 'xem yêu cầu gia nhập')
     const pending = db.memberships
       .filter((membership) => membership.clubId === clubId && membership.status === 'PENDING')
       .toSorted((a, b) => a.requestedAt.localeCompare(b.requestedAt))
@@ -453,7 +481,7 @@ export const memberHandlers = [
     if (!user.ok) return user.response
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
-    if (!isBoardMember(user.value.id, clubId)) return problem(403, 'Chỉ ban chủ nhiệm xuất được danh sách thành viên.', 'FORBIDDEN')
+    if (!can(user.value.id, clubId, 'MEM-12')) return forbidden(clubId, 'MEM-12', 'xuất danh sách thành viên')
     const url = new URL(request.url)
     if (url.searchParams.get('format') !== 'xlsx') return problem(400, 'Danh sách thành viên xuất dạng Excel.', 'VALIDATION', [{ field: 'format', message: 'Chọn định dạng xlsx.' }])
     const club = clubOf(clubId)
@@ -509,10 +537,11 @@ export const memberHandlers = [
     if (!user.ok) return user.response
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
-    if (!can(user.value.id, clubId, 'MANAGE_MEMBERS')) return forbidden(clubId, 'MANAGE_MEMBERS', 'sửa thông tin thành viên')
+    if (!can(user.value.id, clubId, 'MEM-06')) return forbidden(clubId, 'MEM-06', 'sửa thông tin thành viên')
     const membership = db.memberships.find((candidate) => candidate.id === params.membershipId && candidate.clubId === clubId && wasMember(candidate))
     const club = clubOf(clubId)
     if (!membership || !club) return notFound()
+    if (!editsInfoOf(user.value.id, membership)) return levelBlocked(clubId, user.value.id, 'MEM-06', 'sửa thông tin')
     const body = (await request.json()) as Partial<UpdateMemberInfoRequest>
     if (body.version !== membership.version) {
       return problem(409, 'Thông tin thành viên vừa được người khác cập nhật. Tải lại để xem bản mới nhất.', 'VERSION_CONFLICT')
@@ -538,7 +567,7 @@ export const memberHandlers = [
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
     // Kiểm tra quyền trước khi tìm bản ghi để người ngoài ban chủ nhiệm không dò được mã tư cách nào có thật.
-    if (!can(user.value.id, clubId, 'MANAGE_MEMBERS')) return forbidden(clubId, 'MANAGE_MEMBERS', 'duyệt hoặc chuyển trạng thái thành viên')
+    if (!canAny(user.value.id, clubId, ['MEM-03', 'MEM-07', 'MEM-08'])) return forbidden(clubId, 'MEM-07', 'duyệt hoặc chuyển trạng thái thành viên')
     const membership = db.memberships.find((candidate) => candidate.id === params.membershipId && candidate.clubId === clubId)
     if (!membership) return notFound()
     const body = (await request.json()) as Partial<MemberTransitionRequest>
@@ -549,6 +578,10 @@ export const memberHandlers = [
     }
     if (membership.userId === user.value.id) {
       return problem(422, 'Bạn không thể tự chuyển trạng thái của mình; hãy dùng chức năng xin tạm nghỉ hoặc xin rời.', 'SELF_TRANSITION')
+    }
+    if (!can(user.value.id, clubId, TRANSITION_PERMISSION[action])) return forbidden(clubId, TRANSITION_PERMISSION[action], TRANSITION_WHAT[action])
+    if (!APPROVALS.includes(action) && action !== 'REJECT' && !outranks(user.value.id, clubId, TRANSITION_PERMISSION[action], personLevelOf(membership.userId, clubId))) {
+      return levelBlocked(clubId, user.value.id, TRANSITION_PERMISSION[action], TRANSITION_WHAT[action])
     }
     const rule = MEMBER_TRANSITIONS[action]
     if (!rule.from.includes(membership.status)) {
@@ -571,11 +604,11 @@ export const memberHandlers = [
       if (blocked) return blocked
     }
     if (action === 'REMOVE') {
-      const holdsPresident = db.positions.some(
-        (position) => position.userId === membership.userId && position.clubId === clubId && position.role === 'PRESIDENT' && isPositionOpen(position),
+      const holdsAdmin = db.positions.some(
+        (position) => position.userId === membership.userId && position.clubId === clubId && holdsRoleAdmin(position) && isPositionOpen(position),
       )
-      if (holdsPresident && !presidentsCoverTerm(clubId, (position) => position.userId === membership.userId)) {
-        return problem(422, `Đưa ${name} ra thì CLB không còn Chủ nhiệm đến hết nhiệm kỳ. ${lastPresidentHint(clubId)}`, 'LAST_PRESIDENT')
+      if (holdsAdmin && !presidentsCoverTerm(clubId, (position) => position.userId === membership.userId)) {
+        return problem(422, `Đưa ${name} ra thì CLB không còn người giữ role có quyền Sửa role và Gán chức vụ đến hết nhiệm kỳ (BR-ORG-02). ${lastPresidentHint(clubId)}`, 'LAST_PRESIDENT')
       }
     }
 
@@ -607,7 +640,7 @@ export const memberHandlers = [
     if (!user.ok) return user.response
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
-    if (!can(user.value.id, clubId, 'MANAGE_MEMBERS')) return forbidden(clubId, 'MANAGE_MEMBERS', 'chuyển ban chính của thành viên')
+    if (!can(user.value.id, clubId, 'MEM-10')) return forbidden(clubId, 'MEM-10', 'chuyển ban chính của thành viên')
     const body = (await request.json()) as Partial<DepartmentTransferRequest>
     const raw: unknown[] = Array.isArray(body.members) ? body.members : []
     // Body JSON có thể chứa kiểu bất kỳ; dòng sai kiểu trả 400 ở đúng dòng thay vì lỗi máy chủ.

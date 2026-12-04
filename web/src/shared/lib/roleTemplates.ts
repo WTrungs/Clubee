@@ -46,7 +46,7 @@ const BOARD_COMMON = [
 ]
 const ROLE_ADMIN = range('ORG', 5, 10)
 const LEDGER = ['FIN-02', 'FIN-03', 'FIN-05', 'FIN-09', 'FIN-10', 'FIN-11', 'FIN-12']
-const DEPARTMENT_LEAD = [...range('TASK', 1, 7), ...range('ATT', 1, 8), 'NOT-01', 'NOT-02', 'DOC-01', 'DOC-02', 'DOC-03', 'FIN-01', 'FIN-07', 'RPT-02']
+const DEPARTMENT_LEAD = ['MEM-01', 'MEM-04', ...range('TASK', 1, 7), ...range('ATT', 1, 8), 'NOT-01', 'NOT-02', 'DOC-01', 'DOC-02', 'DOC-03', 'FIN-01', 'FIN-07', 'RPT-02']
 
 export const ROLE_TEMPLATES: RoleTemplate[] = [
   { key: 'PRESIDENT', name: 'Chủ nhiệm', level: 1, scopeType: 'CLUB', color: 'navy', permissions: [...BOARD_COMMON, ...ROLE_ADMIN] },
@@ -60,7 +60,7 @@ export const ROLE_TEMPLATES: RoleTemplate[] = [
     level: 3,
     scopeType: 'EVENT',
     color: 'amber',
-    permissions: ['EVT-02', 'EVT-04', 'EVT-06', 'EVT-07', 'EVT-08', 'EVT-09', 'EVT-10', 'EVT-11', 'EVT-12', ...range('TASK', 1, 7), 'NOT-01', 'NOT-02', 'DOC-01', 'DOC-02', 'DOC-03', 'FIN-01', 'FIN-07', 'FIN-15', 'RPT-03'],
+    permissions: ['MEM-01', 'EVT-02', 'EVT-04', 'EVT-06', 'EVT-07', 'EVT-08', 'EVT-09', 'EVT-10', 'EVT-11', 'EVT-12', ...range('TASK', 1, 7), 'NOT-01', 'NOT-02', 'DOC-01', 'DOC-02', 'DOC-03', 'FIN-01', 'FIN-07', 'FIN-15', 'RPT-03'],
   },
   { key: 'SUBCOMMITTEE_LEAD', name: 'Trưởng tiểu ban', level: 4, scopeType: 'SUBCOMMITTEE', color: 'orange', permissions: ['EVT-07', ...range('TASK', 1, 7)] },
 ]

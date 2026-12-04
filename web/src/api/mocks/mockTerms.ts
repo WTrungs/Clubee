@@ -21,7 +21,6 @@ import {
   endPositions,
   EVENT_STAFF_ACTIVE,
   grantPosition,
-  isBoardMember,
   isPositionOpen,
   NO_END,
   positionHolderOf,
@@ -39,7 +38,7 @@ export function preparingTermOf(clubId: string): DbTerm | undefined {
 
 /** FR-TERM-01: ban chủ nhiệm khai báo nhiệm kỳ mới khi nhiệm kỳ hiện tại Đang chạy và chưa có nhiệm kỳ Chuẩn bị. */
 export function canCreateTerm(userId: string, clubId: string): boolean {
-  return can(userId, clubId, 'MANAGE_TERMS') && currentTermOf(clubId)?.status === 'RUNNING' && !preparingTermOf(clubId)
+  return can(userId, clubId, 'TERM-01') && currentTermOf(clubId)?.status === 'RUNNING' && !preparingTermOf(clubId)
 }
 
 export function activeDepartmentsOf(clubId: string): DbDepartment[] {
@@ -125,7 +124,7 @@ export function isBoardAppointee(userId: string, handover: DbHandover): boolean 
 
 /** Phiên bàn giao chỉ ban chủ nhiệm cũ và ban chủ nhiệm mới xem được, vì danh mục chứa số dư quỹ, việc của các ban. */
 export function canViewHandover(userId: string, handover: DbHandover): boolean {
-  return isBoardMember(userId, handover.clubId) || isBoardAppointee(userId, handover)
+  return can(userId, handover.clubId, 'TERM-04') || isBoardAppointee(userId, handover)
 }
 
 /** Ban giữ lại trong kế hoạch của nhiệm kỳ mới, kèm tên theo kế hoạch; ban mới chưa có mã nên chưa bầu trưởng ban được. */
@@ -296,7 +295,7 @@ export function canAssignStanding(clubId: string): boolean {
 export function lastPresidentHint(clubId: string): string {
   if (openHandoverOf(clubId)) return 'CLB đang bàn giao: Chủ nhiệm mới ghi ở kết quả bầu và nhận chức khi bàn giao hoàn tất.'
   if (isTermOverdue(clubId)) return 'Nhiệm kỳ đã quá ngày kết thúc: bắt đầu bàn giao ở trang Nhiệm kỳ (khai báo nhiệm kỳ mới nếu chưa có) rồi ghi Chủ nhiệm mới ở kết quả bầu.'
-  return 'Gán Chủ nhiệm mới nhận bàn giao từ ngày chuyển giao trước.'
+  return 'Gán thêm người giữ role có quyền Sửa role và Gán chức vụ (ví dụ Phó chủ nhiệm) trước ngày chuyển giao.'
 }
 
 const TASK_FINISHED: TaskStatus[] = ['DONE', 'CANCELLED']

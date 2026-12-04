@@ -1,4 +1,5 @@
 import { DUES_REMIND_DAYS, remainingDue } from '@/features/finance/model/duesRules'
+import { can } from './mockAccess'
 import type { DuesCampaignAction, DuesCampaignDetail, DuesCampaignSummary, DuesItem, DuesItemStatus } from '@/features/finance/model/duesTypes'
 import { formatDate } from '@/shared/format/formatDate'
 import { formatMoney } from '@/shared/format/formatMoney'
@@ -6,7 +7,6 @@ import { db } from './db'
 import { keepsLedger } from './mockFinance'
 import { personRef } from './mockMembers'
 import { notify } from './mockNotifications'
-import { isBoardMember } from './mockPermissions'
 import { registerJob, SYSTEM_ACTOR } from './mockSchedule'
 import { nowIso, shiftDate, vnToday } from './mockTime'
 import type { DbDuesCampaign, DbDuesItem } from './seed/duesSeed'
@@ -24,8 +24,8 @@ export function duesItemStatus(item: Pick<DbDuesItem, 'exemption' | 'amountDue' 
 
 export const itemsOf = (campaignId: string) => db.duesItems.filter((item) => item.campaignId === campaignId)
 
-/** Xem đợt đóng quỹ: ban chủ nhiệm (SRS 3.5); thao tác cần `RECORD_LEDGER`. */
-export const canViewDues = (userId: string, clubId: string) => isBoardMember(userId, clubId)
+/** Xem đợt đóng quỹ: ban chủ nhiệm (SRS 3.5); thao tác cần FIN-10, FIN-11. */
+export const canViewDues = (userId: string, clubId: string) => can(userId, clubId, 'FIN-14')
 
 export function toDuesItem(item: DbDuesItem): DuesItem {
   return {
@@ -61,7 +61,7 @@ export function toDuesSummary(campaign: DbDuesCampaign): DuesCampaignSummary {
 export const hasPayments = (campaignId: string) => itemsOf(campaignId).some((item) => item.payments.length > 0)
 
 function campaignActions(userId: string, campaign: DbDuesCampaign): DuesCampaignAction[] {
-  if (campaign.status !== 'OPEN' || !keepsLedger(userId, campaign.clubId)) return []
+  if (campaign.status !== 'OPEN' || !keepsLedger(userId, campaign.clubId, 'FIN-11')) return []
   const actions: DuesCampaignAction[] = ['EDIT']
   if (!hasPayments(campaign.id)) actions.push('EDIT_AMOUNT')
   actions.push('SET_EXEMPTION', 'RECORD_PAYMENT', 'CLOSE')

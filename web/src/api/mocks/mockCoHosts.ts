@@ -90,7 +90,7 @@ export function coHostResignBlockers(userId: string, homeClubId: string): Resign
 }
 
 /** Ban chủ nhiệm CLB được mời: người có quyền duyệt sự kiện ở CLB đó nhận thông báo và trả lời. */
-export const coHostDeciders = (clubId: string) => holdersOf(clubId, 'APPROVE_EVENT')
+export const coHostDeciders = (clubId: string) => holdersOf(clubId, 'EVT-13')
 
 const refOrNull = (userId: string | null) => (userId ? personRef(userId) : null)
 
@@ -114,7 +114,7 @@ export function toCoHost(coHost: DbEventCoHost, canManage: boolean): CoHost {
 
 export function toSharedEvent(coHost: DbEventCoHost, viewerId: string): SharedEvent {
   const event = db.events.find((candidate) => candidate.id === coHost.eventId)
-  const decides = coHost.status === 'SENT' && event !== undefined && EVENT_STAFF_ACTIVE.includes(event.status) && can(viewerId, coHost.clubId, 'APPROVE_EVENT')
+  const decides = coHost.status === 'SENT' && event !== undefined && EVENT_STAFF_ACTIVE.includes(event.status) && can(viewerId, coHost.clubId, 'EVT-13')
   return {
     id: coHost.id,
     event: {

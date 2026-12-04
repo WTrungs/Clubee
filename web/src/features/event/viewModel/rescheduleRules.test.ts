@@ -52,7 +52,7 @@ afterEach(() => vi.useRealTimers())
 describe('rescheduling an event (FR-EVT-14)', () => {
   it('is for the event lead and the board, checked before the version (BR-ACL-01)', async () => {
     expect(await fail(reschedule('u-ha', { version: 999 }))).toMatchObject({ status: 403, code: 'FORBIDDEN' })
-    setTemplatePermission('c-guitar', 'EVENT_LEAD', 'RUN_EVENT', false)
+    setTemplatePermission('c-guitar', 'EVENT_LEAD', ['EVT-02', 'EVT-04', 'EVT-09', 'EVT-10'], false)
     expect(await fail(reschedule('u-bao'))).toMatchObject({ status: 403, detail: expect.stringContaining('dời thời gian sự kiện') })
     expect(winter().scheduleChanges).toEqual([])
     expect((await reschedule('u-anh')).lastScheduleChange?.actor.fullName).toBe('Nguyễn Minh Anh')

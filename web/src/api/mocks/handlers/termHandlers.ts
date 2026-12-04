@@ -76,18 +76,18 @@ const ITEM_STATUSES: HandoverItemStatus[] = ['PENDING', 'CONFIRMED', 'RESOLVED']
 const LIST_ORDER: Record<TermStatus, number> = { PREPARING: 0, RUNNING: 1, HANDING_OVER: 1, CLOSED: 2 }
 
 const notMember = () => problem(403, 'Bạn không phải thành viên của CLB này.', 'NOT_A_MEMBER')
-const boardOnly = (clubId: string, what: string) => forbidden(clubId, 'MANAGE_TERMS', what)
+const boardOnly = (clubId: string, what: string, code: `TERM-${string}`) => forbidden(clubId, code, what)
 
 /** Body JSON có thể chứa kiểu bất kỳ; giá trị không phải chuỗi coi như rỗng để trả 400 thay vì lỗi máy chủ. */
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '')
 
 function termActions(term: DbTerm, viewerId: string, handover: DbHandover | undefined): TermAction[] {
-  const managesTerms = can(viewerId, term.clubId, 'MANAGE_TERMS')
+  const managesTerms = (code: `TERM-${string}`) => can(viewerId, term.clubId, code)
   const preparing = term.status === 'PREPARING'
   return [
-    ...(preparing && managesTerms ? (['EDIT'] as const) : []),
-    ...(preparing && managesTerms && currentTermOf(term.clubId)?.status === 'RUNNING' ? (['START_HANDOVER'] as const) : []),
-    ...(term.status === 'RUNNING' && managesTerms ? (['EXTEND'] as const) : []),
+    ...(preparing && managesTerms('TERM-01') ? (['EDIT'] as const) : []),
+    ...(preparing && managesTerms('TERM-03') && currentTermOf(term.clubId)?.status === 'RUNNING' ? (['START_HANDOVER'] as const) : []),
+    ...(term.status === 'RUNNING' && managesTerms('TERM-02') ? (['EXTEND'] as const) : []),
     ...(handover && canViewHandover(viewerId, handover) ? (['VIEW_HANDOVER'] as const) : []),
   ]
 }
@@ -129,11 +129,11 @@ const termSummary = (term: DbTerm): TermSummary => ({ id: term.id, name: term.na
 
 /** FR-TERM-07: ban chủ nhiệm hiện tại xác nhận thay; người được bầu thì xác nhận trực tiếp nên không dùng đường này. */
 const canSubstitute = (viewerId: string, handover: DbHandover) =>
-  handover.status === 'OPEN' && can(viewerId, handover.clubId, 'MANAGE_TERMS') && !isEligibleBoardAppointee(viewerId, handover)
+  handover.status === 'OPEN' && can(viewerId, handover.clubId, 'TERM-04') && !isEligibleBoardAppointee(viewerId, handover)
 
 function handoverActions(handover: DbHandover, viewerId: string): HandoverAction[] {
   if (handover.status !== 'OPEN') return []
-  const managesTerms = can(viewerId, handover.clubId, 'MANAGE_TERMS')
+  const managesTerms = can(viewerId, handover.clubId, 'TERM-03')
   return [
     ...(managesTerms ? (['EDIT_APPOINTMENTS'] as const) : []),
     ...(isEligibleBoardAppointee(viewerId, handover) ? (['CONFIRM'] as const) : []),
@@ -445,7 +445,7 @@ export const termHandlers = [
     if (!user.ok) return user.response
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
-    if (!can(user.value.id, clubId, 'MANAGE_TERMS')) return boardOnly(clubId, 'khai báo nhiệm kỳ mới')
+    if (!can(user.value.id, clubId, 'TERM-01')) return boardOnly(clubId, 'khai báo nhiệm kỳ mới', 'TERM-01')
     if (preparingTermOf(clubId)) return problem(409, 'CLB đã có một nhiệm kỳ đang chuẩn bị. Hãy sửa nhiệm kỳ đó thay vì khai báo thêm.', 'TERM_PREPARING_EXISTS')
     if (currentTermOf(clubId)?.status !== 'RUNNING') return problem(422, 'CLB chưa có nhiệm kỳ đang chạy nên chưa khai báo được nhiệm kỳ kế tiếp.', 'NO_RUNNING_TERM')
     const body = (await request.json()) as Partial<CreateTermRequest>
@@ -479,7 +479,7 @@ export const termHandlers = [
     if (!canAccessClub(user.value.id, clubId)) return notMember()
     const term = db.terms.find((candidate) => candidate.id === params.termId && candidate.clubId === clubId)
     if (!term) return problem(404, 'Không tìm thấy nhiệm kỳ.', 'TERM_NOT_FOUND')
-    if (!can(user.value.id, clubId, 'MANAGE_TERMS')) return boardOnly(clubId, 'sửa nhiệm kỳ')
+    if (!can(user.value.id, clubId, 'TERM-01')) return boardOnly(clubId, 'sửa nhiệm kỳ', 'TERM-01')
     const body = (await request.json()) as Partial<UpdateTermRequest>
     if (body.version !== term.version) return problem(409, 'Nhiệm kỳ vừa được người khác cập nhật. Tải lại để xem thông tin mới nhất.', 'VERSION_CONFLICT')
     if (term.status !== 'PREPARING') return problem(422, 'Chỉ sửa được nhiệm kỳ đang chuẩn bị.', 'TERM_NOT_EDITABLE')
@@ -519,7 +519,7 @@ export const termHandlers = [
     if (!canAccessClub(user.value.id, clubId)) return notMember()
     const term = db.terms.find((candidate) => candidate.id === params.termId && candidate.clubId === clubId)
     if (!term) return problem(404, 'Không tìm thấy nhiệm kỳ.', 'TERM_NOT_FOUND')
-    if (!can(user.value.id, clubId, 'MANAGE_TERMS')) return boardOnly(clubId, 'gia hạn nhiệm kỳ')
+    if (!can(user.value.id, clubId, 'TERM-02')) return boardOnly(clubId, 'gia hạn nhiệm kỳ', 'TERM-02')
     const body = (await request.json()) as Partial<ExtendTermRequest>
     if (body.version !== term.version) return problem(409, 'Nhiệm kỳ vừa được người khác cập nhật. Tải lại để xem ngày kết thúc mới nhất.', 'VERSION_CONFLICT')
     if (term.status !== 'RUNNING') {
@@ -543,7 +543,7 @@ export const termHandlers = [
     if (!user.ok) return user.response
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
-    if (!can(user.value.id, clubId, 'MANAGE_TERMS')) return boardOnly(clubId, 'bắt đầu bàn giao nhiệm kỳ')
+    if (!can(user.value.id, clubId, 'TERM-03')) return boardOnly(clubId, 'bắt đầu bàn giao nhiệm kỳ', 'TERM-03')
     const body = (await request.json()) as Partial<StartHandoverRequest>
     if (openHandoverOf(clubId)) return problem(409, 'CLB đang có một phiên bàn giao chưa hoàn tất.', 'HANDOVER_EXISTS')
     const fromTerm = currentTermOf(clubId)
@@ -593,7 +593,7 @@ export const termHandlers = [
     if (!canAccessClub(user.value.id, clubId)) return notMember()
     const handover = findHandover(params)
     if (!handover) return problem(404, 'Không tìm thấy phiên bàn giao.', 'HANDOVER_NOT_FOUND')
-    if (!can(user.value.id, clubId, 'MANAGE_TERMS')) return boardOnly(clubId, 'ghi kết quả bầu')
+    if (!can(user.value.id, clubId, 'TERM-03')) return boardOnly(clubId, 'ghi kết quả bầu', 'TERM-03')
     const body = (await request.json()) as Partial<SaveAppointmentsRequest>
     if (body.version !== handover.version) return problem(409, 'Phiên bàn giao vừa được người khác cập nhật. Tải lại để xem bản mới nhất.', 'VERSION_CONFLICT')
     if (handover.status !== 'OPEN') return handoverClosed()
@@ -720,7 +720,7 @@ export const termHandlers = [
     if (!canAccessClub(user.value.id, clubId)) return notMember()
     const handover = findHandover(params)
     if (!handover) return problem(404, 'Không tìm thấy phiên bàn giao.', 'HANDOVER_NOT_FOUND')
-    if (!can(user.value.id, clubId, 'MANAGE_TERMS')) return boardOnly(clubId, 'xác nhận thay mục bàn giao')
+    if (!can(user.value.id, clubId, 'TERM-04')) return boardOnly(clubId, 'xác nhận thay mục bàn giao', 'TERM-04')
     if (isEligibleBoardAppointee(user.value.id, handover)) {
       return problem(403, 'Bạn được bầu vào ban chủ nhiệm mới nên hãy xác nhận trực tiếp từng mục, không dùng xác nhận thay.', 'FORBIDDEN')
     }
@@ -809,7 +809,7 @@ export const termHandlers = [
     const handover = findHandover(params)
     if (!handover) return problem(404, 'Không tìm thấy phiên bàn giao.', 'HANDOVER_NOT_FOUND')
     // BR-TERM-02: ban chủ nhiệm cũ giữ quyền tới lúc này nên chính họ hoàn tất; người được bầu chưa có quyền đó.
-    if (!can(user.value.id, clubId, 'MANAGE_TERMS')) return boardOnly(clubId, 'hoàn tất bàn giao')
+    if (!can(user.value.id, clubId, 'TERM-05')) return boardOnly(clubId, 'hoàn tất bàn giao', 'TERM-05')
     const body = (await request.json()) as Partial<CompleteHandoverRequest>
     if (body.action !== 'COMPLETE') return problem(400, 'Thao tác không hợp lệ.', 'VALIDATION', [{ field: 'action', message: 'Chỉ hỗ trợ COMPLETE.' }])
     if (body.version !== handover.version) {

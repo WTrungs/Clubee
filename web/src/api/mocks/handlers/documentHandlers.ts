@@ -1,4 +1,5 @@
 import { http, HttpResponse } from 'msw'
+import { can, forbidden } from '../mockAccess'
 import type { FieldError } from '@/api/apiError'
 import type { DocumentOwnerType, DocumentVisibility } from '@/features/document/model/documentTypes'
 import { DOCUMENT_TAG_MAX_LENGTH, DOCUMENT_TAGS_MAX } from '@/shared/lib/documentRules'
@@ -9,10 +10,10 @@ import { db, type DbDocument, type DbDocumentVersion } from '../db'
 import { canUploadVersion, canViewDocument, documentScopesFor, hiddenFrom, managesDocument, ownerOf, toDocumentDetail, toDocumentSummary } from '../mockDocuments'
 import { API, currentUser, downloadResponse, networkDelay, newId, paginate, problem, writer } from '../mockHttp'
 import { canAccessClub, personRef } from '../mockMembers'
-import { currentTermOf, isBoardMember } from '../mockPermissions'
+import { currentTermOf } from '../mockPermissions'
 import { nowIso } from '../mockTime'
 
-// FR-DOC-01..04: tải lên, ẩn theo quyền `MANAGE_DOCUMENTS`; mọi lần đọc và tải xuống đều kiểm lại quyền xem.
+// FR-DOC-01..04: tải lên, ẩn theo quyền DOC-01 đến DOC-03; mọi lần đọc và tải xuống đều kiểm lại quyền xem.
 
 const OWNER_TYPES: DocumentOwnerType[] = ['CLUB', 'DEPARTMENT', 'EVENT']
 const VISIBILITIES: DocumentVisibility[] = ['CLUB', 'OWNER', 'BOARD']
@@ -23,7 +24,7 @@ const conflict = () => problem(409, 'Tài liệu vừa được người khác c
 /** Danh sách đang hiện (mặc định) hoặc danh sách đã ẩn (`hidden=true`, chỉ ban chủ nhiệm). */
 function hiddenFilter(url: URL, userId: string, clubId: string): { ok: true; hidden: boolean } | { ok: false; response: Response } {
   const hidden = url.searchParams.get('hidden') === 'true'
-  if (hidden && !isBoardMember(userId, clubId)) return { ok: false, response: problem(403, 'Chỉ ban chủ nhiệm xem được tài liệu đã ẩn.', 'FORBIDDEN') }
+  if (hidden && !can(userId, clubId, 'DOC-04')) return { ok: false, response: forbidden(clubId, 'DOC-04', 'xem tài liệu đã ẩn') }
   return { ok: true, hidden }
 }
 
@@ -285,7 +286,7 @@ export const documentHandlers = [
     if (!canAccessClub(userId, clubId)) return notMember()
     const document = findDocument(params)
     if (!document) return problem(404, 'Không tìm thấy tài liệu.', 'DOCUMENT_NOT_FOUND')
-    if (!isBoardMember(userId, clubId)) return problem(403, 'Chỉ ban chủ nhiệm khôi phục được tài liệu đã ẩn.', 'FORBIDDEN')
+    if (!can(userId, clubId, 'DOC-04')) return forbidden(clubId, 'DOC-04', 'khôi phục tài liệu đã ẩn')
     const body = (await request.json()) as { version?: unknown }
     if (body.version !== document.version) return conflict()
     if (!document.hidden) return problem(422, 'Tài liệu đang hiện, không cần khôi phục.', 'DOCUMENT_NOT_HIDDEN')

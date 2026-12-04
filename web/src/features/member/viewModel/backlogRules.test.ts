@@ -155,13 +155,13 @@ describe('resolving backlog items (FR-MEM-09, BR-MEM-05, BR-ORG-01, BR-ORG-04)',
     await resolve(itemOf(items, 'POSITION', 'Trưởng tiểu ban Hậu cần'), { action: 'APPOINT', userId: 'u-tram' })
   })
 
-  it('lets only the president or vice president replace a vice president', async () => {
+  it('lets only someone of a higher level replace a level 2 role (BR-ACL-04)', async () => {
     const items = await remove('u-huy')
     const vice = itemOf(items, 'POSITION', 'Phó chủ nhiệm')
     signInAs('u-mai')
     const asTreasurer = (await memberRepository.backlog('c-guitar', { status: 'OPEN', formerMemberId: 'u-huy' })).content
     expect(itemOf(asTreasurer, 'POSITION', 'Phó chủ nhiệm').allowedActions).toEqual(['DISMISS'])
-    expect(await fail(resolve(vice, { action: 'APPOINT', userId: 'u-son' }))).toMatchObject({ status: 403, code: 'FORBIDDEN' })
+    expect(await fail(resolve(vice, { action: 'APPOINT', userId: 'u-son' }))).toMatchObject({ status: 403, code: 'LEVEL_TOO_HIGH' })
     signInAs('u-anh')
     await resolve(vice, { action: 'APPOINT', userId: 'u-son' })
     expect(positionHolderOf('VICE_PRESIDENT', 'c-guitar')).toBe('u-son')

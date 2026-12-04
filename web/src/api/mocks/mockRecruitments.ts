@@ -24,10 +24,9 @@ import { matchesKeyword } from '@/shared/lib/searchText'
 import { db, type DbRecruitment } from './db'
 import { roundStatsOf } from './mockApplications'
 import { departmentResultsOf } from './mockRecruitmentResults'
-import { can } from './mockAccess'
+import { can, type PermissionRef } from './mockAccess'
 import { newId } from './mockHttp'
 import { membershipOf, personRef } from './mockMembers'
-import { isBoardMember } from './mockPermissions'
 import { criteriaLocked, isJudgeOf } from './mockScorecards'
 import { activeDepartmentsOf } from './mockTerms'
 
@@ -45,7 +44,7 @@ export function recruitmentStatusOf(recruitment: DbRecruitment, now = Date.now()
 export const structureLocked = (recruitment: DbRecruitment, now = Date.now()) => now >= Date.parse(recruitment.opensAt)
 
 /** Ban chủ nhiệm quản lý đợt tuyển theo quyền Quản lý thành viên của role. */
-export const canManageRecruitment = (userId: string, clubId: string) => can(userId, clubId, 'MANAGE_MEMBERS')
+export const canManageRecruitment = (userId: string, clubId: string, code: PermissionRef = 'REC-03') => can(userId, clubId, code)
 
 export function toRecruitmentSummary(recruitment: DbRecruitment): RecruitmentSummary {
   return {
@@ -64,11 +63,13 @@ function recruitmentActions(recruitment: DbRecruitment, viewerId: string): Recru
   const status = recruitmentStatusOf(recruitment)
   return [
     ...(canManageRecruitment(viewerId, recruitment.clubId) && status !== 'RESULTS' && status !== 'CLOSED' ? (['EDIT'] as const) : []),
-    ...(isBoardMember(viewerId, recruitment.clubId) ? (['VIEW_APPLICATIONS'] as const) : []),
-    ...(isBoardMember(viewerId, recruitment.clubId) && status !== 'RESULTS' && status !== 'CLOSED' ? (['REVIEW_ROUNDS', 'MANAGE_INTERVIEWS'] as const) : []),
+    ...(can(viewerId, recruitment.clubId, 'REC-01') ? (['VIEW_APPLICATIONS'] as const) : []),
+    ...(can(viewerId, recruitment.clubId, 'REC-04') && status !== 'RESULTS' && status !== 'CLOSED' ? (['REVIEW_ROUNDS'] as const) : []),
+    ...(can(viewerId, recruitment.clubId, 'REC-05') && status !== 'RESULTS' && status !== 'CLOSED' ? (['MANAGE_INTERVIEWS'] as const) : []),
     ...(isJudgeOf(viewerId, recruitment) && status !== 'RESULTS' ? (['JUDGE'] as const) : []),
-    ...(isBoardMember(viewerId, recruitment.clubId) && status === 'REVIEWING' ? (['FINALIZE'] as const) : []),
-    ...(isBoardMember(viewerId, recruitment.clubId) && status === 'RESULTS' ? (['CALL_RESERVE', 'CLOSE'] as const) : []),
+    ...(can(viewerId, recruitment.clubId, 'REC-07') && status === 'REVIEWING' ? (['FINALIZE'] as const) : []),
+    ...(can(viewerId, recruitment.clubId, 'REC-08') && status === 'RESULTS' ? (['CALL_RESERVE'] as const) : []),
+    ...(can(viewerId, recruitment.clubId, 'REC-03') && status === 'RESULTS' ? (['CLOSE'] as const) : []),
   ]
 }
 
@@ -85,10 +86,10 @@ export function toRecruitmentDetail(recruitment: DbRecruitment, viewerId: string
     createdBy: personRef(recruitment.createdBy),
     createdAt: recruitment.createdAt,
     structureLocked: structureLocked(recruitment),
-    roundStats: isBoardMember(viewerId, recruitment.clubId) ? roundStatsOf(recruitment) : [],
+    roundStats: can(viewerId, recruitment.clubId, 'REC-01') ? roundStatsOf(recruitment) : [],
     finalizedAt: recruitment.finalizedAt,
     responseDays: recruitment.responseDays,
-    departmentResults: isBoardMember(viewerId, recruitment.clubId) && recruitment.finalizedAt ? departmentResultsOf(recruitment) : [],
+    departmentResults: can(viewerId, recruitment.clubId, 'REC-01') && recruitment.finalizedAt ? departmentResultsOf(recruitment) : [],
     closedAt: recruitment.closedAt,
     allowedActions: recruitmentActions(recruitment, viewerId),
     version: recruitment.version,

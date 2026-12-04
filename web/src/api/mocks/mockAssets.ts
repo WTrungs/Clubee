@@ -7,7 +7,7 @@ import { isActiveMember, personRef } from './mockMembers'
 import { nowIso, vnToday } from './mockTime'
 
 /** Quyền Quản lý tài sản theo role của CLB, mặc định ban chủ nhiệm (FR-AST-01, 03, 04). */
-export const managesAssets = (userId: string, clubId: string) => can(userId, clubId, 'MANAGE_ASSETS')
+export const managesAssets = (userId: string, clubId: string, code: `AST-${string}` = 'AST-01') => can(userId, clubId, code)
 
 export const loansOf = (assetId: string): DbAssetLoan[] => db.assetLoans.filter((loan) => loan.assetId === assetId)
 
@@ -33,7 +33,7 @@ export function quantityChangeSummary(from: AssetQuantities, to: AssetQuantities
 function assetActions(asset: DbAsset, viewerId: string): AssetAction[] {
   const manages = managesAssets(viewerId, asset.clubId)
   const free = availableOf(asset)
-  return [...(manages ? (['EDIT'] as const) : []), ...(isActiveMember(viewerId, asset.clubId) && free > 0 ? (['REQUEST_LOAN'] as const) : []), ...(manages && free > 0 ? (['RECORD_INCIDENT'] as const) : [])]
+  return [...(manages ? (['EDIT'] as const) : []), ...(isActiveMember(viewerId, asset.clubId) && free > 0 ? (['REQUEST_LOAN'] as const) : []), ...(managesAssets(viewerId, asset.clubId, 'AST-04') && free > 0 ? (['RECORD_INCIDENT'] as const) : [])]
 }
 
 export function toAssetSummary(asset: DbAsset, viewerId: string): AssetSummary {

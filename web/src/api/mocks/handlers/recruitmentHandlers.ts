@@ -13,7 +13,7 @@ import { ROUND_NOTE_MAX, ROUND_SCORE_MAX, ROUND_SCORE_MIN } from '@/shared/lib/r
 import { matchesKeyword } from '@/shared/lib/searchText'
 import { db, type DbRecruitment } from '../db'
 import { dissolvedProblem, isClubDissolved, newActivityBlocked } from '../mockClubStatus'
-import { forbidden } from '../mockAccess'
+import { forbidden, can } from '../mockAccess'
 import { API, currentUser, networkDelay, newId, paginate, problem, writer } from '../mockHttp'
 import {
   ALREADY_MEMBER_MESSAGE,
@@ -34,7 +34,6 @@ import {
   toPublicRecruitment,
 } from '../mockApplications'
 import { canAccessClub, personRef, studentInfoOf } from '../mockMembers'
-import { isBoardMember } from '../mockPermissions'
 import {
   canManageRecruitment,
   changesCriteria,
@@ -66,7 +65,7 @@ const findRecruitment = (clubId: string, id: unknown) => db.recruitments.find((r
 const APPLICATION_STATUSES: ApplicationStatus[] = ['SUBMITTED', 'WITHDRAWN', 'ELIMINATED', 'ADMITTED', 'RESERVE', 'NOT_ADMITTED', 'ACCEPTED', 'DECLINED']
 const ROUND_STATES: RoundState[] = ['PENDING', 'PASSED', 'FAILED']
 /** SRS 3.5: đơn ứng tuyển chỉ ban chủ nhiệm xem (giám khảo xem đơn được phân ở P2). */
-const boardOnly = () => problem(403, 'Chỉ ban chủ nhiệm xem được đơn ứng tuyển.', 'FORBIDDEN')
+const boardOnly = (clubId: string) => forbidden(clubId, 'REC-01', 'xem đơn ứng tuyển')
 
 export const recruitmentHandlers = [
   http.get(`${API}/clubs/:clubId/recruitments`, async ({ request, params }) => {
@@ -75,8 +74,8 @@ export const recruitmentHandlers = [
     if (!user.ok) return user.response
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
-    const manages = canManageRecruitment(user.value.id, clubId)
-    if (!manages && !judgesAnyRecruitment(user.value.id, clubId)) return forbidden(clubId, 'MANAGE_MEMBERS', 'xem đợt tuyển')
+    const manages = canManageRecruitment(user.value.id, clubId, 'REC-01')
+    if (!manages && !judgesAnyRecruitment(user.value.id, clubId)) return forbidden(clubId, 'REC-01', 'xem đợt tuyển')
     // Đợt đang diễn ra trước, rồi theo giờ mở mới nhất; giám khảo chỉ thấy đợt mình chấm.
     const rows = db.recruitments
       .filter((recruitment) => recruitment.clubId === clubId && (manages || isJudgeOf(user.value.id, recruitment)))
@@ -91,7 +90,7 @@ export const recruitmentHandlers = [
     if (!user.ok) return user.response
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
-    if (!canManageRecruitment(user.value.id, clubId)) return forbidden(clubId, 'MANAGE_MEMBERS', 'mở đợt tuyển')
+    if (!canManageRecruitment(user.value.id, clubId, 'REC-02')) return forbidden(clubId, 'REC-02', 'mở đợt tuyển')
     const blocked = newActivityBlocked(clubId)
     if (blocked) return blocked
     const body = (await request.json()) as Partial<RecruitmentRequest>
@@ -109,8 +108,8 @@ export const recruitmentHandlers = [
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
     const recruitment = findRecruitment(clubId, params.recruitmentId)
-    const manages = canManageRecruitment(user.value.id, clubId)
-    if (!manages && !(recruitment && isJudgeOf(user.value.id, recruitment))) return forbidden(clubId, 'MANAGE_MEMBERS', 'xem đợt tuyển')
+    const manages = canManageRecruitment(user.value.id, clubId, 'REC-01')
+    if (!manages && !(recruitment && isJudgeOf(user.value.id, recruitment))) return forbidden(clubId, 'REC-01', 'xem đợt tuyển')
     if (!recruitment) return problem(404, 'Không tìm thấy đợt tuyển.', 'RECRUITMENT_NOT_FOUND')
     return HttpResponse.json(toRecruitmentDetail(recruitment, user.value.id))
   }),
@@ -121,7 +120,7 @@ export const recruitmentHandlers = [
     if (!user.ok) return user.response
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
-    if (!canManageRecruitment(user.value.id, clubId)) return forbidden(clubId, 'MANAGE_MEMBERS', 'sửa đợt tuyển')
+    if (!canManageRecruitment(user.value.id, clubId)) return forbidden(clubId, 'REC-03', 'sửa đợt tuyển')
     const recruitment = findRecruitment(clubId, params.recruitmentId)
     if (!recruitment) return problem(404, 'Không tìm thấy đợt tuyển.', 'RECRUITMENT_NOT_FOUND')
     const body = (await request.json()) as Partial<UpdateRecruitmentRequest>
@@ -156,7 +155,7 @@ export const recruitmentHandlers = [
     if (!user.ok) return user.response
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
-    if (!isBoardMember(user.value.id, clubId)) return boardOnly()
+    if (!can(user.value.id, clubId, 'REC-01')) return boardOnly(clubId)
     const recruitment = findRecruitment(clubId, params.recruitmentId)
     if (!recruitment) return problem(404, 'Không tìm thấy đợt tuyển.', 'RECRUITMENT_NOT_FOUND')
     const url = new URL(request.url)
@@ -191,7 +190,7 @@ export const recruitmentHandlers = [
     if (!user.ok) return user.response
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
-    if (!isBoardMember(user.value.id, clubId)) return boardOnly()
+    if (!can(user.value.id, clubId, 'REC-01')) return boardOnly(clubId)
     const application = db.applications.find((candidate) => candidate.id === params.applicationId && candidate.recruitmentId === params.recruitmentId && candidate.clubId === clubId)
     if (!application) return problem(404, 'Không tìm thấy đơn ứng tuyển.', 'APPLICATION_NOT_FOUND')
     return HttpResponse.json(toApplicationDetail(application))
@@ -203,7 +202,7 @@ export const recruitmentHandlers = [
     if (!user.ok) return user.response
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
-    if (!isBoardMember(user.value.id, clubId)) return problem(403, 'Chỉ ban chủ nhiệm xét đơn theo vòng.', 'FORBIDDEN')
+    if (!can(user.value.id, clubId, 'REC-04')) return forbidden(clubId, 'REC-04', 'xét đơn theo vòng')
     const recruitment = findRecruitment(clubId, params.recruitmentId)
     const application = db.applications.find((candidate) => candidate.id === params.applicationId && candidate.recruitmentId === recruitment?.id)
     const roundIndex = recruitment?.rounds.findIndex((round) => round.id === params.roundId) ?? -1
@@ -239,7 +238,7 @@ export const recruitmentHandlers = [
     if (!user.ok) return user.response
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
-    if (!isBoardMember(user.value.id, clubId)) return problem(403, 'Chỉ ban chủ nhiệm chốt kết quả tuyển.', 'FORBIDDEN')
+    if (!can(user.value.id, clubId, 'REC-07')) return forbidden(clubId, 'REC-07', 'chốt kết quả tuyển')
     const recruitment = findRecruitment(clubId, params.recruitmentId)
     if (!recruitment) return problem(404, 'Không tìm thấy đợt tuyển.', 'RECRUITMENT_NOT_FOUND')
     return HttpResponse.json(resultProposal(recruitment))
@@ -251,7 +250,7 @@ export const recruitmentHandlers = [
     if (!user.ok) return user.response
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
-    if (!isBoardMember(user.value.id, clubId)) return problem(403, 'Chỉ ban chủ nhiệm chốt kết quả tuyển.', 'FORBIDDEN')
+    if (!can(user.value.id, clubId, 'REC-07')) return forbidden(clubId, 'REC-07', 'chốt kết quả tuyển')
     const recruitment = findRecruitment(clubId, params.recruitmentId)
     if (!recruitment) return problem(404, 'Không tìm thấy đợt tuyển.', 'RECRUITMENT_NOT_FOUND')
     const body = (await request.json()) as Partial<FinalizeRequest>
@@ -274,7 +273,7 @@ export const recruitmentHandlers = [
     if (!user.ok) return user.response
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
-    if (!isBoardMember(user.value.id, clubId)) return problem(403, 'Chỉ ban chủ nhiệm gọi người dự bị.', 'FORBIDDEN')
+    if (!can(user.value.id, clubId, 'REC-08')) return forbidden(clubId, 'REC-08', 'gọi người dự bị')
     const recruitment = findRecruitment(clubId, params.recruitmentId)
     if (!recruitment) return problem(404, 'Không tìm thấy đợt tuyển.', 'RECRUITMENT_NOT_FOUND')
     const body = (await request.json()) as { departmentId?: string; version?: number }
@@ -294,7 +293,7 @@ export const recruitmentHandlers = [
     if (!user.ok) return user.response
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
-    if (!isBoardMember(user.value.id, clubId)) return problem(403, 'Chỉ ban chủ nhiệm đóng đợt tuyển.', 'FORBIDDEN')
+    if (!can(user.value.id, clubId, 'REC-03')) return forbidden(clubId, 'REC-03', 'đóng đợt tuyển')
     const recruitment = findRecruitment(clubId, params.recruitmentId)
     if (!recruitment) return problem(404, 'Không tìm thấy đợt tuyển.', 'RECRUITMENT_NOT_FOUND')
     const body = (await request.json()) as { version?: number }
@@ -418,7 +417,7 @@ export const recruitmentHandlers = [
     if (!user.ok) return user.response
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
-    if (!canManageRecruitment(user.value.id, clubId)) return forbidden(clubId, 'MANAGE_MEMBERS', 'chọn giám khảo')
+    if (!canManageRecruitment(user.value.id, clubId, 'REC-06')) return forbidden(clubId, 'REC-06', 'chọn giám khảo')
     return HttpResponse.json(judgeCandidates(clubId, new URL(request.url).searchParams.get('q')))
   }),
 ]

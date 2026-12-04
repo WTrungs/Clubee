@@ -1415,7 +1415,8 @@ paths:
       summary: Danh sách thành viên (FR-MEM-04)
       description: |
         Mặc định gồm Thử việc, Chính thức, Tạm nghỉ; `status=LEFT` để xem người đã rời (không gồm yêu cầu bị từ chối).
-        `contact`, `studentId` là `null` với người không thuộc ban chủ nhiệm (SRS 3.5). Lỗi 403 `NOT_A_MEMBER`.
+        `contact` cần quyền xem SĐT, email (MEM-04), `studentId` cần quyền xem MSSV (MEM-01): ban chủ nhiệm với mọi thành viên,
+        Trưởng ban, Phó ban với thành viên ban mình (mục 1.6); không đủ quyền thì `null`. Lỗi 403 `NOT_A_MEMBER`.
       parameters:
         - $ref: '#/components/parameters/ClubId'
         - $ref: '#/components/parameters/Q'
@@ -1488,7 +1489,7 @@ paths:
         Thứ tự kiểm: quyền → tồn tại → `version` → trạng thái → dữ liệu. Lỗi:
         - 400 `VALIDATION` (lỗi theo ô `displayTitle`, `internalNote`, `joinedOn`; thiếu trường nào thì lỗi ở
           trường đó, không coi là xóa).
-        - 403 `NOT_A_MEMBER`, `FORBIDDEN`.
+        - 403 `NOT_A_MEMBER`, `FORBIDDEN`, `LEVEL_TOO_HIGH` (người được sửa có cấp không thấp hơn thẩm quyền của người gọi, BR-ACL-04, 06).
         - 404 `MEMBER_NOT_FOUND`.
         - 409 `VERSION_CONFLICT`.
         - 422 `MEMBER_LEFT` (hồ sơ người đã rời giữ nguyên, BR-DATA-02).
@@ -1527,13 +1528,13 @@ paths:
 
         Lỗi:
         - 400 `VALIDATION`.
-        - 403 `NOT_A_MEMBER`, `FORBIDDEN`.
+        - 403 `NOT_A_MEMBER`, `FORBIDDEN`, `LEVEL_TOO_HIGH` (đổi trạng thái hoặc đưa ra người có cấp không thấp hơn thẩm quyền, BR-ACL-04, 06).
         - 404 `MEMBER_NOT_FOUND`.
         - 409 `VERSION_CONFLICT`.
         - 422 `INVALID_TRANSITION` (ngoài bảng ST-MEM), `SELF_TRANSITION` (tự chuyển cho mình),
           `HOLDS_STANDING_POSITION` (cho tạm nghỉ khi còn chức vụ thường trực, BR-MEM-05),
           `HANDOVER_APPOINTEE` (cho tạm nghỉ người có trong kết quả bầu của phiên bàn giao đang mở, BR-MEM-05),
-          `LAST_PRESIDENT` (đưa Chủ nhiệm cuối cùng ra, BR-ORG-02).
+          `LAST_PRESIDENT` (đưa ra người cuối cùng giữ role có quyền Sửa role và Gán chức vụ, BR-ORG-02).
       security:
         - sessionCookie: []
           csrfHeader: []
@@ -1861,14 +1862,14 @@ paths:
         - `REASSIGN` (việc): việc đang làm đổi người làm (người đó thôi là người phối hợp của việc), việc chờ nghiệm thu đổi người giao;
           ghi lịch sử việc "Giao lại cho … (thay … đã rời CLB)", báo người nhận (FR-NOT-02).
         - `APPOINT` (chức vụ): chức thường trực được cấp từ hôm nay tới hết nhiệm kỳ; đang bàn giao thì 422 `HANDOVER_IN_PROGRESS`,
-          nhiệm kỳ quá hạn thì 422 `TERM_OVERDUE`, Chủ nhiệm, Phó chủ nhiệm chỉ Chủ nhiệm, Phó chủ nhiệm chỉ định (403). Trưởng BTC thì thay
+          nhiệm kỳ quá hạn thì 422 `TERM_OVERDUE`, role không có cấp thấp hơn hẳn thẩm quyền Gán chức vụ thì 403 `LEVEL_TOO_HIGH`. Trưởng BTC thì thay
           từ hôm nay; trưởng tiểu ban thì thêm vào tiểu ban nếu chưa có, đã làm trưởng tiểu ban khác thì 422 `LEAD_TAKEN`.
         - `DISMISS` (chỉ chức vụ): không cần thay, bắt buộc `reason` 5–500 ký tự.
         Người được chọn phải thuộc danh sách ứng viên (`userId`, 400).
 
         Lỗi:
         - 400 `VALIDATION`.
-        - 403 `NOT_A_MEMBER`, `FORBIDDEN`.
+        - 403 `NOT_A_MEMBER`, `FORBIDDEN`, `LEVEL_TOO_HIGH`.
         - 404 `BACKLOG_NOT_FOUND`; dữ liệu gốc của mục không còn: `TASK_NOT_FOUND`, `POSITION_NOT_FOUND`, `EVENT_NOT_FOUND`, `NOT_FOUND`
           (tiểu ban).
         - 409 `VERSION_CONFLICT`.
@@ -2074,10 +2075,11 @@ paths:
         Chỉ ban chủ nhiệm; riêng chức Chủ nhiệm, Phó chủ nhiệm chỉ Chủ nhiệm, Phó chủ nhiệm đang giữ chức gán được.
         Người được gán phải là thành viên Chính thức; trưởng, phó ban phải thuộc đúng ban (BR-ORG-01).
         `startOn`, `endOn` nằm trong nhiệm kỳ Đang chạy (BR-ORG-03).
-        Lỗi: 400 `VALIDATION`; 403 `NOT_A_MEMBER`, `FORBIDDEN`; 409 `ALREADY_HOLDS`; 422 `NO_RUNNING_TERM`,
+        Role được gán phải có cấp thấp hơn hẳn thẩm quyền Gán chức vụ của người gọi; role cấp 1 chỉ đổi qua bàn giao (BR-ACL-04).
+        Lỗi: 400 `VALIDATION`; 403 `NOT_A_MEMBER`, `FORBIDDEN`, `LEVEL_TOO_HIGH`; 409 `ALREADY_HOLDS`; 422 `NO_RUNNING_TERM`, `ROLE_MISSING` (CLB đã xóa role mẫu),
         `HANDOVER_IN_PROGRESS` (đang bàn giao: người của nhiệm kỳ mới ghi ở kết quả bầu, FR-TERM-03),
         `TERM_OVERDUE` (nhiệm kỳ đã quá ngày kết thúc mà chưa bàn giao: bắt đầu bàn giao, khai báo nhiệm kỳ mới trước nếu chưa có).
-        Thứ tự kiểm: chức vụ hợp lệ, quyền gán Chủ nhiệm/Phó chủ nhiệm, `HANDOVER_IN_PROGRESS`, `TERM_OVERDUE`, rồi mới tới ngày và người.
+        Thứ tự kiểm: chức vụ hợp lệ, cấp của role, `HANDOVER_IN_PROGRESS`, `TERM_OVERDUE`, rồi mới tới ngày và người.
       security:
         - sessionCookie: []
           csrfHeader: []
@@ -2105,8 +2107,8 @@ paths:
       operationId: listPositionCandidates
       summary: Người đủ điều kiện nhận chức vụ (FR-ORG-02)
       description: |
-        Chỉ ban chủ nhiệm; với chức Chủ nhiệm, Phó chủ nhiệm thì chỉ Chủ nhiệm, Phó chủ nhiệm đang giữ chức.
-        Thành viên Chính thức; với trưởng, phó ban phải thuộc đúng ban (BR-ORG-01); bỏ người đang giữ chức vụ đó ở phạm vi đó. Lỗi: 400 `VALIDATION` (chức vụ, phạm vi sai); 403 `NOT_A_MEMBER`, `FORBIDDEN`.
+        Cần quyền Gán chức vụ; role được gán phải có cấp thấp hơn hẳn thẩm quyền của người gọi (BR-ACL-04).
+        Thành viên Chính thức; với trưởng, phó ban phải thuộc đúng ban (BR-ORG-01); bỏ người đang giữ chức vụ đó ở phạm vi đó. Lỗi: 400 `VALIDATION` (chức vụ, phạm vi sai); 403 `NOT_A_MEMBER`, `FORBIDDEN`, `LEVEL_TOO_HIGH`.
       parameters:
         - $ref: '#/components/parameters/ClubId'
         - name: role
@@ -2141,11 +2143,12 @@ paths:
 
         Lỗi:
         - 400 `VALIDATION` (lý do từ 5 ký tự; `handoverOn` từ hôm nay đến hết hạn chức vụ).
-        - 403 `NOT_A_MEMBER`, `FORBIDDEN`.
+        - 403 `NOT_A_MEMBER`, `FORBIDDEN`, `LEVEL_TOO_HIGH` (tự thu hồi role không thấp hơn cấp của mình, thu hồi người cấp không thấp hơn thẩm quyền,
+          hoặc role cấp 1 giữa nhiệm kỳ; BR-ACL-04, 07).
         - 404 `POSITION_NOT_FOUND`.
         - 409 `VERSION_CONFLICT`.
         - 422 `EVENT_POSITION` (chức vụ sự kiện đổi ở trang sự kiện), `INVALID_TRANSITION` (đã kết thúc),
-          `LAST_PRESIDENT` (các Chủ nhiệm còn lại không phủ kín mọi ngày đến hết nhiệm kỳ, BR-ORG-02).
+          `LAST_PRESIDENT` (những người còn lại giữ role có quyền Sửa role và Gán chức vụ không phủ kín mọi ngày đến hết nhiệm kỳ, BR-ORG-02).
       security:
         - sessionCookie: []
           csrfHeader: []
@@ -8866,8 +8869,8 @@ components:
     ClubAction:
       type: string
       description: |
-        Hành động cấp CLB máy chủ cho phép người đang xem. `ASSIGN_PRESIDENCY`: gán được chức Chủ nhiệm, Phó chủ nhiệm
-        (chỉ Chủ nhiệm, Phó chủ nhiệm đang giữ chức). `EDIT_CLUB`: sửa hồ sơ CLB (ban chủ nhiệm, FR-CLB-02).
+        Hành động cấp CLB máy chủ cho phép người đang xem. `ASSIGN_PRESIDENCY`: gán được role cấp 2 (Phó chủ nhiệm, Thủ quỹ),
+        tức thẩm quyền Gán chức vụ ở cấp 1 (BR-ACL-04). `EDIT_CLUB`: sửa hồ sơ CLB (ban chủ nhiệm, FR-CLB-02).
         `SEND_ANNOUNCEMENT`: có ít nhất một nhóm nhận thông báo trong phạm vi chức vụ (FR-NOT-01).
         `CREATE_TERM`: khai báo được nhiệm kỳ mới (ban chủ nhiệm, nhiệm kỳ hiện tại Đang chạy, chưa có nhiệm kỳ Chuẩn bị; FR-TERM-01).
         `ASSIGN_POSITION`: gán được chức vụ thường trực mới (ban chủ nhiệm, nhiệm kỳ Đang chạy và chưa quá ngày kết thúc, không
@@ -9357,7 +9360,7 @@ components:
             - type: 'null'
         studentId:
           type: [string, 'null']
-          description: Lấy từ hồ sơ tài khoản; chỉ ban chủ nhiệm của CLB có dùng MSSV nhận được.
+          description: Lấy từ hồ sơ tài khoản; chỉ khi CLB dùng MSSV và người xem có quyền xem MSSV với thành viên này (MEM-01, mục 1.6).
         facultyName: { $ref: '#/components/schemas/NullableString' }
         className: { $ref: '#/components/schemas/NullableString' }
         version:
@@ -11378,7 +11381,7 @@ components:
         checkedInAt: { type: [string, 'null'], format: date-time }
     Registration:
       type: object
-      required: [id, attendee, guest, status, waitlistPosition, registeredAt, promotedAt]
+      required: [id, attendee, guest, status, waitlistPosition, registeredAt, promotedAt, studentId]
       properties:
         id: { type: string }
         attendee:
@@ -11392,6 +11395,9 @@ components:
           type: [string, 'null']
           format: date-time
           description: Lúc được đôn từ danh sách chờ (FR-EVT-13).
+        studentId:
+          type: [string, 'null']
+          description: MSSV, chỉ khi CLB dùng MSSV và người xem có quyền xem MSSV ở phạm vi sự kiện (ban chủ nhiệm, Trưởng BTC; mục 1.6). Khách mời luôn null.
     RegistrationPage:
       allOf:
         - $ref: '#/components/schemas/PageMeta'

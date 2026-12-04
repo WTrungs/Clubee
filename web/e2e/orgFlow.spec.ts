@@ -112,14 +112,12 @@ test.describe('Cơ cấu', () => {
     await expect(page.getByText('Chưa có trưởng ban.')).toBeVisible()
   })
 
-  test('không thu hồi được Chủ nhiệm cuối cùng', async ({ page }) => {
+  test('Chủ nhiệm không tự thu hồi role cấp 1, chỉ thu hồi được role cấp thấp hơn', async ({ page }) => {
     await loginAs(page, 'anh.nguyen@demo.test')
     await page.goto('/clubs/c-guitar/structure')
-    await page.getByRole('button', { name: 'Thu hồi Chủ nhiệm của Nguyễn Minh Anh' }).click()
-    const revoke = page.getByRole('dialog', { name: 'Thu hồi chức vụ' })
-    await revoke.getByRole('textbox', { name: 'Lý do' }).fill('Thử thu hồi Chủ nhiệm cuối.')
-    await revoke.getByRole('button', { name: 'Thu hồi' }).click()
-    await expect(revoke.getByText(/CLB phải luôn có ít nhất một Chủ nhiệm/)).toBeVisible()
+    const board = page.getByRole('region', { name: 'Ban chủ nhiệm' })
+    await expect(board.getByRole('button', { name: 'Thu hồi Phó chủ nhiệm của Phạm Gia Huy' })).toBeVisible()
+    await expect(board.getByRole('button', { name: 'Thu hồi Chủ nhiệm của Nguyễn Minh Anh' })).toHaveCount(0)
   })
 
   test('gán chức vụ từ hồ sơ thành viên', async ({ page }) => {

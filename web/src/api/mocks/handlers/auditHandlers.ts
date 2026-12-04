@@ -1,10 +1,10 @@
 import { http, HttpResponse } from 'msw'
+import { can, forbidden } from '../mockAccess'
 import type { AuditLogEntry, AuditObjectType } from '@/features/report/model/auditLogTypes'
 import { toVnDateKey } from '@/shared/format/formatDate'
 import { db, type DbAuditLog } from '../db'
 import { canAccessClub } from '../mockMembers'
 import { API, currentUser, matchesKeyword, networkDelay, paginate, problem } from '../mockHttp'
-import { isBoardMember } from '../mockPermissions'
 import { isRealDate } from '../mockTime'
 import { auditExport, auditLogDocument, formatOf, reportFileResponse } from '../mockReportExports'
 
@@ -16,7 +16,7 @@ const PAGE_SIZE = 50
 function gate(userId: string, clubId: string): Response | null {
   if (!db.clubs.some((club) => club.id === clubId)) return problem(404, 'Không tìm thấy CLB.', 'CLUB_NOT_FOUND')
   if (!canAccessClub(userId, clubId)) return problem(403, 'Bạn không phải thành viên của CLB này.', 'NOT_A_MEMBER')
-  if (!isBoardMember(userId, clubId)) return problem(403, 'Nhật ký thao tác chỉ ban chủ nhiệm xem được.', 'FORBIDDEN')
+  if (!can(userId, clubId, 'RPT-04')) return forbidden(clubId, 'RPT-04', 'xem nhật ký thao tác')
   return null
 }
 

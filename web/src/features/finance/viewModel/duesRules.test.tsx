@@ -233,7 +233,7 @@ describe('useDuesItemsViewModel (FR-FIN-09)', () => {
     await waitFor(() => expect(result.current.canClose).toBe(true))
     act(() => result.current.openClose())
     // Bảng phân quyền vừa tắt quyền ghi sổ của Thủ quỹ.
-    setTemplatePermission('c-guitar', 'TREASURER', 'RECORD_LEDGER', false)
+    setTemplatePermission('c-guitar', 'TREASURER', ['FIN-02', 'FIN-03', 'FIN-05', 'FIN-09', 'FIN-10', 'FIN-11', 'FIN-12'], false)
     act(() => result.current.confirmClose())
     await waitFor(() => expect(result.current.dialog).toBeNull())
     expect(error).toHaveBeenCalledWith(expect.stringContaining('đóng đợt đóng quỹ'))

@@ -32,7 +32,7 @@ export function toInvitation(invitation: DbInvitation, viewerId: string): Invita
     revokedAt: invitation.revokedAt,
     revokedBy: invitation.revokedBy ? personRef(invitation.revokedBy) : null,
     useCount: invitation.useCount,
-    allowedActions: status === 'ACTIVE' && can(viewerId, invitation.clubId, 'MANAGE_MEMBERS') ? ['REVOKE'] : [],
+    allowedActions: status === 'ACTIVE' && can(viewerId, invitation.clubId, 'MEM-02') ? ['REVOKE'] : [],
     version: invitation.version,
   }
 }

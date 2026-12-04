@@ -20,7 +20,6 @@ import { can, forbidden, type AccessScope } from '../mockAccess'
 import { API, currentUser, matchesKeyword, networkDelay, newId, paginate, problem, writer } from '../mockHttp'
 import { canAccessClub, personRef as person } from '../mockMembers'
 import { isEventGuest } from '../mockStaffEvents'
-import { isBoardMember } from '../mockPermissions'
 import { isTaskParticipant } from '../mockTaskComments'
 import { assignableScopes, canViewTask, eventLockReason, hasTaskAccess, isTaskOverdue as isOverdue, lockedEventStatusOf, resolveScope } from '../mockScopes'
 import { isDueSoon } from '../mockTaskJobs'
@@ -156,8 +155,8 @@ function updateTask(task: DbTask, body: Partial<UpdateTaskRequest>, actorId: str
   const dueAt = typeof body.dueAt === 'string' ? body.dueAt : task.dueAt
   const changesDue = Date.parse(dueAt) !== Date.parse(task.dueAt)
   const changesPeople = changesOwner || changesCollaborators
-  if (changesPeople && !can(actorId, task.clubId, 'ASSIGN_TASK', accessScopeOf(task))) {
-    return forbidden(task.clubId, 'ASSIGN_TASK', 'đổi người làm việc trong phạm vi này', accessScopeOf(task))
+  if (changesPeople && !can(actorId, task.clubId, 'TASK-02', accessScopeOf(task))) {
+    return forbidden(task.clubId, 'TASK-02', 'đổi người làm việc trong phạm vi này', accessScopeOf(task))
   }
   if (body.version !== task.version) return problem(409, 'Công việc vừa được người khác cập nhật. Tải lại để xem bản mới nhất.', 'VERSION_CONFLICT')
   const lockReason = eventLockReason(task)
@@ -250,7 +249,7 @@ export const taskHandlers = [
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return problem(403, 'Bạn không phải thành viên của CLB này.', 'NOT_A_MEMBER')
     const url = new URL(request.url)
-    const visible = db.tasks.filter((task) => task.clubId === clubId && (isBoardMember(user.value.id, clubId) || canViewTask(task, user.value.id)))
+    const visible = db.tasks.filter((task) => task.clubId === clubId && (can(user.value.id, clubId, 'TASK-05') || canViewTask(task, user.value.id)))
     const page = paginate(applyFilters(visible, url), url)
     return HttpResponse.json({ ...page, content: page.content.map((task) => toSummary(task, user.value.id)) })
   }),

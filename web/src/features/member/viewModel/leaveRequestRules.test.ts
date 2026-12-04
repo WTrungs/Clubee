@@ -94,7 +94,7 @@ describe('asking for leave (FR-MEM-07, BR-MEM-05)', () => {
     signInAs('u-quan')
     expect((await fail(memberRepository.myMembership('c-guitar')))?.status).toBe(403)
 
-    setTemplatePermission('c-guitar', 'TREASURER', 'MANAGE_MEMBERS', false)
+    setTemplatePermission('c-guitar', 'TREASURER', ['MEM-02', 'MEM-03', 'MEM-05', 'MEM-06', 'MEM-07', 'MEM-08', 'MEM-09', 'MEM-10'], false)
     signInAs('u-mai')
     expect((await fail(memberRepository.leaveRequests('c-guitar', {})))?.status).toBe(403)
 

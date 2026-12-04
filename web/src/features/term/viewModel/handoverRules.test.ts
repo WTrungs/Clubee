@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { ApiError } from '@/api/apiError'
 import { db } from '@/api/mocks/db'
-import { grantPosition, isBoardMember } from '@/api/mocks/mockPermissions'
-import { vnDate } from '@/api/mocks/mockTime'
+import { isBoardMember } from '@/api/mocks/mockPermissions'
+import { nowIso, vnDate } from '@/api/mocks/mockTime'
 import { clubRepository } from '@/features/club/model/clubRepository'
 import { eventRepository } from '@/features/event/model/eventRepository'
 import { memberRepository } from '@/features/member/model/memberRepository'
@@ -185,11 +185,7 @@ describe('rights while handing over or overdue (BR-TERM-02, BR-ORG-02)', () => {
     makeTermOverdue()
     expect(isBoardMember('u-anh', 'c-guitar')).toBe(true)
     const board = await orgRepository.positions('c-guitar', { scopeId: 'c-guitar' })
-    expect(board.content.find((position) => position.holder.id === 'u-anh')).toMatchObject({ endOn: vnDate(-1), untilHandover: true, allowedActions: ['REVOKE'] })
-
-    const anh = db.positions.find((position) => position.userId === 'u-anh' && position.role === 'PRESIDENT')
-    const last = await fail(orgRepository.revoke('c-guitar', anh?.id ?? '', { reason: 'Thử thu hồi Chủ nhiệm cuối.', handoverOn: vnDate(0), version: anh?.version ?? 0 }))
-    expect(last).toMatchObject({ status: 422, code: 'LAST_PRESIDENT' })
+    expect(board.content.find((position) => position.holder.id === 'u-anh')).toMatchObject({ endOn: vnDate(-1), untilHandover: true })
 
     const mai = db.positions.find((position) => position.userId === 'u-mai' && position.role === 'TREASURER')
     await orgRepository.revoke('c-guitar', mai?.id ?? '', { reason: 'Thôi giữ chức Thủ quỹ.', handoverOn: vnDate(1), version: mai?.version ?? 0 })
@@ -197,29 +193,16 @@ describe('rights while handing over or overdue (BR-TERM-02, BR-ORG-02)', () => {
     expect(isBoardMember('u-mai', 'c-guitar')).toBe(true)
   })
 
-  it('never leaves the club without a president after the end date, whatever handover date is picked (BR-ORG-02)', async () => {
+  it('keeps someone who can edit roles and assign after the end date, whatever handover date is picked (BR-ORG-02)', async () => {
     await startHandover()
     makeTermOverdue()
     const anh = db.positions.find((position) => position.userId === 'u-anh' && position.role === 'PRESIDENT')
-    for (const handoverOn of [vnDate(1), vnDate(30)]) {
-      const error = await fail(orgRepository.revoke('c-guitar', anh?.id ?? '', { reason: 'Thử thu hồi Chủ nhiệm cuối.', handoverOn, version: anh?.version ?? 0 }))
-      expect(error).toMatchObject({ status: 422, code: 'LAST_PRESIDENT' })
-      expect(error?.detail).toContain('ghi ở kết quả bầu')
-    }
-    expect(anh?.revokedAt).toBeNull()
-    signInAs('u-mai')
-    const removal = await fail(memberRepository.transition('c-guitar', membershipId('u-anh'), { action: 'REMOVE', reason: 'Thử đưa Chủ nhiệm cuối ra.', version: versionOf(membershipId('u-anh')) }))
-    expect(removal).toMatchObject({ status: 422, code: 'LAST_PRESIDENT' })
-  })
-
-  it('lets a president go after the end date when another president stays until the handover is done', async () => {
-    await startHandover()
-    makeTermOverdue()
-    // Chủ nhiệm thứ hai hết hạn cùng nhiệm kỳ nên cũng còn hiệu lực tới khi bàn giao xong.
-    grantPosition({ userId: 'u-huy', clubId: 'c-guitar', role: 'PRESIDENT', scopeId: 'c-guitar', assignedBy: 'u-anh', startOn: vnDate(-10), endOn: vnDate(-1) })
-    const anh = db.positions.find((position) => position.userId === 'u-anh' && position.role === 'PRESIDENT')
-    await orgRepository.revoke('c-guitar', anh?.id ?? '', { reason: 'Nhường lại cho Phó chủ nhiệm.', handoverOn: vnDate(1), version: anh?.version ?? 0 })
-    expect(anh?.endOn).toBe(vnDate(0))
+    if (anh) Object.assign(anh, { endOn: vnDate(-2), revokedAt: nowIso() })
+    const huy = db.positions.find((position) => position.userId === 'u-huy' && position.role === 'VICE_PRESIDENT')
+    signInAs('u-huy')
+    const self = await fail(orgRepository.revoke('c-guitar', huy?.id ?? '', { reason: 'Thử tự thôi chức.', handoverOn: vnDate(1), version: huy?.version ?? 0 }))
+    expect(self?.status).toBe(403)
+    expect(huy?.revokedAt).toBeNull()
   })
 
   it('also keeps rights when the running term is overdue before any handover starts', async () => {
@@ -242,10 +225,5 @@ describe('rights while handing over or overdue (BR-TERM-02, BR-ORG-02)', () => {
     expect(error).toMatchObject({ status: 422, code: 'TERM_OVERDUE' })
     expect(db.positions).toHaveLength(before)
 
-    const anh = db.positions.find((position) => position.userId === 'u-anh' && position.role === 'PRESIDENT')
-    const last = await fail(orgRepository.revoke('c-guitar', anh?.id ?? '', { reason: 'Thử thu hồi Chủ nhiệm cuối.', handoverOn: vnDate(1), version: anh?.version ?? 0 }))
-    expect(last?.code).toBe('LAST_PRESIDENT')
-    expect(last?.detail).toContain('bắt đầu bàn giao ở trang Nhiệm kỳ')
-    expect(last?.detail).not.toContain('Gán Chủ nhiệm mới')
   })
 })

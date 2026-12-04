@@ -91,7 +91,7 @@ describe('useAdvanceActionsViewModel (FR-FIN-07)', () => {
     const anh = renderHook(() => useAdvanceActionsViewModel('adv-strings'), { wrapper: await clubWrapper() })
     await waitFor(() => expect(anh.result.current.canApprove).toBe(true))
     // Bảng phân quyền vừa tắt quyền duyệt chi của Chủ nhiệm.
-    setTemplatePermission('c-guitar', 'PRESIDENT', 'APPROVE_EXPENSE', false)
+    setTemplatePermission('c-guitar', 'PRESIDENT', ['FIN-04', 'FIN-06', 'FIN-08'], false)
     act(() => anh.result.current.approve())
     await waitFor(() => expect(anh.result.current.canApprove).toBe(false))
     expect(seeded().status).toBe('PROPOSED')

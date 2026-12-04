@@ -137,7 +137,7 @@ describe('useRescheduleViewModel (FR-EVT-14, NFR-REL-03, 04)', () => {
 
   it('shows the reason for a refusal and reloads the buttons (IF-01)', async () => {
     const { result, invalidate } = await openSheetAs('u-bao')
-    setTemplatePermission('c-guitar', 'EVENT_LEAD', 'RUN_EVENT', false)
+    setTemplatePermission('c-guitar', 'EVENT_LEAD', ['EVT-02', 'EVT-04', 'EVT-09', 'EVT-10'], false)
     fill(result.current.form, values())
     await submit(result)
     await waitFor(() => expect(result.current.errorMessage).toMatch(/dời thời gian sự kiện/))

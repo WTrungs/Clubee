@@ -5,7 +5,7 @@ import { can, canAnywhere, holdersOf, type AccessScope } from './mockAccess'
 import { audit } from './mockAudit'
 import { newId } from './mockHttp'
 import { canAccessClub } from './mockMembers'
-import { DEPARTMENT_ROLES, isBoardMember, positionsIn } from './mockPermissions'
+import { DEPARTMENT_ROLES, positionsIn } from './mockPermissions'
 import { isCoHostBoard, isEventLead, isEventStaff } from './mockStaffEvents'
 import { nowIso } from './mockTime'
 import { eventFundId, generalFundId } from './seed/financeSeed'
@@ -140,24 +140,29 @@ export function fundScope(fund: Pick<DbFund, 'kind' | 'eventId'>): AccessScope {
   return fund.kind === 'EVENT' && fund.eventId ? { type: 'EVENT', id: fund.eventId } : { type: 'CLUB' }
 }
 
+export type FinanceCode = `FIN-${string}`
+
+export const approvalCodeOf = (transaction: Pick<DbTransaction, 'type' | 'direction'>): FinanceCode =>
+  transaction.type === 'ADJUSTMENT' && transaction.direction === 'OUT' ? 'FIN-06' : 'FIN-04'
+
 /** Ghi thu, ghi sổ chi, điều chỉnh, quyết toán; mặc định chỉ Thủ quỹ (SRS 3.2). */
-export function keepsLedger(userId: string, clubId: string): boolean {
-  return can(userId, clubId, 'RECORD_LEDGER')
+export function keepsLedger(userId: string, clubId: string, code: FinanceCode): boolean {
+  return can(userId, clubId, code)
 }
 
 /** Duyệt, từ chối khoản chi và điều chỉnh giảm ở quỹ này; người đề xuất không tự duyệt được (BR-ACL-01, kiểm ở handler). */
-export function canApproveIn(userId: string, fund: DbFund): boolean {
-  return can(userId, fund.clubId, 'APPROVE_EXPENSE', fundScope(fund))
+export function canApproveIn(userId: string, fund: DbFund, code: FinanceCode = 'FIN-04'): boolean {
+  return can(userId, fund.clubId, code, fundScope(fund))
 }
 
 /** Người nhận thông báo khoản cần duyệt ở quỹ này. */
-export function approversOf(fund: DbFund): string[] {
-  return holdersOf(fund.clubId, 'APPROVE_EXPENSE', fundScope(fund))
+export function approversOf(fund: DbFund, code: FinanceCode = 'FIN-04'): string[] {
+  return holdersOf(fund.clubId, code, fundScope(fund))
 }
 
 /** Người nhận thông báo khoản chờ ghi sổ. */
-export function ledgerKeepersOf(clubId: string): string[] {
-  return holdersOf(clubId, 'RECORD_LEDGER')
+export function ledgerKeepersOf(clubId: string, code: FinanceCode = 'FIN-03'): string[] {
+  return holdersOf(clubId, code)
 }
 
 /** Trưởng ban, Phó ban đang giữ chức ở CLB (được đề xuất chi từ Quỹ chung, FR-FIN-02). */
@@ -168,14 +173,14 @@ export function isDepartmentLead(userId: string, clubId: string): boolean {
 /** Quỹ chung: mọi thành viên; quỹ sự kiện: ban chủ nhiệm và BTC của sự kiện (SRS 3.5), ban chủ nhiệm CLB đồng tổ chức chỉ xem (FR-EVT-09). */
 export function canViewFund(userId: string, fund: DbFund): boolean {
   if (fund.kind === 'GENERAL') return canAccessClub(userId, fund.clubId)
-  if (isBoardMember(userId, fund.clubId)) return true
+  if (can(userId, fund.clubId, 'FIN-15')) return true
   const event = eventOfFund(fund)
   return event !== undefined && (isEventLead(userId, event) || isEventStaff(userId, event) || isCoHostBoard(userId, event))
 }
 
 /** Xem được mọi khoản chưa ghi sổ của quỹ: ban chủ nhiệm, và Trưởng BTC với quỹ sự kiện của mình. */
 export function canViewRequests(userId: string, fund: DbFund): boolean {
-  if (isBoardMember(userId, fund.clubId)) return true
+  if (can(userId, fund.clubId, 'FIN-15')) return true
   const event = eventOfFund(fund)
   return event !== undefined && isEventLead(userId, event)
 }
@@ -198,10 +203,10 @@ export function canViewTransaction(userId: string, transaction: DbTransaction): 
 }
 
 /** FR-FIN-02 theo mặc định: ban chủ nhiệm ở mọi quỹ, Trưởng ban và Phó ban ở Quỹ chung, Trưởng BTC ở quỹ sự kiện của mình. */
-export function canProposeIn(userId: string, fund: DbFund): boolean {
+export function canProposeIn(userId: string, fund: DbFund, code: FinanceCode = 'FIN-01'): boolean {
   // Quỹ chung không thuộc ban nào, nên Trưởng ban, Phó ban có quyền đề xuất ở ban mình thì đề xuất được từ Quỹ chung.
-  if (fund.kind === 'GENERAL') return can(userId, fund.clubId, 'PROPOSE_EXPENSE') || canAnywhere(userId, fund.clubId, 'PROPOSE_EXPENSE', DEPARTMENT_ROLES)
-  return can(userId, fund.clubId, 'PROPOSE_EXPENSE', fundScope(fund))
+  if (fund.kind === 'GENERAL') return can(userId, fund.clubId, code) || canAnywhere(userId, fund.clubId, code, DEPARTMENT_ROLES)
+  return can(userId, fund.clubId, code, fundScope(fund))
 }
 
 /** Ai có thể tạo giao dịch ở CLB, hoặc đang giữ tiền tạm ứng cần nộp chứng từ quyết toán (FR-FIN-08), thì được tải chứng từ lên trước. */
@@ -210,5 +215,5 @@ export function canUploadVoucher(userId: string, clubId: string): boolean {
   const holdsAdvance = db.advances.some(
     (advance) => advance.clubId === clubId && advance.requesterId === userId && (advance.status === 'DISBURSED' || advance.status === 'PARTIALLY_SETTLED'),
   )
-  return keepsLedger(userId, clubId) || canAnywhere(userId, clubId, 'PROPOSE_EXPENSE') || (holdsAdvance && canAccessClub(userId, clubId))
+  return (['FIN-02', 'FIN-03', 'FIN-05'] as const).some((code) => can(userId, clubId, code)) || canAnywhere(userId, clubId, 'FIN-01') || canAnywhere(userId, clubId, 'FIN-07') || (holdsAdvance && canAccessClub(userId, clubId))
 }

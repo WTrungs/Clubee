@@ -1,4 +1,5 @@
 import type { FileRef } from '@/api/commonTypes'
+import { can } from './mockAccess'
 import type { AdvanceAction, AdvanceDetail, AdvanceLine, AdvanceSummary } from '@/features/finance/model/advanceTypes'
 import type { ResignBlocker } from '@/features/member/model/memberTypes'
 import { formatDate } from '@/shared/format/formatDate'
@@ -7,7 +8,6 @@ import { db, type DbFund } from './db'
 import { canApproveIn, canProposeIn, eventOfFund, fundName, keepsLedger, ledgerKeepersOf } from './mockFinance'
 import { canAccessClub, personRef } from './mockMembers'
 import { notify } from './mockNotifications'
-import { isBoardMember } from './mockPermissions'
 import { registerJob, SYSTEM_ACTOR } from './mockSchedule'
 import { isEventLead } from './mockStaffEvents'
 import { shiftDate, vnToday } from './mockTime'
@@ -55,7 +55,7 @@ export function overdueAdvanceOf(userId: string, clubId: string): DbAdvance | un
 
 /** Ban chủ nhiệm xem hết; Trưởng BTC xem tạm ứng ở quỹ sự kiện của mình; người ứng xem của mình khi còn với tới CLB (SRS 3.5). */
 export function canViewAdvance(userId: string, advance: DbAdvance): boolean {
-  if (isBoardMember(userId, advance.clubId)) return true
+  if (can(userId, advance.clubId, 'FIN-15')) return true
   if (advance.requesterId === userId && canAccessClub(userId, advance.clubId)) return true
   const fund = fundOfAdvance(advance)
   const event = fund ? eventOfFund(fund) : undefined
@@ -64,7 +64,7 @@ export function canViewAdvance(userId: string, advance: DbAdvance): boolean {
 
 /** Xem danh sách tạm ứng của quỹ: ban chủ nhiệm, Trưởng BTC với quỹ sự kiện của mình, người đề xuất được (để theo dõi khoản của mình). */
 export function canListAdvances(userId: string, fund: DbFund): boolean {
-  if (isBoardMember(userId, fund.clubId) || canProposeIn(userId, fund)) return true
+  if (can(userId, fund.clubId, 'FIN-15') || canProposeIn(userId, fund, 'FIN-07')) return true
   const event = eventOfFund(fund)
   return (event !== undefined && isEventLead(userId, event)) || db.advances.some((advance) => advance.fundId === fund.id && advance.requesterId === userId)
 }
@@ -74,11 +74,11 @@ function advanceActions(userId: string, advance: DbAdvance): AdvanceAction[] {
   if (!fund) return []
   const actions: AdvanceAction[] = []
   // Người đề xuất không tự duyệt khoản của mình (FR-FIN-07, cùng tinh thần BR-ACL-01).
-  if (advance.status === 'PROPOSED' && advance.requesterId !== userId && canApproveIn(userId, fund)) actions.push('APPROVE', 'REJECT')
-  if (advance.status === 'APPROVED' && fund.status === 'OPEN' && keepsLedger(userId, fund.clubId)) actions.push('DISBURSE')
+  if (advance.status === 'PROPOSED' && advance.requesterId !== userId && canApproveIn(userId, fund, 'FIN-08')) actions.push('APPROVE', 'REJECT')
+  if (advance.status === 'APPROVED' && fund.status === 'OPEN' && keepsLedger(userId, fund.clubId, 'FIN-09')) actions.push('DISBURSE')
   if (HELD_STATUSES.includes(advance.status)) {
     if (advance.requesterId === userId) actions.push('SUBMIT_SETTLEMENT')
-    if (keepsLedger(userId, fund.clubId)) {
+    if (keepsLedger(userId, fund.clubId, 'FIN-09')) {
       if (advance.lines.some((line) => line.status === 'SUBMITTED')) actions.push('DECIDE_LINES')
       else actions.push('CLOSE')
     }
@@ -163,7 +163,7 @@ export function runAdvanceDeadlines(): void {
       advance.overdueNotifiedFor = advance.settleBy
       const title = `Tạm ứng quá hạn quyết toán: ${advance.purpose}`
       const body = `${personRef(advance.requesterId).fullName}, ${amount}, hạn ${formatDate(advance.settleBy)}.`
-      notify([advance.requesterId, ...ledgerKeepersOf(advance.clubId)], { ...base, title, body })
+      notify([advance.requesterId, ...ledgerKeepersOf(advance.clubId, 'FIN-09')], { ...base, title, body })
     }
   }
 }

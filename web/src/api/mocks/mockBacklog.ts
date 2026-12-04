@@ -1,9 +1,10 @@
 import type { BacklogAction, BacklogCandidate, BacklogItem, BacklogKind, BacklogStatus } from '@/features/member/model/backlogTypes'
+import { outranks, templateRoleOfClub } from './mockAccess'
 import { matchesKeyword } from '@/shared/lib/searchText'
 import { db, type DbBacklogItem, type DbPosition } from './db'
 import { can } from './mockAccess'
 import { eligibleMembers, personRef } from './mockMembers'
-import { currentTermOf, DEPARTMENT_ROLES, isPositionOpen, isPresidency, positionHolderOf, positionTitleOf, PRESIDENCY_ROLES, STANDING_ROLES } from './mockPermissions'
+import { currentTermOf, DEPARTMENT_ROLES, isPositionOpen, positionHolderOf, positionTitleOf, STANDING_ROLES } from './mockPermissions'
 import { isTaskOverdue, lockedEventStatusOf, managesScope, resolveScope, subcommitteeMembers } from './mockScopes'
 import { isLoanOverdue } from './mockAssets'
 import { leadsOtherSubcommittee } from './mockStaffEvents'
@@ -65,16 +66,16 @@ export function backlogState(item: DbBacklogItem): { status: BacklogStatus; note
 
 export interface AppointBlock {
   status: 403 | 422
-  code: 'HANDOVER_IN_PROGRESS' | 'TERM_OVERDUE' | 'NO_RUNNING_TERM' | 'FORBIDDEN'
+  code: 'HANDOVER_IN_PROGRESS' | 'TERM_OVERDUE' | 'NO_RUNNING_TERM' | 'FORBIDDEN' | 'LEVEL_TOO_HIGH'
   message: string
 }
 
-/** Vì sao chưa chỉ định được người giữ chức thường trực lúc này (quyết định 11/11, 14/11 và 05/11); null là chỉ định được. */
+/** Vì sao chưa chỉ định được người giữ chức thường trực lúc này (quyết định 11/11, 14/11; cấp theo BR-ACL-04); null là chỉ định được. */
 export function appointBlock(item: DbBacklogItem, viewerId: string): AppointBlock | null {
   const position = item.kind === 'POSITION' ? positionOf(item) : undefined
   if (!position || !STANDING_ROLES.includes(position.role)) return null
   // Quyền trước trạng thái, cùng thứ tự với gán chức vụ ở Cơ cấu.
-  if (!can(viewerId, item.clubId, 'ASSIGN_POSITIONS')) {
+  if (!can(viewerId, item.clubId, 'ORG-11')) {
     return { status: 403, code: 'FORBIDDEN', message: 'Chức vụ của bạn không được gán chức vụ thường trực theo role của CLB.' }
   }
   if (openHandoverOf(item.clubId)) {
@@ -84,8 +85,9 @@ export function appointBlock(item: DbBacklogItem, viewerId: string): AppointBloc
     return { status: 422, code: 'TERM_OVERDUE', message: 'Nhiệm kỳ đã quá ngày kết thúc nên chưa chỉ định chức vụ thường trực; hãy bàn giao sang nhiệm kỳ mới.' }
   }
   if (!canAssignStanding(item.clubId)) return { status: 422, code: 'NO_RUNNING_TERM', message: 'CLB chưa có nhiệm kỳ đang chạy.' }
-  if (PRESIDENCY_ROLES.includes(position.role) && !isPresidency(viewerId, item.clubId)) {
-    return { status: 403, code: 'FORBIDDEN', message: 'Chỉ Chủ nhiệm, Phó chủ nhiệm chỉ định được Chủ nhiệm, Phó chủ nhiệm.' }
+  const target = templateRoleOfClub(item.clubId, position.role)
+  if (!target || !outranks(viewerId, item.clubId, 'ORG-11', target.level)) {
+    return { status: 403, code: 'LEVEL_TOO_HIGH', message: 'Chỉ chỉ định được role có cấp thấp hơn cấp của bạn.' }
   }
   return null
 }

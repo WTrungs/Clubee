@@ -21,7 +21,7 @@ function managedClub(userId: string, clubId: string, what: string) {
   const club = clubOf(clubId)
   if (!club) return { ok: false as const, response: problem(404, 'Không tìm thấy CLB.', 'CLUB_NOT_FOUND') }
   if (!canAccessClub(userId, clubId)) return { ok: false as const, response: notMember() }
-  if (!can(userId, clubId, 'MANAGE_MEMBERS')) return { ok: false as const, response: forbidden(clubId, 'MANAGE_MEMBERS', what) }
+  if (!can(userId, clubId, 'MEM-02')) return { ok: false as const, response: forbidden(clubId, 'MEM-02', what) }
   return { ok: true as const, club }
 }
 

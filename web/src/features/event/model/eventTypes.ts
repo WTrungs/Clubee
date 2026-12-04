@@ -289,6 +289,7 @@ export interface Registration {
   waitlistPosition: number | null
   registeredAt: string
   promotedAt: string | null
+  studentId: string | null
 }
 
 export interface CreateEventRequest {

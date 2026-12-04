@@ -1,8 +1,9 @@
 import type { Workload, WorkloadRow, WorkloadScope } from '@/features/task/model/taskTypes'
+import { can } from './mockAccess'
 import { db } from './db'
 import { leadsDepartment } from './mockClubReport'
 import { canAccessClub, departmentNameOf, membershipOf, personRef, ROSTER_STATUSES } from './mockMembers'
-import { EVENT_STAFF_ACTIVE, hasPosition, isBoardMember, positionHolderOf } from './mockPermissions'
+import { EVENT_STAFF_ACTIVE, hasPosition, positionHolderOf } from './mockPermissions'
 import { isTaskActive, isTaskOverdue, OPEN_TASK_STATUSES } from './mockScopes'
 import type { DbTask } from './seed/taskSeed'
 
@@ -11,7 +12,7 @@ const OPEN_STATUSES = OPEN_TASK_STATUSES
 /** FR-TASK-08: ban chủ nhiệm xem toàn CLB, từng ban, từng sự kiện; Trưởng ban, Phó ban xem ban mình; Trưởng BTC xem sự kiện mình. */
 export function workloadScopesOf(userId: string, clubId: string): WorkloadScope[] {
   if (!canAccessClub(userId, clubId)) return []
-  const board = isBoardMember(userId, clubId)
+  const board = can(userId, clubId, 'TASK-06')
   const departments = db.departments
     .filter((department) => department.clubId === clubId && department.status === 'ACTIVE' && (board || leadsDepartment(userId, department)))
     .toSorted((a, b) => a.name.localeCompare(b.name, 'vi'))

@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw'
 import { db, type DbClub } from '../db'
+import { forbidden } from '../mockAccess'
 import { canViewClubReport, clubReport, departmentReport, leadsDepartment, reportDepartmentsOf } from '../mockClubReport'
 import { API, currentUser, networkDelay, problem } from '../mockHttp'
 import { canAccessClub } from '../mockMembers'
@@ -44,7 +45,7 @@ export const clubReportHandlers = [
     if (!user.ok) return user.response
     const target = clubOf(user.value.id, String(params.clubId))
     if (!target.ok) return target.response
-    if (!canViewClubReport(user.value.id, target.club.id)) return problem(403, 'Báo cáo CLB chỉ ban chủ nhiệm xem được.', 'FORBIDDEN')
+    if (!canViewClubReport(user.value.id, target.club.id)) return forbidden(target.club.id, 'RPT-01', 'xem báo cáo CLB')
     const resolved = resolveReportRange(new URL(request.url), target.club)
     if (!resolved.ok) return problem(400, 'Kỳ chưa hợp lệ.', 'VALIDATION', resolved.errors)
     return HttpResponse.json(clubReport(target.club, resolved.range))
@@ -57,7 +58,7 @@ export const clubReportHandlers = [
     if (!user.ok) return user.response
     const target = clubOf(user.value.id, String(params.clubId))
     if (!target.ok) return target.response
-    if (!canViewClubReport(user.value.id, target.club.id)) return problem(403, 'Báo cáo CLB chỉ ban chủ nhiệm xem được.', 'FORBIDDEN')
+    if (!canViewClubReport(user.value.id, target.club.id)) return forbidden(target.club.id, 'RPT-01', 'xem báo cáo CLB')
     const url = new URL(request.url)
     const format = formatOf(url)
     if (format instanceof Response) return format

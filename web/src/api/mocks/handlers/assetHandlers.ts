@@ -24,7 +24,7 @@ export const ASSET_CATEGORIES: AssetCategory[] = ['INSTRUMENT', 'AUDIO_LIGHTING'
 
 export const notMember = () => problem(403, 'Bạn không phải thành viên của CLB này.', 'NOT_A_MEMBER')
 export const assetNotFound = () => problem(404, 'Không tìm thấy tài sản.', 'ASSET_NOT_FOUND')
-export const notAssetManager = (clubId: string) => forbidden(clubId, 'MANAGE_ASSETS', 'quản lý tài sản')
+export const notAssetManager = (clubId: string, code: `AST-${string}` = 'AST-01') => forbidden(clubId, code, 'quản lý tài sản')
 const conflict = () => problem(409, 'Tài sản vừa được người khác cập nhật. Tải lại để xem số liệu mới nhất.', 'VERSION_CONFLICT')
 
 export const assetOf = (clubId: string, assetId: unknown) => db.assets.find((asset) => asset.id === assetId && asset.clubId === clubId)

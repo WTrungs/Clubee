@@ -69,7 +69,7 @@ describe('where I may upload (FR-DOC-01, permission matrix)', () => {
     signInAs('u-thao')
     expect(await documentRepository.scopes('c-guitar')).toEqual([])
 
-    setTemplatePermission('c-guitar', 'DEPARTMENT_HEAD', 'MANAGE_DOCUMENTS', false)
+    setTemplatePermission('c-guitar', 'DEPARTMENT_HEAD', ['DOC-01', 'DOC-02', 'DOC-03'], false)
     signInAs('u-linh')
     expect(await documentRepository.scopes('c-guitar')).toEqual([])
   })

@@ -113,7 +113,7 @@ describe('report figures (FR-FIN-12, BR-FIN-02)', () => {
   })
 
   it('flags an expense approved and posted by the same person, including one from an advance', async () => {
-    setTemplatePermission('c-guitar', 'TREASURER', 'APPROVE_EXPENSE', true)
+    setTemplatePermission('c-guitar', 'TREASURER', ['FIN-04', 'FIN-06', 'FIN-08'], true)
     signInAs('u-linh')
     const advance = await advanceRepository.propose('c-guitar', { fundId: generalFundId('c-guitar'), amount: 120_000, purpose: 'In standee cho buổi tuyển thành viên', category: 'PRINTING', settleBy: vnDate(10) })
     signInAs('u-mai')

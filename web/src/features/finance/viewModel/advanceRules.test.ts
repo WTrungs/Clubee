@@ -132,9 +132,9 @@ describe('approving and disbursing (FR-FIN-07, ST-ADV)', () => {
 
   it('refuses when the treasurer lost the ledger right, or the fund cannot cover it (BR-FIN-08)', async () => {
     await transition('u-anh', 'APPROVE')
-    setTemplatePermission('c-guitar', 'TREASURER', 'RECORD_LEDGER', false)
+    setTemplatePermission('c-guitar', 'TREASURER', ['FIN-02', 'FIN-03', 'FIN-05', 'FIN-09', 'FIN-10', 'FIN-11', 'FIN-12'], false)
     expect((await fail(transition('u-mai', 'DISBURSE')))?.status).toBe(403)
-    setTemplatePermission('c-guitar', 'TREASURER', 'RECORD_LEDGER', true)
+    setTemplatePermission('c-guitar', 'TREASURER', ['FIN-02', 'FIN-03', 'FIN-05', 'FIN-09', 'FIN-10', 'FIN-11', 'FIN-12'], true)
     seeded().amount = 900_000_000
     const error = await fail(transition('u-mai', 'DISBURSE'))
     expect(error).toMatchObject({ status: 422, code: 'INSUFFICIENT_BALANCE' })

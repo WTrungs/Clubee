@@ -23,15 +23,15 @@ async function clubWrapper(clubId: string) {
 }
 
 describe('useAssignPositionViewModel (FR-ORG-02)', () => {
-  it('offers president and vice president only when the server allows it', async () => {
+  it('offers only roles of a lower level than the assigner, never the level 1 role', async () => {
     signInAs('u-mai')
-    const treasurer = renderHook(() => useAssignPositionViewModel({ role: 'PRESIDENT' }, () => {}), { wrapper: await clubWrapper('c-guitar') })
-    expect(treasurer.result.current.roleOptions).toEqual(['TREASURER', 'DEPARTMENT_HEAD', 'DEPARTMENT_VICE_HEAD'])
+    const treasurer = renderHook(() => useAssignPositionViewModel({ role: 'VICE_PRESIDENT' }, () => {}), { wrapper: await clubWrapper('c-guitar') })
+    expect(treasurer.result.current.roleOptions).toEqual(['DEPARTMENT_HEAD', 'DEPARTMENT_VICE_HEAD'])
     expect(treasurer.result.current.role).toBe('')
 
-    signInAs('u-huy')
-    const vice = renderHook(() => useAssignPositionViewModel({}, () => {}), { wrapper: await clubWrapper('c-guitar') })
-    expect(vice.result.current.roleOptions).toContain('PRESIDENT')
+    signInAs('u-anh')
+    const president = renderHook(() => useAssignPositionViewModel({}, () => {}), { wrapper: await clubWrapper('c-guitar') })
+    expect(president.result.current.roleOptions).toEqual(['VICE_PRESIDENT', 'TREASURER', 'DEPARTMENT_HEAD', 'DEPARTMENT_VICE_HEAD'])
   })
 
   it('drops the chosen person when the role changes, so a hidden choice is never sent', async () => {

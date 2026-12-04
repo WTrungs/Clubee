@@ -26,7 +26,7 @@ import { scheduleConflictsOf } from '../mockScheduleConflicts'
 import { auditExport, eventReportDocument, formatOf, reportFileResponse } from '../mockReportExports'
 import { newActivityBlocked } from '../mockClubStatus'
 import { API, currentUser, matchesKeyword, networkDelay, newId, paginate, problem, writer } from '../mockHttp'
-import { canAccessClub, departmentNameOf, eligibleMembers, isActiveMember, membershipOf, personRef as person } from '../mockMembers'
+import { canAccessClub, departmentNameOf, eligibleMembers, isActiveMember, membershipOf, personRef as person, studentFieldsOf } from '../mockMembers'
 import { normalizeEmail } from '../mockInvitations'
 import { isEmail } from '@/shared/lib/contactRules'
 import { eventAttendanceAvailable } from '../mockAttendance'
@@ -43,7 +43,7 @@ import {
   toMyRegistration,
   waitlistPosition,
 } from '../mockRegistrations'
-import { EVENT_STAFF_ACTIVE as STAFF_ACTIVE, endPositions, grantPosition, isBoardMember, positionHolderOf } from '../mockPermissions'
+import { EVENT_STAFF_ACTIVE as STAFF_ACTIVE, endPositions, grantPosition, positionHolderOf } from '../mockPermissions'
 import { can, forbidden } from '../mockAccess'
 import { eventTarget, notify } from '../mockNotifications'
 import {
@@ -101,17 +101,17 @@ const openAdvancesOfEvent = (event: DbEvent) => {
 const closable = (event: DbEvent) => event.status === 'ENDED' && openAdvancesOfEvent(event) === 0 && fundSettled(event)
 
 function eventActions(userId: string, event: DbEvent): EventAction[] {
-  const board = isBoardMember(userId, event.clubId)
+  const board = can(userId, event.clubId, 'EVT-02')
   const lead = isEventLead(userId, event)
-  const runs = can(userId, event.clubId, 'RUN_EVENT', eventScope(event))
+  const runs = (code: `EVT-${string}`) => can(userId, event.clubId, code, eventScope(event))
   const actions: EventAction[] = []
   if (event.status === 'DRAFT' && event.proposerId === userId) actions.push('SUBMIT')
-  if (event.status === 'PENDING_APPROVAL' && can(userId, event.clubId, 'APPROVE_EVENT')) actions.push('APPROVE', 'REJECT')
-  if (event.status === 'APPROVED' && runs) actions.push('OPEN_REGISTRATION')
-  if (registrationsEditable(event) && runs) actions.push('RESCHEDULE')
-  if (CANCELLABLE.includes(event.status) && can(userId, event.clubId, 'CREATE_EVENT')) actions.push('CANCEL')
-  if (closable(event) && runs) actions.push('CLOSE')
-  if (STAFF_ACTIVE.includes(event.status) && can(userId, event.clubId, 'MANAGE_EVENT_STAFF', eventScope(event))) actions.push('MANAGE_SUBCOMMITTEES')
+  if (event.status === 'PENDING_APPROVAL' && can(userId, event.clubId, 'EVT-05')) actions.push('APPROVE', 'REJECT')
+  if (event.status === 'APPROVED' && runs('EVT-04')) actions.push('OPEN_REGISTRATION')
+  if (registrationsEditable(event) && runs('EVT-04')) actions.push('RESCHEDULE')
+  if (CANCELLABLE.includes(event.status) && can(userId, event.clubId, 'EVT-03')) actions.push('CANCEL')
+  if (closable(event) && runs('EVT-09')) actions.push('CLOSE')
+  if (STAFF_ACTIVE.includes(event.status) && runs('EVT-06')) actions.push('MANAGE_SUBCOMMITTEES')
   if (lead) actions.push('DECIDE_STAFF_REQUESTS')
   if (registrationOpen(event) && isActiveMember(userId, event.clubId) && !myRegistration(userId, event)) actions.push('REGISTER')
   // Ban chủ nhiệm CLB đồng tổ chức xem cơ cấu và báo cáo, không xem danh sách tham dự (FR-EVT-09, FR-RPT-05).
@@ -195,9 +195,9 @@ function toSubcommittee(subcommittee: DbSubcommittee, event: DbEvent, userId: st
     }))
   const leadId = positionHolderOf('SUBCOMMITTEE_LEAD', subcommittee.id, historyOnly(event))
   const active = STAFF_ACTIVE.includes(event.status)
-  const canInvite = active && can(userId, event.clubId, 'MANAGE_EVENT_STAFF', { type: 'SUBCOMMITTEE', id: subcommittee.id })
+  const canInvite = active && can(userId, event.clubId, 'EVT-07', { type: 'SUBCOMMITTEE', id: subcommittee.id })
   // Thêm CTV, nhân sự CLB đồng tổ chức, đổi trưởng cần quyền ở cả sự kiện, nên trưởng tiểu ban không làm được (FR-EVT-07, 08).
-  const managesEvent = active && can(userId, event.clubId, 'MANAGE_EVENT_STAFF', eventScope(event))
+  const managesEvent = active && can(userId, event.clubId, 'EVT-08', eventScope(event))
   const actions: SubcommitteeAction[] = [
     ...(canInvite ? (['INVITE_MEMBER'] as const) : []),
     ...(managesEvent ? (['ADD_COLLABORATOR'] as const) : []),
@@ -293,8 +293,8 @@ const isSubcommitteeStaff = (subcommittee: DbSubcommittee, userId: string) => st
 
 /** FR-EVT-08: thêm thành viên của CLB đồng tổ chức đang Chấp nhận vào tiểu ban; quyền ở cả sự kiện, người phải thuộc CLB đó. */
 function addCoHostStaff(event: DbEvent, subcommittee: DbSubcommittee, actorId: string, userId: string, coHostId: string) {
-  if (!can(actorId, event.clubId, 'MANAGE_EVENT_STAFF', eventScope(event))) {
-    return forbidden(event.clubId, 'MANAGE_EVENT_STAFF', 'thêm nhân sự CLB đồng tổ chức', eventScope(event))
+  if (!can(actorId, event.clubId, 'EVT-08', eventScope(event))) {
+    return forbidden(event.clubId, 'EVT-08', 'thêm nhân sự CLB đồng tổ chức', eventScope(event))
   }
   const coHost = acceptedCoHost(event.id, coHostId)
   if (!coHost) return problem(422, 'CLB này không còn đồng tổ chức sự kiện.', 'CO_HOST_NOT_ACTIVE')
@@ -357,7 +357,7 @@ export const eventHandlers = [
     const clubId = String(params.clubId)
     const handover = openHandoverOf(clubId)
     const appointee = handover !== undefined && isBoardAppointee(user.value.id, handover)
-    const appoints = can(user.value.id, clubId, 'CREATE_EVENT') || can(user.value.id, clubId, 'APPROVE_EVENT')
+    const appoints = can(user.value.id, clubId, 'EVT-01') || can(user.value.id, clubId, 'EVT-05')
     if (!appoints && !appointee) return problem(403, 'Chỉ ban chủ nhiệm được chỉ định Trưởng BTC.', 'FORBIDDEN')
     return HttpResponse.json(memberCandidates(clubId, null))
   }),
@@ -368,7 +368,7 @@ export const eventHandlers = [
     if (!user.ok) return user.response
     const clubId = String(params.clubId)
     // Người có quyền tạo sự kiện thì sự kiện được duyệt ngay; người khác chỉ gửi đề xuất (FR-EVT-01, 02).
-    const creates = can(user.value.id, clubId, 'CREATE_EVENT')
+    const creates = can(user.value.id, clubId, 'EVT-01')
     if (!creates && !isActiveMember(user.value.id, clubId)) return problem(403, 'Chỉ thành viên của CLB được đề xuất sự kiện.', 'FORBIDDEN')
     const body = (await request.json()) as Partial<CreateEventRequest>
     const name = (body.name ?? '').trim()
@@ -446,7 +446,7 @@ export const eventHandlers = [
       return problem(409, 'Sự kiện vừa được người khác cập nhật. Tải lại để xem trạng thái mới nhất.', 'VERSION_CONFLICT')
     }
     const clubId = event.clubId
-    const runs = can(user.value.id, clubId, 'RUN_EVENT', eventScope(event))
+    const runs = (code: `EVT-${string}`) => can(user.value.id, clubId, code, eventScope(event))
     const reason = (body.reason ?? '').trim()
     const invalid = () => problem(422, `Không thể thực hiện khi sự kiện đang ở trạng thái ${statusLabel[event.status]}.`, 'INVALID_TRANSITION')
     const needReason = () => problem(400, 'Vui lòng nhập lý do.', 'VALIDATION', [{ field: 'reason', message: 'Nhập ít nhất 5 ký tự.' }])
@@ -460,7 +460,7 @@ export const eventHandlers = [
         break
       case 'APPROVE': {
         if (event.status !== 'PENDING_APPROVAL') return invalid()
-        if (!can(user.value.id, clubId, 'APPROVE_EVENT')) return forbidden(clubId, 'APPROVE_EVENT', 'duyệt đề xuất sự kiện')
+        if (!can(user.value.id, clubId, 'EVT-05')) return forbidden(clubId, 'EVT-05', 'duyệt đề xuất sự kiện')
         const leadId = body.leadUserId ?? event.proposerId
         if (!memberCandidates(event.clubId, null).some((candidate) => candidate.id === leadId)) {
           return problem(422, 'Người được chọn không đủ điều kiện làm Trưởng BTC. Hãy chỉ định thành viên khác.', 'LEAD_NOT_ELIGIBLE')
@@ -474,19 +474,19 @@ export const eventHandlers = [
       }
       case 'REJECT':
         if (event.status !== 'PENDING_APPROVAL') return invalid()
-        if (!can(user.value.id, clubId, 'APPROVE_EVENT')) return forbidden(clubId, 'APPROVE_EVENT', 'từ chối đề xuất')
+        if (!can(user.value.id, clubId, 'EVT-05')) return forbidden(clubId, 'EVT-05', 'từ chối đề xuất')
         if (reason.length < 5) return needReason()
         event.status = 'DRAFT'
         event.rejectionReason = reason
         break
       case 'OPEN_REGISTRATION':
         if (event.status !== 'APPROVED') return invalid()
-        if (!runs) return forbidden(clubId, 'RUN_EVENT', 'mở đăng ký', eventScope(event))
+        if (!runs('EVT-04')) return forbidden(clubId, 'EVT-04', 'mở đăng ký', eventScope(event))
         event.status = 'REGISTRATION_OPEN'
         break
       case 'CANCEL':
         if (!CANCELLABLE.includes(event.status)) return problem(422, 'Sự kiện đã diễn ra thì chỉ có thể quyết toán rồi đóng, không hủy được.', 'INVALID_TRANSITION')
-        if (!can(user.value.id, clubId, 'CREATE_EVENT')) return forbidden(clubId, 'CREATE_EVENT', 'hủy sự kiện')
+        if (!can(user.value.id, clubId, 'EVT-03')) return forbidden(clubId, 'EVT-03', 'hủy sự kiện')
         if (reason.length < 5) return needReason()
         notify(cancellationRecipients(event), {
           clubId: event.clubId,
@@ -504,7 +504,7 @@ export const eventHandlers = [
         break
       case 'CLOSE': {
         if (event.status !== 'ENDED') return invalid()
-        if (!runs) return forbidden(clubId, 'RUN_EVENT', 'đóng sự kiện', eventScope(event))
+        if (!runs('EVT-09')) return forbidden(clubId, 'EVT-09', 'đóng sự kiện', eventScope(event))
         // Tạm ứng kiểm trước quỹ: phải chốt hết tạm ứng thì mới quyết toán quỹ được, nên câu báo chỉ đúng việc cần làm trước.
         const openAdvances = openAdvancesOfEvent(event)
         if (openAdvances > 0) {
@@ -574,7 +574,7 @@ export const eventHandlers = [
     const event = findEvent(params)
     if (!event || !canViewEvent(user.value.id, event)) return problem(404, 'Không tìm thấy sự kiện.', 'EVENT_NOT_FOUND')
     if (!eventActions(user.value.id, event).includes('MANAGE_SUBCOMMITTEES')) {
-      return forbidden(event.clubId, 'MANAGE_EVENT_STAFF', 'lập tiểu ban', eventScope(event))
+      return forbidden(event.clubId, 'EVT-06', 'lập tiểu ban', eventScope(event))
     }
     const body = (await request.json()) as Partial<CreateSubcommitteeRequest>
     const name = (body.name ?? '').trim()
@@ -625,8 +625,8 @@ export const eventHandlers = [
       candidates.map((candidate) => ({ ...candidate, conflicts: scheduleConflictsOf(candidate.id, { startAt: event.startAt, endAt: event.endAt, excludeEventId: event.id }, event.clubId) }))
     if (!coHostId) return HttpResponse.json(withConflicts(memberCandidates(event.clubId, keyword)))
     // Nhân sự CLB đồng tổ chức chỉ người có quyền ở cả sự kiện thêm được (FR-EVT-08).
-    if (!can(user.value.id, event.clubId, 'MANAGE_EVENT_STAFF', eventScope(event))) {
-      return forbidden(event.clubId, 'MANAGE_EVENT_STAFF', 'thêm nhân sự CLB đồng tổ chức', eventScope(event))
+    if (!can(user.value.id, event.clubId, 'EVT-08', eventScope(event))) {
+      return forbidden(event.clubId, 'EVT-08', 'thêm nhân sự CLB đồng tổ chức', eventScope(event))
     }
     const coHost = acceptedCoHost(event.id, coHostId)
     if (!coHost) return problem(422, 'CLB này không còn đồng tổ chức sự kiện.', 'CO_HOST_NOT_ACTIVE')
@@ -641,7 +641,7 @@ export const eventHandlers = [
     const subcommittee = db.subcommittees.find((candidate) => candidate.id === params.subcommitteeId && candidate.eventId === params.eventId)
     if (!event || !subcommittee || !canViewEvent(user.value.id, event)) return problem(404, 'Không tìm thấy tiểu ban.', 'NOT_FOUND')
     if (!toSubcommittee(subcommittee, event, user.value.id).allowedActions.includes('INVITE_MEMBER')) {
-      return forbidden(event.clubId, 'MANAGE_EVENT_STAFF', 'mời nhân sự vào tiểu ban này', { type: 'SUBCOMMITTEE', id: subcommittee.id })
+      return forbidden(event.clubId, 'EVT-07', 'mời nhân sự vào tiểu ban này', { type: 'SUBCOMMITTEE', id: subcommittee.id })
     }
     const body = (await request.json()) as { userId?: string; coHostId?: string | null }
     if (body.coHostId) return addCoHostStaff(event, subcommittee, user.value.id, body.userId ?? '', body.coHostId)
@@ -663,8 +663,8 @@ export const eventHandlers = [
     const event = findEvent(params)
     const subcommittee = db.subcommittees.find((candidate) => candidate.id === params.subcommitteeId && candidate.eventId === params.eventId)
     if (!event || !subcommittee || !canViewEvent(user.value.id, event)) return problem(404, 'Không tìm thấy tiểu ban.', 'NOT_FOUND')
-    if (!can(user.value.id, event.clubId, 'MANAGE_EVENT_STAFF', eventScope(event))) {
-      return forbidden(event.clubId, 'MANAGE_EVENT_STAFF', 'thêm cộng tác viên cho sự kiện', eventScope(event))
+    if (!can(user.value.id, event.clubId, 'EVT-08', eventScope(event))) {
+      return forbidden(event.clubId, 'EVT-08', 'thêm cộng tác viên cho sự kiện', eventScope(event))
     }
     if (!STAFF_ACTIVE.includes(event.status)) return problem(422, `Sự kiện ${statusLabel[event.status]} nên không thêm nhân sự được.`, 'EVENT_READ_ONLY')
     const body = (await request.json()) as { email?: string }
@@ -699,8 +699,8 @@ export const eventHandlers = [
     const event = findEvent(params)
     const subcommittee = db.subcommittees.find((candidate) => candidate.id === params.subcommitteeId && candidate.eventId === params.eventId)
     if (!event || !subcommittee || !canViewEvent(user.value.id, event)) return problem(404, 'Không tìm thấy tiểu ban.', 'NOT_FOUND')
-    if (!can(user.value.id, event.clubId, 'MANAGE_EVENT_STAFF', eventScope(event))) {
-      return forbidden(event.clubId, 'MANAGE_EVENT_STAFF', 'đổi trưởng tiểu ban', eventScope(event))
+    if (!can(user.value.id, event.clubId, 'EVT-06', eventScope(event))) {
+      return forbidden(event.clubId, 'EVT-06', 'đổi trưởng tiểu ban', eventScope(event))
     }
     if (!STAFF_ACTIVE.includes(event.status)) return problem(422, `Sự kiện ${statusLabel[event.status]} nên không đổi nhân sự được.`, 'EVENT_READ_ONLY')
     const body = (await request.json()) as Partial<SetSubcommitteeLeadRequest>
@@ -751,6 +751,7 @@ export const eventHandlers = [
     const url = new URL(request.url)
     const keyword = url.searchParams.get('q')
     const order = (registration: DbRegistration) => (holdsSeat(registration) ? 0 : 1)
+    const seesStudentIds = can(user.value.id, event.clubId, 'MEM-01', eventScope(event))
     const rows: Registration[] = activeRegistrations(event.id)
       .filter((registration) => matchesKeyword(attendeeOf(registration).fullName, keyword))
       .sort((a, b) => order(a) - order(b) || Date.parse(a.registeredAt) - Date.parse(b.registeredAt))
@@ -762,6 +763,7 @@ export const eventHandlers = [
         waitlistPosition: waitlistPosition(registration),
         registeredAt: registration.registeredAt,
         promotedAt: registration.promotedAt,
+        studentId: seesStudentIds && registration.userId !== null ? studentFieldsOf(event.clubId, registration.userId).studentId : null,
       }))
     return HttpResponse.json(paginate(rows, url, 20))
   }),
@@ -819,7 +821,7 @@ export const eventHandlers = [
     if (!user.ok) return user.response
     const event = findEvent(params)
     if (!event || !canViewEvent(user.value.id, event)) return problem(404, 'Không tìm thấy sự kiện.', 'EVENT_NOT_FOUND')
-    if (!can(user.value.id, event.clubId, 'RUN_EVENT', eventScope(event))) return forbidden(event.clubId, 'RUN_EVENT', 'dời thời gian sự kiện', eventScope(event))
+    if (!can(user.value.id, event.clubId, 'EVT-04', eventScope(event))) return forbidden(event.clubId, 'EVT-04', 'dời thời gian sự kiện', eventScope(event))
     const body = (await request.json()) as Partial<RescheduleEventRequest>
     if (body.version !== event.version) return problem(409, 'Sự kiện vừa được người khác cập nhật. Tải lại để xem thời gian mới nhất.', 'VERSION_CONFLICT')
     if (!RESCHEDULABLE.includes(event.status)) {

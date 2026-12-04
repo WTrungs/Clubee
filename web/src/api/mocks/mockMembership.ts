@@ -109,7 +109,7 @@ export function resignFromClub(membership: DbMembership, reason: string): void {
 export function toLeaveRequest(request: DbLeaveRequest, viewerId: string): LeaveRequest {
   const membership = db.memberships.find((candidate) => candidate.id === request.membershipId)
   const pending = request.status === 'PENDING'
-  const decides = pending && request.userId !== viewerId && can(viewerId, request.clubId, 'MANAGE_MEMBERS')
+  const decides = pending && request.userId !== viewerId && can(viewerId, request.clubId, 'MEM-05')
   return {
     id: request.id,
     membershipId: request.membershipId,

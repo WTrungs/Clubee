@@ -132,7 +132,7 @@ describe('useTaskEditViewModel (FR-TASK-05, NFR-REL-03)', () => {
       result.current.selectOwner('u-vy')
       result.current.reassignForm.setValue('reason', 'Hà đang làm poster.')
     })
-    setTemplatePermission('c-guitar', 'DEPARTMENT_HEAD', 'ASSIGN_TASK', false)
+    setTemplatePermission('c-guitar', 'DEPARTMENT_HEAD', ['TASK-01', 'TASK-02', 'TASK-03', 'TASK-04', 'TASK-05', 'TASK-06', 'TASK-07'], false)
     await act(() => result.current.submitReassign())
     await waitFor(() => expect(result.current.errorMessage).toMatch(/^Chỉ .+ được đổi người làm việc trong phạm vi này\.$/))
     expect(result.current.mode).toBe('reassign')

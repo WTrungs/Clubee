@@ -1,4 +1,5 @@
 import { http, HttpResponse } from 'msw'
+import { can, forbidden } from '../mockAccess'
 import type { InterviewSlotRequest, UpdateInterviewSlotRequest } from '@/features/recruitment/model/recruitmentTypes'
 import { formatDateTime } from '@/shared/format/formatDate'
 import { db, type DbInterviewSlot } from '../db'
@@ -7,11 +8,10 @@ import { canAccessClub } from '../mockMembers'
 import { API, currentUser, networkDelay, newId, problem, writer } from '../mockHttp'
 import { bookingBlocker, bookingOf, bookedCount, bookingsOfSlot, isFinalized, myInterviewOf, parseSlot, slotStarted, toInterviewSlot, waitingApplicantsOf } from '../mockInterviews'
 import { applicationTarget, notify } from '../mockNotifications'
-import { isBoardMember } from '../mockPermissions'
 import { nowIso } from '../mockTime'
 
 const notMember = () => problem(403, 'Bạn không phải thành viên của CLB này.', 'NOT_A_MEMBER')
-const boardOnly = () => problem(403, 'Chỉ ban chủ nhiệm quản lý ca phỏng vấn.', 'FORBIDDEN')
+const boardOnly = (clubId: string) => forbidden(clubId, 'REC-05', 'quản lý ca phỏng vấn')
 const findRecruitment = (clubId: string, id: unknown) => db.recruitments.find((recruitment) => recruitment.id === id && recruitment.clubId === clubId)
 const findSlot = (recruitmentId: string, id: unknown) => db.interviewSlots.find((slot) => slot.id === id && slot.recruitmentId === recruitmentId)
 const finalizedProblem = () => problem(422, 'Đợt tuyển đã chốt kết quả nên không đổi ca phỏng vấn được nữa.', 'RECRUITMENT_FINALIZED')
@@ -28,7 +28,7 @@ export const interviewHandlers = [
     if (!user.ok) return user.response
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
-    if (!isBoardMember(user.value.id, clubId)) return boardOnly()
+    if (!can(user.value.id, clubId, 'REC-05')) return boardOnly(clubId)
     const recruitment = findRecruitment(clubId, params.recruitmentId)
     if (!recruitment) return problem(404, 'Không tìm thấy đợt tuyển.', 'RECRUITMENT_NOT_FOUND')
     const roundId = new URL(request.url).searchParams.get('roundId')
@@ -46,7 +46,7 @@ export const interviewHandlers = [
     if (!user.ok) return user.response
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
-    if (!isBoardMember(user.value.id, clubId)) return boardOnly()
+    if (!can(user.value.id, clubId, 'REC-05')) return boardOnly(clubId)
     const recruitment = findRecruitment(clubId, params.recruitmentId)
     if (!recruitment) return problem(404, 'Không tìm thấy đợt tuyển.', 'RECRUITMENT_NOT_FOUND')
     if (isFinalized(recruitment)) return finalizedProblem()
@@ -73,7 +73,7 @@ export const interviewHandlers = [
     if (!user.ok) return user.response
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
-    if (!isBoardMember(user.value.id, clubId)) return boardOnly()
+    if (!can(user.value.id, clubId, 'REC-05')) return boardOnly(clubId)
     const recruitment = findRecruitment(clubId, params.recruitmentId)
     const slot = recruitment && findSlot(recruitment.id, params.slotId)
     if (!recruitment || !slot) return problem(404, 'Không tìm thấy ca phỏng vấn.', 'SLOT_NOT_FOUND')
@@ -102,7 +102,7 @@ export const interviewHandlers = [
     if (!user.ok) return user.response
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
-    if (!isBoardMember(user.value.id, clubId)) return boardOnly()
+    if (!can(user.value.id, clubId, 'REC-05')) return boardOnly(clubId)
     const recruitment = findRecruitment(clubId, params.recruitmentId)
     const slot = recruitment && findSlot(recruitment.id, params.slotId)
     if (!recruitment || !slot) return problem(404, 'Không tìm thấy ca phỏng vấn.', 'SLOT_NOT_FOUND')

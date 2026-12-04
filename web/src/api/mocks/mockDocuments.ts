@@ -1,8 +1,8 @@
 import type { DocumentAction, DocumentDetail, DocumentOwner, DocumentScopeOption, DocumentSummary, DocumentVersion } from '@/features/document/model/documentTypes'
 import { db, type DbDocument } from './db'
-import { can, type AccessScope } from './mockAccess'
+import { can, canAny, type AccessScope } from './mockAccess'
 import { canAccessClub, personRef } from './mockMembers'
-import { EVENT_STAFF_ACTIVE, isBoardMember } from './mockPermissions'
+import { EVENT_STAFF_ACTIVE } from './mockPermissions'
 import { isEventLead, isEventStaff } from './mockStaffEvents'
 
 export function ownerOf(document: Pick<DbDocument, 'clubId' | 'ownerType' | 'ownerId'>): DocumentOwner {
@@ -32,28 +32,28 @@ function belongsToOwner(userId: string, document: DbDocument): boolean {
 }
 
 /** FR-DOC-04: tài liệu đã ẩn chỉ còn ban chủ nhiệm thấy. */
-export const hiddenFrom = (userId: string, document: DbDocument) => document.hidden !== null && !isBoardMember(userId, document.clubId)
+export const hiddenFrom = (userId: string, document: DbDocument) => document.hidden !== null && !can(userId, document.clubId, 'DOC-04')
 
 /** FR-DOC-02: quyền xem tính lại mỗi lần đọc; ban chủ nhiệm xem mọi tài liệu của CLB mình. */
 export function canViewDocument(userId: string, document: DbDocument): boolean {
   if (!canAccessClub(userId, document.clubId)) return false
-  if (isBoardMember(userId, document.clubId)) return true
+  if (can(userId, document.clubId, 'DOC-04')) return true
   if (document.hidden) return false
   if (document.visibility === 'CLUB') return true
   if (document.visibility === 'OWNER') return belongsToOwner(userId, document)
   return false
 }
 
-/** Những nơi người dùng được tải lên theo quyền `MANAGE_DOCUMENTS` (role của CLB). */
+/** Những nơi người dùng được tải lên theo quyền DOC-01 (role của CLB). */
 export function documentScopesFor(userId: string, clubId: string): DocumentScopeOption[] {
   if (!canAccessClub(userId, clubId)) return []
   const scopes: DocumentScopeOption[] = []
-  if (can(userId, clubId, 'MANAGE_DOCUMENTS')) scopes.push({ type: 'CLUB', id: null, name: 'Toàn CLB' })
+  if (can(userId, clubId, 'DOC-01')) scopes.push({ type: 'CLUB', id: null, name: 'Toàn CLB' })
   for (const department of db.departments.filter((candidate) => candidate.clubId === clubId && candidate.status === 'ACTIVE').toSorted((a, b) => a.name.localeCompare(b.name, 'vi'))) {
-    if (can(userId, clubId, 'MANAGE_DOCUMENTS', { type: 'DEPARTMENT', id: department.id })) scopes.push({ type: 'DEPARTMENT', id: department.id, name: `Ban ${department.name}` })
+    if (can(userId, clubId, 'DOC-01', { type: 'DEPARTMENT', id: department.id })) scopes.push({ type: 'DEPARTMENT', id: department.id, name: `Ban ${department.name}` })
   }
   for (const event of db.events.filter((candidate) => candidate.clubId === clubId && EVENT_STAFF_ACTIVE.includes(candidate.status))) {
-    if (can(userId, clubId, 'MANAGE_DOCUMENTS', { type: 'EVENT', id: event.id })) scopes.push({ type: 'EVENT', id: event.id, name: `Sự kiện ${event.name}` })
+    if (can(userId, clubId, 'DOC-01', { type: 'EVENT', id: event.id })) scopes.push({ type: 'EVENT', id: event.id, name: `Sự kiện ${event.name}` })
   }
   return scopes
 }
@@ -65,8 +65,8 @@ export function ownerScopeOf(document: Pick<DbDocument, 'ownerType' | 'ownerId'>
   return { type: 'CLUB' }
 }
 
-/** Người quản lý nơi sở hữu: có `MANAGE_DOCUMENTS` ở phạm vi đó (ban chủ nhiệm phủ mọi nơi). */
-export const managesDocument = (userId: string, document: DbDocument) => can(userId, document.clubId, 'MANAGE_DOCUMENTS', ownerScopeOf(document))
+/** Người quản lý nơi sở hữu: có DOC-02 hoặc DOC-03 ở phạm vi đó (ban chủ nhiệm phủ mọi nơi). */
+export const managesDocument = (userId: string, document: DbDocument) => canAny(userId, document.clubId, ['DOC-02', 'DOC-03'], ownerScopeOf(document))
 
 /** FR-DOC-03: người tạo tài liệu còn xem được, hoặc người quản lý nơi sở hữu, được tải phiên bản mới. */
 export function canUploadVersion(userId: string, document: DbDocument): boolean {
@@ -75,7 +75,7 @@ export function canUploadVersion(userId: string, document: DbDocument): boolean 
 }
 
 export function documentActions(userId: string, document: DbDocument): DocumentAction[] {
-  if (document.hidden) return isBoardMember(userId, document.clubId) ? ['RESTORE'] : []
+  if (document.hidden) return can(userId, document.clubId, 'DOC-04') ? ['RESTORE'] : []
   return [...(canUploadVersion(userId, document) ? (['UPLOAD_VERSION'] as const) : []), ...(managesDocument(userId, document) ? (['HIDE'] as const) : [])]
 }
 

@@ -1,4 +1,5 @@
 import type { EventProgress, EventReport, EventStaffStats, TaskProgressCounts } from '@/features/event/model/eventTypes'
+import { can } from './mockAccess'
 import { db } from './db'
 import { guestStats } from './mockGuests'
 import { eventActivity, eventAttendanceAvailable, isAttendanceOpen, sheetEntries, sheetStateOf } from './mockAttendance'
@@ -6,7 +7,7 @@ import { tallyAttendance } from './mockAttendanceStats'
 import { openAdvanceCountOf } from './mockAdvances'
 import { PENDING_STATUSES, canViewFund, canViewRequests, eventFundOf, flowFor, fundBalance } from './mockFinance'
 import { personRef } from './mockMembers'
-import { isBoardMember, positionHolderOf } from './mockPermissions'
+import { positionHolderOf } from './mockPermissions'
 import { isTaskOverdue, OPEN_TASK_STATUSES } from './mockScopes'
 import { isEventLead } from './mockStaffEvents'
 import type { DbEvent } from './seed/eventSeed'
@@ -43,7 +44,7 @@ export function eventProgress(event: DbEvent): EventProgress {
 }
 
 /** Chi tiết theo người chỉ Trưởng BTC và ban chủ nhiệm CLB chủ trì xem (FR-RPT-03, phần BTC). */
-export const canViewStaffStats = (userId: string, event: DbEvent) => isBoardMember(userId, event.clubId) || isEventLead(userId, event)
+export const canViewStaffStats = (userId: string, event: DbEvent) => can(userId, event.clubId, 'RPT-03') || isEventLead(userId, event)
 
 function registrationStats(event: DbEvent): EventReport['registrations'] {
   const count = (status: string) => db.registrations.filter((registration) => registration.eventId === event.id && registration.status === status).length

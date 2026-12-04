@@ -32,8 +32,7 @@ import { financeTarget, notify } from '../mockNotifications'
 import { isRealDate, nowIso, shiftDate, vnToday } from '../mockTime'
 import type { DbAdvance, DbAdvanceLine } from '../seed/advanceSeed'
 
-// FR-FIN-07: đề xuất, duyệt hoặc từ chối, ghi Đã ứng. Quyền theo bảng ở kế hoạch đợt 7: đề xuất qua `canProposeIn`, duyệt qua
-// `canApproveIn`, ghi Đã ứng cần `RECORD_LEDGER`; người đề xuất không tự duyệt.
+// FR-FIN-07: đề xuất cần FIN-07, duyệt hoặc từ chối cần FIN-08, ghi Đã ứng và quyết toán cần FIN-09; người đề xuất không tự duyệt.
 // FR-FIN-08: người ứng nộp chứng từ nhiều lần; người giữ sổ xác nhận hoặc trả lại từng lần, rồi chốt: hoàn phần thừa, chi bổ
 // sung phần thiếu (đi qua duyệt như khoản chi thường), hoặc khớp.
 
@@ -195,7 +194,7 @@ export const advanceHandlers = [
     const body = (await request.json()) as Partial<ProposeAdvanceRequest>
     const fund = db.funds.find((candidate) => candidate.id === body.fundId && candidate.clubId === clubId)
     if (!fund) return problem(400, 'Chọn quỹ tạm ứng.', 'VALIDATION', [{ field: 'fundId', message: 'Quỹ không hợp lệ.' }])
-    if (!canProposeIn(user.value.id, fund)) return forbidden(clubId, 'PROPOSE_EXPENSE', `đề xuất tạm ứng từ ${fundName(fund)}`)
+    if (!canProposeIn(user.value.id, fund, 'FIN-07')) return forbidden(clubId, 'FIN-07', `đề xuất tạm ứng từ ${fundName(fund)}`)
     if (fund.status !== 'OPEN') return problem(422, 'Quỹ đã quyết toán, không nhận tạm ứng mới.', 'FUND_SETTLED')
     // BR-FIN-05: đang có tạm ứng quá hạn ở CLB thì chưa được ứng thêm.
     const overdue = overdueAdvanceOf(user.value.id, clubId)
@@ -232,7 +231,7 @@ export const advanceHandlers = [
       version: 1,
     }
     db.advances.push(advance)
-    notify(approversOf(fund), {
+    notify(approversOf(fund, 'FIN-08'), {
       clubId,
       category: 'FINANCE',
       title: `Tạm ứng chờ duyệt: ${advance.purpose}`,
@@ -264,7 +263,7 @@ export const advanceHandlers = [
       case 'APPROVE':
       case 'REJECT': {
         const verb = body.action === 'APPROVE' ? 'duyệt' : 'từ chối'
-        if (!canApproveIn(userId, fund)) return forbidden(clubId, 'APPROVE_EXPENSE', `${verb} tạm ứng ở ${fundName(fund)}`)
+        if (!canApproveIn(userId, fund, 'FIN-08')) return forbidden(clubId, 'FIN-08', `${verb} tạm ứng ở ${fundName(fund)}`)
         if (advance.requesterId === userId) return problem(403, 'Bạn không tự duyệt tạm ứng của mình được.', 'SELF_APPROVAL')
         if (body.version !== advance.version) return conflict()
         if (advance.status !== 'PROPOSED') return invalid()
@@ -281,14 +280,14 @@ export const advanceHandlers = [
         })
         if (body.action === 'APPROVE') {
           notify([advance.requesterId], { clubId, category: 'FINANCE', title: `Tạm ứng đã được duyệt: ${advance.purpose}`, body: 'Chờ Thủ quỹ ghi đã ứng.', target, actorId: userId })
-          notify(ledgerKeepersOf(clubId), { clubId, category: 'FINANCE', title: `Tạm ứng chờ ghi đã ứng: ${advance.purpose}`, body: `${formatMoney(advance.amount)} từ ${fundName(fund)}.`, target, actorId: userId })
+          notify(ledgerKeepersOf(clubId, 'FIN-09'), { clubId, category: 'FINANCE', title: `Tạm ứng chờ ghi đã ứng: ${advance.purpose}`, body: `${formatMoney(advance.amount)} từ ${fundName(fund)}.`, target, actorId: userId })
         } else {
           notify([advance.requesterId], { clubId, category: 'FINANCE', title: `Tạm ứng bị từ chối: ${advance.purpose}`, body: `Lý do: ${reason}`, target, actorId: userId })
         }
         break
       }
       case 'DISBURSE': {
-        if (!keepsLedger(userId, clubId)) return forbidden(clubId, 'RECORD_LEDGER', 'ghi đã ứng')
+        if (!keepsLedger(userId, clubId, 'FIN-09')) return forbidden(clubId, 'FIN-09', 'ghi đã ứng')
         if (body.version !== advance.version) return conflict()
         if (advance.status !== 'APPROVED') return invalid()
         if (fund.status !== 'OPEN') return problem(422, 'Quỹ đã quyết toán, không ghi thêm giao dịch.', 'FUND_SETTLED')
@@ -353,7 +352,7 @@ export const advanceHandlers = [
     }
     advance.lines.push(line)
     advance.version += 1
-    notify(ledgerKeepersOf(clubId), {
+    notify(ledgerKeepersOf(clubId, 'FIN-09'), {
       clubId,
       category: 'FINANCE',
       title: `Chứng từ quyết toán chờ xác nhận: ${advance.purpose}`,
@@ -374,7 +373,7 @@ export const advanceHandlers = [
     const advance = findAdvance(clubId, params.advanceId)
     if (!advance) return problem(404, 'Không tìm thấy tạm ứng.', 'ADVANCE_NOT_FOUND')
     const userId = user.value.id
-    if (!keepsLedger(userId, clubId)) return forbidden(clubId, 'RECORD_LEDGER', 'xác nhận chứng từ quyết toán')
+    if (!keepsLedger(userId, clubId, 'FIN-09')) return forbidden(clubId, 'FIN-09', 'xác nhận chứng từ quyết toán')
     const line = advance.lines.find((candidate) => candidate.id === params.lineId)
     if (!line) return problem(404, 'Không tìm thấy lần nộp chứng từ.', 'LINE_NOT_FOUND')
     const body = (await request.json()) as Partial<SettlementLineDecisionRequest>
@@ -413,7 +412,7 @@ export const advanceHandlers = [
     const fund = advance ? fundOfAdvance(advance) : undefined
     if (!advance || !fund) return problem(404, 'Không tìm thấy tạm ứng.', 'ADVANCE_NOT_FOUND')
     const userId = user.value.id
-    if (!keepsLedger(userId, clubId)) return forbidden(clubId, 'RECORD_LEDGER', 'chốt quyết toán tạm ứng')
+    if (!keepsLedger(userId, clubId, 'FIN-09')) return forbidden(clubId, 'FIN-09', 'chốt quyết toán tạm ứng')
     const body = (await request.json()) as Partial<CloseAdvanceRequest>
     if (body.version !== advance.version) return conflictProblem()
     if (!HELD_STATUSES.includes(advance.status)) return problem(422, `Không thể chốt khi tạm ứng đang ở trạng thái ${statusLabel[advance.status]}.`, 'INVALID_TRANSITION')
@@ -462,7 +461,7 @@ export const advanceHandlers = [
         userId,
       )
       // Người ứng không tự duyệt được khoản này nên không báo cho họ.
-      notify(approversOf(fund).filter((approverId) => approverId !== advance.requesterId), {
+      notify(approversOf(fund, 'FIN-08').filter((approverId) => approverId !== advance.requesterId), {
         clubId,
         category: 'FINANCE',
         title: `Khoản chi cần duyệt: ${transaction.description}`,

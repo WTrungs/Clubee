@@ -98,7 +98,7 @@ describe('changing who works on a task and its due date (FR-TASK-05)', () => {
 
   it('checks permission, then version, then status', async () => {
     // Trưởng ban mất quyền giao việc theo role của CLB: không đổi người được, vẫn đổi hạn và hủy được.
-    setTemplatePermission('c-guitar', 'DEPARTMENT_HEAD', 'ASSIGN_TASK', false)
+    setTemplatePermission('c-guitar', 'DEPARTMENT_HEAD', ['TASK-01', 'TASK-02', 'TASK-03', 'TASK-04', 'TASK-05', 'TASK-06', 'TASK-07'], false)
     signInAs('u-linh')
     expect((await taskRepository.get('c-guitar', 't-intro-post')).allowedActions).toEqual(['CANCEL', 'CHANGE_DUE'])
     expect(await fail(update('t-intro-post', { ownerId: 'u-vy', reason: 'Đổi người.', version: 0 }))).toMatchObject({ status: 403, code: 'FORBIDDEN' })
@@ -107,7 +107,7 @@ describe('changing who works on a task and its due date (FR-TASK-05)', () => {
     expect((await update('t-intro-post', { dueAt: inDays(9), reason: 'Đổi hạn.' })).version).toBe(2)
     const cancelled = await taskRepository.transition('c-guitar', 't-subtitle', { action: 'CANCEL', version: stored('t-subtitle').version, reason: 'Clip không dùng nữa.' })
     expect(cancelled.status).toBe('CANCELLED')
-    setTemplatePermission('c-guitar', 'DEPARTMENT_HEAD', 'ASSIGN_TASK', true)
+    setTemplatePermission('c-guitar', 'DEPARTMENT_HEAD', ['TASK-01', 'TASK-02', 'TASK-03', 'TASK-04', 'TASK-05', 'TASK-06', 'TASK-07'], true)
 
     expect(await fail(update('t-photo-oct', { dueAt: inDays(9), reason: 'Mở lại.' }))).toMatchObject({ status: 422, code: 'TASK_CLOSED' })
     const media = db.departments.find((department) => department.id === 'd-media')
