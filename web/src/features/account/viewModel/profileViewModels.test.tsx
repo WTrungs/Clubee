@@ -3,6 +3,7 @@ import { http } from 'msw'
 import { describe, expect, it } from 'vitest'
 import type { ApiError } from '@/api/apiError'
 import { db } from '@/api/mocks/db'
+import { studentInfoOf } from '@/api/mocks/mockMembers'
 import { problem } from '@/api/mocks/mockHttp'
 import { server } from '@/api/mocks/server'
 import { endSession } from '@/api/mocks/mockSession'
@@ -21,18 +22,22 @@ const seededHa = () => {
 }
 const userProfile = (): Profile => {
   const ha = seededHa()
-  return { fullName: ha.fullName, email: ha.email, pendingEmail: ha.pendingEmail, phone: ha.phone, birthDate: ha.birthDate, avatarUrl: ha.avatarUrl, version: ha.version }
+  return { fullName: ha.fullName, email: ha.email, pendingEmail: ha.pendingEmail, phone: ha.phone, birthDate: ha.birthDate, avatarUrl: ha.avatarUrl, accountType: 'USER', studentInfo: studentInfoOf(ha.id), version: ha.version }
 }
 
 describe('profile API (FR-ACC-05, NFR-REL-03)', () => {
   it('saves name, phone and birth date, and refuses a stale version', async () => {
     signInAs('u-ha')
     const profile = await accountRepository.getProfile()
-    const saved = await accountRepository.updateProfile({ fullName: 'Lê Thu Hà Mới', phone: '0912345678', birthDate: '2004-03-09', version: profile.version })
-    expect(saved).toMatchObject({ fullName: 'Lê Thu Hà Mới', phone: '0912345678', birthDate: '2004-03-09', version: profile.version + 1 })
+    const saved = await accountRepository.updateProfile({ fullName: 'Lê Thu Hà Mới', phone: '0912345678', birthDate: '2004-03-09', studentId: '26001003', facultyId: 'f-ie', className: 'KHDL2023.1', version: profile.version })
+    expect(saved).toMatchObject({ fullName: 'Lê Thu Hà Mới', phone: '0912345678', birthDate: '2004-03-09', studentInfo: { studentId: '26001003', facultyId: 'f-ie', className: 'KHDL2023.1' }, version: profile.version + 1 })
+    const taken = await fail(accountRepository.updateProfile({ fullName: 'Lê Thu Hà Mới', phone: null, birthDate: null, studentId: '26001001', facultyId: 'f-ie', className: 'KHDL2023.1', version: saved.version }))
+    expect(taken).toMatchObject({ status: 409, code: 'STUDENT_ID_TAKEN' })
+    const wrongClass = await fail(accountRepository.updateProfile({ fullName: 'Lê Thu Hà Mới', phone: null, birthDate: null, studentId: '26001003', facultyId: 'f-se', className: 'KHDL2023.1', version: saved.version }))
+    expect(wrongClass?.fieldErrors.map((error) => error.field)).toEqual(['className'])
     expect((await accountRepository.getMe()).fullName).toBe('Lê Thu Hà Mới')
 
-    const stale = await fail(accountRepository.updateProfile({ fullName: 'Ghi đè', phone: null, birthDate: null, version: profile.version }))
+    const stale = await fail(accountRepository.updateProfile({ fullName: 'Ghi đè', phone: null, birthDate: null, studentId: '26001003', facultyId: 'f-ie', className: 'KHDL2023.1', version: profile.version }))
     expect(stale?.status).toBe(409)
     expect(userHa()?.fullName).toBe('Lê Thu Hà Mới')
   })
@@ -136,6 +141,17 @@ describe('profile view models (FR-ACC-05)', () => {
     await waitFor(() => expect(userHa()?.phone).toBe('0912345678'))
     expect(result.current.conflict).toBe(false)
     expect(userHa()?.fullName).toBe('Tên mới')
+  })
+
+  it('puts a taken student id on its field without treating it as a version conflict', async () => {
+    signInAs('u-ha')
+    const { wrapper } = createTestWrapper()
+    const { result } = renderHook(() => useProfileInfoForm(userProfile()), { wrapper })
+    act(() => result.current.form.setValue('studentId', '26001001', { shouldDirty: true }))
+    await act(() => result.current.submit())
+    await waitFor(() => expect(result.current.form.getFieldState('studentId').error?.message).toBe('MSSV đã có tài khoản.'))
+    expect(result.current.conflict).toBe(false)
+    expect(result.current.dirty).toBe(true)
   })
 
   it('saves, normalizes the phone and puts a server field error on its field', async () => {

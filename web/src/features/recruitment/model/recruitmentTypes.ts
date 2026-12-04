@@ -157,7 +157,6 @@ export interface PublicRecruitment {
 export interface SubmitApplicationRequest {
   choices: string[]
   answers: Array<{ questionId: string; text: string }>
-  studentId?: string | null
 }
 
 export type RoundResultValue = 'PASS' | 'FAIL'
@@ -251,6 +250,8 @@ export interface ApplicationDetail extends ApplicationSummary {
   history: ApplicantHistory
   answers: ApplicationAnswer[]
   studentId: string | null
+  facultyName: string | null
+  className: string | null
   withdrawnAt: string | null
 }
 

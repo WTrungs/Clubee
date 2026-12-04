@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { closeFilters, loginAs, openFilters, openNavLink, settleToast, snap, switchUser, useDarkTheme } from './helpers.ts'
 
 test.describe('Thành viên', () => {
-  test('thành viên gửi yêu cầu gia nhập, MSSV bắt buộc khi CLB thu thập', async ({ page }, testInfo) => {
+  test('thành viên gửi yêu cầu gia nhập, CLB dùng MSSV lấy từ hồ sơ', async ({ page }, testInfo) => {
     await loginAs(page, 'ha.le@demo.test')
     await openNavLink(page, 'Tìm CLB')
     await expect(page.getByRole('heading', { name: 'Tìm CLB', exact: true })).toBeVisible()
@@ -10,9 +10,7 @@ test.describe('Thành viên', () => {
     await card.getByRole('button', { name: 'Xin gia nhập' }).click()
     const dialog = page.getByRole('dialog', { name: 'Xin gia nhập Đội Tình nguyện Xanh' })
     await dialog.getByRole('textbox', { name: 'Lời giới thiệu' }).fill('Mình muốn tham gia các chiến dịch môi trường cuối tuần.')
-    await dialog.getByRole('button', { name: 'Gửi yêu cầu' }).click()
-    await expect(dialog.getByText('Nhập MSSV vì CLB này có thu thập MSSV.')).toBeVisible()
-    await dialog.getByRole('textbox', { name: 'MSSV' }).fill('26001003')
+    await expect(dialog.getByText(/CLB dùng MSSV 26001003/)).toBeVisible()
     await snap(page, testInfo, 'joinRequestForm')
     await dialog.getByRole('button', { name: 'Gửi yêu cầu' }).click()
     await expect(page.getByText('Đã gửi yêu cầu gia nhập Đội Tình nguyện Xanh. Ban chủ nhiệm sẽ xem xét.')).toBeVisible()

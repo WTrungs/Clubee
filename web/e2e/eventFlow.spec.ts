@@ -159,7 +159,7 @@ test.describe('Sự kiện', () => {
     await page.getByRole('button', { name: 'Tạo sự kiện' }).click()
     const sheet = page.getByRole('dialog', { name: 'Tạo sự kiện' })
     await sheet.getByRole('textbox', { name: 'Tên sự kiện' }).fill('Buổi tập mở cho tân thành viên')
-    await sheet.getByRole('textbox', { name: 'Địa điểm' }).fill('Phòng tập B1')
+    await sheet.getByRole('combobox', { name: 'Địa điểm' }).selectOption('Phòng tập nhạc tầng 1')
     await sheet.getByRole('textbox', { name: 'Số chỗ' }).fill('20')
     await sheet.getByRole('combobox', { name: 'Trưởng BTC' }).selectOption({ label: 'Lý Tuấn Kiệt - Ban Chuyên môn' })
     await snap(page, testInfo, 'eventForm')

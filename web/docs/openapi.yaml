@@ -95,7 +95,7 @@ paths:
       summary: Đăng ký tài khoản (FR-ACC-01)
       description: |
         Tạo tài khoản ở Chờ xác thực và gửi email xác thực.
-        Lỗi: 400 `VALIDATION` (họ tên từ 2 ký tự, email hợp lệ, mật khẩu 8–72 ký tự); 409 `EMAIL_TAKEN`.
+        Lỗi: 400 `VALIDATION` (họ tên từ 2 ký tự, email hợp lệ, mật khẩu 8–72 ký tự, MSSV 5–20 chữ hoặc số, khoa có trong danh sách, lớp thuộc khoa); 409 `EMAIL_TAKEN`, `STUDENT_ID_TAKEN`.
       security:
         - csrfHeader: []
       requestBody:
@@ -196,6 +196,36 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/CurrentUser' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /school/faculties:
+    get:
+      tags: [ACC]
+      operationId: listFaculties
+      summary: Các khoa và lớp của trường
+      description: Công khai, không cần đăng nhập; dùng cho ô chọn khoa, lớp khi đăng ký và sửa hồ sơ.
+      security: []
+      responses:
+        '200':
+          description: Danh sách khoa.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Faculty' }
+  /school/locations:
+    get:
+      tags: [ACC]
+      operationId: listSchoolLocations
+      summary: Các địa điểm trong trường
+      description: Công khai; dùng cho ô chọn địa điểm của sự kiện, buổi sinh hoạt, ca phỏng vấn, nơi cất tài sản (vẫn nhập tay được địa điểm khác).
+      security: []
+      responses:
+        '200':
+          description: Danh sách địa điểm.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/SchoolLocation' }
   /admin/metrics:
     get:
       tags: [ACC]
@@ -372,8 +402,10 @@ paths:
       summary: Sửa hồ sơ cá nhân (FR-ACC-05)
       description: |
         Họ tên 2–100 ký tự; SĐT `null` hoặc 10 chữ số bắt đầu bằng 0, đã bỏ dấu cách, dấu chấm, gạch ngang;
-        ngày sinh `null` hoặc từ 1900-01-01 đến trước hôm nay. Email đổi qua `email-change-requests`.
-        Lỗi: 400 `VALIDATION`; 409 `VERSION_CONFLICT`.
+        ngày sinh `null` hoặc từ 1900-01-01 đến trước hôm nay. Tài khoản người dùng gửi thêm MSSV (5–20 chữ hoặc số,
+        không trùng tài khoản khác), khoa trong danh sách và lớp thuộc khoa đó; tài khoản Admin không có các trường này.
+        Email đổi qua `email-change-requests`.
+        Lỗi: 400 `VALIDATION`; 409 `VERSION_CONFLICT`, `STUDENT_ID_TAKEN`.
       security:
         - sessionCookie: []
           csrfHeader: []
@@ -806,10 +838,10 @@ paths:
       summary: Tạo CLB (FR-CLB-01)
       description: |
         Ai có tài khoản cũng tạo được, không cần duyệt; không chặn trùng tên (nền tảng phục vụ nhiều trường). Một lần ghi
-        tạo: CLB ở Hoạt động (thu thập MSSV tắt, có bước thử việc, SRS 9.2), nhiệm kỳ đầu "Nhiệm kỳ đầu tiên" Đang chạy
+        tạo: CLB ở Hoạt động (dùng MSSV tắt, có bước thử việc, SRS 9.2), nhiệm kỳ đầu "Nhiệm kỳ đầu tiên" Đang chạy
         từ hôm nay đến hết 12 tháng, tư cách Chính thức và chức Chủ nhiệm cho người tạo, bảng phân quyền mặc định
         (mock dùng quyền cố định cho tới khi có FR-ORG-05).
-        Kiểm tra: tên 3–100 ký tự, tên viết tắt 2–10, lĩnh vực 2–50 (chữ tự do), mô tả 10–1000.
+        Kiểm tra: tên 3–100 ký tự, tên viết tắt 2–10, lĩnh vực là một giá trị trong danh sách cố định, mô tả 10–1000.
         Lỗi: 400 `VALIDATION`.
       security:
         - sessionCookie: []
@@ -856,8 +888,9 @@ paths:
       summary: Cập nhật hồ sơ CLB (FR-CLB-02)
       description: |
         Chỉ ban chủ nhiệm (`allowedActions` có `EDIT_CLUB`). Sửa tên, tên viết tắt, lĩnh vực, mô tả, liên hệ công khai,
-        nội quy (văn bản thuần, tối đa 5000 ký tự), cờ thu thập MSSV. `contactUrl` chỉ nhận `http://`, `https://`;
-        SĐT 10–11 chữ số bắt đầu bằng 0. Tắt thu thập MSSV thì MSSV đã lưu không còn được trả về (SRS 3.5).
+        nội quy (văn bản thuần, tối đa 5000 ký tự), cờ dùng MSSV của thành viên. `contactUrl` chỉ nhận `http://`, `https://`;
+        SĐT 10–11 chữ số bắt đầu bằng 0. Lĩnh vực phải nằm trong danh sách cố định. Tắt cờ dùng MSSV thì MSSV, khoa, lớp
+        (lấy từ hồ sơ tài khoản) không còn được trả về trong dữ liệu của CLB (SRS 3.5).
         Lỗi: 400 `VALIDATION`; 403 `NOT_A_MEMBER`, `FORBIDDEN`; 404 `CLUB_NOT_FOUND`; 409 `VERSION_CONFLICT`.
       security:
         - sessionCookie: []
@@ -1252,10 +1285,12 @@ paths:
       operationId: requestToJoin
       summary: Gửi yêu cầu gia nhập (FR-MEM-02)
       description: |
-        Tạo tư cách Chờ duyệt. Lời giới thiệu 10–500 ký tự; MSSV (5–20 chữ hoặc số) bắt buộc khi CLB thu thập.
+        Tạo tư cách Chờ duyệt. Lời giới thiệu 10–500 ký tự. CLB dùng MSSV thì MSSV lấy từ hồ sơ tài khoản; hồ sơ chưa có
+        MSSV thì 422 `STUDENT_INFO_MISSING`.
         Gửi từ trang lời mời thì kèm `invitationToken` (FR-MEM-01): vẫn tạo Chờ duyệt, ghi lại lời mời và tăng số lần dùng.
         Lỗi: 404 `CLUB_NOT_FOUND`; 400 `VALIDATION`; 403 `INVITATION_FOR_OTHER` (lời mời email của tài khoản khác);
-        409 `ALREADY_MEMBER` khi đang có tư cách hoạt động (BR-MEM-01); 422 `INVITATION_NOT_ACTIVE` (mã sai, hết hạn, đã thu hồi, đã dùng).
+        409 `ALREADY_MEMBER` khi đang có tư cách hoạt động (BR-MEM-01); 422 `INVITATION_NOT_ACTIVE` (mã sai, hết hạn, đã thu hồi, đã dùng),
+        `STUDENT_INFO_MISSING`.
       security:
         - sessionCookie: []
           csrfHeader: []
@@ -1539,8 +1574,8 @@ paths:
       operationId: updateMemberInfo
       summary: Sửa thông tin thành viên trong CLB (FR-MEM-05)
       description: |
-        Người có quyền quản lý thành viên theo bảng phân quyền (mặc định ban chủ nhiệm). Gửi đủ bốn trường; chuỗi rỗng là xóa.
-        `studentId` bị bỏ qua khi CLB không thu thập MSSV. Mỗi trường đổi ghi một dòng `infoHistory`; không đổi gì thì
+        Người có quyền quản lý thành viên theo bảng phân quyền (mặc định ban chủ nhiệm). Gửi đủ ba trường; chuỗi rỗng là xóa.
+        MSSV nằm ở hồ sơ tài khoản nên không sửa ở đây. Mỗi trường đổi ghi một dòng `infoHistory`; không đổi gì thì
         `version` giữ nguyên.
 
         Ngày gia nhập, chỉ kiểm khi khác giá trị đang lưu: ngày có thật, không sau hôm nay, không trước ngày thành lập CLB,
@@ -1548,7 +1583,7 @@ paths:
         sinh hoạt này (không tính trưởng tiểu ban là nhân sự CLB đồng tổ chức).
 
         Thứ tự kiểm: quyền → tồn tại → `version` → trạng thái → dữ liệu. Lỗi:
-        - 400 `VALIDATION` (lỗi theo ô `displayTitle`, `internalNote`, `studentId`, `joinedOn`; thiếu trường nào thì lỗi ở
+        - 400 `VALIDATION` (lỗi theo ô `displayTitle`, `internalNote`, `joinedOn`; thiếu trường nào thì lỗi ở
           trường đó, không coi là xóa).
         - 403 `NOT_A_MEMBER`, `FORBIDDEN`.
         - 404 `MEMBER_NOT_FOUND`.
@@ -4489,8 +4524,8 @@ paths:
       summary: Nộp đơn (FR-REC-02, ST-APP)
       description: |
         Cần đăng nhập. Mỗi đợt một đơn, tính cả đơn đã rút.
-        - 1–3 nguyện vọng khác nhau trong các ban có chỉ tiêu (`choices`), câu hỏi bắt buộc phải trả lời (tối đa 2000 ký tự),
-          MSSV 5–20 chữ hoặc số khi CLB thu thập MSSV (`studentId`). Lỗi câu trả lời dạng `answers[i].text` theo thứ tự câu hỏi.
+        - 1–3 nguyện vọng khác nhau trong các ban có chỉ tiêu (`choices`), câu hỏi bắt buộc phải trả lời (tối đa 2000 ký tự).
+          CLB dùng MSSV mà hồ sơ chưa có MSSV thì 422 `STUDENT_INFO_MISSING`. Lỗi câu trả lời dạng `answers[i].text` theo thứ tự câu hỏi.
 
         Lỗi:
         - 400 `VALIDATION`.
@@ -8646,12 +8681,16 @@ components:
         roleTitle: { type: string }
     CurrentUser:
       type: object
-      required: [id, fullName, email, avatarUrl, accountType, memberships, staffEvents]
+      required: [id, fullName, email, avatarUrl, accountType, studentInfo, memberships, staffEvents]
       properties:
         id: { type: string }
         fullName: { type: string }
         email: { type: string, format: email }
         avatarUrl: { $ref: '#/components/schemas/NullableString' }
+        studentInfo:
+          oneOf:
+            - $ref: '#/components/schemas/StudentInfo'
+            - type: 'null'
         accountType:
           type: string
           enum: [USER, ADMIN]
@@ -8696,8 +8735,12 @@ components:
       allOf:
         - $ref: '#/components/schemas/AdminAccount'
         - type: object
-          required: [pendingEmail, phone, birthDate, avatarUrl, memberships, lockHistory]
+          required: [pendingEmail, phone, birthDate, avatarUrl, studentInfo, memberships, lockHistory]
           properties:
+            studentInfo:
+              oneOf:
+                - $ref: '#/components/schemas/StudentInfo'
+                - type: 'null'
             pendingEmail: { $ref: '#/components/schemas/NullableString' }
             phone: { $ref: '#/components/schemas/NullableString' }
             birthDate:
@@ -8875,13 +8918,41 @@ components:
       properties:
         email: { type: string, format: email }
         password: { type: string, format: password }
+    StudentInfo:
+      type: object
+      description: MSSV, khoa, lớp ở hồ sơ tài khoản; CLB dùng MSSV thì lấy từ đây.
+      required: [studentId, facultyId, facultyName, className]
+      properties:
+        studentId: { type: string, pattern: '^[A-Za-z0-9]{5,20}$' }
+        facultyId: { type: string }
+        facultyName: { type: string }
+        className: { type: string }
+    Faculty:
+      type: object
+      required: [id, name, classes]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        classes:
+          type: array
+          items: { type: string }
+    SchoolLocation:
+      type: object
+      required: [id, name, area]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        area: { type: string }
     RegisterRequest:
       type: object
-      required: [fullName, email, password]
+      required: [fullName, email, password, studentId, facultyId, className]
       properties:
         fullName: { type: string, minLength: 2 }
         email: { type: string, format: email }
         password: { type: string, format: password, minLength: 8, maxLength: 72 }
+        studentId: { type: string, pattern: '^[A-Za-z0-9]{5,20}$', description: Không trùng với tài khoản khác. }
+        facultyId: { type: string }
+        className: { type: string, description: Một lớp thuộc khoa đã chọn. }
     RegisterResponse:
       type: object
       required: [email]
@@ -8908,7 +8979,7 @@ components:
     Profile:
       type: object
       description: Hồ sơ cá nhân dùng chung cho mọi CLB (FR-ACC-05).
-      required: [fullName, email, pendingEmail, phone, birthDate, avatarUrl, version]
+      required: [fullName, email, pendingEmail, phone, birthDate, avatarUrl, accountType, studentInfo, version]
       properties:
         fullName: { type: string }
         email:
@@ -8922,6 +8993,13 @@ components:
         phone: { $ref: '#/components/schemas/NullableString' }
         birthDate: { $ref: '#/components/schemas/NullableDate' }
         avatarUrl: { $ref: '#/components/schemas/NullableString' }
+        accountType:
+          type: string
+          enum: [USER, ADMIN]
+        studentInfo:
+          oneOf:
+            - $ref: '#/components/schemas/StudentInfo'
+            - type: 'null'
         version: { type: integer }
     UpdateProfileRequest:
       type: object
@@ -8932,6 +9010,12 @@ components:
           type: [string, 'null']
           pattern: '^0\d{9}$'
         birthDate: { $ref: '#/components/schemas/NullableDate' }
+        studentId:
+          type: string
+          pattern: '^[A-Za-z0-9]{5,20}$'
+          description: Bắt buộc với tài khoản người dùng, không trùng tài khoản khác (409 `STUDENT_ID_TAKEN`).
+        facultyId: { type: string, description: Bắt buộc với tài khoản người dùng. }
+        className: { type: string, description: Bắt buộc với tài khoản người dùng; thuộc khoa đã chọn. }
         version: { type: integer }
     EmailChangeRequest:
       type: object
@@ -9076,7 +9160,9 @@ components:
       properties:
         name: { type: string, minLength: 3, maxLength: 100 }
         shortName: { type: string, minLength: 2, maxLength: 10 }
-        field: { type: string, minLength: 2, maxLength: 50 }
+        field:
+          type: string
+          enum: [Âm nhạc, Ngoại ngữ, Tình nguyện, Thể thao, Học thuật, Công nghệ, Nghệ thuật, Kỹ năng, Truyền thông, Văn hóa, Khác]
         description: { type: string, minLength: 10, maxLength: 1000 }
     UpdateClubRequest:
       allOf:
@@ -9376,7 +9462,7 @@ components:
     MemberInfoField:
       type: string
       description: Trường sửa được ở FR-MEM-05.
-      enum: [displayTitle, internalNote, studentId, joinedOn]
+      enum: [displayTitle, internalNote, joinedOn]
     MemberInfoChange:
       type: object
       required: [at, actor, field, from, to]
@@ -9388,7 +9474,7 @@ components:
         to: { $ref: '#/components/schemas/NullableString' }
     UpdateMemberInfoRequest:
       type: object
-      required: [displayTitle, internalNote, studentId, joinedOn, version]
+      required: [displayTitle, internalNote, joinedOn, version]
       properties:
         displayTitle:
           type: [string, 'null']
@@ -9396,9 +9482,6 @@ components:
         internalNote:
           type: [string, 'null']
           maxLength: 1000
-        studentId:
-          type: [string, 'null']
-          description: 5–20 chữ hoặc số; bị bỏ qua khi CLB không thu thập MSSV.
         joinedOn: { type: string, format: date }
         version: { type: integer }
     MembershipExit:
@@ -9424,7 +9507,7 @@ components:
         phone: { $ref: '#/components/schemas/NullableString' }
     MemberSummary:
       type: object
-      required: [membershipId, person, status, department, positionTitles, displayTitle, joinedOn, contact, studentId, version]
+      required: [membershipId, person, status, department, positionTitles, displayTitle, joinedOn, contact, studentId, facultyName, className, version]
       properties:
         membershipId: { type: string }
         person: { $ref: '#/components/schemas/PersonRef' }
@@ -9446,7 +9529,9 @@ components:
             - type: 'null'
         studentId:
           type: [string, 'null']
-          description: Chỉ ban chủ nhiệm của CLB có thu thập MSSV nhận được.
+          description: Lấy từ hồ sơ tài khoản; chỉ ban chủ nhiệm của CLB có dùng MSSV nhận được.
+        facultyName: { $ref: '#/components/schemas/NullableString' }
+        className: { $ref: '#/components/schemas/NullableString' }
         version:
           type: integer
           description: Gửi kèm khi chuyển ban nhiều người từ danh sách (NFR-REL-03).
@@ -9513,12 +9598,14 @@ components:
             version: { type: integer }
     JoinRequest:
       type: object
-      required: [membershipId, applicant, contact, studentId, introduction, requestedAt, invitedBy, pastMemberships, allowedActions, version]
+      required: [membershipId, applicant, contact, studentId, facultyName, className, introduction, requestedAt, invitedBy, pastMemberships, allowedActions, version]
       properties:
         membershipId: { type: string }
         applicant: { $ref: '#/components/schemas/PersonRef' }
         contact: { $ref: '#/components/schemas/MemberContact' }
         studentId: { $ref: '#/components/schemas/NullableString' }
+        facultyName: { $ref: '#/components/schemas/NullableString' }
+        className: { $ref: '#/components/schemas/NullableString' }
         introduction: { type: string }
         requestedAt: { type: string, format: date-time }
         invitedBy:
@@ -9774,10 +9861,6 @@ components:
       required: [introduction]
       properties:
         introduction: { type: string, minLength: 10, maxLength: 500 }
-        studentId:
-          type: string
-          pattern: '^[A-Za-z0-9]{5,20}$'
-          description: Bắt buộc khi CLB thu thập MSSV.
         invitationToken:
           type: string
           description: Mã lời mời khi gửi từ trang lời mời (FR-MEM-01).
@@ -12333,7 +12416,6 @@ components:
             properties:
               questionId: { type: string }
               text: { type: string, maxLength: 2000 }
-        studentId: { $ref: '#/components/schemas/NullableString' }
     ApplicationSummary:
       type: object
       required: [id, applicant, status, choices, submittedAt, currentRoundId, roundResults, totalScore, outcome, priorHistory, interviews, version]
@@ -12425,13 +12507,15 @@ components:
       allOf:
         - $ref: '#/components/schemas/ApplicationSummary'
         - type: object
-          required: [history, answers, studentId, withdrawnAt]
+          required: [history, answers, studentId, facultyName, className, withdrawnAt]
           properties:
             history: { $ref: '#/components/schemas/ApplicantHistory' }
             answers:
               type: array
               items: { $ref: '#/components/schemas/ApplicationAnswer' }
             studentId: { $ref: '#/components/schemas/NullableString' }
+            facultyName: { $ref: '#/components/schemas/NullableString' }
+            className: { $ref: '#/components/schemas/NullableString' }
             withdrawnAt: { $ref: '#/components/schemas/NullableDateTime' }
     ApplicationPage:
       allOf:

@@ -33,7 +33,7 @@ import {
   toOpenRecruitment,
   toPublicRecruitment,
 } from '../mockApplications'
-import { canAccessClub, personRef } from '../mockMembers'
+import { canAccessClub, personRef, studentInfoOf } from '../mockMembers'
 import { isBoardMember } from '../mockPermissions'
 import {
   canManageRecruitment,
@@ -364,6 +364,9 @@ export const recruitmentHandlers = [
     const body = (await request.json()) as Partial<SubmitApplicationRequest>
     const { value, errors } = parseApplication(recruitment, body)
     if (errors.length > 0) return problem(400, 'Đơn chưa hợp lệ.', 'VALIDATION', errors)
+    if (db.clubs.find((club) => club.id === recruitment.clubId)?.collectsStudentId && !studentInfoOf(user.value.id)) {
+      return problem(422, 'CLB này dùng MSSV của thành viên. Cập nhật MSSV, khoa, lớp trong hồ sơ trước khi nộp đơn.', 'STUDENT_INFO_MISSING')
+    }
     const application = {
       id: newId('ap'),
       recruitmentId: recruitment.id,

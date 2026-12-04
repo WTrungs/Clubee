@@ -106,6 +106,12 @@ function AccountDetail({ account, vm }: { account: AdminAccountDetail; vm: Admin
           {account.pendingEmail && <DetailRow label="Email chờ xác thực" value={account.pendingEmail} />}
           <DetailRow label="Số điện thoại" value={account.phone ?? 'Chưa cung cấp'} />
           <DetailRow label="Ngày sinh" value={account.birthDate ? formatDate(account.birthDate) : 'Chưa cung cấp'} />
+          {account.studentInfo && (
+            <>
+              <DetailRow label="MSSV" value={account.studentInfo.studentId} />
+              <DetailRow label="Khoa, lớp" value={`${account.studentInfo.facultyName} - ${account.studentInfo.className}`} />
+            </>
+          )}
           <DetailRow label="Ngày tạo" value={formatDateTime(account.createdAt)} />
           <DetailRow label="Đăng nhập gần nhất" value={account.lastLoginAt ? formatDateTime(account.lastLoginAt) : 'Chưa đăng nhập lần nào'} />
         </dl>

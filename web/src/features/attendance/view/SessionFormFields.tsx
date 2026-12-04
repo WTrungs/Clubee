@@ -1,4 +1,5 @@
-import type { UseFormReturn } from 'react-hook-form'
+import { Controller, type UseFormReturn } from 'react-hook-form'
+import { LocationInput } from '@/features/account/view/LocationInput'
 import { DateTimeRow } from '@/shared/ui/DateTimeRow'
 import { FormField } from '@/shared/ui/FormField'
 import { Input, Textarea } from '@/shared/ui/Input'
@@ -20,9 +21,15 @@ export function SessionFormFields({ form }: { form: UseFormReturn<SessionFormVal
       <DateTimeRow label="Bắt đầu" date={register('startDate')} time={register('startTime')} error={errors.startDate?.message ?? errors.startTime?.message} />
       <DateTimeRow label="Kết thúc" date={register('endDate')} time={register('endTime')} error={errors.endDate?.message ?? errors.endTime?.message} />
 
-      <FormField label="Địa điểm" required error={errors.location?.message}>
-        <Input placeholder="Ví dụ: Phòng B4.12" maxLength={200} {...register('location')} />
-      </FormField>
+      <Controller
+        control={form.control}
+        name="location"
+        render={({ field }) => (
+          <FormField label="Địa điểm" required error={errors.location?.message}>
+            <LocationInput value={field.value} onChange={field.onChange} onBlur={field.onBlur} maxLength={200} />
+          </FormField>
+        )}
+      />
       <FormField label="Số chỗ" error={errors.capacity?.message} hint="Để trống nếu không giới hạn.">
         <Input inputMode="numeric" placeholder="Không giới hạn" maxLength={5} {...register('capacity')} />
       </FormField>

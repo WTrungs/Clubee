@@ -16,14 +16,17 @@ const membershipIdOf = (userId: string, clubId = 'c-guitar') =>
 describe('join requests (FR-MEM-02, 03, BR-MEM-01)', () => {
   it('creates a pending membership and blocks a second active one', async () => {
     signInAs('u-ha')
+    const ha = db.users.find((user) => user.id === 'u-ha')
+    const savedId = ha?.studentId ?? null
+    if (ha) ha.studentId = null
     const missingId = await fail(memberRepository.requestToJoin('c-volunteer', { introduction: 'Mình muốn tham gia chiến dịch môi trường.' }))
-    expect(missingId?.status).toBe(400)
-    expect(missingId?.fieldErrors.map((error) => error.field)).toEqual(['studentId'])
+    expect(missingId).toMatchObject({ status: 422, code: 'STUDENT_INFO_MISSING' })
+    if (ha) ha.studentId = savedId
 
-    const receipt = await memberRepository.requestToJoin('c-volunteer', { introduction: 'Mình muốn tham gia chiến dịch môi trường.', studentId: '26001003' })
+    const receipt = await memberRepository.requestToJoin('c-volunteer', { introduction: 'Mình muốn tham gia chiến dịch môi trường.' })
     expect(receipt.status).toBe('PENDING')
-    expect((await fail(memberRepository.requestToJoin('c-volunteer', { introduction: 'Gửi lại lần nữa cho chắc.', studentId: '26001003' })))?.status).toBe(409)
-    expect((await fail(memberRepository.requestToJoin('c-guitar', { introduction: 'Mình đã là thành viên rồi.', studentId: '26001003' })))?.status).toBe(409)
+    expect((await fail(memberRepository.requestToJoin('c-volunteer', { introduction: 'Gửi lại lần nữa cho chắc.' })))?.status).toBe(409)
+    expect((await fail(memberRepository.requestToJoin('c-guitar', { introduction: 'Mình đã là thành viên rồi.' })))?.status).toBe(409)
 
     const pendingClub = await fail(clubRepository.getClub('c-volunteer'))
     expect(pendingClub?.code).toBe('MEMBERSHIP_PENDING')
@@ -58,7 +61,7 @@ describe('join requests (FR-MEM-02, 03, BR-MEM-01)', () => {
 
   it('approves straight to Chính thức when the club has no probation step', async () => {
     signInAs('u-ha')
-    const receipt = await memberRepository.requestToJoin('c-volunteer', { introduction: 'Mình muốn tham gia chiến dịch môi trường.', studentId: '26001003' })
+    const receipt = await memberRepository.requestToJoin('c-volunteer', { introduction: 'Mình muốn tham gia chiến dịch môi trường.' })
     signInAs('u-tam')
     const probation = await fail(memberRepository.transition('c-volunteer', receipt.membershipId, { action: 'APPROVE_PROBATION', departmentId: 'd-vol-field', version: 1 }))
     expect(probation?.status).toBe(422)

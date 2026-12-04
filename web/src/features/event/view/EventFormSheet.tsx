@@ -1,5 +1,7 @@
+import { Controller } from 'react-hook-form'
 import { Globe2, MapPin } from 'lucide-react'
 import { useId } from 'react'
+import { LocationInput } from '@/features/account/view/LocationInput'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { DateTimeRow } from '@/shared/ui/DateTimeRow'
@@ -97,9 +99,15 @@ export function EventFormSheet({ clubId, clubName, mode, open, onOpenChange }: E
             </div>
           </fieldset>
           {vm.format === 'OFFLINE' ? (
-            <FormField label="Địa điểm" required error={errors.location?.message}>
-              <Input placeholder="Ví dụ: Hội trường A" maxLength={200} {...register('location')} />
-            </FormField>
+            <Controller
+              control={vm.form.control}
+              name="location"
+              render={({ field }) => (
+                <FormField label="Địa điểm" required error={errors.location?.message}>
+                  <LocationInput value={field.value} onChange={field.onChange} onBlur={field.onBlur} maxLength={200} />
+                </FormField>
+              )}
+            />
           ) : (
             <FormField label="Liên kết tham gia" required error={errors.onlineUrl?.message}>
               <Input type="url" inputMode="url" placeholder="https://…" {...register('onlineUrl')} />

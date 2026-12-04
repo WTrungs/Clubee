@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { ApiError, getErrorMessage, isConflict } from '@/api/apiError'
@@ -11,8 +11,8 @@ import { memberRepository } from '../model/memberRepository'
 import { joinRequestSchema, type JoinRequestValues } from './joinRequestSchema'
 import { memberQueryKeys } from './memberQueryKeys'
 
-const SERVER_FIELDS = ['introduction', 'studentId'] as const
-const emptyValues: JoinRequestValues = { introduction: '', studentId: '' }
+const SERVER_FIELDS = ['introduction'] as const
+const emptyValues: JoinRequestValues = { introduction: '' }
 
 export interface JoinTarget {
   id: string
@@ -25,9 +25,7 @@ export interface JoinTarget {
 /** FR-MEM-02: gửi yêu cầu gia nhập, tạo tư cách Chờ duyệt; chỉ báo thành công khi máy chủ xác nhận (NFR-REL-04). */
 export function useJoinRequestFormViewModel(target: JoinTarget | null, onDone: () => void) {
   const queryClient = useQueryClient()
-  const collectsStudentId = target?.collectsStudentId ?? false
-  const schema = useMemo(() => joinRequestSchema(collectsStudentId), [collectsStudentId])
-  const form = useForm<JoinRequestValues>({ resolver: zodResolver(schema), defaultValues: emptyValues })
+  const form = useForm<JoinRequestValues>({ resolver: zodResolver(joinRequestSchema), defaultValues: emptyValues })
   const [fieldErrorsApplied, setFieldErrorsApplied] = useState(false)
 
   const mutation = useMutation({
@@ -35,7 +33,6 @@ export function useJoinRequestFormViewModel(target: JoinTarget | null, onDone: (
       if (!target) throw new Error('No club selected')
       return memberRepository.requestToJoin(target.id, {
         introduction: values.introduction,
-        studentId: collectsStudentId ? values.studentId : undefined,
         invitationToken: target.invitationToken,
       })
     },

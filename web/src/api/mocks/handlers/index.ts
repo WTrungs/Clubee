@@ -36,11 +36,12 @@ import { sessionHandlers } from './sessionHandlers'
 import { staffSignupHandlers } from './staffSignupHandlers'
 import { taskCommentHandlers } from './taskCommentHandlers'
 import { taskHandlers } from './taskHandlers'
+import { schoolHandlers } from './schoolHandlers'
 import { termHandlers } from './termHandlers'
 import { workloadHandlers } from './workloadHandlers'
 
 /** Route API thật, đối chiếu với docs/openapi.yaml. */
-export const routeHandlers = [...accountHandlers, ...adminHandlers, ...publicClubHandlers, ...guestHandlers, ...clubHandlers, ...newsHandlers, ...memberHandlers, ...invitationHandlers, ...leaveHandlers, ...backlogHandlers, ...orgHandlers, ...permissionHandlers, ...termHandlers, ...taskHandlers, ...taskCommentHandlers, ...workloadHandlers, ...eventHandlers, ...staffSignupHandlers, ...coHostHandlers, ...sessionHandlers, ...attendanceHandlers, ...calendarHandlers, ...meReportHandlers, ...documentHandlers, ...assetHandlers, ...assetLoanHandlers, ...assetIncidentHandlers, ...contributionHandlers, ...recruitmentHandlers, ...interviewHandlers, ...scorecardHandlers, ...financeHandlers, ...advanceHandlers, ...duesHandlers, ...financeReportHandlers, ...clubReportHandlers, ...auditHandlers, ...notificationHandlers, ...announcementHandlers]
+export const routeHandlers = [...accountHandlers, ...adminHandlers, ...publicClubHandlers, ...schoolHandlers, ...guestHandlers, ...clubHandlers, ...newsHandlers, ...memberHandlers, ...invitationHandlers, ...leaveHandlers, ...backlogHandlers, ...orgHandlers, ...permissionHandlers, ...termHandlers, ...taskHandlers, ...taskCommentHandlers, ...workloadHandlers, ...eventHandlers, ...staffSignupHandlers, ...coHostHandlers, ...sessionHandlers, ...attendanceHandlers, ...calendarHandlers, ...meReportHandlers, ...documentHandlers, ...assetHandlers, ...assetLoanHandlers, ...assetIncidentHandlers, ...contributionHandlers, ...recruitmentHandlers, ...interviewHandlers, ...scorecardHandlers, ...financeHandlers, ...advanceHandlers, ...duesHandlers, ...financeReportHandlers, ...clubReportHandlers, ...auditHandlers, ...notificationHandlers, ...announcementHandlers]
 
 /** Bộ chặn Admin ở route CLB chạy trước mọi route (NFR-SEC-06); sau đó tới bộ chỉ đọc của CLB đã giải thể (FR-CLB-04). */
 export const handlers = [...adminGuardHandlers, ...clubStatusGuards(routeHandlers), ...routeHandlers]

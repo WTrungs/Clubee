@@ -11,15 +11,15 @@ import { describeInfoChange, memberSubtitle } from './memberDisplay'
 import { memberInfoSchema, toMemberInfoValues, toUpdateMemberInfoRequest } from './memberInfoSchema'
 import { useMemberInfoViewModel } from './useMemberInfoViewModel'
 
-const context = { today: '2026-11-15', foundedOn: '2016-09-15', collectsStudentId: true }
-const valid = { displayTitle: 'Trưởng nhóm bè', internalNote: '', studentId: '', joinedOn: '01/09/2025' }
+const context = { today: '2026-11-15', foundedOn: '2016-09-15' }
+const valid = { displayTitle: 'Trưởng nhóm bè', internalNote: '', joinedOn: '01/09/2025' }
 const issues = (values: typeof valid, overrides: Partial<typeof context> = {}) => {
   const result = memberInfoSchema({ ...context, ...overrides }).safeParse(values)
   return result.success ? [] : result.error.issues.map((issue) => `${String(issue.path[0])}: ${issue.message}`)
 }
 
 describe('member info form (FR-MEM-05)', () => {
-  it('accepts an empty title, note and student id but requires a real join date', () => {
+  it('accepts an empty title and note but requires a real join date', () => {
     expect(issues(valid)).toEqual([])
     expect(issues({ ...valid, displayTitle: '', joinedOn: '' })).toEqual(['joinedOn: Nhập ngày gia nhập.'])
     expect(issues({ ...valid, joinedOn: '2025-09-01' })).toEqual(['joinedOn: Nhập ngày dạng dd/mm/yyyy.'])
@@ -28,19 +28,16 @@ describe('member info form (FR-MEM-05)', () => {
     expect(issues({ ...valid, joinedOn: '14/09/2016' })).toEqual(['joinedOn: Ngày gia nhập không được trước ngày thành lập CLB (15/09/2016).'])
   })
 
-  it('limits lengths and checks the student id only when the club collects it', () => {
+  it('limits lengths', () => {
     expect(issues({ ...valid, displayTitle: 'x'.repeat(61), internalNote: 'y'.repeat(1001) }).map((issue) => issue.split(':')[0])).toEqual(['displayTitle', 'internalNote'])
-    expect(issues({ ...valid, studentId: 'ab' })).toEqual(['studentId: MSSV gồm 5–20 chữ hoặc số.'])
-    expect(issues({ ...valid, studentId: 'ab' }, { collectsStudentId: false })).toEqual([])
   })
 
   it('maps between the API and the form, trimming and turning blanks into null', () => {
-    const values = toMemberInfoValues({ displayTitle: null, internalNote: 'Ghi chú', studentId: null, joinedOn: '2025-09-01' })
-    expect(values).toEqual({ displayTitle: '', internalNote: 'Ghi chú', studentId: '', joinedOn: '01/09/2025' })
+    const values = toMemberInfoValues({ displayTitle: null, internalNote: 'Ghi chú', joinedOn: '2025-09-01' })
+    expect(values).toEqual({ displayTitle: '', internalNote: 'Ghi chú', joinedOn: '01/09/2025' })
     expect(toUpdateMemberInfoRequest({ ...values, displayTitle: '  Bè trầm ', internalNote: '   ' }, 3)).toEqual({
       displayTitle: 'Bè trầm',
       internalNote: null,
-      studentId: null,
       joinedOn: '2025-09-01',
       version: 3,
     })

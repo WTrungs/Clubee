@@ -15,7 +15,6 @@ const request = (overrides: Partial<SubmitApplicationRequest> = {}): SubmitAppli
     { questionId: 'rq-k1-instrument', text: 'Chưa chơi nhạc cụ nào.' },
     { questionId: 'rq-k1-time', text: '' },
   ],
-  studentId: '23520123',
   ...overrides,
 })
 const seeded = () => {
@@ -33,7 +32,7 @@ describe('applying to a recruitment (FR-REC-02, ST-APP)', () => {
     expect(before).toMatchObject({ status: 'OPEN', collectsStudentId: true, myApplication: null, applyBlocker: null })
 
     const mine = await recruitmentRepository.apply('rec-guitar-k1', request())
-    expect(mine).toMatchObject({ status: 'SUBMITTED', allowedActions: ['WITHDRAW'], studentId: '23520123', choices: [{ departmentId: 'd-music' }, { departmentId: 'd-media' }] })
+    expect(mine).toMatchObject({ status: 'SUBMITTED', allowedActions: ['WITHDRAW'], studentId: '26001016', choices: [{ departmentId: 'd-music' }, { departmentId: 'd-media' }] })
     expect((await recruitmentRepository.publicRecruitment('rec-guitar-k1')).myApplication?.id).toBe(mine.id)
     expect(await fail(recruitmentRepository.apply('rec-guitar-k1', request()))).toMatchObject({ status: 409, code: 'ALREADY_APPLIED' })
 
@@ -57,16 +56,20 @@ describe('applying to a recruitment (FR-REC-02, ST-APP)', () => {
     expect((await recruitmentRepository.publicRecruitment('rec-guitar-k1')).myApplication).toMatchObject({ status: 'SUBMITTED' })
   })
 
-  it('checks choices, required answers and the student id', async () => {
+  it('checks choices and required answers, and needs a student id in the profile', async () => {
     signInAs('u-tam')
     const error = await fail(
       recruitmentRepository.apply(
         'rec-guitar-k1',
-        request({ choices: ['d-music', 'd-music'], answers: [{ questionId: 'rq-k1-why', text: ' ' }], studentId: 'ab' }),
+        request({ choices: ['d-music', 'd-music'], answers: [{ questionId: 'rq-k1-why', text: ' ' }] }),
       ),
     )
     expect(error).toMatchObject({ status: 400 })
-    expect(fields(error)).toEqual(['choices', 'answers[0].text', 'answers[1].text', 'studentId'])
+    expect(fields(error)).toEqual(['choices', 'answers[0].text', 'answers[1].text'])
+    const tam = db.users.find((user) => user.id === 'u-tam')
+    if (tam) tam.studentId = null
+    expect(await fail(recruitmentRepository.apply('rec-guitar-k1', request()))).toMatchObject({ status: 422, code: 'STUDENT_INFO_MISSING' })
+    if (tam) tam.studentId = '26001016'
     expect(fields(await fail(recruitmentRepository.apply('rec-guitar-k1', request({ choices: ['d-design'] }))))).toEqual(['choices'])
     expect(fields(await fail(recruitmentRepository.apply('rec-guitar-k1', request({ choices: ['d-music', 'd-media', 'd-logistics', 'd-design'] }))))).toEqual(['choices'])
     expect(fields(await fail(recruitmentRepository.apply('rec-guitar-k1', request({ choices: [] }))))).toEqual(['choices'])

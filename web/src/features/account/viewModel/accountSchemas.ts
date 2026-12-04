@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { STUDENT_ID_MESSAGE, STUDENT_ID_PATTERN } from '@/shared/lib/memberInfoRules'
 
 export const email = z.string().trim().min(1, 'Vui lòng nhập email.').pipe(z.email('Email không hợp lệ.'))
 /** Mật khẩu mới khi đăng ký hoặc đổi mật khẩu (FR-ACC-01, 04). */
@@ -10,10 +11,15 @@ export const loginSchema = z.object({
 })
 export type LoginValues = z.infer<typeof loginSchema>
 
+export const studentIdField = z.string().trim().min(1, 'Nhập MSSV.').regex(STUDENT_ID_PATTERN, STUDENT_ID_MESSAGE)
+
 export const registerSchema = z
   .object({
     fullName: z.string().trim().min(2, 'Họ tên cần ít nhất 2 ký tự.').max(100, 'Họ tên tối đa 100 ký tự.'),
     email,
+    studentId: studentIdField,
+    facultyId: z.string().min(1, 'Chọn khoa.'),
+    className: z.string().min(1, 'Chọn lớp.'),
     password: newPassword,
     confirmPassword: z.string().min(1, 'Vui lòng nhập lại mật khẩu.'),
   })

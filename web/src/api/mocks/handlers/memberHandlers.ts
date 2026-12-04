@@ -18,7 +18,7 @@ import type {
   UpdateMemberInfoRequest,
 } from '@/features/member/model/memberTypes'
 import { formatDate } from '@/shared/format/formatDate'
-import { DISPLAY_TITLE_MAX, INTERNAL_NOTE_MAX, STUDENT_ID_MESSAGE, STUDENT_ID_PATTERN } from '@/shared/lib/memberInfoRules'
+import { DISPLAY_TITLE_MAX, INTERNAL_NOTE_MAX } from '@/shared/lib/memberInfoRules'
 import { db, type DbBacklogItem, type DbInvitation, type DbMembership, type DbPosition } from '../db'
 import { can, forbidden } from '../mockAccess'
 import { backlogState } from '../mockBacklog'
@@ -26,7 +26,7 @@ import { API, currentUser, downloadResponse, matchesKeyword, networkDelay, newId
 import { audit } from '../mockAudit'
 import { dropEmptyColumns, exportFile } from '../mockExport'
 import { invitationIsFor, invitationStatus } from '../mockInvitations'
-import { canAccessClub, closeDepartmentStint, membershipOf, openDepartmentStint, personRef, recordMembershipChange, ROSTER_STATUSES, transferDepartment } from '../mockMembers'
+import { canAccessClub, closeDepartmentStint, membershipOf, openDepartmentStint, personRef, recordMembershipChange, ROSTER_STATUSES, studentFieldsOf, studentInfoOf, transferDepartment } from '../mockMembers'
 import { DEPARTMENT_ROLES, endPositions, isBoardMember, isPositionOpen, positionsIn, positionTitleOf, positionTitlesOf, presidentsCoverTerm, STANDING_ROLES } from '../mockPermissions'
 import { endCoHostStaffOf } from '../mockCoHosts'
 import { closePendingLeaveRequest, putOnLeaveBlock } from '../mockMembership'
@@ -86,6 +86,7 @@ function toSummary(membership: DbMembership, viewerId: string): MemberSummary {
   const board = isBoardMember(viewerId, membership.clubId)
   const user = db.users.find((candidate) => candidate.id === membership.userId)
   const collects = clubOf(membership.clubId)?.collectsStudentId ?? false
+  const student = board && collects ? studentInfoOf(membership.userId) : null
   return {
     membershipId: membership.id,
     person: personRef(membership.userId),
@@ -96,7 +97,9 @@ function toSummary(membership: DbMembership, viewerId: string): MemberSummary {
     joinedOn: membership.joinedOn,
     // SĐT, email, MSSV chỉ trả cho ban chủ nhiệm (SRS 3.5, NFR-SEC-04).
     contact: board && user ? { email: user.email, phone: user.phone } : null,
-    studentId: board && collects ? membership.studentId : null,
+    studentId: student?.studentId ?? null,
+    facultyName: student?.facultyName ?? null,
+    className: student?.className ?? null,
     version: membership.version,
   }
 }
@@ -182,7 +185,7 @@ function toJoinRequest(membership: DbMembership, viewerId: string): JoinRequest 
     membershipId: membership.id,
     applicant: personRef(membership.userId),
     contact: { email: user?.email ?? '', phone: user?.phone ?? null },
-    studentId: clubOf(membership.clubId)?.collectsStudentId ? membership.studentId : null,
+    ...studentFieldsOf(membership.clubId, membership.userId),
     introduction: membership.introduction ?? '',
     requestedAt: membership.requestedAt,
     invitedBy: invitedByOf(membership),
@@ -248,7 +251,7 @@ const wasMember = (membership: DbMembership) => membership.joinedOn !== null
 const notMember = () => problem(403, 'Bạn không phải thành viên của CLB này.', 'NOT_A_MEMBER')
 const notFound = () => problem(404, 'Không tìm thấy thành viên.', 'MEMBER_NOT_FOUND')
 
-const INFO_FIELDS: MemberInfoField[] = ['displayTitle', 'internalNote', 'studentId', 'joinedOn']
+const INFO_FIELDS: MemberInfoField[] = ['displayTitle', 'internalNote', 'joinedOn']
 /** Body JSON có thể chứa kiểu bất kỳ; giá trị không phải chuỗi coi như rỗng. */
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
 const orNull = (value: string) => (value === '' ? null : value)
@@ -284,12 +287,11 @@ function joinedOnError(membership: DbMembership, joinedOn: string, foundedOn: st
   return null
 }
 
-/** FR-MEM-05: chuẩn hóa và kiểm tra bốn trường; CLB không thu thập MSSV thì giữ nguyên MSSV đang có. */
-function memberInfoInput(membership: DbMembership, body: Partial<UpdateMemberInfoRequest>, collectsStudentId: boolean, foundedOn: string) {
+/** FR-MEM-05: chuẩn hóa và kiểm tra ba trường; MSSV nằm ở hồ sơ tài khoản nên không sửa ở đây. */
+function memberInfoInput(membership: DbMembership, body: Partial<UpdateMemberInfoRequest>, foundedOn: string) {
   const values: Pick<DbMembership, MemberInfoField> = {
     displayTitle: orNull(text(body.displayTitle)),
     internalNote: orNull(text(body.internalNote)),
-    studentId: collectsStudentId ? orNull(text(body.studentId)) : membership.studentId,
     joinedOn: text(body.joinedOn),
   }
   // Thiếu trường thì báo lỗi thay vì coi như xóa, để yêu cầu gửi thiếu không làm mất ghi chú im lặng.
@@ -299,7 +301,6 @@ function memberInfoInput(membership: DbMembership, body: Partial<UpdateMemberInf
   const errors = [
     ...((values.displayTitle ?? '').length > DISPLAY_TITLE_MAX ? [{ field: 'displayTitle', message: `Chức danh tối đa ${DISPLAY_TITLE_MAX} ký tự.` }] : []),
     ...((values.internalNote ?? '').length > INTERNAL_NOTE_MAX ? [{ field: 'internalNote', message: `Ghi chú tối đa ${INTERNAL_NOTE_MAX} ký tự.` }] : []),
-    ...(collectsStudentId && values.studentId !== null && !STUDENT_ID_PATTERN.test(values.studentId) ? [{ field: 'studentId', message: STUDENT_ID_MESSAGE }] : []),
     ...(dateError ? [{ field: 'joinedOn', message: dateError }] : []),
   ]
   return { values, errors }
@@ -313,6 +314,7 @@ function filteredMembers(viewerId: string, clubId: string, url: URL): DbMembersh
   const joinYear = url.searchParams.get('joinYear')
   const keyword = url.searchParams.get('q')
   const board = isBoardMember(viewerId, clubId)
+  const collects = clubOf(clubId)?.collectsStudentId ?? false
   return db.memberships
     .filter((membership) => membership.clubId === clubId && statuses.includes(membership.status) && wasMember(membership))
     .filter((membership) => !departmentId || membership.departmentId === departmentId)
@@ -322,7 +324,7 @@ function filteredMembers(viewerId: string, clubId: string, url: URL): DbMembersh
       const user = db.users.find((candidate) => candidate.id === membership.userId)
       // Chỉ ban chủ nhiệm tìm được theo email, MSSV vì chỉ họ được xem các trường này.
       const visible = `${user?.fullName ?? ''} ${membership.displayTitle ?? ''}`
-      const searchable = board ? `${visible} ${user?.email ?? ''} ${membership.studentId ?? ''}` : visible
+      const searchable = board ? `${visible} ${user?.email ?? ''} ${collects ? (user?.studentId ?? '') : ''}` : visible
       return matchesKeyword(searchable, keyword)
     })
     .toSorted((a, b) => personRef(a.userId).fullName.localeCompare(personRef(b.userId).fullName, 'vi'))
@@ -365,14 +367,15 @@ export const memberHandlers = [
       }
     }
     const introduction = (body.introduction ?? '').trim()
-    const studentId = (body.studentId ?? '').trim()
     const errors = [
       ...(introduction.length < INTRO_MIN || introduction.length > INTRO_MAX
         ? [{ field: 'introduction', message: `Lời giới thiệu cần từ ${INTRO_MIN} đến ${INTRO_MAX} ký tự.` }]
         : []),
-      ...(club.collectsStudentId && !STUDENT_ID_PATTERN.test(studentId) ? [{ field: 'studentId', message: STUDENT_ID_MESSAGE }] : []),
     ]
     if (errors.length > 0) return problem(400, 'Thông tin yêu cầu gia nhập chưa hợp lệ.', 'VALIDATION', errors)
+    if (club.collectsStudentId && !studentInfoOf(user.value.id)) {
+      return problem(422, 'CLB này dùng MSSV của thành viên. Cập nhật MSSV, khoa, lớp trong hồ sơ trước khi gửi yêu cầu.', 'STUDENT_INFO_MISSING')
+    }
     const requestedAt = nowIso()
     const membership: DbMembership = {
       id: newId('m'),
@@ -387,7 +390,6 @@ export const memberHandlers = [
       exitKind: null,
       leaveReason: null,
       introduction,
-      studentId: club.collectsStudentId ? studentId : null,
       ...blankMemberInfo(),
       history: [],
       ...(invitation ? { invitationId: invitation.id } : {}),
@@ -458,7 +460,7 @@ export const memberHandlers = [
     const members = filteredMembers(user.value.id, clubId, url).map((membership) => toSummary(membership, user.value.id))
     const sheet = dropEmptyColumns({
       name: 'Thành viên',
-      columns: [{ label: 'Họ tên' }, { label: 'Trạng thái' }, { label: 'Ban' }, { label: 'Chức vụ' }, { label: 'Ngày vào' }, { label: 'Email' }, { label: 'Số điện thoại' }, { label: 'MSSV' }],
+      columns: [{ label: 'Họ tên' }, { label: 'Trạng thái' }, { label: 'Ban' }, { label: 'Chức vụ' }, { label: 'Ngày vào' }, { label: 'Email' }, { label: 'Số điện thoại' }, { label: 'MSSV' }, { label: 'Khoa' }, { label: 'Lớp' }],
       rows: members.map((member) => [
         member.person.fullName,
         statusLabel[member.status],
@@ -468,6 +470,8 @@ export const memberHandlers = [
         member.contact?.email ?? null,
         member.contact?.phone ?? null,
         member.studentId,
+        member.facultyName,
+        member.className,
       ]),
     })
     const file = await exportFile(
@@ -514,7 +518,7 @@ export const memberHandlers = [
       return problem(409, 'Thông tin thành viên vừa được người khác cập nhật. Tải lại để xem bản mới nhất.', 'VERSION_CONFLICT')
     }
     if (membership.status === 'LEFT') return problem(422, 'Người đã rời CLB nên hồ sơ được giữ nguyên như lúc rời.', 'MEMBER_LEFT')
-    const { values, errors } = memberInfoInput(membership, body, club.collectsStudentId, club.foundedOn)
+    const { values, errors } = memberInfoInput(membership, body, club.foundedOn)
     if (errors.length > 0) return problem(400, 'Thông tin thành viên chưa hợp lệ.', 'VALIDATION', errors)
     const at = nowIso()
     const changes = INFO_FIELDS.filter((field) => membership[field] !== values[field]).map((field) => ({ at, actorId: user.value.id, field, from: membership[field], to: values[field] }))

@@ -6,7 +6,7 @@ import { REASON_MAX, REASON_MIN } from '@/shared/lib/reasonRules'
 import { db, type DbUser } from '../db'
 import { audit } from '../mockAudit'
 import { API, currentUser, networkDelay, paginate, problem, writer, type Guarded } from '../mockHttp'
-import { memberCountOf, personRef, ROSTER_STATUSES } from '../mockMembers'
+import { memberCountOf, personRef, ROSTER_STATUSES, studentInfoOf } from '../mockMembers'
 import { issueResetLink } from '../mockPasswordResets'
 import { nowIso } from '../mockTime'
 
@@ -73,6 +73,7 @@ function toAdminAccountDetail(target: DbUser, adminId: string): AdminAccountDeta
     phone: target.phone,
     birthDate: target.birthDate,
     avatarUrl: target.avatarUrl,
+    studentInfo: studentInfoOf(target.id),
     memberships,
     lockHistory,
   }

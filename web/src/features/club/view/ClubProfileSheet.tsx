@@ -7,11 +7,11 @@ import { Button } from '@/shared/ui/Button'
 import { ConflictBanner } from '@/shared/ui/ConflictBanner'
 import { FormAlert } from '@/shared/ui/FormAlert'
 import { FormField } from '@/shared/ui/FormField'
-import { Input, Textarea } from '@/shared/ui/Input'
+import { Input, NativeSelect, Textarea } from '@/shared/ui/Input'
 import { Sheet, SheetContent } from '@/shared/ui/Sheet'
 import { Switch } from '@/shared/ui/Switch'
 import { useCurrentClub } from '../viewModel/clubContext'
-import { CLUB_DESCRIPTION_MAX, CLUB_FIELD_MAX, CLUB_FIELD_SUGGESTIONS, CLUB_NAME_MAX, CLUB_RULES_MAX, CLUB_SHORT_NAME_MAX } from '../viewModel/clubSchemas'
+import { CLUB_DESCRIPTION_MAX, CLUB_FIELDS, CLUB_NAME_MAX, CLUB_RULES_MAX, CLUB_SHORT_NAME_MAX } from '../viewModel/clubSchemas'
 import { useClubImageUpload, useClubProfileViewModel } from '../viewModel/useClubProfileViewModel'
 import { ClubCover } from './ClubCover'
 
@@ -80,7 +80,6 @@ function CoverField() {
 
 function ClubProfileForm({ onClose, onPendingChange }: { onClose: () => void; onPendingChange: (pending: boolean) => void }) {
   const formId = useId()
-  const fieldListId = useId()
   const switchId = useId()
   const { club } = useCurrentClub()
   const vm = useClubProfileViewModel(onClose)
@@ -116,15 +115,15 @@ function ClubProfileForm({ onClose, onPendingChange }: { onClose: () => void; on
               <Input maxLength={CLUB_SHORT_NAME_MAX} {...register('shortName')} />
             </FormField>
             <FormField label="Lĩnh vực" required error={errors.field?.message}>
-              <Input list={fieldListId} maxLength={CLUB_FIELD_MAX} {...register('field')} />
+              <NativeSelect {...register('field')}>
+                <option value="">Chọn lĩnh vực</option>
+                {CLUB_FIELDS.map((field) => (
+                  <option key={field} value={field}>
+                    {field}
+                  </option>
+                ))}
+              </NativeSelect>
             </FormField>
-            <datalist id={fieldListId}>
-              {CLUB_FIELD_SUGGESTIONS.map((field) => (
-                <option key={field} value={field}>
-                  {field}
-                </option>
-              ))}
-            </datalist>
           </div>
           <FormField label="Mô tả" required error={errors.description?.message}>
             <Textarea rows={4} maxLength={CLUB_DESCRIPTION_MAX} {...register('description')} />
@@ -152,9 +151,9 @@ function ClubProfileForm({ onClose, onPendingChange }: { onClose: () => void; on
             render={({ field }) => (
               <div className="flex items-start justify-between gap-4 rounded-xl border p-4">
                 <label htmlFor={switchId} className="min-w-0 space-y-1">
-                  <span className="block text-sm font-semibold">Thu thập MSSV</span>
+                  <span className="block text-sm font-semibold">Dùng MSSV của thành viên</span>
                   <span className="block text-xs text-muted-foreground">
-                    Bật thì người gửi yêu cầu gia nhập phải nhập MSSV; chỉ ban chủ nhiệm xem được. Tắt thì MSSV đã có bị ẩn.
+                    Bật thì MSSV, khoa, lớp trong hồ sơ tài khoản hiện cho người được xem và có trong tệp xuất; người gửi yêu cầu gia nhập phải có MSSV trong hồ sơ. Tắt thì ẩn.
                   </span>
                 </label>
                 <Switch id={switchId} checked={field.value} onCheckedChange={field.onChange} onBlur={field.onBlur} />

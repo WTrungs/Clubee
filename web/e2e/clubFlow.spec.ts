@@ -18,7 +18,7 @@ test.describe('CLB', () => {
     await expect(sheet.getByText('Tên CLB cần ít nhất 3 ký tự.')).toBeVisible()
     await sheet.getByRole('textbox', { name: 'Tên CLB' }).fill('CLB Nhiếp ảnh Sinh viên')
     await sheet.getByRole('textbox', { name: 'Tên viết tắt' }).fill('NASV')
-    await sheet.getByRole('combobox', { name: 'Lĩnh vực' }).fill('Nghệ thuật')
+    await sheet.getByRole('combobox', { name: 'Lĩnh vực' }).selectOption('Nghệ thuật')
     await sheet.getByRole('textbox', { name: 'Mô tả' }).fill('Chụp ảnh, triển lãm và dạy nhiếp ảnh cơ bản cho tân sinh viên.')
     await snap(page, testInfo, 'createClub', { fullPage: false })
     await sheet.getByRole('button', { name: 'Tạo CLB' }).click()

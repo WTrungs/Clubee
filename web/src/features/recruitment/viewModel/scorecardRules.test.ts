@@ -34,7 +34,7 @@ describe('quyền giám khảo (FR-REC-06)', () => {
       ['ap-tu', INTERVIEW, false, 76, ['SCORE']],
       ['ap-dat', SCREEN, null, null, ['DECLARE']],
     ])
-    expect(JSON.stringify(board)).not.toMatch(/studentId|21520099|@demo\.test/)
+    expect(JSON.stringify(board)).not.toMatch(/studentId|26001022|@demo\.test/)
   })
 })
 

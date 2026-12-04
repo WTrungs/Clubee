@@ -113,7 +113,6 @@ export function memberSubtitle(member: Pick<MemberSummary, 'displayTitle' | 'dep
 export const memberInfoFieldLabel: Record<MemberInfoField, string> = {
   displayTitle: 'Chức danh hiển thị',
   internalNote: 'Ghi chú nội bộ',
-  studentId: 'MSSV',
   joinedOn: 'Ngày gia nhập',
 }
 

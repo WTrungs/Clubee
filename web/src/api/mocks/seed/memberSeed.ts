@@ -1,8 +1,8 @@
 import type { AccountType, MemberStatus } from '@/features/account/model/accountTypes'
 import type { AccountStatus } from '@/features/account/model/adminTypes'
 import { nowIso, vnDayAt } from '../mockTime'
-import { createClubSeed } from './clubSeed'
 import { createPositionSeed } from './orgSeed'
+import { FACULTIES } from './schoolSeed'
 
 export type { AccountStatus, AccountType }
 
@@ -15,6 +15,9 @@ export interface DbUser {
   avatarUrl: string | null
   /** Email mới chờ xác thực (FR-ACC-05); đăng nhập vẫn bằng `email`. */
   pendingEmail: string | null
+  studentId: string | null
+  facultyId: string | null
+  className: string | null
   /** Chỉ có sau khi đổi mật khẩu trong phiên demo; `null` thì mock nhận mọi mật khẩu từ 8 ký tự. */
   password: string | null
   status: AccountStatus
@@ -34,6 +37,9 @@ export function newUser(fields: Pick<DbUser, 'id' | 'fullName' | 'email' | 'phon
     birthDate: null,
     avatarUrl: null,
     pendingEmail: null,
+    studentId: null,
+    facultyId: null,
+    className: null,
     password: null,
     accountType: 'USER',
     createdAt: nowIso(),
@@ -57,7 +63,7 @@ export interface DbMembershipChange {
   reason: string | null
 }
 
-export type MemberInfoField = 'displayTitle' | 'internalNote' | 'studentId' | 'joinedOn'
+export type MemberInfoField = 'displayTitle' | 'internalNote' | 'joinedOn'
 
 /** Một lần ban chủ nhiệm sửa thông tin thành viên trong CLB (FR-MEM-05). */
 export interface DbMemberInfoChange {
@@ -91,7 +97,6 @@ export interface DbMembership {
   exitKind: MembershipExit | null
   leaveReason: string | null
   introduction: string | null
-  studentId: string | null
   /** Chức danh mọi thành viên cùng CLB thấy cạnh tên; khác chức vụ được gán (SRS 3.5). */
   displayTitle: string | null
   /** Chỉ ban chủ nhiệm xem được. */
@@ -164,6 +169,11 @@ const people: Array<[id: string, fullName: string, email: string]> = [
   ['u-dat', 'Hồ Tấn Đạt', 'dat.ho@demo.test'],
 ]
 
+function studentInfoOf(index: number): Pick<DbUser, 'studentId' | 'facultyId' | 'className'> {
+  const faculty = FACULTIES[index % FACULTIES.length]
+  return { studentId: `2600${String(1001 + index)}`, facultyId: faculty?.id ?? null, className: faculty?.classes[index % (faculty.classes.length)] ?? null }
+}
+
 export function createUserSeed(): DbUser[] {
   // Số điện thoại giả theo một mẫu cố định, không phải số thật.
   const members = people.map(([id, fullName, email], index) =>
@@ -172,6 +182,7 @@ export function createUserSeed(): DbUser[] {
       fullName,
       email,
       phone: `0900 000 ${String(101 + index)}`,
+      ...studentInfoOf(index),
       status: 'ACTIVE',
       createdAt: vnDayAt(-500 + index, 9),
       lastLoginAt: id === 'u-tam' ? vnDayAt(-45, 20) : vnDayAt(-(index % 6), 8 + (index % 10)),
@@ -196,11 +207,6 @@ function presidentOf(clubId: string): string | undefined {
   return createPositionSeed().find((position) => position.role === 'PRESIDENT' && position.scopeId === clubId)?.userId
 }
 
-/** MSSV giả gắn với người, chỉ lưu ở CLB có thu thập (SRS 9.2). */
-function studentIdOf(userId: string, clubId: string): string | null {
-  if (!createClubSeed().some((club) => club.id === clubId && club.collectsStudentId)) return null
-  return `2600${String(1001 + people.findIndex(([id]) => id === userId))}`
-}
 
 interface CurrentSpec {
   userId: string
@@ -239,7 +245,6 @@ function currentMembership(spec: CurrentSpec): DbMembership {
     exitKind: null,
     leaveReason: null,
     introduction: null,
-    studentId: studentIdOf(spec.userId, spec.clubId),
     ...blankMemberInfo(),
     displayTitle: displayTitles[`${spec.clubId}/${spec.userId}`] ?? null,
     history,
@@ -302,7 +307,6 @@ export function createMembershipSeed(): DbMembership[] {
     exitKind: null,
     leaveReason: null,
     introduction,
-    studentId: studentIdOf(userId, 'c-guitar'),
     ...blankMemberInfo(),
     history: [{ at: requestedAt, actorId: userId, fromStatus: null, toStatus: 'PENDING', reason: null }],
     version: 1,
@@ -325,7 +329,6 @@ export function createMembershipSeed(): DbMembership[] {
       exitKind: spec.exitKind,
       leaveReason: spec.reason,
       introduction: null,
-      studentId: studentIdOf(spec.userId, 'c-guitar'),
       ...blankMemberInfo(),
       history: [
         { at: vnDayAt(-spec.joinedDaysAgo - 4, 20), actorId: spec.userId, fromStatus: null, toStatus: 'PENDING', reason: null },

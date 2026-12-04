@@ -1,17 +1,19 @@
 import { motion } from "motion/react";
 import { MailCheck } from "lucide-react";
+import { useWatch } from "react-hook-form";
 import { Link } from "react-router";
 import { spring } from "@/shared/motion/presets";
 import { Button } from "@/shared/ui/Button";
 import { FormAlert } from "@/shared/ui/FormAlert";
 import { FormField } from "@/shared/ui/FormField";
-import { Input } from "@/shared/ui/Input";
+import { Input, NativeSelect } from "@/shared/ui/Input";
 import { useRegisterViewModel } from "../viewModel/useRegisterViewModel";
 import { PasswordInput } from "./PasswordInput";
 
 export function RegisterPage() {
   const vm = useRegisterViewModel();
-  const { register, formState } = vm.form;
+  const { register, formState, control } = vm.form;
+  const facultyId = useWatch({ control, name: "facultyId" });
 
   if (vm.registeredEmail) {
     return (
@@ -76,6 +78,64 @@ export function RegisterPage() {
             {...register("email")}
           />
         </FormField>
+        <FormField
+          label="MSSV"
+          required
+          error={formState.errors.studentId?.message}
+        >
+          <Input
+            autoComplete="off"
+            inputMode="numeric"
+            maxLength={20}
+            placeholder="26001234"
+            {...register("studentId")}
+          />
+        </FormField>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <FormField
+            label="Khoa"
+            required
+            error={formState.errors.facultyId?.message}
+          >
+            <NativeSelect
+              disabled={vm.facultiesLoading}
+              {...register("facultyId", {
+                onChange: () => vm.form.setValue("className", ""),
+              })}
+            >
+              <option value="">
+                {vm.facultiesLoading ? "Đang tải danh sách khoa…" : "Chọn khoa"}
+              </option>
+              {vm.faculties.map((faculty) => (
+                <option key={faculty.id} value={faculty.id}>
+                  {faculty.name}
+                </option>
+              ))}
+            </NativeSelect>
+          </FormField>
+          <FormField
+            label="Lớp"
+            required
+            error={formState.errors.className?.message}
+          >
+            <NativeSelect disabled={!facultyId} {...register("className")}>
+              <option value="">{facultyId ? "Chọn lớp" : "Chọn khoa trước"}</option>
+              {vm.classesOf(facultyId).map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </NativeSelect>
+          </FormField>
+        </div>
+        {vm.facultiesError && (
+          <p role="alert" className="flex flex-wrap items-center gap-2 text-sm text-status-danger">
+            Không tải được danh sách khoa.
+            <Button type="button" variant="link" size="sm" onClick={vm.retryFaculties}>
+              Thử lại
+            </Button>
+          </p>
+        )}
         <FormField
           label="Mật khẩu"
           required

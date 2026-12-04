@@ -10,7 +10,7 @@ const fail = (promise: Promise<unknown>) => promise.then(() => null).catch((caug
 const DAY_MS = 24 * 60 * 60 * 1000
 const daysBetween = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / DAY_MS
 const introduction = 'Mình chơi guitar được một năm, muốn tham gia các đêm nhạc của CLB.'
-const join = (token: string) => memberRepository.requestToJoin('c-guitar', { introduction, studentId: 'SV26001', invitationToken: token })
+const join = (token: string) => memberRepository.requestToJoin('c-guitar', { introduction, invitationToken: token })
 const membershipsOf = (userId: string) => db.memberships.filter((membership) => membership.userId === userId && membership.clubId === 'c-guitar')
 
 describe('managing invitations (FR-MEM-01)', () => {

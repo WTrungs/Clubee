@@ -76,7 +76,7 @@ test.describe('Tuyển thành viên', () => {
     await page.getByRole('combobox', { name: 'Nguyện vọng 2' }).selectOption({ label: 'Truyền thông' })
     await page.getByRole('textbox', { name: 'Vì sao bạn muốn tham gia CLB Guitar?' }).fill('Mình thích đàn và muốn chơi cùng mọi người.')
     await page.getByRole('textbox', { name: 'Bạn đã chơi nhạc cụ nào chưa? Kể ngắn gọn.' }).fill('Chưa chơi nhạc cụ nào.')
-    await page.getByRole('textbox', { name: 'MSSV' }).fill('23520456')
+    await expect(page.getByText(/CLB dùng MSSV/)).toBeVisible()
     await expectNoHorizontalScroll(page)
     await snap(page, testInfo, 'recruitmentApply')
     await page.getByRole('button', { name: 'Nộp đơn' }).click()

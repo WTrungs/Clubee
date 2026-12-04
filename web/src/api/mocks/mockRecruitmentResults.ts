@@ -230,7 +230,6 @@ export function respondToAdmission(application: DbApplication, decision: 'ACCEPT
     exitKind: null,
     leaveReason: null,
     introduction: null,
-    studentId: null,
     ...blankMemberInfo(),
     history: [],
     version: 1,
@@ -238,7 +237,6 @@ export function respondToAdmission(application: DbApplication, decision: 'ACCEPT
   if (!pending) db.memberships.push(membership)
   membership.status = toStatus
   membership.joinedOn = vnToday()
-  if (application.studentId) membership.studentId = application.studentId
   openDepartmentStint(membership, departmentId, vnToday(), actorId)
   recordMembershipChange(membership, { actorId, fromStatus: pending ? 'PENDING' : null, toStatus, reason: `Trúng tuyển ${recruitment.name}.` })
   if (pending) membership.version += 1

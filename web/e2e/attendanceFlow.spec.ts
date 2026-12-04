@@ -13,7 +13,7 @@ test.describe('Sinh hoạt', () => {
     const sheet = page.getByRole('dialog', { name: 'Tạo buổi sinh hoạt' })
     await expect(sheet.getByRole('combobox', { name: 'Phạm vi' })).toHaveValue('d-media')
     await sheet.getByRole('textbox', { name: 'Tên buổi' }).fill('Họp ban Truyền thông tuần 2')
-    await sheet.getByRole('textbox', { name: 'Địa điểm' }).fill('Phòng truyền thông A2')
+    await sheet.getByRole('combobox', { name: 'Địa điểm' }).selectOption('Phòng sinh hoạt CLB')
     await snap(page, testInfo, 'sessionForm', { fullPage: false })
     await sheet.getByRole('button', { name: 'Tạo buổi' }).click()
 

@@ -18,7 +18,7 @@ test.describe('Tài sản (FR-AST-01..04)', () => {
     await form.getByRole('combobox', { name: 'Loại' }).selectOption('AUDIO_LIGHTING')
     await form.getByRole('textbox', { name: 'Giá trị mỗi chiếc' }).fill('800000')
     await form.getByRole('textbox', { name: 'Tốt' }).fill('4')
-    await form.getByRole('textbox', { name: 'Vị trí lưu trữ' }).fill('Kho hậu cần, phòng B4.10')
+    await form.getByRole('combobox', { name: 'Vị trí lưu trữ' }).selectOption('Kho CLB, tầng trệt')
     await snap(page, testInfo, 'assetForm', { fullPage: false })
     await form.getByRole('button', { name: 'Thêm tài sản' }).click()
     await settleToast(page, 'Đã thêm tài sản.')

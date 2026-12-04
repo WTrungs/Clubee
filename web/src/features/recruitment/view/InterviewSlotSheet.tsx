@@ -1,5 +1,6 @@
 import { useId } from 'react'
 import { Controller } from 'react-hook-form'
+import { LocationInput } from '@/features/account/view/LocationInput'
 import { INTERVIEW_CAPACITY_MAX, INTERVIEW_LOCATION_MAX } from '@/shared/lib/recruitmentRules'
 import { Button } from '@/shared/ui/Button'
 import { FormAlert } from '@/shared/ui/FormAlert'
@@ -53,9 +54,15 @@ export function InterviewSlotSheet({ clubId, recruitment, roundId, roundName, op
               <Input inputMode="numeric" placeholder="hh:mm" maxLength={5} {...register('endTime')} />
             </FormField>
           </div>
-          <FormField label="Nơi phỏng vấn" required error={errors.location?.message}>
-            <Input maxLength={INTERVIEW_LOCATION_MAX} placeholder="Ví dụ: Phòng tập A2.101" {...register('location')} />
-          </FormField>
+          <Controller
+            control={control}
+            name="location"
+            render={({ field }) => (
+              <FormField label="Nơi phỏng vấn" required error={errors.location?.message}>
+                <LocationInput value={field.value} onChange={field.onChange} onBlur={field.onBlur} maxLength={INTERVIEW_LOCATION_MAX} />
+              </FormField>
+            )}
+          />
           <FormField label="Sức chứa" required error={errors.capacity?.message} hint={`Số ứng viên tối đa của ca, từ 1 đến ${INTERVIEW_CAPACITY_MAX}.`}>
             <Input inputMode="numeric" maxLength={2} className="tabular-nums" {...register('capacity')} />
           </FormField>

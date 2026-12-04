@@ -1,11 +1,13 @@
 import type { PersonRef } from '@/api/commonTypes'
 import type { MemberStatus } from '@/features/account/model/accountTypes'
+import type { StudentInfo } from '@/features/account/model/schoolTypes'
 import type { MyClubMembership } from '@/features/club/model/clubTypes'
 import { matchesKeyword } from '@/shared/lib/searchText'
 import { membershipAuditLabel } from './auditLabels'
 import { db, type DbDepartment, type DbMembership } from './db'
 import { audit } from './mockAudit'
 import { nowIso, shiftDate } from './mockTime'
+import { facultyOf } from './seed/schoolSeed'
 
 /** Nguồn chung về tư cách thành viên cho mọi handler (Công việc, Sự kiện, Thành viên, Cơ cấu). */
 export const ROSTER_STATUSES: MemberStatus[] = ['PROBATION', 'ACTIVE', 'ON_LEAVE']
@@ -115,6 +117,18 @@ export function departmentNameOf(userId: string, clubId: string): string | null 
 /** Họ tên giữ nguyên trong lịch sử kể cả khi người đó đã rời CLB (BR-DATA-02). */
 export function personRef(userId: string): PersonRef {
   return { id: userId, fullName: db.users.find((user) => user.id === userId)?.fullName ?? 'Người dùng không còn tồn tại' }
+}
+
+export function studentInfoOf(userId: string): StudentInfo | null {
+  const user = db.users.find((candidate) => candidate.id === userId)
+  const faculty = facultyOf(user?.facultyId ?? null)
+  if (!user?.studentId || !faculty || !user.className) return null
+  return { studentId: user.studentId, facultyId: faculty.id, facultyName: faculty.name, className: user.className }
+}
+
+export function studentFieldsOf(clubId: string, userId: string): { studentId: string | null; facultyName: string | null; className: string | null } {
+  const info = db.clubs.find((club) => club.id === clubId)?.collectsStudentId ? studentInfoOf(userId) : null
+  return { studentId: info?.studentId ?? null, facultyName: info?.facultyName ?? null, className: info?.className ?? null }
 }
 
 /** Thành viên theo trạng thái và ban chính, sắp theo tên; chỉ tên và ban (SRS 3.5). */

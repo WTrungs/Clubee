@@ -6,19 +6,28 @@ import { getErrorMessage } from '@/api/apiError'
 import { applyServerFieldErrors } from '@/shared/form/applyServerFieldErrors'
 import { accountRepository } from '../model/accountRepository'
 import { registerSchema, type RegisterValues } from './accountSchemas'
+import { classesOf, useFaculties } from './useSchoolDirectory'
 
-const SERVER_FIELDS = ['fullName', 'email', 'password'] as const
+const SERVER_FIELDS = ['fullName', 'email', 'studentId', 'facultyId', 'className', 'password'] as const
 
 export function useRegisterViewModel() {
+  const school = useFaculties()
   const form = useForm<RegisterValues>({
     resolver: zodResolver(registerSchema),
-    defaultValues: { fullName: '', email: '', password: '', confirmPassword: '' },
+    defaultValues: { fullName: '', email: '', studentId: '', facultyId: '', className: '', password: '', confirmPassword: '' },
   })
   const [fieldErrorsApplied, setFieldErrorsApplied] = useState(false)
 
   const mutation = useMutation({
     mutationFn: (values: RegisterValues) =>
-      accountRepository.register({ fullName: values.fullName, email: values.email, password: values.password }),
+      accountRepository.register({
+        fullName: values.fullName,
+        email: values.email,
+        password: values.password,
+        studentId: values.studentId.trim(),
+        facultyId: values.facultyId,
+        className: values.className,
+      }),
     meta: { silentError: true, authRequest: true },
     onMutate: () => setFieldErrorsApplied(false),
     onError: (error) => {
@@ -28,6 +37,11 @@ export function useRegisterViewModel() {
 
   return {
     form,
+    faculties: school.faculties,
+    facultiesLoading: school.loading,
+    facultiesError: school.error,
+    retryFaculties: school.refetch,
+    classesOf: (facultyId: string) => classesOf(school.faculties, facultyId),
     submit: form.handleSubmit((values) => mutation.mutate(values)),
     pending: mutation.isPending,
     /** Lỗi chung; lỗi đã gắn được vào ô nào (ví dụ email trùng) thì không lặp lại ở đây. */

@@ -158,6 +158,11 @@ function MemberBody({
               </>
             )}
             {member.studentId && <Field label="MSSV">{member.studentId}</Field>}
+            {member.className && (
+              <Field label="Khoa, lớp">
+                {member.facultyName} - {member.className}
+              </Field>
+            )}
           </dl>
         </Section>
       )}

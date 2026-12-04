@@ -78,7 +78,11 @@ export function MemberTable({ members, listKey, onOpen }: MemberTableProps) {
                     <span className="min-w-0">
                       <span className="block font-semibold hover:text-primary">{member.person.fullName}</span>
                       {member.displayTitle && <span className="block text-xs text-muted-foreground">{member.displayTitle}</span>}
-                      {member.studentId && <span className="block text-xs text-muted-foreground">MSSV {member.studentId}</span>}
+                      {member.studentId && (
+                        <span className="block text-xs text-muted-foreground">
+                          MSSV {member.studentId} - Lớp {member.className}
+                        </span>
+                      )}
                     </span>
                   </button>
                 </td>

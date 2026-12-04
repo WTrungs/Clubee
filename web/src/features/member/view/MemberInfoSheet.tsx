@@ -47,11 +47,6 @@ function MemberInfoForm({ member, onClose, onPendingChange }: { member: MemberDe
             <FormField label="Ngày gia nhập" required error={errors.joinedOn?.message} hint="Dạng dd/mm/yyyy.">
               <Input placeholder="dd/mm/yyyy" inputMode="numeric" maxLength={10} autoComplete="off" {...register('joinedOn')} />
             </FormField>
-            {vm.collectsStudentId && (
-              <FormField label="MSSV" error={errors.studentId?.message} hint="5–20 chữ hoặc số.">
-                <Input autoComplete="off" maxLength={20} {...register('studentId')} />
-              </FormField>
-            )}
           </div>
           <FormField
             label="Ghi chú nội bộ"

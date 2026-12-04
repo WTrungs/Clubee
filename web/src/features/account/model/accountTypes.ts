@@ -1,4 +1,5 @@
 import type { ClubStatus } from '@/features/club/model/clubTypes'
+import type { StudentInfo } from './schoolTypes'
 
 /** ST-MEM: Chờ duyệt, Thử việc, Chính thức, Tạm nghỉ, Đã rời. */
 export type MemberStatus = 'PENDING' | 'PROBATION' | 'ACTIVE' | 'ON_LEAVE' | 'LEFT'
@@ -35,6 +36,7 @@ export interface CurrentUser {
   email: string
   avatarUrl: string | null
   accountType: AccountType
+  studentInfo: StudentInfo | null
   memberships: ClubMembershipSummary[]
   staffEvents: StaffEventSummary[]
 }
@@ -48,6 +50,9 @@ export interface RegisterRequest {
   fullName: string
   email: string
   password: string
+  studentId: string
+  facultyId: string
+  className: string
 }
 
 export interface RegisterResponse {
@@ -63,6 +68,8 @@ export interface Profile {
   phone: string | null
   birthDate: string | null
   avatarUrl: string | null
+  accountType: AccountType
+  studentInfo: StudentInfo | null
   version: number
 }
 
@@ -70,6 +77,9 @@ export interface UpdateProfileRequest {
   fullName: string
   phone: string | null
   birthDate: string | null
+  studentId?: string
+  facultyId?: string
+  className?: string
   version: number
 }
 

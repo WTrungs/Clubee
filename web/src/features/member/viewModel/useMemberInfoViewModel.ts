@@ -13,14 +13,14 @@ import type { MemberDetail } from '../model/memberTypes'
 import { memberInfoSchema, toMemberInfoValues, toUpdateMemberInfoRequest, type MemberInfoValues } from './memberInfoSchema'
 import { memberQueryKeys } from './memberQueryKeys'
 
-const SERVER_FIELDS = ['displayTitle', 'internalNote', 'studentId', 'joinedOn'] as const
+const SERVER_FIELDS = ['displayTitle', 'internalNote', 'joinedOn'] as const
 
-/** FR-MEM-05: ban chủ nhiệm sửa chức danh, ghi chú, MSSV, ngày gia nhập; lệch `version` thì báo và cho tải lại, không ghi đè (NFR-REL-03). */
+/** FR-MEM-05: ban chủ nhiệm sửa chức danh, ghi chú, ngày gia nhập; lệch `version` thì báo và cho tải lại, không ghi đè (NFR-REL-03). */
 export function useMemberInfoViewModel(member: MemberDetail, onDone: () => void) {
   const queryClient = useQueryClient()
   const { clubId, club } = useCurrentClub()
   const [today] = useState(() => toVnDateKey(new Date()))
-  const schema = useMemo(() => memberInfoSchema({ today, foundedOn: club.foundedOn, collectsStudentId: club.collectsStudentId }), [today, club.foundedOn, club.collectsStudentId])
+  const schema = useMemo(() => memberInfoSchema({ today, foundedOn: club.foundedOn }), [today, club.foundedOn])
   const liveValues = useMemo(() => toMemberInfoValues(member), [member])
   const form = useForm<MemberInfoValues>({ resolver: zodResolver(schema), defaultValues: liveValues })
   const baseline = useEditBaseline(form, member.version, liveValues)
@@ -44,7 +44,6 @@ export function useMemberInfoViewModel(member: MemberDetail, onDone: () => void)
   const conflict = isConflict(mutation.error)
   return {
     form,
-    collectsStudentId: club.collectsStudentId,
     submit: form.handleSubmit((values) => mutation.mutate(values)),
     pending: mutation.isPending,
     conflict,

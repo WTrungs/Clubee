@@ -20,7 +20,6 @@ function request(membershipId: string, changes: Partial<UpdateMemberInfoRequest>
   return {
     displayTitle: membership.displayTitle,
     internalNote: membership.internalNote,
-    studentId: membership.studentId,
     joinedOn: membership.joinedOn ?? '',
     version: membership.version,
     ...changes,
@@ -75,16 +74,12 @@ describe('member info in the club (FR-MEM-05)', () => {
     expect((await fail(memberRepository.updateInfo('c-guitar', 'm-guitar-vy', request('m-guitar-vy', { displayTitle: 'Mới' }))))?.status).toBe(403)
   })
 
-  it('checks lengths, student ids and the join date against today, the club, the positions and the last exit', async () => {
+  it('checks lengths and the join date against today, the club, the positions and the last exit', async () => {
     signInAs('u-anh')
     const errors = async (membershipId: string, changes: Partial<UpdateMemberInfoRequest>) =>
       (await fail(memberRepository.updateInfo('c-guitar', membershipId, request(membershipId, changes))))?.fieldErrors.map((error) => error.field)
 
-    expect(await errors('m-guitar-vy', { displayTitle: 'x'.repeat(61), internalNote: 'y'.repeat(1001), studentId: 'ab' })).toEqual([
-      'displayTitle',
-      'internalNote',
-      'studentId',
-    ])
+    expect(await errors('m-guitar-vy', { displayTitle: 'x'.repeat(61), internalNote: 'y'.repeat(1001) })).toEqual(['displayTitle', 'internalNote'])
     expect(await errors('m-guitar-vy', { joinedOn: vnDate(1) })).toEqual(['joinedOn'])
     expect(await errors('m-guitar-vy', { joinedOn: '2026-02-30' })).toEqual(['joinedOn'])
     expect(await errors('m-guitar-vy', { joinedOn: '2015-01-01' })).toEqual(['joinedOn'])
@@ -121,11 +116,10 @@ describe('member info in the club (FR-MEM-05)', () => {
     expect(month13).toMatchObject({ status: 400, fieldErrors: [{ field: 'joinedOn', message: 'Ngày gia nhập không hợp lệ.' }] })
   })
 
-  it('ignores the student id when the club does not collect it', async () => {
+  it('hides the student id from the account when the club does not use it', async () => {
     signInAs('u-tu')
-    const saved = await memberRepository.updateInfo('c-english', 'm-english-tam', request('m-english-tam', { studentId: '26001234', displayTitle: 'Phụ trách CLB nói' }))
+    const saved = await memberRepository.updateInfo('c-english', 'm-english-tam', request('m-english-tam', { displayTitle: 'Phụ trách CLB nói' }))
     expect(saved.studentId).toBeNull()
-    expect(membershipOf('m-english-tam').studentId).toBeNull()
     expect(saved.infoHistory?.map((change) => change.field)).toEqual(['displayTitle'])
   })
 })

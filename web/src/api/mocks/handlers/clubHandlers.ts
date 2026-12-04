@@ -13,6 +13,7 @@ import type {
   UpdateClubSettingsRequest,
 } from '@/features/club/model/clubTypes'
 import { CLUB_SETTING_MESSAGES, inRange, NUMERIC_CLUB_SETTINGS, semesterErrors } from '@/shared/lib/clubSettingsRules'
+import { isClubField } from '@/shared/lib/clubFields'
 import { isContactPhone, isEmail, normalizePhone, safeHttpUrl } from '@/shared/lib/contactRules'
 import { imageContentType, validateImageFile } from '@/shared/lib/validateImageFile'
 import { db, type DbClub, type DbMembership } from '../db'
@@ -141,7 +142,7 @@ function clubErrors(body: Partial<UpdateClubRequest>, full: boolean) {
   const errors = [
     ...(name.length < 3 || name.length > 100 ? [{ field: 'name', message: 'Tên CLB cần từ 3 đến 100 ký tự.' }] : []),
     ...(shortName.length < 2 || shortName.length > 10 ? [{ field: 'shortName', message: 'Tên viết tắt cần 2–10 ký tự.' }] : []),
-    ...(field.length < 2 || field.length > 50 ? [{ field: 'field', message: 'Lĩnh vực cần từ 2 đến 50 ký tự.' }] : []),
+    ...(!isClubField(field) ? [{ field: 'field', message: 'Chọn lĩnh vực trong danh sách.' }] : []),
     ...(description.length < 10 || description.length > 1000 ? [{ field: 'description', message: 'Mô tả cần từ 10 đến 1000 ký tự.' }] : []),
   ]
   if (full) {
@@ -378,7 +379,6 @@ export const clubHandlers = [
       exitKind: null,
       leaveReason: null,
       introduction: null,
-      studentId: null,
       ...blankMemberInfo(),
       history: [],
       version: 1,

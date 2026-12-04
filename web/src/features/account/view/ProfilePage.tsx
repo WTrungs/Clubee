@@ -1,5 +1,6 @@
 import { Camera, KeyRound, MailWarning } from "lucide-react";
 import { useRef } from "react";
+import { useWatch } from "react-hook-form";
 import { IMAGE_ACCEPT } from "@/shared/lib/validateImageFile";
 import { Avatar } from "@/shared/ui/Avatar";
 import { Button } from "@/shared/ui/Button";
@@ -12,7 +13,7 @@ import {
 import { ConflictBanner } from "@/shared/ui/ConflictBanner";
 import { FormAlert } from "@/shared/ui/FormAlert";
 import { FormField } from "@/shared/ui/FormField";
-import { Input } from "@/shared/ui/Input";
+import { Input, NativeSelect } from "@/shared/ui/Input";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { Skeleton } from "@/shared/ui/Skeleton";
 import { ErrorState } from "@/shared/ui/StateViews";
@@ -84,7 +85,8 @@ function ProfileInfoCard({
   className?: string;
 }) {
   const vm = useProfileInfoForm(profile);
-  const { register, formState } = vm.form;
+  const { register, formState, control } = vm.form;
+  const facultyId = useWatch({ control, name: "facultyId" });
   const errors = formState.errors;
   return (
     <Card className={className}>
@@ -134,6 +136,91 @@ function ProfileInfoCard({
               </FormField>
             </div>
           </fieldset>
+          {vm.student && (
+            <fieldset disabled={vm.pending} className="space-y-4">
+              <legend className="mb-3 text-sm font-semibold">
+                Thông tin sinh viên
+              </legend>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <FormField
+                  label="MSSV"
+                  required
+                  error={errors.studentId?.message}
+                >
+                  <Input
+                    autoComplete="off"
+                    maxLength={20}
+                    {...register("studentId")}
+                  />
+                </FormField>
+                {vm.facultiesError ? (
+                  <p
+                    role="alert"
+                    className="flex flex-wrap items-center gap-2 text-sm text-status-danger sm:col-span-2"
+                  >
+                    Không tải được danh sách khoa.
+                    <Button
+                      type="button"
+                      variant="link"
+                      size="sm"
+                      onClick={vm.retryFaculties}
+                    >
+                      Thử lại
+                    </Button>
+                  </p>
+                ) : vm.facultiesLoading ? (
+                  <Skeleton
+                    role="status"
+                    aria-label="Đang tải danh sách khoa"
+                    className="h-16 rounded-xl sm:col-span-2"
+                  />
+                ) : (
+                  <>
+                    <FormField
+                      label="Khoa"
+                      required
+                      error={errors.facultyId?.message}
+                    >
+                      <NativeSelect
+                        {...register("facultyId", {
+                          onChange: () =>
+                            vm.form.setValue("className", "", {
+                              shouldDirty: true,
+                            }),
+                        })}
+                      >
+                        <option value="">Chọn khoa</option>
+                        {vm.faculties.map((faculty) => (
+                          <option key={faculty.id} value={faculty.id}>
+                            {faculty.name}
+                          </option>
+                        ))}
+                      </NativeSelect>
+                    </FormField>
+                    <FormField
+                      label="Lớp"
+                      required
+                      error={errors.className?.message}
+                    >
+                      <NativeSelect
+                        disabled={!facultyId}
+                        {...register("className")}
+                      >
+                        <option value="">
+                          {facultyId ? "Chọn lớp" : "Chọn khoa trước"}
+                        </option>
+                        {vm.classesOf(facultyId).map((name) => (
+                          <option key={name} value={name}>
+                            {name}
+                          </option>
+                        ))}
+                      </NativeSelect>
+                    </FormField>
+                  </>
+                )}
+              </div>
+            </fieldset>
+          )}
           <FormAlert message={vm.errorMessage} />
           <div className="flex justify-end">
             <Button

@@ -10,16 +10,18 @@ import type {
   UpdateProfileRequest,
 } from '@/features/account/model/accountTypes'
 import { PASSWORD_RESET_MINUTES } from '@/shared/lib/accountRules'
+import { STUDENT_ID_MESSAGE, STUDENT_ID_PATTERN } from '@/shared/lib/memberInfoRules'
 import { imageContentType, validateImageFile } from '@/shared/lib/validateImageFile'
 import { db, type DbUser } from '../db'
 import { API, csrfRejected, currentUser, fileToDataUrl, networkDelay, newId, problem, writer } from '../mockHttp'
-import { departmentNameOf, memberCountOf } from '../mockMembers'
+import { departmentNameOf, memberCountOf, studentInfoOf } from '../mockMembers'
 import { completeReset, findResetLink, issueResetLink, resetLinkStatus, toResetLink } from '../mockPasswordResets'
 import { positionTitlesOf } from '../mockPermissions'
 import { endSession, getSessionUserId, hasValidCsrf, startSession } from '../mockSession'
 import { isRealDate, nowIso, vnToday } from '../mockTime'
 import { staffEventsOf } from '../mockStaffEvents'
 import { newUser } from '../seed/memberSeed'
+import { facultyOf } from '../seed/schoolSeed'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const PHONE_PATTERN = /^0\d{9}$/
@@ -48,7 +50,7 @@ function toCurrentUser(user: DbUser): CurrentUser {
         },
       ]
     })
-  return { id: user.id, fullName: user.fullName, email: user.email, avatarUrl: user.avatarUrl, accountType: user.accountType, memberships, staffEvents: staffEventsOf(user.id) }
+  return { id: user.id, fullName: user.fullName, email: user.email, avatarUrl: user.avatarUrl, accountType: user.accountType, studentInfo: studentInfoOf(user.id), memberships, staffEvents: staffEventsOf(user.id) }
 }
 
 function toProfile(user: DbUser): Profile {
@@ -59,6 +61,8 @@ function toProfile(user: DbUser): Profile {
     phone: user.phone,
     birthDate: user.birthDate,
     avatarUrl: user.avatarUrl,
+    accountType: user.accountType,
+    studentInfo: studentInfoOf(user.id),
     version: user.version,
   }
 }
@@ -72,6 +76,26 @@ const resetLinkNotFound = () => problem(404, 'Liên kết đặt lại mật kh�
 
 const wrongPassword = () =>
   problem(400, 'Mật khẩu hiện tại không đúng.', 'WRONG_PASSWORD', [{ field: 'currentPassword', message: 'Mật khẩu hiện tại không đúng.' }])
+
+function studentErrors(body: { studentId?: unknown; facultyId?: unknown; className?: unknown }, userId: string | null) {
+  const studentId = typeof body.studentId === 'string' ? body.studentId.trim() : ''
+  const facultyId = typeof body.facultyId === 'string' ? body.facultyId : ''
+  const className = typeof body.className === 'string' ? body.className : ''
+  const faculty = facultyOf(facultyId)
+  const taken = db.users.some((user) => user.id !== userId && user.studentId?.toLowerCase() === studentId.toLowerCase())
+  return {
+    student: { studentId, facultyId, className },
+    errors: [
+      ...(!STUDENT_ID_PATTERN.test(studentId) ? [{ field: 'studentId', message: STUDENT_ID_MESSAGE }] : []),
+      ...(!faculty ? [{ field: 'facultyId', message: 'Chọn khoa trong danh sách.' }] : []),
+      ...(faculty && !faculty.classes.includes(className) ? [{ field: 'className', message: 'Chọn lớp thuộc khoa đã chọn.' }] : []),
+    ],
+    taken,
+  }
+}
+
+const studentIdTaken = () =>
+  problem(409, 'MSSV này đã có tài khoản. Hãy đăng nhập hoặc dùng chức năng quên mật khẩu.', 'STUDENT_ID_TAKEN', [{ field: 'studentId', message: 'MSSV đã có tài khoản.' }])
 
 function profileErrors(body: Partial<UpdateProfileRequest>) {
   const fullName = (body.fullName ?? '').trim()
@@ -128,8 +152,10 @@ export const accountHandlers = [
     const body = (await request.json()) as Partial<RegisterRequest>
     const fullName = (body.fullName ?? '').trim()
     const email = (body.email ?? '').trim().toLowerCase()
+    const studentCheck = studentErrors(body, null)
     const errors = [
       ...(fullName.length < 2 ? [{ field: 'fullName', message: 'Họ tên quá ngắn.' }] : []),
+      ...studentCheck.errors,
       ...(!EMAIL_PATTERN.test(email) ? [{ field: 'email', message: 'Email không hợp lệ.' }] : []),
       ...((body.password ?? '').length < MIN_PASSWORD || (body.password ?? '').length > MAX_PASSWORD ? [{ field: 'password', message: 'Mật khẩu cần từ 8 đến 72 ký tự.' }] : []),
     ]
@@ -139,7 +165,8 @@ export const accountHandlers = [
         { field: 'email', message: 'Email đã được đăng ký. Hãy đăng nhập hoặc dùng Quên mật khẩu.' },
       ])
     }
-    db.users.push(newUser({ id: newId('u'), fullName, email, phone: null, status: 'PENDING_VERIFICATION' }))
+    if (studentCheck.taken) return studentIdTaken()
+    db.users.push({ ...newUser({ id: newId('u'), fullName, email, phone: null, status: 'PENDING_VERIFICATION' }), ...studentCheck.student })
     return HttpResponse.json({ email }, { status: 201 })
   }),
 
@@ -202,8 +229,11 @@ export const accountHandlers = [
       return problem(409, 'Hồ sơ vừa được cập nhật ở nơi khác. Tải lại để xem bản mới nhất.', 'VERSION_CONFLICT')
     }
     const { fullName, phone, birthDate, errors } = profileErrors(body)
-    if (errors.length > 0) return problem(400, 'Thông tin cá nhân chưa hợp lệ.', 'VALIDATION', errors)
-    Object.assign(user.value, { fullName, phone, birthDate, version: user.value.version + 1 })
+    const studentCheck = user.value.accountType === 'USER' ? studentErrors(body, user.value.id) : null
+    const allErrors = [...errors, ...(studentCheck?.errors ?? [])]
+    if (allErrors.length > 0) return problem(400, 'Thông tin cá nhân chưa hợp lệ.', 'VALIDATION', allErrors)
+    if (studentCheck?.taken) return studentIdTaken()
+    Object.assign(user.value, { fullName, phone, birthDate, ...(studentCheck?.student ?? {}), version: user.value.version + 1 })
     return HttpResponse.json(toProfile(user.value))
   }),
 

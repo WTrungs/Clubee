@@ -8,7 +8,7 @@ export type MemberTransitionAction = 'APPROVE_PROBATION' | 'APPROVE_ACTIVE' | 'R
 export type MemberAction = MemberTransitionAction | 'ASSIGN_POSITION' | 'EDIT_INFO' | 'TRANSFER_DEPARTMENT'
 
 /** Trường ban chủ nhiệm sửa được ở FR-MEM-05; mỗi lần đổi lưu một dòng lịch sử. */
-export type MemberInfoField = 'displayTitle' | 'internalNote' | 'studentId' | 'joinedOn'
+export type MemberInfoField = 'displayTitle' | 'internalNote' | 'joinedOn'
 
 /** Cách tư cách kết thúc ở Đã rời: bị từ chối gia nhập, bị đưa ra hoặc tự xin rời. */
 export type MembershipExit = 'REJECTED' | 'REMOVED' | 'RESIGNED'
@@ -38,6 +38,8 @@ export interface MemberSummary {
   joinedOn: string | null
   contact: MemberContact | null
   studentId: string | null
+  facultyName: string | null
+  className: string | null
   /** Gửi kèm khi chuyển ban nhiều người từ danh sách (NFR-REL-03). */
   version: number
 }
@@ -176,6 +178,8 @@ export interface JoinRequest {
   applicant: PersonRef
   contact: MemberContact
   studentId: string | null
+  facultyName: string | null
+  className: string | null
   introduction: string
   requestedAt: string
   /** Người tạo lời mời mà yêu cầu này đã dùng (FR-MEM-01); null nếu tự tìm đến CLB. */
@@ -193,11 +197,10 @@ export interface MemberTransitionRequest {
   departmentId?: string
 }
 
-/** FR-MEM-05: gửi đủ bốn trường; chuỗi rỗng là xóa. `studentId` bị bỏ qua khi CLB không thu thập MSSV. */
+/** FR-MEM-05: gửi đủ ba trường; chuỗi rỗng là xóa. MSSV nằm ở hồ sơ tài khoản. */
 export interface UpdateMemberInfoRequest {
   displayTitle: string | null
   internalNote: string | null
-  studentId: string | null
   joinedOn: string
   version: number
 }
@@ -219,7 +222,6 @@ export interface MemberFacets {
 
 export interface CreateJoinRequest {
   introduction: string
-  studentId?: string
   /** Mã lời mời khi gửi từ trang lời mời (FR-MEM-01). */
   invitationToken?: string
 }

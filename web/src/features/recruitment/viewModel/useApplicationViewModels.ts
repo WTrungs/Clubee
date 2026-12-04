@@ -104,7 +104,7 @@ export function useApplyViewModel() {
   return { recruitment: detail.data ?? null, loading: detail.isPending, error: detail.error, refetch: () => void detail.refetch(), ...useWithdraw() }
 }
 
-/** Form nộp đơn; dựng lại khi có thông tin đợt để biết câu hỏi và có thu MSSV hay không. */
+/** Form nộp đơn; dựng lại khi có thông tin đợt để biết các câu hỏi. */
 export function useApplicationFormViewModel(recruitment: PublicRecruitment) {
   const queryClient = useQueryClient()
   const schema = useMemo(() => applicationFormSchema(recruitment), [recruitment])

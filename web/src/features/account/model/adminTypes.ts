@@ -1,6 +1,7 @@
 import type { PersonRef } from '@/api/commonTypes'
 import type { ClubStatus } from '@/features/club/model/clubTypes'
 import type { AccountType, MemberStatus } from './accountTypes'
+import type { StudentInfo } from './schoolTypes'
 
 /** ST-ACC: Chờ xác thực, Hoạt động, Bị khóa. */
 export type AccountStatus = 'PENDING_VERIFICATION' | 'ACTIVE' | 'LOCKED'
@@ -51,6 +52,7 @@ export interface AdminAccountDetail extends AdminAccount {
   phone: string | null
   birthDate: string | null
   avatarUrl: string | null
+  studentInfo: StudentInfo | null
   memberships: AdminAccountMembership[]
   lockHistory: AdminLockEvent[]
 }
