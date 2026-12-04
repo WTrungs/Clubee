@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 import type { ApiError } from '@/api/apiError'
 import { db } from '@/api/mocks/db'
 import { grantPosition } from '@/api/mocks/mockPermissions'
-import { nowIso } from '@/api/mocks/mockTime'
 import { signInAs } from '@/testUtils'
 import { memberRepository } from '../model/memberRepository'
+import { setTemplatePermission } from '@/api/mocks/mockAccess'
 
 const fail = (promise: Promise<unknown>) => promise.then(() => null).catch((caught: unknown) => caught as ApiError)
 const membershipOf = (membershipId: string) => {
@@ -94,7 +94,7 @@ describe('asking for leave (FR-MEM-07, BR-MEM-05)', () => {
     signInAs('u-quan')
     expect((await fail(memberRepository.myMembership('c-guitar')))?.status).toBe(403)
 
-    db.permissionOverrides.push({ clubId: 'c-guitar', role: 'TREASURER', permission: 'MANAGE_MEMBERS', enabled: false, updatedBy: 'u-anh', updatedAt: nowIso() })
+    setTemplatePermission('c-guitar', 'TREASURER', 'MANAGE_MEMBERS', false)
     signInAs('u-mai')
     expect((await fail(memberRepository.leaveRequests('c-guitar', {})))?.status).toBe(403)
 

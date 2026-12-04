@@ -11,6 +11,7 @@ import type { AssetRequest } from '../model/assetTypes'
 import { availabilityText, conditionParts } from './assetDisplay'
 import { quantitiesChanged, toAssetFormValues, toAssetRequest } from './assetFormSchema'
 import { useAssetFormViewModel } from './useAssetViewModels'
+import { setTemplatePermission } from '@/api/mocks/mockAccess'
 
 const fail = (promise: Promise<unknown>) => promise.then(() => null).catch((caught: unknown) => caught as ApiError)
 
@@ -78,8 +79,8 @@ describe('danh mục tài sản (FR-AST-01, BR-AST-01)', () => {
     expect(empty?.fieldErrors).toEqual([{ field: 'quantities.good', message: 'Tài sản cần ít nhất một chiếc.' }])
   })
 
-  it('người có quyền Quản lý tài sản theo bảng phân quyền; tắt ở Thủ quỹ thì Thủ quỹ không thêm được', async () => {
-    db.permissionOverrides.push({ clubId: 'c-guitar', role: 'TREASURER', permission: 'MANAGE_ASSETS', enabled: false, updatedBy: 'u-anh', updatedAt: new Date().toISOString() })
+  it('người có quyền Quản lý tài sản theo role của CLB; tắt ở Thủ quỹ thì Thủ quỹ không thêm được', async () => {
+    setTemplatePermission('c-guitar', 'TREASURER', 'MANAGE_ASSETS', false)
     signInAs('u-mai')
     expect(await fail(assetRepository.create('c-guitar', request))).toMatchObject({ status: 403 })
     expect((await clubRepository.getClub('c-guitar')).allowedActions).not.toContain('MANAGE_ASSETS')

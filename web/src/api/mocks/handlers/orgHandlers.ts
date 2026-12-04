@@ -11,11 +11,12 @@ import type {
   PositionScopeType,
   PositionStatus,
   RevokePositionRequest,
+  RoleRef,
   StandingRole,
   UpdateDepartmentRequest,
 } from '@/features/org/model/orgTypes'
 import { db, type DbDepartment, type DbPosition, type PositionRole } from '../db'
-import { can, forbidden } from '../mockAccess'
+import { can, forbidden, roleOf } from '../mockAccess'
 import { API, currentUser, matchesKeyword, newId, networkDelay, paginate, problem, writer } from '../mockHttp'
 import { canAccessClub, departmentMemberCount, eligibleMembers, personRef } from '../mockMembers'
 import {
@@ -63,6 +64,11 @@ function scopeOf(position: DbPosition, departmentNames?: ReadonlyMap<string, str
   return { type: 'SUBCOMMITTEE', id: position.scopeId, name: subcommittee?.name ?? 'Tiểu ban' }
 }
 
+export function roleRefOf(position: DbPosition): RoleRef {
+  const role = roleOf(position)
+  return { id: position.roleId, name: role?.name ?? positionTitles[position.role], color: role?.color ?? 'slate', level: role?.level ?? 5, templateKey: role?.templateKey ?? null }
+}
+
 function positionStatus(position: DbPosition): PositionStatus {
   if (!isPositionOpen(position)) return 'ENDED'
   return position.startOn > vnToday() ? 'UPCOMING' : 'ACTIVE'
@@ -74,6 +80,7 @@ function toPosition(position: DbPosition, viewerId: string, departmentNames?: Re
   return {
     id: position.id,
     role: position.role,
+    roleRef: roleRefOf(position),
     scope: scopeOf(position, departmentNames),
     holder: personRef(position.userId),
     startOn: position.startOn,

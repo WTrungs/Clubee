@@ -45,9 +45,9 @@ describe('department form and labels (FR-ORG-01)', () => {
   })
 
   it('names positions with their scope', () => {
-    expect(positionTitle({ role: 'PRESIDENT', scope: { type: 'CLUB', id: 'c', name: 'CLB Guitar' } })).toBe('Chủ nhiệm')
-    expect(positionTitle({ role: 'DEPARTMENT_HEAD', scope: { type: 'DEPARTMENT', id: 'd', name: 'Thiết kế' } })).toBe('Trưởng ban Thiết kế')
-    expect(positionTitle({ role: 'EVENT_LEAD', scope: { type: 'EVENT', id: 'e', name: 'Đêm nhạc' } })).toBe('Trưởng BTC - Đêm nhạc')
+    expect(positionTitle({ roleRef: { id: 'r', name: 'Chủ nhiệm', color: 'navy', level: 1, templateKey: null }, scope: { type: 'CLUB', id: 'c', name: 'CLB Guitar' } })).toBe('Chủ nhiệm')
+    expect(positionTitle({ roleRef: { id: 'r', name: 'Trưởng ban', color: 'navy', level: 1, templateKey: null }, scope: { type: 'DEPARTMENT', id: 'd', name: 'Thiết kế' } })).toBe('Trưởng ban Thiết kế')
+    expect(positionTitle({ roleRef: { id: 'r', name: 'Trưởng BTC', color: 'navy', level: 1, templateKey: null }, scope: { type: 'EVENT', id: 'e', name: 'Đêm nhạc' } })).toBe('Trưởng BTC - Đêm nhạc')
     expect(needsDepartment('DEPARTMENT_VICE_HEAD')).toBe(true)
     expect(needsDepartment('TREASURER')).toBe(false)
   })

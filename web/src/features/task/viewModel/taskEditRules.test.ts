@@ -5,6 +5,7 @@ import { notificationRepository } from '@/features/notification/model/notificati
 import { signInAs } from '@/testUtils'
 import { taskRepository } from '../model/taskRepository'
 import type { UpdateTaskRequest } from '../model/taskTypes'
+import { setTemplatePermission } from '@/api/mocks/mockAccess'
 
 const fail = (promise: Promise<unknown>) => promise.then(() => null).catch((caught: unknown) => caught as ApiError)
 const stored = (id: string) => {
@@ -96,8 +97,8 @@ describe('changing who works on a task and its due date (FR-TASK-05)', () => {
   })
 
   it('checks permission, then version, then status', async () => {
-    // Trưởng ban mất quyền giao việc theo bảng phân quyền: không đổi người được, vẫn đổi hạn và hủy được.
-    db.permissionOverrides.push({ clubId: 'c-guitar', role: 'DEPARTMENT_HEAD', permission: 'ASSIGN_TASK', enabled: false, updatedBy: 'u-anh', updatedAt: '2026-11-16T10:00:00+07:00' })
+    // Trưởng ban mất quyền giao việc theo role của CLB: không đổi người được, vẫn đổi hạn và hủy được.
+    setTemplatePermission('c-guitar', 'DEPARTMENT_HEAD', 'ASSIGN_TASK', false)
     signInAs('u-linh')
     expect((await taskRepository.get('c-guitar', 't-intro-post')).allowedActions).toEqual(['CANCEL', 'CHANGE_DUE'])
     expect(await fail(update('t-intro-post', { ownerId: 'u-vy', reason: 'Đổi người.', version: 0 }))).toMatchObject({ status: 403, code: 'FORBIDDEN' })
@@ -106,7 +107,7 @@ describe('changing who works on a task and its due date (FR-TASK-05)', () => {
     expect((await update('t-intro-post', { dueAt: inDays(9), reason: 'Đổi hạn.' })).version).toBe(2)
     const cancelled = await taskRepository.transition('c-guitar', 't-subtitle', { action: 'CANCEL', version: stored('t-subtitle').version, reason: 'Clip không dùng nữa.' })
     expect(cancelled.status).toBe('CANCELLED')
-    db.permissionOverrides.length = 0
+    setTemplatePermission('c-guitar', 'DEPARTMENT_HEAD', 'ASSIGN_TASK', true)
 
     expect(await fail(update('t-photo-oct', { dueAt: inDays(9), reason: 'Mở lại.' }))).toMatchObject({ status: 422, code: 'TASK_CLOSED' })
     const media = db.departments.find((department) => department.id === 'd-media')

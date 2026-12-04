@@ -9,6 +9,7 @@ import { notificationRepository } from '@/features/notification/model/notificati
 import { signInAs } from '@/testUtils'
 import { eventRepository } from '../model/eventRepository'
 import type { RescheduleEventRequest } from '../model/eventTypes'
+import { setTemplatePermission } from '@/api/mocks/mockAccess'
 
 const HOUR_MS = 60 * 60 * 1000
 const fail = (promise: Promise<unknown>) => promise.then(() => null).catch((caught: unknown) => caught as ApiError)
@@ -51,7 +52,7 @@ afterEach(() => vi.useRealTimers())
 describe('rescheduling an event (FR-EVT-14)', () => {
   it('is for the event lead and the board, checked before the version (BR-ACL-01)', async () => {
     expect(await fail(reschedule('u-ha', { version: 999 }))).toMatchObject({ status: 403, code: 'FORBIDDEN' })
-    db.permissionOverrides.push({ clubId: 'c-guitar', role: 'EVENT_LEAD', permission: 'RUN_EVENT', enabled: false, updatedBy: 'u-anh', updatedAt: '2026-11-16T10:00:00+07:00' })
+    setTemplatePermission('c-guitar', 'EVENT_LEAD', 'RUN_EVENT', false)
     expect(await fail(reschedule('u-bao'))).toMatchObject({ status: 403, detail: expect.stringContaining('dời thời gian sự kiện') })
     expect(winter().scheduleChanges).toEqual([])
     expect((await reschedule('u-anh')).lastScheduleChange?.actor.fullName).toBe('Nguyễn Minh Anh')

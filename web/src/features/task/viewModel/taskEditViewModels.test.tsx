@@ -14,6 +14,7 @@ import { changeDueSchema, reassignChanged, reassignDefaults } from './taskEditSc
 import { taskQueryKeys } from './taskQueryKeys'
 import { useTaskEditViewModel } from './useTaskEditViewModel'
 import { useTaskTransition } from './useTaskTransition'
+import { setTemplatePermission } from '@/api/mocks/mockAccess'
 
 // Menu Radix đo kích thước bằng ResizeObserver, jsdom không có.
 beforeAll(() => {
@@ -131,11 +132,10 @@ describe('useTaskEditViewModel (FR-TASK-05, NFR-REL-03)', () => {
       result.current.selectOwner('u-vy')
       result.current.reassignForm.setValue('reason', 'Hà đang làm poster.')
     })
-    db.permissionOverrides.push({ clubId: 'c-guitar', role: 'DEPARTMENT_HEAD', permission: 'ASSIGN_TASK', enabled: false, updatedBy: 'u-anh', updatedAt: '2026-11-16T10:00:00+07:00' })
+    setTemplatePermission('c-guitar', 'DEPARTMENT_HEAD', 'ASSIGN_TASK', false)
     await act(() => result.current.submitReassign())
     await waitFor(() => expect(result.current.errorMessage).toMatch(/^Chỉ .+ được đổi người làm việc trong phạm vi này\.$/))
     expect(result.current.mode).toBe('reassign')
-    db.permissionOverrides.length = 0
 
     act(() => result.current.close())
     act(() => result.current.open('due'))

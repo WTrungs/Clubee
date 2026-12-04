@@ -18,6 +18,7 @@ import { duesDueText, duesItemStatusDisplay, duesProgressText } from './duesDisp
 import { editDuesSchema, exemptionSchema, openDuesSchema } from './duesSchemas'
 import { useFinancePageViewModel } from './useFinancePageViewModel'
 import { useDuesItemsViewModel } from './useDuesItemsViewModel'
+import { setTemplatePermission } from '@/api/mocks/mockAccess'
 
 const fail = (promise: Promise<unknown>) => promise.then(() => null).catch((caught: unknown) => caught as ApiError)
 const request = (patch: Partial<OpenDuesRequest> = {}): OpenDuesRequest => ({ name: 'Quỹ học kỳ 2', amount: 120_000, dueOn: vnDate(14), exemptions: [], ...patch })
@@ -232,7 +233,7 @@ describe('useDuesItemsViewModel (FR-FIN-09)', () => {
     await waitFor(() => expect(result.current.canClose).toBe(true))
     act(() => result.current.openClose())
     // Bảng phân quyền vừa tắt quyền ghi sổ của Thủ quỹ.
-    db.permissionOverrides.push({ clubId: 'c-guitar', role: 'TREASURER', permission: 'RECORD_LEDGER', enabled: false, updatedBy: 'u-anh', updatedAt: new Date().toISOString() })
+    setTemplatePermission('c-guitar', 'TREASURER', 'RECORD_LEDGER', false)
     act(() => result.current.confirmClose())
     await waitFor(() => expect(result.current.dialog).toBeNull())
     expect(error).toHaveBeenCalledWith(expect.stringContaining('đóng đợt đóng quỹ'))

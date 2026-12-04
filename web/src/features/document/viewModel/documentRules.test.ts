@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { ApiError } from '@/api/apiError'
 import { db } from '@/api/mocks/db'
-import { nowIso } from '@/api/mocks/mockTime'
 import { signInAs } from '@/testUtils'
 import { documentRepository } from '../model/documentRepository'
+import { setTemplatePermission } from '@/api/mocks/mockAccess'
 
 const fail = (promise: Promise<unknown>) => promise.then(() => null).catch((caught: unknown) => caught as ApiError)
 const visibleTo = async (userId: string) => {
@@ -69,7 +69,7 @@ describe('where I may upload (FR-DOC-01, permission matrix)', () => {
     signInAs('u-thao')
     expect(await documentRepository.scopes('c-guitar')).toEqual([])
 
-    db.permissionOverrides.push({ clubId: 'c-guitar', role: 'DEPARTMENT_HEAD', permission: 'MANAGE_DOCUMENTS', enabled: false, updatedBy: 'u-anh', updatedAt: nowIso() })
+    setTemplatePermission('c-guitar', 'DEPARTMENT_HEAD', 'MANAGE_DOCUMENTS', false)
     signInAs('u-linh')
     expect(await documentRepository.scopes('c-guitar')).toEqual([])
   })

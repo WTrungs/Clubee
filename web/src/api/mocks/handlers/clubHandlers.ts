@@ -16,6 +16,7 @@ import { CLUB_SETTING_MESSAGES, inRange, NUMERIC_CLUB_SETTINGS, semesterErrors }
 import { isClubField } from '@/shared/lib/clubFields'
 import { isContactPhone, isEmail, normalizePhone, safeHttpUrl } from '@/shared/lib/contactRules'
 import { imageContentType, validateImageFile } from '@/shared/lib/validateImageFile'
+import { templateRolesFor } from '../seed/roleSeed'
 import { db, type DbClub, type DbMembership } from '../db'
 import { announcementAudiences } from '../mockAnnouncements'
 import { createGeneralFund, keepsLedger } from '../mockFinance'
@@ -50,7 +51,7 @@ function clubActionsFor(userId: string, clubId: string): ClubAction[] {
   if (can(userId, clubId, 'CONFIGURE_CLUB')) actions.push('EDIT_CLUB')
   const assigns = can(userId, clubId, 'ASSIGN_POSITIONS')
   if (assigns && canAssignStanding(clubId)) actions.push('ASSIGN_POSITION')
-  // Quy tắc chốt 05/11: chỉ Chủ nhiệm, Phó chủ nhiệm gán được hai chức này, bảng phân quyền không mở rộng được.
+  // Quy tắc chốt 05/11: chỉ Chủ nhiệm, Phó chủ nhiệm gán được hai chức này, role không mở rộng được.
   if (assigns && isPresidency(userId, clubId)) actions.push('ASSIGN_PRESIDENCY')
   if (canCreateTerm(userId, clubId)) actions.push('CREATE_TERM')
   if (isActiveMember(userId, clubId)) actions.push('PROPOSE_EVENT')
@@ -168,7 +169,7 @@ export function firstTermEnd(startOn: string): string {
   return end.toISOString().slice(0, 10)
 }
 
-/** Ghi được hồ sơ CLB: người gọi là thành viên và có quyền cấu hình CLB theo bảng phân quyền (FR-CLB-02). */
+/** Ghi được hồ sơ CLB: người gọi là thành viên và có quyền cấu hình CLB theo role của CLB (FR-CLB-02). */
 function editableClub(userId: string, clubId: string, what = 'sửa hồ sơ CLB'): { ok: true; club: DbClub } | { ok: false; response: Response } {
   const club = db.clubs.find((candidate) => candidate.id === clubId)
   if (!club) return { ok: false, response: problem(404, 'Không tìm thấy CLB.', 'CLUB_NOT_FOUND') }
@@ -385,6 +386,7 @@ export const clubHandlers = [
     }
     db.memberships.push(membership)
     recordMembershipChange(membership, { actorId: user.value.id, fromStatus: null, toStatus: 'ACTIVE', reason: null, at: now })
+    db.roles.push(...templateRolesFor(club.id, nowIso(), user.value.id))
     grantPosition({ userId: user.value.id, clubId: club.id, role: 'PRESIDENT', scopeId: club.id, assignedBy: user.value.id })
     return HttpResponse.json(toClubDetail(club, user.value.id), { status: 201 })
   }),

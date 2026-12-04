@@ -21,7 +21,6 @@ import { DepartmentNode } from './DepartmentNode'
 import { DepartmentDetail } from './DepartmentDetail'
 import { DepartmentFormSheet } from './DepartmentFormSheet'
 import { OrgChart } from './OrgChart'
-import { PermissionMatrixPanel } from './PermissionMatrixPanel'
 import { PositionsPanel } from './PositionsPanel'
 import { RevokePositionDialog } from './RevokePositionDialog'
 
@@ -177,7 +176,6 @@ export function OrgStructurePage() {
           items={[
             { value: 'chart', label: 'Sơ đồ' },
             { value: 'positions', label: 'Chức vụ' },
-            ...(vm.canViewPermissions ? [{ value: 'permissions', label: 'Phân quyền' }] : []),
           ]}
         />
         <TabsContent value="chart" className="pt-5">
@@ -186,11 +184,6 @@ export function OrgStructurePage() {
         <TabsContent value="positions" className="pt-5">
           <PositionsPanel active={vm.tab === 'positions'} />
         </TabsContent>
-        {vm.canViewPermissions && (
-          <TabsContent value="permissions" className="pt-5">
-            <PermissionMatrixPanel active={vm.tab === 'permissions'} />
-          </TabsContent>
-        )}
       </Tabs>
 
       {!wide && (

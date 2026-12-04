@@ -20,6 +20,7 @@ import { financeRepository } from '../model/financeRepository'
 import { FinanceReportPanel } from '../view/FinanceReportPanel'
 import { netText, reportMonthLabel, reportShare } from './financeReportDisplay'
 import { useFinanceReportViewModel } from './useFinanceReportViewModel'
+import { setTemplatePermission } from '@/api/mocks/mockAccess'
 
 const fail = (promise: Promise<unknown>) => promise.then(() => null).catch((caught: unknown) => caught as ApiError)
 const thisMonth = () => monthPeriods()[0]?.key ?? ''
@@ -112,7 +113,7 @@ describe('report figures (FR-FIN-12, BR-FIN-02)', () => {
   })
 
   it('flags an expense approved and posted by the same person, including one from an advance', async () => {
-    db.permissionOverrides.push({ clubId: 'c-guitar', role: 'TREASURER', permission: 'APPROVE_EXPENSE', enabled: true, updatedBy: 'u-anh', updatedAt: new Date().toISOString() })
+    setTemplatePermission('c-guitar', 'TREASURER', 'APPROVE_EXPENSE', true)
     signInAs('u-linh')
     const advance = await advanceRepository.propose('c-guitar', { fundId: generalFundId('c-guitar'), amount: 120_000, purpose: 'In standee cho buổi tuyển thành viên', category: 'PRINTING', settleBy: vnDate(10) })
     signInAs('u-mai')

@@ -44,7 +44,7 @@ export function canViewDocument(userId: string, document: DbDocument): boolean {
   return false
 }
 
-/** Những nơi người dùng được tải lên theo quyền `MANAGE_DOCUMENTS` (bảng phân quyền, SRS 3.3). */
+/** Những nơi người dùng được tải lên theo quyền `MANAGE_DOCUMENTS` (role của CLB). */
 export function documentScopesFor(userId: string, clubId: string): DocumentScopeOption[] {
   if (!canAccessClub(userId, clubId)) return []
   const scopes: DocumentScopeOption[] = []
@@ -58,7 +58,7 @@ export function documentScopesFor(userId: string, clubId: string): DocumentScope
   return scopes
 }
 
-/** Phạm vi của nơi sở hữu, để xét quyền Quản lý tài liệu theo bảng phân quyền (quyền phạm vi cha phủ xuống). */
+/** Phạm vi của nơi sở hữu, để xét quyền Quản lý tài liệu theo role của CLB (quyền phạm vi cha phủ xuống). */
 export function ownerScopeOf(document: Pick<DbDocument, 'ownerType' | 'ownerId'>): AccessScope {
   if (document.ownerType === 'DEPARTMENT') return { type: 'DEPARTMENT', id: document.ownerId ?? '' }
   if (document.ownerType === 'EVENT') return { type: 'EVENT', id: document.ownerId ?? '' }

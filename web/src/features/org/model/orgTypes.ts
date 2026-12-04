@@ -1,4 +1,5 @@
 import type { PersonRef } from '@/api/commonTypes'
+import type { RoleColor, RoleTemplateKey } from '@/shared/lib/roleTemplates'
 
 export type PositionRole =
   | 'PRESIDENT'
@@ -26,9 +27,18 @@ export interface PositionScope {
 /** Trạng thái: `UPCOMING` là đã gán nhưng chưa tới ngày bắt đầu (FR-ORG-02), `ENDED` là đã qua ngày hiệu lực cuối. */
 export type PositionStatus = 'UPCOMING' | 'ACTIVE' | 'ENDED'
 
+export interface RoleRef {
+  id: string
+  name: string
+  color: RoleColor
+  level: number
+  templateKey: RoleTemplateKey | null
+}
+
 export interface Position {
   id: string
   role: PositionRole
+  roleRef: RoleRef
   scope: PositionScope
   holder: PersonRef
   startOn: string

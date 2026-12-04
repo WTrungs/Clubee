@@ -5,14 +5,22 @@ import { memberRepository } from '@/features/member/model/memberRepository'
 import { PERMISSION_KEYS, type PermissionKey } from '@/features/org/model/permissionTypes'
 import { signInAs } from '@/testUtils'
 import { db, type PositionRole } from './db'
-import { can, canAnywhere, forbidden, holdersOf, MATRIX_ROLES, roleAllows } from './mockAccess'
+import { dependentsOf, PERMISSIONS, withDependencies } from '@/shared/lib/permissionCatalog'
+import { ROLE_TEMPLATES } from '@/shared/lib/roleTemplates'
+import { can, canAnywhere, forbidden, holdersOf, MATRIX_ROLES, roleAllows, setTemplatePermission } from './mockAccess'
 import { assignableScopes } from './mockScopes'
-import { nowIso, vnDate } from './mockTime'
+import { vnDate } from './mockTime'
 
 const guitar = 'c-guitar'
 
+function grantedTo(userId: string) {
+  const base = db.positions.find((position) => position.role === 'PRESIDENT' && position.clubId === guitar)
+  if (!base) throw new Error('Thiếu chức vụ mẫu')
+  return { ...base, id: `p-test-${userId}`, userId, role: 'PRESIDENT' as const, assignedBy: 'u-anh' }
+}
+
 function override(role: PositionRole, permission: PermissionKey, enabled: boolean, clubId = guitar) {
-  db.permissionOverrides.push({ clubId, role, permission, enabled, updatedBy: 'u-anh', updatedAt: nowIso() })
+  setTemplatePermission(clubId, role, permission, enabled)
 }
 
 function membershipOf(userId: string) {
@@ -31,7 +39,7 @@ const expectedDefaults: Record<PositionRole, PermissionKey[]> = {
   SUBCOMMITTEE_LEAD: ['MANAGE_EVENT_STAFF', 'ASSIGN_TASK'],
 }
 
-describe('default permission matrix (SRS 3.2)', () => {
+describe('default template roles (mục 2.2)', () => {
   it.each(MATRIX_ROLES)('grants %s exactly its default permissions', (role) => {
     expect(PERMISSION_KEYS.filter((permission) => roleAllows(guitar, role, permission))).toEqual(expectedDefaults[role])
   })
@@ -92,8 +100,8 @@ describe('permissions follow the holder and the position (BR-MEM-04, 05, BR-ORG-
   })
 })
 
-describe('club overrides (FR-ORG-05)', () => {
-  it('turns a default on or off for one club only', () => {
+describe('editing a club role (FR-ORG-05)', () => {
+  it('changes one club only', () => {
     override('TREASURER', 'MANAGE_MEMBERS', false)
     override('PRESIDENT', 'RECORD_LEDGER', true)
     expect(can('u-mai', guitar, 'MANAGE_MEMBERS')).toBe(false)
@@ -102,13 +110,14 @@ describe('club overrides (FR-ORG-05)', () => {
     expect(can('u-tu', 'c-english', 'RECORD_LEDGER')).toBe(false)
   })
 
-  it('ignores overrides of locked cells and of cells outside the role scope (BR-ACL-02, 04, 05)', () => {
-    override('PRESIDENT', 'ASSIGN_POSITIONS', false)
-    override('PRESIDENT', 'EDIT_PERMISSIONS', false)
-    override('EVENT_LEAD', 'APPROVE_EXPENSE', true)
-    override('DEPARTMENT_HEAD', 'APPROVE_EXPENSE', true)
-    expect(can('u-anh', guitar, 'ASSIGN_POSITIONS')).toBe(true)
-    expect(can('u-anh', guitar, 'EDIT_PERMISSIONS')).toBe(true)
+  it('keeps template roles inside the catalog: 107 codes, every template permission assignable at its scope (BR-ACL-05)', () => {
+    expect(PERMISSIONS).toHaveLength(107)
+    for (const template of ROLE_TEMPLATES) {
+      for (const code of template.permissions) {
+        expect(PERMISSIONS.find((permission) => permission.code === code)?.scopes, `${template.key} ${code}`).toContain(template.scopeType)
+      }
+    }
+    expect(PERMISSIONS.filter((permission) => ['FIN-04', 'FIN-06', 'FIN-08'].includes(permission.code)).every((permission) => permission.scopes.join() === 'CLUB')).toBe(true)
     expect(can('u-bao', guitar, 'APPROVE_EXPENSE', { type: 'EVENT', id: 'e-winter' })).toBe(false)
     expect(canAnywhere('u-linh', guitar, 'APPROVE_EXPENSE')).toBe(false)
   })
@@ -128,6 +137,25 @@ describe('club overrides (FR-ORG-05)', () => {
     expect(club.allowedActions).toContain('EDIT_CLUB')
     const refused = await memberRepository.joinRequests(guitar, {}).catch((error: ApiError) => error)
     expect(refused).toMatchObject({ status: 403, message: 'Chỉ Chủ nhiệm hoặc Phó chủ nhiệm được xem yêu cầu gia nhập.' })
+  })
+})
+
+describe('custom roles (FR-ORG-08)', () => {
+  it('follows the permissions and scope of the role a position points to', () => {
+    expect(can('u-vy', guitar, 'SEND_ANNOUNCEMENT')).toBe(false)
+    db.positions.push({ ...grantedTo('u-vy'), roleId: 'role-c-guitar-secretary' })
+    expect(can('u-vy', guitar, 'SEND_ANNOUNCEMENT')).toBe(true)
+    expect(can('u-vy', guitar, 'MANAGE_DOCUMENTS', { type: 'DEPARTMENT', id: 'd-media' })).toBe(true)
+    expect(can('u-vy', guitar, 'MANAGE_MEMBERS')).toBe(false)
+    const secretary = db.roles.find((role) => role.id === 'role-c-guitar-secretary')
+    if (secretary) secretary.archivedAt = '2026-12-01T08:00:00+07:00'
+    expect(can('u-vy', guitar, 'SEND_ANNOUNCEMENT')).toBe(false)
+  })
+
+  it('keeps every template and seeded group closed under dependencies', () => {
+    for (const template of ROLE_TEMPLATES) expect(withDependencies(template.permissions)).toEqual(withDependencies(template.permissions).filter((code) => template.permissions.includes(code)))
+    for (const group of db.permissionGroups) expect(withDependencies(group.permissions).every((code) => group.permissions.includes(code))).toBe(true)
+    expect(dependentsOf('ORG-04').toSorted()).toEqual(['ORG-05', 'ORG-06', 'ORG-07', 'ORG-08', 'ORG-09', 'ORG-10'])
   })
 })
 
@@ -153,6 +181,6 @@ describe('who holds a permission', () => {
     override('EVENT_LEAD', 'RUN_EVENT', false)
     expect(await detail(forbidden(guitar, 'RUN_EVENT', 'mở đăng ký', winter))).toBe('Chỉ ban chủ nhiệm được mở đăng ký.')
     override('TREASURER', 'RECORD_LEDGER', false)
-    expect(await detail(forbidden(guitar, 'RECORD_LEDGER', 'ghi khoản thu'))).toBe('Hiện không chức vụ nào ở CLB được ghi khoản thu.')
+    expect(await detail(forbidden(guitar, 'RECORD_LEDGER', 'ghi khoản thu'))).toBe('Hiện không role nào ở CLB được ghi khoản thu.')
   })
 })

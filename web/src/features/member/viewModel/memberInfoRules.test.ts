@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest'
 import type { ApiError } from '@/api/apiError'
 import { db } from '@/api/mocks/db'
 import { grantPosition } from '@/api/mocks/mockPermissions'
-import { nowIso, vnDate } from '@/api/mocks/mockTime'
+import { vnDate } from '@/api/mocks/mockTime'
 import { signInAs } from '@/testUtils'
 import { memberRepository } from '../model/memberRepository'
 import type { UpdateMemberInfoRequest } from '../model/memberTypes'
+import { setTemplatePermission } from '@/api/mocks/mockAccess'
 
 const fail = (promise: Promise<unknown>) => promise.then(() => null).catch((caught: unknown) => caught as ApiError)
 const membershipOf = (membershipId: string) => {
@@ -68,7 +69,7 @@ describe('member info in the club (FR-MEM-05)', () => {
   })
 
   it('follows the permission matrix (FR-ORG-05)', async () => {
-    db.permissionOverrides.push({ clubId: 'c-guitar', role: 'TREASURER', permission: 'MANAGE_MEMBERS', enabled: false, updatedBy: 'u-anh', updatedAt: nowIso() })
+    setTemplatePermission('c-guitar', 'TREASURER', 'MANAGE_MEMBERS', false)
     signInAs('u-mai')
     expect((await memberRepository.get('c-guitar', 'm-guitar-vy')).allowedActions).not.toContain('EDIT_INFO')
     expect((await fail(memberRepository.updateInfo('c-guitar', 'm-guitar-vy', request('m-guitar-vy', { displayTitle: 'Mới' }))))?.status).toBe(403)

@@ -14,7 +14,7 @@ import { FilterChip, Pagination, SearchInput } from '@/shared/ui/ListControls'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/StateViews'
 import type { Position } from '../model/orgTypes'
-import { positionEndNote, positionPeriod, positionRoleLabel, positionStatusDisplay } from '../viewModel/orgDisplay'
+import { positionEndNote, positionPeriod, positionStatusDisplay } from '../viewModel/orgDisplay'
 import { usePositionsLookupViewModel, type PositionsLookupViewModel } from '../viewModel/usePositionsLookupViewModel'
 
 function StatusBadge({ position }: { position: Position }) {
@@ -56,7 +56,7 @@ function PositionTable({ positions }: { positions: Position[] }) {
                     <span className="font-semibold">{position.holder.fullName}</span>
                   </span>
                 </td>
-                <td className="px-4 py-3">{positionRoleLabel[position.role]}</td>
+                <td className="px-4 py-3">{position.roleRef.name}</td>
                 <td className="px-4 py-3">{position.scope.name}</td>
                 <td className="px-4 py-3">
                   <span className="block tabular-nums">{positionPeriod(position)}</span>
@@ -86,7 +86,7 @@ function PositionCards({ positions }: { positions: Position[] }) {
               <div className="min-w-0 flex-1">
                 <p className="font-semibold">{position.holder.fullName}</p>
                 <p className="text-sm">
-                  {positionRoleLabel[position.role]} - {position.scope.name}
+                  {position.roleRef.name} - {position.scope.name}
                 </p>
               </div>
               <StatusBadge position={position} />

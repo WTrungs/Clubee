@@ -9,6 +9,7 @@ import { notificationRepository } from '@/features/notification/model/notificati
 import { signInAs } from '@/testUtils'
 import { advanceRepository } from '../model/advanceRepository'
 import type { ProposeAdvanceRequest } from '../model/advanceTypes'
+import { setTemplatePermission } from '@/api/mocks/mockAccess'
 
 const fail = (promise: Promise<unknown>) => promise.then(() => null).catch((caught: unknown) => caught as ApiError)
 const general = generalFundId('c-guitar')
@@ -131,9 +132,9 @@ describe('approving and disbursing (FR-FIN-07, ST-ADV)', () => {
 
   it('refuses when the treasurer lost the ledger right, or the fund cannot cover it (BR-FIN-08)', async () => {
     await transition('u-anh', 'APPROVE')
-    db.permissionOverrides.push({ clubId: 'c-guitar', role: 'TREASURER', permission: 'RECORD_LEDGER', enabled: false, updatedBy: 'u-anh', updatedAt: new Date().toISOString() })
+    setTemplatePermission('c-guitar', 'TREASURER', 'RECORD_LEDGER', false)
     expect((await fail(transition('u-mai', 'DISBURSE')))?.status).toBe(403)
-    db.permissionOverrides.length = 0
+    setTemplatePermission('c-guitar', 'TREASURER', 'RECORD_LEDGER', true)
     seeded().amount = 900_000_000
     const error = await fail(transition('u-mai', 'DISBURSE'))
     expect(error).toMatchObject({ status: 422, code: 'INSUFFICIENT_BALANCE' })

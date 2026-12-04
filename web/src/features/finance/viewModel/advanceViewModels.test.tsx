@@ -15,6 +15,7 @@ import { advanceStatusDisplay, defaultSettleBy, settleByText } from './advanceDi
 import { disburseSchema, proposeAdvanceSchema } from './advanceSchemas'
 import { financeQueryKeys } from './financeQueryKeys'
 import { useAdvanceActionsViewModel } from './useAdvanceActionsViewModel'
+import { setTemplatePermission } from '@/api/mocks/mockAccess'
 
 const seeded = () => {
   const found = db.advances.find((advance) => advance.id === 'adv-strings')
@@ -90,7 +91,7 @@ describe('useAdvanceActionsViewModel (FR-FIN-07)', () => {
     const anh = renderHook(() => useAdvanceActionsViewModel('adv-strings'), { wrapper: await clubWrapper() })
     await waitFor(() => expect(anh.result.current.canApprove).toBe(true))
     // Bảng phân quyền vừa tắt quyền duyệt chi của Chủ nhiệm.
-    db.permissionOverrides.push({ clubId: 'c-guitar', role: 'PRESIDENT', permission: 'APPROVE_EXPENSE', enabled: false, updatedBy: 'u-huy', updatedAt: new Date().toISOString() })
+    setTemplatePermission('c-guitar', 'PRESIDENT', 'APPROVE_EXPENSE', false)
     act(() => anh.result.current.approve())
     await waitFor(() => expect(anh.result.current.canApprove).toBe(false))
     expect(seeded().status).toBe('PROPOSED')

@@ -6,7 +6,7 @@ import { can } from './mockAccess'
 import { isActiveMember, personRef } from './mockMembers'
 import { nowIso, vnToday } from './mockTime'
 
-/** Quyền Quản lý tài sản theo bảng phân quyền, mặc định ban chủ nhiệm (FR-AST-01, 03, 04). */
+/** Quyền Quản lý tài sản theo role của CLB, mặc định ban chủ nhiệm (FR-AST-01, 03, 04). */
 export const managesAssets = (userId: string, clubId: string) => can(userId, clubId, 'MANAGE_ASSETS')
 
 export const loansOf = (assetId: string): DbAssetLoan[] => db.assetLoans.filter((loan) => loan.assetId === assetId)

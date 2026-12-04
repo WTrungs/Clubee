@@ -14,6 +14,7 @@ const position = (overrides: Partial<DbPosition>): DbPosition => ({
   userId: 'u-test',
   clubId: 'c-guitar',
   role: 'DEPARTMENT_HEAD',
+  roleId: 'role-c-guitar-department-head',
   scopeId: 'd-media',
   startOn: vnDate(-10),
   endOn: vnDate(10),

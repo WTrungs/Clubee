@@ -44,7 +44,7 @@ export function recruitmentStatusOf(recruitment: DbRecruitment, now = Date.now()
 /** Vòng, câu hỏi và giờ mở khóa từ giờ mở (FR-REC-01). */
 export const structureLocked = (recruitment: DbRecruitment, now = Date.now()) => now >= Date.parse(recruitment.opensAt)
 
-/** Ban chủ nhiệm quản lý đợt tuyển theo quyền Quản lý thành viên của bảng phân quyền. */
+/** Ban chủ nhiệm quản lý đợt tuyển theo quyền Quản lý thành viên của role. */
 export const canManageRecruitment = (userId: string, clubId: string) => can(userId, clubId, 'MANAGE_MEMBERS')
 
 export function toRecruitmentSummary(recruitment: DbRecruitment): RecruitmentSummary {

@@ -1,4 +1,5 @@
 import type { TermStatus } from '@/features/term/model/termTypes'
+import { templateRoleId } from './roleSeed'
 import { vnDate, vnDayAt } from '../mockTime'
 
 /** Dòng kế hoạch ban của nhiệm kỳ Chuẩn bị; ban chưa có thì để trống mã ban và được tạo khi hoàn tất bàn giao (FR-TERM-01). */
@@ -81,6 +82,7 @@ export interface DbPosition {
   userId: string
   clubId: string
   role: PositionRole
+  roleId: string
   /** CLB, ban, sự kiện hoặc tiểu ban mà chức vụ có hiệu lực (SRS 3.1). */
   scopeId: string
   startOn: string
@@ -134,6 +136,7 @@ function closedTermPositions(): DbPosition[] {
     userId,
     clubId: 'c-guitar',
     role,
+    roleId: templateRoleId('c-guitar', role),
     scopeId,
     startOn: vnDate(startOn),
     endOn: vnDate(endOn),
@@ -195,6 +198,7 @@ export function createPositionSeed(): DbPosition[] {
       userId,
       clubId,
       role,
+      roleId: templateRoleId(clubId, role),
       scopeId,
       startOn: startOn ?? term?.startOn ?? vnDate(-64),
       endOn: term?.endOn ?? vnDate(300),

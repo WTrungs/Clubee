@@ -839,8 +839,8 @@ paths:
       description: |
         Ai có tài khoản cũng tạo được, không cần duyệt; không chặn trùng tên (nền tảng phục vụ nhiều trường). Một lần ghi
         tạo: CLB ở Hoạt động (dùng MSSV tắt, có bước thử việc, SRS 9.2), nhiệm kỳ đầu "Nhiệm kỳ đầu tiên" Đang chạy
-        từ hôm nay đến hết 12 tháng, tư cách Chính thức và chức Chủ nhiệm cho người tạo, bảng phân quyền mặc định
-        (mock dùng quyền cố định cho tới khi có FR-ORG-05).
+        từ hôm nay đến hết 12 tháng, tư cách Chính thức và chức Chủ nhiệm cho người tạo, bản sao các role mẫu
+        (CLB tự sửa role ở FR-ORG-05).
         Kiểm tra: tên 3–100 ký tự, tên viết tắt 2–10, lĩnh vực là một giá trị trong danh sách cố định, mô tả 10–1000.
         Lỗi: 400 `VALIDATION`.
       security:
@@ -913,103 +913,6 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
-  /clubs/{clubId}/permission-matrix:
-    get:
-      tags: [ORG]
-      operationId: getPermissionMatrix
-      summary: Bảng phân quyền theo chức vụ của CLB (FR-ORG-05)
-      description: |
-        Ban chủ nhiệm xem được. Mỗi ô có trạng thái với người xem: `LOCKED` (BR-ACL-04, 05, kèm lý do), `OWN_ROLE` (chức vụ
-        người xem đang giữ, BR-ACL-03), `NOT_APPLICABLE` (vô nghĩa với phạm vi của chức vụ, BR-ACL-02), `EDITABLE`.
-        `allowedActions` có `EDIT`, `RESET` khi người xem có quyền chỉnh bảng phân quyền. Quyền xem thông tin (SRS 3.5) không nằm ở đây.
-        Lỗi: 403 `NOT_A_MEMBER`, `FORBIDDEN`.
-      parameters:
-        - $ref: '#/components/parameters/ClubId'
-      responses:
-        '200':
-          description: Bảng phân quyền.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/PermissionMatrix' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-    put:
-      tags: [ORG]
-      operationId: updatePermissionMatrix
-      summary: Sửa nhiều ô bảng phân quyền một lần (FR-ORG-05)
-      description: |
-        Tất cả hoặc không gì. Thứ tự kiểm: quyền chỉnh bảng phân quyền (403) → hàng của chức vụ người gọi đang giữ (403 `OWN_ROLE`) →
-        version (409) → ô khóa hoặc không áp dụng (422 `PERMISSION_LOCKED`, `errors[]` theo `changes[i]`). Ô trở về mặc định thì
-        bỏ bản ghi khác mặc định. Mỗi ô đổi ghi nhật ký trước, sau (BR-DATA-03); người đang giữ chức vụ bị đổi nhận một thông báo
-        gộp theo chức vụ (R-02). Có hiệu lực ngay: lần đọc sau mọi `allowedActions` tính theo bảng phân quyền mới.
-        Lỗi: 400 `VALIDATION`; 403 `NOT_A_MEMBER`, `FORBIDDEN`, `OWN_ROLE`; 409 `VERSION_CONFLICT`; 422 `PERMISSION_LOCKED`.
-      security:
-        - sessionCookie: []
-          csrfHeader: []
-      parameters:
-        - $ref: '#/components/parameters/ClubId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/UpdatePermissionMatrixRequest' }
-      responses:
-        '200':
-          description: Bảng phân quyền sau khi sửa.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/PermissionMatrix' }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '409': { $ref: '#/components/responses/Conflict' }
-        '422': { $ref: '#/components/responses/UnprocessableEntity' }
-  /clubs/{clubId}/permission-matrix/reset:
-    post:
-      tags: [ORG]
-      operationId: resetPermissionMatrix
-      summary: Khôi phục bảng phân quyền về mặc định (FR-ORG-05)
-      description: |
-        Đưa mọi ô người gọi sửa được về mặc định; hàng của chức vụ người gọi đang giữ giữ nguyên, số ô còn lệch ở
-        `changedFromDefault`. Ghi nhật ký từng ô, thông báo như khi sửa.
-        Lỗi: 403 `NOT_A_MEMBER`, `FORBIDDEN`; 409 `VERSION_CONFLICT`.
-      security:
-        - sessionCookie: []
-          csrfHeader: []
-      parameters:
-        - $ref: '#/components/parameters/ClubId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/VersionOnly' }
-      responses:
-        '200':
-          description: Bảng phân quyền sau khi khôi phục.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/PermissionMatrix' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '409': { $ref: '#/components/responses/Conflict' }
-  /clubs/{clubId}/permission-matrix/changes:
-    get:
-      tags: [ORG]
-      operationId: listPermissionMatrixChanges
-      summary: Thay đổi gần đây của bảng phân quyền (FR-ORG-05)
-      description: Ban chủ nhiệm xem được; mới nhất trước, giá trị trước và sau của từng ô. Lỗi 403 `NOT_A_MEMBER`, `FORBIDDEN`.
-      parameters:
-        - $ref: '#/components/parameters/ClubId'
-        - $ref: '#/components/parameters/Page'
-        - $ref: '#/components/parameters/Size'
-      responses:
-        '200':
-          description: Trang thay đổi.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/PermissionMatrixChangePage' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
   /clubs/{clubId}/settings:
     get:
       tags: [CLB]
@@ -1018,7 +921,7 @@ paths:
       description: |
         Các tham số cấp CLB đang dùng (SRS 9.2): bước thử việc, hạn liên kết mời, hạn hủy đăng ký, hạn xác nhận lại khi dời giờ,
         số phút mở điểm danh trước giờ, chu kỳ đổi mã QR, nhắc hạn công việc, ngưỡng chi bắt buộc chứng từ, hạn quyết toán tạm ứng,
-        mốc học kỳ cho báo cáo. Chỉ người có quyền cấu hình CLB theo bảng phân quyền (mặc định là ban chủ nhiệm).
+        mốc học kỳ cho báo cáo. Chỉ người có quyền cấu hình CLB theo role của CLB (mặc định là ban chủ nhiệm).
         Lỗi: 403 `NOT_A_MEMBER`, `FORBIDDEN`; 404 `CLUB_NOT_FOUND`.
       parameters:
         - $ref: '#/components/parameters/ClubId'
@@ -1338,7 +1241,7 @@ paths:
       operationId: listInvitations
       summary: Lời mời gia nhập của CLB (FR-MEM-01)
       description: |
-        Người có quyền quản lý thành viên theo bảng phân quyền (mặc định ban chủ nhiệm). Mới nhất trước; lọc theo trạng thái suy ra.
+        Người có quyền quản lý thành viên theo role của CLB (mặc định ban chủ nhiệm). Mới nhất trước; lọc theo trạng thái suy ra.
         Lỗi: 400 `VALIDATION` (trạng thái lọc sai); 403 `NOT_A_MEMBER`, `FORBIDDEN`; 404 `CLUB_NOT_FOUND`.
       parameters:
         - $ref: '#/components/parameters/ClubId'
@@ -1574,7 +1477,7 @@ paths:
       operationId: updateMemberInfo
       summary: Sửa thông tin thành viên trong CLB (FR-MEM-05)
       description: |
-        Người có quyền quản lý thành viên theo bảng phân quyền (mặc định ban chủ nhiệm). Gửi đủ ba trường; chuỗi rỗng là xóa.
+        Người có quyền quản lý thành viên theo role của CLB (mặc định ban chủ nhiệm). Gửi đủ ba trường; chuỗi rỗng là xóa.
         MSSV nằm ở hồ sơ tài khoản nên không sửa ở đây. Mỗi trường đổi ghi một dòng `infoHistory`; không đổi gì thì
         `version` giữ nguyên.
 
@@ -1781,7 +1684,7 @@ paths:
       operationId: listLeaveRequests
       summary: Yêu cầu tạm nghỉ (FR-MEM-07)
       description: |
-        Người có quyền quản lý thành viên theo bảng phân quyền (mặc định ban chủ nhiệm). `status=PENDING` (mặc định, cũ trước)
+        Người có quyền quản lý thành viên theo role của CLB (mặc định ban chủ nhiệm). `status=PENDING` (mặc định, cũ trước)
         hoặc `DECIDED` (đã xử lý, mới nhất trước). Lỗi 403 `NOT_A_MEMBER`, `FORBIDDEN`.
       parameters:
         - $ref: '#/components/parameters/ClubId'
@@ -1845,7 +1748,7 @@ paths:
       operationId: transferDepartment
       summary: Chuyển ban chính (FR-MEM-10)
       description: |
-        Người có quyền quản lý thành viên theo bảng phân quyền (mặc định ban chủ nhiệm). Chuyển 1–50 người sang một ban đang
+        Người có quyền quản lý thành viên theo role của CLB (mặc định ban chủ nhiệm). Chuyển 1–50 người sang một ban đang
         hoạt động, tất cả hoặc không ai. Ban cũ kết thúc ngày hôm qua, ban mới bắt đầu hôm nay (BR-MEM-06); công việc ở ban
         cũ giữ nguyên. Người được chuyển nhận thông báo `MEMBERSHIP`.
 
@@ -2867,7 +2770,7 @@ paths:
       operationId: updateTask
       summary: Đổi người chính, người phối hợp hoặc hạn (FR-TASK-05)
       description: |
-        Chỉ người giao. Đổi người cần thêm quyền giao việc ở phạm vi của việc theo bảng phân quyền và phạm vi còn hoạt động; đổi hạn thì không.
+        Chỉ người giao. Đổi người cần thêm quyền giao việc ở phạm vi của việc theo role của CLB và phạm vi còn hoạt động; đổi hạn thì không.
         Trạng thái việc giữ nguyên. Mỗi trường đổi ghi một `TaskChange` (giá trị cũ, mới, lý do) và báo người liên quan.
         Người chính, người phối hợp mới phải là thành viên đang hoạt động của phạm vi (BR-TASK-01, BR-MEM-05); người phối hợp cũ được giữ.
         Đổi hạn không xóa lịch sử quá hạn đã ghi (BR-TASK-03). Thứ tự kiểm: quyền → version → trạng thái → giá trị.
@@ -4111,7 +4014,7 @@ paths:
       tags: [DOC]
       operationId: listDocumentScopes
       summary: Nơi tôi được tải tài liệu lên (FR-DOC-01)
-      description: Theo quyền `MANAGE_DOCUMENTS` của bảng phân quyền và phạm vi chức vụ (CLB, ban đang hoạt động, sự kiện còn hoạt động). Rỗng khi không tải lên được. Lỗi 403 `NOT_A_MEMBER`.
+      description: Theo quyền `MANAGE_DOCUMENTS` của role và phạm vi chức vụ (CLB, ban đang hoạt động, sự kiện còn hoạt động). Rỗng khi không tải lên được. Lỗi 403 `NOT_A_MEMBER`.
       parameters:
         - $ref: '#/components/parameters/ClubId'
       responses:
@@ -6602,7 +6505,7 @@ paths:
       summary: Đợt đóng quỹ của CLB (FR-FIN-09)
       description: |
         Ban chủ nhiệm (SRS 3.5). Mọi route đóng quỹ đều cần thuộc ban chủ nhiệm, kể cả thao tác cần `RECORD_LEDGER`: người
-        được bảng phân quyền cấp `RECORD_LEDGER` mà không thuộc ban chủ nhiệm vẫn nhận 403. Đợt đang mở trước, rồi đợt mới mở
+        được role cấp `RECORD_LEDGER` mà không thuộc ban chủ nhiệm vẫn nhận 403. Đợt đang mở trước, rồi đợt mới mở
         trước. Mỗi đợt kèm tiến độ thu.
         Lỗi: 400 `VALIDATION` (`status`); 403 `NOT_A_MEMBER`, `FORBIDDEN`; 404 `CLUB_NOT_FOUND`.
       parameters:
@@ -8821,81 +8724,6 @@ components:
     PermissionKey:
       type: string
       enum: [CONFIGURE_CLUB, MANAGE_TERMS, MANAGE_DEPARTMENTS, ASSIGN_POSITIONS, EDIT_PERMISSIONS, MANAGE_MEMBERS, CREATE_EVENT, APPROVE_EVENT, RUN_EVENT, MANAGE_EVENT_STAFF, ASSIGN_TASK, MANAGE_SESSIONS, SEND_ANNOUNCEMENT, MANAGE_DOCUMENTS, MANAGE_ASSETS, PROPOSE_EXPENSE, APPROVE_EXPENSE, RECORD_LEDGER]
-    PermissionMatrixCell:
-      type: object
-      required: [role, permission, enabled, defaultEnabled, state, lockReason]
-      properties:
-        role: { $ref: '#/components/schemas/PositionRole' }
-        permission: { $ref: '#/components/schemas/PermissionKey' }
-        enabled: { type: boolean }
-        defaultEnabled: { type: boolean }
-        state:
-          type: string
-          enum: [EDITABLE, LOCKED, OWN_ROLE, NOT_APPLICABLE]
-        lockReason: { $ref: '#/components/schemas/NullableString' }
-    PermissionMatrix:
-      type: object
-      required: [roles, permissions, cells, changedFromDefault, updatedAt, updatedBy, allowedActions, version]
-      properties:
-        roles:
-          type: array
-          items: { $ref: '#/components/schemas/PositionRole' }
-        permissions:
-          type: array
-          items: { $ref: '#/components/schemas/PermissionKey' }
-        cells:
-          type: array
-          items: { $ref: '#/components/schemas/PermissionMatrixCell' }
-        changedFromDefault: { type: integer }
-        updatedAt:
-          type: [string, 'null']
-          format: date-time
-        updatedBy:
-          oneOf:
-            - $ref: '#/components/schemas/PersonRef'
-            - type: 'null'
-        allowedActions:
-          type: array
-          items: { type: string, enum: [EDIT, RESET] }
-        version: { type: integer }
-    UpdatePermissionMatrixRequest:
-      type: object
-      required: [changes, version]
-      properties:
-        changes:
-          type: array
-          description: Mỗi ô (`role`, `permission`) xuất hiện tối đa một lần; ô lặp trả 400.
-          minItems: 1
-          maxItems: 119
-          items:
-            type: object
-            required: [role, permission, enabled]
-            properties:
-              role: { $ref: '#/components/schemas/PositionRole' }
-              permission: { $ref: '#/components/schemas/PermissionKey' }
-              enabled: { type: boolean }
-        version: { type: integer }
-    PermissionMatrixChange:
-      type: object
-      required: [id, at, actor, role, permission, before, after, reset]
-      properties:
-        id: { type: string }
-        at: { type: string, format: date-time }
-        actor: { $ref: '#/components/schemas/PersonRef' }
-        role: { $ref: '#/components/schemas/PositionRole' }
-        permission: { $ref: '#/components/schemas/PermissionKey' }
-        before: { type: boolean }
-        after: { type: boolean }
-        reset: { type: boolean, description: Đổi do khôi phục mặc định. }
-    PermissionMatrixChangePage:
-      allOf:
-        - $ref: '#/components/schemas/PageMeta'
-        - type: object
-          required: [content]
-          properties:
-            content:
-              type: array
-              items: { $ref: '#/components/schemas/PermissionMatrixChange' }
     AdminMetrics:
       type: object
       required: [clubCount, accounts, activeLast30Days, systemErrorsLast24h, generatedAt]
@@ -9044,7 +8872,7 @@ components:
         `CREATE_TERM`: khai báo được nhiệm kỳ mới (ban chủ nhiệm, nhiệm kỳ hiện tại Đang chạy, chưa có nhiệm kỳ Chuẩn bị; FR-TERM-01).
         `ASSIGN_POSITION`: gán được chức vụ thường trực mới (ban chủ nhiệm, nhiệm kỳ Đang chạy và chưa quá ngày kết thúc, không
         đang bàn giao; FR-ORG-02, FR-TERM-03).
-        `VIEW_PERMISSIONS`: thuộc ban chủ nhiệm, xem được bảng phân quyền (FR-ORG-05).
+        `VIEW_PERMISSIONS`: thuộc ban chủ nhiệm, xem được role và nhóm quyền của CLB (FR-ORG-11).
         `VIEW_SHARED_EVENTS`: thuộc ban chủ nhiệm, xem và trả lời lời mời đồng tổ chức ở tab Sự kiện chung (FR-EVT-08).
         `VIEW_DUES`: thuộc ban chủ nhiệm, xem tab Đóng quỹ (FR-FIN-09). `OPEN_DUES`: ban chủ nhiệm có `RECORD_LEDGER`, mở đợt đóng quỹ.
         `VIEW_FINANCE_REPORT`: thuộc ban chủ nhiệm, xem tab Báo cáo thu chi (FR-FIN-12).
@@ -9977,11 +9805,26 @@ components:
           enum: [CLUB, DEPARTMENT, EVENT, SUBCOMMITTEE]
         id: { type: string }
         name: { type: string }
-    Position:
+    RoleRef:
       type: object
-      required: [id, role, scope, holder, startOn, endOn, status, untilHandover, revokedOn, revokeReason, assignedBy, allowedActions, version]
+      description: Role của CLB mà chức vụ này gán; tên, màu, cấp theo role hiện tại.
+      required: [id, name, color, level, templateKey]
       properties:
         id: { type: string }
+        name: { type: string }
+        color:
+          type: string
+          enum: [navy, blue, teal, green, amber, orange, rose, violet, slate]
+        level: { type: integer, minimum: 1 }
+        templateKey:
+          type: [string, 'null']
+          enum: [PRESIDENT, VICE_PRESIDENT, TREASURER, DEPARTMENT_HEAD, DEPARTMENT_VICE_HEAD, EVENT_LEAD, SUBCOMMITTEE_LEAD, null]
+    Position:
+      type: object
+      required: [id, role, roleRef, scope, holder, startOn, endOn, status, untilHandover, revokedOn, revokeReason, assignedBy, allowedActions, version]
+      properties:
+        id: { type: string }
+        roleRef: { $ref: '#/components/schemas/RoleRef' }
         role: { $ref: '#/components/schemas/PositionRole' }
         scope: { $ref: '#/components/schemas/PositionScope' }
         holder: { $ref: '#/components/schemas/PersonRef' }

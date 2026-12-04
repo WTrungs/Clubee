@@ -13,6 +13,7 @@ import { eventQueryKeys } from './eventQueryKeys'
 import { rescheduleDefaults, rescheduleSchema, sameSchedule, toRescheduleRequest, type RescheduleValues } from './rescheduleSchema'
 import { useRegistrationActionsViewModel } from './useRegistrationActionsViewModel'
 import { useRescheduleViewModel } from './useRescheduleViewModel'
+import { setTemplatePermission } from '@/api/mocks/mockAccess'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const winter = () => {
@@ -136,7 +137,7 @@ describe('useRescheduleViewModel (FR-EVT-14, NFR-REL-03, 04)', () => {
 
   it('shows the reason for a refusal and reloads the buttons (IF-01)', async () => {
     const { result, invalidate } = await openSheetAs('u-bao')
-    db.permissionOverrides.push({ clubId: 'c-guitar', role: 'EVENT_LEAD', permission: 'RUN_EVENT', enabled: false, updatedBy: 'u-anh', updatedAt: '2026-11-16T10:00:00+07:00' })
+    setTemplatePermission('c-guitar', 'EVENT_LEAD', 'RUN_EVENT', false)
     fill(result.current.form, values())
     await submit(result)
     await waitFor(() => expect(result.current.errorMessage).toMatch(/dời thời gian sự kiện/))

@@ -13,7 +13,6 @@ import type {
   StandingRole,
   UpdateDepartmentRequest,
 } from './orgTypes'
-import type { PermissionMatrix, PermissionMatrixChangeLog, UpdatePermissionMatrixRequest } from './permissionTypes'
 
 const club = (clubId: string) => `/clubs/${encodeURIComponent(clubId)}`
 const department = (clubId: string, departmentId: string) => `${club(clubId)}/departments/${encodeURIComponent(departmentId)}`
@@ -38,10 +37,4 @@ export const orgRepository = {
   /** FR-ORG-03. */
   revoke: (clubId: string, positionId: string, request: RevokePositionRequest) =>
     httpClient.post<Position>(`${club(clubId)}/positions/${encodeURIComponent(positionId)}/revocation`, request),
-  /** FR-ORG-05: bảng phân quyền, sửa theo lô, khôi phục mặc định, lịch sử. */
-  permissionMatrix: (clubId: string) => httpClient.get<PermissionMatrix>(`${club(clubId)}/permission-matrix`),
-  updatePermissionMatrix: (clubId: string, request: UpdatePermissionMatrixRequest) => httpClient.put<PermissionMatrix>(`${club(clubId)}/permission-matrix`, request),
-  resetPermissionMatrix: (clubId: string, version: number) => httpClient.post<PermissionMatrix>(`${club(clubId)}/permission-matrix/reset`, { version }),
-  permissionChanges: (clubId: string, query: { page?: number; size?: number }) =>
-    httpClient.get<Page<PermissionMatrixChangeLog>>(`${club(clubId)}/permission-matrix/changes`, { query }),
 }

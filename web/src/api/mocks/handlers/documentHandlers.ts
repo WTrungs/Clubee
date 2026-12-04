@@ -193,7 +193,7 @@ export const documentHandlers = [
       return problem(400, 'Chọn nơi sở hữu tài liệu.', 'VALIDATION', [{ field: 'ownerType', message: 'Chọn CLB, ban hoặc sự kiện.' }])
     }
     const allowed = scopes.some((scope) => scope.type === ownerType && scope.id === ownerId)
-    if (!allowed) return problem(403, 'Bạn không có quyền tải tài liệu lên nơi này (Quản lý tài liệu trong bảng phân quyền).', 'FORBIDDEN')
+    if (!allowed) return problem(403, 'Role của bạn không có quyền tải tài liệu lên nơi này.', 'FORBIDDEN')
 
     const title = text('title')
     const description = text('description')

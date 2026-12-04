@@ -8,6 +8,7 @@ import { coHostNote, coHostStatusDisplay } from './eventDisplay'
 import { groupSharedEvents, useCoHostInvitationsViewModel } from './useCoHostInvitationsViewModel'
 import { useCoHostsViewModel } from './useCoHostsViewModel'
 import { leadChoices, setLeadErrors, useSetLeadViewModel } from './useSetLeadViewModel'
+import { setTemplatePermission } from '@/api/mocks/mockAccess'
 
 const english = () => {
   const found = db.eventCoHosts.find((coHost) => coHost.id === 'ch-winter-english')
@@ -155,7 +156,7 @@ describe('useSetLeadViewModel (FR-EVT-08)', () => {
     expect(result.current.target).not.toBeNull()
 
     // Ban chủ nhiệm vừa tắt quyền nhân sự sự kiện của Trưởng BTC.
-    db.permissionOverrides.push({ clubId: 'c-guitar', role: 'EVENT_LEAD', permission: 'MANAGE_EVENT_STAFF', enabled: false, updatedBy: 'u-anh', updatedAt: new Date().toISOString() })
+    setTemplatePermission('c-guitar', 'EVENT_LEAD', 'MANAGE_EVENT_STAFF', false)
     act(() => result.current.setUserId('u-khoa'))
     act(() => result.current.submit())
     await waitFor(() => expect(result.current.formError).toMatch(/đổi trưởng tiểu ban/))

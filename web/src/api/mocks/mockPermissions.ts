@@ -6,6 +6,7 @@ import { newId } from './mockHttp'
 import { membershipOf } from './mockMembers'
 import { nowIso, shiftDate, vnToday } from './mockTime'
 import { positionTitles } from './seed/orgSeed'
+import { templateRoleId } from './seed/roleSeed'
 
 export { positionTitles }
 
@@ -91,7 +92,8 @@ export function positionHolderOf(role: PositionRole, scopeId: string, { includeE
 /** Tên chức vụ hiển thị, kèm tên ban với chức vụ cấp ban. */
 export function positionTitleOf(position: DbPosition): string {
   const department = db.departments.find((candidate) => candidate.id === position.scopeId)
-  return department ? `${positionTitles[position.role]} ${department.name}` : positionTitles[position.role]
+  const title = db.roles.find((role) => role.id === position.roleId)?.name ?? positionTitles[position.role]
+  return department ? `${title} ${department.name}` : title
 }
 
 export function positionTitlesOf(userId: string, clubId: string): string[] {
@@ -146,6 +148,7 @@ export function grantPosition(input: GrantPositionInput): DbPosition {
     userId: input.userId,
     clubId: input.clubId,
     role: input.role,
+    roleId: templateRoleId(input.clubId, input.role),
     scopeId: input.scopeId,
     startOn: input.startOn ?? vnToday(),
     endOn: input.endOn === undefined ? defaultEnd : input.endOn,

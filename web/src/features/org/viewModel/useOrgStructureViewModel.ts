@@ -13,7 +13,7 @@ import { orgRepository } from '../model/orgRepository'
 import type { Department, DepartmentStatus, Position } from '../model/orgTypes'
 import { orgQueryKeys } from './orgQueryKeys'
 
-export type OrgTab = 'chart' | 'positions' | 'permissions'
+export type OrgTab = 'chart' | 'positions'
 
 export interface AssignPreset {
   role?: Position['role']
@@ -64,9 +64,8 @@ export function useOrgStructureViewModel() {
     },
   })
 
-  const canViewPermissions = club.allowedActions.includes('VIEW_PERMISSIONS')
   const tabParam = searchParams.get('tab')
-  const tab: OrgTab = tabParam === 'positions' ? 'positions' : tabParam === 'permissions' && canViewPermissions ? 'permissions' : 'chart'
+  const tab: OrgTab = tabParam === 'positions' ? 'positions' : 'chart'
 
   const updateParams = (change: (next: URLSearchParams) => void) => {
     const next = new URLSearchParams(searchParams)
@@ -82,9 +81,8 @@ export function useOrgStructureViewModel() {
   return {
     clubId,
     clubName: club.name,
-    /** Tab nằm trên URL để trang Nhiệm kỳ mở thẳng tab Chức vụ (FR-ORG-06); tab Phân quyền chỉ cho ban chủ nhiệm (FR-ORG-05). */
+    /** Tab nằm trên URL để trang Nhiệm kỳ mở thẳng tab Chức vụ (FR-ORG-06). */
     tab,
-    canViewPermissions,
     setTab: (value: string) =>
       updateParams((next) => {
         next.delete('department')
@@ -92,7 +90,7 @@ export function useOrgStructureViewModel() {
           next.delete('term')
           next.delete('scope')
         }
-        if (value === 'positions' || (value === 'permissions' && canViewPermissions)) next.set('tab', value)
+        if (value === 'positions') next.set('tab', value)
         else next.delete('tab')
       }),
     term: club.currentTerm,
