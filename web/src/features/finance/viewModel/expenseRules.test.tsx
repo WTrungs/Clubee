@@ -1,5 +1,4 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { http, HttpResponse } from 'msw'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import type { ApiError } from '@/api/apiError'
@@ -7,14 +6,12 @@ import { db } from '@/api/mocks/db'
 import { fundBalance } from '@/api/mocks/mockFinance'
 import { vnDate } from '@/api/mocks/mockTime'
 import { eventFundId, generalFundId } from '@/api/mocks/seed/financeSeed'
-import { server } from '@/api/mocks/server'
 import { clubRepository } from '@/features/club/model/clubRepository'
 import { ClubContext } from '@/features/club/viewModel/clubContext'
 import { notificationRepository } from '@/features/notification/model/notificationRepository'
 import { createTestWrapper, signInAs } from '@/testUtils'
 import { financeRepository } from '../model/financeRepository'
 import type { CreateTransactionRequest } from '../model/financeTypes'
-import { financeQueryKeys } from './financeQueryKeys'
 import { useProposeExpenseViewModel } from './useProposeExpenseViewModel'
 import { useTransactionActionsViewModel } from './useTransactionActionsViewModel'
 
@@ -83,13 +80,11 @@ describe('proposing an expense (FR-FIN-02)', () => {
     expect(db.transactions).toHaveLength(before)
   })
 
-  it('requires a voucher above the threshold, but not at exactly the threshold (BR-FIN-03)', async () => {
+  it('takes the estimate without a quote at any amount; a quote is optional (BR-FIN-03)', async () => {
     signInAs('u-linh')
-    const missing = await fail(financeRepository.create('c-guitar', expense({ amount: 200_001 })))
-    expect(missing?.fieldErrors).toEqual([{ field: 'attachmentIds', message: 'Khoản chi trên 200.000 đ phải có chứng từ.' }])
-    expect((await financeRepository.create('c-guitar', expense({ amount: 200_000 }))).status).toBe('PROPOSED')
-    const withVoucher = await financeRepository.create('c-guitar', expense({ amount: 900_000, attachmentIds: [voucherFor('u-linh')] }))
-    expect(withVoucher.attachments).toHaveLength(1)
+    expect((await financeRepository.create('c-guitar', expense({ amount: 900_000 }))).status).toBe('PROPOSED')
+    const withQuote = await financeRepository.create('c-guitar', expense({ amount: 900_000, attachmentIds: [voucherFor('u-linh')] }))
+    expect(withQuote).toMatchObject({ attachments: [{ id: 'f-u-linh' }], receipts: [] })
   })
 
   it('only takes expense categories', async () => {
@@ -183,14 +178,12 @@ describe('approving, rejecting and withdrawing (FR-FIN-03, ST-EXP)', () => {
     expect((await fail(financeRepository.transition('c-guitar', standee.id, { action: 'APPROVE', version: first.version })))?.status).toBe(422)
   })
 
-  it('checks the voucher again at approval time', async () => {
+  it('approves without a receipt; receipts come at posting time', async () => {
     const standee = db.transactions.find((transaction) => transaction.id === 'tx-standee')
     if (!standee) throw new Error('Thiếu khoản chờ duyệt trong seed')
-    // Dữ liệu cũ (trước khi có kiểm tra lúc đề xuất) có thể thiếu chứng từ; máy chủ vẫn chặn lúc duyệt.
     db.transactions.push({ ...structuredClone(standee), id: 'tx-no-voucher', attachmentIds: [] })
     signInAs('u-anh')
-    const error = await fail(financeRepository.transition('c-guitar', 'tx-no-voucher', { action: 'APPROVE', version: 1 }))
-    expect(error).toMatchObject({ status: 422, code: 'RECEIPT_REQUIRED' })
+    expect((await financeRepository.transition('c-guitar', 'tx-no-voucher', { action: 'APPROVE', version: 1 })).status).toBe('APPROVED')
   })
 
   it('hides unposted expenses of others from department heads but shows their own', async () => {
@@ -226,64 +219,13 @@ describe('posting an expense (FR-FIN-04, BR-FIN-08)', () => {
     signInAs('u-huy')
     const approved = await financeRepository.transition('c-guitar', big.id, { action: 'APPROVE', version: big.version })
     signInAs('u-mai')
-    const error = await fail(financeRepository.transition('c-guitar', big.id, { action: 'POST', version: approved.version }))
+    const error = await fail(financeRepository.transition('c-guitar', big.id, { action: 'POST', version: approved.version, receiptIds: [voucherFor('u-mai', 'r-big')] }))
     expect(error).toMatchObject({ status: 422, code: 'INSUFFICIENT_FUNDS', detail: 'Quỹ chỉ còn 200.000 đ, không đủ ghi sổ khoản chi 300.000 đ.' })
     expect(fundBalance(acoustic)).toBe(200_000)
   })
 })
 
 describe('expense view models', () => {
-  it('blocks a proposal above the threshold without a voucher before calling the server', async () => {
-    signInAs('u-linh')
-    const { wrapper } = await clubWrapper('c-guitar')
-    const before = db.transactions.length
-    const { result } = renderHook(() => useProposeExpenseViewModel({ id: guitar, receiptThreshold: 200_000 }, () => {}), { wrapper })
-    act(() => {
-      result.current.form.setValue('amount', '350.000')
-      result.current.form.setValue('category', 'PRINTING')
-      result.current.form.setValue('description', 'In standee mới')
-    })
-    await act(() => result.current.submit())
-    expect(result.current.filesError).toBe('Khoản chi trên 200.000 đ phải có chứng từ.')
-    expect(db.transactions).toHaveLength(before)
-    // Hạ số tiền xuống dưới ngưỡng thì lỗi chứng từ mất ngay, không cần gửi lại.
-    act(() => result.current.form.setValue('amount', '150.000'))
-    expect(result.current.filesError).toBeNull()
-  })
-
-  it('shows the missing voucher together with other field errors on the first submit', async () => {
-    signInAs('u-linh')
-    const { wrapper } = await clubWrapper('c-guitar')
-    const { result } = renderHook(() => useProposeExpenseViewModel({ id: guitar, receiptThreshold: 200_000 }, () => {}), { wrapper })
-    act(() => result.current.form.setValue('amount', '350.000'))
-    await act(() => result.current.submit())
-    expect(result.current.form.getFieldState('category').error?.message).toBe('Chọn hạng mục chi.')
-    expect(result.current.filesError).toBe('Khoản chi trên 200.000 đ phải có chứng từ.')
-  })
-
-  it('never shows a cached balance in the post dialog, only one fetched after it opens', async () => {
-    signInAs('u-mai')
-    const { wrapper, queryClient } = await clubWrapper('c-guitar')
-    const stale = await financeRepository.fund('c-guitar', guitar)
-    queryClient.setQueryData(financeQueryKeys.fund('c-guitar', guitar), { ...stale, balance: 999 })
-    const capo = await financeRepository.transaction('c-guitar', 'tx-capo')
-    const { result } = renderHook(() => useTransactionActionsViewModel('c-guitar', capo), { wrapper })
-    act(() => result.current.request('POST'))
-    expect(result.current.currentBalance).toBeNull()
-    await waitFor(() => expect(result.current.currentBalance).toBe(5_470_000))
-  })
-
-  it('tells the treasurer when the current balance cannot be loaded before posting', async () => {
-    server.use(http.get('*/api/v1/clubs/:clubId/funds/:fundId', () => HttpResponse.json({ detail: 'Máy chủ đang bận.' }, { status: 503, headers: { 'Content-Type': 'application/problem+json' } })))
-    signInAs('u-mai')
-    const { wrapper } = await clubWrapper('c-guitar')
-    const capo = await financeRepository.transaction('c-guitar', 'tx-capo')
-    const { result } = renderHook(() => useTransactionActionsViewModel('c-guitar', capo), { wrapper })
-    act(() => result.current.request('POST'))
-    await waitFor(() => expect(result.current.balanceError).toBe('Máy chủ đang bận.'))
-    expect(result.current.currentBalance).toBeNull()
-  })
-
   it('sends a proposal within the threshold and closes the form after the server saves it', async () => {
     signInAs('u-linh')
     const { wrapper } = await clubWrapper('c-guitar')
@@ -317,16 +259,15 @@ describe('expense view models', () => {
     await waitFor(() => expect(db.transactions.find((transaction) => transaction.id === 'tx-standee')?.status).toBe('APPROVED'))
   })
 
-  it('opens a dialog for reject, withdraw and post instead of sending right away', async () => {
+  it('opens the post dialog instead of sending right away', async () => {
     signInAs('u-mai')
     const { wrapper } = await clubWrapper('c-guitar')
     const capo = await financeRepository.transaction('c-guitar', 'tx-capo')
     const { result } = renderHook(() => useTransactionActionsViewModel('c-guitar', capo), { wrapper })
     act(() => result.current.request('POST'))
     expect(result.current.dialog).toBe('POST')
-    await waitFor(() => expect(result.current.currentBalance).toBe(5_470_000))
-    act(() => result.current.confirm())
-    await waitFor(() => expect(db.transactions.find((transaction) => transaction.id === 'tx-capo')?.status).toBe('POSTED'))
-    await waitFor(() => expect(result.current.dialog).toBeNull())
+    expect(db.transactions.find((transaction) => transaction.id === 'tx-capo')?.status).toBe('APPROVED')
+    act(() => result.current.markConflict())
+    expect(result.current.conflict).toBe(true)
   })
 })

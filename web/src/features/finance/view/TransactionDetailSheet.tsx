@@ -1,5 +1,6 @@
 import { Ban, BookCheck, Check, FileText, RefreshCw, Scale, Undo2, X } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
+import type { FileRef } from '@/api/commonTypes'
 import { formatDate, formatDateTime } from '@/shared/format/formatDate'
 import { formatMoney } from '@/shared/format/formatMoney'
 import { formatFileSize } from '@/shared/lib/validateUploadFile'
@@ -17,6 +18,7 @@ import { useTransactionActionsViewModel, type TransactionActionsViewModel } from
 import { useTransactionDetail } from '../viewModel/useTransactionDetail'
 import { AdjustmentSheet } from './AdjustmentSheet'
 import { AmountText, TransactionStatusBadge } from './FinanceMeta'
+import { PostExpenseDialog } from './PostExpenseDialog'
 
 function DetailRow({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -47,7 +49,7 @@ const actionIcon: Record<TransactionTransitionAction, ReactNode> = {
   CANCEL: <Ban aria-hidden />,
 }
 
-/** Số dư trước và sau khi ghi sổ một khoản làm giảm quỹ (BR-FIN-08). */
+/** Số dư trước và sau khi duyệt một điều chỉnh giảm quỹ (BR-FIN-08). */
 function BalancePreview({ amount, actions }: { amount: number; actions: TransactionActionsViewModel }) {
   const balance = actions.currentBalance
   if (actions.balanceError) {
@@ -118,17 +120,6 @@ function ActionDialogs({ data, actions }: { data: TransactionDetail; actions: Tr
         onConfirm={() => actions.confirm()}
       />
       <ConfirmDialog
-        open={actions.dialog === 'POST'}
-        onOpenChange={close}
-        title="Ghi sổ khoản chi"
-        description="Chỉ ghi sổ khi tiền đã chi thật. Giao dịch đã ghi sổ không sửa được, sai thì phải tạo điều chỉnh."
-        confirmLabel="Ghi sổ"
-        pending={actions.pending}
-        onConfirm={() => actions.confirm()}
-      >
-        <BalancePreview amount={data.amount} actions={actions} />
-      </ConfirmDialog>
-      <ConfirmDialog
         open={actions.dialog === 'APPROVE' && adjustment}
         onOpenChange={close}
         title="Duyệt điều chỉnh giảm quỹ"
@@ -163,6 +154,27 @@ function RelatedTransaction({ item, onOpen, disabled }: { item: TransactionRef; 
   )
 }
 
+function FileGroup({ title, files, empty }: { title: string; files: FileRef[]; empty: string }) {
+  return (
+    <section aria-label={title} className="space-y-2">
+      <h3 className="text-sm font-semibold">{title}</h3>
+      {files.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{empty}</p>
+      ) : (
+        <ul className="space-y-1.5">
+          {files.map((file) => (
+            <li key={file.id} className="flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm">
+              <FileText aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+              <span className="min-w-0 flex-1 truncate">{file.name}</span>
+              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{formatFileSize(file.size)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
 interface DetailBodyProps {
   clubId: string
   transactionId: string
@@ -178,7 +190,8 @@ function DetailBody({ clubId, transactionId, fundId, onOpenTransaction, onOpenAd
   const data = detail.isSuccess ? detail.data : undefined
   const actions = useTransactionActionsViewModel(clubId, data)
   const [adjustOpen, setAdjustOpen] = useState(false)
-  useEffect(() => onPendingChange(actions.pending), [actions.pending, onPendingChange])
+  const [postPending, setPostPending] = useState(false)
+  useEffect(() => onPendingChange(actions.pending || postPending), [actions.pending, postPending, onPendingChange])
   const samePerson = data?.approver && data.poster && data.approver.id === data.poster.id
   const canAdjust = data?.allowedActions.includes('ADJUST') ?? false
   return (
@@ -199,7 +212,7 @@ function DetailBody({ clubId, transactionId, fundId, onOpenTransaction, onOpenAd
                 key={action}
                 variant={action === 'APPROVE' || action === 'POST' ? 'primary' : 'outline'}
                 loading={actions.pendingAction === action && actions.dialog === null}
-                disabled={actions.pending}
+                disabled={actions.pending || postPending}
                 onClick={() => actions.request(action)}
                 className={action === 'REJECT' || action === 'CANCEL' ? 'text-destructive' : undefined}
               >
@@ -264,6 +277,12 @@ function DetailBody({ clubId, transactionId, fundId, onOpenTransaction, onOpenAd
                   {data.cancelledAt && <span className="block text-xs font-normal text-muted-foreground">{formatDateTime(data.cancelledAt)}</span>}
                 </DetailRow>
               )}
+              {data.actualAmount !== null && data.approvedAmount !== null && data.actualAmount !== data.approvedAmount && (
+                <>
+                  <DetailRow label="Số đã duyệt">{formatMoney(data.approvedAmount)}</DetailRow>
+                  <DetailRow label="Số thực chi">{formatMoney(data.actualAmount)}</DetailRow>
+                </>
+              )}
               {data.poster && data.type !== 'INCOME' && (
                 <DetailRow label="Người ghi sổ">
                   {data.poster.fullName}
@@ -271,6 +290,34 @@ function DetailBody({ clubId, transactionId, fundId, onOpenTransaction, onOpenAd
                 </DetailRow>
               )}
             </dl>
+
+            {data.postNote && (
+              <div className="rounded-2xl border bg-muted/40 p-4 text-sm">
+                <p className="font-semibold">Ghi chú khi ghi sổ</p>
+                <p className="mt-1 break-words whitespace-pre-line">{data.postNote}</p>
+              </div>
+            )}
+
+            {data.supplementOf && (
+              <section aria-label="Khoản chi gốc" className="space-y-2">
+                <h3 className="text-sm font-semibold">Khoản chi gốc</h3>
+                <p className="text-xs text-muted-foreground">Khoản này là phần chi vượt số đã duyệt của khoản gốc, cần duyệt riêng.</p>
+                <RelatedTransaction item={data.supplementOf} onOpen={onOpenTransaction} disabled={actions.pending} />
+              </section>
+            )}
+
+            {data.supplements.length > 0 && (
+              <section aria-label="Khoản chi bổ sung" className="space-y-2">
+                <h3 className="text-sm font-semibold">Khoản chi bổ sung</h3>
+                <ul className="space-y-1.5">
+                  {data.supplements.map((item) => (
+                    <li key={item.id}>
+                      <RelatedTransaction item={item} onOpen={onOpenTransaction} disabled={actions.pending} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
 
             {data.original && (
               <section aria-label="Giao dịch gốc" className="space-y-2">
@@ -306,23 +353,22 @@ function DetailBody({ clubId, transactionId, fundId, onOpenTransaction, onOpenAd
               </div>
             )}
 
-            <section aria-label="Chứng từ" className="space-y-2">
-              <h3 className="text-sm font-semibold">Chứng từ</h3>
-              {data.attachments.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Không có chứng từ đính kèm.</p>
-              ) : (
-                <ul className="space-y-1.5">
-                  {data.attachments.map((file) => (
-                    <li key={file.id} className="flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm">
-                      <FileText aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-                      <span className="min-w-0 flex-1 truncate">{file.name}</span>
-                      <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{formatFileSize(file.size)}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
+            {data.type === 'EXPENSE' ? (
+              <>
+                <FileGroup title="Báo giá, dự toán" files={data.attachments} empty="Không có báo giá đính kèm." />
+                <FileGroup title="Hóa đơn, chứng từ chi" files={data.receipts} empty={data.supplementOf ? 'Hóa đơn nằm ở khoản chi gốc.' : data.status === 'POSTED' ? 'Không có hóa đơn đính kèm.' : 'Nộp hóa đơn khi ghi sổ.'} />
+              </>
+            ) : (
+              <FileGroup title="Chứng từ" files={data.attachments} empty="Không có chứng từ đính kèm." />
+            )}
             <ActionDialogs data={data} actions={actions} />
+            <PostExpenseDialog
+              clubId={clubId}
+              transaction={actions.dialog === 'POST' ? data : null}
+              onClose={actions.closeDialog}
+              onConflict={actions.markConflict}
+              onPendingChange={setPostPending}
+            />
             <AdjustmentSheet open={adjustOpen} original={data} onClose={() => setAdjustOpen(false)} />
           </>
         )}

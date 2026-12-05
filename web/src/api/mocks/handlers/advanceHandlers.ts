@@ -86,7 +86,7 @@ function lineErrors(body: Partial<SubmitSettlementLineRequest>, userId: string, 
   const description = (body.description ?? '').trim()
   const ids = Array.isArray(body.attachmentIds) ? body.attachmentIds : []
   const usedElsewhere = (id: string) =>
-    db.transactions.some((transaction) => transaction.attachmentIds.includes(id)) || db.advances.some((advance) => advance.lines.some((line) => line.attachmentIds.includes(id)))
+    db.transactions.some((transaction) => transaction.attachmentIds.includes(id) || (transaction.receiptIds ?? []).includes(id)) || db.advances.some((advance) => advance.lines.some((line) => line.attachmentIds.includes(id)))
   const attachmentsOk =
     ids.length > 0 &&
     ids.length <= MAX_LINE_ATTACHMENTS &&

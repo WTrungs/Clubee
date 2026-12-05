@@ -50,7 +50,7 @@ export interface FundSummary {
 }
 
 export interface FundDetail extends FundSummary {
-  /** Khoản chi trên mức này phải có chứng từ (BR-FIN-03, SRS 9.2). */
+  /** Ghi sổ khoản chi có số thực chi trên mức này phải có hóa đơn (BR-FIN-03, SRS 9.2). */
   receiptThreshold: number
   /** Số khoản chi, điều chỉnh còn chờ duyệt hoặc chờ ghi sổ; null với người không được xem các khoản này. */
   pendingCount: number | null
@@ -97,6 +97,12 @@ export interface TransactionDetail extends TransactionSummary {
   approver: PersonRef | null
   poster: PersonRef | null
   attachments: FileRef[]
+  receipts: FileRef[]
+  approvedAmount: number | null
+  actualAmount: number | null
+  postNote: string | null
+  supplementOf: TransactionRef | null
+  supplements: TransactionRef[]
   original: TransactionRef | null
   adjustments: TransactionRef[]
   /** Quỹ ở đầu bên kia của giao dịch chuyển quỹ. */
@@ -133,6 +139,10 @@ export interface TransactionTransitionRequest {
   action: TransactionTransitionAction
   version: number
   reason?: string
+  actualAmount?: number
+  spentOn?: string
+  receiptIds?: string[]
+  note?: string | null
 }
 
 /** Khoản chia cho một CLB đồng tổ chức khi quyết toán (FR-FIN-11, BR-FIN-07): số nguyên dương, ghi chú tối đa 200 ký tự. */

@@ -152,7 +152,7 @@ export interface ClubSettingsValues {
   attendanceQrRotateSeconds: number
   /** Người chốt sửa được điểm danh trong số giờ này sau khi chốt; quá hạn chỉ ban chủ nhiệm (FR-ATT-08). */
   attendanceEditHours: number
-  /** Khoản chi trên ngưỡng này phải có chứng từ (BR-FIN-03). */
+  /** Ghi sổ khoản chi có số thực chi trên ngưỡng này phải có hóa đơn (BR-FIN-03). */
   expenseReceiptThreshold: number
   /** Người đã nhận chỗ hủy được tới trước giờ bắt đầu số giờ này. */
   registrationCancelHours: number

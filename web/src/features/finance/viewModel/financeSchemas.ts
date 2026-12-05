@@ -47,7 +47,7 @@ export function recordIncomeSchema(today: string) {
 
 export type RecordIncomeValues = z.infer<ReturnType<typeof recordIncomeSchema>>
 
-/** FR-FIN-02: số tiền, hạng mục chi, nội dung; chứng từ nằm ngoài form nên kiểm riêng bằng `missingReceipt`. */
+/** FR-FIN-02: số tiền dự kiến, hạng mục chi, nội dung; báo giá đính kèm không bắt buộc. */
 export const proposeExpenseSchema = z.object({
   amount: amountText,
   category: z.enum(EXPENSE_CATEGORIES, { message: 'Chọn hạng mục chi.' }),
@@ -65,8 +65,35 @@ export const adjustmentSchema = z.object({
 
 export type AdjustmentValues = z.infer<typeof adjustmentSchema>
 
-/** BR-FIN-03: khoản chi trên ngưỡng (không tính bằng ngưỡng) mà chưa đính kèm chứng từ. */
+/** BR-FIN-03: số thực chi trên ngưỡng (không tính bằng ngưỡng) mà chưa có hóa đơn. */
 export function missingReceipt(amountText: string, threshold: number, fileCount: number): boolean {
   const amount = parseMoney(amountText)
   return amount !== null && amount > threshold && fileCount === 0
+}
+
+export function postExpenseSchema(today: string, proposedOn: string) {
+  return z.object({
+    actualAmount: amountText,
+    spentDate: z
+      .string()
+      .trim()
+      .superRefine((text, context) => {
+        if (!DATE_TEXT.test(text)) {
+          context.addIssue({ code: 'custom', message: 'Nhập ngày dạng dd/mm/yyyy.' })
+          return
+        }
+        const date = parseVnDate(text)
+        if (date === null || date > today || date < proposedOn) context.addIssue({ code: 'custom', message: 'Ngày chi không sau hôm nay và không trước ngày đề xuất.' })
+      }),
+    note: z.string().max(500, 'Ghi chú tối đa 500 ký tự.'),
+  })
+}
+
+export type PostExpenseValues = z.infer<ReturnType<typeof postExpenseSchema>>
+
+export type PostingOutcome = { kind: 'EXACT' | 'UNDER'; recorded: number; excess: 0 } | { kind: 'OVER'; recorded: number; excess: number }
+
+export function postingOutcome(approved: number, actual: number): PostingOutcome {
+  if (actual > approved) return { kind: 'OVER', recorded: approved, excess: actual - approved }
+  return { kind: actual === approved ? 'EXACT' : 'UNDER', recorded: actual, excess: 0 }
 }

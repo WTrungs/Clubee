@@ -7546,7 +7546,7 @@ paths:
       description: |
         `INCOME`: chỉ Thủ quỹ; quỹ phải đang mở; hạng mục thu; `occurredOn` không sau hôm nay. Ghi thẳng vào Đã ghi sổ.
         `EXPENSE`: ban chủ nhiệm (mọi quỹ), Trưởng ban, Phó ban (Quỹ chung), Trưởng BTC (quỹ sự kiện của mình); hạng mục chi;
-        trên ngưỡng `receiptThreshold` của quỹ phải có chứng từ (BR-FIN-03, lỗi ở ô `attachmentIds`). Tạo ở `PROPOSED` và
+        `amount` là số dự kiến, `attachmentIds` là báo giá, dự toán (không bắt buộc); hóa đơn nộp lúc ghi sổ. Tạo ở `PROPOSED` và
         báo ban chủ nhiệm trừ người đề xuất (FR-NOT-02).
         `ADJUSTMENT`: chỉ Thủ quỹ; `originalTransactionId` là giao dịch Đã ghi sổ của cùng quỹ, không phải chuyển quỹ
         (422 `INVALID_ORIGINAL`); `direction` bắt buộc; `description` là lý do, 5–200 ký tự; hạng mục lấy theo giao dịch gốc
@@ -7616,9 +7616,14 @@ paths:
         `allowedActions` có `ADJUST` khi người gọi là Thủ quỹ và giao dịch đã ghi sổ, không phải chuyển quỹ, quỹ đang mở.
         - `WITHDRAW`: chỉ người đề xuất, khi còn `PROPOSED`.
         - `APPROVE`, `REJECT`: thành viên ban chủ nhiệm khác người đề xuất, kể cả Chủ nhiệm (BR-ACL-01, 403 `SELF_APPROVAL`);
-          khi còn `PROPOSED`. `REJECT` bắt buộc lý do 5–500 ký tự. Duyệt khoản trên ngưỡng mà thiếu chứng từ: 422 `RECEIPT_REQUIRED`.
-        - `POST`: Thủ quỹ, khoản chi `APPROVED`. Vượt số dư hiện có của quỹ: 422 `INSUFFICIENT_FUNDS`, `detail` nêu số dư
-          còn lại (BR-FIN-08). `occurredOn` là ngày ghi sổ.
+          khi còn `PROPOSED`. `REJECT` bắt buộc lý do 5–500 ký tự.
+        - `POST`: Thủ quỹ, khoản chi `APPROVED`. Gửi kèm `actualAmount` (số thực chi, mặc định bằng số đã duyệt), `spentOn`
+          (ngày chi, từ ngày đề xuất tới hôm nay, mặc định hôm nay), `receiptIds` (hóa đơn, chứng từ chi; tải trước qua
+          `/transaction-attachments`) và `note`. Số thực chi trên `receiptThreshold` của quỹ mà chưa có hóa đơn: 400 ở ô `receiptIds`
+          (BR-FIN-03). Sổ ghi `min(actualAmount, số đã duyệt)`; chi vượt thì phần vượt thành một khoản chi `PROPOSED` mới đứng tên
+          người đề xuất gốc, cùng hạng mục, liên kết về khoản gốc (`supplementOf`), đi qua duyệt như thường (BR-ACL-01); báo ban
+          chủ nhiệm trừ người đề xuất và báo người đề xuất. Số ghi sổ vượt số dư hiện có của quỹ: 422 `INSUFFICIENT_FUNDS`,
+          `detail` nêu số dư còn lại (BR-FIN-08). `occurredOn` là ngày chi.
         - `CANCEL`: người đề xuất hoặc ban chủ nhiệm, khoản chi `APPROVED` (chưa ghi sổ); bắt buộc lý do 5–500 ký tự.
           Khoản sang `CANCELLED`, không còn chặn quyết toán quỹ sự kiện (`FUND_HAS_PENDING`).
 
@@ -7628,7 +7633,7 @@ paths:
         Duyệt điều chỉnh, ghi sổ khoản chi ở quỹ đã quyết toán: 422 `FUND_SETTLED`.
 
         Lỗi: 400 `VALIDATION`; 403 `NOT_A_MEMBER`, `FORBIDDEN`, `SELF_APPROVAL`; 404 `TRANSACTION_NOT_FOUND`;
-        409 `VERSION_CONFLICT`; 422 `INVALID_TRANSITION`, `RECEIPT_REQUIRED`, `INSUFFICIENT_FUNDS`, `FUND_SETTLED`.
+        409 `VERSION_CONFLICT`; 422 `INVALID_TRANSITION`, `INSUFFICIENT_FUNDS`, `FUND_SETTLED`.
       security:
         - sessionCookie: []
           csrfHeader: []
@@ -9443,7 +9448,7 @@ components:
         attendanceEditHours: { type: integer, minimum: 1, maximum: 720, description: 'Số giờ sau khi chốt mà người chốt còn sửa được điểm danh; quá hạn chỉ ban chủ nhiệm (FR-ATT-08, BR-ATT-04).' }
         taskReminderDays: { type: integer, minimum: 0, maximum: 14, description: 'Nhắc việc trước hạn N ngày tính theo ngày lịch giờ Việt Nam: nhắc khi hạn rơi vào từ hôm nay đến hết N ngày tới (1 là từ đầu ngày trước hạn); 0 là không nhắc (FR-TASK-06, SRS 9.2).' }
         taskOverloadThreshold: { type: integer, minimum: 1, maximum: 30, description: 'Giao thêm việc mà người nhận vượt số việc đang làm này thì cảnh báo, không chặn; mặc định 5 (FR-TASK-09, SRS 9.2).' }
-        expenseReceiptThreshold: { type: integer, minimum: 0, maximum: 100000000, description: Khoản chi trên ngưỡng này phải có chứng từ (BR-FIN-03), VND. }
+        expenseReceiptThreshold: { type: integer, minimum: 0, maximum: 100000000, description: Ghi sổ khoản chi có số thực chi trên ngưỡng này phải có hóa đơn (BR-FIN-03), VND. }
         advanceSettleDays: { type: integer, minimum: 1, maximum: 90, description: Hạn quyết toán tạm ứng gợi ý, tính từ ngày đề xuất (FR-FIN-07). }
         semester1Start:
           type: string
@@ -14143,7 +14148,7 @@ components:
           properties:
             receiptThreshold:
               type: integer
-              description: Khoản chi trên mức này phải có chứng từ (BR-FIN-03, SRS 9.2).
+              description: Ghi sổ khoản chi có số thực chi trên mức này phải có hóa đơn (BR-FIN-03, SRS 9.2).
             pendingCount:
               type: [integer, 'null']
               minimum: 0
@@ -14213,7 +14218,7 @@ components:
       allOf:
         - $ref: '#/components/schemas/TransactionSummary'
         - type: object
-          required: [approver, poster, attachments, original, adjustments, counterpartFundName, rejectionReason, decidedAt, postedAt, cancelledBy, cancelledAt, cancellationReason, advanceId, allowedActions, version]
+          required: [approver, poster, attachments, receipts, approvedAmount, actualAmount, postNote, supplementOf, supplements, original, adjustments, counterpartFundName, rejectionReason, decidedAt, postedAt, cancelledBy, cancelledAt, cancellationReason, advanceId, allowedActions, version]
           properties:
             advanceId:
               $ref: '#/components/schemas/NullableString'
@@ -14228,7 +14233,28 @@ components:
                 - type: 'null'
             attachments:
               type: array
+              description: Chứng từ lúc tạo; với khoản chi là báo giá, dự toán.
               items: { $ref: '#/components/schemas/FileRef' }
+            receipts:
+              type: array
+              description: Hóa đơn, chứng từ chi nộp lúc ghi sổ khoản chi.
+              items: { $ref: '#/components/schemas/FileRef' }
+            approvedAmount:
+              type: [integer, 'null']
+              description: Số đã duyệt của khoản chi đã ghi sổ; `null` khi chưa ghi sổ.
+            actualAmount:
+              type: [integer, 'null']
+              description: Số thực chi nhập lúc ghi sổ; `null` khi chưa ghi sổ.
+            postNote: { $ref: '#/components/schemas/NullableString' }
+            supplementOf:
+              description: Khoản chi gốc khi khoản này là phần chi vượt số đã duyệt.
+              oneOf:
+                - $ref: '#/components/schemas/TransactionRef'
+                - type: 'null'
+            supplements:
+              type: array
+              description: Khoản chi bổ sung sinh ra khi ghi sổ khoản này vượt số đã duyệt.
+              items: { $ref: '#/components/schemas/TransactionRef' }
             original:
               oneOf:
                 - $ref: '#/components/schemas/TransactionRef'
@@ -14320,6 +14346,24 @@ components:
           type: string
           maxLength: 500
           description: Bắt buộc từ 5 đến 500 ký tự khi `REJECT` hoặc `CANCEL`.
+        actualAmount:
+          type: integer
+          minimum: 1
+          maximum: 1000000000
+          description: Chỉ dùng khi `POST`; mặc định bằng số đã duyệt.
+        spentOn:
+          type: string
+          format: date
+          description: Chỉ dùng khi `POST`; từ ngày đề xuất tới hôm nay, mặc định hôm nay.
+        receiptIds:
+          type: array
+          maxItems: 5
+          description: Chỉ dùng khi `POST`; hóa đơn do người gọi tải lên, chưa dùng ở giao dịch khác.
+          items: { type: string }
+        note:
+          type: [string, 'null']
+          maxLength: 500
+          description: Chỉ dùng khi `POST`.
     # AST
     AssetCategory:
       type: string

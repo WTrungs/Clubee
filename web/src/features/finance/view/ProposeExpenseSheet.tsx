@@ -36,7 +36,7 @@ function ExpenseForm({ fund, onClose, onPendingChange }: { fund: FundRef; onClos
       }
     >
       <form id={formId} noValidate onSubmit={vm.submit} className="space-y-5 p-5">
-        <FormField label="Số tiền" required error={errors.amount?.message} hint={`Trên ${formatMoney(vm.receiptThreshold)} phải có chứng từ.`}>
+        <FormField label="Số tiền dự kiến" required error={errors.amount?.message} hint={`Hóa đơn nộp khi ghi sổ; số thực chi trên ${formatMoney(vm.receiptThreshold)} phải có hóa đơn.`}>
           <MoneyInput {...register('amount')} />
         </FormField>
         <FormField label="Hạng mục" required error={errors.category?.message}>
@@ -55,8 +55,10 @@ function ExpenseForm({ fund, onClose, onPendingChange }: { fund: FundRef; onClos
           <Input maxLength={200} {...register('description')} />
         </FormField>
         <div className="space-y-1.5">
-          <p className="text-sm font-semibold">Chứng từ</p>
-          <FileInput files={vm.files} onChange={vm.setFiles} disabled={vm.pending} label="Đính kèm chứng từ" />
+          <p className="text-sm font-semibold">
+            Báo giá, dự toán <span className="font-normal text-muted-foreground">(không bắt buộc)</span>
+          </p>
+          <FileInput files={vm.files} onChange={vm.setFiles} disabled={vm.pending} label="Đính kèm báo giá" />
           {vm.filesError && (
             <p role="alert" className="text-xs font-medium text-destructive">
               {vm.filesError}

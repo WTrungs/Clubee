@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
-import { useForm, useWatch } from 'react-hook-form'
+import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { ApiError, getErrorMessage, isForbidden } from '@/api/apiError'
 import { useCurrentClub } from '@/features/club/viewModel/clubContext'
@@ -10,21 +10,17 @@ import { formatMoney, parseMoney } from '@/shared/format/formatMoney'
 import { financeRepository } from '../model/financeRepository'
 import { EXPENSE_CATEGORIES, type FundDetail } from '../model/financeTypes'
 import { financeQueryKeys } from './financeQueryKeys'
-import { missingReceipt, proposeExpenseSchema, type ProposeExpenseValues } from './financeSchemas'
+import { proposeExpenseSchema, type ProposeExpenseValues } from './financeSchemas'
 import { uploadVouchers } from './uploadVouchers'
 
 const SERVER_FIELDS = ['amount', 'category', 'description'] as const
 
-/** FR-FIN-02: đề xuất chi từ quỹ đang xem; trên ngưỡng phải có chứng từ (BR-FIN-03); chờ ban chủ nhiệm khác người đề xuất duyệt. */
+/** FR-FIN-02: đề xuất chi từ quỹ đang xem với số dự kiến, báo giá không bắt buộc; chờ ban chủ nhiệm khác người đề xuất duyệt. */
 export function useProposeExpenseViewModel(fund: Pick<FundDetail, 'id' | 'receiptThreshold'>, onDone: () => void) {
   const { clubId } = useCurrentClub()
   const queryClient = useQueryClient()
   const form = useForm<ProposeExpenseValues>({ resolver: zodResolver(proposeExpenseSchema), defaultValues: { amount: '', description: '' } })
   const [files, setFiles] = useState<File[]>([])
-  const amount = useWatch({ control: form.control, name: 'amount' })
-  // Chỉ báo thiếu chứng từ sau lần bấm gửi đầu tiên, rồi cập nhật ngay khi đổi số tiền hay thêm tệp.
-  const [attempted, setAttempted] = useState(false)
-  const receiptMissing = attempted && missingReceipt(amount ?? '', fund.receiptThreshold, files.length)
   const uploaded = useRef(new Map<File, string>())
   const [serverErrorsApplied, setServerErrorsApplied] = useState(false)
 
@@ -60,15 +56,10 @@ export function useProposeExpenseViewModel(fund: Pick<FundDetail, 'id' | 'receip
     receiptThreshold: fund.receiptThreshold,
     files,
     setFiles,
-    filesError: receiptMissing ? `Khoản chi trên ${formatMoney(fund.receiptThreshold)} phải có chứng từ.` : serverFilesError,
-    submit: form.handleSubmit(
-      async (values) => {
-        setAttempted(true)
-        if (missingReceipt(values.amount, fund.receiptThreshold, files.length)) return
-        await mutation.mutateAsync(values).catch(() => undefined)
-      },
-      () => setAttempted(true),
-    ),
+    filesError: serverFilesError,
+    submit: form.handleSubmit(async (values) => {
+      await mutation.mutateAsync(values).catch(() => undefined)
+    }),
     pending: form.formState.isSubmitting || mutation.isPending,
     errorMessage: error && !(serverErrorsApplied && error instanceof ApiError) && serverFilesError === null ? getErrorMessage(error) : null,
   }

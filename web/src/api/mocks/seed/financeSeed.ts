@@ -46,6 +46,11 @@ export interface DbTransaction {
   advanceId?: string
   /** Khoản thu sinh ra khi xác nhận một người đã nộp quỹ (FR-FIN-10). */
   duesItemId?: string
+  receiptIds?: string[]
+  approvedAmount?: number
+  actualAmount?: number
+  postNote?: string | null
+  supplementOfId?: string
 }
 
 /** Ngưỡng chi bắt buộc chứng từ mặc định (SRS 9.2). */
@@ -126,7 +131,8 @@ function transaction(spec: TransactionSpec): DbTransaction {
     proposerId: spec.proposerId,
     approverId: spec.approverId ?? null,
     posterId: posted ? (spec.posterId ?? 'u-mai') : null,
-    attachmentIds: spec.attachmentIds ?? [],
+    attachmentIds: posted && spec.type === 'EXPENSE' ? [] : (spec.attachmentIds ?? []),
+    receiptIds: posted && spec.type === 'EXPENSE' ? (spec.attachmentIds ?? []) : [],
     originalId: null,
     targetFundId: null,
     rejectionReason: spec.rejectionReason ?? null,

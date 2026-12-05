@@ -160,7 +160,7 @@ function ClubSettingsForm({ settings, onClose, onPendingChange }: { settings: Cl
         </Group>
         <Group icon={Coins} title="Tài chính" description="Áp cho mọi quỹ của CLB.">
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-            <FormField label="Ngưỡng bắt buộc chứng từ" required error={errors.expenseReceiptThreshold?.message} hint="Khoản chi lớn hơn số này phải đính kèm chứng từ.">
+            <FormField label="Ngưỡng bắt buộc chứng từ" required error={errors.expenseReceiptThreshold?.message} hint="Ghi sổ khoản chi có số thực chi lớn hơn số này phải đính kèm hóa đơn.">
               <MoneyInput {...register('expenseReceiptThreshold')} />
             </FormField>
             <FormField label="Hạn quyết toán tạm ứng" required error={errors.advanceSettleDays?.message} hint="Gợi ý sẵn khi đề xuất tạm ứng, tính từ ngày đề xuất.">

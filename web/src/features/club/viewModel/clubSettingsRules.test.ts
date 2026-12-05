@@ -168,7 +168,7 @@ describe('club settings (FR-CLB-03)', () => {
 })
 
 describe('new settings do not apply backwards (FR-CLB-03)', () => {
-  it('checks a new threshold on new proposals and on approving pending ones, never on approved or posted expenses', async () => {
+  it('checks a new threshold only when posting, never on proposals, approvals or posted expenses', async () => {
     signInAs('u-linh')
     const pending = await financeRepository.create('c-guitar', expense())
     signInAs('u-anh')
@@ -176,19 +176,17 @@ describe('new settings do not apply backwards (FR-CLB-03)', () => {
     expect((await financeRepository.fund('c-guitar', generalFundId('c-guitar'))).receiptThreshold).toBe(100_000)
 
     signInAs('u-linh')
-    const fresh = await fail(financeRepository.create('c-guitar', expense()))
-    expect(fresh?.fieldErrors).toEqual([{ field: 'attachmentIds', message: 'Khoản chi trên 100.000 đ phải có chứng từ.' }])
-
+    expect((await financeRepository.create('c-guitar', expense())).status).toBe('PROPOSED')
     signInAs('u-huy')
-    const approve = await fail(financeRepository.transition('c-guitar', pending.id, { action: 'APPROVE', version: pending.version }))
-    expect(approve).toMatchObject({ status: 422, code: 'RECEIPT_REQUIRED' })
+    expect((await financeRepository.transition('c-guitar', pending.id, { action: 'APPROVE', version: pending.version })).status).toBe('APPROVED')
 
-    // Khoản Đã duyệt từ trước, không chứng từ, vẫn ghi sổ được.
     signInAs('u-mai')
     const capo = await financeRepository.transaction('c-guitar', 'tx-capo')
-    expect(capo).toMatchObject({ status: 'APPROVED', attachments: [] })
+    expect(capo).toMatchObject({ status: 'APPROVED', receipts: [] })
     expect(capo.amount).toBeGreaterThan(100_000)
-    expect((await financeRepository.transition('c-guitar', capo.id, { action: 'POST', version: capo.version })).status).toBe('POSTED')
+    const missing = await fail(financeRepository.transition('c-guitar', capo.id, { action: 'POST', version: capo.version }))
+    expect(missing?.fieldErrors).toEqual([{ field: 'receiptIds', message: 'Số thực chi trên 100.000 đ phải có hóa đơn, chứng từ.' }])
+    expect((await financeRepository.transition('c-guitar', capo.id, { action: 'POST', version: capo.version, actualAmount: 90_000 })).status).toBe('POSTED')
   })
 
   it('keeps people already on probation when the probation step is turned off', async () => {
