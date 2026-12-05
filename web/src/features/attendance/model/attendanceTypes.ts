@@ -1,14 +1,23 @@
 import type { PersonRef } from '@/api/commonTypes'
 import type { Page } from '@/api/pagination'
+import type { ExportFormat } from '@/shared/lib/exportFormat'
 
 /** Có mặt, Đi muộn, Vắng có phép, Vắng không phép (SRS 5.7). */
 export type AttendanceStatus = 'PRESENT' | 'LATE' | 'EXCUSED' | 'ABSENT'
 export type AttendanceMethod = 'MANUAL' | 'QR'
 export type AttendanceActivityType = 'SESSION' | 'EVENT'
 /** Điểm danh tay, mở mã QR, chốt khi khung đang mở; `EDIT` (sửa có lý do, FR-ATT-08) sau khi chốt, chỉ khi người gọi có quyền. */
-export type AttendanceAction = 'MARK' | 'SHOW_QR' | 'CLOSE' | 'EDIT'
+export type AttendanceAction = 'MARK' | 'SHOW_QR' | 'CLOSE' | 'EDIT' | 'EXPORT'
 /** Lọc theo trạng thái, cộng hai nhóm: chưa có bản ghi và người phát sinh. */
 export type AttendanceFilter = AttendanceStatus | 'UNMARKED' | 'EXTRA'
+
+export type AttendanceExportFilter = 'PRESENT' | 'ABSENT' | 'ALL'
+
+export interface AttendanceExportQuery {
+  day: string | null
+  status: AttendanceExportFilter
+  format: ExportFormat
+}
 
 /** Buổi sinh hoạt hoặc sự kiện được điểm danh. */
 export interface AttendanceActivityRef {

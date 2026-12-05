@@ -60,7 +60,7 @@ export const ROLE_TEMPLATES: RoleTemplate[] = [
     level: 3,
     scopeType: 'EVENT',
     color: 'amber',
-    permissions: ['MEM-01', 'EVT-02', 'EVT-04', 'EVT-06', 'EVT-07', 'EVT-08', 'EVT-09', 'EVT-10', 'EVT-11', 'EVT-12', ...range('TASK', 1, 7), 'NOT-01', 'NOT-02', 'DOC-01', 'DOC-02', 'DOC-03', 'FIN-01', 'FIN-07', 'FIN-15', 'RPT-03'],
+    permissions: ['MEM-01', 'EVT-02', 'EVT-04', 'EVT-06', 'EVT-07', 'EVT-08', 'EVT-09', 'EVT-10', 'EVT-11', 'EVT-12', ...range('TASK', 1, 7), 'ATT-08', 'NOT-01', 'NOT-02', 'DOC-01', 'DOC-02', 'DOC-03', 'FIN-01', 'FIN-07', 'FIN-15', 'RPT-03'],
   },
   { key: 'SUBCOMMITTEE_LEAD', name: 'Trưởng tiểu ban', level: 4, scopeType: 'SUBCOMMITTEE', color: 'orange', permissions: ['EVT-07', ...range('TASK', 1, 7)] },
 ]

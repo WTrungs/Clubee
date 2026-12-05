@@ -56,6 +56,7 @@ const actionLabels: Record<string, string> = {
   CHANGE_CLUB_STATUS: 'Đổi trạng thái CLB',
   EXPORT_MEMBERS: 'Xuất danh sách thành viên',
   EXPORT_REPORT: 'Xuất báo cáo',
+  EXPORT_ATTENDANCE: 'Xuất danh sách điểm danh',
   ADJUST_CONTRIBUTION: 'Điều chỉnh điểm đóng góp',
 }
 
@@ -74,6 +75,7 @@ const fieldLabels: Record<string, string> = {
   filters: 'Bộ lọc',
   report: 'Báo cáo',
   format: 'Định dạng',
+  studentIds: 'Có cột MSSV',
   department: 'Ban',
   displayTitle: 'Chức danh hiển thị',
   internalNote: 'Ghi chú nội bộ',

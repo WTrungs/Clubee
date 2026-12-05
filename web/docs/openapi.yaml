@@ -6259,6 +6259,47 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/UnprocessableEntity' }
+  /clubs/{clubId}/sessions/{sessionId}/attendance/export:
+    get:
+      tags: [ATT]
+      operationId: exportSessionAttendance
+      summary: Xuất danh sách điểm danh của buổi (FR-RPT-07)
+      description: |
+        Người phụ trách buổi có quyền Xuất danh sách điểm danh (ATT-08) ở phạm vi của buổi (CLB hoặc ban). Có trong `allowedActions` của danh sách là `EXPORT`.
+        Lọc `status`: `PRESENT` có mặt (gồm đi muộn), `ABSENT` vắng (có phép và không phép), `ALL` tất cả (kể cả chưa điểm danh).
+        Cột: STT, Họ tên, MSSV, Khoa, Lớp, Ban, Trạng thái, Thời điểm ghi nhận, Phương thức, Ghi chú (người phát sinh, có đơn xin phép, đã sửa sau khi chốt, khách mời).
+        MSSV, khoa, lớp chỉ có khi CLB dùng MSSV và người xuất được xem MSSV (MEM-01) của người đó; không ai được xem thì bỏ ba cột.
+        Đầu tệp: tên hoạt động, CLB, thời gian, địa điểm, bộ lọc, người xuất, thời điểm xuất; chưa chốt thì ghi "Chưa chốt".
+        Mỗi lần xuất ghi nhật ký `EXPORT_ATTENDANCE` (định dạng, bộ lọc, số dòng, có cột MSSV hay không; BR-DATA-03).
+
+        Lỗi:
+        - 400 `VALIDATION` (`format`, `status`).
+        - 403 `FORBIDDEN` (nêu các role có quyền), `NOT_A_MEMBER`.
+        - 404 `SESSION_NOT_FOUND`.
+        - 422 `SESSION_CANCELLED`.
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - $ref: '#/components/parameters/SessionId'
+        - name: status
+          in: query
+          schema: { type: string, enum: [PRESENT, ABSENT, ALL], default: ALL }
+        - name: format
+          in: query
+          required: true
+          schema: { type: string, enum: [xlsx, pdf] }
+      responses:
+        '200':
+          description: Tệp danh sách; tên tệp ở `Content-Disposition`.
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+            application/pdf:
+              schema: { type: string, format: binary }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
   /clubs/{clubId}/sessions/{sessionId}/attendance/records/{userId}:
     put:
       tags: [ATT]
@@ -6471,6 +6512,51 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AttendanceSheet' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+  /clubs/{clubId}/events/{eventId}/attendance/export:
+    get:
+      tags: [ATT]
+      operationId: exportEventAttendance
+      summary: Xuất danh sách điểm danh của một ngày sự kiện (FR-RPT-07)
+      description: |
+        Ban chủ nhiệm và Trưởng BTC (ATT-08 ở phạm vi sự kiện); nhân sự BTC khác xem được nhưng không xuất được. Có trong `allowedActions` của danh sách là `EXPORT`.
+        Lọc `status`: `PRESENT` có mặt (gồm đi muộn), `ABSENT` vắng (có phép và không phép), `ALL` tất cả (kể cả chưa điểm danh). Khách mời đã nhận chỗ đứng sau thành viên, ghi chú "Khách mời".
+        Cột: STT, Họ tên, MSSV, Khoa, Lớp, Ban, Trạng thái, Thời điểm ghi nhận, Phương thức, Ghi chú (người phát sinh, có đơn xin phép, đã sửa sau khi chốt, khách mời).
+        MSSV, khoa, lớp chỉ có khi CLB dùng MSSV và người xuất được xem MSSV (MEM-01) của người đó; không ai được xem thì bỏ ba cột.
+        Đầu tệp: tên hoạt động, CLB, thời gian, địa điểm, bộ lọc, người xuất, thời điểm xuất; chưa chốt thì ghi "Chưa chốt".
+        Mỗi lần xuất ghi nhật ký `EXPORT_ATTENDANCE` (định dạng, bộ lọc, số dòng, có cột MSSV hay không; BR-DATA-03).
+
+        Lỗi:
+        - 400 `VALIDATION` (`format`, `status`, ngày không thuộc sự kiện).
+        - 403 `FORBIDDEN` (nêu các role có quyền), `NOT_A_MEMBER`.
+        - 404 `EVENT_NOT_FOUND`.
+        - 422 `ATTENDANCE_UNAVAILABLE`.
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - $ref: '#/components/parameters/EventId'
+        - name: day
+          in: query
+          description: Ngày của sự kiện; bỏ trống thì chọn như khi xem danh sách.
+          schema: { type: string, format: date }
+        - name: status
+          in: query
+          schema: { type: string, enum: [PRESENT, ABSENT, ALL], default: ALL }
+        - name: format
+          in: query
+          required: true
+          schema: { type: string, enum: [xlsx, pdf] }
+      responses:
+        '200':
+          description: Tệp danh sách; tên tệp ở `Content-Disposition`.
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+            application/pdf:
+              schema: { type: string, format: binary }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -13568,7 +13654,7 @@ components:
         id: { type: string }
         at: { type: string, format: date-time }
         actor: { $ref: '#/components/schemas/PersonRef' }
-        action: { type: string, description: 'Ví dụ `GRANT_POSITION`, `CHANGE_MEMBER_STATUS`, `CHANGE_TRANSACTION_STATUS`, `ATTENDANCE_EDIT`.' }
+        action: { type: string, description: 'Ví dụ `GRANT_POSITION`, `CHANGE_MEMBER_STATUS`, `CHANGE_TRANSACTION_STATUS`, `ATTENDANCE_EDIT`, `EXPORT_ATTENDANCE`.' }
         objectType: { $ref: '#/components/schemas/AuditObjectType' }
         objectId: { type: string }
         objectLabel: { type: string }
@@ -13881,10 +13967,10 @@ components:
         counts: { $ref: '#/components/schemas/AttendanceCounts' }
         allowedActions:
           type: array
-          description: '`MARK` điểm danh tay, `SHOW_QR` mở mã QR, `CLOSE` chốt; sau khi chốt chỉ còn `EDIT` (sửa có lý do) khi người gọi được sửa.'
+          description: '`MARK` điểm danh tay, `SHOW_QR` mở mã QR, `CLOSE` chốt; sau khi chốt chỉ còn `EDIT` (sửa có lý do) khi người gọi được sửa. `EXPORT` xuất danh sách (ATT-08), có cả khi đã chốt hoặc sự kiện đã đóng.'
           items:
             type: string
-            enum: [MARK, SHOW_QR, CLOSE, EDIT]
+            enum: [MARK, SHOW_QR, CLOSE, EDIT, EXPORT]
         version:
           type: integer
           description: Tăng mỗi khi có bản ghi đổi; chốt gửi kèm.

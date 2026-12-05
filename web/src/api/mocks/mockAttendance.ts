@@ -16,7 +16,7 @@ import { matchesKeyword } from '@/shared/lib/searchText'
 import { db, type DbAttendance, type DbAttendanceSheet, type DbSession } from './db'
 import { newId, paginate } from './mockHttp'
 import { departmentNameOf, eligibleMembers, isActiveMember, personRef, WORKING_STATUSES } from './mockMembers'
-import { can, canAny } from './mockAccess'
+import { can, canAny, type AccessScope } from './mockAccess'
 import { EVENT_STAFF_ACTIVE } from './mockPermissions'
 import { isEventLead, isEventStaff } from './mockStaffEvents'
 import { absenceNoteOf, approvedAbsentees } from './mockAbsence'
@@ -81,6 +81,7 @@ export interface AttendanceActivity {
   absenceOf: (userId: string) => AttendanceAbsenceNote | null
   /** Ban chủ nhiệm CLB chủ trì: sửa được điểm danh đã chốt cả khi quá hạn (FR-ATT-08). */
   board: (userId: string) => boolean
+  exportScope: AccessScope
   forbidden: { view: string; mark: string; qr: string; close: string }
 }
 
@@ -118,6 +119,7 @@ export function sessionActivity(session: DbSession): AttendanceActivity {
     excused: () => approvedAbsentees(session.id),
     board: (userId) => can(userId, session.clubId, 'ATT-07') && isActiveMember(userId, session.clubId),
     absenceOf: (userId) => absenceNoteOf(userId, session.id),
+    exportScope: session.departmentId === null ? { type: 'CLUB' } : { type: 'DEPARTMENT', id: session.departmentId },
     forbidden: {
       view: 'Chỉ người phụ trách buổi và ban chủ nhiệm xem được điểm danh.',
       mark: 'Chỉ người phụ trách buổi và ban chủ nhiệm được điểm danh.',
@@ -164,6 +166,7 @@ export function eventActivity(event: DbEvent): AttendanceActivity {
     excused: () => [],
     absenceOf: () => null,
     board: (userId) => board(userId) && isActiveMember(userId, event.clubId),
+    exportScope: { type: 'EVENT', id: event.id },
     forbidden: {
       view: 'Chỉ ban chủ nhiệm và nhân sự BTC đang hoạt động xem được điểm danh sự kiện.',
       mark: 'Chỉ ban chủ nhiệm và nhân sự BTC đang hoạt động được điểm danh sự kiện.',
@@ -275,6 +278,8 @@ export function attendanceActionsFor(activity: AttendanceActivity, userId: strin
   return [...(activity.canMark(userId) ? (['MARK', 'SHOW_QR'] as const) : []), ...(activity.canClose(userId) ? (['CLOSE'] as const) : [])]
 }
 
+export const canExportAttendance = (activity: AttendanceActivity, userId: string) => activity.canView(userId) && can(userId, activity.clubId, 'ATT-08', activity.exportScope)
+
 const rotateSecondsOf = (clubId: string) => db.clubs.find((club) => club.id === clubId)?.attendanceQrRotateSeconds ?? DEFAULT_QR_ROTATE_SECONDS
 
 function randomCode(): string {
@@ -333,7 +338,7 @@ export function buildSheet(activity: AttendanceActivity, userId: string, day: st
     readOnlyReason: activity.readOnlyReason,
     editableUntil: editableUntil(activity, day),
     counts: countsOf(entries, new Set(activity.excused())),
-    allowedActions: attendanceActionsFor(activity, userId, day),
+    allowedActions: [...attendanceActionsFor(activity, userId, day), ...(canExportAttendance(activity, userId) ? (['EXPORT'] as const) : [])],
     version: state.version,
     rows: { ...page, content: page.content.map(({ entry }) => toAttendanceRow(activity, entry)) },
   }

@@ -24,19 +24,19 @@ describe('editing attendance after closing (FR-ATT-08, BR-ATT-04)', () => {
     signInAs('u-linh')
     closedHoursAgo(47)
     const within = await attendanceRepository.sheet(PHOTO, {})
-    expect(within.allowedActions).toEqual(['EDIT'])
+    expect(within.allowedActions).toEqual(['EDIT', 'EXPORT'])
     expect(Date.parse(within.editableUntil ?? '')).toBe(Date.parse(within.closedAt ?? '') + 48 * HOUR_MS)
     const edited = await editVy()
     expect(edited.record).toMatchObject({ status: 'EXCUSED', changes: [{ by: { id: 'u-linh' }, from: 'ABSENT', to: 'EXCUSED', reason: 'Vy đã báo ốm qua tin nhắn trước buổi.' }] })
 
     closedHoursAgo(48)
-    expect((await attendanceRepository.sheet(PHOTO, {})).allowedActions).toEqual([])
+    expect((await attendanceRepository.sheet(PHOTO, {})).allowedActions).toEqual(['EXPORT'])
     expect(await fail(editVy({ status: 'ABSENT' }))).toMatchObject({ status: 403, detail: expect.stringMatching(/^Đã quá hạn sửa \(.+\); chỉ ban chủ nhiệm sửa được/) })
     closedHoursAgo(24 * 7)
     expect(await fail(editVy({ status: 'ABSENT' }))).toMatchObject({ status: 403 })
 
     signInAs('u-anh')
-    expect((await attendanceRepository.sheet(PHOTO, {})).allowedActions).toEqual(['EDIT'])
+    expect((await attendanceRepository.sheet(PHOTO, {})).allowedActions).toEqual(['EDIT', 'EXPORT'])
     const late = await editVy({ status: 'LATE', reason: 'Đối chiếu ảnh chụp: Vy đến lúc 18:40.' })
     expect(late.record?.changes.map((change) => [change.from, change.to])).toEqual([
       ['ABSENT', 'EXCUSED'],
@@ -117,15 +117,15 @@ describe('editing a closed event day (FR-ATT-08, BR-ATT-04)', () => {
     expect(db.auditLogs).toHaveLength(logsBefore)
 
     signInAs('u-kiet')
-    expect((await attendanceRepository.sheet(LIVE, { day: day() })).allowedActions).toEqual(['EDIT'])
+    expect((await attendanceRepository.sheet(LIVE, { day: day() })).allowedActions).toEqual(['EDIT', 'EXPORT'])
     expect((await editHa()).record?.status).toBe('LATE')
 
     closeHoursAgo(49)
-    expect((await attendanceRepository.sheet(LIVE, { day: day() })).allowedActions).toEqual([])
+    expect((await attendanceRepository.sheet(LIVE, { day: day() })).allowedActions).toEqual(['EXPORT'])
     expect(await fail(editHa('Sửa lại lần nữa sau hạn.'))).toMatchObject({ status: 403, detail: expect.stringMatching(/^Đã quá hạn sửa/) })
 
     signInAs('u-anh')
-    expect((await attendanceRepository.sheet(LIVE, { day: day() })).allowedActions).toEqual(['EDIT'])
+    expect((await attendanceRepository.sheet(LIVE, { day: day() })).allowedActions).toEqual(['EDIT', 'EXPORT'])
     const record = db.attendance.find((candidate) => candidate.activityId === 'e-livestream' && candidate.userId === 'u-ha')
     const fixed = await attendanceRepository.mark(LIVE, 'u-ha', { day: day(), status: 'PRESENT', reason: 'Ban chủ nhiệm đối chiếu lại: Hà đến đúng giờ.', version: record?.version ?? 0 })
     expect(fixed.record?.changes.map((change) => change.by.id)).toEqual(['u-kiet', 'u-anh'])

@@ -211,7 +211,7 @@ describe('new settings do not apply backwards (FR-CLB-03)', () => {
 
     signInAs('u-linh')
     const closedAfter = await attendanceRepository.sheet(photo, {})
-    expect(closedAfter).toMatchObject({ closedAt: closedBefore.closedAt, counts: closedBefore.counts, allowedActions: [], version: closedBefore.version })
+    expect(closedAfter).toMatchObject({ closedAt: closedBefore.closedAt, counts: closedBefore.counts, allowedActions: ['EXPORT'], version: closedBefore.version })
     const planSheet = await attendanceRepository.sheet(plan, {})
     const startAt = db.sessions.find((session) => session.id === 's-media-plan')?.startAt ?? ''
     expect(Date.parse(planSheet.opensAt)).toBe(Date.parse(startAt) - 120 * 60 * 1000)

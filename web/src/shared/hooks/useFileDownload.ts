@@ -19,5 +19,8 @@ export function useFileDownload(fallbackName: string) {
     },
     onError: (error) => toast.error(getErrorMessage(error)),
   })
-  return { download: (fetcher: () => Promise<Downloaded>) => mutation.mutate(fetcher), pending: mutation.isPending }
+  return {
+    download: (fetcher: () => Promise<Downloaded>, onDone?: () => void) => mutation.mutate(fetcher, { onSuccess: () => onDone?.() }),
+    pending: mutation.isPending,
+  }
 }

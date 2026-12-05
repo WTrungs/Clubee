@@ -24,7 +24,7 @@ describe('manual attendance (FR-ATT-07)', () => {
   it('keeps one record per person and rejects a stale version (BR-ATT-01, NFR-REL-03)', async () => {
     signInAs('u-anh')
     const sheet = await attendanceRepository.sheet(weekly, {})
-    expect(sheet.allowedActions).toEqual(['MARK', 'SHOW_QR', 'CLOSE'])
+    expect(sheet.allowedActions).toEqual(['MARK', 'SHOW_QR', 'CLOSE', 'EXPORT'])
     const first = await attendanceRepository.mark(weekly, 'u-long', { day: null, status: 'PRESENT', version: 0 })
     expect(first).toMatchObject({ extra: false, record: { status: 'PRESENT', method: 'MANUAL', version: 1, recordedBy: { id: 'u-anh' } } })
     const second = await attendanceRepository.mark(weekly, 'u-long', { day: null, status: 'LATE', version: 1 })
@@ -43,7 +43,7 @@ describe('manual attendance (FR-ATT-07)', () => {
     signInAs('u-linh')
     const plan = session('s-media-plan')
     const sheet = await attendanceRepository.sheet(plan, {})
-    expect(sheet.allowedActions).toEqual([])
+    expect(sheet.allowedActions).toEqual(['EXPORT'])
     expect(Date.parse(sheet.opensAt)).toBe(Date.parse(db.sessions.find((candidate) => candidate.id === 's-media-plan')?.startAt ?? '') - 15 * 60 * 1000)
     const error = await fail(attendanceRepository.mark(plan, 'u-ha', { day: null, status: 'PRESENT', version: 0 }))
     expect(error).toMatchObject({ status: 422, code: 'ATTENDANCE_NOT_OPEN', detail: expect.stringContaining('Điểm danh mở lúc') })
@@ -97,7 +97,7 @@ describe('closing attendance (FR-ATT-08, closing part)', () => {
     expect(after.closedAt).not.toBeNull()
     expect(after.closedBy?.id).toBe('u-anh')
     // Đã chốt: chỉ còn sửa có lý do (FR-ATT-08).
-    expect(after.allowedActions).toEqual(['EDIT'])
+    expect(after.allowedActions).toEqual(['EDIT', 'EXPORT'])
     expect(after.counts).toMatchObject({ unmarked: 0, absent: before.counts.absent + unmarked, present: before.counts.present, excused: 1 })
     expect(recordsOf('s-weekly-now', 'u-ha')[0]?.status).toBe('EXCUSED')
     expect(recordsOf('s-weekly-now', 'u-yen')).toEqual([])
@@ -132,7 +132,7 @@ describe('event attendance', () => {
     expect(refused).toMatchObject({ status: 403, detail: 'Chỉ Trưởng BTC và ban chủ nhiệm được chốt điểm danh sự kiện.' })
 
     signInAs('u-bao')
-    expect((await attendanceRepository.sheet(winter, {})).allowedActions).toEqual(['MARK', 'SHOW_QR', 'CLOSE'])
+    expect((await attendanceRepository.sheet(winter, {})).allowedActions).toEqual(['MARK', 'SHOW_QR', 'CLOSE', 'EXPORT'])
     signInAs('u-yen')
     expect((await fail(attendanceRepository.sheet(winter, {})))?.status).toBe(403)
   })
@@ -147,7 +147,7 @@ describe('event attendance', () => {
 
     const tomorrow = await attendanceRepository.sheet(live, { day: vnDate(1) })
     expect(tomorrow.opensAt).toBe(`${vnDate(1)}T00:00:00+07:00`)
-    expect(tomorrow.allowedActions).toEqual([])
+    expect(tomorrow.allowedActions).toEqual(['EXPORT'])
     expect(tomorrow.rows.content.every((row) => row.record === null)).toBe(true)
     expect((await fail(attendanceRepository.mark(live, 'u-vy', { day: vnDate(1), status: 'PRESENT', version: 0 })))?.code).toBe('ATTENDANCE_NOT_OPEN')
     expect((await fail(attendanceRepository.mark(live, 'u-vy', { day: vnDate(5), status: 'PRESENT', version: 0 })))?.status).toBe(400)
@@ -159,7 +159,7 @@ describe('event attendance', () => {
     signInAs('u-anh')
     expect((await eventRepository.get('c-guitar', 'e-exchange')).allowedActions).toContain('VIEW_ATTENDANCE')
     const sheet = await attendanceRepository.sheet(event('e-exchange'), {})
-    expect(sheet).toMatchObject({ readOnlyReason: 'Sự kiện đã đóng nên điểm danh chỉ xem được.', allowedActions: [] })
+    expect(sheet).toMatchObject({ readOnlyReason: 'Sự kiện đã đóng nên điểm danh chỉ xem được.', allowedActions: ['EXPORT'] })
     const write = await fail(attendanceRepository.mark(event('e-exchange'), 'u-ha', { day: sheet.day, status: 'PRESENT', version: 0 }))
     expect(write?.code).toBe('EVENT_READ_ONLY')
     signInAs('u-huy')

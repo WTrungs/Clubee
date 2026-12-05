@@ -2,17 +2,19 @@ import { http, HttpResponse } from 'msw'
 import type {
   AttendanceCheckIn,
   AttendanceCheckInRequest,
+  AttendanceExportFilter,
   AttendanceStatus,
   CloseAttendanceRequest,
   MarkAttendanceRequest,
 } from '@/features/attendance/model/attendanceTypes'
-import { formatDateTime } from '@/shared/format/formatDate'
+import { formatDate, formatDateTime } from '@/shared/format/formatDate'
 import { REASON_MAX, REASON_MIN } from '@/shared/lib/reasonRules'
 import { db } from '../db'
 import {
   ATTENDANCE_FILTERS,
   ATTENDANCE_STATUSES,
   buildSheet,
+  canExportAttendance,
   closeAttendance,
   closedEditBlocker,
   currentCode,
@@ -29,7 +31,12 @@ import {
   writeAttendance,
   type AttendanceActivity,
 } from '../mockAttendance'
-import { API, currentUser, networkDelay, problem, writer } from '../mockHttp'
+import { forbidden } from '../mockAccess'
+import { ATTENDANCE_EXPORT_FILTERS, attendanceExportDocument, attendanceExportFilterLabel } from '../mockAttendanceExport'
+import { audit } from '../mockAudit'
+import { exportFile } from '../mockExport'
+import { API, currentUser, downloadResponse, networkDelay, problem, writer } from '../mockHttp'
+import { formatOf } from '../mockReportExports'
 import { canAccessClub, eligibleMembers, ROSTER_STATUSES } from '../mockMembers'
 import { matchesGuest, toGuestRow } from '../mockGuests'
 import { nowIso } from '../mockTime'
@@ -108,6 +115,41 @@ function attendanceRoutes(path: string, resolve: (params: Params, userId: string
       const day = requested ? dayOf(activity, requested) : { ok: true as const, day: defaultDay(activity) }
       if (!day.ok) return day.response
       return HttpResponse.json(buildSheet(activity, user.value.id, day.day, url))
+    }),
+
+    http.get(`${API}${path}/attendance/export`, async ({ request, params }) => {
+      await networkDelay()
+      const user = currentUser()
+      if (!user.ok) return user.response
+      const resolved = resolve(params, user.value.id)
+      if (!resolved.ok) return resolved.response
+      const { activity } = resolved
+      if (!activity.canView(user.value.id)) return problem(403, activity.forbidden.view, 'FORBIDDEN')
+      if (!canExportAttendance(activity, user.value.id)) return forbidden(activity.clubId, 'ATT-08', 'xuất danh sách điểm danh', activity.exportScope)
+      const url = new URL(request.url)
+      const format = formatOf(url)
+      if (format instanceof Response) return format
+      const status = (url.searchParams.get('status') ?? 'ALL') as AttendanceExportFilter
+      if (!ATTENDANCE_EXPORT_FILTERS.includes(status)) {
+        return problem(400, 'Bộ lọc xuất không hợp lệ.', 'VALIDATION', [{ field: 'status', message: 'Chọn Có mặt, Vắng hoặc Tất cả.' }])
+      }
+      const requested = url.searchParams.get('day')
+      const day = requested ? dayOf(activity, requested) : { ok: true as const, day: defaultDay(activity) }
+      if (!day.ok) return day.response
+      const built = attendanceExportDocument(activity, user.value.id, day.day, status)
+      const file = await exportFile(built.document, format)
+      audit({
+        actorId: user.value.id,
+        clubId: activity.clubId,
+        action: 'EXPORT_ATTENDANCE',
+        objectType: 'ATTENDANCE',
+        objectId: activity.id,
+        objectLabel: `Điểm danh ${activity.name}${day.day ? ` ngày ${formatDate(day.day)}` : ''}`,
+        before: null,
+        after: { format: format.toUpperCase(), filters: attendanceExportFilterLabel[status], rows: built.rows, studentIds: built.studentColumns },
+        reason: null,
+      })
+      return downloadResponse(file.blob, file.fileName, file.contentType)
     }),
 
     http.put(`${API}${path}/attendance/records/:userId`, async ({ request, params }) => {
