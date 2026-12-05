@@ -13,7 +13,7 @@ import { orgRepository } from '../model/orgRepository'
 import type { Department, DepartmentStatus, Position } from '../model/orgTypes'
 import { orgQueryKeys } from './orgQueryKeys'
 
-export type OrgTab = 'chart' | 'positions'
+export type OrgTab = 'chart' | 'positions' | 'history'
 
 export interface AssignPreset {
   role?: Position['role']
@@ -23,7 +23,7 @@ export interface AssignPreset {
 }
 
 /** Màn Cơ cấu: ban chủ nhiệm, ban chuyên môn và người phụ trách (FR-ORG-01, 02, 03). Ban đang chọn nằm trên URL. */
-export function useOrgStructureViewModel() {
+export function useOrgStructureViewModel(wide: boolean) {
   const { clubId, club } = useCurrentClub()
   const refresh = useRefreshMemberData(clubId)
   const now = useNow()
@@ -40,10 +40,11 @@ export function useOrgStructureViewModel() {
   const board = useQuery({ queryKey: orgQueryKeys.positions(clubId, { scopeId: clubId }), queryFn: () => orgRepository.positions(clubId, { scopeId: clubId }) })
   const selectedId = searchParams.get('department')
   const selected = departments.data?.find((department) => department.id === selectedId) ?? null
+  const shown = selected ?? (wide ? (departments.data?.[0] ?? null) : null)
   const members = useQuery({
-    queryKey: memberQueryKeys.list(clubId, { departmentId: selected?.id, size: 50 }),
-    queryFn: () => memberRepository.list(clubId, { departmentId: selected?.id, size: 50 }),
-    enabled: selected !== null && selected.status === 'ACTIVE',
+    queryKey: memberQueryKeys.list(clubId, { departmentId: shown?.id, size: 50 }),
+    queryFn: () => memberRepository.list(clubId, { departmentId: shown?.id, size: 50 }),
+    enabled: shown !== null && shown.status === 'ACTIVE',
   })
 
   const close = useMutation({
@@ -64,8 +65,9 @@ export function useOrgStructureViewModel() {
     },
   })
 
+  const canViewHistory = club.allowedActions.includes('VIEW_PERSONNEL_HISTORY')
   const tabParam = searchParams.get('tab')
-  const tab: OrgTab = tabParam === 'positions' ? 'positions' : 'chart'
+  const tab: OrgTab = tabParam === 'positions' ? 'positions' : tabParam === 'history' && canViewHistory ? 'history' : 'chart'
 
   const updateParams = (change: (next: URLSearchParams) => void) => {
     const next = new URLSearchParams(searchParams)
@@ -81,6 +83,7 @@ export function useOrgStructureViewModel() {
   return {
     clubId,
     clubName: club.name,
+    coverUrl: club.coverUrl,
     /** Tab nằm trên URL để trang Nhiệm kỳ mở thẳng tab Chức vụ (FR-ORG-06). */
     tab,
     setTab: (value: string) =>
@@ -89,11 +92,13 @@ export function useOrgStructureViewModel() {
         if (value !== 'positions') {
           next.delete('term')
           next.delete('scope')
+          next.delete('holding')
         }
-        if (value === 'positions') next.set('tab', value)
+        if (value === 'positions' || value === 'history') next.set('tab', value)
         else next.delete('tab')
       }),
     term: club.currentTerm,
+    canViewHistory,
     canManage: club.allowedActions.includes('MANAGE_ORG'),
     /** Máy chủ không cho gán chức vụ thường trực mới khi đang bàn giao hoặc nhiệm kỳ đã quá ngày kết thúc. */
     canAssign: club.allowedActions.includes('ASSIGN_POSITION'),
@@ -113,8 +118,9 @@ export function useOrgStructureViewModel() {
     board: board.data?.content ?? [],
     boardLoading: board.isPending,
     boardError: board.error,
-    selectedId,
     selected,
+    shown,
+    shownId: shown?.id ?? null,
     select,
     members: members.data?.content ?? [],
     membersLoading: members.isPending && members.fetchStatus !== 'idle',
@@ -142,7 +148,7 @@ export function useOrgStructureViewModel() {
     openRevoke: (position: Position) => setRevoking(position),
     closeRevoke: () => setRevoking(null),
     /** Chuyển thành viên của ban đang chọn (FR-MEM-10); số người lấy lại từ máy chủ sau mỗi lần chuyển. */
-    transferring: selected !== null && selected.id === transferringId ? { id: selected.id, name: selected.name, memberCount: selected.memberCount } : null,
+    transferring: shown !== null && shown.id === transferringId ? { id: shown.id, name: shown.name, memberCount: shown.memberCount } : null,
     openTransfer: (department: Department) => setTransferringId(department.id),
     closeTransfer: () => setTransferringId(null),
   }

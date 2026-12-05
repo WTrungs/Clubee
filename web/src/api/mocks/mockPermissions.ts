@@ -2,6 +2,7 @@ import type { EventStatus } from '@/features/event/model/eventTypes'
 import { positionAuditLabel } from './auditLabels'
 import { db, type DbPosition, type PositionRole } from './db'
 import { audit } from './mockAudit'
+import { recordPositionEnded, recordPositionGranted } from './mockPersonnel'
 import { newId } from './mockHttp'
 import { membershipOf } from './mockMembers'
 import { nowIso, shiftDate, vnToday } from './mockTime'
@@ -15,6 +16,8 @@ export const BOARD_ROLES: PositionRole[] = ['PRESIDENT', 'VICE_PRESIDENT', 'TREA
 export const DEPARTMENT_ROLES: PositionRole[] = ['DEPARTMENT_HEAD', 'DEPARTMENT_VICE_HEAD']
 /** Chức vụ thường trực theo nhiệm kỳ (BR-ORG-01, BR-MEM-05). */
 export const STANDING_ROLES: PositionRole[] = [...BOARD_ROLES, ...DEPARTMENT_ROLES, 'CUSTOM']
+export const isDepartmentPosition = (position: Pick<DbPosition, 'role' | 'scopeId' | 'clubId'>) =>
+  DEPARTMENT_ROLES.includes(position.role) || (position.role === 'CUSTOM' && position.scopeId !== position.clubId)
 /** Chức vụ trong sự kiện có hiệu lực từ Đã duyệt đến trước Đã đóng, Đã hủy (SRS 4.2, BR-ORG-03). */
 export const EVENT_STAFF_ACTIVE: EventStatus[] = ['APPROVED', 'REGISTRATION_OPEN', 'ONGOING', 'ENDED']
 
@@ -171,6 +174,7 @@ export function grantPosition(input: GrantPositionInput): DbPosition {
     after: { startOn: position.startOn, endOn: position.endOn },
     reason: null,
   })
+  recordPositionGranted(position, input.assignedBy)
   return position
 }
 
@@ -183,7 +187,7 @@ export function isPositionOpen(position: DbPosition, day: string = vnToday()): b
 /** Kết thúc các chức vụ chưa hết hạn khớp điều kiện từ ngày chuyển giao; bản ghi giữ lại kèm lý do (BR-DATA-01, BR-DATA-03). */
 export function endPositions(
   matches: (position: DbPosition) => boolean,
-  { reason, actorId, handoverOn = vnToday() }: { reason: string; actorId: string; handoverOn?: string },
+  { reason, actorId, handoverOn = vnToday(), expired = false }: { reason: string; actorId: string; handoverOn?: string; expired?: boolean },
 ): DbPosition[] {
   const ended = db.positions.filter((position) => matches(position) && isPositionOpen(position))
   for (const position of ended) {
@@ -206,6 +210,7 @@ export function endPositions(
       after: { endOn: position.endOn },
       reason,
     })
+    recordPositionEnded(position, expired ? 'ROLE_EXPIRED' : 'REVOKE_ROLE', actorId, reason)
   }
   return ended
 }

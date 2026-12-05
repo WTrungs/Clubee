@@ -4,7 +4,7 @@ import { matchesKeyword } from '@/shared/lib/searchText'
 import { db, type DbBacklogItem, type DbPosition } from './db'
 import { can } from './mockAccess'
 import { eligibleMembers, personRef } from './mockMembers'
-import { currentTermOf, DEPARTMENT_ROLES, isPositionOpen, positionHolderOf, positionTitleOf, STANDING_ROLES } from './mockPermissions'
+import { currentTermOf, isDepartmentPosition, isPositionOpen, positionHolderOf, positionTitleOf, STANDING_ROLES } from './mockPermissions'
 import { isTaskOverdue, lockedEventStatusOf, managesScope, resolveScope, subcommitteeMembers } from './mockScopes'
 import { isLoanOverdue } from './mockAssets'
 import { leadsOtherSubcommittee } from './mockStaffEvents'
@@ -50,7 +50,7 @@ function autoResolvedNote(item: DbBacklogItem): string | null {
     const holder = positionHolderOf(position.role, position.scopeId)
     return holder ? `${nameOf(holder)} đã giữ vai trò này.` : null
   }
-  if (DEPARTMENT_ROLES.includes(position.role) && db.departments.find((department) => department.id === position.scopeId)?.status === 'CLOSED') return 'Ban đã đóng.'
+  if (isDepartmentPosition(position) && db.departments.find((department) => department.id === position.scopeId)?.status === 'CLOSED') return 'Ban đã đóng.'
   // Chức vụ bắt đầu trước nhiệm kỳ đang phụ trách thì nhiệm kỳ của nó đã đóng.
   const current = currentTermOf(position.clubId)
   if (current && position.startOn < current.startOn) return 'Nhiệm kỳ của chức vụ này đã kết thúc.'
@@ -115,7 +115,7 @@ export function backlogCandidates(item: DbBacklogItem, keyword: string | null): 
       const holders = new Set(
         db.positions.filter((candidate) => candidate.roleId === position.roleId && candidate.scopeId === position.scopeId && isPositionOpen(candidate)).map((candidate) => candidate.userId),
       )
-      const departmentId = DEPARTMENT_ROLES.includes(position.role) ? position.scopeId : undefined
+      const departmentId = isDepartmentPosition(position) ? position.scopeId : undefined
       return eligibleMembers(clubId, { statuses: ['ACTIVE'], departmentId }).filter((member) => !holders.has(member.id))
     }
     if (position.role === 'EVENT_LEAD') return eligibleMembers(clubId)

@@ -1,5 +1,6 @@
 import { vnDayAt } from './mockTime'
 import type { DbAuditLog } from './mockAudit'
+import { seedPersonnelChanges, type DbPersonnelChange } from './personnelRules'
 import { createAdvanceSeed, type DbAdvance } from './seed/advanceSeed'
 import { createAuditSeed } from './seed/auditSeed'
 import { createContributionRecordSeed, createContributionRuleSeed, type DbContributionRecord, type DbContributionRuleSet } from './seed/contributionSeed'
@@ -129,6 +130,7 @@ export interface MockDb {
   attendanceSheets: DbAttendanceSheet[]
   attendanceCodes: DbAttendanceCode[]
   auditLogs: DbAuditLog[]
+  personnelChanges: DbPersonnelChange[]
   passwordResets: DbPasswordReset[]
   notificationPreferences: DbNotificationPreference[]
   news: DbNews[]
@@ -192,6 +194,7 @@ export function createSeed(): MockDb {
     attendanceSheets: createAttendanceSheetSeed(),
     attendanceCodes: [],
     auditLogs: [],
+    personnelChanges: [],
     passwordResets: [],
     notificationPreferences: [],
     news: createNewsSeed(),
@@ -211,6 +214,7 @@ export function createSeed(): MockDb {
   seed.permissionGroups = createPermissionGroupSeed(clubIds, vnDayAt(-400, 8))
   seed.sessionRegistrations = createSessionRegistrationSeed(seed)
   seed.auditLogs = createAuditSeed(seed)
+  seed.personnelChanges = seedPersonnelChanges(seed)
   seed.documentVersions = createDocumentVersionSeed(seed.documents)
   seedLoanHistory(seed.assets, seed.assetLoans)
   seed.contributionRecords = createContributionRecordSeed(seed, seed.contributionRuleSets)

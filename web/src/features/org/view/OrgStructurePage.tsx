@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { Building2, Plus, UserPlus } from 'lucide-react'
 import { TransferMembersSheet } from '@/features/member/view/TransferMembersSheet'
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
+import { cn } from '@/shared/lib/cn'
 import { itemVariants, listVariants } from '@/shared/motion/presets'
 import { Button } from '@/shared/ui/Button'
 import { FilterBar, FilterSection } from '@/shared/ui/FilterMenu'
@@ -21,6 +22,7 @@ import { DepartmentNode } from './DepartmentNode'
 import { DepartmentDetail } from './DepartmentDetail'
 import { DepartmentFormSheet } from './DepartmentFormSheet'
 import { OrgChart } from './OrgChart'
+import { PersonnelHistoryPanel } from './PersonnelHistoryPanel'
 import { PositionsPanel } from './PositionsPanel'
 import { RevokePositionDialog } from './RevokePositionDialog'
 
@@ -30,7 +32,7 @@ const statusFilters: Array<{ value: DepartmentStatus; label: string }> = [
 ]
 
 function SelectedDetail({ vm }: { vm: OrgStructureViewModel }) {
-  const department = vm.selected
+  const department = vm.shown
   if (!department) return null
   return (
     <DepartmentDetail
@@ -48,8 +50,8 @@ function SelectedDetail({ vm }: { vm: OrgStructureViewModel }) {
   )
 }
 
-/** Sơ đồ: ban chủ nhiệm, các ban (cây ở màn rộng, thẻ ở màn hẹp) và khung chi tiết ban ở màn rộng. */
 function ChartTab({ vm, treeMode, wide }: { vm: OrgStructureViewModel; treeMode: boolean; wide: boolean }) {
+  const hasAside = wide && (vm.loading || vm.shown !== null)
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -66,12 +68,11 @@ function ChartTab({ vm, treeMode, wide }: { vm: OrgStructureViewModel; treeMode:
         </FilterBar>
       </div>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <BoardBlock clubName={vm.clubName} coverUrl={vm.coverUrl} term={vm.term} board={vm.board} loading={vm.boardLoading} error={vm.boardError} onRevoke={vm.openRevoke} />
+      <div className={cn(hasAside && 'grid grid-cols-[minmax(0,1fr)_22rem] gap-5')}>
         <div>
-          <BoardBlock clubName={vm.clubName} term={vm.term} board={vm.board} loading={vm.boardLoading} error={vm.boardError} onRevoke={vm.openRevoke} />
-          {/* Màn rộng vẽ cây nối thẳng từ khối CLB; màn hẹp và ban đã đóng thành danh sách thẻ. */}
           {!vm.loading && !vm.error && treeMode && vm.departments.length > 0 && (
-            <OrgChart departments={vm.departments} selectedId={vm.selectedId} onSelect={vm.select} />
+            <OrgChart departments={vm.departments} selectedId={vm.shownId} onSelect={vm.select} />
           )}
           <div className={treeMode && vm.departments.length > 0 ? undefined : 'mt-5'}>
             {vm.loading && (
@@ -99,7 +100,7 @@ function ChartTab({ vm, treeMode, wide }: { vm: OrgStructureViewModel; treeMode:
               >
                 {vm.departments.map((department) => (
                   <motion.li key={department.id} variants={itemVariants}>
-                    <DepartmentNode department={department} selected={vm.selectedId === department.id} onSelect={() => vm.select(department.id)} />
+                    <DepartmentNode department={department} selected={vm.shownId === department.id} onSelect={() => vm.select(department.id)} />
                   </motion.li>
                 ))}
               </motion.ul>
@@ -107,9 +108,9 @@ function ChartTab({ vm, treeMode, wide }: { vm: OrgStructureViewModel; treeMode:
           </div>
         </div>
 
-        {wide && (
-          <aside aria-label="Chi tiết ban" className="sticky top-20 max-h-[calc(100dvh-6rem)] self-start overflow-y-auto rounded-2xl border bg-card p-5 shadow-sm">
-            {vm.selected ? <SelectedDetail vm={vm} /> : <p className="text-sm text-muted-foreground">Chưa chọn ban nào.</p>}
+        {hasAside && (
+          <aside aria-label="Chi tiết ban" className="sticky top-20 mt-5 max-h-[calc(100dvh-6rem)] self-start overflow-y-auto rounded-2xl border bg-card p-5 shadow-sm">
+            {vm.shown ? <SelectedDetail vm={vm} /> : <Skeleton className="h-48 rounded-xl" role="status" aria-label="Đang tải chi tiết ban" />}
           </aside>
         )}
       </div>
@@ -119,9 +120,8 @@ function ChartTab({ vm, treeMode, wide }: { vm: OrgStructureViewModel; treeMode:
 
 /** Màn Cơ cấu: sơ đồ ban chủ nhiệm, ban chuyên môn, người phụ trách (FR-ORG-01, 02, 03) và tra cứu chức vụ (FR-ORG-06). */
 export function OrgStructurePage() {
-  const vm = useOrgStructureViewModel()
   const wide = useMediaQuery('(min-width: 1024px)')
-  // Cây cần đủ chỗ cho hai ban mỗi hàng bên cạnh khung chi tiết, nên chỉ vẽ từ 1280 px; hẹp hơn thì thành danh sách.
+  const vm = useOrgStructureViewModel(wide)
   const roomy = useMediaQuery('(min-width: 1280px)')
   const treeMode = roomy && vm.status === 'ACTIVE'
 
@@ -176,6 +176,7 @@ export function OrgStructurePage() {
           items={[
             { value: 'chart', label: 'Sơ đồ' },
             { value: 'positions', label: 'Chức vụ' },
+            ...(vm.canViewHistory ? [{ value: 'history', label: 'Lịch sử thay đổi' }] : []),
           ]}
         />
         <TabsContent value="chart" className="pt-5">
@@ -184,6 +185,11 @@ export function OrgStructurePage() {
         <TabsContent value="positions" className="pt-5">
           <PositionsPanel active={vm.tab === 'positions'} />
         </TabsContent>
+        {vm.canViewHistory && (
+          <TabsContent value="history" className="pt-5">
+            <PersonnelHistoryPanel active={vm.tab === 'history'} />
+          </TabsContent>
+        )}
       </Tabs>
 
       {!wide && (

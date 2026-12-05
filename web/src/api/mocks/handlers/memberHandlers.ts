@@ -23,11 +23,12 @@ import { db, type DbBacklogItem, type DbInvitation, type DbMembership, type DbPo
 import { can, canAny, forbidden, levelBlocked, outranks, personLevelOf, type AccessScope, type PermissionRef } from '../mockAccess'
 import { backlogState } from '../mockBacklog'
 import { API, currentUser, downloadResponse, matchesKeyword, networkDelay, newId, paginate, problem, writer } from '../mockHttp'
+import { membershipAuditLabel } from '../auditLabels'
 import { audit } from '../mockAudit'
 import { dropEmptyColumns, exportFile } from '../mockExport'
 import { invitationIsFor, invitationStatus } from '../mockInvitations'
 import { canAccessClub, closeDepartmentStint, membershipOf, openDepartmentStint, personRef, recordMembershipChange, ROSTER_STATUSES, studentFieldsOf, studentInfoOf, transferDepartment } from '../mockMembers'
-import { DEPARTMENT_ROLES, endPositions, isPositionOpen, positionsIn, positionTitleOf, positionTitlesOf, holdsRoleAdmin, presidentsCoverTerm, STANDING_ROLES } from '../mockPermissions'
+import { endPositions, isDepartmentPosition, isPositionOpen, positionsIn, positionTitleOf, positionTitlesOf, holdsRoleAdmin, presidentsCoverTerm, STANDING_ROLES } from '../mockPermissions'
 import { endCoHostStaffOf } from '../mockCoHosts'
 import { closePendingLeaveRequest, putOnLeaveBlock } from '../mockMembership'
 import { clubTarget, notify, structureTarget } from '../mockNotifications'
@@ -155,7 +156,7 @@ function openDepartmentPositionsOf(membership: DbMembership): DbPosition[] {
     (position) =>
       position.userId === membership.userId &&
       position.clubId === membership.clubId &&
-      DEPARTMENT_ROLES.includes(position.role) &&
+      isDepartmentPosition(position) &&
       position.scopeId === membership.departmentId &&
       isPositionOpen(position),
   )
@@ -556,6 +557,18 @@ export const memberHandlers = [
       Object.assign(membership, values)
       membership.infoHistory.push(...changes)
       membership.version += 1
+      audit({
+        at,
+        actorId: user.value.id,
+        clubId,
+        action: 'UPDATE_MEMBER_INFO',
+        objectType: 'MEMBERSHIP',
+        objectId: membership.id,
+        objectLabel: membershipAuditLabel(db, membership),
+        before: Object.fromEntries(changes.map((change) => [change.field, change.from])),
+        after: Object.fromEntries(changes.map((change) => [change.field, change.to])),
+        reason: null,
+      })
     }
     return HttpResponse.json(toDetail(membership, user.value.id))
   }),

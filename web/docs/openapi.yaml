@@ -2020,6 +2020,46 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/UnprocessableEntity' }
+  /clubs/{clubId}/personnel-changes:
+    get:
+      tags: [ORG]
+      operationId: listPersonnelChanges
+      summary: Lịch sử thay đổi nhân sự trong một nhiệm kỳ (BR-DATA-02, BR-DATA-03)
+      description: |
+        Gán role, thu hồi role, role hết hiệu lực khi đóng nhiệm kỳ, gia nhập, lên chính thức, tạm nghỉ, quay lại, tự rời,
+        bị đưa ra khỏi CLB và chuyển ban. Họ tên, tên role, tên ban lấy theo lúc thay đổi. Không có `termId` thì là nhiệm kỳ đang chạy.
+        Mới nhất trước, mặc định 20 dòng một trang; `people` là những người có thay đổi trong nhiệm kỳ, để lọc theo người.
+        `actor` để trống khi hệ thống tự làm. Cần quyền ORG-03.
+        Lỗi: 400 `VALIDATION` (loại, ngày sai, từ ngày sau đến ngày, nhiệm kỳ Chuẩn bị); 403 `NOT_A_MEMBER`, `FORBIDDEN`; 404 `TERM_NOT_FOUND`.
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - name: termId
+          in: query
+          schema: { type: string }
+        - name: kind
+          in: query
+          schema: { $ref: '#/components/schemas/PersonnelChangeKind' }
+        - name: userId
+          in: query
+          schema: { type: string }
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Trang thay đổi nhân sự.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PersonnelChangeList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /clubs/{clubId}/positions:
     get:
       tags: [ORG]
@@ -2055,6 +2095,15 @@ paths:
           in: query
           description: Tìm theo tên người giữ hoặc tên phạm vi, không phân biệt dấu.
           schema: { type: string }
+        - name: holding
+          in: query
+          description: |
+            Chỉ dùng khi không có `termId` của nhiệm kỳ đã đóng. `CURRENT` (mặc định) là chức vụ đang và sắp có hiệu lực;
+            `ENDED` là chức vụ đã kết thúc hoặc bị thu hồi trong nhiệm kỳ đang chạy, kèm `revokedOn` và lý do cho người được xem; `ALL` gồm cả hai.
+          schema:
+            type: string
+            enum: [CURRENT, ENDED, ALL]
+            default: CURRENT
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Size'
       responses:
@@ -9162,6 +9211,7 @@ components:
         `ASSIGN_POSITION`: gán được chức vụ thường trực mới (ban chủ nhiệm, nhiệm kỳ Đang chạy và chưa quá ngày kết thúc, không
         đang bàn giao; FR-ORG-02, FR-TERM-03).
         `VIEW_PERMISSIONS`: thuộc ban chủ nhiệm, xem được role và nhóm quyền của CLB (FR-ORG-11).
+        `VIEW_PERSONNEL_HISTORY`: có quyền ORG-03, xem tab Lịch sử thay đổi nhân sự ở Cơ cấu.
         `VIEW_SHARED_EVENTS`: thuộc ban chủ nhiệm, xem và trả lời lời mời đồng tổ chức ở tab Sự kiện chung (FR-EVT-08).
         `VIEW_DUES`: thuộc ban chủ nhiệm, xem tab Đóng quỹ (FR-FIN-09). `OPEN_DUES`: ban chủ nhiệm có `RECORD_LEDGER`, mở đợt đóng quỹ.
         `VIEW_FINANCE_REPORT`: thuộc ban chủ nhiệm, xem tab Báo cáo thu chi (FR-FIN-12).
@@ -9169,7 +9219,7 @@ components:
         `CHANGE_CLUB_STATUS`, `MANAGE_NEWS`, `EXPORT_MEMBERS`: ban chủ nhiệm (FR-CLB-04, 06, FR-MEM-11). `CREATE_RECRUITMENT`: có quyền Quản lý thành viên và CLB đang Hoạt động.
         CLB Tạm ngừng không có `CREATE_EVENT`, `PROPOSE_EVENT`, `CREATE_RECRUITMENT`; CLB Giải thể chỉ còn các hành động `VIEW_*`.
         `VIEW_CLUB_REPORT`, `VIEW_AUDIT_LOG`: ban chủ nhiệm (FR-RPT-04, 06). `VIEW_HIDDEN_DOCUMENTS`: ban chủ nhiệm (FR-DOC-04). `VIEW_WORKLOAD`: có ít nhất một phạm vi xem khối lượng việc (FR-TASK-08). `VIEW_DEPARTMENT_REPORTS`: ban chủ nhiệm, trưởng hoặc phó của một ban đang hoạt động (FR-RPT-03).
-      enum: [CREATE_EVENT, PROPOSE_EVENT, ASSIGN_TASK, MANAGE_MEMBERS, MANAGE_ORG, ASSIGN_PRESIDENCY, EDIT_CLUB, SEND_ANNOUNCEMENT, CREATE_TERM, ASSIGN_POSITION, VIEW_PERMISSIONS, VIEW_SHARED_EVENTS, VIEW_DUES, OPEN_DUES, VIEW_FINANCE_REPORT, MANAGE_RECRUITMENT, VIEW_CLUB_REPORT, VIEW_DEPARTMENT_REPORTS, VIEW_AUDIT_LOG, VIEW_HIDDEN_DOCUMENTS, VIEW_WORKLOAD, CHANGE_CLUB_STATUS, CREATE_RECRUITMENT, MANAGE_NEWS, EXPORT_MEMBERS, MANAGE_ASSETS, MANAGE_CONTRIBUTIONS, VIEW_CONTRIBUTION_LEADERBOARD, VIEW_JUDGING]
+      enum: [CREATE_EVENT, PROPOSE_EVENT, ASSIGN_TASK, MANAGE_MEMBERS, MANAGE_ORG, ASSIGN_PRESIDENCY, EDIT_CLUB, SEND_ANNOUNCEMENT, CREATE_TERM, ASSIGN_POSITION, VIEW_PERMISSIONS, VIEW_PERSONNEL_HISTORY, VIEW_SHARED_EVENTS, VIEW_DUES, OPEN_DUES, VIEW_FINANCE_REPORT, MANAGE_RECRUITMENT, VIEW_CLUB_REPORT, VIEW_DEPARTMENT_REPORTS, VIEW_AUDIT_LOG, VIEW_HIDDEN_DOCUMENTS, VIEW_WORKLOAD, CHANGE_CLUB_STATUS, CREATE_RECRUITMENT, MANAGE_NEWS, EXPORT_MEMBERS, MANAGE_ASSETS, MANAGE_CONTRIBUTIONS, VIEW_CONTRIBUTION_LEADERBOARD, VIEW_JUDGING]
     TermSummary:
       type: object
       description: Nhiệm kỳ đang phụ trách CLB (Đang chạy hoặc Đang bàn giao).
@@ -10342,6 +10392,46 @@ components:
             type: string
             enum: [REVOKE]
         version: { type: integer }
+    PersonnelChangeKind:
+      type: string
+      enum: [GRANT_ROLE, REVOKE_ROLE, ROLE_EXPIRED, JOIN, CONFIRM, ON_LEAVE, RETURN, RESIGN, REMOVED, TRANSFER]
+    PersonnelChange:
+      type: object
+      required: [id, at, effectiveOn, kind, person, before, after, actor, reason]
+      properties:
+        id: { type: string }
+        at: { type: string, format: date-time }
+        effectiveOn: { type: string, format: date, description: 'Ngày thay đổi có hiệu lực; lọc nhiệm kỳ và khoảng ngày theo ngày này.' }
+        kind: { $ref: '#/components/schemas/PersonnelChangeKind' }
+        person: { $ref: '#/components/schemas/PersonRef' }
+        before: { type: string, nullable: true, description: 'Tên role, tên ban hoặc trạng thái trước khi đổi.' }
+        after: { type: string, nullable: true }
+        actor:
+          allOf: [{ $ref: '#/components/schemas/PersonRef' }]
+          nullable: true
+        reason: { type: string, nullable: true }
+    PersonnelChangeList:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [content, term, people]
+          properties:
+            content:
+              type: array
+              items: { $ref: '#/components/schemas/PersonnelChange' }
+            term:
+              type: object
+              nullable: true
+              required: [id, name, startOn, endOn, closed]
+              properties:
+                id: { type: string }
+                name: { type: string }
+                startOn: { type: string, format: date }
+                endOn: { type: string, format: date }
+                closed: { type: boolean }
+            people:
+              type: array
+              items: { $ref: '#/components/schemas/PersonRef' }
     PositionPage:
       allOf:
         - $ref: '#/components/schemas/PageMeta'

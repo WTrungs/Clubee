@@ -1,4 +1,5 @@
 import type { PersonRef } from '@/api/commonTypes'
+import type { Page } from '@/api/pagination'
 import type { RoleColor, RoleTemplateKey } from '@/shared/lib/roleTemplates'
 
 export type PositionRole =
@@ -123,12 +124,44 @@ export interface PositionCandidate extends PersonRef {
 }
 
 /** FR-ORG-06: thiếu nhiệm kỳ là chức vụ đang hoặc sắp hiệu lực, nhiệm kỳ đã đóng là chức vụ thường trực của nhiệm kỳ đó. */
+export type PositionHolding = 'CURRENT' | 'ENDED' | 'ALL'
+
 export interface PositionQuery {
   termId?: string
+  holding?: PositionHolding
   scopeType?: PositionScopeType
   scopeId?: string
   userId?: string
   q?: string
   page?: number
   size?: number
+}
+
+export type PersonnelChangeKind = 'GRANT_ROLE' | 'REVOKE_ROLE' | 'ROLE_EXPIRED' | 'JOIN' | 'CONFIRM' | 'ON_LEAVE' | 'RETURN' | 'RESIGN' | 'REMOVED' | 'TRANSFER'
+
+export interface PersonnelChange {
+  id: string
+  at: string
+  effectiveOn: string
+  kind: PersonnelChangeKind
+  person: PersonRef
+  before: string | null
+  after: string | null
+  actor: PersonRef | null
+  reason: string | null
+}
+
+export interface PersonnelChangeQuery {
+  termId?: string
+  kind?: PersonnelChangeKind
+  userId?: string
+  from?: string
+  to?: string
+  page?: number
+  size?: number
+}
+
+export interface PersonnelChangeList extends Page<PersonnelChange> {
+  term: { id: string; name: string; startOn: string; endOn: string; closed: boolean } | null
+  people: PersonRef[]
 }

@@ -24,6 +24,7 @@ import {
   BOARD_ROLES,
   currentTermOf,
   DEPARTMENT_ROLES,
+  isDepartmentPosition,
   effectiveEndOf,
   endPositions,
   NO_END,
@@ -84,7 +85,7 @@ function assignableRolesFor(userId: string, clubId: string): AssignableRoleOptio
 /** Tên ban lấy theo lúc nhiệm kỳ đóng (`departmentNames`), không có thì theo tên hiện tại (BR-DATA-02). */
 function scopeOf(position: DbPosition, departmentNames?: ReadonlyMap<string, string>): PositionScope {
   if (BOARD_ROLES.includes(position.role) || (position.role === 'CUSTOM' && position.scopeId === position.clubId)) return { type: 'CLUB', id: position.scopeId, name: db.clubs.find((club) => club.id === position.scopeId)?.name ?? 'CLB' }
-  if (DEPARTMENT_ROLES.includes(position.role) || position.role === 'CUSTOM') {
+  if (isDepartmentPosition(position)) {
     const department = db.departments.find((candidate) => candidate.id === position.scopeId)
     return { type: 'DEPARTMENT', id: position.scopeId, name: departmentNames?.get(position.scopeId) ?? department?.name ?? 'Ban không còn tồn tại' }
   }
@@ -139,6 +140,21 @@ function toPosition(position: DbPosition, viewerId: string, departmentNames?: Re
 const ROLE_ORDER: PositionRole[] = [...STANDING_ROLES, 'EVENT_LEAD', 'SUBCOMMITTEE_LEAD']
 const roleOrder = (position: DbPosition) => ROLE_ORDER.indexOf(position.role)
 const SCOPE_TYPES: PositionScopeType[] = ['CLUB', 'DEPARTMENT', 'EVENT', 'SUBCOMMITTEE']
+const HOLDING_FILTERS = ['CURRENT', 'ENDED', 'ALL']
+
+function endedThisTerm(position: DbPosition): boolean {
+  if (isPositionOpen(position)) return false
+  const term = currentTermOf(position.clubId)
+  if (!term) return false
+  if (STANDING_ROLES.includes(position.role)) return heldDuringTerm(position, term)
+  return (position.revokedAt?.slice(0, 10) ?? position.endOn ?? position.startOn) >= term.startOn
+}
+
+function matchesHolding(position: DbPosition, holding: string): boolean {
+  if (holding === 'ENDED') return endedThisTerm(position)
+  if (holding === 'ALL') return isPositionListed(position) || endedThisTerm(position)
+  return isPositionListed(position)
+}
 
 /** Số việc đang mở của ban; quá hạn và sắp đến hạn tính như ở trang Công việc (BR-TASK-03, FR-TASK-06). */
 function taskCounts(departmentId: string) {
@@ -148,7 +164,7 @@ function taskCounts(departmentId: string) {
 
 function toDepartment(department: DbDepartment, viewerId: string): Department {
   const leads = db.positions
-    .filter((position) => position.scopeId === department.id && DEPARTMENT_ROLES.includes(position.role) && isPositionListed(position))
+    .filter((position) => position.scopeId === department.id && isDepartmentPosition(position) && isPositionListed(position))
     .toSorted((a, b) => roleOrder(a) - roleOrder(b))
   const active = department.status === 'ACTIVE'
   const manage = active && can(viewerId, department.clubId, 'ORG-02')
@@ -286,7 +302,7 @@ export const orgHandlers = [
     }
     const leads = db.positions.filter((position) => position.scopeId === department.id && isPositionOpen(position))
     if (leads.length > 0) {
-      const titles = leads.map((position) => `${positionTitles[position.role]} ${personRef(position.userId).fullName}`).join(', ')
+      const titles = leads.map((position) => `${positionTitleOf(position)} ${personRef(position.userId).fullName}`).join(', ')
       return problem(422, `Ban ${department.name} còn chức vụ chưa kết thúc (${titles}). Thu hồi trước khi đóng ban.`, 'DEPARTMENT_HAS_POSITIONS')
     }
     department.status = 'CLOSED'
@@ -308,6 +324,8 @@ export const orgHandlers = [
     const scopeId = url.searchParams.get('scopeId')
     const userId = url.searchParams.get('userId')
     const keyword = url.searchParams.get('q')
+    const holding = url.searchParams.get('holding') ?? 'CURRENT'
+    if (!HOLDING_FILTERS.includes(holding)) return problem(400, 'Trạng thái chức vụ không hợp lệ.', 'VALIDATION', [{ field: 'holding', message: 'Chọn CURRENT, ENDED hoặc ALL.' }])
     if (scopeType !== null && !SCOPE_TYPES.includes(scopeType as PositionScopeType)) {
       return problem(400, 'Loại phạm vi không hợp lệ.', 'VALIDATION', [{ field: 'scopeType', message: 'Loại phạm vi không hợp lệ.' }])
     }
@@ -320,7 +338,7 @@ export const orgHandlers = [
     const closedTerm = term?.status === 'CLOSED' ? term : undefined
     const departmentNames = new Map((closedTerm?.closedDepartments ?? []).map((department) => [department.id, department.name]))
     const rows = db.positions
-      .filter((position) => (closedTerm ? heldDuringTerm(position, closedTerm) : position.clubId === clubId && isPositionListed(position)))
+      .filter((position) => (closedTerm ? heldDuringTerm(position, closedTerm) : position.clubId === clubId && matchesHolding(position, holding)))
       .map((position) => ({ position, dto: toPosition(position, user.value.id, departmentNames) }))
       .filter(({ position, dto }) => (!scopeId || position.scopeId === scopeId) && (!userId || position.userId === userId) && (!scopeType || dto.scope.type === scopeType))
       .filter(({ dto }) => matchesKeyword(`${dto.holder.fullName} ${dto.scope.name}`, keyword))

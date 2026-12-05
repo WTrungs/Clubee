@@ -7,12 +7,13 @@ import { termQueryKeys } from '@/features/term/viewModel/termQueryKeys'
 import { useClampPage } from '@/shared/hooks/useClampPage'
 import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue'
 import { orgRepository } from '../model/orgRepository'
-import type { PositionQuery, PositionScopeType } from '../model/orgTypes'
-import { POSITION_SCOPE_FILTERS } from './orgDisplay'
+import type { PositionHolding, PositionQuery, PositionScopeType } from '../model/orgTypes'
+import { POSITION_HOLDING_FILTERS, POSITION_SCOPE_FILTERS } from './orgDisplay'
 import { orgQueryKeys } from './orgQueryKeys'
 
 const PAGE_SIZE = 50
 const isScopeType = (value: string | null): value is PositionScopeType => POSITION_SCOPE_FILTERS.some((filter) => filter.value !== '' && filter.value === value)
+const isHolding = (value: string | null): value is PositionHolding => POSITION_HOLDING_FILTERS.some((filter) => filter.value === value)
 /** Nhiệm kỳ đã đóng chỉ có chức vụ thường trực nên hai loại phạm vi sự kiện luôn rỗng. */
 const STANDING_SCOPES: Array<PositionScopeType | ''> = ['', 'CLUB', 'DEPARTMENT']
 
@@ -26,6 +27,9 @@ export function usePositionsLookupViewModel(enabled: boolean, fixedTermId?: stri
   // Bộ lọc trên URL không có chip tương ứng (ví dụ liên kết cũ) thì bỏ qua, để danh sách không rỗng mà không chip nào được chọn.
   const scopeParam = searchParams.get('scope')
   const scopeType: PositionScopeType | '' = isScopeType(scopeParam) && scopeFilters.some((filter) => filter.value === scopeParam) ? scopeParam : ''
+  const holdingParam = searchParams.get('holding')
+  const holdingAvailable = !viewingPast(termId)
+  const holding: PositionHolding = holdingAvailable && isHolding(holdingParam) ? holdingParam : 'CURRENT'
   const [keyword, setKeyword] = useState('')
   const debouncedKeyword = useDebouncedValue(keyword.trim(), 300)
   const [page, setPage] = useState(0)
@@ -33,7 +37,7 @@ export function usePositionsLookupViewModel(enabled: boolean, fixedTermId?: stri
   const terms = useQuery({ queryKey: termQueryKeys.list(clubId), queryFn: () => termRepository.list(clubId), enabled })
   const closedTerms = (terms.data ?? []).filter((term) => term.status === 'CLOSED')
   const closedTerm = closedTerms.find((term) => term.id === termId) ?? null
-  const query: PositionQuery = { termId: termId || undefined, scopeType: scopeType || undefined, q: debouncedKeyword || undefined, page, size: PAGE_SIZE }
+  const query: PositionQuery = { termId: termId || undefined, holding: holding === 'CURRENT' ? undefined : holding, scopeType: scopeType || undefined, q: debouncedKeyword || undefined, page, size: PAGE_SIZE }
   const positions = useQuery({
     queryKey: orgQueryKeys.positions(clubId, query),
     queryFn: () => orgRepository.positions(clubId, query),
@@ -65,7 +69,13 @@ export function usePositionsLookupViewModel(enabled: boolean, fixedTermId?: stri
     retryTerms: () => void terms.refetch(),
     /** Nhiệm kỳ cũ đang xem, để nêu rõ tên ban theo lúc nhiệm kỳ đóng. */
     closedTerm,
-    setTermId: (value: string) => updateParams(viewingPast(value) && !STANDING_SCOPES.includes(scopeType) ? { term: value, scope: '' } : { term: value }),
+    setTermId: (value: string) =>
+      updateParams(viewingPast(value) ? { term: value, holding: '', ...(STANDING_SCOPES.includes(scopeType) ? {} : { scope: '' }) } : { term: value }),
+    holdingAvailable,
+    holdingFilters: POSITION_HOLDING_FILTERS,
+    holding,
+    setHolding: (value: PositionHolding) => updateParams({ holding: value === 'CURRENT' ? '' : value }),
+    clearFilters: () => updateParams({ ...(fixedTermId === undefined ? { term: '' } : {}), holding: '', scope: '' }),
     scopeFilters,
     scopeType,
     setScopeType: (value: PositionScopeType | '') => updateParams({ scope: value }),

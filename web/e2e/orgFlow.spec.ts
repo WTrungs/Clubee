@@ -4,6 +4,11 @@ import { closeFilters, expectNoHorizontalScroll, loginAs, openFilters, openNavLi
 // Tên nút của thẻ ban bắt đầu bằng "Ban <tên> <số> người"; không dùng \b vì không khớp sau chữ có dấu.
 const departmentCard = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^Ban ${name} \\d+ người`) })
 
+async function openDepartment(page: Page, name: string) {
+  await departmentCard(page, name).click()
+  await expect(page.getByRole('heading', { name: `Ban ${name}`, exact: true }).first()).toBeVisible()
+}
+
 test.describe('Cơ cấu', () => {
   test('ban chủ nhiệm khai báo, sửa và đóng ban rỗng', async ({ page }, testInfo) => {
     await loginAs(page, 'anh.nguyen@demo.test')
@@ -21,7 +26,7 @@ test.describe('Cơ cấu', () => {
     await create.getByRole('button', { name: 'Thêm ban' }).click()
     await expect(page.getByText('Đã khai báo ban Hậu kỳ.')).toBeVisible()
 
-    await departmentCard(page, 'Hậu kỳ').click()
+    await openDepartment(page, 'Hậu kỳ')
     await page.getByRole('button', { name: 'Sửa', exact: true }).click()
     const edit = page.getByRole('dialog', { name: 'Sửa ban Hậu kỳ' })
     await edit.getByRole('textbox', { name: 'Tên ban' }).fill('Hậu kỳ âm thanh')
@@ -43,7 +48,7 @@ test.describe('Cơ cấu', () => {
   test('đóng ban còn thành viên bị chặn kèm lý do', async ({ page }) => {
     await loginAs(page, 'anh.nguyen@demo.test')
     await page.goto('/clubs/c-guitar/structure')
-    await departmentCard(page, 'Thiết kế').click()
+    await openDepartment(page, 'Thiết kế')
     await page.getByRole('button', { name: 'Đóng ban' }).click()
     const close = page.getByRole('dialog', { name: 'Đóng ban' })
     await close.getByRole('textbox', { name: 'Lý do' }).fill('Thử đóng ban còn người.')
@@ -54,7 +59,7 @@ test.describe('Cơ cấu', () => {
   test('chuyển trưởng ban bị chặn; thu hồi rồi chuyển cả ban và đóng ban', async ({ page }, testInfo) => {
     await loginAs(page, 'anh.nguyen@demo.test')
     await page.goto('/clubs/c-guitar/structure')
-    await departmentCard(page, 'Đối ngoại').click()
+    await openDepartment(page, 'Đối ngoại')
     await page.getByRole('button', { name: 'Chuyển thành viên' }).click()
     const move = page.getByRole('dialog', { name: 'Chuyển thành viên Ban Đối ngoại' })
     await move.getByRole('combobox', { name: 'Chuyển sang ban' }).selectOption({ label: 'Chuyên môn' })
@@ -89,7 +94,7 @@ test.describe('Cơ cấu', () => {
   test('gán Trưởng ban Thiết kế rồi thu hồi Trưởng ban Truyền thông có lý do', async ({ page }, testInfo) => {
     await loginAs(page, 'anh.nguyen@demo.test')
     await page.goto('/clubs/c-guitar/structure')
-    await departmentCard(page, 'Thiết kế').click()
+    await openDepartment(page, 'Thiết kế')
     await page.getByRole('button', { name: 'Gán trưởng, phó ban' }).click()
     const assign = page.getByRole('dialog', { name: 'Gán chức vụ' })
     await expect(assign.getByRole('combobox', { name: 'Role', exact: true })).toHaveValue('role-c-guitar-department-head')
@@ -101,7 +106,7 @@ test.describe('Cơ cấu', () => {
     await snap(page, testInfo, 'departmentDetail')
     await page.keyboard.press('Escape')
 
-    await departmentCard(page, 'Truyền thông').click()
+    await openDepartment(page, 'Truyền thông')
     await page.getByRole('button', { name: 'Thu hồi Trưởng ban Truyền thông của Đặng Khánh Linh' }).click()
     const revoke = page.getByRole('dialog', { name: 'Thu hồi chức vụ' })
     await revoke.getByRole('button', { name: 'Thu hồi' }).click()
@@ -142,7 +147,8 @@ test.describe('Cơ cấu', () => {
     await openNavLink(page, 'Cơ cấu')
     await expect(page.getByRole('region', { name: 'Ban chủ nhiệm' }).getByText('Nguyễn Minh Anh')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Thêm ban' })).toHaveCount(0)
-    await departmentCard(page, 'Truyền thông').click()
+    await expect(page.getByRole('tab', { name: 'Lịch sử thay đổi' })).toHaveCount(0)
+    await openDepartment(page, 'Truyền thông')
     await expect(page.getByText('Lê Thu Hà')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Đóng ban' })).toHaveCount(0)
     await snap(page, testInfo, 'orgMemberView')
@@ -157,7 +163,7 @@ test.describe('Cơ cấu', () => {
     await expect(departmentCard(page, 'Thiết kế')).toContainText('Chưa có trưởng ban')
     await expect(departmentCard(page, 'Đối ngoại')).toContainText('Đúng tiến độ')
     await expect(departmentCard(page, 'Đối ngoại')).toContainText('Trưởng ban: Tạ Hồng Sơn')
-    await departmentCard(page, 'Đối ngoại').click()
+    await openDepartment(page, 'Đối ngoại')
     await expect(page.getByText('Kha Bảo Ngọc')).toBeVisible()
     await snap(page, testInfo, 'orgChart', { fullPage: testInfo.project.name !== 'mobile360' })
   })
@@ -169,11 +175,50 @@ test.describe('Cơ cấu', () => {
     await page.goto('/clubs/c-guitar/structure')
     await expect(departmentCard(page, 'Truyền thông')).toBeVisible()
     await expectNoHorizontalScroll(page)
-    const column = await page.getByRole('region', { name: 'Ban chủ nhiệm' }).boundingBox()
+    const aside = await page.getByRole('complementary', { name: 'Chi tiết ban' }).boundingBox()
     for (const card of await page.getByRole('button', { name: /^Ban .+ \d+ người/ }).all()) {
       const box = await card.boundingBox()
-      expect(box && column && box.x >= column.x - 1 && box.x + box.width <= column.x + column.width + 1, 'thẻ ban tràn ra ngoài cột').toBe(true)
+      expect(box && aside && box.x + box.width <= aside.x, 'thẻ ban tràn sang cột chi tiết').toBe(true)
     }
+  })
+
+  test('banner ban chủ nhiệm, cột phải có sẵn ban đầu tiên, lịch sử thay đổi và chức vụ đã kết thúc sau khi thu hồi', async ({ page }, testInfo) => {
+    await loginAs(page, 'anh.nguyen@demo.test')
+    await page.goto('/clubs/c-guitar/structure')
+    const board = page.getByRole('region', { name: 'Ban chủ nhiệm' })
+    await expect(board.getByText('Nhiệm kỳ 2026–2027')).toBeVisible()
+    await expect(board.getByRole('listitem').filter({ hasText: 'Nguyễn Minh Anh' }).getByText('Chủ nhiệm', { exact: true })).toBeVisible()
+    if (testInfo.project.name === 'desktop1440') {
+      await expect(page.getByRole('complementary', { name: 'Chi tiết ban' }).getByRole('heading', { name: /^Ban / })).toBeVisible()
+      await expect(page).not.toHaveURL(/department=/)
+    }
+    await snap(page, testInfo, 'orgBanner', { fullPage: testInfo.project.name !== 'mobile360' })
+    await expectNoHorizontalScroll(page)
+
+    await openDepartment(page, 'Truyền thông')
+    await page.getByRole('button', { name: 'Thu hồi Trưởng ban Truyền thông của Đặng Khánh Linh' }).click()
+    const revoke = page.getByRole('dialog', { name: 'Thu hồi chức vụ' })
+    await revoke.getByRole('textbox', { name: 'Lý do' }).fill('Bàn giao để tập trung học kỳ cuối.')
+    await revoke.getByRole('button', { name: 'Thu hồi' }).click()
+    await expect(page.getByText('Đã thu hồi chức vụ Trưởng ban Truyền thông của Đặng Khánh Linh.')).toBeVisible()
+    if (testInfo.project.name === 'mobile360') await page.keyboard.press('Escape')
+
+    await page.getByRole('tab', { name: 'Lịch sử thay đổi' }).click()
+    const latest = page.getByRole('list', { name: 'Lịch sử thay đổi nhân sự' }).getByRole('listitem').first()
+    await expect(latest).toContainText('Đặng Khánh Linh')
+    await expect(latest).toContainText('Thu hồi role')
+    await expect(latest).toContainText('Trưởng ban Truyền thông')
+    await expect(latest).toContainText('Lý do: Bàn giao để tập trung học kỳ cuối.')
+    await expect(latest).toContainText('Nguyễn Minh Anh')
+    await snap(page, testInfo, 'personnelHistory')
+    await expectNoHorizontalScroll(page)
+
+    await page.getByRole('tab', { name: 'Chức vụ' }).click()
+    await (await openFilters(page)).getByRole('button', { name: 'Đã kết thúc' }).click()
+    await closeFilters(page)
+    await expect(page.getByText('Đặng Khánh Linh').first()).toBeVisible()
+    await expect(page.getByText(/Thu hồi ngày \d{2}\/\d{2}\/\d{4}: Bàn giao để tập trung học kỳ cuối\./).first()).toBeVisible()
+    await snap(page, testInfo, 'positionsEnded')
   })
 
   test('giao diện tối', async ({ page }, testInfo) => {
@@ -201,7 +246,7 @@ test.describe('Cơ cấu', () => {
 
     // Chờ trang vẽ lại theo bộ lọc mới rồi mới thao tác tiếp, như người dùng thật.
     const filters = await openFilters(page)
-    const all = filters.getByRole('button', { name: 'Tất cả' })
+    const all = filters.getByRole('group', { name: 'Phạm vi' }).getByRole('button', { name: 'Tất cả' })
     await all.click()
     await expect(all).toHaveAttribute('aria-pressed', 'true')
     await filters.getByRole('combobox', { name: 'Nhiệm kỳ' }).selectOption({ label: 'Nhiệm kỳ 2025–2026 (đã đóng)' })

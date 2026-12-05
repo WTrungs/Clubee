@@ -33,6 +33,8 @@ const actionLabels: Record<string, string> = {
   GRANT_POSITION: 'Gán chức vụ',
   END_POSITION: 'Kết thúc chức vụ',
   CHANGE_MEMBER_STATUS: 'Đổi trạng thái thành viên',
+  TRANSFER_DEPARTMENT: 'Chuyển ban',
+  UPDATE_MEMBER_INFO: 'Sửa thông tin thành viên',
   CREATE_TRANSACTION: 'Tạo giao dịch',
   CHANGE_TRANSACTION_STATUS: 'Đổi trạng thái giao dịch',
   CHANGE_PERMISSION: 'Đổi quyền',
@@ -72,6 +74,10 @@ const fieldLabels: Record<string, string> = {
   filters: 'Bộ lọc',
   report: 'Báo cáo',
   format: 'Định dạng',
+  department: 'Ban',
+  displayTitle: 'Chức danh hiển thị',
+  internalNote: 'Ghi chú nội bộ',
+  joinedOn: 'Ngày gia nhập',
 }
 /** Trường kỹ thuật, không có ý nghĩa với người đọc. */
 const HIDDEN_FIELDS = new Set(['positionIds'])

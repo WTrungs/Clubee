@@ -9,6 +9,8 @@ import type {
   Position,
   PositionCandidate,
   PositionQuery,
+  PersonnelChangeList,
+  PersonnelChangeQuery,
   AssignableRole,
   AssignableRoleOption,
   RevokePositionRequest,
@@ -29,11 +31,15 @@ export const orgRepository = {
   /** FR-ORG-06: ai đang giữ chức gì, hoặc chức vụ của một nhiệm kỳ đã đóng; mặc định 50 dòng một trang. */
   positions: (clubId: string, query: PositionQuery) =>
     httpClient.get<Page<Position>>(`${club(clubId)}/positions`, {
-      query: { termId: query.termId, scopeType: query.scopeType, scopeId: query.scopeId, userId: query.userId, q: query.q, page: query.page, size: query.size },
+      query: { termId: query.termId, holding: query.holding, scopeType: query.scopeType, scopeId: query.scopeId, userId: query.userId, q: query.q, page: query.page, size: query.size },
     }),
   /** FR-ORG-02: người đủ điều kiện giữ chức vụ ở phạm vi đã chọn (BR-ORG-01). */
   candidates: (clubId: string, role: AssignableRole, scopeId: string, roleId?: string) =>
     httpClient.get<PositionCandidate[]>(`${club(clubId)}/position-candidates`, { query: { role, scopeId, roleId } }),
+  personnelChanges: (clubId: string, query: PersonnelChangeQuery) =>
+    httpClient.get<PersonnelChangeList>(`${club(clubId)}/personnel-changes`, {
+      query: { termId: query.termId, kind: query.kind, userId: query.userId, from: query.from, to: query.to, page: query.page, size: query.size },
+    }),
   assignableRoles: (clubId: string) => httpClient.get<AssignableRoleOption[]>(`${club(clubId)}/assignable-roles`),
   assign: (clubId: string, request: CreatePositionRequest) => httpClient.post<Position>(`${club(clubId)}/positions`, request),
   /** FR-ORG-03. */

@@ -19,6 +19,7 @@ export type ClubAction =
   | 'ASSIGN_POSITION'
   /** FR-ORG-11: ban chủ nhiệm xem role và nhóm quyền của CLB. */
   | 'VIEW_PERMISSIONS'
+  | 'VIEW_PERSONNEL_HISTORY'
   /** FR-EVT-08: ban chủ nhiệm xem và trả lời lời mời đồng tổ chức ở tab Sự kiện chung. */
   | 'VIEW_SHARED_EVENTS'
   /** FR-FIN-09: ban chủ nhiệm xem tab Đóng quỹ. */

@@ -6,6 +6,8 @@ import { matchesKeyword } from '@/shared/lib/searchText'
 import { membershipAuditLabel } from './auditLabels'
 import { db, type DbDepartment, type DbMembership } from './db'
 import { audit } from './mockAudit'
+import { recordDepartmentTransfer, recordMembershipPersonnelChange } from './mockPersonnel'
+import { departmentNameOf as departmentNameIn } from './personnelRules'
 import { nowIso, shiftDate } from './mockTime'
 import { facultyOf } from './seed/schoolSeed'
 
@@ -65,7 +67,9 @@ export interface MembershipChangeInput {
 
 /** Ghi một lần chuyển trạng thái tư cách vào lịch sử của tư cách và vào nhật ký thao tác (BR-MEM-02, BR-DATA-03). */
 export function recordMembershipChange(membership: DbMembership, { actorId, fromStatus, toStatus, reason, at = nowIso() }: MembershipChangeInput): void {
-  membership.history.push({ at, actorId, fromStatus, toStatus, reason })
+  const change = { at, actorId, fromStatus, toStatus, reason }
+  membership.history.push(change)
+  recordMembershipPersonnelChange(membership, change)
   audit({
     at,
     actorId,
@@ -94,8 +98,21 @@ export function openDepartmentStint(membership: DbMembership, departmentId: stri
 
 /** FR-MEM-10: ban cũ kết thúc hôm qua, ban mới bắt đầu hôm nay; công việc ở ban cũ giữ nguyên. */
 export function transferDepartment(membership: DbMembership, toDepartmentId: string, actorId: string, today: string): void {
+  const fromDepartmentId = membership.departmentId
   closeDepartmentStint(membership, shiftDate(today, -1))
   openDepartmentStint(membership, toDepartmentId, today, actorId)
+  recordDepartmentTransfer(membership, fromDepartmentId, toDepartmentId, actorId, today)
+  audit({
+    actorId,
+    clubId: membership.clubId,
+    action: 'TRANSFER_DEPARTMENT',
+    objectType: 'MEMBERSHIP',
+    objectId: membership.id,
+    objectLabel: membershipAuditLabel(db, membership),
+    before: { department: departmentNameIn(db, fromDepartmentId) },
+    after: { department: departmentNameIn(db, toDepartmentId) },
+    reason: null,
+  })
 }
 
 /** Ban chính của người này vào một ngày, để báo cáo kỳ cũ hiện đúng ban lúc phát sinh (BR-MEM-06, BR-DATA-02). */

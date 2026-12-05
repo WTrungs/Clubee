@@ -63,6 +63,7 @@ function clubActionsFor(userId: string, clubId: string): ClubAction[] {
     if (can(userId, clubId, code)) actions.push(action)
   }
   grants('ORG-04', 'VIEW_PERMISSIONS')
+  grants('ORG-03', 'VIEW_PERSONNEL_HISTORY')
   grants('EVT-13', 'VIEW_SHARED_EVENTS')
   grants('FIN-14', 'VIEW_DUES')
   grants('FIN-13', 'VIEW_FINANCE_REPORT')
