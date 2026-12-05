@@ -561,6 +561,27 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/UnreadCount' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /me/nav-counts:
+    get:
+      tags: [ACC]
+      operationId: getNavCounts
+      summary: Số việc đang chờ chính người gọi xử lý, theo mục menu
+      description: >-
+        Mỗi số chỉ tính khi người gọi có quyền xử lý việc đó. `items` tính trong CLB `clubId`, trừ `myTasks` tính trên mọi CLB;
+        không có `clubId` thì các mục của CLB bằng 0. `clubs` có tổng số của từng CLB còn việc chờ, để bộ chọn CLB đánh dấu.
+        Web hỏi lại mỗi 60 giây, khi quay lại tab, khi chuyển trang và sau mỗi thao tác ghi.
+      parameters:
+        - name: clubId
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        '200':
+          description: Số việc đang chờ.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NavCounts' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /me/notifications/{notificationId}:
     get:
       tags: [NOT]
@@ -11576,6 +11597,31 @@ components:
       required: [count]
       properties:
         count: { type: integer, minimum: 0 }
+    NavCounts:
+      type: object
+      required: [items, clubs]
+      properties:
+        items:
+          type: object
+          required: [members, events, sessions, tasks, assets, finance, recruitments, terms, myTasks]
+          properties:
+            members: { type: integer, minimum: 0, description: 'Yêu cầu gia nhập, đơn xin tạm nghỉ, mục tồn đọng chưa xử lý.' }
+            events: { type: integer, minimum: 0, description: 'Đề xuất sự kiện chờ duyệt, lời mời đồng tổ chức chờ trả lời.' }
+            sessions: { type: integer, minimum: 0, description: 'Đơn xin phép vắng chờ duyệt.' }
+            tasks: { type: integer, minimum: 0, description: 'Việc mới giao cho tôi chưa bắt đầu, việc chờ tôi nghiệm thu.' }
+            assets: { type: integer, minimum: 0, description: 'Lượt mượn chờ duyệt.' }
+            finance: { type: integer, minimum: 0, description: 'Khoản chờ tôi duyệt hoặc ghi sổ, tạm ứng chờ tôi xử lý.' }
+            recruitments: { type: integer, minimum: 0, description: 'Đơn tuyển chờ xét.' }
+            terms: { type: integer, minimum: 0, description: 'Mục bàn giao chờ tôi xác nhận.' }
+            myTasks: { type: integer, minimum: 0, description: 'Việc mới giao cho tôi ở mọi CLB.' }
+        clubs:
+          type: array
+          items:
+            type: object
+            required: [clubId, total]
+            properties:
+              clubId: { type: string }
+              total: { type: integer, minimum: 1 }
     AnnouncementAudienceRef:
       type: object
       required: [kind, scopeId]

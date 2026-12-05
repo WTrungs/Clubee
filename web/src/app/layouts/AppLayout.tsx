@@ -8,6 +8,7 @@ import { UserMenu } from '@/features/account/view/UserMenu'
 import { homeOf } from '@/features/account/viewModel/redirect'
 import { pickGuestClub } from '@/features/account/viewModel/useClubSwitcherViewModel'
 import { useCurrentUser } from '@/features/account/viewModel/useSession'
+import { navCountDescription, navCountLabel, useNavCounts, type NavCountsViewModel } from '@/features/account/viewModel/useNavCounts'
 import { clubRepository } from '@/features/club/model/clubRepository'
 import { clubQueryKeys } from '@/features/club/viewModel/useClubDetail'
 import { NotificationBell } from '@/features/notification/view/NotificationBell'
@@ -21,7 +22,15 @@ import { buildNavigation, type NavSection } from '../navigation'
 import { ThemeToggle } from '../ThemeToggle'
 import { useSidebarCollapsed } from './sidebarState'
 
-function NavList({ sections, indicatorId, onNavigate, collapsed = false }: { sections: NavSection[]; indicatorId: string; onNavigate?: () => void; collapsed?: boolean }) {
+interface NavListProps {
+  sections: NavSection[]
+  indicatorId: string
+  counts: NavCountsViewModel
+  onNavigate?: () => void
+  collapsed?: boolean
+}
+
+function NavList({ sections, indicatorId, counts, onNavigate, collapsed = false }: NavListProps) {
   return (
     <nav aria-label="Điều hướng chính" className={collapsed ? 'space-y-3' : 'space-y-6'}>
       {sections.map((section, index) => (
@@ -36,11 +45,14 @@ function NavList({ sections, indicatorId, onNavigate, collapsed = false }: { sec
           )}
           <ul className="space-y-1">
             {section.items.map((item) => {
+              const count = counts.countOf(item.countKey)
+              const descriptionId = `${indicatorId}-${item.to}-count`
               const link = (
                 <NavLink
                   to={item.to}
                   end={item.end}
                   onClick={onNavigate}
+                  aria-describedby={count > 0 ? descriptionId : undefined}
                   // Chuỗi chứ không phải hàm: Tooltip bọc link bằng Slot, Slot chỉ gộp được className dạng chuỗi.
                   className={cn(
                     'relative flex h-11 items-center gap-3 rounded-xl text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground aria-[current=page]:text-on-primary-soft aria-[current=page]:hover:bg-transparent',
@@ -51,7 +63,15 @@ function NavList({ sections, indicatorId, onNavigate, collapsed = false }: { sec
                     <>
                       {isActive && <motion.span layoutId={indicatorId} transition={spring} className="pointer-events-none absolute inset-0 rounded-xl bg-primary-soft" />}
                       <item.icon aria-hidden className="relative size-5 shrink-0" />
-                      <span className={collapsed ? 'sr-only' : 'relative truncate'}>{item.label}</span>
+                      <span className={collapsed ? 'sr-only' : 'relative min-w-0 flex-1 truncate'}>{item.label}</span>
+                      {count > 0 &&
+                        (collapsed ? (
+                          <span aria-hidden className="absolute top-2 right-3 size-2.5 rounded-full bg-destructive ring-2 ring-card" />
+                        ) : (
+                          <span aria-hidden className="relative min-w-5 rounded-full bg-destructive px-1.5 text-center text-2xs leading-5 font-bold text-destructive-foreground tabular-nums">
+                            {navCountLabel(count)}
+                          </span>
+                        ))}
                     </>
                   )}
                 </NavLink>
@@ -59,11 +79,16 @@ function NavList({ sections, indicatorId, onNavigate, collapsed = false }: { sec
               return (
                 <li key={item.to}>
                   {collapsed ? (
-                    <Tooltip content={item.label} side="right">
+                    <Tooltip content={count > 0 ? `${item.label} (${navCountLabel(count)})` : item.label} side="right">
                       {link}
                     </Tooltip>
                   ) : (
                     link
+                  )}
+                  {count > 0 && (
+                    <span id={descriptionId} hidden>
+                      {navCountDescription(count)}
+                    </span>
                   )}
                 </li>
               )
@@ -92,6 +117,7 @@ export function AppLayout() {
   const sections = buildNavigation(routeClubId, clubName, user.accountType, guestClub ? 'EVENT_GUEST' : 'MEMBER', memberClub ? (club.data?.allowedActions ?? []) : [])
   const admin = user.accountType === 'ADMIN'
   const home = homeOf(user.accountType)
+  const counts = useNavCounts(memberClub ? routeClubId : undefined, !admin)
 
   return (
     <div className="relative min-h-dvh">
@@ -118,7 +144,7 @@ export function AppLayout() {
           {collapsed ? <LogoMark /> : <Logo />}
         </Link>
         <div className={cn('flex-1 overflow-x-hidden overflow-y-auto py-4', collapsed ? 'px-2' : 'px-3')}>
-          <NavList key={String(collapsed)} sections={sections} indicatorId={collapsed ? 'nav-rail' : 'nav-desktop'} collapsed={collapsed} />
+          <NavList key={String(collapsed)} sections={sections} indicatorId={collapsed ? 'nav-rail' : 'nav-desktop'} counts={counts} collapsed={collapsed} />
         </div>
         <div className={cn('shrink-0 border-t p-2', collapsed && 'flex justify-center')}>
           {collapsed ? (
@@ -139,13 +165,26 @@ export function AppLayout() {
       <div className={cn('relative transition-[padding] duration-200 motion-reduce:transition-none', collapsed ? 'lg:pl-[4.5rem]' : 'lg:pl-64')}>
         <header className="sticky top-0 z-20 border-b bg-card">
           <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:gap-3 sm:px-6 lg:px-8">
-            <Button variant="ghost" size="icon" className="-ml-2 lg:hidden" aria-label="Mở menu" onClick={() => setDrawerOpen(true)}>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="relative -ml-2 lg:hidden"
+              aria-label="Mở menu"
+              aria-describedby={counts.anyPending ? 'nav-menu-pending' : undefined}
+              onClick={() => setDrawerOpen(true)}
+            >
               <Menu aria-hidden />
+              {counts.anyPending && <span aria-hidden className="absolute top-2 right-2 size-2.5 rounded-full bg-destructive ring-2 ring-card" />}
             </Button>
+            {counts.anyPending && (
+              <span id="nav-menu-pending" hidden>
+                Có việc đang chờ bạn xử lý
+              </span>
+            )}
             {admin ? (
               <p className="truncate text-sm font-semibold">Quản trị hệ thống</p>
             ) : (
-              <ClubSwitcher routeClubId={routeClubId} className="w-full max-w-xs flex-1 sm:flex-none" />
+              <ClubSwitcher routeClubId={routeClubId} clubTotal={counts.clubTotal} className="w-full max-w-xs flex-1 sm:flex-none" />
             )}
             <div className="ml-auto flex shrink-0 items-center gap-1">
               {!admin && (
@@ -179,7 +218,7 @@ export function AppLayout() {
             <Logo />
           </div>
           <div className="px-3 py-4">
-            <NavList sections={sections} indicatorId="nav-mobile" onNavigate={() => setDrawerOpen(false)} />
+            <NavList sections={sections} indicatorId="nav-mobile" counts={counts} onNavigate={() => setDrawerOpen(false)} />
           </div>
         </SheetContent>
       </Sheet>

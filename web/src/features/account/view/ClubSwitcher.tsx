@@ -6,12 +6,20 @@ import { useClubSwitcherViewModel } from '../viewModel/useClubSwitcherViewModel'
 import { ClubMonogram } from './ClubMonogram'
 
 /** Tên CLB hiện hành luôn hiện ở đầu trang, bấm để chuyển CLB (FR-ACC-06, IF-01). */
-export function ClubSwitcher({ routeClubId, className }: { routeClubId: string | undefined; className?: string }) {
+export function ClubSwitcher({ routeClubId, clubTotal, className }: { routeClubId: string | undefined; clubTotal?: (clubId: string) => number; className?: string }) {
   const vm = useClubSwitcherViewModel(routeClubId)
+  const pendingOf = (clubId: string) => (clubId !== vm.current?.clubId ? (clubTotal?.(clubId) ?? 0) : 0)
+  const othersPending = vm.memberships.some((membership) => pendingOf(membership.clubId) > 0)
 
   return (
     <DropdownMenu>
+      {othersPending && (
+        <span id="club-switcher-pending" hidden>
+          CLB khác đang có việc chờ bạn xử lý
+        </span>
+      )}
       <DropdownMenuTrigger
+        aria-describedby={othersPending ? 'club-switcher-pending' : undefined}
         className={cn(
           'group flex h-11 min-w-0 items-center gap-2.5 rounded-xl border bg-card/70 py-1 pr-2 pl-1.5 text-left shadow-sm transition-colors hover:border-input/60 hover:bg-card',
           className,
@@ -39,7 +47,10 @@ export function ClubSwitcher({ routeClubId, className }: { routeClubId: string |
           {/* Two lines on narrow screens so the current club name stays readable (IF-01). */}
           <span className="line-clamp-2 text-sm leading-tight font-bold sm:line-clamp-1">{vm.current?.clubName ?? vm.guestClub?.clubName ?? 'Chưa chọn CLB'}</span>
         </span>
-        <ChevronsUpDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        <span className="relative shrink-0">
+          <ChevronsUpDown aria-hidden className="size-4 text-muted-foreground" />
+          {othersPending && <span aria-hidden className="absolute -top-1.5 -right-1 size-2.5 rounded-full bg-destructive ring-2 ring-card" />}
+        </span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-72">
         <DropdownMenuLabel>Chuyển CLB</DropdownMenuLabel>
@@ -47,6 +58,12 @@ export function ClubSwitcher({ routeClubId, className }: { routeClubId: string |
           <DropdownMenuItem key={membership.clubId} onSelect={() => vm.select(membership.clubId)}>
             <ClubMonogram clubId={membership.clubId} shortName={membership.shortName} logoUrl={membership.logoUrl} className="size-7 rounded-lg text-2xs" />
             <span className="min-w-0 flex-1 truncate">{membership.clubName}</span>
+            {pendingOf(membership.clubId) > 0 && (
+              <span className="flex items-center">
+                <span aria-hidden className="size-2.5 rounded-full bg-destructive" />
+                <span className="sr-only">, có việc đang chờ</span>
+              </span>
+            )}
             {membership.clubId === vm.current?.clubId && <Check aria-label="Đang chọn" className="text-primary!" />}
           </DropdownMenuItem>
         ))}

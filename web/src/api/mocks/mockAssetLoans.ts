@@ -10,7 +10,7 @@ import { assetLoanTarget, notify } from './mockNotifications'
 import { registerJob, SYSTEM_ACTOR } from './mockSchedule'
 import { nowIso, vnToday } from './mockTime'
 
-function loanActions(loan: DbAssetLoan, viewerId: string): LoanAction[] {
+export function loanActions(loan: DbAssetLoan, viewerId: string): LoanAction[] {
   if (loan.status === 'PENDING') return [...(managesAssets(viewerId, loan.clubId, 'AST-02') ? (['APPROVE', 'REJECT'] as const) : []), ...(loan.borrowerId === viewerId ? (['WITHDRAW'] as const) : [])]
   return loan.status === 'ON_LOAN' && managesAssets(viewerId, loan.clubId, 'AST-03') ? ['RECEIVE_RETURN'] : []
 }

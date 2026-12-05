@@ -15,6 +15,7 @@ declare module '@tanstack/react-query' {
 }
 
 export const sessionQueryKey = ['session'] as const
+export const navCountsQueryRoot = ['navCounts'] as const
 
 /** Bỏ mọi dữ liệu của người dùng trước đó (trừ phiên) để tài khoản sau không thấy cache cũ (SRS 3.5, BR-SEC-01). */
 export function clearUserScopedQueries(client: QueryClient): void {
@@ -35,6 +36,7 @@ export function createQueryClient(): QueryClient {
       },
     }),
     mutationCache: new MutationCache({
+      onSuccess: () => void client.invalidateQueries({ queryKey: navCountsQueryRoot }),
       onError: (error, _variables, _result, mutation) => {
         if (isUnauthorized(error) && !mutation.meta?.authRequest) void client.invalidateQueries({ queryKey: sessionQueryKey })
         if (!mutation.meta?.silentError) toast.error(getErrorMessage(error))

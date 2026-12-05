@@ -69,7 +69,7 @@ export function canListAdvances(userId: string, fund: DbFund): boolean {
   return (event !== undefined && isEventLead(userId, event)) || db.advances.some((advance) => advance.fundId === fund.id && advance.requesterId === userId)
 }
 
-function advanceActions(userId: string, advance: DbAdvance): AdvanceAction[] {
+export function advanceActions(userId: string, advance: DbAdvance): AdvanceAction[] {
   const fund = fundOfAdvance(advance)
   if (!fund) return []
   const actions: AdvanceAction[] = []

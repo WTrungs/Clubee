@@ -287,7 +287,7 @@ function adjustable(transaction: DbTransaction): boolean {
 const canCancelExpense = (userId: string, transaction: DbTransaction) => transaction.proposerId === userId || can(userId, transaction.clubId, 'FIN-04')
 
 /** ST-EXP: rút khi còn Đề xuất (người tạo); duyệt, từ chối (ban chủ nhiệm khác người tạo, BR-ACL-01); ghi sổ khoản chi đã duyệt (Thủ quỹ) hoặc hủy (người đề xuất, ban chủ nhiệm); điều chỉnh khoản đã ghi sổ (Thủ quỹ). */
-function transactionActions(userId: string, transaction: DbTransaction): TransactionAction[] {
+export function transactionActions(userId: string, transaction: DbTransaction): TransactionAction[] {
   const actions: TransactionAction[] = []
   if (transaction.status === 'PROPOSED') {
     if (transaction.proposerId === userId) actions.push('WITHDRAW')

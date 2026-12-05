@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { loginAs, snap } from './helpers.ts'
+import { loginAs, settleToast, snap } from './helpers.ts'
 
 test.describe('Thanh bên', () => {
   test('thu gọn thanh bên, rê chuột vào icon thấy tên mục, tải lại vẫn thu gọn', async ({ page }, testInfo) => {
@@ -26,5 +26,58 @@ test.describe('Thanh bên', () => {
     await expect(sidebar).toHaveCSS('width', '256px')
     await expect(nav.getByRole('link', { name: 'Thành viên', exact: true })).toContainText('Thành viên')
     await snap(page, testInfo, 'sidebarExpanded', { fullPage: false })
+  })
+})
+
+test.describe('Số việc đang chờ', () => {
+  test('menu có số việc chờ của mục, xử lý xong thì số giảm; thanh bên thu gọn còn chấm', async ({ page }, testInfo) => {
+    const narrow = (page.viewportSize()?.width ?? 1440) < 1024
+    await loginAs(page, 'anh.nguyen@demo.test')
+    await page.goto('/clubs/c-guitar/assets?tab=loans')
+    const assetsLink = async () => {
+      if (narrow) {
+        const menu = page.getByRole('button', { name: 'Mở menu' })
+        await expect(menu).toHaveAccessibleDescription('Có việc đang chờ bạn xử lý')
+        await menu.click()
+      }
+      return page.getByRole('navigation', { name: 'Điều hướng chính' }).getByRole('link', { name: 'Tài sản', exact: true }).filter({ visible: true })
+    }
+    const closeMenu = async () => {
+      if (!narrow) return
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog', { name: 'Menu' })).toHaveCount(0)
+    }
+
+    let link = await assetsLink()
+    await expect(link).toHaveAccessibleDescription('3 việc đang chờ bạn xử lý')
+    await expect(link).toContainText('3')
+    await expect(page.getByRole('navigation', { name: 'Điều hướng chính' }).getByRole('link', { name: 'Thành viên', exact: true }).filter({ visible: true })).toHaveAccessibleDescription(
+      '3 việc đang chờ bạn xử lý',
+    )
+    await snap(page, testInfo, 'navCounts', { fullPage: false })
+    await closeMenu()
+
+    await expect(page.getByRole('tab', { name: /^Lượt mượn/ })).toContainText('3')
+    const cajon = page.getByRole('article', { name: '1 Trống cajon của Lê Thu Hà' })
+    await cajon.getByRole('button', { name: 'Từ chối' }).click()
+    const reject = page.getByRole('dialog', { name: 'Từ chối yêu cầu mượn' })
+    await reject.getByRole('textbox', { name: 'Lý do' }).fill('Trống đang bảo dưỡng.')
+    await reject.getByRole('button', { name: 'Từ chối' }).click()
+    await settleToast(page, 'Đã từ chối yêu cầu mượn.')
+    await expect(page.getByRole('tab', { name: /^Lượt mượn/ })).toContainText('2')
+
+    link = await assetsLink()
+    await expect(link).toHaveAccessibleDescription('2 việc đang chờ bạn xử lý')
+    await closeMenu()
+    if (narrow) return
+
+    const sidebar = page.getByRole('complementary', { name: 'Thanh bên' })
+    await sidebar.getByRole('button', { name: 'Thu gọn thanh bên' }).click()
+    await expect(sidebar).toHaveCSS('width', '72px')
+    const collapsed = sidebar.getByRole('link', { name: 'Tài sản', exact: true })
+    await expect(collapsed).toHaveAccessibleDescription('2 việc đang chờ bạn xử lý')
+    await collapsed.hover()
+    await expect(page.getByRole('tooltip', { name: 'Tài sản (2)' })).toBeVisible()
+    await snap(page, testInfo, 'navCountsCollapsed', { fullPage: false })
   })
 })
