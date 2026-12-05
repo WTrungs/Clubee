@@ -14,6 +14,8 @@ import { EmptyState, ErrorState } from '@/shared/ui/StateViews'
 import { Tabs, TabsBar, TabsContent } from '@/shared/ui/Tabs'
 import type { ClubDirectoryEntry } from '../model/clubTypes'
 import { directoryState, useClubDirectoryViewModel } from '../viewModel/useClubDirectoryViewModel'
+import { useOpenActivitiesViewModel } from '../viewModel/usePublicClubViewModels'
+import { OpenActivitiesPanel } from './ActivityViews'
 import { ClubContactList } from './ClubContactList'
 import { ClubCover } from './ClubCover'
 
@@ -104,6 +106,7 @@ function DirectoryPanel() {
 
 const TABS = [
   { value: 'directory', label: 'Danh sách CLB' },
+  { value: 'activities', label: 'Hoạt động đang mở' },
   { value: 'recruitments', label: 'Đợt tuyển đang mở' },
   { value: 'applications', label: 'Đơn của tôi' },
 ]
@@ -112,6 +115,7 @@ const TABS = [
 export function ClubDirectoryPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const tab = TABS.find((candidate) => candidate.value === searchParams.get('tab'))?.value ?? 'directory'
+  const activities = useOpenActivitiesViewModel('member', tab === 'activities')
   return (
     <div>
       <PageHeader title="Tìm CLB" />
@@ -119,6 +123,9 @@ export function ClubDirectoryPage() {
         <TabsBar aria-label="Tìm CLB" active={tab} items={TABS} />
         <TabsContent value="directory" className="pt-5">
           <DirectoryPanel />
+        </TabsContent>
+        <TabsContent value="activities" className="pt-5">
+          <OpenActivitiesPanel vm={activities} />
         </TabsContent>
         <TabsContent value="recruitments" className="pt-5">
           <OpenRecruitmentsPanel active={tab === 'recruitments'} />

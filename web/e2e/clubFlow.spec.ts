@@ -62,6 +62,18 @@ test.describe('CLB', () => {
     await snap(page, testInfo, 'clubDirectoryContacts')
   })
 
+  test('Tổng quan có sự kiện sắp tới và đã tổ chức kèm số người có mặt', async ({ page }, testInfo) => {
+    await loginAs(page, 'anh.nguyen@demo.test')
+    await page.goto('/clubs/c-guitar')
+    await expect(page.getByRole('list', { name: 'Sự kiện sắp tới' })).toContainText('Đêm nhạc Mùa đông')
+    await page.getByRole('tab', { name: 'Đã tổ chức' }).click()
+    const past = page.getByRole('list', { name: 'Sự kiện đã tổ chức' })
+    await expect(past.getByRole('listitem')).toHaveCount(5)
+    await expect(past.getByRole('listitem').first()).toContainText('Giao lưu guitar cùng CLB bạn')
+    await expect(past.getByRole('listitem').first()).toContainText('2 người có mặt')
+    await snap(page, testInfo, 'clubOverviewPastEvents')
+  })
+
   test('thành viên thường xem liên hệ, nội quy nhưng không có nút sửa', async ({ page }) => {
     await loginAs(page, 'ha.le@demo.test')
     await page.goto('/clubs/c-guitar')
@@ -92,7 +104,7 @@ test.describe('CLB', () => {
 
     await openNavLink(page, 'Tài chính')
     await page.getByRole('region', { name: 'Số dư Quỹ chung' }).getByRole('button', { name: 'Đề xuất chi' }).click()
-    await expect(page.getByRole('dialog', { name: 'Đề xuất chi' }).getByText('Trên 500.000 đ phải có chứng từ.')).toBeVisible()
+    await expect(page.getByRole('dialog', { name: 'Đề xuất chi' }).getByText(/số thực chi trên 500.000 đ phải có hóa đơn/)).toBeVisible()
   })
 
   test('chủ nhiệm đổi hạn hủy đăng ký và mốc học kỳ, mở lại thấy giá trị mới', async ({ page }, testInfo) => {

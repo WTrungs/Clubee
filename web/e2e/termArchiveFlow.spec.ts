@@ -27,7 +27,9 @@ test.describe('Tra cứu nhiệm kỳ đã qua', () => {
     await expect(page.getByText('Hồ Tấn Đạt').first()).toBeVisible()
 
     await page.getByRole('tab', { name: 'Sự kiện' }).click()
-    await expect(page.getByText('Không có sự kiện nào bắt đầu trong nhiệm kỳ')).toBeVisible()
+    const events = page.getByRole('list', { name: 'Sự kiện trong nhiệm kỳ' })
+    await expect(events).toContainText('Đêm nhạc Xuân')
+    await expect(events).toContainText('Ngày hội chào tân sinh viên')
 
     await page.getByRole('tab', { name: 'Sổ quỹ' }).click()
     // Dữ liệu mẫu chỉ có giao dịch từ 60 ngày trước, sau khi nhiệm kỳ cũ đóng; số liệu kỳ cũ được kiểm ở test đơn vị.

@@ -697,6 +697,77 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/PublicClubProfile' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /public/clubs/{clubId}/activities:
+    get:
+      tags: [CLB]
+      operationId: listPublicPastActivities
+      summary: Hoạt động đã tổ chức của CLB trên trang công khai (FR-CLB-05)
+      description: >-
+        Không cần đăng nhập. Sự kiện bật hiện trong hoạt động công khai, Đã kết thúc hoặc Đã đóng, mới nhất trước, 6 hoạt động một trang.
+        Chỉ tên, thời gian, địa điểm, đoạn mô tả; không có BTC hay tên người. Lỗi 404 `CLUB_NOT_FOUND`.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - $ref: '#/components/parameters/Page'
+      responses:
+        '200':
+          description: Trang hoạt động.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicActivityPage' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /public/activities:
+    get:
+      tags: [CLB]
+      operationId: listOpenActivities
+      summary: Hoạt động đang mở của mọi CLB (FR-CLB-05, 07)
+      description: >-
+        Không cần đăng nhập. Gom sự kiện mở cho khách đang nhận đăng ký và đợt tuyển đang nhận đơn của các CLB đang hoạt động,
+        hạn gần nhất trước. `q` tìm theo tên hoạt động hoặc tên CLB, `field` lọc lĩnh vực CLB.
+      security: []
+      parameters:
+        - name: type
+          in: query
+          schema: { $ref: '#/components/schemas/OpenActivityType' }
+        - name: field
+          in: query
+          schema: { type: string }
+        - $ref: '#/components/parameters/Q'
+        - $ref: '#/components/parameters/Page'
+        - name: size
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 12 }
+      responses:
+        '200':
+          description: Trang hoạt động.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OpenActivityPage' }
+  /me/open-activities:
+    get:
+      tags: [CLB]
+      operationId: listOpenActivitiesForMe
+      summary: Hoạt động đang mở ở các CLB người gọi chưa tham gia
+      description: Như `/public/activities` nhưng bỏ các CLB người gọi đang là thành viên hoặc đang chờ duyệt vào.
+      parameters:
+        - name: type
+          in: query
+          schema: { $ref: '#/components/schemas/OpenActivityType' }
+        - name: field
+          in: query
+          schema: { type: string }
+        - $ref: '#/components/parameters/Q'
+        - $ref: '#/components/parameters/Page'
+        - name: size
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 12 }
+      responses:
+        '200':
+          description: Trang hoạt động.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OpenActivityPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /public/clubs/{clubId}/news:
     get:
       tags: [CLB]
@@ -9583,8 +9654,12 @@ components:
       allOf:
         - $ref: '#/components/schemas/PublicClubCard'
         - type: object
-          required: [openRecruitments, news, guestEvents]
+          required: [openRecruitments, news, guestEvents, ongoingActivities]
           properties:
+            ongoingActivities:
+              type: array
+              description: Sự kiện bật hiện trong hoạt động công khai, đang diễn ra.
+              items: { $ref: '#/components/schemas/PublicActivitySummary' }
             news:
               type: array
               description: 6 tin đã xuất bản mới nhất (FR-CLB-07).
@@ -9612,6 +9687,61 @@ components:
                         id: { type: string }
                         name: { type: string }
                         quota: { type: integer, minimum: 1 }
+    PublicActivitySummary:
+      type: object
+      required: [id, name, startAt, endAt, format, location, excerpt]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        startAt: { type: string, format: date-time }
+        endAt: { type: string, format: date-time }
+        format: { $ref: '#/components/schemas/EventFormat' }
+        location: { $ref: '#/components/schemas/NullableString' }
+        excerpt: { type: string, description: Đoạn đầu của mô tả, tối đa 160 ký tự. }
+    PublicActivityPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [content]
+          properties:
+            content:
+              type: array
+              items: { $ref: '#/components/schemas/PublicActivitySummary' }
+    OpenActivityType:
+      type: string
+      enum: [EVENT, RECRUITMENT]
+    OpenActivity:
+      type: object
+      required: [type, id, clubId, clubName, clubField, name]
+      description: >-
+        Sự kiện mở cho khách đang nhận đăng ký (`type` EVENT, có `startAt`, `endAt`, `format`, `location`, `seatsLeft`,
+        `registrationDeadline`) hoặc đợt tuyển đang nhận đơn (`type` RECRUITMENT, có `closesAt`, `departments`).
+      properties:
+        type: { $ref: '#/components/schemas/OpenActivityType' }
+        id: { type: string }
+        clubId: { type: string }
+        clubName: { type: string }
+        clubField: { type: string }
+        name: { type: string }
+        startAt: { type: string, format: date-time }
+        endAt: { type: string, format: date-time }
+        format: { $ref: '#/components/schemas/EventFormat' }
+        location: { $ref: '#/components/schemas/NullableString' }
+        seatsLeft: { type: [integer, 'null'] }
+        registrationDeadline: { $ref: '#/components/schemas/NullableDateTime' }
+        closesAt: { type: string, format: date-time }
+        departments:
+          type: array
+          items: { type: string }
+    OpenActivityPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [content]
+          properties:
+            content:
+              type: array
+              items: { $ref: '#/components/schemas/OpenActivity' }
     PublicNewsSummary:
       type: object
       required: [id, title, excerpt, imageUrl, publishedAt]
@@ -11729,7 +11859,9 @@ components:
         - waitlistCount
         - registrationDeadline
         - openToGuests
+        - publicActivity
         - status
+        - attendedCount
         - lead
         - myRegistration
       properties:
@@ -11747,7 +11879,11 @@ components:
         waitlistCount: { type: integer }
         registrationDeadline: { $ref: '#/components/schemas/NullableDateTime' }
         openToGuests: { type: boolean }
+        publicActivity: { type: boolean, description: Hiện trên trang công khai của CLB khi Đang diễn ra và sau khi kết thúc (FR-CLB-05). }
         status: { $ref: '#/components/schemas/EventStatus' }
+        attendedCount:
+          type: [integer, 'null']
+          description: Số người Có mặt hoặc Đi muộn; chỉ có khi sự kiện Đã kết thúc hoặc Đã đóng.
         lead:
           oneOf:
             - $ref: '#/components/schemas/PersonRef'
@@ -12108,6 +12244,7 @@ components:
         capacity: { type: [integer, 'null'], minimum: 1 }
         registrationDeadline: { $ref: '#/components/schemas/NullableDateTime' }
         openToGuests: { type: boolean }
+        publicActivity: { type: boolean, description: 'Không gửi thì lấy theo `openToGuests`.' }
         leadUserId:
           type: [string, 'null']
           description: Ban chủ nhiệm tạo sự kiện thì chỉ định Trưởng BTC (FR-EVT-01); đề xuất thì để `null`.

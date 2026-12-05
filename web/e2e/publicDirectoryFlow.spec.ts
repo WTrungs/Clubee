@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { closeFilters, loginAs, openFilters, snap } from './helpers.ts'
+import { closeFilters, expectNoHorizontalScroll, loginAs, openFilters, snap } from './helpers.ts'
 
 test.describe('Danh sách CLB công khai (FR-CLB-05)', () => {
   test('khách tìm CLB, xem trang CLB rồi đăng nhập để nộp đơn', async ({ page }, testInfo) => {
@@ -43,6 +43,40 @@ test.describe('Danh sách CLB công khai (FR-CLB-05)', () => {
     await expect(page.getByRole('link', { name: 'Đăng nhập', exact: true })).toHaveCount(0)
     await page.getByRole('link', { name: 'Vào ứng dụng' }).click()
     await page.waitForURL('**/clubs')
+  })
+
+  test('khách xem hoạt động đang mở của mọi CLB và hoạt động đã tổ chức của một CLB', async ({ page }, testInfo) => {
+    await page.goto('/explore')
+    await page.getByRole('tab', { name: 'Hoạt động đang mở' }).click()
+    await expect(page).toHaveURL(/tab=activities/)
+    const activities = page.getByRole('list', { name: 'Hoạt động đang mở' })
+    await expect(activities.getByRole('link', { name: /Đêm nhạc Mùa đông/ })).toBeVisible()
+    await expect(activities.getByRole('link', { name: /Đợt tuyển/ }).first()).toBeVisible()
+    await snap(page, testInfo, 'publicActivities')
+    await (await openFilters(page)).getByRole('combobox', { name: 'Loại' }).selectOption('RECRUITMENT')
+    await closeFilters(page)
+    await expect(activities.getByRole('link', { name: /Đêm nhạc Mùa đông/ })).toHaveCount(0)
+    await expect(activities.getByRole('link', { name: /Đợt tuyển/ }).first()).toBeVisible()
+
+    await page.goto('/explore/c-guitar')
+    await expect(page.getByRole('region', { name: 'Đang diễn ra' })).toContainText('Livestream hướng dẫn bấm hợp âm')
+    const past = page.getByRole('list', { name: 'Hoạt động đã tổ chức' })
+    await expect(past.getByRole('listitem')).toHaveCount(6)
+    await expect(past.getByRole('listitem').first()).toContainText('Giao lưu guitar cùng CLB bạn')
+    await page.getByRole('region', { name: /Đã tổ chức/ }).getByRole('button', { name: 'Xem thêm' }).click()
+    await expect(past.getByRole('listitem')).toHaveCount(7)
+    await expect(page.getByRole('button', { name: 'Xem thêm' })).toHaveCount(0)
+    await expect(past).not.toContainText('Thu âm bài hát của CLB')
+    await expectNoHorizontalScroll(page)
+    await snap(page, testInfo, 'publicClubActivities')
+  })
+
+  test('trong ứng dụng, hoạt động đang mở không gồm CLB mình đang tham gia', async ({ page }) => {
+    await loginAs(page, 'tu.chau@demo.test')
+    await page.goto('/directory?tab=activities')
+    const activities = page.getByRole('list', { name: 'Hoạt động đang mở' })
+    await expect(activities.getByRole('link', { name: /Đêm nhạc Mùa đông/ })).toBeVisible()
+    await expect(activities).not.toContainText('CLB Tiếng Anh Giao tiếp')
   })
 
   test('CLB không có thì báo không tìm thấy', async ({ page }) => {

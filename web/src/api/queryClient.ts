@@ -23,16 +23,13 @@ export function clearUserScopedQueries(client: QueryClient): void {
 }
 
 export function createQueryClient(): QueryClient {
+  let signedIn = false
   const client: QueryClient = new QueryClient({
     queryCache: new QueryCache({
       onError: (error, query) => {
         if (isUnauthorized(error) && query.queryKey[0] !== sessionQueryKey[0]) {
           void client.invalidateQueries({ queryKey: sessionQueryKey })
         }
-      },
-      onSuccess: (data, query) => {
-        // The session resolved to nobody (logged out or expired): drop everything the previous user loaded.
-        if (query.queryKey[0] === sessionQueryKey[0] && data === null) clearUserScopedQueries(client)
       },
     }),
     mutationCache: new MutationCache({
@@ -53,6 +50,13 @@ export function createQueryClient(): QueryClient {
       },
       mutations: { retry: false },
     },
+  })
+  client.getQueryCache().subscribe((event) => {
+    if (event.type !== 'updated' || event.action.type !== 'success' || event.query.queryKey[0] !== sessionQueryKey[0]) return
+    const data: unknown = event.action.data
+    // The session went from a user to nobody (logged out or expired): drop everything the previous user loaded.
+    if (data === null && signedIn) clearUserScopedQueries(client)
+    signedIn = data !== null && data !== undefined
   })
   return client
 }

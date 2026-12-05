@@ -67,7 +67,9 @@ export interface EventSummary {
   waitlistCount: number
   registrationDeadline: string | null
   openToGuests: boolean
+  publicActivity: boolean
   status: EventStatus
+  attendedCount: number | null
   lead: PersonRef | null
   myRegistration: MyRegistration | null
 }
@@ -303,6 +305,7 @@ export interface CreateEventRequest {
   capacity: number | null
   registrationDeadline: string | null
   openToGuests: boolean
+  publicActivity: boolean
   /** Ban chủ nhiệm tạo sự kiện thì chỉ định Trưởng BTC (FR-EVT-01); đề xuất thì để trống. */
   leadUserId: string | null
 }

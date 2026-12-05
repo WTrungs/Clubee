@@ -89,6 +89,7 @@ export function EventOverviewTab({ event }: { event: EventDetail }) {
           </Fact>
         )}
         <Fact label="Mở cho khách">{event.openToGuests ? 'Có, đăng ký trên trang công khai' : 'Không, chỉ thành viên'}</Fact>
+        <Fact label="Hoạt động công khai">{event.publicActivity ? 'Có, hiện trên trang công khai của CLB' : 'Không'}</Fact>
       </motion.dl>
     </div>
   )

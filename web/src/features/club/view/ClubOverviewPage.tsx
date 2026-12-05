@@ -12,11 +12,13 @@ import {
   Power,
   Settings2,
   SlidersHorizontal,
+  UserCheck,
   UsersRound,
   type LucideIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
+import type { EventSummary } from "@/features/event/model/eventTypes";
 import { EventStatusBadge } from "@/features/event/view/EventMeta";
 import { formatEventTime } from "@/features/event/viewModel/eventDisplay";
 import { ComposeAnnouncementSheet } from "@/features/notification/view/ComposeAnnouncementSheet";
@@ -42,6 +44,7 @@ import {
 } from "@/shared/ui/DropdownMenu";
 import { Skeleton } from "@/shared/ui/Skeleton";
 import { EmptyState, ErrorState } from "@/shared/ui/StateViews";
+import { Tabs, TabsBar, TabsContent } from "@/shared/ui/Tabs";
 import type { Tone } from "@/shared/ui/tone";
 import { toneVariants } from "@/shared/ui/tone";
 import { useClubOverviewViewModel } from "../viewModel/useClubOverviewViewModel";
@@ -114,6 +117,78 @@ function Panel({
       </header>
       <div className="flex-1 p-3">{children}</div>
     </section>
+  );
+}
+
+function EventRows({
+  clubId,
+  events,
+  loading,
+  error,
+  onRetry,
+  emptyTitle,
+  label,
+  showAttendance = false,
+}: {
+  clubId: string;
+  events: EventSummary[];
+  loading: boolean;
+  error: Error | null;
+  onRetry: () => void;
+  emptyTitle: string;
+  label: string;
+  showAttendance?: boolean;
+}) {
+  if (loading)
+    return (
+      <div
+        className="space-y-2 p-2"
+        role="status"
+        aria-label="Đang tải sự kiện"
+      >
+        <Skeleton className="h-16 w-full" />
+        <Skeleton className="h-16 w-full" />
+      </div>
+    );
+  if (error)
+    return <ErrorState error={error} onRetry={onRetry} className="border-0" />;
+  if (events.length === 0)
+    return (
+      <EmptyState icon={CalendarDays} title={emptyTitle} className="border-0" />
+    );
+  return (
+    <motion.ul
+      aria-label={label}
+      variants={listVariants}
+      initial="initial"
+      animate="animate"
+      className="space-y-1"
+    >
+      {events.map((event) => (
+        <motion.li key={event.id} variants={itemVariants}>
+          <Link
+            to={`/clubs/${clubId}/events/${event.id}`}
+            className="flex items-start gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-muted"
+          >
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold">
+                {event.name}
+              </span>
+              <span className="block text-xs text-muted-foreground">
+                {formatEventTime(event)}
+              </span>
+              {showAttendance && event.attendedCount !== null && (
+                <span className="mt-0.5 flex items-center gap-1 text-xs font-medium text-muted-foreground">
+                  <UserCheck aria-hidden className="size-3.5" />
+                  {event.attendedCount} người có mặt
+                </span>
+              )}
+            </span>
+            <EventStatusBadge status={event.status} />
+          </Link>
+        </motion.li>
+      ))}
+    </motion.ul>
   );
 }
 
@@ -329,7 +404,7 @@ export function ClubOverviewPage() {
         </Panel>
 
         <Panel
-          title="Sự kiện sắp tới"
+          title="Sự kiện"
           icon={CalendarDays}
           action={
             <Link
@@ -341,57 +416,40 @@ export function ClubOverviewPage() {
             </Link>
           }
         >
-          {vm.eventsLoading && (
-            <div
-              className="space-y-2 p-2"
-              role="status"
-              aria-label="Đang tải sự kiện"
-            >
-              <Skeleton className="h-16 w-full" />
-              <Skeleton className="h-16 w-full" />
-            </div>
-          )}
-          {vm.eventsError && (
-            <ErrorState
-              error={vm.eventsError}
-              onRetry={vm.retryEvents}
-              className="border-0"
+          <Tabs value={vm.eventsTab} onValueChange={vm.setEventsTab}>
+            <TabsBar
+              aria-label="Sự kiện"
+              active={vm.eventsTab}
+              className="mb-2"
+              items={[
+                { value: "upcoming", label: "Sắp tới" },
+                { value: "past", label: "Đã tổ chức" },
+              ]}
             />
-          )}
-          {!vm.eventsLoading && !vm.eventsError && vm.upcoming.length === 0 && (
-            <EmptyState
-              icon={CalendarDays}
-              title="Chưa có sự kiện sắp tới"
-              className="border-0"
-            />
-          )}
-          {vm.upcoming.length > 0 && (
-            <motion.ul
-              variants={listVariants}
-              initial="initial"
-              animate="animate"
-              className="space-y-1"
-            >
-              {vm.upcoming.map((event) => (
-                <motion.li key={event.id} variants={itemVariants}>
-                  <Link
-                    to={`/clubs/${club.id}/events/${event.id}`}
-                    className="flex items-start gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-muted"
-                  >
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-semibold">
-                        {event.name}
-                      </span>
-                      <span className="block text-xs text-muted-foreground">
-                        {formatEventTime(event)}
-                      </span>
-                    </span>
-                    <EventStatusBadge status={event.status} />
-                  </Link>
-                </motion.li>
-              ))}
-            </motion.ul>
-          )}
+            <TabsContent value="upcoming">
+              <EventRows
+                clubId={club.id}
+                events={vm.upcoming}
+                loading={vm.eventsLoading}
+                error={vm.eventsError}
+                onRetry={vm.retryEvents}
+                emptyTitle="Chưa có sự kiện sắp tới"
+                label="Sự kiện sắp tới"
+              />
+            </TabsContent>
+            <TabsContent value="past">
+              <EventRows
+                clubId={club.id}
+                events={vm.past}
+                loading={vm.pastLoading}
+                error={vm.pastError}
+                onRetry={vm.retryPast}
+                emptyTitle="Chưa có sự kiện nào đã tổ chức"
+                label="Sự kiện đã tổ chức"
+                showAttendance
+              />
+            </TabsContent>
+          </Tabs>
         </Panel>
       </div>
 

@@ -101,6 +101,7 @@ describe('event lifecycle (ST-EVT)', () => {
       capacity: null,
       registrationDeadline: null,
       openToGuests: false,
+      publicActivity: false,
     }
     signInAs('u-anh')
     expect((await eventRepository.create('c-guitar', { ...base, leadUserId: 'u-kiet' })).status).toBe('APPROVED')

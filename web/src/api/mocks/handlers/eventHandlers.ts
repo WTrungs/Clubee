@@ -62,6 +62,7 @@ import { isBoardAppointee, openHandoverOf } from '../mockTerms'
 import { nowIso } from '../mockTime'
 import { recordEventRolePoints } from '../mockContributions'
 import { eventReport } from '../mockEventReport'
+import { attendedCountOf } from '../mockPublicActivities'
 import type { DbEvent, DbEventStaff, DbRegistration, DbScheduleChange, DbSubcommittee } from '../seed/eventSeed'
 
 const CANCELLABLE: EventStatus[] = ['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'REGISTRATION_OPEN']
@@ -140,7 +141,9 @@ function toSummary(event: DbEvent, userId: string): EventSummary {
     waitlistCount: registrations.filter((registration) => registration.status === 'WAITLISTED').length,
     registrationDeadline: event.registrationDeadline,
     openToGuests: event.openToGuests,
+    publicActivity: event.publicActivity,
     status: event.status,
+    attendedCount: event.status === 'ENDED' || event.status === 'CLOSED' ? attendedCountOf(event.id) : null,
     lead: leadId ? person(leadId) : null,
     myRegistration: myRegistration(userId, event),
   }
@@ -405,6 +408,7 @@ export const eventHandlers = [
       capacity: body.capacity ?? null,
       registrationDeadline: body.registrationDeadline ?? null,
       openToGuests: Boolean(body.openToGuests),
+      publicActivity: typeof body.publicActivity === 'boolean' ? body.publicActivity : Boolean(body.openToGuests),
       staffSignupOpen: false,
       status: creates ? 'APPROVED' : 'DRAFT',
       statusBeforeCancel: null,

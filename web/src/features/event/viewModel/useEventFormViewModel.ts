@@ -38,6 +38,7 @@ function defaults(): EventFormValues {
     deadlineDate: '',
     deadlineTime: '',
     openToGuests: false,
+    publicActivity: false,
     leadUserId: '',
   }
 }
@@ -52,7 +53,7 @@ export function useEventFormViewModel(clubId: string, mode: EventFormMode, onDon
     resolver: zodResolver(mode === 'create' ? createEventFormSchema : eventFormSchema),
     defaultValues: defaults(),
   })
-  const [format, openToGuests] = useWatch({ control: form.control, name: ['format', 'openToGuests'] })
+  const [format, openToGuests, publicActivity] = useWatch({ control: form.control, name: ['format', 'openToGuests', 'publicActivity'] })
   const leads = useQuery({
     queryKey: eventQueryKeys.leadCandidates(clubId),
     queryFn: () => eventRepository.leadCandidates(clubId),
@@ -72,6 +73,7 @@ export function useEventFormViewModel(clubId: string, mode: EventFormMode, onDon
         capacity: values.capacity ? Number(values.capacity) : null,
         registrationDeadline: values.deadlineDate ? parseVnDateTime(values.deadlineDate, values.deadlineTime) : null,
         openToGuests: values.openToGuests,
+        publicActivity: values.publicActivity,
         leadUserId: mode === 'create' ? values.leadUserId : null,
       }),
     meta: { silentError: true },
@@ -98,7 +100,12 @@ export function useEventFormViewModel(clubId: string, mode: EventFormMode, onDon
     format,
     openToGuests,
     setFormat: (value: EventFormValues['format']) => form.setValue('format', value, { shouldValidate: form.formState.isSubmitted }),
-    setOpenToGuests: (value: boolean) => form.setValue('openToGuests', value),
+    setOpenToGuests: (value: boolean) => {
+      form.setValue('openToGuests', value)
+      if (!form.getFieldState('publicActivity').isTouched) form.setValue('publicActivity', value)
+    },
+    publicActivity,
+    setPublicActivity: (value: boolean) => form.setValue('publicActivity', value, { shouldDirty: true, shouldTouch: true }),
     leadCandidates: leads.data ?? [],
     leadsLoading: leads.isPending && mode === 'create',
     leadsError: leads.error ? getErrorMessage(leads.error) : null,

@@ -1,6 +1,6 @@
 import { motion } from 'motion/react'
 import { SearchX } from 'lucide-react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { ClubMonogram } from '@/features/account/view/ClubMonogram'
 import { itemVariants, listVariants } from '@/shared/motion/presets'
 import { Badge } from '@/shared/ui/Badge'
@@ -9,16 +9,41 @@ import { Pagination, SearchInput } from '@/shared/ui/ListControls'
 import { PageHeader } from '@/shared/ui/PageHeader'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/StateViews'
-import { usePublicDirectoryViewModel } from '../viewModel/usePublicClubViewModels'
+import { Tabs, TabsBar, TabsContent } from '@/shared/ui/Tabs'
+import { useOpenActivitiesViewModel, usePublicDirectoryViewModel } from '../viewModel/usePublicClubViewModels'
+import { OpenActivitiesPanel } from './ActivityViews'
 import { ClubCover } from './ClubCover'
+
+const TABS = [
+  { value: 'clubs', label: 'Câu lạc bộ' },
+  { value: 'activities', label: 'Hoạt động đang mở' },
+]
 
 /** FR-CLB-05: danh bạ CLB đang hoạt động, ai cũng xem được kể cả khi chưa đăng nhập (SRS 3.5). */
 export function PublicDirectoryPage() {
-  const vm = usePublicDirectoryViewModel()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tab = searchParams.get('tab') === 'activities' ? 'activities' : 'clubs'
+  const activities = useOpenActivitiesViewModel('public', tab === 'activities')
   return (
     <div>
       <PageHeader title="Danh sách CLB" />
+      <Tabs value={tab} onValueChange={(value) => setSearchParams(value === 'clubs' ? {} : { tab: value }, { replace: true })}>
+        <TabsBar aria-label="Khám phá" active={tab} items={TABS} />
+        <TabsContent value="clubs" className="pt-5">
+          <ClubsPanel />
+        </TabsContent>
+        <TabsContent value="activities" className="pt-5">
+          <OpenActivitiesPanel vm={activities} />
+        </TabsContent>
+      </Tabs>
+    </div>
+  )
+}
 
+function ClubsPanel() {
+  const vm = usePublicDirectoryViewModel()
+  return (
+    <div>
       <FilterBar
         className="mb-5"
         search={<SearchInput label="Tìm CLB theo tên" placeholder="Tìm theo tên CLB…" value={vm.keyword} onValueChange={vm.setKeyword} />}

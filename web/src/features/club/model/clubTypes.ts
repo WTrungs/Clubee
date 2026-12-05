@@ -2,7 +2,7 @@ import type { PersonRef } from '@/api/commonTypes'
 import type { MemberStatus } from '@/features/account/model/accountTypes'
 import type { MembershipExit } from '@/features/member/model/memberTypes'
 import type { TermStatus } from '@/features/term/model/termTypes'
-import type { PublicEventSummary } from '@/features/event/model/eventTypes'
+import type { EventFormat, PublicEventSummary } from '@/features/event/model/eventTypes'
 import type { PublicNewsSummary } from '@/features/news/model/newsTypes'
 
 /** Hành động cấp CLB máy chủ cho phép người đang xem (quyền tính ở máy chủ, SRS 2.4). */
@@ -241,4 +241,52 @@ export interface PublicClubProfile extends PublicClubCard {
   news: PublicNewsSummary[]
   /** FR-CLB-07: sự kiện mở cho khách đang nhận đăng ký. */
   guestEvents: PublicEventSummary[]
+  ongoingActivities: PublicActivitySummary[]
+}
+
+export interface PublicActivitySummary {
+  id: string
+  name: string
+  startAt: string
+  endAt: string
+  format: EventFormat
+  location: string | null
+  excerpt: string
+}
+
+export const OPEN_ACTIVITY_TYPES = ['EVENT', 'RECRUITMENT'] as const
+export type OpenActivityType = (typeof OPEN_ACTIVITY_TYPES)[number]
+
+interface OpenActivityBase {
+  id: string
+  clubId: string
+  clubName: string
+  clubField: string
+  name: string
+}
+
+export interface OpenEventActivity extends OpenActivityBase {
+  type: 'EVENT'
+  startAt: string
+  endAt: string
+  format: EventFormat
+  location: string | null
+  seatsLeft: number | null
+  registrationDeadline: string | null
+}
+
+export interface OpenRecruitmentActivity extends OpenActivityBase {
+  type: 'RECRUITMENT'
+  closesAt: string
+  departments: string[]
+}
+
+export type OpenActivity = OpenEventActivity | OpenRecruitmentActivity
+
+export interface OpenActivityQuery {
+  type?: OpenActivityType
+  field?: string
+  q?: string
+  page?: number
+  size?: number
 }

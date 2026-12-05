@@ -227,7 +227,14 @@ export function createAttendanceSeed(): DbAttendance[] {
   const song: [AttendanceActivityType, string, null] = ['SESSION', 's-song-1', null]
   const exchange: [AttendanceActivityType, string, string] = ['EVENT', 'e-exchange', vnDate(-10)]
   const livestream: [AttendanceActivityType, string, string] = ['EVENT', 'e-livestream', vnDate(0)]
+  const archived = (eventId: string, daysAgo: number, userIds: string[]) =>
+    userIds.map((userId) => record(`a-${eventId.slice(2)}-${userId.slice(2)}`, ['EVENT', eventId, vnDate(-daysAgo)], userId, 'PRESENT', 'u-anh', vnDayAt(-daysAgo, 17, 55)))
   return [
+    ...archived('e-orientation', 95, ['u-anh', 'u-bao', 'u-huy', 'u-nam', 'u-kiet', 'u-linh']),
+    ...archived('e-spring', 120, ['u-anh', 'u-bao', 'u-huy', 'u-nam']),
+    ...archived('e-charity', 150, ['u-anh', 'u-huy', 'u-kiet']),
+    ...archived('e-recording', 175, ['u-anh', 'u-bao', 'u-nam']),
+    ...archived('e-fingerstyle-camp', 200, ['u-anh', 'u-nam', 'u-bao', 'u-huy', 'u-linh']),
     record('a-now-kiet', now, 'u-kiet', 'PRESENT', 'u-kiet', minutesFromNow(-28), { method: 'QR' }),
     record('a-now-bao', now, 'u-bao', 'PRESENT', 'u-anh', minutesFromNow(-25)),
     record('a-now-ha', now, 'u-ha', 'EXCUSED', 'u-anh', minutesFromNow(-24)),
