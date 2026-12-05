@@ -2,7 +2,6 @@ import { motion } from "motion/react";
 import { ArrowRight, FlaskConical } from "lucide-react";
 import { Link } from "react-router";
 import { itemVariants, listVariants } from "@/shared/motion/presets";
-import { Avatar } from "@/shared/ui/Avatar";
 import { Button } from "@/shared/ui/Button";
 import { FormAlert } from "@/shared/ui/FormAlert";
 import { FormField } from "@/shared/ui/FormField";
@@ -76,21 +75,23 @@ export function LoginPage() {
           aria-labelledby="demo-heading"
           className="rounded-2xl border border-dashed bg-card/70 p-3"
         >
-          <h2
-            id="demo-heading"
-            className="flex items-center gap-2 text-sm font-bold"
-          >
-            <FlaskConical aria-hidden className="size-4 text-primary" />
-            Tài khoản demo
-          </h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Mật khẩu cho các tài khoản demo là 8 ký tự bất kỳ
-          </p>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+            <h2
+              id="demo-heading"
+              className="flex items-center gap-2 text-sm font-bold"
+            >
+              <FlaskConical aria-hidden className="size-4 self-center text-primary" />
+              Tài khoản demo
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Mật khẩu là 8 ký tự bất kỳ
+            </p>
+          </div>
           <motion.ul
             variants={listVariants}
             initial="initial"
             animate="animate"
-            className="mt-2.5 grid grid-cols-3 gap-2"
+            className="mt-2 grid grid-cols-3 gap-1.5 sm:grid-cols-4 sm:gap-2"
           >
             {vm.demoAccounts.map((account) => (
               <motion.li
@@ -102,16 +103,14 @@ export function LoginPage() {
                   type="button"
                   title={account.description}
                   onClick={() => vm.pickDemoAccount(account.email)}
-                  className="flex min-h-12 w-full items-center gap-2 rounded-xl border bg-card px-2.5 py-2 text-left transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md"
+                  className="flex min-h-11 w-full min-w-0 flex-col justify-center rounded-xl border bg-card px-2 py-1.5 text-left transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md"
                 >
-                  <Avatar name={account.fullName} size="sm" className="max-sm:hidden" />
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-semibold">
-                      {account.roleLabel}
-                    </span>
-                    <span className="block truncate text-xs text-muted-foreground">
-                      {account.fullName}
-                    </span>
+                  <span className="block w-full truncate text-[13px] leading-tight font-semibold">
+                    {account.roleLabel}
+                  </span>
+                  {" "}
+                  <span className="block w-full truncate text-xs leading-tight text-muted-foreground">
+                    {account.fullName}
                   </span>
                 </button>
               </motion.li>
