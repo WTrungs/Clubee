@@ -16,10 +16,10 @@ import { uploadVouchers } from './uploadVouchers'
 const SERVER_FIELDS = ['amount', 'category', 'description'] as const
 
 /** FR-FIN-02: đề xuất chi từ quỹ đang xem với số dự kiến, báo giá không bắt buộc; chờ ban chủ nhiệm khác người đề xuất duyệt. */
-export function useProposeExpenseViewModel(fund: Pick<FundDetail, 'id' | 'receiptThreshold'>, onDone: () => void) {
+export function useProposeExpenseViewModel(fund: Pick<FundDetail, 'id' | 'receiptThreshold' | 'refundOnly'>, onDone: () => void) {
   const { clubId } = useCurrentClub()
   const queryClient = useQueryClient()
-  const form = useForm<ProposeExpenseValues>({ resolver: zodResolver(proposeExpenseSchema), defaultValues: { amount: '', description: '' } })
+  const form = useForm<ProposeExpenseValues>({ resolver: zodResolver(proposeExpenseSchema), defaultValues: { amount: '', description: '', ...(fund.refundOnly ? { category: 'REFUND' as const } : {}) } })
   const [files, setFiles] = useState<File[]>([])
   const uploaded = useRef(new Map<File, string>())
   const [serverErrorsApplied, setServerErrorsApplied] = useState(false)
@@ -52,7 +52,8 @@ export function useProposeExpenseViewModel(fund: Pick<FundDetail, 'id' | 'receip
   const serverFilesError = error instanceof ApiError ? (error.fieldErrors.find((fieldError) => fieldError.field === 'attachmentIds')?.message ?? null) : null
   return {
     form,
-    categories: EXPENSE_CATEGORIES,
+    categories: fund.refundOnly ? (['REFUND'] as const) : EXPENSE_CATEGORIES,
+    refundOnly: fund.refundOnly,
     receiptThreshold: fund.receiptThreshold,
     files,
     setFiles,

@@ -131,6 +131,8 @@ export function eventOfFund(fund: DbFund) {
   return fund.eventId ? db.events.find((event) => event.id === fund.eventId) : undefined
 }
 
+export const refundOnly = (fund: DbFund) => fund.kind === 'EVENT' && fund.status === 'OPEN' && eventOfFund(fund)?.status === 'CANCELLED'
+
 export function fundName(fund: DbFund): string {
   return fund.kind === 'GENERAL' ? 'Quỹ chung' : `Quỹ ${eventOfFund(fund)?.name ?? 'sự kiện'}`
 }

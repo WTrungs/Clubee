@@ -90,7 +90,7 @@ describe('ghi sổ khoản chi qua API (FR-FIN-04, BR-FIN-03, BR-FIN-08)', () =>
   it('kiểm số dư theo số thực ghi: chi vượt số dư nhưng số đã duyệt còn đủ thì vẫn ghi sổ', async () => {
     const acoustic = eventFundId('e-acoustic-sep')
     signInAs('u-anh')
-    const small = await financeRepository.create('c-guitar', { fundId: acoustic, type: 'EXPENSE', amount: 150_000, category: 'VENUE', description: 'Phí hủy hợp đồng sân khấu', attachmentIds: [] })
+    const small = await financeRepository.create('c-guitar', { fundId: acoustic, type: 'EXPENSE', amount: 150_000, category: 'REFUND', description: 'Hoàn tiền tài trợ', attachmentIds: [] })
     signInAs('u-huy')
     const approved = await financeRepository.transition('c-guitar', small.id, { action: 'APPROVE', version: small.version })
     signInAs('u-mai')

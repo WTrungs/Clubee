@@ -243,6 +243,12 @@ export function useFundPanelViewModel(fundId: string) {
     canViewRequests,
     tab: activeTab,
     setTab: (value: string) => setTab(value === 'requests' || value === 'advances' ? value : 'ledger'),
+    refundOnly: fund.data?.refundOnly ?? false,
+    showPendingRequests: () => {
+      setTab('requests')
+      setRequestFilter('PENDING')
+      setRequestPage(0)
+    },
     /** FR-FIN-07: tab Tạm ứng và nút đề xuất tạm ứng theo `allowedActions` của quỹ. */
     canViewAdvances,
     canProposeAdvance: allowed.includes('PROPOSE_ADVANCE'),

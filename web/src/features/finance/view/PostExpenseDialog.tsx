@@ -63,6 +63,7 @@ function PostForm({ clubId, transaction, onClose, onConflict, onPendingChange }:
   const { register, formState } = vm.form
   const errors = formState.errors
   useEffect(() => onPendingChange(vm.pending), [vm.pending, onPendingChange])
+  useEffect(() => () => onPendingChange(false), [onPendingChange])
   return (
     <DialogContent
       title="Ghi sổ khoản chi"

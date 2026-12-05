@@ -1,10 +1,12 @@
 import { useId, useState } from 'react'
+import { formatMoney } from '@/shared/format/formatMoney'
 import { Button } from '@/shared/ui/Button'
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog'
 import { Dialog, DialogContent } from '@/shared/ui/Dialog'
 import { FormField } from '@/shared/ui/FormField'
 import { NativeSelect } from '@/shared/ui/Input'
 import { ReasonDialog } from '@/shared/ui/ReasonDialog'
+import { Skeleton } from '@/shared/ui/Skeleton'
 import { selectableLead } from '../viewModel/eventDisplay'
 import type { EventDetailViewModel } from '../viewModel/useEventDetailViewModel'
 
@@ -54,6 +56,46 @@ function ApproveForm({ vm }: { vm: EventDetailViewModel }) {
   )
 }
 
+function CancelFundSummary({ vm }: { vm: EventDetailViewModel }) {
+  if (vm.cancelFundLoading) return <Skeleton className="h-28 w-full rounded-xl" />
+  if (vm.cancelFundError) {
+    return (
+      <div role="alert" className="flex flex-col gap-2 rounded-xl border border-destructive/30 bg-status-danger-soft p-3 text-sm sm:flex-row sm:items-center">
+        <p className="flex-1 text-status-danger">Không tải được tóm tắt quỹ: {vm.cancelFundError}</p>
+        <Button variant="outline" size="sm" onClick={vm.retryCancelFund} className="self-start sm:self-auto">
+          Thử lại
+        </Button>
+      </div>
+    )
+  }
+  const fund = vm.cancelFund
+  if (!fund) return null
+  const pendingText = fund.pendingAmount ? `${fund.pendingCount} khoản, ${formatMoney(fund.pendingAmount)}` : `${fund.pendingCount} khoản`
+  const rows: Array<[string, string]> = [
+    ['Đã thu', formatMoney(fund.income)],
+    ['Đã chi', formatMoney(fund.expense)],
+    ['Số dư', formatMoney(fund.balance)],
+    ...(fund.pendingCount !== null ? ([['Khoản chi chờ duyệt, chờ ghi sổ', pendingText]] as Array<[string, string]>) : []),
+    ['Tạm ứng đang mở', `${fund.openAdvanceCount}`],
+  ]
+  return (
+    <section aria-label="Quỹ sự kiện" className="space-y-3 rounded-xl border bg-muted/40 p-3 text-sm">
+      <dl className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
+        {rows.map(([label, value]) => (
+          <div key={label} className="min-w-0">
+            <dt className="text-xs text-muted-foreground">{label}</dt>
+            <dd className="font-medium tabular-nums">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="text-muted-foreground">
+        Sau khi hủy, quỹ không nhận khoản chi hay tạm ứng mới, trừ khoản Hoàn trả. Khoản đã duyệt vẫn ghi sổ hoặc hủy được, tạm ứng vẫn quyết toán được. Xử lý xong
+        thì quyết toán để chuyển số dư về Quỹ chung.
+      </p>
+    </section>
+  )
+}
+
 /** Hộp thoại chuyển trạng thái: duyệt (FR-EVT-03), từ chối và hủy bắt buộc lý do (FR-EVT-03, 15), đóng sự kiện (FR-EVT-16). */
 export function EventTransitionDialogs({ vm }: { vm: EventDetailViewModel }) {
   return (
@@ -78,10 +120,13 @@ export function EventTransitionDialogs({ vm }: { vm: EventDetailViewModel }) {
         description="Đã hủy là điểm cuối, không khôi phục được. Người đăng ký và BTC sẽ được thông báo; danh sách vẫn được giữ."
         label="Lý do hủy"
         confirmLabel="Hủy sự kiện"
+        dismissLabel="Giữ sự kiện"
         confirmVariant="destructive"
         pending={vm.transitionPending}
         onConfirm={(reason) => vm.confirmTransition({ reason })}
-      />
+      >
+        <CancelFundSummary vm={vm} />
+      </ReasonDialog>
       <ConfirmDialog
         open={vm.dialog === 'CLOSE'}
         onOpenChange={(open) => !open && vm.closeDialog()}

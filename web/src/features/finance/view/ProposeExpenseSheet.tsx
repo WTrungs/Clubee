@@ -11,7 +11,7 @@ import type { FundDetail } from '../model/financeTypes'
 import { financeCategoryLabel } from '../viewModel/financeDisplay'
 import { useProposeExpenseViewModel } from '../viewModel/useProposeExpenseViewModel'
 
-type FundRef = Pick<FundDetail, 'id' | 'name' | 'receiptThreshold'>
+type FundRef = Pick<FundDetail, 'id' | 'name' | 'receiptThreshold' | 'refundOnly'>
 
 function ExpenseForm({ fund, onClose, onPendingChange }: { fund: FundRef; onClose: () => void; onPendingChange: (pending: boolean) => void }) {
   const formId = useId()
@@ -22,8 +22,12 @@ function ExpenseForm({ fund, onClose, onPendingChange }: { fund: FundRef; onClos
 
   return (
     <SheetContent
-      title="Đề xuất chi"
-      description={`Chi từ ${fund.name}. Một thành viên ban chủ nhiệm khác bạn sẽ duyệt, rồi Thủ quỹ ghi sổ khi đã chi thật.`}
+      title={vm.refundOnly ? 'Ghi hoàn trả' : 'Đề xuất chi'}
+      description={
+        vm.refundOnly
+          ? `Sự kiện đã hủy nên ${fund.name} chỉ nhận khoản Hoàn trả, ví dụ trả lại tiền vé hay tài trợ đã thu. Khoản này đi qua duyệt và ghi sổ như khoản chi thường.`
+          : `Chi từ ${fund.name}. Một thành viên ban chủ nhiệm khác bạn sẽ duyệt, rồi Thủ quỹ ghi sổ khi đã chi thật.`
+      }
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={vm.pending}>
@@ -40,7 +44,7 @@ function ExpenseForm({ fund, onClose, onPendingChange }: { fund: FundRef; onClos
           <MoneyInput {...register('amount')} />
         </FormField>
         <FormField label="Hạng mục" required error={errors.category?.message}>
-          <NativeSelect defaultValue="" {...register('category')}>
+          <NativeSelect defaultValue={vm.refundOnly ? 'REFUND' : ''} {...register('category')}>
             <option value="" disabled>
               Chọn hạng mục chi…
             </option>

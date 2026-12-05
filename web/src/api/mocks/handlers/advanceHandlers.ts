@@ -6,7 +6,7 @@ import type {
   SettlementLineDecisionRequest,
   SubmitSettlementLineRequest,
 } from '@/features/finance/model/advanceTypes'
-import { EXPENSE_CATEGORIES } from '@/features/finance/model/financeTypes'
+import { ADVANCE_CATEGORIES } from '@/features/finance/model/financeTypes'
 import { formatDate } from '@/shared/format/formatDate'
 import { formatMoney } from '@/shared/format/formatMoney'
 import { REASON_MAX, REASON_MIN } from '@/shared/lib/reasonRules'
@@ -25,7 +25,7 @@ import {
   toAdvanceDetail,
   toAdvanceSummary,
 } from '../mockAdvances'
-import { approversOf, canApproveIn, canProposeIn, canReachClubFinance, fundBalance, fundName, keepsLedger, ledgerKeepersOf, recordTransaction } from '../mockFinance'
+import { approversOf, canApproveIn, canProposeIn, canReachClubFinance, fundBalance, fundName, keepsLedger, ledgerKeepersOf, recordTransaction, refundOnly } from '../mockFinance'
 import { API, currentUser, matchesKeyword, networkDelay, newId, paginate, problem, writer } from '../mockHttp'
 import { personRef } from '../mockMembers'
 import { financeTarget, notify } from '../mockNotifications'
@@ -71,7 +71,7 @@ function proposalErrors(body: Partial<ProposeAdvanceRequest>) {
       ? [{ field: 'amount', message: 'Số tiền là số nguyên dương, tối đa 1.000.000.000 đ (BR-FIN-04).' }]
       : []),
     ...(purpose.length < PURPOSE_MIN || purpose.length > PURPOSE_MAX ? [{ field: 'purpose', message: `Mục đích cần từ ${PURPOSE_MIN} đến ${PURPOSE_MAX} ký tự.` }] : []),
-    ...(!EXPENSE_CATEGORIES.some((category) => category === body.category) ? [{ field: 'category', message: 'Chọn hạng mục chi.' }] : []),
+    ...(!ADVANCE_CATEGORIES.some((category) => category === body.category) ? [{ field: 'category', message: 'Chọn hạng mục chi.' }] : []),
     ...(!isRealDate(body.settleBy) || body.settleBy < today || body.settleBy > shiftDate(today, ADVANCE_SETTLE_MAX_DAYS)
       ? [{ field: 'settleBy', message: `Hạn quyết toán từ hôm nay đến tối đa ${ADVANCE_SETTLE_MAX_DAYS} ngày tới.` }]
       : []),
@@ -196,6 +196,7 @@ export const advanceHandlers = [
     if (!fund) return problem(400, 'Chọn quỹ tạm ứng.', 'VALIDATION', [{ field: 'fundId', message: 'Quỹ không hợp lệ.' }])
     if (!canProposeIn(user.value.id, fund, 'FIN-07')) return forbidden(clubId, 'FIN-07', `đề xuất tạm ứng từ ${fundName(fund)}`)
     if (fund.status !== 'OPEN') return problem(422, 'Quỹ đã quyết toán, không nhận tạm ứng mới.', 'FUND_SETTLED')
+    if (refundOnly(fund)) return problem(422, 'Sự kiện đã hủy nên không đề xuất tạm ứng mới từ quỹ này.', 'EVENT_CANCELLED')
     // BR-FIN-05: đang có tạm ứng quá hạn ở CLB thì chưa được ứng thêm.
     const overdue = overdueAdvanceOf(user.value.id, clubId)
     if (overdue) {

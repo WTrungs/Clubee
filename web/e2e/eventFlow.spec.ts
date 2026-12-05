@@ -28,6 +28,27 @@ test.describe('Sự kiện', () => {
     await expect(page.getByRole('button', { name: 'Mở đăng ký' })).toBeVisible()
   })
 
+  test('hủy sự kiện có tóm tắt quỹ, sau đó quỹ chỉ nhận khoản hoàn trả', async ({ page }, testInfo) => {
+    await loginAs(page, 'anh.nguyen@demo.test')
+    await page.goto('/clubs/c-guitar/events/e-winter')
+    await page.getByRole('button', { name: 'Hủy sự kiện' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Hủy sự kiện' })
+    const fund = dialog.getByRole('region', { name: 'Quỹ sự kiện' })
+    await expect(fund.getByText('Số dư', { exact: true })).toBeVisible()
+    await expect(fund.getByText('Tạm ứng đang mở')).toBeVisible()
+    await expect(fund.getByText(/trừ khoản Hoàn trả/)).toBeVisible()
+    await dialog.getByRole('textbox', { name: /Lý do hủy/ }).fill('Hội trường bị thu hồi để sửa chữa.')
+    await snap(page, testInfo, 'cancelEventFund', { fullPage: false })
+    await dialog.getByRole('button', { name: 'Hủy sự kiện' }).click()
+    await expect(page.getByText('Đã hủy sự kiện, người đăng ký và BTC sẽ được thông báo.')).toBeVisible()
+    await expect(dialog).toHaveCount(0)
+
+    await page.getByRole('tab', { name: 'Quỹ' }).click()
+    const checklist = page.getByRole('region', { name: 'Việc cần xong trước khi quyết toán' })
+    await expect(checklist.getByRole('button', { name: 'Ghi hoàn trả' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Đề xuất tạm ứng' })).toHaveCount(0)
+  })
+
   test('từ chối bắt buộc lý do', async ({ page }) => {
     await loginAs(page, 'anh.nguyen@demo.test')
     await page.goto('/clubs/c-guitar/events')

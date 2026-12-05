@@ -36,6 +36,12 @@ export function useEventDetailViewModel() {
     queryFn: () => eventRepository.leadCandidates(clubId),
     enabled: dialog === 'APPROVE',
   })
+  const cancelReport = useQuery({
+    queryKey: eventQueryKeys.report(clubId, eventId),
+    queryFn: () => eventRepository.report(clubId, eventId),
+    enabled: dialog === 'CANCEL' && allowed.includes('VIEW_REPORT') && Boolean(event?.fundId),
+    staleTime: 0,
+  })
 
   const refreshAfterWrite = async ({ detail = true }: { detail?: boolean } = {}) => {
     await Promise.all([
@@ -149,6 +155,10 @@ export function useEventDetailViewModel() {
     confirmTransition: (input: Omit<TransitionInput, 'action'>) => {
       if (dialog) transition.mutate({ action: dialog, ...input })
     },
+    cancelFund: dialog === 'CANCEL' && cancelReport.isSuccess && !cancelReport.isFetching ? cancelReport.data.fund : null,
+    cancelFundLoading: dialog === 'CANCEL' && cancelReport.isFetching,
+    cancelFundError: dialog === 'CANCEL' && cancelReport.isError && !cancelReport.isFetching ? getErrorMessage(cancelReport.error) : null,
+    retryCancelFund: () => void cancelReport.refetch(),
     transitionPending: transition.isPending,
     pendingAction: transition.isPending ? (transition.variables?.action ?? null) : null,
     conflict,

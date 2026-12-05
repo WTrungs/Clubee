@@ -36,6 +36,7 @@ import { LedgerRow, RequestRow } from './FinanceMeta'
 import { ProposeAdvanceSheet } from './ProposeAdvanceSheet'
 import { ProposeExpenseSheet } from './ProposeExpenseSheet'
 import { RecordIncomeSheet } from './RecordIncomeSheet'
+import { SettleChecklist } from './SettleChecklist'
 import { TransactionDetailSheet } from './TransactionDetailSheet'
 
 function BalanceCard({ fund, vm }: { fund: FundDetail; vm: FundPanelViewModel }) {
@@ -64,19 +65,19 @@ function BalanceCard({ fund, vm }: { fund: FundDetail; vm: FundPanelViewModel })
           {fund.settledBy ? ` bởi ${fund.settledBy.fullName}` : ''}. Quỹ không nhận thêm giao dịch.
         </p>
       )}
-      {vm.advancesBlockSettle > 0 && (
+      {vm.advancesBlockSettle > 0 && !fund.refundOnly && (
         <p role="status" className="mt-3 rounded-xl bg-brand-foreground/15 px-3 py-2 text-sm">
           Còn {vm.advancesBlockSettle} tạm ứng chưa quyết toán xong. Chốt hết tạm ứng mới quyết toán được quỹ này.
         </p>
       )}
-      {vm.pendingBlocksSettle > 0 && (
+      {vm.pendingBlocksSettle > 0 && !fund.refundOnly && (
         <p role="status" className="mt-3 rounded-xl bg-brand-foreground/15 px-3 py-2 text-sm">
           Còn {vm.pendingBlocksSettle} khoản chờ duyệt hoặc chờ ghi sổ. Xử lý xong mới quyết toán được quỹ này.
         </p>
       )}
-      {(vm.canRecordIncome || vm.canProposeExpense || vm.canProposeAdvance || vm.canSettle) && (
+      {(vm.canRecordIncome || (vm.canProposeExpense && !fund.refundOnly) || vm.canProposeAdvance || (vm.canSettle && !fund.refundOnly)) && (
         <div className="mt-5 flex flex-wrap gap-2">
-          {vm.canSettle && (
+          {vm.canSettle && !fund.refundOnly && (
             <Button variant="secondary" size="sm" onClick={vm.openSettle}>
               <Landmark aria-hidden />
               Quyết toán quỹ
@@ -88,7 +89,7 @@ function BalanceCard({ fund, vm }: { fund: FundDetail; vm: FundPanelViewModel })
               Ghi khoản thu
             </Button>
           )}
-          {vm.canProposeExpense && (
+          {vm.canProposeExpense && !fund.refundOnly && (
             <Button variant="secondary" size="sm" onClick={vm.openPropose}>
               <FilePlus2 aria-hidden />
               Đề xuất chi
@@ -256,6 +257,7 @@ export function FundPanel({ fundId }: { fundId: string }) {
       {vm.fundLoading && <Skeleton className="h-52 w-full rounded-3xl" />}
       {vm.fundError && !vm.fundLoading && <ErrorState error={vm.fundError} onRetry={vm.retryFund} />}
       {vm.fund && <BalanceCard fund={vm.fund} vm={vm} />}
+      {vm.fund?.refundOnly && <SettleChecklist fund={vm.fund} vm={vm} />}
 
       {!vm.fundError && !vm.canViewRequests && !vm.canViewAdvances && ledger}
       {!vm.fundError && (vm.canViewRequests || vm.canViewAdvances) && (

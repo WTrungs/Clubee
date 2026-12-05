@@ -43,6 +43,7 @@ import {
   logTransactionChange,
   pendingCountOf,
   recordTransaction,
+  refundOnly,
   type NewTransactionFields,
 } from '../mockFinance'
 import { API, currentUser, matchesKeyword, networkDelay, newId, paginate, problem, writer } from '../mockHttp'
@@ -87,7 +88,7 @@ function fundActions(userId: string, fund: DbFund): FundAction[] {
   const proposer = canProposeIn(userId, fund)
   if (open && keepsLedger(userId, fund.clubId, 'FIN-02')) actions.push('RECORD_INCOME')
   if (open && proposer) actions.push('PROPOSE_EXPENSE')
-  if (open && canProposeIn(userId, fund, 'FIN-07')) actions.push('PROPOSE_ADVANCE')
+  if (open && !refundOnly(fund) && canProposeIn(userId, fund, 'FIN-07')) actions.push('PROPOSE_ADVANCE')
   // Người đề xuất được thấy tab khoản chi để theo dõi khoản của mình.
   if (proposer || canProposeIn(userId, fund, 'FIN-07') || canViewRequests(userId, fund)) actions.push('VIEW_REQUESTS')
   if (canListAdvances(userId, fund)) actions.push('VIEW_ADVANCES')
@@ -229,6 +230,7 @@ function toFundDetail(fund: DbFund, userId: string): FundDetail {
   return {
     ...toFundSummary(fund),
     receiptThreshold: receiptThresholdOf(fund.clubId),
+    refundOnly: refundOnly(fund),
     pendingCount: canViewRequests(userId, fund) ? pendingCountOf(fund.id) : null,
     settledAt: fund.settledAt,
     settledBy: fund.settledBy ? personRef(fund.settledBy) : null,
@@ -451,6 +453,7 @@ function proposeExpense(body: Partial<CreateTransactionRequest>, fund: DbFund, u
   const category = EXPENSE_CATEGORIES.find((candidate) => candidate === body.category)
   if (!category) errors.push({ field: 'category', message: 'Chọn hạng mục chi.' })
   if (errors.length > 0 || !category) return problem(400, 'Thông tin khoản chi chưa hợp lệ.', 'VALIDATION', errors)
+  if (refundOnly(fund) && category !== 'REFUND') return problem(422, 'Sự kiện đã hủy nên quỹ chỉ nhận khoản chi Hoàn trả.', 'EVENT_CANCELLED')
   const transaction = newTransaction({
     clubId: fund.clubId,
     fundId: fund.id,

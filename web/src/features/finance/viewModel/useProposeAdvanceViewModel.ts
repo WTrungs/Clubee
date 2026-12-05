@@ -10,7 +10,7 @@ import { applyServerFieldErrors } from '@/shared/form/applyServerFieldErrors'
 import { parseVnDate, toVnDateKey } from '@/shared/format/formatDate'
 import { formatMoney, parseMoney } from '@/shared/format/formatMoney'
 import { advanceRepository } from '../model/advanceRepository'
-import { EXPENSE_CATEGORIES, type FundDetail } from '../model/financeTypes'
+import { ADVANCE_CATEGORIES, type FundDetail } from '../model/financeTypes'
 import { defaultSettleBy } from './advanceDisplay'
 import { ADVANCE_SETTLE_MAX_DAYS, proposeAdvanceSchema, type ProposeAdvanceValues } from './advanceSchemas'
 import { financeQueryKeys } from './financeQueryKeys'
@@ -62,7 +62,7 @@ export function useProposeAdvanceViewModel(fund: Pick<FundDetail, 'id' | 'advanc
   const error = mutation.error
   return {
     form,
-    categories: EXPENSE_CATEGORIES,
+    categories: ADVANCE_CATEGORIES,
     submit: form.handleSubmit((values) => mutation.mutate(values)),
     pending: mutation.isPending,
     // Lỗi gắn được vào ô thì không lặp lại dưới form; còn lại (403, quá hạn BR-FIN-05, quỹ đã quyết toán) hiện ở đây.

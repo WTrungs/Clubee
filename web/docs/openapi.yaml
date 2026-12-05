@@ -3439,7 +3439,8 @@ paths:
         - `APPROVE`: ban chủ nhiệm; `leadUserId` mặc định là người đề xuất (FR-EVT-03). Quỹ sự kiện được tạo từ lúc này.
         - `REJECT`: ban chủ nhiệm, bắt buộc lý do, sự kiện về Dự thảo.
         - `OPEN_REGISTRATION`: Trưởng BTC hoặc ban chủ nhiệm.
-        - `CANCEL`: ban chủ nhiệm, bắt buộc lý do; chỉ trước khi sự kiện diễn ra. Chức vụ sự kiện hết hiệu lực; quỹ sự kiện còn mở để quyết toán.
+        - `CANCEL`: ban chủ nhiệm, bắt buộc lý do; chỉ trước khi sự kiện diễn ra. Chức vụ sự kiện hết hiệu lực; quỹ sự kiện còn mở để quyết toán
+          nhưng chỉ nhận khoản chi `REFUND`, không nhận tạm ứng mới; khoản đã duyệt vẫn ghi sổ hoặc hủy được, tạm ứng vẫn quyết toán được.
         - `CLOSE`: ban chủ nhiệm hoặc Trưởng BTC, khi sự kiện Đã kết thúc và quỹ sự kiện Đã quyết toán (BR-EVT-05; quyết toán
           quỹ qua `POST /clubs/{clubId}/funds/{fundId}/transitions` không đổi trạng thái sự kiện). Mọi chức vụ trong sự kiện
           hết hiệu lực, hồ sơ sự kiện chỉ đọc. Kiểm theo thứ tự: Đã kết thúc, quyền, còn tạm ứng mở ở quỹ sự kiện (422
@@ -6625,8 +6626,8 @@ paths:
         1.000.000.000 (BR-FIN-04); mục đích 5–500 ký tự; hạng mục chi; hạn quyết toán từ hôm nay tới 90 ngày (giao diện điền
         sẵn hôm nay cộng `advanceSettleDays`). Người đang có tạm ứng quá hạn ở CLB bị chặn (BR-FIN-05), câu báo nêu khoản đó.
         Người duyệt được ở quỹ nhận thông báo, đích `ADVANCE`.
-        Thứ tự kiểm: 400 `fundId`, 403, 422 `FUND_SETTLED`, 422 `ADVANCE_OVERDUE`, 400 các ô khác.
-        Lỗi: 400 `VALIDATION`; 403 `NOT_A_MEMBER`, `FORBIDDEN`; 422 `FUND_SETTLED`, `ADVANCE_OVERDUE`.
+        Thứ tự kiểm: 400 `fundId`, 403, 422 `FUND_SETTLED`, 422 `EVENT_CANCELLED`, 422 `ADVANCE_OVERDUE`, 400 các ô khác.
+        Lỗi: 400 `VALIDATION`; 403 `NOT_A_MEMBER`, `FORBIDDEN`; 422 `FUND_SETTLED`, `EVENT_CANCELLED` (quỹ của sự kiện đã hủy), `ADVANCE_OVERDUE`.
       security:
         - sessionCookie: []
           csrfHeader: []
@@ -7558,7 +7559,7 @@ paths:
         - 400 `VALIDATION`.
         - 403 `NOT_A_MEMBER`, `FORBIDDEN`.
         - 404 `FUND_NOT_FOUND`.
-        - 422 `FUND_SETTLED`, `INVALID_ORIGINAL`.
+        - 422 `FUND_SETTLED`, `INVALID_ORIGINAL`, `EVENT_CANCELLED` (khoản chi khác `REFUND` ở quỹ của sự kiện đã hủy, FR-EVT-15).
       security:
         - sessionCookie: []
           csrfHeader: []
@@ -14115,9 +14116,9 @@ components:
       type: string
       description: |
         Hạng mục cố định. Thu: `MEMBER_DUES`, `SPONSORSHIP`, `EVENT_REVENUE`, `OTHER_INCOME`.
-        Chi: `EQUIPMENT`, `VENUE`, `PRINTING`, `FOOD`, `TRAVEL`, `OTHER_EXPENSE`. `FUND_TRANSFER` (chuyển số dư về Quỹ chung)
+        Chi: `EQUIPMENT`, `VENUE`, `PRINTING`, `FOOD`, `TRAVEL`, `OTHER_EXPENSE`, `REFUND` (hoàn trả, không dùng cho tạm ứng). `FUND_TRANSFER` (chuyển số dư về Quỹ chung)
         và `CO_HOST_SHARE` (khoản chia cho CLB đồng tổ chức) chỉ hệ thống dùng khi quyết toán.
-      enum: [MEMBER_DUES, SPONSORSHIP, EVENT_REVENUE, OTHER_INCOME, EQUIPMENT, VENUE, PRINTING, FOOD, TRAVEL, OTHER_EXPENSE, FUND_TRANSFER, CO_HOST_SHARE]
+      enum: [MEMBER_DUES, SPONSORSHIP, EVENT_REVENUE, OTHER_INCOME, EQUIPMENT, VENUE, PRINTING, FOOD, TRAVEL, OTHER_EXPENSE, REFUND, FUND_TRANSFER, CO_HOST_SHARE]
     FundEventRef:
       type: object
       required: [id, name, status]
@@ -14144,11 +14145,14 @@ components:
       allOf:
         - $ref: '#/components/schemas/FundSummary'
         - type: object
-          required: [receiptThreshold, pendingCount, settledAt, settledBy, coHosts, advanceSettleDays, openAdvanceCount, allowedActions, version]
+          required: [receiptThreshold, refundOnly, pendingCount, settledAt, settledBy, coHosts, advanceSettleDays, openAdvanceCount, allowedActions, version]
           properties:
             receiptThreshold:
               type: integer
               description: Ghi sổ khoản chi có số thực chi trên mức này phải có hóa đơn (BR-FIN-03, SRS 9.2).
+            refundOnly:
+              type: boolean
+              description: Quỹ đang mở của sự kiện đã hủy; chỉ nhận khoản chi `REFUND`, không có `PROPOSE_ADVANCE` (FR-EVT-15).
             pendingCount:
               type: [integer, 'null']
               minimum: 0

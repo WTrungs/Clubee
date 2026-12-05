@@ -23,7 +23,8 @@ export type TransactionTransitionAction = 'WITHDRAW' | 'APPROVE' | 'REJECT' | 'P
 export type TransactionAction = TransactionTransitionAction | 'ADJUST'
 
 export const INCOME_CATEGORIES = ['MEMBER_DUES', 'SPONSORSHIP', 'EVENT_REVENUE', 'OTHER_INCOME'] as const
-export const EXPENSE_CATEGORIES = ['EQUIPMENT', 'VENUE', 'PRINTING', 'FOOD', 'TRAVEL', 'OTHER_EXPENSE'] as const
+export const ADVANCE_CATEGORIES = ['EQUIPMENT', 'VENUE', 'PRINTING', 'FOOD', 'TRAVEL', 'OTHER_EXPENSE'] as const
+export const EXPENSE_CATEGORIES = [...ADVANCE_CATEGORIES, 'REFUND'] as const
 
 export type IncomeCategory = (typeof INCOME_CATEGORIES)[number]
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number]
@@ -52,6 +53,7 @@ export interface FundSummary {
 export interface FundDetail extends FundSummary {
   /** Ghi sổ khoản chi có số thực chi trên mức này phải có hóa đơn (BR-FIN-03, SRS 9.2). */
   receiptThreshold: number
+  refundOnly: boolean
   /** Số khoản chi, điều chỉnh còn chờ duyệt hoặc chờ ghi sổ; null với người không được xem các khoản này. */
   pendingCount: number | null
   settledAt: string | null

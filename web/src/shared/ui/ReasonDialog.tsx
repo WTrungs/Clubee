@@ -20,6 +20,7 @@ interface ReasonDialogProps {
   minLength?: number
   maxLength?: number
   initialReason?: string
+  children?: ReactNode
   pending?: boolean
   onConfirm: (reason: string) => void
 }
@@ -37,6 +38,7 @@ export function ReasonDialog({
   minLength = REASON_MIN,
   maxLength = REASON_MAX,
   initialReason = '',
+  children,
   pending = false,
   onConfirm,
 }: ReasonDialogProps) {
@@ -88,7 +90,9 @@ export function ReasonDialog({
             setTouched(true)
             if (trimmed.length >= minLength) onConfirm(trimmed)
           }}
+          className="space-y-4"
         >
+          {children}
           <FormField label={label} required error={error}>
             <Textarea
               ref={textareaRef}

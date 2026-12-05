@@ -215,7 +215,7 @@ describe('posting an expense (FR-FIN-04, BR-FIN-08)', () => {
   it('refuses to post more than the fund holds and says how much is left', async () => {
     const acoustic = eventFundId('e-acoustic-sep')
     signInAs('u-anh')
-    const big = await financeRepository.create('c-guitar', expense({ fundId: acoustic, amount: 300_000, category: 'VENUE', attachmentIds: [voucherFor('u-anh')] }))
+    const big = await financeRepository.create('c-guitar', expense({ fundId: acoustic, amount: 300_000, category: 'REFUND', attachmentIds: [voucherFor('u-anh')] }))
     signInAs('u-huy')
     const approved = await financeRepository.transition('c-guitar', big.id, { action: 'APPROVE', version: big.version })
     signInAs('u-mai')
@@ -230,7 +230,7 @@ describe('expense view models', () => {
     signInAs('u-linh')
     const { wrapper } = await clubWrapper('c-guitar')
     const onDone = vi.fn()
-    const { result } = renderHook(() => useProposeExpenseViewModel({ id: guitar, receiptThreshold: 200_000 }, onDone), { wrapper })
+    const { result } = renderHook(() => useProposeExpenseViewModel({ id: guitar, receiptThreshold: 200_000, refundOnly: false }, onDone), { wrapper })
     act(() => {
       result.current.form.setValue('amount', '120.000')
       result.current.form.setValue('category', 'TRAVEL')

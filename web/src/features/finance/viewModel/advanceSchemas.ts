@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { parseVnDate } from '@/shared/format/formatDate'
-import { EXPENSE_CATEGORIES } from '../model/financeTypes'
+import { ADVANCE_CATEGORIES } from '../model/financeTypes'
 import { amountText, DATE_TEXT } from './financeSchemas'
 
 export const ADVANCE_PURPOSE_MIN = 5
@@ -27,7 +27,7 @@ export function dateText(from: string | null, to: string | null, message: string
 export function proposeAdvanceSchema(today: string, latest: string) {
   return z.object({
     amount: amountText,
-    category: z.enum(EXPENSE_CATEGORIES, { message: 'Chọn hạng mục chi.' }),
+    category: z.enum(ADVANCE_CATEGORIES, { message: 'Chọn hạng mục chi.' }),
     purpose: z
       .string()
       .trim()
