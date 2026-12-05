@@ -9,6 +9,9 @@ const base = {
   scopeKey: 'DEPARTMENT:d-media',
   ownerId: 'u-ha',
   collaboratorIds: ['u-vy'],
+  startDate: formatDate(new Date()),
+  startTime: '00:00',
+  prerequisiteIds: [] as string[],
   dueDate: tomorrow,
   dueTime: '21:00',
   priority: 'HIGH' as const,
@@ -28,6 +31,16 @@ describe('assignTaskSchema', () => {
     expect(firstIssue({ ...base, dueDate: '2026-11-02' })?.message).toBe('Nhập ngày dạng dd/mm/yyyy.')
     expect(firstIssue({ ...base, dueDate: '31/02/2030' })?.message).toBe('Ngày không tồn tại.')
     expect(firstIssue({ ...base, dueDate: '01/01/2020' })?.message).toBe('Hạn phải sau thời điểm hiện tại.')
+  })
+
+  it('keeps the start no later than the due date (BR-TASK-04)', () => {
+    const issue = firstIssue({ ...base, startDate: formatDate(new Date(Date.now() + 3 * 24 * 60 * 60 * 1000)) })
+    expect(issue).toMatchObject({ path: ['startDate'], message: 'Thời điểm bắt đầu không được sau hạn.' })
+  })
+
+  it('caps prerequisites at 10', () => {
+    const ids = Array.from({ length: 11 }, (_, index) => `t-${index}`)
+    expect(firstIssue({ ...base, prerequisiteIds: ids })?.message).toBe('Chọn tối đa 10 việc tiền đề.')
   })
 
   it('rejects the owner also listed as collaborator', () => {

@@ -9,7 +9,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Spinner } from '@/shared/ui/Spinner'
 import type { TaskSummary, TaskTransitionAction } from '../model/taskTypes'
 import { actionLabel, transitionActions } from '../viewModel/taskDisplay'
-import { DueLabel, DueSoonBadge, TaskPriorityBadge } from './TaskMeta'
+import { DueLabel, DueSoonBadge, OpenPrerequisitesBadge, TaskPriorityBadge } from './TaskMeta'
 
 /** Kéo bằng chuột trên cả thẻ; kéo bằng bàn phím qua tay nắm, để phím trên các nút khác trong thẻ không kích hoạt kéo. */
 export interface DragBindings {
@@ -76,6 +76,7 @@ export function TaskCard({ task, showClub, pending = false, ghost = false, overl
             </span>
             <TaskPriorityBadge priority={task.priority} />
             {task.dueSoon && <DueSoonBadge />}
+            {!done && <OpenPrerequisitesBadge count={task.openPrerequisiteCount} />}
           </div>
           <button
             type="button"

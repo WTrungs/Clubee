@@ -2,7 +2,7 @@ import type { TaskChangeField, TaskPriority, TaskScopeType, TaskStatus } from '@
 import { vnDayAt } from '../mockTime'
 import { defaultClubSettings } from './clubSeed'
 
-/** Một lần đổi người hoặc đổi hạn (FR-TASK-05): họ tên chụp lúc đổi (BR-DATA-02), hạn lưu dạng ISO. */
+/** Một lần đổi người, đổi thời gian hoặc đổi việc tiền đề (FR-TASK-05): họ tên, tên việc chụp lúc đổi (BR-DATA-02), thời điểm lưu dạng ISO. */
 export interface DbTaskChange {
   id: string
   at: string
@@ -33,7 +33,9 @@ export interface DbTask {
   assignerId: string
   ownerId: string
   collaboratorIds: string[]
+  startAt: string
   dueAt: string
+  prerequisiteIds: string[]
   priority: TaskPriority
   status: TaskStatus
   submission: { note: string; attachmentIds: string[]; submittedAt: string } | null
@@ -75,6 +77,7 @@ interface TaskSpec {
   owner: string
   collaborators?: string[]
   dueInDays: number
+  prerequisites?: string[]
   priority: TaskPriority
   status: TaskStatus
   submissionNote?: string
@@ -112,6 +115,7 @@ const specs: TaskSpec[] = [
     owner: 'u-ha',
     collaborators: ['u-vy'],
     dueInDays: 2,
+    prerequisites: ['t-photo-oct'],
     priority: 'HIGH',
     status: 'IN_PROGRESS',
   },
@@ -194,6 +198,7 @@ const specs: TaskSpec[] = [
     assigner: 'u-anh',
     owner: 'u-bao',
     dueInDays: 3,
+    prerequisites: ['t-setlist'],
     priority: 'URGENT',
     status: 'IN_PROGRESS',
   },
@@ -300,6 +305,7 @@ const specs: TaskSpec[] = [
     assigner: 'u-linh',
     owner: 'u-ha',
     dueInDays: 6,
+    prerequisites: ['t-poster'],
     priority: 'MEDIUM',
     status: 'ASSIGNED',
   },
@@ -312,6 +318,7 @@ const specs: TaskSpec[] = [
     owner: 'u-khoa',
     collaborators: ['u-tram'],
     dueInDays: 6,
+    prerequisites: ['t-hall'],
     priority: 'HIGH',
     status: 'IN_PROGRESS',
   },
@@ -324,6 +331,7 @@ const specs: TaskSpec[] = [
     owner: 'u-nam',
     collaborators: ['u-kiet'],
     dueInDays: 5,
+    prerequisites: ['t-setlist'],
     priority: 'MEDIUM',
     status: 'ASSIGNED',
   },
@@ -373,7 +381,9 @@ export function createTaskSeed(): DbTask[] {
       assignerId: spec.assigner,
       ownerId: spec.owner,
       collaboratorIds: spec.collaborators ?? [],
+      startAt: vnDayAt(Math.min(spec.dueInDays - 3, -1), 8),
       dueAt,
+      prerequisiteIds: spec.prerequisites ?? [],
       priority: spec.priority,
       status: spec.status,
       submission: submitted

@@ -8,17 +8,34 @@ import { parseVnDateTime } from '@/shared/format/formatDate'
 import { taskRepository } from '../model/taskRepository'
 import type { AssignableMember, TaskDetail, UpdateTaskRequest } from '../model/taskTypes'
 import { taskQueryKeys } from './taskQueryKeys'
-import { changeDueDefaults, changeDueSchema, reassignChanged, reassignDefaults, reassignSchema, type ChangeDueValues, type ReassignValues } from './taskEditSchemas'
+import {
+  changeDueDefaults,
+  changeDueSchema,
+  changePrerequisitesSchema,
+  reassignChanged,
+  reassignDefaults,
+  reassignSchema,
+  type ChangeDueValues,
+  type ChangePrerequisitesValues,
+  type ReassignValues,
+} from './taskEditSchemas'
+import { sameIds, toggleOption, toPrerequisiteOption, type PrerequisiteOption } from './usePrerequisitePicker'
 import { overloadWarning } from './overloadWarning'
 
-export type TaskEditMode = 'reassign' | 'due'
+export type TaskEditMode = 'reassign' | 'due' | 'prerequisites'
+
+const savedMessage: Record<TaskEditMode, string> = {
+  reassign: 'Đã đổi người làm công việc.',
+  due: 'Đã đổi thời gian công việc.',
+  prerequisites: 'Đã đổi việc tiền đề.',
+}
 
 /** Người đang làm việc mà không còn trong phạm vi (ví dụ Tạm nghỉ) vẫn hiện để giữ hoặc bỏ, có ghi chú. */
 export interface PersonOption extends AssignableMember {
   outOfScope: boolean
 }
 
-/** FR-TASK-05: đổi người, đổi hạn kèm lý do; chỉ báo xong khi máy chủ lưu, 409 thì tải lại việc (NFR-REL-03, 04). */
+/** FR-TASK-05: đổi người, đổi thời gian, đổi việc tiền đề kèm lý do; chỉ báo xong khi máy chủ lưu, 409 thì tải lại việc (NFR-REL-03, 04). */
 export function useTaskEditViewModel(task: TaskDetail | null) {
   const queryClient = useQueryClient()
   const [mode, setMode] = useState<TaskEditMode | null>(null)
@@ -33,10 +50,20 @@ export function useTaskEditViewModel(task: TaskDetail | null) {
     staleTime: 0,
   })
   const reassignForm = useForm<ReassignValues>({ resolver: zodResolver(reassignSchema), defaultValues: { ownerId: '', collaboratorIds: [], reason: '' } })
-  const dueForm = useForm<ChangeDueValues>({ resolver: zodResolver(changeDueSchema), defaultValues: { dueDate: '', dueTime: '', reason: '' } })
+  const dueForm = useForm<ChangeDueValues>({
+    resolver: zodResolver(changeDueSchema),
+    defaultValues: { startDate: '', startTime: '', dueDate: '', dueTime: '', reason: '' },
+  })
+  const prerequisitesForm = useForm<ChangePrerequisitesValues>({ resolver: zodResolver(changePrerequisitesSchema), defaultValues: { prerequisiteIds: [], reason: '' } })
+  const [prerequisites, setPrerequisites] = useState<PrerequisiteOption[]>([])
   const [ownerId, collaboratorIds] = useWatch({ control: reassignForm.control, name: ['ownerId', 'collaboratorIds'] })
-  const [dueDate, dueTime] = useWatch({ control: dueForm.control, name: ['dueDate', 'dueTime'] })
-  const formKey = mode === 'due' ? `due:${dueDate} ${dueTime}` : `people:${ownerId}|${collaboratorIds.toSorted().join(',')}`
+  const [startDate, startTime, dueDate, dueTime] = useWatch({ control: dueForm.control, name: ['startDate', 'startTime', 'dueDate', 'dueTime'] })
+  const formKey =
+    mode === 'due'
+      ? `due:${startDate} ${startTime}|${dueDate} ${dueTime}`
+      : mode === 'prerequisites'
+        ? `prerequisites:${prerequisites.map((item) => item.id).toSorted().join(',')}`
+        : `people:${ownerId}|${collaboratorIds.toSorted().join(',')}`
   const noChange = unchangedKey !== null && unchangedKey === formKey
 
   const close = () => setMode(null)
@@ -48,9 +75,10 @@ export function useTaskEditViewModel(task: TaskDetail | null) {
     meta: { silentError: true },
     onSuccess: async (saved) => {
       queryClient.setQueryData(taskQueryKeys.detail(saved.clubId, saved.id), saved)
+      void queryClient.invalidateQueries({ queryKey: taskQueryKeys.details, refetchType: 'none' })
       await queryClient.invalidateQueries({ queryKey: taskQueryKeys.lists })
       void queryClient.invalidateQueries({ queryKey: taskQueryKeys.scopes(saved.clubId) })
-      toast.success(mode === 'due' ? 'Đã đổi hạn công việc.' : 'Đã đổi người làm công việc.')
+      toast.success(savedMessage[mode ?? 'reassign'])
       close()
     },
     onError: (error) => {
@@ -69,8 +97,13 @@ export function useTaskEditViewModel(task: TaskDetail | null) {
         void queryClient.invalidateQueries({ queryKey: taskQueryKeys.lists })
       }
       for (const fieldError of error.fieldErrors) {
-        if (fieldError.field === 'reason') (mode === 'due' ? dueForm : reassignForm).setError('reason', { type: 'server', message: fieldError.message })
+        if (fieldError.field === 'reason') {
+          const form = mode === 'due' ? dueForm : mode === 'prerequisites' ? prerequisitesForm : reassignForm
+          form.setError('reason', { type: 'server', message: fieldError.message })
+        }
         if (fieldError.field === 'dueAt') dueForm.setError('dueDate', { type: 'server', message: fieldError.message })
+        if (fieldError.field === 'startAt') dueForm.setError('startDate', { type: 'server', message: fieldError.message })
+        if (fieldError.field === 'prerequisiteIds') prerequisitesForm.setError('prerequisiteIds', { type: 'server', message: fieldError.message })
         if (fieldError.field === 'ownerId' || fieldError.field === 'collaboratorIds') reassignForm.setError(fieldError.field, { type: 'server', message: fieldError.message })
       }
     },
@@ -99,7 +132,12 @@ export function useTaskEditViewModel(task: TaskDetail | null) {
       setUnchangedKey(null)
       setOpenedVersion(task.version)
       if (next === 'reassign') reassignForm.reset(reassignDefaults(task))
-      else dueForm.reset(changeDueDefaults(task))
+      else if (next === 'due') dueForm.reset(changeDueDefaults(task))
+      else {
+        const current = task.prerequisites.map(toPrerequisiteOption)
+        setPrerequisites(current)
+        prerequisitesForm.reset({ prerequisiteIds: current.map((item) => item.id), reason: '' })
+      }
       setMode(next)
     },
     close: () => {
@@ -107,6 +145,17 @@ export function useTaskEditViewModel(task: TaskDetail | null) {
     },
     reassignForm,
     dueForm,
+    prerequisitesForm,
+    prerequisites,
+    togglePrerequisite: (option: PrerequisiteOption) => {
+      const next = toggleOption(prerequisites, option)
+      setPrerequisites(next)
+      prerequisitesForm.setValue(
+        'prerequisiteIds',
+        next.map((item) => item.id),
+        { shouldValidate: true },
+      )
+    },
     scopeLoading: scopes.isPending && mode === 'reassign',
     scopeError: scopes.error,
     retryScope: () => void scopes.refetch(),
@@ -136,10 +185,16 @@ export function useTaskEditViewModel(task: TaskDetail | null) {
       if (!unchanged) mutation.mutate({ ownerId: values.ownerId, collaboratorIds: values.collaboratorIds, reason: values.reason })
     }),
     submitDue: dueForm.handleSubmit((values) => {
+      const startAt = parseVnDateTime(values.startDate, values.startTime) ?? ''
       const dueAt = parseVnDateTime(values.dueDate, values.dueTime) ?? ''
-      const unchanged = !task || Date.parse(dueAt) === Date.parse(task.dueAt)
+      const unchanged = !task || (Date.parse(startAt) === Date.parse(task.startAt) && Date.parse(dueAt) === Date.parse(task.dueAt))
       setUnchangedKey(unchanged ? formKey : null)
-      if (!unchanged) mutation.mutate({ dueAt, reason: values.reason })
+      if (!unchanged) mutation.mutate({ startAt, dueAt, reason: values.reason })
+    }),
+    submitPrerequisites: prerequisitesForm.handleSubmit((values) => {
+      const unchanged = !task || sameIds(values.prerequisiteIds, task.prerequisites.map((item) => item.id))
+      setUnchangedKey(unchanged ? formKey : null)
+      if (!unchanged) mutation.mutate({ prerequisiteIds: values.prerequisiteIds, reason: values.reason })
     }),
     pending: mutation.isPending,
     errorMessage: noChange ? 'Chưa có thay đổi nào so với hiện tại.' : error && !isConflict(error) && !fieldErrorsShown ? getErrorMessage(error) : null,

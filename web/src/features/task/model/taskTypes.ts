@@ -10,13 +10,13 @@ export type TaskPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT'
 /** Chuyển trạng thái của FR-TASK-03, 04 và hủy việc của FR-TASK-05. */
 export type TaskTransitionAction = 'START' | 'SUBMIT' | 'APPROVE' | 'REQUEST_CHANGES' | 'CANCEL'
 
-/** Sửa việc mà trạng thái giữ nguyên (FR-TASK-05): đổi người chính, người phối hợp, đổi hạn. */
-export type TaskEditAction = 'REASSIGN' | 'CHANGE_DUE'
+/** Sửa việc mà trạng thái giữ nguyên (FR-TASK-05): đổi người chính, người phối hợp, đổi thời gian, đổi việc tiền đề. */
+export type TaskEditAction = 'REASSIGN' | 'CHANGE_DUE' | 'CHANGE_PREREQUISITES'
 
 export type TaskAction = TaskTransitionAction | TaskEditAction
 
 /** Trường được đổi; người nghiệm thu chỉ đổi khi xử lý tồn đọng của người đã rời CLB (FR-MEM-09). */
-export type TaskChangeField = 'OWNER' | 'COLLABORATORS' | 'ASSIGNER' | 'DUE_AT'
+export type TaskChangeField = 'OWNER' | 'COLLABORATORS' | 'ASSIGNER' | 'DUE_AT' | 'START_AT' | 'PREREQUISITES'
 
 interface TaskChangeBase {
   id: string
@@ -25,9 +25,14 @@ interface TaskChangeBase {
   reason: string
 }
 
-/** Một lần đổi người hoặc đổi hạn; họ tên chụp lúc đổi (BR-DATA-02). */
+/** Một lần đổi người, đổi thời gian hoặc đổi việc tiền đề; họ tên và tên việc chụp lúc đổi (BR-DATA-02). */
 export type TaskChange = TaskChangeBase &
-  ({ field: 'DUE_AT'; fromDueAt: string; toDueAt: string } | { field: Exclude<TaskChangeField, 'DUE_AT'>; fromPeople: string[]; toPeople: string[] })
+  (
+    | { field: 'DUE_AT'; fromDueAt: string; toDueAt: string }
+    | { field: 'START_AT'; fromStartAt: string; toStartAt: string }
+    | { field: 'PREREQUISITES'; fromTasks: string[]; toTasks: string[] }
+    | { field: 'OWNER' | 'COLLABORATORS' | 'ASSIGNER'; fromPeople: string[]; toPeople: string[] }
+  )
 
 export type TaskScopeType = 'DEPARTMENT' | 'SUBCOMMITTEE'
 
@@ -65,9 +70,11 @@ export interface TaskSummary {
   assigner: PersonRef
   owner: PersonRef
   collaborators: PersonRef[]
+  startAt: string
   dueAt: string
   priority: TaskPriority
   status: TaskStatus
+  openPrerequisiteCount: number
   /** BR-TASK-03: cờ quá hạn do máy chủ tính, không phải trạng thái. */
   overdue: boolean
   /** Còn trong khoảng nhắc trước hạn mà CLB cấu hình (FR-TASK-06). */
@@ -89,7 +96,23 @@ export interface TaskDetail extends TaskSummary {
   changes: TaskChange[]
   /** Các lần hệ thống ghi nhận quá hạn, mỗi hạn một lần, mới nhất trước; đổi hạn không xóa (BR-TASK-03). */
   overdueHistory: OverdueMark[]
+  prerequisites: TaskLink[]
+  dependents: TaskLink[]
   createdAt: string
+}
+
+export const MAX_PREREQUISITES = 10
+
+export interface TaskLink {
+  id: string
+  clubId: string
+  title: string
+  status: TaskStatus
+  canOpen: boolean
+  scopeName: string | null
+  owner: PersonRef | null
+  dueAt: string | null
+  overdue: boolean
 }
 
 export interface OverdueMark {
@@ -101,7 +124,9 @@ export interface OverdueMark {
 export interface UpdateTaskRequest {
   ownerId?: string
   collaboratorIds?: string[]
+  startAt?: string
   dueAt?: string
+  prerequisiteIds?: string[]
   reason: string
   version: number
 }
@@ -123,7 +148,9 @@ export interface CreateTaskRequest {
   scopeId: string
   ownerId: string
   collaboratorIds: string[]
+  startAt: string
   dueAt: string
+  prerequisiteIds: string[]
   priority: TaskPriority
 }
 

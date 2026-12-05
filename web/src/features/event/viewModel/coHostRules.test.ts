@@ -169,7 +169,9 @@ describe('changing a subcommittee lead (FR-EVT-08, BR-ORG-01, BR-ORG-04)', () =>
       scopeId: 'sc-winter-logistics',
       ownerId: 'u-khoa',
       collaboratorIds: [],
+      startAt: new Date().toISOString(),
       dueAt: new Date(Date.now() + 3 * 86_400_000).toISOString(),
+      prerequisiteIds: [],
       priority: 'MEDIUM',
     })
     expect(task.assigner.id).toBe('u-tam')
@@ -202,7 +204,9 @@ describe('removing a co-host club (FR-EVT-08, ST-COH)', () => {
       scopeId: 'sc-winter-logistics',
       ownerId: 'u-tam',
       collaboratorIds: [],
+      startAt: new Date().toISOString(),
       dueAt: new Date(Date.now() + 3 * 86_400_000).toISOString(),
+      prerequisiteIds: [],
       priority: 'LOW',
     })
 

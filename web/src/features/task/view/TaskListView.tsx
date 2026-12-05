@@ -5,7 +5,8 @@ import { Pagination } from '@/shared/ui/ListControls'
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
 import type { TaskWorkspaceViewModel } from '../viewModel/useTaskWorkspaceViewModel'
 import { TaskCard } from './TaskCard'
-import { DueLabel, DueSoonBadge, TaskPriorityBadge, TaskStatusBadge } from './TaskMeta'
+import { formatDateTime } from '@/shared/format/formatDate'
+import { DueLabel, DueSoonBadge, OpenPrerequisitesBadge, TaskPriorityBadge, TaskStatusBadge } from './TaskMeta'
 
 /** Dạng danh sách có phân trang (FR-RPT-01); bảng ở màn rộng, thẻ ở màn hẹp. */
 export function TaskListView({ vm, showClub }: { vm: TaskWorkspaceViewModel; showClub: boolean }) {
@@ -28,6 +29,9 @@ export function TaskListView({ vm, showClub }: { vm: TaskWorkspaceViewModel; sho
                   Ưu tiên
                 </th>
                 <th scope="col" className="px-4 py-3">
+                  Bắt đầu
+                </th>
+                <th scope="col" className="px-4 py-3">
                   Hạn
                 </th>
                 <th scope="col" className="px-4 py-3">
@@ -42,9 +46,12 @@ export function TaskListView({ vm, showClub }: { vm: TaskWorkspaceViewModel; sho
                     <button type="button" onClick={() => vm.openTask(task)} className="text-left font-semibold hover:text-primary">
                       {task.title}
                     </button>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {showClub ? `${task.clubName} - ` : ''}
-                      {task.scope.name}
+                    <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <span className="truncate">
+                        {showClub ? `${task.clubName} - ` : ''}
+                        {task.scope.name}
+                      </span>
+                      {task.status !== 'DONE' && task.status !== 'CANCELLED' && <OpenPrerequisitesBadge count={task.openPrerequisiteCount} />}
                     </p>
                   </td>
                   <td className="px-4 py-3">
@@ -53,6 +60,7 @@ export function TaskListView({ vm, showClub }: { vm: TaskWorkspaceViewModel; sho
                   <td className="px-4 py-3">
                     <TaskPriorityBadge priority={task.priority} />
                   </td>
+                  <td className="px-4 py-3 text-xs font-semibold whitespace-nowrap text-muted-foreground">{formatDateTime(task.startAt)}</td>
                   <td className="px-4 py-3">
                     <span className="flex flex-wrap items-center gap-1.5">
                       <DueLabel dueAt={task.dueAt} overdue={task.overdue} dueSoon={task.dueSoon} done={task.status === 'DONE' || task.status === 'CANCELLED'} />

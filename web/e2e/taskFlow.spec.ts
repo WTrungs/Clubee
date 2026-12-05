@@ -66,6 +66,52 @@ test.describe('Công việc', () => {
     await expect(column(page, 'Chờ nghiệm thu').getByText('Thiết kế poster Đêm nhạc Mùa đông')).toBeVisible()
   })
 
+  test('giao việc có việc tiền đề; người chính được nhắc khi bắt đầu lúc việc tiền đề chưa xong (FR-TASK-01, BR-TASK-04)', async ({ page }, testInfo) => {
+    const title = 'Đăng bài giới thiệu Đêm nhạc Mùa đông'
+    const poster = 'Thiết kế poster Đêm nhạc Mùa đông'
+    await loginAs(page, 'linh.dang@demo.test')
+    await page.goto('/clubs/c-guitar/tasks')
+    await page.getByRole('button', { name: 'Giao việc' }).click()
+    const sheet = page.getByRole('dialog', { name: 'Giao việc' })
+    await sheet.getByRole('textbox', { name: 'Tên việc' }).fill(title)
+    await sheet.getByRole('combobox', { name: 'Thuộc ban / tiểu ban' }).selectOption({ label: 'Ban Truyền thông' })
+    await sheet.getByRole('combobox', { name: 'Người chính' }).selectOption({ label: 'Lê Thu Hà' })
+    await expect(sheet.getByRole('textbox', { name: 'Bắt đầu', exact: true })).not.toHaveValue('')
+    await sheet.getByRole('button', { name: '1 tuần' }).click()
+    await sheet.getByRole('button', { name: 'Chọn việc tiền đề' }).click()
+    const picker = page.getByRole('dialog', { name: 'Chọn việc tiền đề' })
+    await picker.getByRole('textbox', { name: 'Tìm việc tiền đề' }).fill('poster')
+    await picker.getByRole('button', { name: new RegExp(poster) }).click()
+    await expect(picker.getByRole('button', { name: new RegExp(poster) })).toHaveAttribute('aria-pressed', 'true')
+    await snap(page, testInfo, 'taskPrerequisitePicker', { fullPage: false })
+    await picker.getByRole('button', { name: 'Xong' }).click()
+    await expect(sheet.getByRole('list', { name: 'Việc tiền đề đã chọn' }).getByText(poster)).toBeVisible()
+    await snap(page, testInfo, 'assignTaskPrerequisite')
+    await sheet.getByRole('button', { name: 'Giao việc' }).click()
+    await expect(page.getByText(`Đã giao “${title}” cho Lê Thu Hà.`)).toBeVisible()
+
+    await switchUser(page, 'Đặng Khánh Linh', 'ha.le@demo.test')
+    await openNavLink(page, 'Công việc của tôi')
+    if (testInfo.project.name === 'mobile360') {
+      await page.getByRole('group', { name: 'Chọn cột trạng thái' }).getByRole('button', { name: /^Mới giao/ }).click()
+    }
+    await expect(page.getByText('Còn 1 việc tiền đề chưa xong').first()).toBeAttached()
+    await page.getByRole('button', { name: title, exact: true }).click()
+    const detail = page.getByRole('dialog', { name: title })
+    await expect(detail.getByRole('list', { name: 'Việc tiền đề', exact: true }).getByText(poster)).toBeVisible()
+    await snap(page, testInfo, 'taskPrerequisites')
+    await detail.getByRole('button', { name: 'Bắt đầu làm' }).click()
+    const confirm = page.getByRole('dialog', { name: 'Bắt đầu làm?' })
+    await expect(confirm.getByText('Còn 1 việc tiền đề chưa xong. Bạn vẫn bắt đầu được, nhưng nên xem lại các việc đó trước.')).toBeVisible()
+    await snap(page, testInfo, 'taskStartWithPrerequisites', { fullPage: false })
+    await confirm.getByRole('button', { name: 'Vẫn bắt đầu' }).click()
+    await settleToast(page, 'Đã chuyển việc sang Đang làm.')
+
+    await detail.getByRole('list', { name: 'Việc tiền đề', exact: true }).getByRole('button', { name: poster }).click()
+    const posterDetail = page.getByRole('dialog', { name: poster })
+    await expect(posterDetail.getByRole('list', { name: 'Việc đang chờ việc này' }).getByText(title)).toBeVisible()
+  })
+
   test('trưởng ban giao việc trong phạm vi của mình', async ({ page }, testInfo) => {
     await loginAs(page, 'anh.nguyen@demo.test')
     await page.goto('/clubs/c-guitar/tasks')
@@ -83,7 +129,7 @@ test.describe('Công việc', () => {
     await expect(page.getByText('Chuẩn bị bảng tên cho BTC').first()).toBeVisible()
   })
 
-  test('người giao đổi hạn, đổi người chính, hủy việc; người mới thấy việc của mình', async ({ page }, testInfo) => {
+  test('người giao đổi thời gian, đổi người chính, hủy việc; người mới thấy việc của mình', async ({ page }, testInfo) => {
     const narrow = testInfo.project.name === 'mobile360'
     const showColumn = async (label: string) => {
       if (narrow) await page.getByRole('group', { name: 'Chọn cột trạng thái' }).getByRole('button', { name: new RegExp(`^${label}`) }).click()
@@ -101,13 +147,13 @@ test.describe('Công việc', () => {
     await showColumn('Mới giao')
     let detail = await openTask('Quay video teaser 30 giây')
     await detail.getByRole('button', { name: 'Thao tác khác' }).click()
-    await page.getByRole('menuitem', { name: 'Đổi hạn' }).click()
-    const due = page.getByRole('dialog', { name: 'Đổi hạn' })
+    await page.getByRole('menuitem', { name: 'Đổi thời gian' }).click()
+    const due = page.getByRole('dialog', { name: 'Đổi thời gian' })
     await due.getByRole('textbox', { name: 'Hạn mới', exact: true }).fill(nextDue)
     await due.getByRole('textbox', { name: 'Lý do' }).fill('Phòng tập bận tuần này.')
     await snap(page, testInfo, 'taskChangeDue', { fullPage: false })
-    await due.getByRole('button', { name: 'Lưu hạn mới' }).click()
-    await settleToast(page, 'Đã đổi hạn công việc.')
+    await due.getByRole('button', { name: 'Lưu thời gian' }).click()
+    await settleToast(page, 'Đã đổi thời gian công việc.')
     await expect(detail.getByText(new RegExp(`đổi hạn từ .+ thành \\d{2}:\\d{2} ${nextDue}`))).toBeVisible()
     await page.keyboard.press('Escape')
 

@@ -1,5 +1,5 @@
 import { motion } from 'motion/react'
-import { AlarmClock, Ban, CalendarClock, CheckCircle2, Ellipsis, History, Info, Lock, MessageSquareText, Send, UserRoundPen } from 'lucide-react'
+import { AlarmClock, Ban, CalendarClock, CheckCircle2, Ellipsis, GitBranch, History, Info, Link2, Lock, MessageSquareText, Send, UserRoundPen } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { formatDateTime } from '@/shared/format/formatDate'
 import { cn } from '@/shared/lib/cn'
@@ -14,13 +14,15 @@ import { actionLabel, overdueSummary, taskTimeline, type TaskMenuAction } from '
 import { useTaskDetailViewModel, type ViewerRole } from '../viewModel/useTaskDetailViewModel'
 import { useTaskEditViewModel } from '../viewModel/useTaskEditViewModel'
 import type { TaskTransitionController } from '../viewModel/useTaskTransition'
+import type { TaskLink } from '../model/taskTypes'
 import { TaskComments, TaskFileList } from './TaskComments'
 import { TaskEditDialogs } from './TaskEditDialogs'
 import { DueLabel, DueSoonBadge, TaskPriorityBadge, TaskStatusBadge } from './TaskMeta'
 
 const menuItem: Record<TaskMenuAction, { label: string; icon: ReactNode }> = {
   REASSIGN: { label: 'Đổi người làm', icon: <UserRoundPen aria-hidden /> },
-  CHANGE_DUE: { label: 'Đổi hạn', icon: <CalendarClock aria-hidden /> },
+  CHANGE_DUE: { label: 'Đổi thời gian', icon: <CalendarClock aria-hidden /> },
+  CHANGE_PREREQUISITES: { label: 'Đổi việc tiền đề', icon: <Link2 aria-hidden /> },
   CANCEL: { label: 'Hủy việc', icon: <Ban aria-hidden /> },
 }
 
@@ -49,13 +51,57 @@ function Person({ name }: { name: string }) {
   )
 }
 
+function LinkedTasks({ title, icon, tasks, empty, onOpenTask }: { title: string; icon: ReactNode; tasks: TaskLink[]; empty: string; onOpenTask?: (task: TaskLink) => void }) {
+  return (
+    <section className="space-y-2">
+      <h3 className="flex items-center gap-2 text-sm font-bold">
+        {icon}
+        {title}
+      </h3>
+      {tasks.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{empty}</p>
+      ) : (
+        <ul className="space-y-2" aria-label={title}>
+          {tasks.map((item) => {
+            const done = item.status === 'DONE' || item.status === 'CANCELLED'
+            const name = <span className="block text-sm font-semibold">{item.title}</span>
+            return (
+              <li key={item.id} className="space-y-1 rounded-xl border bg-card p-3">
+                {item.canOpen && onOpenTask ? (
+                  <button type="button" onClick={() => onOpenTask(item)} className="text-left hover:text-primary focus-visible:text-primary">
+                    {name}
+                  </button>
+                ) : (
+                  name
+                )}
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                  <TaskStatusBadge status={item.status} />
+                  {item.owner && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <Avatar name={item.owner.fullName} size="xs" />
+                      {item.owner.fullName}
+                    </span>
+                  )}
+                  {item.dueAt && <DueLabel dueAt={item.dueAt} overdue={item.overdue} done={done} />}
+                  {item.scopeName && <span>{item.scopeName}</span>}
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </section>
+  )
+}
+
 interface TaskDetailSheetProps {
   selection: { clubId: string; taskId: string } | null
   onClose: () => void
   transition: TaskTransitionController
+  onOpenTask?: (task: Pick<TaskLink, 'id' | 'clubId'>) => void
 }
 
-export function TaskDetailSheet({ selection, onClose, transition }: TaskDetailSheetProps) {
+export function TaskDetailSheet({ selection, onClose, transition, onOpenTask }: TaskDetailSheetProps) {
   const vm = useTaskDetailViewModel(selection)
   const task = vm.task
   const edit = useTaskEditViewModel(task)
@@ -63,7 +109,7 @@ export function TaskDetailSheet({ selection, onClose, transition }: TaskDetailSh
   const runMenuAction = (action: TaskMenuAction) => {
     if (!task) return
     if (action === 'CANCEL') transition.requestAction(task, 'CANCEL')
-    else edit.open(action === 'REASSIGN' ? 'reassign' : 'due')
+    else edit.open(action === 'REASSIGN' ? 'reassign' : action === 'CHANGE_DUE' ? 'due' : 'prerequisites')
   }
 
   return (
@@ -152,6 +198,7 @@ export function TaskDetailSheet({ selection, onClose, transition }: TaskDetailSh
             )}
 
             <motion.dl variants={itemVariants} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Bắt đầu">{formatDateTime(task.startAt)}</Field>
               <Field label="Hạn">{formatDateTime(task.dueAt)}</Field>
               <Field label="Người giao (nghiệm thu)">
                 <Person name={task.assigner.fullName} />
@@ -171,6 +218,25 @@ export function TaskDetailSheet({ selection, onClose, transition }: TaskDetailSh
                 )}
               </Field>
             </motion.dl>
+
+            <motion.div variants={itemVariants} className="space-y-5">
+              <LinkedTasks
+                title="Việc tiền đề"
+                icon={<Link2 aria-hidden className="size-4 text-muted-foreground" />}
+                tasks={task.prerequisites}
+                empty="Không có việc tiền đề."
+                onOpenTask={onOpenTask}
+              />
+              {task.dependents.length > 0 && (
+                <LinkedTasks
+                  title="Việc đang chờ việc này"
+                  icon={<GitBranch aria-hidden className="size-4 text-muted-foreground" />}
+                  tasks={task.dependents}
+                  empty=""
+                  onOpenTask={onOpenTask}
+                />
+              )}
+            </motion.div>
 
             {task.description && (
               <motion.section variants={itemVariants} className="space-y-1.5">

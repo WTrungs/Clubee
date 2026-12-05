@@ -15,6 +15,7 @@ import { ErrorState } from '@/shared/ui/StateViews'
 import type { TaskDetail } from '../model/taskTypes'
 import type { TaskEditViewModel } from '../viewModel/useTaskEditViewModel'
 import { WarningNote } from '@/shared/ui/WarningNote'
+import { PrerequisiteField } from './PrerequisiteField'
 
 const OUT_OF_SCOPE = 'không còn trong phạm vi'
 
@@ -44,7 +45,7 @@ function ReassignForm({ task, vm, formId }: { task: TaskDetail; vm: TaskEditView
   }
   if (vm.scopeError) return <ErrorState error={vm.scopeError} onRetry={vm.retryScope} />
   if (vm.scopeUnavailable) {
-    return <FormAlert message={`Bạn không còn giao việc được trong ${task.scope.name}, nên không đổi người được. Đổi hạn hoặc hủy việc vẫn làm được.`} />
+    return <FormAlert message={`Bạn không còn giao việc được trong ${task.scope.name}, nên không đổi người được. Đổi thời gian, đổi việc tiền đề hoặc hủy việc vẫn làm được.`} />
   }
   return (
     <form id={formId} noValidate onSubmit={vm.submitReassign} className="space-y-5">
@@ -106,7 +107,10 @@ function ChangeDueForm({ task, vm, formId }: { task: TaskDetail; vm: TaskEditVie
   const { register, formState } = vm.dueForm
   return (
     <form id={formId} noValidate onSubmit={vm.submitDue} className="space-y-5">
-      <p className="text-sm text-muted-foreground">Hạn hiện tại: {formatDateTime(task.dueAt)}. Lịch sử quá hạn đã ghi vẫn giữ nguyên.</p>
+      <p className="text-sm text-muted-foreground">
+        Hiện tại: bắt đầu {formatDateTime(task.startAt)}, hạn {formatDateTime(task.dueAt)}. Lịch sử quá hạn đã ghi vẫn giữ nguyên.
+      </p>
+      <DateTimeRow label="Bắt đầu" date={register('startDate')} time={register('startTime')} error={formState.errors.startDate?.message ?? formState.errors.startTime?.message} />
       <DateTimeRow label="Hạn mới" date={register('dueDate')} time={register('dueTime')} error={formState.errors.dueDate?.message ?? formState.errors.dueTime?.message} />
       <FormField label="Lý do" required error={formState.errors.reason?.message} hint="Người chính và người phối hợp thấy lý do này.">
         <Textarea rows={3} maxLength={REASON_MAX} {...register('reason')} />
@@ -116,10 +120,31 @@ function ChangeDueForm({ task, vm, formId }: { task: TaskDetail; vm: TaskEditVie
   )
 }
 
-/** FR-TASK-05: hộp đổi người và hộp đổi hạn của người giao việc. */
+function ChangePrerequisitesForm({ task, vm, formId }: { task: TaskDetail; vm: TaskEditViewModel; formId: string }) {
+  const { register, formState } = vm.prerequisitesForm
+  return (
+    <form id={formId} noValidate onSubmit={vm.submitPrerequisites} className="space-y-5">
+      <PrerequisiteField
+        clubId={task.clubId}
+        excludeTaskId={task.id}
+        selected={vm.prerequisites}
+        onToggle={vm.togglePrerequisite}
+        error={formState.errors.prerequisiteIds?.message}
+        disabled={vm.pending}
+      />
+      <FormField label="Lý do" required error={formState.errors.reason?.message} hint="Người chính và người phối hợp thấy lý do này.">
+        <Textarea rows={3} maxLength={REASON_MAX} {...register('reason')} />
+      </FormField>
+      <FormAlert message={vm.errorMessage} />
+    </form>
+  )
+}
+
+/** FR-TASK-05: hộp đổi người, đổi thời gian và đổi việc tiền đề của người giao việc. */
 export function TaskEditDialogs({ task, vm }: { task: TaskDetail | null; vm: TaskEditViewModel }) {
   const reassignId = useId()
   const dueId = useId()
+  const prerequisitesId = useId()
   if (!task) return null
   const onOpenChange = (open: boolean) => !open && vm.close()
   return (
@@ -134,8 +159,13 @@ export function TaskEditDialogs({ task, vm }: { task: TaskDetail | null; vm: Tas
         </DialogContent>
       </Dialog>
       <Dialog open={vm.mode === 'due'} onOpenChange={onOpenChange}>
-        <DialogContent title="Đổi hạn" description={`“${task.title}”`} footer={<Footer formId={dueId} vm={vm} label="Lưu hạn mới" />}>
+        <DialogContent title="Đổi thời gian" description={`“${task.title}”`} footer={<Footer formId={dueId} vm={vm} label="Lưu thời gian" />}>
           <ChangeDueForm task={task} vm={vm} formId={dueId} />
+        </DialogContent>
+      </Dialog>
+      <Dialog open={vm.mode === 'prerequisites'} onOpenChange={onOpenChange}>
+        <DialogContent title="Đổi việc tiền đề" description={`“${task.title}”`} footer={<Footer formId={prerequisitesId} vm={vm} label="Lưu việc tiền đề" />}>
+          <ChangePrerequisitesForm task={task} vm={vm} formId={prerequisitesId} />
         </DialogContent>
       </Dialog>
     </>

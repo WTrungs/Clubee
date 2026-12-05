@@ -11351,13 +11351,14 @@ components:
       enum: [START, SUBMIT, APPROVE, REQUEST_CHANGES, CANCEL]
     TaskAction:
       type: string
-      description: Chuyển trạng thái, cộng `REASSIGN` (đổi người chính, người phối hợp) và `CHANGE_DUE` (đổi hạn) của FR-TASK-05.
-      enum: [START, SUBMIT, APPROVE, REQUEST_CHANGES, CANCEL, REASSIGN, CHANGE_DUE]
+      description: Chuyển trạng thái, cộng `REASSIGN` (đổi người chính, người phối hợp), `CHANGE_DUE` (đổi thời gian bắt đầu và hạn) và `CHANGE_PREREQUISITES` (đổi việc tiền đề) của FR-TASK-05.
+      enum: [START, SUBMIT, APPROVE, REQUEST_CHANGES, CANCEL, REASSIGN, CHANGE_DUE, CHANGE_PREREQUISITES]
     TaskChange:
       type: object
       description: |
-        Một lần đổi người hoặc đổi hạn (FR-TASK-05). `field` là `DUE_AT` thì có `fromDueAt`, `toDueAt`; còn lại có
-        `fromPeople`, `toPeople` là họ tên chụp lúc đổi (BR-DATA-02). `ASSIGNER` chỉ sinh khi xử lý tồn đọng (FR-MEM-09).
+        Một lần đổi người, đổi thời gian hoặc đổi việc tiền đề (FR-TASK-05). `field` là `DUE_AT` thì có `fromDueAt`, `toDueAt`;
+        `START_AT` thì có `fromStartAt`, `toStartAt`; `PREREQUISITES` thì có `fromTasks`, `toTasks` là tên việc chụp lúc đổi;
+        còn lại có `fromPeople`, `toPeople` là họ tên chụp lúc đổi (BR-DATA-02). `ASSIGNER` chỉ sinh khi xử lý tồn đọng (FR-MEM-09).
       required: [id, at, actor, field, reason]
       properties:
         id: { type: string }
@@ -11365,10 +11366,18 @@ components:
         actor: { $ref: '#/components/schemas/PersonRef' }
         field:
           type: string
-          enum: [OWNER, COLLABORATORS, ASSIGNER, DUE_AT]
+          enum: [OWNER, COLLABORATORS, ASSIGNER, DUE_AT, START_AT, PREREQUISITES]
         reason: { type: string }
         fromDueAt: { type: string, format: date-time }
         toDueAt: { type: string, format: date-time }
+        fromStartAt: { type: string, format: date-time }
+        toStartAt: { type: string, format: date-time }
+        fromTasks:
+          type: array
+          items: { type: string }
+        toTasks:
+          type: array
+          items: { type: string }
         fromPeople:
           type: array
           items: { type: string }
@@ -11384,7 +11393,16 @@ components:
         collaboratorIds:
           type: array
           items: { type: string }
+        startAt:
+          type: string
+          format: date-time
+          description: Không được sau hạn (BR-TASK-04).
         dueAt: { type: string, format: date-time }
+        prerequisiteIds:
+          type: array
+          maxItems: 10
+          description: Thay cả danh sách việc tiền đề; cùng CLB, người gọi xem được, chưa hủy, không trỏ vào chính nó, không tạo vòng.
+          items: { type: string }
         reason: { type: string, minLength: 5, maxLength: 500 }
         version: { type: integer }
     TaskScopeType:
@@ -11478,7 +11496,7 @@ components:
         note: { $ref: '#/components/schemas/NullableString' }
     TaskSummary:
       type: object
-      required: [id, clubId, clubName, title, scope, assigner, owner, collaborators, dueAt, priority, status, overdue, dueSoon, allowedActions, version]
+      required: [id, clubId, clubName, title, scope, assigner, owner, collaborators, startAt, dueAt, priority, status, openPrerequisiteCount, overdue, dueSoon, allowedActions, version]
       properties:
         id: { type: string }
         clubId: { type: string }
@@ -11490,9 +11508,13 @@ components:
         collaborators:
           type: array
           items: { $ref: '#/components/schemas/PersonRef' }
+        startAt: { type: string, format: date-time }
         dueAt: { type: string, format: date-time }
         priority: { $ref: '#/components/schemas/TaskPriority' }
         status: { $ref: '#/components/schemas/TaskStatus' }
+        openPrerequisiteCount:
+          type: integer
+          description: Số việc tiền đề còn Mới giao, Đang làm hoặc Chờ nghiệm thu; chỉ để nhắc, không chặn chuyển trạng thái.
         overdue:
           type: boolean
           description: Cờ quá hạn do máy chủ tính, không phải trạng thái (BR-TASK-03). Việc Hoàn thành, Đã hủy, việc của sự kiện Đã đóng, Đã hủy không bị gắn cờ.
@@ -11507,7 +11529,7 @@ components:
       allOf:
         - $ref: '#/components/schemas/TaskSummary'
         - type: object
-          required: [description, submission, reviewComment, readOnlyReason, cancelReason, history, changes, overdueHistory, createdAt]
+          required: [description, submission, reviewComment, readOnlyReason, cancelReason, history, changes, overdueHistory, prerequisites, dependents, createdAt]
           properties:
             description: { type: string }
             submission:
@@ -11526,7 +11548,7 @@ components:
               items: { $ref: '#/components/schemas/TaskHistoryEntry' }
             changes:
               type: array
-              description: Các lần đổi người, đổi hạn, mới nhất trước.
+              description: Các lần đổi người, đổi thời gian, đổi việc tiền đề, mới nhất trước.
               items: { $ref: '#/components/schemas/TaskChange' }
             overdueHistory:
               type: array
@@ -11537,7 +11559,31 @@ components:
                 properties:
                   dueAt: { type: string, format: date-time }
                   flaggedAt: { type: string, format: date-time }
+            prerequisites:
+              type: array
+              items: { $ref: '#/components/schemas/TaskLink' }
+            dependents:
+              type: array
+              description: Các việc đang nhận việc này làm việc tiền đề.
+              items: { $ref: '#/components/schemas/TaskLink' }
             createdAt: { type: string, format: date-time }
+    TaskLink:
+      type: object
+      description: Người gọi không mở được việc (`canOpen` false) thì chỉ thấy tên và trạng thái; `scopeName`, `owner`, `dueAt` là null, `overdue` là false.
+      required: [id, clubId, title, status, canOpen, scopeName, owner, dueAt, overdue]
+      properties:
+        id: { type: string }
+        clubId: { type: string }
+        title: { type: string }
+        status: { $ref: '#/components/schemas/TaskStatus' }
+        canOpen: { type: boolean, description: Người gọi mở được chi tiết việc này không. }
+        scopeName: { $ref: '#/components/schemas/NullableString' }
+        owner:
+          oneOf:
+            - $ref: '#/components/schemas/PersonRef'
+            - type: 'null'
+        dueAt: { $ref: '#/components/schemas/NullableDateTime' }
+        overdue: { type: boolean }
     TaskPage:
       allOf:
         - $ref: '#/components/schemas/PageMeta'
@@ -11564,7 +11610,7 @@ components:
           items: { type: string }
     CreateTaskRequest:
       type: object
-      required: [title, description, scopeType, scopeId, ownerId, collaboratorIds, dueAt, priority]
+      required: [title, description, scopeType, scopeId, ownerId, collaboratorIds, startAt, dueAt, prerequisiteIds, priority]
       properties:
         title: { type: string, minLength: 3 }
         description: { type: string }
@@ -11574,7 +11620,16 @@ components:
         collaboratorIds:
           type: array
           items: { type: string }
+        startAt:
+          type: string
+          format: date-time
+          description: Không được sau hạn (BR-TASK-04).
         dueAt: { type: string, format: date-time }
+        prerequisiteIds:
+          type: array
+          maxItems: 10
+          description: Việc tiền đề cùng CLB, người gọi xem được, chưa hủy.
+          items: { type: string }
         priority: { $ref: '#/components/schemas/TaskPriority' }
     AssignableMember:
       allOf:

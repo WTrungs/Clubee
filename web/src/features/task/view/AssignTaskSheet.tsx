@@ -3,6 +3,7 @@ import { useId } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { Avatar } from '@/shared/ui/Avatar'
 import { Button } from '@/shared/ui/Button'
+import { DateTimeRow } from '@/shared/ui/DateTimeRow'
 import { FormAlert } from '@/shared/ui/FormAlert'
 import { FormField } from '@/shared/ui/FormField'
 import { Input, NativeSelect, Textarea } from '@/shared/ui/Input'
@@ -14,6 +15,7 @@ import { toneVariants } from '@/shared/ui/tone'
 import { scopeKeyOf } from '../viewModel/assignTaskSchema'
 import { PRIORITIES, taskPriorityDisplay } from '../viewModel/taskDisplay'
 import { useAssignTaskViewModel } from '../viewModel/useAssignTaskViewModel'
+import { PrerequisiteField } from './PrerequisiteField'
 import { WarningNote } from '@/shared/ui/WarningNote'
 
 const quickDue = [
@@ -126,6 +128,8 @@ export function AssignTaskSheet({ clubId, clubName, open, onOpenChange }: Assign
                 </fieldset>
               )}
 
+              <DateTimeRow label="Bắt đầu" date={register('startDate')} time={register('startTime')} error={errors.startDate?.message ?? errors.startTime?.message} />
+
               <div className="space-y-2">
                 <div className="grid grid-cols-[1fr_7rem] gap-3">
                   <FormField label="Hạn (ngày)" required error={errors.dueDate?.message}>
@@ -141,6 +145,15 @@ export function AssignTaskSheet({ clubId, clubName, open, onOpenChange }: Assign
                   ))}
                 </div>
               </div>
+
+              <PrerequisiteField
+                clubId={clubId}
+                excludeTaskId={null}
+                selected={vm.prerequisites}
+                onToggle={vm.togglePrerequisite}
+                error={errors.prerequisiteIds?.message}
+                disabled={vm.pending}
+              />
 
               <fieldset className="space-y-2">
                 <legend className="text-sm font-semibold">Mức ưu tiên</legend>

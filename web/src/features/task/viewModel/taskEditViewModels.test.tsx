@@ -45,10 +45,13 @@ async function setup(userId: string, taskId: string) {
 
 describe('task edit schemas (FR-TASK-05)', () => {
   it('needs a future due date and a reason, and knows when nothing changed', () => {
-    const past = changeDueSchema.safeParse({ dueDate: formatDate(inDays(-1)), dueTime: '09:00', reason: 'Đổi hạn.' })
+    const start = { startDate: formatDate(inDays(-3)), startTime: '08:00' }
+    const past = changeDueSchema.safeParse({ ...start, dueDate: formatDate(inDays(-1)), dueTime: '09:00', reason: 'Đổi hạn.' })
     expect(past.success ? [] : past.error.issues.map((issue) => issue.path.join('.'))).toEqual(['dueDate'])
-    const short = changeDueSchema.safeParse({ dueDate: formatDate(inDays(3)), dueTime: '09:00', reason: 'Gấp' })
+    const short = changeDueSchema.safeParse({ ...start, dueDate: formatDate(inDays(3)), dueTime: '09:00', reason: 'Gấp' })
     expect(short.success ? [] : short.error.issues.map((issue) => issue.path.join('.'))).toEqual(['reason'])
+    const late = changeDueSchema.safeParse({ startDate: formatDate(inDays(5)), startTime: '08:00', dueDate: formatDate(inDays(3)), dueTime: '09:00', reason: 'Đổi thời gian.' })
+    expect(late.success ? [] : late.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`)).toEqual(['startDate: Thời điểm bắt đầu không được sau hạn.'])
     const task = { owner: { id: 'a', fullName: 'A' }, collaborators: [{ id: 'b', fullName: 'B' }] }
     expect(reassignDefaults(task)).toEqual({ ownerId: 'a', collaboratorIds: ['b'], reason: '' })
     expect(reassignChanged(task, { ownerId: 'a', collaboratorIds: ['b'] })).toBe(false)
@@ -166,17 +169,18 @@ describe('TaskDetailSheet menu (FR-TASK-05)', () => {
     return render(<Host taskId={taskId} />, { wrapper })
   }
 
-  it('gives the assigner a menu to reassign, change the due date or cancel, kept out of the footer', async () => {
+  it('gives the assigner a menu to reassign, change the schedule or prerequisites, or cancel, kept out of the footer', async () => {
     const user = userEvent.setup()
     await renderSheet('u-linh', 't-cover')
     const sheet = await screen.findByRole('dialog', { name: 'Cập nhật ảnh bìa fanpage' })
     expect(within(sheet).getByRole('button', { name: 'Nghiệm thu đạt' })).toBeInTheDocument()
     expect(within(sheet).queryByRole('button', { name: 'Hủy việc' })).not.toBeInTheDocument()
     await user.click(within(sheet).getByRole('button', { name: 'Thao tác khác' }))
-    expect((await screen.findAllByRole('menuitem')).map((item) => item.textContent)).toEqual(['Đổi người làm', 'Đổi hạn', 'Hủy việc'])
-    await user.click(screen.getByRole('menuitem', { name: 'Đổi hạn' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Đổi hạn' })
+    expect((await screen.findAllByRole('menuitem')).map((item) => item.textContent)).toEqual(['Đổi người làm', 'Đổi thời gian', 'Đổi việc tiền đề', 'Hủy việc'])
+    await user.click(screen.getByRole('menuitem', { name: 'Đổi thời gian' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Đổi thời gian' })
     expect(within(dialog).getByRole('textbox', { name: 'Hạn mới' })).toHaveValue(formatDate(stored('t-cover').dueAt))
+    expect(within(dialog).getByRole('textbox', { name: 'Bắt đầu' })).toHaveValue(formatDate(stored('t-cover').startAt))
   })
 
   it('shows no menu to a collaborator', async () => {

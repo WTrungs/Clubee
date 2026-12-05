@@ -25,6 +25,7 @@ import { assignableScopes, canViewTask, eventLockReason, hasTaskAccess, isTaskOv
 import { isDueSoon } from '../mockTaskJobs'
 import { notify, taskTarget } from '../mockNotifications'
 import { recordTaskChange, toTaskChange } from '../mockTasks'
+import { dependentsOf, openPrerequisiteCount, prerequisiteError, prerequisitesOf, toTaskLink } from '../mockTaskPrerequisites'
 import { nowIso } from '../mockTime'
 import { recordTaskPoints } from '../mockContributions'
 import type { DbTask } from '../seed/taskSeed'
@@ -54,6 +55,8 @@ const reasonOk = (reason: string) => reason.length >= REASON_MIN && reason.lengt
 const reasonError = { field: 'reason', message: `Nhập lý do từ ${REASON_MIN} đến ${REASON_MAX} ký tự.` }
 
 
+const prerequisiteFieldError = (message: string | null) => (message ? [{ field: 'prerequisiteIds', message }] : [])
+
 const accessScopeOf = (task: DbTask): AccessScope => ({ type: task.scopeType, id: task.scopeId })
 
 /** Phạm vi còn giao việc được (ban đang hoạt động, sự kiện còn chạy) mà người gọi có quyền giao; null là không đổi người được. */
@@ -68,7 +71,12 @@ function allowedActionsFor(task: DbTask, userId: string): TaskAction[] {
     return rule.from.includes(task.status) && actorId === userId
   })
   const editable = task.assignerId === userId && OPEN_STATUSES.includes(task.status)
-  return [...transitions, ...(editable && reassignScopeOf(task, userId) ? (['REASSIGN'] as const) : []), ...(editable ? (['CHANGE_DUE'] as const) : [])]
+  return [
+    ...transitions,
+    ...(editable && reassignScopeOf(task, userId) ? (['REASSIGN'] as const) : []),
+    ...(editable ? (['CHANGE_DUE'] as const) : []),
+    ...(editable && canAccessClub(userId, task.clubId) ? (['CHANGE_PREREQUISITES'] as const) : []),
+  ]
 }
 
 
@@ -82,9 +90,11 @@ function toSummary(task: DbTask, userId: string): TaskSummary {
     assigner: person(task.assignerId),
     owner: person(task.ownerId),
     collaborators: task.collaboratorIds.map(person),
+    startAt: task.startAt,
     dueAt: task.dueAt,
     priority: task.priority,
     status: task.status,
+    openPrerequisiteCount: openPrerequisiteCount(task),
     overdue: isOverdue(task),
     dueSoon: isDueSoon(task),
     allowedActions: allowedActionsFor(task, userId),
@@ -112,6 +122,8 @@ function toDetail(task: DbTask, userId: string): TaskDetail {
       .map((entry) => ({ id: entry.id, at: entry.at, actor: person(entry.actorId), fromStatus: entry.fromStatus, toStatus: entry.toStatus, note: entry.note })),
     changes: [...task.changes].reverse().map(toTaskChange),
     overdueHistory: [...task.overdueLog].reverse(),
+    prerequisites: prerequisitesOf(task).map((item) => toTaskLink(item, userId)),
+    dependents: dependentsOf(task).map((item) => toTaskLink(item, userId)),
     createdAt: task.createdAt,
   }
 }
@@ -144,20 +156,27 @@ const isMine = (task: DbTask, userId: string) => (task.ownerId === userId || tas
 
 const isStringList = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === 'string')
 const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((item) => b.includes(item))
+const validTime = (value: unknown): value is string => typeof value === 'string' && !Number.isNaN(Date.parse(value))
+const scheduleError = { field: 'startAt', message: 'Thời điểm bắt đầu không được sau hạn.' }
 
-/** FR-TASK-05: đổi người chính, người phối hợp, hạn; trả lỗi hoặc null khi đã lưu. Thứ tự kiểm: quyền → version → trạng thái → giá trị. */
+/** FR-TASK-05: đổi người chính, người phối hợp, thời gian, việc tiền đề; trả lỗi hoặc null khi đã lưu. Thứ tự kiểm: quyền → version → trạng thái → giá trị. */
 function updateTask(task: DbTask, body: Partial<UpdateTaskRequest>, actorId: string): Response | null {
-  if (task.assignerId !== actorId) return problem(403, 'Chỉ người giao việc được đổi người, đổi hạn hoặc hủy việc.', 'FORBIDDEN')
+  if (task.assignerId !== actorId) return problem(403, 'Chỉ người giao việc được đổi người, đổi thời gian, đổi việc tiền đề hoặc hủy việc.', 'FORBIDDEN')
   const ownerId = typeof body.ownerId === 'string' ? body.ownerId : task.ownerId
   const collaboratorIds = isStringList(body.collaboratorIds) ? [...new Set(body.collaboratorIds)] : task.collaboratorIds
   const changesOwner = ownerId !== task.ownerId
   const changesCollaborators = !sameSet(collaboratorIds, task.collaboratorIds)
   const dueAt = typeof body.dueAt === 'string' ? body.dueAt : task.dueAt
   const changesDue = Date.parse(dueAt) !== Date.parse(task.dueAt)
+  const startAt = typeof body.startAt === 'string' ? body.startAt : task.startAt
+  const changesStart = Date.parse(startAt) !== Date.parse(task.startAt)
+  const prerequisiteIds = isStringList(body.prerequisiteIds) ? body.prerequisiteIds : task.prerequisiteIds
+  const changesPrerequisites = !sameSet(prerequisiteIds, task.prerequisiteIds) || new Set(prerequisiteIds).size !== prerequisiteIds.length
   const changesPeople = changesOwner || changesCollaborators
   if (changesPeople && !can(actorId, task.clubId, 'TASK-02', accessScopeOf(task))) {
     return forbidden(task.clubId, 'TASK-02', 'đổi người làm việc trong phạm vi này', accessScopeOf(task))
   }
+  if (changesPrerequisites && !canAccessClub(actorId, task.clubId)) return problem(403, 'Chỉ thành viên CLB được đổi việc tiền đề.', 'FORBIDDEN')
   if (body.version !== task.version) return problem(409, 'Công việc vừa được người khác cập nhật. Tải lại để xem bản mới nhất.', 'VERSION_CONFLICT')
   const lockReason = eventLockReason(task)
   if (lockReason) return problem(422, lockReason, 'EVENT_READ_ONLY')
@@ -176,10 +195,16 @@ function updateTask(task: DbTask, body: Partial<UpdateTaskRequest>, actorId: str
     ...(collaboratorIds.includes(ownerId) ? [{ field: 'collaboratorIds', message: 'Người phối hợp phải khác người chính.' }] : []),
     ...(added.some((id) => !memberIds.has(id)) ? [{ field: 'collaboratorIds', message: 'Người phối hợp mới phải là thành viên đang hoạt động của phạm vi việc.' }] : []),
     ...(changesDue && (Number.isNaN(Date.parse(dueAt)) || Date.parse(dueAt) <= Date.now()) ? [{ field: 'dueAt', message: 'Hạn mới phải sau thời điểm hiện tại.' }] : []),
+    ...(body.startAt !== undefined && !validTime(body.startAt) ? [{ field: 'startAt', message: 'Thời điểm bắt đầu không hợp lệ.' }] : []),
+    ...((changesStart || changesDue) && Date.parse(startAt) > Date.parse(dueAt) ? [scheduleError] : []),
+    ...(body.prerequisiteIds !== undefined && !isStringList(body.prerequisiteIds) ? [{ field: 'prerequisiteIds', message: 'Danh sách việc tiền đề không hợp lệ.' }] : []),
+    ...prerequisiteFieldError(
+      changesPrerequisites ? prerequisiteError(db.tasks, { taskId: task.id, clubId: task.clubId, prerequisiteIds, viewerId: actorId, keptIds: task.prerequisiteIds }) : null,
+    ),
     ...(!reasonOk(reason) ? [reasonError] : []),
   ]
   if (errors.length > 0) return problem(400, 'Thông tin thay đổi chưa hợp lệ.', 'VALIDATION', errors)
-  if (!changesPeople && !changesDue) return problem(400, 'Chưa có thay đổi nào để lưu.', 'VALIDATION')
+  if (!changesPeople && !changesDue && !changesStart && !changesPrerequisites) return problem(400, 'Chưa có thay đổi nào để lưu.', 'VALIDATION')
 
   const target = taskTarget(task.clubId, task.id)
   const input = { clubId: task.clubId, category: 'TASK' as const, actorId, body: `Lý do: ${reason}` }
@@ -197,12 +222,20 @@ function updateTask(task: DbTask, body: Partial<UpdateTaskRequest>, actorId: str
     const removed = task.collaboratorIds.filter((id) => !collaboratorIds.includes(id) && id !== ownerId)
     notify(removed, { ...input, title: `Bạn không còn phối hợp việc: ${task.title}` })
   }
+  const told = [ownerId, ...collaboratorIds].filter((id) => !newcomers.includes(id))
+  if (changesStart) recordTaskChange(task, { actorId, field: 'START_AT', from: [task.startAt], to: [startAt], reason })
   if (changesDue) {
     recordTaskChange(task, { actorId, field: 'DUE_AT', from: [task.dueAt], to: [dueAt], reason })
-    const told = [ownerId, ...collaboratorIds].filter((id) => !newcomers.includes(id))
-    notify(told, { ...input, title: `Hạn việc ${task.title} đổi thành ${formatDateTime(dueAt)}`, target })
+    const body = changesStart ? `Bắt đầu: ${formatDateTime(startAt)}. Lý do: ${reason}` : input.body
+    notify(told, { ...input, body, title: `Hạn việc ${task.title} đổi thành ${formatDateTime(dueAt)}`, target })
+  } else if (changesStart) {
+    notify(told, { ...input, title: `Thời điểm bắt đầu việc ${task.title} đổi thành ${formatDateTime(startAt)}`, target })
   }
-  Object.assign(task, { ownerId, collaboratorIds, dueAt, version: task.version + 1 })
+  if (changesPrerequisites) {
+    recordTaskChange(task, { actorId, field: 'PREREQUISITES', from: task.prerequisiteIds, to: prerequisiteIds, reason })
+    notify(told, { ...input, title: `Việc tiền đề của ${task.title} đã thay đổi`, target })
+  }
+  Object.assign(task, { ownerId, collaboratorIds, startAt, dueAt, prerequisiteIds, version: task.version + 1 })
   // Thông báo đổi hạn, giao việc vừa gửi đã nêu hạn mới, nên hạn mới đã trong khoảng nhắc thì không nhắc thêm.
   if (changesDue && isDueSoon(task)) task.remindedFor = task.dueAt
   return null
@@ -297,6 +330,7 @@ export const taskHandlers = [
     const memberIds = new Set(scope.members.map((member) => member.id))
     const title = (body.title ?? '').trim()
     const collaboratorIds = body.collaboratorIds ?? []
+    const prerequisiteIds = isStringList(body.prerequisiteIds) ? body.prerequisiteIds : []
     const errors = [
       ...(title.length < 3 ? [{ field: 'title', message: 'Tên việc cần ít nhất 3 ký tự.' }] : []),
       ...(!body.ownerId || !memberIds.has(body.ownerId) ? [{ field: 'ownerId', message: 'Người chính phải là thành viên của phạm vi đã chọn.' }] : []),
@@ -307,6 +341,9 @@ export const taskHandlers = [
         ? [{ field: 'dueAt', message: 'Hạn phải sau thời điểm hiện tại.' }]
         : []),
       ...(!body.priority || !PRIORITIES.includes(body.priority) ? [{ field: 'priority', message: 'Mức ưu tiên không hợp lệ.' }] : []),
+      ...(!validTime(body.startAt) ? [{ field: 'startAt', message: 'Nhập thời điểm bắt đầu.' }] : validTime(body.dueAt) && Date.parse(body.startAt) > Date.parse(body.dueAt) ? [scheduleError] : []),
+      ...(body.prerequisiteIds !== undefined && !isStringList(body.prerequisiteIds) ? [{ field: 'prerequisiteIds', message: 'Danh sách việc tiền đề không hợp lệ.' }] : []),
+      ...prerequisiteFieldError(prerequisiteError(db.tasks, { taskId: null, clubId, prerequisiteIds, viewerId: user.value.id })),
     ]
     if (errors.length > 0) return problem(400, 'Thông tin giao việc chưa hợp lệ.', 'VALIDATION', errors)
     const createdAt = nowIso()
@@ -320,7 +357,9 @@ export const taskHandlers = [
       assignerId: user.value.id,
       ownerId: body.ownerId as string,
       collaboratorIds,
+      startAt: body.startAt as string,
       dueAt: body.dueAt as string,
+      prerequisiteIds,
       priority: body.priority as TaskPriority,
       status: 'ASSIGNED',
       submission: null,

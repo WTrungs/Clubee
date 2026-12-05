@@ -127,7 +127,9 @@ describe('due reminders (FR-TASK-06)', () => {
       scopeId: 'd-media',
       ownerId: 'u-vy',
       collaboratorIds: [],
+      startAt: new Date().toISOString(),
       dueAt: fromNow(10),
+      prerequisiteIds: [],
       priority: 'HIGH',
     })
     expect(task.dueSoon).toBe(true)

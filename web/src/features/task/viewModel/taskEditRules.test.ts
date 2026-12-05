@@ -33,7 +33,7 @@ describe('changing who works on a task and its due date (FR-TASK-05)', () => {
     expect((await taskRepository.get('c-guitar', 't-intro-post')).allowedActions).toEqual(['START'])
     expect(await fail(update('t-intro-post', { dueAt: inDays(9), reason: 'Em cần thêm thời gian.' }))).toMatchObject({
       status: 403,
-      detail: 'Chỉ người giao việc được đổi người, đổi hạn hoặc hủy việc.',
+      detail: 'Chỉ người giao việc được đổi người, đổi thời gian, đổi việc tiền đề hoặc hủy việc.',
     })
     const cancel = await fail(taskRepository.transition('c-guitar', 't-intro-post', { action: 'CANCEL', version: 1, reason: 'Không cần nữa.' }))
     expect(cancel).toMatchObject({ status: 403, detail: 'Chỉ người giao việc được hủy việc.' })
@@ -43,7 +43,7 @@ describe('changing who works on a task and its due date (FR-TASK-05)', () => {
     expect(stored('t-intro-post')).toMatchObject({ ownerId: 'u-ha', status: 'ASSIGNED', dueAt: before.dueAt, version: 1, changes: [], cancelReason: null })
 
     signInAs('u-linh')
-    expect((await taskRepository.get('c-guitar', 't-intro-post')).allowedActions).toEqual(['CANCEL', 'REASSIGN', 'CHANGE_DUE'])
+    expect((await taskRepository.get('c-guitar', 't-intro-post')).allowedActions).toEqual(['CANCEL', 'REASSIGN', 'CHANGE_DUE', 'CHANGE_PREREQUISITES'])
   })
 
   it('moves the due date, keeps the status and tells the people on the task', async () => {
@@ -100,7 +100,7 @@ describe('changing who works on a task and its due date (FR-TASK-05)', () => {
     // Trưởng ban mất quyền giao việc theo role của CLB: không đổi người được, vẫn đổi hạn và hủy được.
     setTemplatePermission('c-guitar', 'DEPARTMENT_HEAD', ['TASK-01', 'TASK-02', 'TASK-03', 'TASK-04', 'TASK-05', 'TASK-06', 'TASK-07'], false)
     signInAs('u-linh')
-    expect((await taskRepository.get('c-guitar', 't-intro-post')).allowedActions).toEqual(['CANCEL', 'CHANGE_DUE'])
+    expect((await taskRepository.get('c-guitar', 't-intro-post')).allowedActions).toEqual(['CANCEL', 'CHANGE_DUE', 'CHANGE_PREREQUISITES'])
     expect(await fail(update('t-intro-post', { ownerId: 'u-vy', reason: 'Đổi người.', version: 0 }))).toMatchObject({ status: 403, code: 'FORBIDDEN' })
     expect(stored('t-intro-post')).toMatchObject({ ownerId: 'u-ha', version: 1, changes: [] })
     expect(await fail(update('t-intro-post', { dueAt: inDays(9), reason: 'Đổi hạn.', version: 0 }))).toMatchObject({ status: 409 })
@@ -112,7 +112,7 @@ describe('changing who works on a task and its due date (FR-TASK-05)', () => {
     expect(await fail(update('t-photo-oct', { dueAt: inDays(9), reason: 'Mở lại.' }))).toMatchObject({ status: 422, code: 'TASK_CLOSED' })
     const media = db.departments.find((department) => department.id === 'd-media')
     if (media) media.status = 'CLOSED'
-    expect((await taskRepository.get('c-guitar', 't-teaser')).allowedActions).toEqual(['CANCEL', 'CHANGE_DUE'])
+    expect((await taskRepository.get('c-guitar', 't-teaser')).allowedActions).toEqual(['CANCEL', 'CHANGE_DUE', 'CHANGE_PREREQUISITES'])
     expect(await fail(update('t-teaser', { ownerId: 'u-ha', reason: 'Đổi người.' }))).toMatchObject({ status: 422, code: 'SCOPE_CLOSED' })
   })
 

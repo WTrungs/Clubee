@@ -50,7 +50,9 @@ describe('automatic notifications (FR-NOT-02)', () => {
       scopeId: 'd-media',
       ownerId: 'u-ha',
       collaboratorIds: ['u-vy'],
+      startAt: new Date().toISOString(),
       dueAt: vnDayAt(5, 18),
+      prerequisiteIds: [],
       priority: 'MEDIUM',
     })
     for (const userId of ['u-ha', 'u-vy']) {
