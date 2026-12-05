@@ -113,7 +113,7 @@ export function backlogCandidates(item: DbBacklogItem, keyword: string | null): 
     if (!position) return []
     if (STANDING_ROLES.includes(position.role)) {
       const holders = new Set(
-        db.positions.filter((candidate) => candidate.role === position.role && candidate.scopeId === position.scopeId && isPositionOpen(candidate)).map((candidate) => candidate.userId),
+        db.positions.filter((candidate) => candidate.roleId === position.roleId && candidate.scopeId === position.scopeId && isPositionOpen(candidate)).map((candidate) => candidate.userId),
       )
       const departmentId = DEPARTMENT_ROLES.includes(position.role) ? position.scopeId : undefined
       return eligibleMembers(clubId, { statuses: ['ACTIVE'], departmentId }).filter((member) => !holders.has(member.id))

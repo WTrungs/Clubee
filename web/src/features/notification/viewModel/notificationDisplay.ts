@@ -60,6 +60,8 @@ export function notificationPath(target: NotificationTarget | null): string | nu
       return club ? `/clubs/${club}/contributions?tab=mine` : null
     case 'ASSET_LOAN':
       return club && id ? `/clubs/${club}/assets?tab=loans&loan=${id}` : null
+    case 'ROLES':
+      return club ? `/clubs/${club}/roles` : null
   }
 }
 

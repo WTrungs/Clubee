@@ -1,8 +1,9 @@
-import type { DepartmentStatus, PositionQuery, StandingRole } from '../model/orgTypes'
+import type { DepartmentStatus, PositionQuery } from '../model/orgTypes'
 
 export const orgQueryKeys = {
   all: ['org'] as const,
   departments: (clubId: string, status: DepartmentStatus) => ['org', 'departments', clubId, status] as const,
   positions: (clubId: string, query: PositionQuery) => ['org', 'positions', clubId, query] as const,
-  candidates: (clubId: string, role: StandingRole, scopeId: string) => ['org', 'candidates', clubId, role, scopeId] as const,
+  candidates: (clubId: string, roleId: string, scopeId: string) => ['org', 'candidates', clubId, roleId, scopeId] as const,
+  assignableRoles: (clubId: string) => ['org', 'assignableRoles', clubId] as const,
 }

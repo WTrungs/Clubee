@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
 import { ApiError, getErrorMessage, isConflict } from '@/api/apiError'
@@ -9,43 +9,56 @@ import { useRefreshMemberData } from '@/features/member/viewModel/useRefreshMemb
 import { applyServerFieldErrors } from '@/shared/form/applyServerFieldErrors'
 import { formatDate, parseVnDate } from '@/shared/format/formatDate'
 import { orgRepository } from '../model/orgRepository'
+import type { AssignableRoleOption } from '../model/orgTypes'
 import { assignPositionSchema, type AssignPositionValues } from './assignPositionSchema'
-import { assignableRoles, needsDepartment, positionTitle } from './orgDisplay'
+import { positionTitle } from './orgDisplay'
 import { orgQueryKeys } from './orgQueryKeys'
 import type { AssignPreset } from './useOrgStructureViewModel'
 
-const SERVER_FIELDS = ['role', 'userId'] as const
-const SERVER_RENAME = { scopeId: 'departmentId', startOn: 'startDate', endOn: 'endDate' } as const
+const SERVER_FIELDS = ['userId'] as const
+const SERVER_RENAME = { role: 'roleId', roleId: 'roleId', scopeId: 'departmentId', startOn: 'startDate', endOn: 'endDate' } as const
+
+export function useAssignableRolesViewModel() {
+  const { clubId } = useCurrentClub()
+  const roles = useQuery({ queryKey: orgQueryKeys.assignableRoles(clubId), queryFn: () => orgRepository.assignableRoles(clubId) })
+  return {
+    options: roles.data ?? null,
+    loading: roles.isPending,
+    errorMessage: roles.error ? getErrorMessage(roles.error) : null,
+    retry: () => void roles.refetch(),
+  }
+}
 
 /** FR-ORG-02: chọn chức vụ, phạm vi, người giữ (danh sách người đủ điều kiện do máy chủ trả, BR-ORG-01) và thời hạn trong nhiệm kỳ. */
-export function useAssignPositionViewModel(preset: AssignPreset, onDone: () => void) {
+export function useAssignPositionViewModel(preset: AssignPreset, roleOptions: AssignableRoleOption[], onDone: () => void) {
   const { clubId, club } = useCurrentClub()
   const refresh = useRefreshMemberData(clubId)
   const term = club.currentTerm
   // Lấy ngày hôm nay một lần khi mở form, không gọi Date trong lúc render.
   const [openedAt] = useState(() => new Date())
-  const schema = useMemo(() => assignPositionSchema(term ?? { startOn: '', endOn: '' }), [term])
-  const roleOptions = assignableRoles(club.allowedActions.includes('ASSIGN_PRESIDENCY'))
-  const presetRole = roleOptions.find((option) => option === preset.role)
+  const optionOf = (roleId: string) => roleOptions.find((option) => option.roleId === roleId)
+  const departmentScoped = (roleId: string) => optionOf(roleId)?.scopeType === 'DEPARTMENT'
+  const schema = assignPositionSchema(term ?? { startOn: '', endOn: '' }, departmentScoped)
   const form = useForm<AssignPositionValues>({
     resolver: zodResolver(schema),
     defaultValues: {
-      role: presetRole,
+      roleId: (preset.role && roleOptions.find((option) => option.kind === preset.role)?.roleId) || '',
       departmentId: preset.departmentId ?? '',
       userId: preset.userId ?? '',
       startDate: formatDate(openedAt),
       endDate: term ? formatDate(term.endOn) : '',
     },
   })
-  const [role, departmentId, userId] = useWatch({ control: form.control, name: ['role', 'departmentId', 'userId'] })
+  const [roleId, departmentId, userId] = useWatch({ control: form.control, name: ['roleId', 'departmentId', 'userId'] })
+  const selected = optionOf(roleId)
   const [serverErrorsApplied, setServerErrorsApplied] = useState(false)
-  const scopeId = role ? (needsDepartment(role) ? departmentId : clubId) : ''
+  const scopeId = selected ? (selected.scopeType === 'DEPARTMENT' ? departmentId : clubId) : ''
 
   const departments = useQuery({ queryKey: orgQueryKeys.departments(clubId, 'ACTIVE'), queryFn: () => orgRepository.departments(clubId, 'ACTIVE') })
   const candidates = useQuery({
-    queryKey: orgQueryKeys.candidates(clubId, role ?? 'PRESIDENT', scopeId),
-    queryFn: () => orgRepository.candidates(clubId, role ?? 'PRESIDENT', scopeId),
-    enabled: Boolean(role && scopeId),
+    queryKey: orgQueryKeys.candidates(clubId, roleId, scopeId),
+    queryFn: () => orgRepository.candidates(clubId, selected?.kind ?? 'CUSTOM', scopeId, roleId),
+    enabled: Boolean(selected && scopeId),
   })
   const presetEligible = !preset.userId || !candidates.data || candidates.data.some((candidate) => candidate.id === preset.userId)
 
@@ -57,8 +70,9 @@ export function useAssignPositionViewModel(preset: AssignPreset, onDone: () => v
   const mutation = useMutation({
     mutationFn: (values: AssignPositionValues) =>
       orgRepository.assign(clubId, {
-        role: values.role,
-        scopeId: needsDepartment(values.role) ? values.departmentId : clubId,
+        role: optionOf(values.roleId)?.kind ?? 'CUSTOM',
+        roleId: values.roleId,
+        scopeId: departmentScoped(values.roleId) ? values.departmentId : clubId,
         userId: values.userId,
         startOn: parseVnDate(values.startDate) ?? '',
         endOn: parseVnDate(values.endDate) ?? '',
@@ -85,10 +99,10 @@ export function useAssignPositionViewModel(preset: AssignPreset, onDone: () => v
     termMissing: term === null,
     termEnd: term?.endOn ?? null,
     lockedPerson: preset.userId ? { id: preset.userId, fullName: preset.userName ?? '' } : null,
-    role: role ?? '',
+    roleId,
     roleOptions,
-    setRole: (value: AssignPositionValues['role'] | '') => {
-      form.setValue('role', value as AssignPositionValues['role'], { shouldValidate: form.formState.isSubmitted })
+    setRoleId: (value: string) => {
+      form.setValue('roleId', value, { shouldValidate: form.formState.isSubmitted })
       clearPerson()
     },
     departmentId,
@@ -98,7 +112,7 @@ export function useAssignPositionViewModel(preset: AssignPreset, onDone: () => v
     },
     userId,
     setUserId: (value: string) => form.setValue('userId', value, { shouldValidate: form.formState.isSubmitted }),
-    needsDepartment: role ? needsDepartment(role) : false,
+    needsDepartment: selected?.scopeType === 'DEPARTMENT',
     departments: departments.data ?? [],
     candidates: candidates.data ?? [],
     candidatesLoading: candidates.isPending && candidates.fetchStatus !== 'idle',

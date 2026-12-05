@@ -1,6 +1,8 @@
+import { Link } from "react-router";
 import {
   CalendarClock,
   DoorOpen,
+  KeyRound,
   PauseCircle,
   PlayCircle,
   Undo2,
@@ -87,6 +89,12 @@ export function MyMembershipCard() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Button asChild size="sm" variant="outline">
+            <Link to={`/clubs/${club.id}/roles?tab=mine`}>
+              <KeyRound aria-hidden />
+              Xem quyền của tôi
+            </Link>
+          </Button>
           {vm.can("RETURN") && (
             <Button
               size="sm"

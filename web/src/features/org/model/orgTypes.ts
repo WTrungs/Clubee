@@ -9,9 +9,21 @@ export type PositionRole =
   | 'DEPARTMENT_VICE_HEAD'
   | 'EVENT_LEAD'
   | 'SUBCOMMITTEE_LEAD'
+  | 'CUSTOM'
 
 /** Chức vụ thường trực theo nhiệm kỳ, gán ở màn Cơ cấu; chức vụ sự kiện gán ở module Sự kiện. */
-export type StandingRole = Exclude<PositionRole, 'EVENT_LEAD' | 'SUBCOMMITTEE_LEAD'>
+export type StandingRole = Exclude<PositionRole, 'EVENT_LEAD' | 'SUBCOMMITTEE_LEAD' | 'CUSTOM'>
+
+export type AssignableRole = StandingRole | 'CUSTOM'
+
+export interface AssignableRoleOption {
+  roleId: string
+  kind: AssignableRole
+  name: string
+  color: RoleColor
+  level: number
+  scopeType: 'CLUB' | 'DEPARTMENT'
+}
 
 export type DepartmentStatus = 'ACTIVE' | 'CLOSED'
 
@@ -92,7 +104,8 @@ export interface CloseDepartmentRequest {
 
 export interface CreatePositionRequest {
   userId: string
-  role: StandingRole
+  role: AssignableRole
+  roleId?: string
   scopeId: string
   startOn: string
   endOn: string

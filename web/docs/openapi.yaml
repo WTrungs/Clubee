@@ -2114,11 +2114,16 @@ paths:
         - name: role
           in: query
           required: true
-          schema: { $ref: '#/components/schemas/StandingRole' }
+          schema: { $ref: '#/components/schemas/AssignableRole' }
+        - name: roleId
+          in: query
+          required: false
+          description: Bắt buộc khi `role` là `CUSTOM`.
+          schema: { type: string }
         - name: scopeId
           in: query
           required: true
-          description: '`clubId` với chức vụ ban chủ nhiệm; id ban với trưởng, phó ban.'
+          description: '`clubId` với role phạm vi CLB; id ban với role phạm vi ban.'
           schema: { type: string }
       responses:
         '200':
@@ -2131,6 +2136,287 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /clubs/{clubId}/assignable-roles:
+    get:
+      tags: [ORG]
+      operationId: listAssignableRoles
+      summary: Role gán được ở Cơ cấu (FR-ORG-02)
+      description: |
+        Cần ORG-11. Role phạm vi CLB hoặc ban, gồm role mẫu thường trực và role tự tạo, có cấp thấp hơn hẳn thẩm quyền gán của
+        người gọi (BR-ACL-04). Sắp theo cấp. Lỗi: 403 `NOT_A_MEMBER`, `FORBIDDEN`.
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+      responses:
+        '200':
+          description: Danh sách role gán được.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/AssignableRoleOption' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /permission-catalog:
+    get:
+      tags: [ORG]
+      operationId: getPermissionCatalog
+      summary: Danh mục quyền nhỏ cố định (mục 2.2)
+      description: Mọi người đã đăng nhập xem được. Mỗi quyền có mã, module, thao tác, quyền phụ thuộc và các loại phạm vi gán được (BR-ACL-05).
+      responses:
+        '200':
+          description: Module và quyền theo thứ tự danh mục.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PermissionCatalog' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /clubs/{clubId}/roles:
+    get:
+      tags: [ORG]
+      operationId: listRoles
+      summary: Role của CLB (FR-ORG-05, BR-ACL-09)
+      description: |
+        Người có ORG-04 thấy mọi role kèm `grantable` (quyền người gọi đang có ở phạm vi CLB); thành viên khác chỉ thấy role
+        mình đang giữ. `authority` là thẩm quyền theo từng thao tác (BR-ACL-04). Lỗi: 403 `NOT_A_MEMBER`.
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+      responses:
+        '200':
+          description: Role sắp theo cấp rồi theo tên.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RoleList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [ORG]
+      operationId: createRole
+      summary: Tạo role (FR-ORG-05)
+      description: |
+        Cần ORG-05. Cấp phải thấp hơn hẳn thẩm quyền tạo role (BR-ACL-04); chỉ bật quyền mình đang có (BR-ACL-02); quyền phải
+        gán được ở loại phạm vi (BR-ACL-05) và đủ quyền phụ thuộc (BR-ACL-08). Ghi nhật ký `CREATE_ROLE` (BR-DATA-03).
+        Lỗi: 400 `VALIDATION`; 403 `NOT_A_MEMBER`, `FORBIDDEN`, `LEVEL_TOO_HIGH`.
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RoleRequest' }
+      responses:
+        '201':
+          description: Role vừa tạo.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RoleView' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /clubs/{clubId}/roles/{roleId}:
+    patch:
+      tags: [ORG]
+      operationId: updateRole
+      summary: Sửa role (FR-ORG-05)
+      description: |
+        Cần ORG-06 và cấp role thấp hơn hẳn thẩm quyền sửa role. Role mình đang giữ chỉ được thêm quyền, không tắt quyền, không
+        đổi cấp (BR-ACL-07). Phải còn người giữ role có cả ORG-06 và ORG-11 (BR-ORG-02). Ghi nhật ký `UPDATE_ROLE` với giá trị
+        trước, sau; báo người giữ role khi quyền hoặc cấp đổi. Lỗi: 400 `VALIDATION`; 403 `FORBIDDEN`, `LEVEL_TOO_HIGH`,
+        `OWN_ROLE`; 404 `ROLE_NOT_FOUND`; 409 `VERSION_CONFLICT`; 422 `LAST_ROLE_ADMIN`.
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - name: roleId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateRoleRequest' }
+      responses:
+        '200':
+          description: Role sau khi sửa.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RoleView' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+  /clubs/{clubId}/roles/{roleId}/archiving:
+    post:
+      tags: [ORG]
+      operationId: archiveRole
+      summary: Xóa role (lưu trữ) (FR-ORG-05, BR-ACL-09)
+      description: |
+        Cần ORG-07, cấp role thấp hơn hẳn thẩm quyền, không phải role mình giữ và không còn ai giữ. Role được lưu trữ để chức vụ
+        cũ còn tra cứu được (BR-DATA-01). Ghi nhật ký `ARCHIVE_ROLE`. Lỗi: 403 `FORBIDDEN`, `LEVEL_TOO_HIGH`, `OWN_ROLE`;
+        404 `ROLE_NOT_FOUND`; 409 `VERSION_CONFLICT`; 422 `ROLE_IN_USE`.
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - name: roleId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [version]
+                properties:
+                  version: { type: integer }
+      responses:
+        '204': { description: Đã lưu trữ. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+  /clubs/{clubId}/roles/template-restoration:
+    post:
+      tags: [ORG]
+      operationId: restoreRoleTemplates
+      summary: Khôi phục role mẫu còn thiếu (BR-ACL-09)
+      description: |
+        Cần ORG-07. Tạo lại bản sao role mẫu CLB đang thiếu mà người gọi có thẩm quyền (cấp role mẫu thấp hơn hẳn thẩm quyền).
+        Ghi nhật ký `RESTORE_ROLE_TEMPLATE`. Lỗi: 403 `FORBIDDEN`; 422 `NOTHING_TO_RESTORE`.
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+      responses:
+        '200':
+          description: Danh sách role sau khi khôi phục.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RoleList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+  /clubs/{clubId}/permission-groups:
+    get:
+      tags: [ORG]
+      operationId: listPermissionGroups
+      summary: Nhóm quyền của CLB (FR-ORG-08)
+      description: 'Cần ORG-04. `usableCodes` là các quyền trong nhóm người gọi dùng được khi tạo role. Lỗi: 403 `NOT_A_MEMBER`, `FORBIDDEN`.'
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+      responses:
+        '200':
+          description: Nhóm quyền sắp theo tên.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/PermissionGroupView' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [ORG]
+      operationId: createPermissionGroup
+      summary: Tạo nhóm quyền (FR-ORG-08)
+      description: 'Cần ORG-08; chỉ gom quyền mình đang có (BR-ACL-02). Ghi nhật ký `CREATE_PERMISSION_GROUP`. Lỗi: 400 `VALIDATION`; 403 `FORBIDDEN`.'
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PermissionGroupRequest' }
+      responses:
+        '201':
+          description: Nhóm quyền vừa tạo.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PermissionGroupView' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /clubs/{clubId}/permission-groups/{groupId}:
+    patch:
+      tags: [ORG]
+      operationId: updatePermissionGroup
+      summary: Sửa nhóm quyền (FR-ORG-09)
+      description: 'Cần ORG-09; chỉ thêm, bỏ quyền mình đang có. Ghi nhật ký `UPDATE_PERMISSION_GROUP`. Lỗi: 400 `VALIDATION`; 403 `FORBIDDEN`; 404 `GROUP_NOT_FOUND`; 409 `VERSION_CONFLICT`.'
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - name: groupId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/PermissionGroupRequest'
+                - type: object
+                  required: [version]
+                  properties:
+                    version: { type: integer }
+      responses:
+        '200':
+          description: Nhóm quyền sau khi sửa.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PermissionGroupView' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /clubs/{clubId}/permission-groups/{groupId}/archiving:
+    post:
+      tags: [ORG]
+      operationId: archivePermissionGroup
+      summary: Xóa nhóm quyền (lưu trữ) (FR-ORG-10)
+      description: 'Cần ORG-10. Role đã tạo từ nhóm không đổi. Ghi nhật ký `ARCHIVE_PERMISSION_GROUP`. Lỗi: 403 `FORBIDDEN`; 404 `GROUP_NOT_FOUND`; 409 `VERSION_CONFLICT`.'
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - name: groupId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [version]
+                properties:
+                  version: { type: integer }
+      responses:
+        '204': { description: Đã lưu trữ. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /clubs/{clubId}/effective-permissions:
+    get:
+      tags: [ORG]
+      operationId: getEffectivePermissions
+      summary: Quyền hiệu lực của một thành viên (mục 2.2)
+      description: |
+        Hợp quyền các role đang hiệu lực của người đó; mỗi quyền kèm các role cho quyền. Không có `userId` là của chính người gọi;
+        xem người khác cần ORG-04. Lỗi: 403 `NOT_A_MEMBER`, `FORBIDDEN`; 404 `MEMBER_NOT_FOUND`.
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - name: userId
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        '200':
+          description: Role đang giữ và quyền hiệu lực.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EffectivePermissions' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /clubs/{clubId}/positions/{positionId}/revocation:
     post:
       tags: [ORG]
@@ -9791,7 +10077,11 @@ components:
     # Cơ cấu
     PositionRole:
       type: string
-      enum: [PRESIDENT, VICE_PRESIDENT, TREASURER, DEPARTMENT_HEAD, DEPARTMENT_VICE_HEAD, EVENT_LEAD, SUBCOMMITTEE_LEAD]
+      description: '`CUSTOM` là chức vụ gán role tự tạo của CLB; tên, phạm vi lấy theo `roleRef`.'
+      enum: [PRESIDENT, VICE_PRESIDENT, TREASURER, DEPARTMENT_HEAD, DEPARTMENT_VICE_HEAD, EVENT_LEAD, SUBCOMMITTEE_LEAD, CUSTOM]
+    AssignableRole:
+      type: string
+      enum: [PRESIDENT, VICE_PRESIDENT, TREASURER, DEPARTMENT_HEAD, DEPARTMENT_VICE_HEAD, CUSTOM]
     StandingRole:
       type: string
       description: Chức vụ thường trực theo nhiệm kỳ, gán ở màn Cơ cấu; chức vụ sự kiện gán ở module Sự kiện.
@@ -9822,6 +10112,194 @@ components:
         templateKey:
           type: [string, 'null']
           enum: [PRESIDENT, VICE_PRESIDENT, TREASURER, DEPARTMENT_HEAD, DEPARTMENT_VICE_HEAD, EVENT_LEAD, SUBCOMMITTEE_LEAD, null]
+    RoleColor:
+      type: string
+      enum: [navy, blue, teal, green, amber, orange, rose, violet, slate]
+    RoleScopeType:
+      type: string
+      enum: [CLUB, DEPARTMENT, EVENT, SUBCOMMITTEE]
+    AssignableRoleOption:
+      type: object
+      required: [roleId, kind, name, color, level, scopeType]
+      properties:
+        roleId: { type: string }
+        kind: { $ref: '#/components/schemas/AssignableRole' }
+        name: { type: string }
+        color: { $ref: '#/components/schemas/RoleColor' }
+        level: { type: integer, minimum: 1 }
+        scopeType:
+          type: string
+          enum: [CLUB, DEPARTMENT]
+    PermissionDefinition:
+      type: object
+      required: [code, module, action, label, dependsOn, scopes]
+      properties:
+        code: { type: string, example: MEM-01 }
+        module:
+          type: string
+          enum: [CLB, MEM, ORG, TERM, REC, ATT, EVT, TASK, FIN, AST, DOC, NOT, KPI, RPT]
+        action:
+          type: string
+          enum: [VIEW, CREATE, EDIT, DELETE, APPROVE]
+        label: { type: string }
+        dependsOn:
+          type: array
+          items: { type: string }
+        scopes:
+          type: array
+          items: { $ref: '#/components/schemas/RoleScopeType' }
+    PermissionCatalog:
+      type: object
+      required: [modules, permissions]
+      properties:
+        modules:
+          type: array
+          items:
+            type: object
+            required: [key, label]
+            properties:
+              key: { type: string }
+              label: { type: string }
+        permissions:
+          type: array
+          items: { $ref: '#/components/schemas/PermissionDefinition' }
+    RoleView:
+      type: object
+      required: [id, name, color, level, scopeType, templateKey, permissions, holderCount, heldByMe, createdBy, createdAt, allowedActions, version]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        color: { $ref: '#/components/schemas/RoleColor' }
+        level: { type: integer, minimum: 1 }
+        scopeType: { $ref: '#/components/schemas/RoleScopeType' }
+        templateKey:
+          type: [string, 'null']
+          enum: [PRESIDENT, VICE_PRESIDENT, TREASURER, DEPARTMENT_HEAD, DEPARTMENT_VICE_HEAD, EVENT_LEAD, SUBCOMMITTEE_LEAD, null]
+        permissions:
+          type: array
+          items: { type: string }
+        holderCount: { type: integer }
+        heldByMe: { type: boolean }
+        createdBy:
+          oneOf:
+            - $ref: '#/components/schemas/PersonRef'
+            - type: 'null'
+        createdAt: { type: string, format: date-time }
+        allowedActions:
+          type: array
+          items:
+            type: string
+            enum: [EDIT, DELETE]
+        version: { type: integer }
+    RoleList:
+      type: object
+      required: [roles, missingTemplates, grantable, authority, allowedActions, seesAll]
+      properties:
+        roles:
+          type: array
+          items: { $ref: '#/components/schemas/RoleView' }
+        missingTemplates:
+          type: array
+          description: Tên role mẫu đang thiếu mà người gọi khôi phục được.
+          items: { type: string }
+        grantable:
+          type: array
+          description: Quyền người gọi đang có qua role phạm vi CLB; rỗng khi không có ORG-04.
+          items: { type: string }
+        authority:
+          type: object
+          required: [create, edit, delete]
+          properties:
+            create: { type: [integer, 'null'] }
+            edit: { type: [integer, 'null'] }
+            delete: { type: [integer, 'null'] }
+        allowedActions:
+          type: array
+          items:
+            type: string
+            enum: [CREATE_ROLE, RESTORE_TEMPLATES, CREATE_GROUP]
+        seesAll: { type: boolean }
+    RoleRequest:
+      type: object
+      required: [name, color, level, scopeType, permissions]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 50 }
+        color: { $ref: '#/components/schemas/RoleColor' }
+        level: { type: integer, minimum: 1, maximum: 9 }
+        scopeType: { $ref: '#/components/schemas/RoleScopeType' }
+        permissions:
+          type: array
+          items: { type: string }
+    UpdateRoleRequest:
+      type: object
+      required: [name, color, level, permissions, version]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 50 }
+        color: { $ref: '#/components/schemas/RoleColor' }
+        level: { type: integer, minimum: 1, maximum: 9 }
+        permissions:
+          type: array
+          items: { type: string }
+        version: { type: integer }
+    PermissionGroupView:
+      type: object
+      required: [id, name, permissions, createdBy, createdAt, allowedActions, usableCodes, version]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        permissions:
+          type: array
+          items: { type: string }
+        createdBy:
+          oneOf:
+            - $ref: '#/components/schemas/PersonRef'
+            - type: 'null'
+        createdAt: { type: string, format: date-time }
+        allowedActions:
+          type: array
+          items:
+            type: string
+            enum: [EDIT, DELETE]
+        usableCodes:
+          type: array
+          items: { type: string }
+        version: { type: integer }
+    PermissionGroupRequest:
+      type: object
+      required: [name, permissions]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 50 }
+        permissions:
+          type: array
+          minItems: 1
+          items: { type: string }
+    EffectivePermissions:
+      type: object
+      required: [member, roles, permissions]
+      properties:
+        member: { $ref: '#/components/schemas/PersonRef' }
+        roles:
+          type: array
+          items:
+            type: object
+            required: [id, name, color, level, scopeType, scopeName]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              color: { $ref: '#/components/schemas/RoleColor' }
+              level: { type: integer }
+              scopeType: { $ref: '#/components/schemas/RoleScopeType' }
+              scopeName: { type: string }
+        permissions:
+          type: array
+          items:
+            type: object
+            required: [code, roleIds]
+            properties:
+              code: { type: string }
+              roleIds:
+                type: array
+                items: { type: string }
     Position:
       type: object
       required: [id, role, roleRef, scope, holder, startOn, endOn, status, untilHandover, revokedOn, revokeReason, assignedBy, allowedActions, version]
@@ -9944,10 +10422,13 @@ components:
       required: [userId, role, scopeId, startOn, endOn]
       properties:
         userId: { type: string }
-        role: { $ref: '#/components/schemas/StandingRole' }
+        role: { $ref: '#/components/schemas/AssignableRole' }
+        roleId:
+          type: string
+          description: Role được gán; bắt buộc khi `role` là `CUSTOM`.
         scopeId:
           type: string
-          description: '`clubId` với chức vụ ban chủ nhiệm; id ban với trưởng, phó ban.'
+          description: '`clubId` với role phạm vi CLB; id ban với role phạm vi ban.'
         startOn: { type: string, format: date }
         endOn: { type: string, format: date }
     RevokePositionRequest:
@@ -10848,7 +11329,7 @@ components:
         type:
           type: string
           description: '`MEMBERS` mở trang Thành viên; `id` là tab cần mở (ví dụ `leave`), `null` là tab mặc định. `INVITATION` mở trang lời mời; `id` là mã lời mời.'
-          enum: [CLUB, STRUCTURE, MEMBERS, TASK, EVENT, EVENT_SHARED, SESSION, FINANCE, ADVANCE, DUES, TERM, HANDOVER, DIRECTORY, INVITATION, APPLICATION, RECRUITMENT, ASSET_LOAN, CONTRIBUTION]
+          enum: [CLUB, STRUCTURE, MEMBERS, TASK, EVENT, EVENT_SHARED, SESSION, FINANCE, ADVANCE, DUES, TERM, HANDOVER, DIRECTORY, INVITATION, APPLICATION, RECRUITMENT, ASSET_LOAN, CONTRIBUTION, ROLES]
         clubId: { $ref: '#/components/schemas/NullableString' }
         id: { $ref: '#/components/schemas/NullableString' }
     NotificationSummary:
@@ -12618,7 +13099,7 @@ components:
                   edited: { type: boolean }
     AuditObjectType:
       type: string
-      enum: [ACCOUNT, CLUB, POSITION, PERMISSION, MEMBERSHIP, TRANSACTION, ATTENDANCE, TERM, HANDOVER_ITEM, CONTRIBUTION]
+      enum: [ACCOUNT, CLUB, POSITION, PERMISSION, ROLE, PERMISSION_GROUP, MEMBERSHIP, TRANSACTION, ATTENDANCE, TERM, HANDOVER_ITEM, CONTRIBUTION]
     AuditLogEntry:
       type: object
       required: [id, at, actor, action, objectType, objectId, objectLabel, before, after, reason, names]

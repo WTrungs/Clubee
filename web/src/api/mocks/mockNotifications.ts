@@ -48,6 +48,7 @@ export function notify(userIds: Iterable<string | null | undefined>, input: Noti
 }
 
 export const clubTarget = (clubId: string): NotificationTarget => ({ type: 'CLUB', clubId, id: null })
+export const rolesTarget = (clubId: string): NotificationTarget => ({ type: 'ROLES', clubId, id: null })
 export const structureTarget = (clubId: string): NotificationTarget => ({ type: 'STRUCTURE', clubId, id: null })
 export const membersTarget = (clubId: string, tab: string | null = null): NotificationTarget => ({ type: 'MEMBERS', clubId, id: tab })
 export const eventTarget = (clubId: string, eventId: string): NotificationTarget => ({ type: 'EVENT', clubId, id: eventId })

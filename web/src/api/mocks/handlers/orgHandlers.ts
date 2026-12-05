@@ -1,6 +1,8 @@
 import { http, HttpResponse } from 'msw'
 import { formatDate } from '@/shared/format/formatDate'
 import type {
+  AssignableRole,
+  AssignableRoleOption,
   CloseDepartmentRequest,
   CreatePositionRequest,
   Department,
@@ -12,11 +14,10 @@ import type {
   PositionStatus,
   RevokePositionRequest,
   RoleRef,
-  StandingRole,
   UpdateDepartmentRequest,
 } from '@/features/org/model/orgTypes'
-import { db, type DbDepartment, type DbPosition, type PositionRole } from '../db'
-import { can, forbidden, levelBlocked, outranks, personLevelOf, roleOf, templateRoleOfClub } from '../mockAccess'
+import { db, type DbDepartment, type DbPosition, type DbRole, type PositionRole } from '../db'
+import { can, clubRoles, forbidden, levelBlocked, outranks, personLevelOf, roleOf, templateRoleOfClub } from '../mockAccess'
 import { API, currentUser, matchesKeyword, newId, networkDelay, paginate, problem, writer } from '../mockHttp'
 import { canAccessClub, departmentMemberCount, eligibleMembers, personRef } from '../mockMembers'
 import {
@@ -47,18 +48,43 @@ const NAME_MAX = 80
 const DESCRIPTION_MAX = 500
 
 const notMember = () => problem(403, 'Bạn không phải thành viên của CLB này.', 'NOT_A_MEMBER')
-function assignLevelBlocked(userId: string, clubId: string, role: PositionRole): Response | null {
-  const target = templateRoleOfClub(clubId, role)
-  if (!target) return problem(422, 'CLB đã xóa role mẫu này; khôi phục role mẫu ở trang Phân quyền để gán.', 'ROLE_MISSING')
-  if (outranks(userId, clubId, 'ORG-11', target.level)) return null
+const TEMPLATE_STANDING: AssignableRole[] = [...BOARD_ROLES, ...DEPARTMENT_ROLES] as AssignableRole[]
+const isAssignable = (role: unknown): role is AssignableRole => STANDING_ROLES.includes(role as AssignableRole)
+
+type AssignTarget = { kind: AssignableRole; role: DbRole; scopeType: 'CLUB' | 'DEPARTMENT' }
+
+function assignTargetOf(clubId: string, kind: unknown, roleId: unknown): AssignTarget | Response {
+  if (!isAssignable(kind)) return problem(400, 'Chức vụ không hợp lệ.', 'VALIDATION', [{ field: 'role', message: 'Chọn một chức vụ thường trực.' }])
+  const role =
+    kind === 'CUSTOM' ? clubRoles(clubId).find((candidate) => candidate.id === roleId && candidate.templateKey === null) : templateRoleOfClub(clubId, kind)
+  if (!role) {
+    return kind === 'CUSTOM'
+      ? problem(400, 'Role không còn tồn tại.', 'VALIDATION', [{ field: 'role', message: 'Chọn role khác.' }])
+      : problem(422, 'CLB đã xóa role mẫu này; khôi phục role mẫu ở trang Phân quyền để gán.', 'ROLE_MISSING')
+  }
+  if (role.scopeType !== 'CLUB' && role.scopeType !== 'DEPARTMENT') return problem(400, 'Role này gán trong sự kiện, không gán ở Cơ cấu.', 'VALIDATION', [{ field: 'role', message: 'Chọn role phạm vi CLB hoặc ban.' }])
+  return { kind, role, scopeType: role.scopeType }
+}
+
+function assignLevelBlocked(userId: string, clubId: string, target: AssignTarget): Response | null {
+  if (outranks(userId, clubId, 'ORG-11', target.role.level)) return null
   return levelBlocked(clubId, userId, 'ORG-11', `gán role`)
 }
-const isStanding = (role: unknown): role is StandingRole => STANDING_ROLES.includes(role as StandingRole)
+
+function assignableRolesFor(userId: string, clubId: string): AssignableRoleOption[] {
+  return clubRoles(clubId)
+    .flatMap((role): AssignableRoleOption[] => {
+      const kind = role.templateKey === null ? 'CUSTOM' : TEMPLATE_STANDING.find((candidate) => candidate === role.templateKey)
+      if (!kind || (role.scopeType !== 'CLUB' && role.scopeType !== 'DEPARTMENT') || !outranks(userId, clubId, 'ORG-11', role.level)) return []
+      return [{ roleId: role.id, kind, name: role.name, color: role.color, level: role.level, scopeType: role.scopeType }]
+    })
+    .toSorted((a, b) => a.level - b.level || STANDING_ROLES.indexOf(a.kind) - STANDING_ROLES.indexOf(b.kind) || a.name.localeCompare(b.name, 'vi'))
+}
 
 /** Tên ban lấy theo lúc nhiệm kỳ đóng (`departmentNames`), không có thì theo tên hiện tại (BR-DATA-02). */
 function scopeOf(position: DbPosition, departmentNames?: ReadonlyMap<string, string>): PositionScope {
-  if (BOARD_ROLES.includes(position.role)) return { type: 'CLUB', id: position.scopeId, name: db.clubs.find((club) => club.id === position.scopeId)?.name ?? 'CLB' }
-  if (DEPARTMENT_ROLES.includes(position.role)) {
+  if (BOARD_ROLES.includes(position.role) || (position.role === 'CUSTOM' && position.scopeId === position.clubId)) return { type: 'CLUB', id: position.scopeId, name: db.clubs.find((club) => club.id === position.scopeId)?.name ?? 'CLB' }
+  if (DEPARTMENT_ROLES.includes(position.role) || position.role === 'CUSTOM') {
     const department = db.departments.find((candidate) => candidate.id === position.scopeId)
     return { type: 'DEPARTMENT', id: position.scopeId, name: departmentNames?.get(position.scopeId) ?? department?.name ?? 'Ban không còn tồn tại' }
   }
@@ -165,16 +191,16 @@ function departmentErrors(clubId: string, body: Partial<DepartmentRequest>, exce
   }
 }
 
-/** Phạm vi hợp lệ của chức vụ thường trực: CLB với ban chủ nhiệm, ban đang hoạt động với trưởng, phó ban. */
-function validScope(clubId: string, role: StandingRole, scopeId: string | null | undefined): boolean {
-  if (BOARD_ROLES.includes(role)) return scopeId === clubId
+/** Phạm vi hợp lệ của chức vụ thường trực: CLB với role phạm vi CLB, ban đang hoạt động với role phạm vi ban. */
+function validScope(clubId: string, target: AssignTarget, scopeId: string | null | undefined): boolean {
+  if (target.scopeType === 'CLUB') return scopeId === clubId
   return db.departments.some((department) => department.id === scopeId && department.clubId === clubId && department.status === 'ACTIVE')
 }
 
 /** BR-ORG-01: chức vụ thường trực chỉ cho thành viên Chính thức; trưởng, phó ban phải thuộc đúng ban đó. */
-function candidatesFor(clubId: string, role: StandingRole, scopeId: string): PositionCandidate[] {
-  const holders = new Set(db.positions.filter((position) => position.role === role && position.scopeId === scopeId && isPositionOpen(position)).map((position) => position.userId))
-  return eligibleMembers(clubId, { statuses: ['ACTIVE'], departmentId: BOARD_ROLES.includes(role) ? undefined : scopeId }).filter((member) => !holders.has(member.id))
+function candidatesFor(clubId: string, target: AssignTarget, scopeId: string): PositionCandidate[] {
+  const holders = new Set(db.positions.filter((position) => position.roleId === target.role.id && position.scopeId === scopeId && isPositionOpen(position)).map((position) => position.userId))
+  return eligibleMembers(clubId, { statuses: ['ACTIVE'], departmentId: target.scopeType === 'CLUB' ? undefined : scopeId }).filter((member) => !holders.has(member.id))
 }
 
 export const orgHandlers = [
@@ -311,12 +337,23 @@ export const orgHandlers = [
     if (!canAccessClub(user.value.id, clubId)) return notMember()
     if (!can(user.value.id, clubId, 'ORG-11')) return forbidden(clubId, 'ORG-11', 'gán chức vụ')
     const url = new URL(request.url)
-    const role = url.searchParams.get('role')
+    const target = assignTargetOf(clubId, url.searchParams.get('role'), url.searchParams.get('roleId'))
+    if (target instanceof Response) return target
     const scopeId = url.searchParams.get('scopeId')
-    if (!isStanding(role) || !scopeId || !validScope(clubId, role, scopeId)) return problem(400, 'Chức vụ hoặc phạm vi không hợp lệ.', 'VALIDATION')
-    const blocked = assignLevelBlocked(user.value.id, clubId, role)
+    if (!scopeId || !validScope(clubId, target, scopeId)) return problem(400, 'Chức vụ hoặc phạm vi không hợp lệ.', 'VALIDATION')
+    const blocked = assignLevelBlocked(user.value.id, clubId, target)
     if (blocked) return blocked
-    return HttpResponse.json(candidatesFor(clubId, role, scopeId))
+    return HttpResponse.json(candidatesFor(clubId, target, scopeId))
+  }),
+
+  http.get(`${API}/clubs/:clubId/assignable-roles`, async ({ params }) => {
+    await networkDelay()
+    const user = currentUser()
+    if (!user.ok) return user.response
+    const clubId = String(params.clubId)
+    if (!canAccessClub(user.value.id, clubId)) return notMember()
+    if (!can(user.value.id, clubId, 'ORG-11')) return forbidden(clubId, 'ORG-11', 'gán chức vụ')
+    return HttpResponse.json(assignableRolesFor(user.value.id, clubId))
   }),
 
   http.post(`${API}/clubs/:clubId/positions`, async ({ request, params }) => {
@@ -327,9 +364,9 @@ export const orgHandlers = [
     if (!canAccessClub(user.value.id, clubId)) return notMember()
     if (!can(user.value.id, clubId, 'ORG-11')) return forbidden(clubId, 'ORG-11', 'gán chức vụ')
     const body = (await request.json()) as Partial<CreatePositionRequest>
-    const role = body.role
-    if (!isStanding(role)) return problem(400, 'Chức vụ không hợp lệ.', 'VALIDATION', [{ field: 'role', message: 'Chọn một chức vụ thường trực.' }])
-    const levelError = assignLevelBlocked(user.value.id, clubId, role)
+    const target = assignTargetOf(clubId, body.role, body.roleId)
+    if (target instanceof Response) return target
+    const levelError = assignLevelBlocked(user.value.id, clubId, target)
     if (levelError) return levelError
     if (openHandoverOf(clubId)) {
       return problem(422, 'CLB đang bàn giao nhiệm kỳ nên chưa gán chức vụ thường trực mới. Người của nhiệm kỳ mới ghi ở kết quả bầu.', 'HANDOVER_IN_PROGRESS')
@@ -343,12 +380,12 @@ export const orgHandlers = [
     }
     const term = currentTermOf(clubId)
     if (!term) return problem(422, 'CLB chưa có nhiệm kỳ đang chạy nên chưa gán được chức vụ.', 'NO_RUNNING_TERM')
-    if (!validScope(clubId, role, body.scopeId)) return problem(400, 'Phạm vi không hợp lệ.', 'VALIDATION', [{ field: 'scopeId', message: 'Chọn ban đang hoạt động của CLB.' }])
+    if (!validScope(clubId, target, body.scopeId)) return problem(400, 'Phạm vi không hợp lệ.', 'VALIDATION', [{ field: 'scopeId', message: 'Chọn ban đang hoạt động của CLB.' }])
     const scopeId = body.scopeId as string
     const startOn = body.startOn ?? ''
     const endOn = body.endOn ?? ''
-    const eligible = candidatesFor(clubId, role, scopeId).some((candidate) => candidate.id === body.userId)
-    const alreadyHolds = db.positions.some((position) => position.userId === body.userId && position.role === role && position.scopeId === scopeId && isPositionOpen(position))
+    const eligible = candidatesFor(clubId, target, scopeId).some((candidate) => candidate.id === body.userId)
+    const alreadyHolds = db.positions.some((position) => position.userId === body.userId && position.roleId === target.role.id && position.scopeId === scopeId && isPositionOpen(position))
     if (alreadyHolds) return problem(409, 'Người này đang giữ chức vụ này ở phạm vi đã chọn.', 'ALREADY_HOLDS')
     const errors = [
       ...(!eligible
@@ -360,7 +397,7 @@ export const orgHandlers = [
         : []),
     ]
     if (errors.length > 0) return problem(400, 'Thông tin gán chức vụ chưa hợp lệ.', 'VALIDATION', errors)
-    const position = grantPosition({ userId: body.userId as string, clubId, role, scopeId, assignedBy: user.value.id, startOn, endOn })
+    const position = grantPosition({ userId: body.userId as string, clubId, role: target.kind, roleId: target.role.id, scopeId, assignedBy: user.value.id, startOn, endOn })
     notify([position.userId], {
       clubId,
       category: 'POSITION',

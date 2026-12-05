@@ -289,7 +289,7 @@ function findHandover(params: Record<string, string | readonly string[] | undefi
   return db.handovers.find((handover) => handover.id === params.handoverId && handover.clubId === params.clubId)
 }
 
-const isStandingRole = (role: unknown): role is StandingRole => STANDING_ROLES.includes(role as StandingRole)
+const isStandingRole = (role: unknown): role is StandingRole => role !== 'CUSTOM' && STANDING_ROLES.includes(role as StandingRole)
 
 /** FR-TERM-03: kết quả bầu gồm ban chủ nhiệm và trưởng, phó ban của các ban được giữ lại (BR-ORG-01). */
 function appointmentsFromRequest(handover: DbHandover, body: unknown): { appointments: DbAppointment[]; errors: FieldError[] } {

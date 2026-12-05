@@ -7,6 +7,8 @@ export type AuditObjectType =
   | 'CLUB'
   | 'POSITION'
   | 'PERMISSION'
+  | 'ROLE'
+  | 'PERMISSION_GROUP'
   | 'MEMBERSHIP'
   | 'TRANSACTION'
   | 'CONTRIBUTION'

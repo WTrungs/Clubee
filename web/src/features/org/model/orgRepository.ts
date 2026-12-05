@@ -9,8 +9,9 @@ import type {
   Position,
   PositionCandidate,
   PositionQuery,
+  AssignableRole,
+  AssignableRoleOption,
   RevokePositionRequest,
-  StandingRole,
   UpdateDepartmentRequest,
 } from './orgTypes'
 
@@ -31,8 +32,9 @@ export const orgRepository = {
       query: { termId: query.termId, scopeType: query.scopeType, scopeId: query.scopeId, userId: query.userId, q: query.q, page: query.page, size: query.size },
     }),
   /** FR-ORG-02: người đủ điều kiện giữ chức vụ ở phạm vi đã chọn (BR-ORG-01). */
-  candidates: (clubId: string, role: StandingRole, scopeId: string) =>
-    httpClient.get<PositionCandidate[]>(`${club(clubId)}/position-candidates`, { query: { role, scopeId } }),
+  candidates: (clubId: string, role: AssignableRole, scopeId: string, roleId?: string) =>
+    httpClient.get<PositionCandidate[]>(`${club(clubId)}/position-candidates`, { query: { role, scopeId, roleId } }),
+  assignableRoles: (clubId: string) => httpClient.get<AssignableRoleOption[]>(`${club(clubId)}/assignable-roles`),
   assign: (clubId: string, request: CreatePositionRequest) => httpClient.post<Position>(`${club(clubId)}/positions`, request),
   /** FR-ORG-03. */
   revoke: (clubId: string, positionId: string, request: RevokePositionRequest) =>

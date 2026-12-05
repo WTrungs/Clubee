@@ -1,22 +1,21 @@
 import { z } from 'zod'
 import { parseVnDate } from '@/shared/format/formatDate'
-import { needsDepartment, STANDING_ROLES } from './orgDisplay'
 
 const DATE_TEXT = /^\d{2}\/\d{2}\/\d{4}$/
 const dateText = z.string().trim().regex(DATE_TEXT, 'Nhập ngày dạng dd/mm/yyyy.')
 
 /** FR-ORG-02: ngày nằm trong nhiệm kỳ, kết thúc không trước bắt đầu (BR-ORG-03); trưởng, phó ban cần chọn ban. */
-export function assignPositionSchema(term: { startOn: string; endOn: string }) {
+export function assignPositionSchema(term: { startOn: string; endOn: string }, departmentScoped: (roleId: string) => boolean) {
   return z
     .object({
-      role: z.enum(STANDING_ROLES, { message: 'Chọn chức vụ.' }),
+      roleId: z.string().min(1, 'Chọn chức vụ.'),
       departmentId: z.string(),
       userId: z.string().min(1, 'Chọn người giữ chức vụ.'),
       startDate: dateText,
       endDate: dateText,
     })
     .superRefine((values, context) => {
-      if (needsDepartment(values.role) && !values.departmentId) {
+      if (departmentScoped(values.roleId) && !values.departmentId) {
         context.addIssue({ code: 'custom', path: ['departmentId'], message: 'Chọn ban.' })
       }
       const start = parseVnDate(values.startDate)

@@ -90,7 +90,7 @@ function resolveItem(item: DbBacklogItem, body: Partial<ResolveBacklogRequest>, 
     )
   }
   if (STANDING_ROLES.includes(position.role)) {
-    const granted = grantPosition({ userId, clubId: item.clubId, role: position.role, scopeId: position.scopeId, assignedBy: actorId })
+    const granted = grantPosition({ userId, clubId: item.clubId, role: position.role, roleId: position.roleId, scopeId: position.scopeId, assignedBy: actorId })
     notify([userId], { clubId: item.clubId, category: 'POSITION', title: `Bạn được gán chức ${positionTitleOf(granted)}`, target: structureTarget(item.clubId), actorId })
   } else {
     const event = eventOfPosition(position)

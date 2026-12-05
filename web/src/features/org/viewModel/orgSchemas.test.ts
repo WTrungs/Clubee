@@ -1,28 +1,29 @@
 import { describe, expect, it } from 'vitest'
 import { assignPositionSchema, revokePositionSchema } from './assignPositionSchema'
 import { departmentSchema } from './departmentSchema'
-import { assignableRoles, departmentHealth, needsDepartment, positionTitle } from './orgDisplay'
+import { departmentHealth, needsDepartment, positionTitle } from './orgDisplay'
 
 const term = { startOn: '2026-09-01', endOn: '2027-08-31' }
-const base = { role: 'DEPARTMENT_HEAD', departmentId: 'd-design', userId: 'u-hieu', startDate: '04/11/2026', endDate: '31/08/2027' }
+const base = { roleId: 'role-head', departmentId: 'd-design', userId: 'u-hieu', startDate: '04/11/2026', endDate: '31/08/2027' }
+const departmentScoped = (roleId: string) => roleId === 'role-head'
 const messages = (result: { success: boolean; error?: { issues: Array<{ message: string }> } }) => result.error?.issues.map((issue) => issue.message) ?? []
 
 describe('assign position form (FR-ORG-02, BR-ORG-03)', () => {
   it('accepts a department role inside the running term', () => {
-    expect(assignPositionSchema(term).safeParse(base).success).toBe(true)
+    expect(assignPositionSchema(term, departmentScoped).safeParse(base).success).toBe(true)
   })
 
   it('needs a department only for department roles', () => {
-    expect(messages(assignPositionSchema(term).safeParse({ ...base, departmentId: '' }))).toContain('Chọn ban.')
-    expect(assignPositionSchema(term).safeParse({ ...base, role: 'TREASURER', departmentId: '' }).success).toBe(true)
+    expect(messages(assignPositionSchema(term, departmentScoped).safeParse({ ...base, departmentId: '' }))).toContain('Chọn ban.')
+    expect(assignPositionSchema(term, departmentScoped).safeParse({ ...base, roleId: 'role-treasurer', departmentId: '' }).success).toBe(true)
   })
 
   it('keeps both dates inside the term and the end after the start', () => {
-    expect(messages(assignPositionSchema(term).safeParse({ ...base, startDate: '31/08/2026' }))).toContain('Ngày bắt đầu phải nằm trong nhiệm kỳ hiện tại.')
-    expect(messages(assignPositionSchema(term).safeParse({ ...base, endDate: '01/09/2027' }))).toContain(
+    expect(messages(assignPositionSchema(term, departmentScoped).safeParse({ ...base, startDate: '31/08/2026' }))).toContain('Ngày bắt đầu phải nằm trong nhiệm kỳ hiện tại.')
+    expect(messages(assignPositionSchema(term, departmentScoped).safeParse({ ...base, endDate: '01/09/2027' }))).toContain(
       'Ngày kết thúc phải sau ngày bắt đầu và không quá ngày cuối nhiệm kỳ.',
     )
-    expect(messages(assignPositionSchema(term).safeParse({ ...base, endDate: '03/11/2026' }))).toContain(
+    expect(messages(assignPositionSchema(term, departmentScoped).safeParse({ ...base, endDate: '03/11/2026' }))).toContain(
       'Ngày kết thúc phải sau ngày bắt đầu và không quá ngày cuối nhiệm kỳ.',
     )
   })
@@ -50,11 +51,6 @@ describe('department form and labels (FR-ORG-01)', () => {
     expect(positionTitle({ roleRef: { id: 'r', name: 'Trưởng BTC', color: 'navy', level: 1, templateKey: null }, scope: { type: 'EVENT', id: 'e', name: 'Đêm nhạc' } })).toBe('Trưởng BTC - Đêm nhạc')
     expect(needsDepartment('DEPARTMENT_VICE_HEAD')).toBe(true)
     expect(needsDepartment('TREASURER')).toBe(false)
-  })
-
-  it('offers level 2 roles only to a level 1 assigner and never the level 1 role (BR-ACL-04)', () => {
-    expect(assignableRoles(true)).toEqual(['VICE_PRESIDENT', 'TREASURER', 'DEPARTMENT_HEAD', 'DEPARTMENT_VICE_HEAD'])
-    expect(assignableRoles(false)).toEqual(['DEPARTMENT_HEAD', 'DEPARTMENT_VICE_HEAD'])
   })
 })
 

@@ -5,13 +5,51 @@ import { FormAlert } from '@/shared/ui/FormAlert'
 import { FormField } from '@/shared/ui/FormField'
 import { Input, NativeSelect } from '@/shared/ui/Input'
 import { Sheet, SheetContent } from '@/shared/ui/Sheet'
-import { positionRoleLabel } from '../viewModel/orgDisplay'
-import { useAssignPositionViewModel } from '../viewModel/useAssignPositionViewModel'
+import type { AssignableRoleOption } from '../model/orgTypes'
+import { useAssignableRolesViewModel, useAssignPositionViewModel } from '../viewModel/useAssignPositionViewModel'
 import type { AssignPreset } from '../viewModel/useOrgStructureViewModel'
 
-function AssignForm({ preset, clubName, onClose, onPendingChange }: { preset: AssignPreset; clubName: string; onClose: () => void; onPendingChange: (pending: boolean) => void }) {
+interface AssignFormProps {
+  preset: AssignPreset
+  clubName: string
+  onClose: () => void
+  onPendingChange: (pending: boolean) => void
+}
+
+const roleOptionLabel = (option: AssignableRoleOption) => `${option.name} - cấp ${option.level}${option.scopeType === 'DEPARTMENT' ? ', theo ban' : ''}`
+
+function AssignForm(props: AssignFormProps) {
+  const roles = useAssignableRolesViewModel()
+  if (roles.options) return <AssignFormBody {...props} roleOptions={roles.options} />
+  return (
+    <SheetContent
+      title="Gán chức vụ"
+      description={`CLB hiện hành: ${props.clubName}.`}
+      footer={
+        <Button variant="ghost" onClick={props.onClose}>
+          Hủy bỏ
+        </Button>
+      }
+    >
+      <div className="space-y-3 p-5">
+        {roles.errorMessage ? (
+          <>
+            <FormAlert message={roles.errorMessage} />
+            <Button type="button" variant="outline" size="sm" onClick={roles.retry}>
+              Tải lại danh sách role
+            </Button>
+          </>
+        ) : (
+          <p className="text-sm text-muted-foreground">Đang tải danh sách role…</p>
+        )}
+      </div>
+    </SheetContent>
+  )
+}
+
+function AssignFormBody({ preset, clubName, onClose, onPendingChange, roleOptions }: AssignFormProps & { roleOptions: AssignableRoleOption[] }) {
   const formId = useId()
-  const vm = useAssignPositionViewModel(preset, onClose)
+  const vm = useAssignPositionViewModel(preset, roleOptions, onClose)
   const { register, formState } = vm.form
   const errors = formState.errors
   useEffect(() => onPendingChange(vm.pending), [vm.pending, onPendingChange])
@@ -36,12 +74,17 @@ function AssignForm({ preset, clubName, onClose, onPendingChange }: { preset: As
     >
       <form id={formId} noValidate onSubmit={vm.submit} className="space-y-5 p-5">
         {vm.termMissing && <FormAlert message="CLB chưa có nhiệm kỳ đang chạy nên chưa gán được chức vụ." />}
-        <FormField label="Chức vụ" required error={errors.role?.message}>
-          <NativeSelect value={vm.role} onChange={(event) => vm.setRole(event.target.value as typeof vm.role)}>
-            <option value="">Chọn chức vụ…</option>
-            {vm.roleOptions.map((role) => (
-              <option key={role} value={role}>
-                {positionRoleLabel[role]}
+        <FormField
+          label="Role"
+          required
+          error={errors.roleId?.message}
+          hint={vm.roleOptions.length === 0 ? 'Không có role nào có cấp thấp hơn cấp của bạn để gán.' : 'Chỉ hiện role có cấp thấp hơn cấp của bạn (BR-ACL-04).'}
+        >
+          <NativeSelect value={vm.roleId} onChange={(event) => vm.setRoleId(event.target.value)}>
+            <option value="">Chọn role…</option>
+            {vm.roleOptions.map((option) => (
+              <option key={option.roleId} value={option.roleId}>
+                {roleOptionLabel(option)}
               </option>
             ))}
           </NativeSelect>
@@ -67,9 +110,9 @@ function AssignForm({ preset, clubName, onClose, onPendingChange }: { preset: As
             label="Người giữ chức vụ"
             required
             error={errors.userId?.message ?? vm.candidatesError ?? undefined}
-            hint={vm.role ? 'Chỉ hiện thành viên Chính thức đủ điều kiện.' : 'Chọn chức vụ trước.'}
+            hint={vm.roleId ? 'Chỉ hiện thành viên Chính thức đủ điều kiện.' : 'Chọn role trước.'}
           >
-            <NativeSelect disabled={!vm.role || vm.candidatesLoading} value={vm.userId} onChange={(event) => vm.setUserId(event.target.value)}>
+            <NativeSelect disabled={!vm.roleId || vm.candidatesLoading} value={vm.userId} onChange={(event) => vm.setUserId(event.target.value)}>
               <option value="">{vm.candidatesLoading ? 'Đang tải…' : 'Chọn người…'}</option>
               {vm.candidates.map((candidate) => (
                 <option key={candidate.id} value={candidate.id}>

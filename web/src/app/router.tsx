@@ -111,6 +111,9 @@ export const router = createBrowserRouter([
                     children: [
                       { index: true, lazy: () => import('@/features/club/view/ClubOverviewPage').then((module) => ({ Component: module.ClubOverviewPage })) },
                       { path: 'structure', lazy: () => import('@/features/org/view/OrgStructurePage').then((module) => ({ Component: module.OrgStructurePage })) },
+                      { path: 'roles', lazy: () => import('@/features/org/view/RolesPage').then((module) => ({ Component: module.RolesPage })) },
+                      { path: 'roles/new', lazy: () => import('@/features/org/view/RoleEditorPage').then((module) => ({ Component: module.RoleEditorPage })) },
+                      { path: 'roles/:roleId', lazy: () => import('@/features/org/view/RoleEditorPage').then((module) => ({ Component: module.RoleEditorPage })) },
                       { path: 'terms', lazy: () => import('@/features/term/view/TermsPage').then((module) => ({ Component: module.TermsPage })) },
                       {
                         path: 'terms/:termId',

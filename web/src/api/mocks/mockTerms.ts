@@ -228,7 +228,7 @@ function generalFundSummary(term: DbTerm): TermFundSummary | null {
 
 /** FR-TERM-08: ban theo tên lúc nhiệm kỳ đóng (BR-DATA-02), ban chủ nhiệm, trưởng phó ban và Quỹ chung của nhiệm kỳ. */
 export function termOverview(term: DbTerm): TermOverview {
-  const held = db.positions.filter((position) => heldDuringTerm(position, term)).toSorted((a, b) => a.startOn.localeCompare(b.startOn))
+  const held = db.positions.filter((position) => position.role !== 'CUSTOM' && heldDuringTerm(position, term)).toSorted((a, b) => a.startOn.localeCompare(b.startOn))
   const departments =
     term.status === 'CLOSED' ? (term.closedDepartments ?? []) : activeDepartmentsOf(term.clubId).map((department) => ({ id: department.id, name: department.name }))
   return {

@@ -22,31 +22,38 @@ async function clubWrapper(clubId: string) {
   )
 }
 
+const roleId = (key: string) => `role-c-guitar-${key}`
+
 describe('useAssignPositionViewModel (FR-ORG-02)', () => {
-  it('offers only roles of a lower level than the assigner, never the level 1 role', async () => {
+  it('offers only roles of a lower level than the assigner, including custom roles, never the level 1 role', async () => {
     signInAs('u-mai')
-    const treasurer = renderHook(() => useAssignPositionViewModel({ role: 'VICE_PRESIDENT' }, () => {}), { wrapper: await clubWrapper('c-guitar') })
-    expect(treasurer.result.current.roleOptions).toEqual(['DEPARTMENT_HEAD', 'DEPARTMENT_VICE_HEAD'])
-    expect(treasurer.result.current.role).toBe('')
+    const treasurerOptions = await orgRepository.assignableRoles('c-guitar')
+    expect(treasurerOptions.map((option) => option.roleId)).toEqual([roleId('department-head'), roleId('department-vice-head'), roleId('secretary')])
+    const treasurer = renderHook(() => useAssignPositionViewModel({ role: 'VICE_PRESIDENT' }, treasurerOptions, () => {}), { wrapper: await clubWrapper('c-guitar') })
+    expect(treasurer.result.current.roleId).toBe('')
 
     signInAs('u-anh')
-    const president = renderHook(() => useAssignPositionViewModel({}, () => {}), { wrapper: await clubWrapper('c-guitar') })
-    expect(president.result.current.roleOptions).toEqual(['VICE_PRESIDENT', 'TREASURER', 'DEPARTMENT_HEAD', 'DEPARTMENT_VICE_HEAD'])
+    const presidentOptions = await orgRepository.assignableRoles('c-guitar')
+    expect(presidentOptions.map((option) => option.kind)).toEqual(['VICE_PRESIDENT', 'TREASURER', 'DEPARTMENT_HEAD', 'DEPARTMENT_VICE_HEAD', 'CUSTOM'])
+    const president = renderHook(() => useAssignPositionViewModel({ role: 'DEPARTMENT_HEAD' }, presidentOptions, () => {}), { wrapper: await clubWrapper('c-guitar') })
+    expect(president.result.current.roleId).toBe(roleId('department-head'))
+    expect(president.result.current.needsDepartment).toBe(true)
   })
 
   it('drops the chosen person when the role changes, so a hidden choice is never sent', async () => {
     signInAs('u-anh')
     const wrapper = await clubWrapper('c-guitar')
-    const { result } = renderHook(() => useAssignPositionViewModel({}, () => {}), { wrapper })
+    const options = await orgRepository.assignableRoles('c-guitar')
+    const { result } = renderHook(() => useAssignPositionViewModel({}, options, () => {}), { wrapper })
 
-    act(() => result.current.setRole('VICE_PRESIDENT'))
+    act(() => result.current.setRoleId(roleId('vice-president')))
     await waitFor(() => expect(result.current.candidates.length).toBeGreaterThan(0))
     act(() => result.current.setUserId('u-long'))
     expect(result.current.userId).toBe('u-long')
 
-    act(() => result.current.setRole('TREASURER'))
+    act(() => result.current.setRoleId(roleId('treasurer')))
     expect(result.current.userId).toBe('')
-    act(() => result.current.setRole('DEPARTMENT_HEAD'))
+    act(() => result.current.setRoleId(roleId('department-head')))
     act(() => result.current.setDepartmentId('d-design'))
     expect(result.current.userId).toBe('')
   })
@@ -54,9 +61,10 @@ describe('useAssignPositionViewModel (FR-ORG-02)', () => {
   it('keeps a person opened from the member profile and flags when they are not eligible', async () => {
     signInAs('u-anh')
     const wrapper = await clubWrapper('c-guitar')
-    const { result } = renderHook(() => useAssignPositionViewModel({ userId: 'u-vy', userName: 'Hoàng Thảo Vy' }, () => {}), { wrapper })
+    const options = await orgRepository.assignableRoles('c-guitar')
+    const { result } = renderHook(() => useAssignPositionViewModel({ userId: 'u-vy', userName: 'Hoàng Thảo Vy' }, options, () => {}), { wrapper })
 
-    act(() => result.current.setRole('DEPARTMENT_HEAD'))
+    act(() => result.current.setRoleId(roleId('department-head')))
     act(() => result.current.setDepartmentId('d-design'))
     expect(result.current.userId).toBe('u-vy')
     await waitFor(() => expect(result.current.presetIneligible).toBe(true))
@@ -65,11 +73,33 @@ describe('useAssignPositionViewModel (FR-ORG-02)', () => {
     await waitFor(() => expect(result.current.presetIneligible).toBe(false))
   })
 
+  it('assigns a custom club role and the holder gains its permissions', async () => {
+    signInAs('u-anh')
+    const wrapper = await clubWrapper('c-guitar')
+    const options = await orgRepository.assignableRoles('c-guitar')
+    const onDone = vi.fn()
+    const { result } = renderHook(() => useAssignPositionViewModel({}, options, onDone), { wrapper })
+    act(() => result.current.setRoleId(roleId('secretary')))
+    expect(result.current.needsDepartment).toBe(false)
+    await waitFor(() => expect(result.current.candidates.some((candidate) => candidate.id === 'u-long')).toBe(true))
+    act(() => result.current.setUserId('u-long'))
+    await act(async () => {
+      await result.current.submit()
+    })
+    await waitFor(() => expect(onDone).toHaveBeenCalled())
+    const granted = db.positions.find((position) => position.userId === 'u-long' && position.roleId === roleId('secretary'))
+    expect(granted?.role).toBe('CUSTOM')
+    const listed = (await orgRepository.positions('c-guitar', { userId: 'u-long' })).content.find((position) => position.roleRef.id === roleId('secretary'))
+    expect(listed?.roleRef.name).toBe('Thư ký')
+    expect(listed?.scope.type).toBe('CLUB')
+  })
+
   it('clears the chosen person after a 409 because they already hold the role', async () => {
     signInAs('u-anh')
     const wrapper = await clubWrapper('c-guitar')
-    const { result } = renderHook(() => useAssignPositionViewModel({}, () => {}), { wrapper })
-    act(() => result.current.setRole('VICE_PRESIDENT'))
+    const options = await orgRepository.assignableRoles('c-guitar')
+    const { result } = renderHook(() => useAssignPositionViewModel({}, options, () => {}), { wrapper })
+    act(() => result.current.setRoleId(roleId('vice-president')))
     await waitFor(() => expect(result.current.candidates.length).toBeGreaterThan(0))
     act(() => result.current.setUserId('u-long'))
     grantPosition({ userId: 'u-long', clubId: 'c-guitar', role: 'VICE_PRESIDENT', scopeId: 'c-guitar', assignedBy: 'u-anh' })

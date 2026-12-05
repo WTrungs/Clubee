@@ -23,6 +23,7 @@ export interface DbPermissionGroup {
   permissions: string[]
   createdBy: string | null
   createdAt: string
+  archivedAt: string | null
   version: number
 }
 
@@ -67,8 +68,8 @@ export function createRoleSeed(clubIds: string[], createdAt: string): DbRole[] {
 
 export function createPermissionGroupSeed(clubIds: string[], createdAt: string): DbPermissionGroup[] {
   return clubIds.flatMap((clubId) => [
-    { id: `pg-${clubId}-members`, clubId, name: 'Quản lý thành viên', permissions: ['MEM-02', 'MEM-03', 'MEM-05', 'MEM-06', 'MEM-07', 'MEM-09', 'MEM-10', 'MEM-11'], createdBy: null, createdAt, version: 1 },
-    { id: `pg-${clubId}-media`, clubId, name: 'Truyền thông', permissions: ['NOT-01', 'NOT-02', 'CLB-04', 'CLB-05', 'CLB-06', 'CLB-07'], createdBy: null, createdAt, version: 1 },
-    { id: `pg-${clubId}-finance`, clubId, name: 'Tài chính cơ bản', permissions: ['FIN-01', 'FIN-07', 'FIN-13', 'FIN-14', 'FIN-15'], createdBy: null, createdAt, version: 1 },
+    { id: `pg-${clubId}-members`, clubId, name: 'Quản lý thành viên', permissions: ['MEM-02', 'MEM-03', 'MEM-05', 'MEM-06', 'MEM-07', 'MEM-09', 'MEM-10', 'MEM-11'], createdBy: null, createdAt, archivedAt: null, version: 1 },
+    { id: `pg-${clubId}-media`, clubId, name: 'Truyền thông', permissions: ['NOT-01', 'NOT-02', 'CLB-04', 'CLB-05', 'CLB-06', 'CLB-07'], createdBy: null, createdAt, archivedAt: null, version: 1 },
+    { id: `pg-${clubId}-finance`, clubId, name: 'Tài chính cơ bản', permissions: ['FIN-01', 'FIN-07', 'FIN-13', 'FIN-14', 'FIN-15'], createdBy: null, createdAt, archivedAt: null, version: 1 },
   ])
 }

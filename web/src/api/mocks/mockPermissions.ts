@@ -14,7 +14,7 @@ export { positionTitles }
 export const BOARD_ROLES: PositionRole[] = ['PRESIDENT', 'VICE_PRESIDENT', 'TREASURER']
 export const DEPARTMENT_ROLES: PositionRole[] = ['DEPARTMENT_HEAD', 'DEPARTMENT_VICE_HEAD']
 /** Chức vụ thường trực theo nhiệm kỳ (BR-ORG-01, BR-MEM-05). */
-export const STANDING_ROLES: PositionRole[] = [...BOARD_ROLES, ...DEPARTMENT_ROLES]
+export const STANDING_ROLES: PositionRole[] = [...BOARD_ROLES, ...DEPARTMENT_ROLES, 'CUSTOM']
 /** Chức vụ trong sự kiện có hiệu lực từ Đã duyệt đến trước Đã đóng, Đã hủy (SRS 4.2, BR-ORG-03). */
 export const EVENT_STAFF_ACTIVE: EventStatus[] = ['APPROVED', 'REGISTRATION_OPEN', 'ONGOING', 'ENDED']
 
@@ -135,6 +135,7 @@ export interface GrantPositionInput {
   userId: string
   clubId: string
   role: PositionRole
+  roleId?: string
   scopeId: string
   assignedBy: string
   startOn?: string
@@ -149,7 +150,7 @@ export function grantPosition(input: GrantPositionInput): DbPosition {
     userId: input.userId,
     clubId: input.clubId,
     role: input.role,
-    roleId: templateRoleId(input.clubId, input.role),
+    roleId: input.roleId ?? (input.role === 'CUSTOM' ? '' : templateRoleId(input.clubId, input.role)),
     scopeId: input.scopeId,
     startOn: input.startOn ?? vnToday(),
     endOn: input.endOn === undefined ? defaultEnd : input.endOn,
