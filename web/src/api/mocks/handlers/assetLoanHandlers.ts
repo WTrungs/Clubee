@@ -1,23 +1,44 @@
 import { http, HttpResponse } from 'msw'
 import type { FieldError } from '@/api/apiError'
-import type { AssetLoanStatus, LoanRequest, ReturnIncidentInput, ReturnLoanRequest } from '@/features/asset/model/assetTypes'
+import type { AssetLoanStatus, LoanProgramOption, LoanRequest, ReturnIncidentInput, ReturnLoanRequest } from '@/features/asset/model/assetTypes'
 import { isValidCount, LOAN_MAX_DAYS } from '@/shared/lib/assetRules'
 import { REASON_MAX, REASON_MIN } from '@/shared/lib/reasonRules'
 import { db } from '../db'
-import type { DbAssetLoan } from '../seed/assetSeed'
-import { availableOf, isLoanOverdue, managesAssets, pushAssetHistory } from '../mockAssets'
-import { assetManagersOf, loanSortKey, toAssetLoan } from '../mockAssetLoans'
+import type { DbAsset, DbAssetLoan } from '../seed/assetSeed'
+import { comparePriority } from '../assetLoanSchedule'
+import { availableIn, isLoanOverdue, managesAssets, pushAssetHistory } from '../mockAssets'
+import { assetManagersOf, loanApproveConflicts, loanSortKey, toAssetLoan } from '../mockAssetLoans'
 import { incidentExtrasErrors, recordIncident } from '../mockAssetIncidents'
 import { API, currentUser, networkDelay, newId, paginate, problem, writer } from '../mockHttp'
-import { canAccessClub, isActiveMember, personRef } from '../mockMembers'
+import { canAccessClub, departmentNameOf, isActiveMember, personRef } from '../mockMembers'
 import { assetLoanTarget, notify } from '../mockNotifications'
 import { isRealDate, nowIso, shiftDate, vnToday } from '../mockTime'
 import { assetNotFound, assetOf, notAssetManager, notMember } from './assetHandlers'
 
-const STATUSES: AssetLoanStatus[] = ['PENDING', 'ON_LOAN', 'RETURNED', 'REJECTED']
+const STATUSES: AssetLoanStatus[] = ['PENDING', 'ON_LOAN', 'RETURNED', 'REJECTED', 'WITHDRAWN']
+const PROGRAM_EVENT_STATUSES = new Set(['APPROVED', 'REGISTRATION_OPEN', 'ONGOING'])
+const SESSION_WINDOW_DAYS = 60
 const loanNotFound = () => problem(404, 'Không tìm thấy lượt mượn.', 'LOAN_NOT_FOUND')
 const conflict = () => problem(409, 'Lượt mượn vừa được người khác xử lý. Tải lại để xem trạng thái mới nhất.', 'VERSION_CONFLICT')
-const notEnough = (available: number) => problem(422, available === 0 ? 'Tài sản hiện không còn chiếc nào mượn được.' : `Chỉ còn ${available} chiếc mượn được.`, 'NOT_ENOUGH_AVAILABLE')
+const dayText = (day: string) => day.split('-').toReversed().join('/')
+const notEnough = (available: number, from: string, to: string) =>
+  problem(
+    422,
+    available === 0 ? `Từ ${dayText(from)} đến ${dayText(to)} không còn chiếc nào mượn được.` : `Từ ${dayText(from)} đến ${dayText(to)} chỉ còn ${available} chiếc mượn được.`,
+    'NOT_ENOUGH_AVAILABLE',
+  )
+const overGood = (good: number) => problem(422, good === 0 ? 'CLB không còn chiếc Tốt nào để mượn.' : `CLB chỉ có ${good} chiếc Tốt.`, 'NOT_ENOUGH_AVAILABLE')
+
+export function loanProgramsOf(clubId: string, now = nowIso()): LoanProgramOption[] {
+  const until = shiftDate(now.slice(0, 10), SESSION_WINDOW_DAYS)
+  const events = db.events
+    .filter((event) => event.clubId === clubId && PROGRAM_EVENT_STATUSES.has(event.status) && event.endAt >= now)
+    .map((event) => ({ type: 'EVENT' as const, id: event.id, name: event.name, startOn: event.startAt.slice(0, 10), endOn: event.endAt.slice(0, 10) }))
+  const sessions = db.sessions
+    .filter((session) => session.clubId === clubId && session.cancelledAt === null && session.endAt >= now && session.startAt.slice(0, 10) <= until)
+    .map((session) => ({ type: 'SESSION' as const, id: session.id, name: `${session.title} ngày ${dayText(session.startAt.slice(0, 10))}`, startOn: session.startAt.slice(0, 10), endOn: session.endAt.slice(0, 10) }))
+  return [...events, ...sessions].toSorted((a, b) => a.startOn.localeCompare(b.startOn) || a.name.localeCompare(b.name))
+}
 
 const reasonOk = (text: string) => text.length >= REASON_MIN && text.length <= REASON_MAX
 
@@ -73,6 +94,21 @@ export function applyReturn(loan: DbAssetLoan, counts: { good: number; damaged: 
   )
 }
 
+function approve(asset: DbAsset, loan: DbAssetLoan, userId: string): void {
+  const at = nowIso()
+  const later = loan.borrowOn > vnToday()
+  Object.assign(loan, { status: 'ON_LOAN', decidedBy: userId, decidedAt: at, version: loan.version + 1 })
+  pushAssetHistory(asset, userId, { kind: 'LOAN_OUT', summary: later ? `Duyệt cho ${loan.borrowerName} mượn ${loan.quantity} chiếc từ ${dayText(loan.borrowOn)}` : `Cho ${loan.borrowerName} mượn ${loan.quantity} chiếc`, note: null }, at)
+  notify([loan.borrowerId], {
+    clubId: loan.clubId,
+    category: 'ASSET',
+    title: later ? `Đã duyệt cho bạn mượn ${loan.quantity} ${loan.assetName}` : `Đã giao ${loan.quantity} ${loan.assetName} cho bạn`,
+    body: later ? `Nhận từ ngày ${dayText(loan.borrowOn)}, hạn trả ngày ${dayText(loan.dueOn)}.` : `Hạn trả ngày ${dayText(loan.dueOn)}.`,
+    target: assetLoanTarget(loan.clubId, loan.id),
+    actorId: userId,
+  })
+}
+
 export const assetLoanHandlers = [
   http.post(`${API}/clubs/:clubId/assets/:assetId/loans`, async ({ request, params }) => {
     await networkDelay()
@@ -85,9 +121,13 @@ export const assetLoanHandlers = [
     if (!isActiveMember(user.value.id, clubId)) return problem(403, 'Chỉ thành viên Thử việc, Chính thức được mượn tài sản.', 'FORBIDDEN')
     const body = (await request.json()) as Partial<LoanRequest>
     const errors = loanErrors(body, vnToday())
-    const available = availableOf(asset)
-    if (!errors.some((error) => error.field === 'quantity') && (body.quantity ?? 0) > available) return notEnough(available)
+    const program = body.programId ? loanProgramsOf(clubId).find((option) => option.type === body.programType && option.id === body.programId) : null
+    if (body.programId && !program) errors.push({ field: 'programId', message: 'Chương trình không còn nhận mượn tài sản.' })
     if (errors.length > 0) return problem(400, 'Yêu cầu mượn chưa hợp lệ.', 'VALIDATION', errors)
+    const quantity = body.quantity as number
+    if (quantity > asset.quantities.good) return overGood(asset.quantities.good)
+    const free = availableIn(asset, body.borrowOn as string, body.dueOn as string)
+    if (quantity > free) return notEnough(free, body.borrowOn as string, body.dueOn as string)
     const name = personRef(user.value.id).fullName
     const loan: DbAssetLoan = {
       id: newId('loan'),
@@ -96,7 +136,11 @@ export const assetLoanHandlers = [
       assetName: asset.name,
       borrowerId: user.value.id,
       borrowerName: name,
-      quantity: body.quantity as number,
+      borrowerDepartment: departmentNameOf(user.value.id, clubId),
+      programType: program?.type ?? null,
+      programId: program?.id ?? null,
+      programName: program?.name ?? null,
+      quantity,
       purpose: (body.purpose ?? '').trim(),
       borrowOn: body.borrowOn as string,
       dueOn: body.dueOn as string,
@@ -109,6 +153,7 @@ export const assetLoanHandlers = [
       returnedBy: null,
       returned: null,
       returnNote: null,
+      withdrawnAt: null,
       overdueNotifiedAt: null,
       version: 1,
     }
@@ -128,12 +173,23 @@ export const assetLoanHandlers = [
     const status = STATUSES.find((candidate) => candidate === url.searchParams.get('status'))
     const overdue = url.searchParams.get('overdue') === 'true'
     const assetId = url.searchParams.get('assetId')
+    const kind = url.searchParams.get('kind')
     const rows = db.assetLoans
       .filter((loan) => loan.clubId === clubId && (!mine || loan.borrowerId === user.value.id))
       .filter((loan) => (!status || loan.status === status) && (!overdue || isLoanOverdue(loan)) && (!assetId || loan.assetId === assetId))
-      .toSorted((a, b) => loanSortKey(a) - loanSortKey(b) || b.requestedAt.localeCompare(a.requestedAt))
+      .filter((loan) => (kind === 'PROGRAM' ? loan.programId !== null : kind === 'PERSONAL' ? loan.programId === null : true))
+      .toSorted((a, b) => loanSortKey(a) - loanSortKey(b) || (a.status === 'PENDING' && b.status === 'PENDING' ? comparePriority(a, b) : b.requestedAt.localeCompare(a.requestedAt)))
       .map((loan) => toAssetLoan(loan, user.value.id))
     return HttpResponse.json(paginate(rows, url, 20))
+  }),
+
+  http.get(`${API}/clubs/:clubId/asset-loan-programs`, async ({ params }) => {
+    await networkDelay()
+    const user = currentUser()
+    if (!user.ok) return user.response
+    const clubId = String(params.clubId)
+    if (!canAccessClub(user.value.id, clubId)) return notMember()
+    return HttpResponse.json(loanProgramsOf(clubId))
   }),
 
   http.get(`${API}/clubs/:clubId/asset-loans/:loanId`, async ({ params }) => {
@@ -156,13 +212,29 @@ export const assetLoanHandlers = [
     if (loan.status !== 'PENDING') return notStatus('PENDING')
     if (!isActiveMember(loan.borrowerId, loan.clubId)) return problem(422, 'Người mượn không còn là thành viên Thử việc, Chính thức.', 'BORROWER_NOT_MEMBER')
     const asset = db.assets.find((candidate) => candidate.id === loan.assetId)
-    const available = asset ? availableOf(asset) : 0
-    if (!asset || loan.quantity > available) return notEnough(available)
-    const at = nowIso()
-    Object.assign(loan, { status: 'ON_LOAN', decidedBy: userId, decidedAt: at, version: loan.version + 1 })
-    pushAssetHistory(asset, userId, { kind: 'LOAN_OUT', summary: `Cho ${loan.borrowerName} mượn ${loan.quantity} chiếc`, note: null }, at)
-    notify([loan.borrowerId], { clubId: loan.clubId, category: 'ASSET', title: `Đã giao ${loan.quantity} ${loan.assetName} cho bạn`, body: `Hạn trả ngày ${loan.dueOn.split('-').toReversed().join('/')}.`, target: assetLoanTarget(loan.clubId, loan.id), actorId: userId })
+    const available = asset ? availableIn(asset, loan.borrowOn, loan.dueOn, loan.id) : 0
+    if (!asset || loan.quantity > available) return notEnough(available, loan.borrowOn, loan.dueOn)
+    const conflicts = loanApproveConflicts(loan)
+    if (conflicts.length > 0 && target.body?.acknowledgeConflicts !== true) {
+      return problem(422, `Duyệt lượt này sẽ làm ${conflicts.map((other) => other.borrower.fullName).join(', ')} không đủ món dù được ưu tiên hơn.`, 'PRIORITY_CONFLICT')
+    }
+    approve(asset, loan, userId)
     return HttpResponse.json(toAssetLoan(loan, userId))
+  }),
+
+  http.post(`${API}/clubs/:clubId/asset-loans/:loanId/withdrawal`, async ({ request, params }) => {
+    await networkDelay()
+    const user = writer(request)
+    if (!user.ok) return user.response
+    const clubId = String(params.clubId)
+    if (!canAccessClub(user.value.id, clubId)) return notMember()
+    const loan = db.assetLoans.find((candidate) => candidate.id === params.loanId && candidate.clubId === clubId)
+    if (!loan || loan.borrowerId !== user.value.id) return loanNotFound()
+    const body = (await request.json()) as { version?: number }
+    if (body.version !== loan.version) return conflict()
+    if (loan.status !== 'PENDING') return notStatus('PENDING')
+    Object.assign(loan, { status: 'WITHDRAWN', withdrawnAt: nowIso(), version: loan.version + 1 })
+    return HttpResponse.json(toAssetLoan(loan, user.value.id))
   }),
 
   http.post(`${API}/clubs/:clubId/asset-loans/:loanId/rejection`, async ({ request, params }) => {

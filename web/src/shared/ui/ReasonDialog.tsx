@@ -19,6 +19,7 @@ interface ReasonDialogProps {
   /** Chuyển trạng thái bắt buộc lý do thì form bắt buộc nhập (SRS 4.2). */
   minLength?: number
   maxLength?: number
+  initialReason?: string
   pending?: boolean
   onConfirm: (reason: string) => void
 }
@@ -35,18 +36,19 @@ export function ReasonDialog({
   confirmVariant = 'primary',
   minLength = REASON_MIN,
   maxLength = REASON_MAX,
+  initialReason = '',
   pending = false,
   onConfirm,
 }: ReasonDialogProps) {
   const formId = useId()
   const textareaRef = useRef<HTMLTextAreaElement>(null)
-  const [reason, setReason] = useState('')
+  const [reason, setReason] = useState(initialReason)
   const [touched, setTouched] = useState(false)
   const [wasOpen, setWasOpen] = useState(open)
   if (open !== wasOpen) {
     setWasOpen(open)
     if (open) {
-      setReason('')
+      setReason(initialReason)
       setTouched(false)
     }
   }

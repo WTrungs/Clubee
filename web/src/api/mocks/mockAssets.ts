@@ -2,6 +2,7 @@ import type { AssetAction, AssetDetail, AssetQuantities, AssetSummary } from '@/
 import { ASSET_CONDITION_KEYS, ASSET_CONDITION_LABELS, quantityTotal } from '@/shared/lib/assetRules'
 import { db } from './db'
 import type { DbAsset, DbAssetHistory, DbAssetLoan } from './seed/assetSeed'
+import { availableBetween, peakUsage } from './assetLoanSchedule'
 import { can } from './mockAccess'
 import { isActiveMember, personRef } from './mockMembers'
 import { nowIso, vnToday } from './mockTime'
@@ -11,10 +12,23 @@ export const managesAssets = (userId: string, clubId: string, code: `AST-${strin
 
 export const loansOf = (assetId: string): DbAssetLoan[] => db.assetLoans.filter((loan) => loan.assetId === assetId)
 
-export const onLoanOf = (assetId: string) => loansOf(assetId).reduce((sum, loan) => sum + (loan.status === 'ON_LOAN' ? loan.quantity : 0), 0)
+export const heldLoansOf = (assetId: string, exceptId?: string): DbAssetLoan[] => loansOf(assetId).filter((loan) => loan.status === 'ON_LOAN' && loan.id !== exceptId)
 
-/** Số chiếc Tốt chưa cho mượn (BR-AST-01). */
-export const availableOf = (asset: DbAsset) => Math.max(0, asset.quantities.good - onLoanOf(asset.id))
+export const pendingLoansOf = (assetId: string): DbAssetLoan[] => loansOf(assetId).filter((loan) => loan.status === 'PENDING')
+
+export const onLoanOf = (assetId: string, today = vnToday()) => heldLoansOf(assetId).reduce((sum, loan) => sum + (loan.borrowOn <= today ? loan.quantity : 0), 0)
+
+export const availableIn = (asset: DbAsset, from: string, to: string, exceptId?: string, today = vnToday()) => availableBetween(asset.quantities.good, heldLoansOf(asset.id, exceptId), from, to, today)
+
+export const availableOf = (asset: DbAsset, today = vnToday()) => availableIn(asset, today, today, undefined, today)
+
+export function committedOf(assetId: string, today = vnToday()): number {
+  const held = heldLoansOf(assetId)
+  const last = held.reduce((max, loan) => (loan.dueOn > max ? loan.dueOn : max), today)
+  return peakUsage(held, today, last, today)
+}
+
+export const incidentRoomOf = (asset: DbAsset, today = vnToday()) => Math.max(0, asset.quantities.good - committedOf(asset.id, today))
 
 export const isLoanOverdue = (loan: DbAssetLoan, today = vnToday()) => loan.status === 'ON_LOAN' && loan.dueOn < today
 
@@ -32,8 +46,12 @@ export function quantityChangeSummary(from: AssetQuantities, to: AssetQuantities
 
 function assetActions(asset: DbAsset, viewerId: string): AssetAction[] {
   const manages = managesAssets(viewerId, asset.clubId)
-  const free = availableOf(asset)
-  return [...(manages ? (['EDIT'] as const) : []), ...(isActiveMember(viewerId, asset.clubId) && free > 0 ? (['REQUEST_LOAN'] as const) : []), ...(managesAssets(viewerId, asset.clubId, 'AST-04') && free > 0 ? (['RECORD_INCIDENT'] as const) : [])]
+  const free = incidentRoomOf(asset)
+  return [
+    ...(manages ? (['EDIT'] as const) : []),
+    ...(isActiveMember(viewerId, asset.clubId) && asset.quantities.good > 0 ? (['REQUEST_LOAN'] as const) : []),
+    ...(managesAssets(viewerId, asset.clubId, 'AST-04') && free > 0 ? (['RECORD_INCIDENT'] as const) : []),
+  ]
 }
 
 export function toAssetSummary(asset: DbAsset, viewerId: string): AssetSummary {
