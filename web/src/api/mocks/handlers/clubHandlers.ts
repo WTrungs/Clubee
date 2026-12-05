@@ -73,6 +73,7 @@ function clubActionsFor(userId: string, clubId: string): ClubAction[] {
   grants('DOC-04', 'VIEW_HIDDEN_DOCUMENTS')
   if (reportDepartmentsOf(userId, clubId).length > 0) actions.push('VIEW_DEPARTMENT_REPORTS')
   if (workloadScopesOf(userId, clubId).length > 0) actions.push('VIEW_WORKLOAD')
+  if (workloadScopesOf(userId, clubId, 'TASK-07').length > 0) actions.push('VIEW_TIMELINE')
   if (canManageRecruitment(userId, clubId, 'REC-02')) actions.push('CREATE_RECRUITMENT')
   grants('CLB-03', 'CHANGE_CLUB_STATUS')
   grants('CLB-04', 'MANAGE_NEWS')

@@ -1,5 +1,5 @@
 import type { Workload, WorkloadRow, WorkloadScope } from '@/features/task/model/taskTypes'
-import { can } from './mockAccess'
+import { can, type PermissionRef } from './mockAccess'
 import { db } from './db'
 import { leadsDepartment } from './mockClubReport'
 import { canAccessClub, departmentNameOf, membershipOf, personRef, ROSTER_STATUSES } from './mockMembers'
@@ -10,9 +10,9 @@ import type { DbTask } from './seed/taskSeed'
 const OPEN_STATUSES = OPEN_TASK_STATUSES
 
 /** FR-TASK-08: ban chủ nhiệm xem toàn CLB, từng ban, từng sự kiện; Trưởng ban, Phó ban xem ban mình; Trưởng BTC xem sự kiện mình. */
-export function workloadScopesOf(userId: string, clubId: string): WorkloadScope[] {
+export function workloadScopesOf(userId: string, clubId: string, permission: PermissionRef = 'TASK-06'): WorkloadScope[] {
   if (!canAccessClub(userId, clubId)) return []
-  const board = can(userId, clubId, 'TASK-06')
+  const board = can(userId, clubId, permission)
   const departments = db.departments
     .filter((department) => department.clubId === clubId && department.status === 'ACTIVE' && (board || leadsDepartment(userId, department)))
     .toSorted((a, b) => a.name.localeCompare(b.name, 'vi'))
@@ -28,14 +28,22 @@ export function workloadScopesOf(userId: string, clubId: string): WorkloadScope[
 
 const subcommitteeName = (id: string) => db.subcommittees.find((subcommittee) => subcommittee.id === id)?.name ?? 'Tiểu ban'
 
+export function inWorkloadScope(task: DbTask, clubId: string, scope: WorkloadScope): boolean {
+  if (task.clubId !== clubId) return false
+  if (scope.type === 'CLUB') return true
+  if (scope.type === 'DEPARTMENT') return task.scopeType === 'DEPARTMENT' && task.scopeId === scope.id
+  return task.scopeType === 'SUBCOMMITTEE' && db.subcommittees.some((subcommittee) => subcommittee.id === task.scopeId && subcommittee.eventId === scope.id)
+}
+
+export function workloadScopeExists(clubId: string, type: WorkloadScope['type'], id: string | null): boolean {
+  if (type === 'CLUB') return true
+  if (type === 'DEPARTMENT') return db.departments.some((department) => department.id === id && department.clubId === clubId)
+  return db.events.some((event) => event.id === id && event.clubId === clubId)
+}
+
 /** Việc còn cần làm trong phạm vi; việc của sự kiện đã đóng, hủy không tính (`isTaskActive`). */
 function tasksIn(clubId: string, scope: WorkloadScope): DbTask[] {
-  return db.tasks.filter((task) => {
-    if (task.clubId !== clubId || !isTaskActive(task)) return false
-    if (scope.type === 'CLUB') return true
-    if (scope.type === 'DEPARTMENT') return task.scopeType === 'DEPARTMENT' && task.scopeId === scope.id
-    return task.scopeType === 'SUBCOMMITTEE' && db.subcommittees.some((subcommittee) => subcommittee.id === task.scopeId && subcommittee.eventId === scope.id)
-  })
+  return db.tasks.filter((task) => isTaskActive(task) && inWorkloadScope(task, clubId, scope))
 }
 
 /** Người thuộc phạm vi kèm ghi chú (ban chính hoặc vai trong BTC); người ngoài phạm vi còn giữ việc được thêm sau. */

@@ -7,6 +7,7 @@ import { PageHeader } from '@/shared/ui/PageHeader'
 import { Tabs, TabsBar, TabsContent } from '@/shared/ui/Tabs'
 import { useTaskWorkspaceViewModel } from '../viewModel/useTaskWorkspaceViewModel'
 import { AssignTaskSheet } from './AssignTaskSheet'
+import { TaskTimelinePanel } from './TaskTimelinePanel'
 import { TaskWorkspace } from './TaskWorkspace'
 import { WorkloadPanel } from './WorkloadPanel'
 
@@ -16,8 +17,13 @@ export function ClubTasksPage() {
   const [assignOpen, setAssignOpen] = useState(false)
   const [searchParams, setSearchParams] = useSearchParams()
   const canAssign = club.allowedActions.includes('ASSIGN_TASK')
-  const canViewWorkload = club.allowedActions.includes('VIEW_WORKLOAD')
-  const view = canViewWorkload && searchParams.get('view') === 'workload' ? 'workload' : 'tasks'
+  const views = [
+    { value: 'tasks', label: 'Danh sách việc' },
+    ...(club.allowedActions.includes('VIEW_WORKLOAD') ? [{ value: 'workload', label: 'Khối lượng theo người' }] : []),
+    ...(club.allowedActions.includes('VIEW_TIMELINE') ? [{ value: 'timeline', label: 'Timeline' }] : []),
+  ]
+  const requested = searchParams.get('view')
+  const view = views.some((item) => item.value === requested) ? (requested as string) : 'tasks'
 
   return (
     <div>
@@ -33,13 +39,13 @@ export function ClubTasksPage() {
           )
         }
       />
-      {canViewWorkload ? (
+      {views.length > 1 ? (
         <Tabs
           value={view}
           onValueChange={(value) => {
             const next = new URLSearchParams(searchParams)
-            if (value === 'workload') next.set('view', 'workload')
-            else next.delete('view')
+            if (value === 'tasks') next.delete('view')
+            else next.set('view', value)
             setSearchParams(next, { replace: true })
           }}
         >
@@ -47,16 +53,16 @@ export function ClubTasksPage() {
             aria-label="Công việc"
             active={view}
             className="mb-5"
-            items={[
-              { value: 'tasks', label: 'Danh sách việc' },
-              { value: 'workload', label: 'Khối lượng theo người' },
-            ]}
+            items={views}
           />
           <TabsContent value="tasks">
             <TaskWorkspace vm={vm} showClub={false} />
           </TabsContent>
           <TabsContent value="workload">
             <WorkloadPanel clubId={clubId} active={view === 'workload'} />
+          </TabsContent>
+          <TabsContent value="timeline">
+            <TaskTimelinePanel clubId={clubId} active={view === 'timeline'} />
           </TabsContent>
         </Tabs>
       ) : (

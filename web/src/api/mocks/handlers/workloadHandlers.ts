@@ -1,20 +1,24 @@
 import { http, HttpResponse } from 'msw'
-import type { WorkloadScopeType } from '@/features/task/model/taskTypes'
-import { db } from '../db'
+import type { WorkloadScope, WorkloadScopeType } from '@/features/task/model/taskTypes'
 import { API, currentUser, networkDelay, problem } from '../mockHttp'
 import { canAccessClub } from '../mockMembers'
-import { workloadOf, workloadScopesOf } from '../mockWorkload'
+import { RANGE_ERROR, timelineOf, timelineRange, timelineScopesOf } from '../mockTimeline'
+import { workloadOf, workloadScopeExists as scopeExists, workloadScopesOf } from '../mockWorkload'
 
 // FR-TASK-08: khối lượng việc theo người, trong phạm vi người gọi quản lý.
 
 const SCOPE_TYPES: WorkloadScopeType[] = ['CLUB', 'DEPARTMENT', 'EVENT']
 const noScope = () => problem(403, 'Chỉ ban chủ nhiệm, Trưởng ban, Phó ban và Trưởng BTC xem được khối lượng việc theo người.', 'FORBIDDEN')
 
-/** Phạm vi có thật trong CLB hay không, để phân biệt 404 với 403. */
-function scopeExists(clubId: string, type: WorkloadScopeType, id: string | null): boolean {
-  if (type === 'CLUB') return true
-  if (type === 'DEPARTMENT') return db.departments.some((department) => department.id === id && department.clubId === clubId)
-  return db.events.some((event) => event.id === id && event.clubId === clubId)
+function pickScope(url: URL, clubId: string, scopes: WorkloadScope[], fallback: WorkloadScope | null, forbidden: string): WorkloadScope | Response {
+  const type = url.searchParams.get('scopeType') as WorkloadScopeType | null
+  if (!type && fallback) return fallback
+  const id = type === 'CLUB' ? null : url.searchParams.get('scopeId')
+  if (!type || !SCOPE_TYPES.includes(type) || (type !== 'CLUB' && !id)) {
+    return problem(400, 'Chọn phạm vi cần xem.', 'VALIDATION', [{ field: 'scopeType', message: 'Phạm vi là CLUB, hoặc DEPARTMENT, EVENT kèm scopeId.' }])
+  }
+  if (!scopeExists(clubId, type, id)) return problem(404, 'Không tìm thấy ban hoặc sự kiện này.', 'SCOPE_NOT_FOUND')
+  return scopes.find((candidate) => candidate.type === type && candidate.id === id) ?? problem(403, forbidden, 'FORBIDDEN')
 }
 
 export const workloadHandlers = [
@@ -35,15 +39,23 @@ export const workloadHandlers = [
     if (!canAccessClub(user.value.id, clubId)) return problem(403, 'Bạn không phải thành viên của CLB này.', 'NOT_A_MEMBER')
     const scopes = workloadScopesOf(user.value.id, clubId)
     if (scopes.length === 0) return noScope()
+    const scope = pickScope(new URL(request.url), clubId, scopes, null, 'Bạn không quản lý phạm vi này nên không xem được khối lượng việc của nó.')
+    return scope instanceof Response ? scope : HttpResponse.json(workloadOf(clubId, scope))
+  }),
+
+  http.get(`${API}/clubs/:clubId/task-timeline`, async ({ request, params }) => {
+    await networkDelay()
+    const user = currentUser()
+    if (!user.ok) return user.response
+    const clubId = String(params.clubId)
+    if (!canAccessClub(user.value.id, clubId)) return problem(403, 'Bạn không phải thành viên của CLB này.', 'NOT_A_MEMBER')
+    const scopes = timelineScopesOf(user.value.id, clubId)
+    if (scopes.length === 0) return problem(403, 'Chỉ ban chủ nhiệm, Trưởng ban, Phó ban và Trưởng BTC xem được timeline tiến độ.', 'FORBIDDEN')
     const url = new URL(request.url)
-    const type = url.searchParams.get('scopeType') as WorkloadScopeType | null
-    const id = type === 'CLUB' ? null : url.searchParams.get('scopeId')
-    if (!type || !SCOPE_TYPES.includes(type) || (type !== 'CLUB' && !id)) {
-      return problem(400, 'Chọn phạm vi cần xem.', 'VALIDATION', [{ field: 'scopeType', message: 'Phạm vi là CLUB, hoặc DEPARTMENT, EVENT kèm scopeId.' }])
-    }
-    if (!scopeExists(clubId, type, id)) return problem(404, 'Không tìm thấy ban hoặc sự kiện này.', 'SCOPE_NOT_FOUND')
-    const scope = scopes.find((candidate) => candidate.type === type && candidate.id === id)
-    if (!scope) return problem(403, 'Bạn không quản lý phạm vi này nên không xem được khối lượng việc của nó.', 'FORBIDDEN')
-    return HttpResponse.json(workloadOf(clubId, scope))
+    const scope = pickScope(url, clubId, scopes, scopes[0] ?? null, 'Bạn không quản lý phạm vi này nên không xem được timeline của nó.')
+    if (scope instanceof Response) return scope
+    const range = timelineRange(url.searchParams.get('from'), url.searchParams.get('to'))
+    if (!range) return problem(400, RANGE_ERROR, 'VALIDATION', [{ field: 'from', message: RANGE_ERROR }])
+    return HttpResponse.json(timelineOf(clubId, scopes, scope, range, user.value.id))
   }),
 ]

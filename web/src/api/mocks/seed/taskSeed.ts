@@ -105,6 +105,13 @@ function historyFor(spec: TaskSpec, createdAt: string): DbTaskHistory[] {
   return entries
 }
 
+function startInDays(spec: TaskSpec): number {
+  const fallback = Math.min(spec.dueInDays - 3, -1)
+  if (spec.status !== 'ASSIGNED') return fallback
+  const prerequisiteDue = (spec.prerequisites ?? []).map((id) => specs.find((candidate) => candidate.id === id)?.dueInDays ?? fallback)
+  return Math.min(Math.max(fallback, ...prerequisiteDue.map((days) => days + 1)), spec.dueInDays)
+}
+
 const specs: TaskSpec[] = [
   {
     id: 't-poster',
@@ -381,7 +388,7 @@ export function createTaskSeed(): DbTask[] {
       assignerId: spec.assigner,
       ownerId: spec.owner,
       collaboratorIds: spec.collaborators ?? [],
-      startAt: vnDayAt(Math.min(spec.dueInDays - 3, -1), 8),
+      startAt: vnDayAt(startInDays(spec), 8),
       dueAt,
       prerequisiteIds: spec.prerequisites ?? [],
       priority: spec.priority,

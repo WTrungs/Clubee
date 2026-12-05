@@ -40,6 +40,7 @@ export type ClubAction =
   | 'VIEW_HIDDEN_DOCUMENTS'
   /** FR-TASK-08: ban chủ nhiệm, Trưởng ban, Phó ban, Trưởng BTC xem khối lượng việc theo người. */
   | 'VIEW_WORKLOAD'
+  | 'VIEW_TIMELINE'
   /** FR-CLB-04: ban chủ nhiệm tạm ngừng, cho hoạt động lại, giải thể CLB. */
   | 'CHANGE_CLUB_STATUS'
   /** FR-REC-01: mở đợt tuyển mới; CLB tạm ngừng thì không có (ST-CLB). */

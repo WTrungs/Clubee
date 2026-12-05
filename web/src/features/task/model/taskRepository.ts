@@ -11,7 +11,9 @@ import type {
   TaskFacets,
   TaskQuery,
   TaskSummary,
+  TaskTimeline,
   TaskTransitionRequest,
+  TimelineQuery,
   UpdateTaskRequest,
   Workload,
   WorkloadScope,
@@ -39,6 +41,10 @@ export const taskRepository = {
   workloadScopes: (clubId: string) => httpClient.get<WorkloadScope[]>(`${club(clubId)}/workload-scopes`),
   workload: (clubId: string, scope: Pick<WorkloadScope, 'type' | 'id'>) =>
     httpClient.get<Workload>(`${club(clubId)}/workload`, { query: { scopeType: scope.type, scopeId: scope.id ?? undefined } }),
+  timeline: (clubId: string, query: TimelineQuery) =>
+    httpClient.get<TaskTimeline>(`${club(clubId)}/task-timeline`, {
+      query: { scopeType: query.scopeType, scopeId: query.scopeId ?? undefined, from: query.from, to: query.to },
+    }),
   /** FR-TASK-02: việc của tôi từ mọi ban, tiểu ban và CLB. */
   listMine: (query: TaskQuery) => httpClient.get<Page<TaskSummary>>('/me/tasks', { query: toParams(query) }),
   myFacets: () => httpClient.get<TaskFacets>('/me/tasks/facets'),

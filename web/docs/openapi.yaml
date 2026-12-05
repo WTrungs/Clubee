@@ -5553,6 +5553,46 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /clubs/{clubId}/task-timeline:
+    get:
+      tags: [TASK]
+      operationId: getTaskTimeline
+      summary: Timeline tiến độ công việc (FR-TASK-10)
+      description: |
+        Việc trong một phạm vi (cả CLB, một ban hoặc một sự kiện) có khoảng từ `startAt` tới `dueAt` chạm khoảng ngày `from`–`to`
+        (ngày theo giờ Việt Nam, tối đa 92 ngày), mọi trạng thái, xếp theo thời điểm bắt đầu rồi hạn. Bỏ việc của sự kiện đã đóng, hủy
+        và việc người gọi không xem được. `prerequisiteIds` chỉ gồm việc tiền đề có trong danh sách trả về.
+        Phạm vi được xem theo quyền xem timeline (TASK-07): ban chủ nhiệm cả CLB, mọi ban và sự kiện còn hoạt động; Trưởng ban,
+        Phó ban ban mình; Trưởng BTC sự kiện mình. Thiếu `scopeType` thì lấy phạm vi đầu tiên; `scopes` liệt kê mọi phạm vi được xem.
+        Lỗi: 403 `NOT_A_MEMBER`, `FORBIDDEN` (không có phạm vi nào); 400 `VALIDATION` (phạm vi, khoảng ngày); 404 `SCOPE_NOT_FOUND`;
+        403 `FORBIDDEN` (phạm vi không được xem).
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - name: scopeType
+          in: query
+          schema: { type: string, enum: [CLUB, DEPARTMENT, EVENT] }
+        - name: scopeId
+          in: query
+          description: Bắt buộc với `DEPARTMENT`, `EVENT`.
+          schema: { type: string }
+        - name: from
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          required: true
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Timeline của phạm vi.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaskTimeline' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /me/notification-preferences:
     get:
       tags: [ACC]
@@ -9380,8 +9420,8 @@ components:
         `MANAGE_RECRUITMENT`: có quyền Quản lý thành viên, mở và quản lý đợt tuyển (FR-REC-01). `VIEW_JUDGING`: giám khảo của một đợt chưa đóng (FR-REC-06).
         `CHANGE_CLUB_STATUS`, `MANAGE_NEWS`, `EXPORT_MEMBERS`: ban chủ nhiệm (FR-CLB-04, 06, FR-MEM-11). `CREATE_RECRUITMENT`: có quyền Quản lý thành viên và CLB đang Hoạt động.
         CLB Tạm ngừng không có `CREATE_EVENT`, `PROPOSE_EVENT`, `CREATE_RECRUITMENT`; CLB Giải thể chỉ còn các hành động `VIEW_*`.
-        `VIEW_CLUB_REPORT`, `VIEW_AUDIT_LOG`: ban chủ nhiệm (FR-RPT-04, 06). `VIEW_HIDDEN_DOCUMENTS`: ban chủ nhiệm (FR-DOC-04). `VIEW_WORKLOAD`: có ít nhất một phạm vi xem khối lượng việc (FR-TASK-08). `VIEW_DEPARTMENT_REPORTS`: ban chủ nhiệm, trưởng hoặc phó của một ban đang hoạt động (FR-RPT-03).
-      enum: [CREATE_EVENT, PROPOSE_EVENT, ASSIGN_TASK, MANAGE_MEMBERS, MANAGE_ORG, ASSIGN_PRESIDENCY, EDIT_CLUB, SEND_ANNOUNCEMENT, CREATE_TERM, ASSIGN_POSITION, VIEW_PERMISSIONS, VIEW_PERSONNEL_HISTORY, VIEW_SHARED_EVENTS, VIEW_DUES, OPEN_DUES, VIEW_FINANCE_REPORT, MANAGE_RECRUITMENT, VIEW_CLUB_REPORT, VIEW_DEPARTMENT_REPORTS, VIEW_AUDIT_LOG, VIEW_HIDDEN_DOCUMENTS, VIEW_WORKLOAD, CHANGE_CLUB_STATUS, CREATE_RECRUITMENT, MANAGE_NEWS, EXPORT_MEMBERS, MANAGE_ASSETS, MANAGE_CONTRIBUTIONS, VIEW_CONTRIBUTION_LEADERBOARD, VIEW_JUDGING]
+        `VIEW_CLUB_REPORT`, `VIEW_AUDIT_LOG`: ban chủ nhiệm (FR-RPT-04, 06). `VIEW_HIDDEN_DOCUMENTS`: ban chủ nhiệm (FR-DOC-04). `VIEW_WORKLOAD`: có ít nhất một phạm vi xem khối lượng việc (FR-TASK-08). `VIEW_TIMELINE`: có ít nhất một phạm vi xem timeline tiến độ (FR-TASK-10). `VIEW_DEPARTMENT_REPORTS`: ban chủ nhiệm, trưởng hoặc phó của một ban đang hoạt động (FR-RPT-03).
+      enum: [CREATE_EVENT, PROPOSE_EVENT, ASSIGN_TASK, MANAGE_MEMBERS, MANAGE_ORG, ASSIGN_PRESIDENCY, EDIT_CLUB, SEND_ANNOUNCEMENT, CREATE_TERM, ASSIGN_POSITION, VIEW_PERMISSIONS, VIEW_PERSONNEL_HISTORY, VIEW_SHARED_EVENTS, VIEW_DUES, OPEN_DUES, VIEW_FINANCE_REPORT, MANAGE_RECRUITMENT, VIEW_CLUB_REPORT, VIEW_DEPARTMENT_REPORTS, VIEW_AUDIT_LOG, VIEW_HIDDEN_DOCUMENTS, VIEW_WORKLOAD, VIEW_TIMELINE, CHANGE_CLUB_STATUS, CREATE_RECRUITMENT, MANAGE_NEWS, EXPORT_MEMBERS, MANAGE_ASSETS, MANAGE_CONTRIBUTIONS, VIEW_CONTRIBUTION_LEADERBOARD, VIEW_JUDGING]
     TermSummary:
       type: object
       description: Nhiệm kỳ đang phụ trách CLB (Đang chạy hoặc Đang bàn giao).
@@ -12778,6 +12818,29 @@ components:
               open: { type: integer, minimum: 0 }
               overdue: { type: integer, minimum: 0 }
               collaborating: { type: integer, minimum: 0 }
+    TimelineTask:
+      type: object
+      required: [id, clubId, title, scopeName, status, owner, startAt, dueAt, overdue, prerequisiteIds]
+      properties:
+        id: { type: string }
+        clubId: { type: string }
+        title: { type: string }
+        scopeName: { type: string }
+        status: { $ref: '#/components/schemas/TaskStatus' }
+        owner: { $ref: '#/components/schemas/PersonRef' }
+        startAt: { type: string, format: date-time }
+        dueAt: { type: string, format: date-time }
+        overdue: { type: boolean }
+        prerequisiteIds: { type: array, items: { type: string } }
+    TaskTimeline:
+      type: object
+      required: [scopes, scope, from, to, tasks]
+      properties:
+        scopes: { type: array, items: { $ref: '#/components/schemas/WorkloadScope' } }
+        scope: { $ref: '#/components/schemas/WorkloadScope' }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        tasks: { type: array, items: { $ref: '#/components/schemas/TimelineTask' } }
     DocumentVersion:
       type: object
       description: Một phiên bản tài liệu (FR-DOC-03); họ tên người tải chụp lúc tải.

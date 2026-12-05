@@ -247,6 +247,39 @@ test.describe('Công việc', () => {
     await expect(page.getByRole('tab', { name: 'Khối lượng theo người' })).toHaveCount(0)
   })
 
+  test('timeline tiến độ: thanh việc, mũi tên việc tiền đề, bấm thanh mở chi tiết (FR-TASK-10)', async ({ page }, testInfo) => {
+    await loginAs(page, 'anh.nguyen@demo.test')
+    await page.goto('/clubs/c-guitar/tasks')
+    await page.getByRole('tab', { name: 'Timeline' }).click()
+    const chart = page.getByRole('region', { name: 'Timeline: Toàn CLB' })
+    await expect(chart).toBeVisible()
+    const poster = chart.getByRole('button', { name: /^Thiết kế poster Đêm nhạc Mùa đông: Đang làm/ })
+    await expect(poster).toBeVisible()
+    await expect(chart.locator('[data-arrow="t-poster->t-invite"]')).toHaveCount(1)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
+    await snap(page, testInfo, 'taskTimeline')
+
+    await poster.click()
+    const detail = page.getByRole('dialog', { name: 'Thiết kế poster Đêm nhạc Mùa đông' })
+    await expect(detail).toBeVisible()
+    await expect(detail.getByText('Việc đang chờ việc này')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(detail).toHaveCount(0)
+
+    await page.getByRole('group', { name: 'Khoảng thời gian' }).getByRole('button', { name: 'Tháng' }).click()
+    await expect(chart.getByRole('button', { name: /^Thiết kế poster Đêm nhạc Mùa đông:/ })).toBeVisible()
+    await page.getByRole('button', { name: 'Khoảng sau' }).click()
+    await page.getByRole('button', { name: 'Khoảng sau' }).click()
+    await expect(page.getByText('Không có việc nào trong khoảng này')).toBeVisible()
+    await page.getByRole('button', { name: 'Hôm nay', exact: true }).click()
+    await expect(chart.getByRole('button', { name: /^Thiết kế poster Đêm nhạc Mùa đông:/ })).toBeVisible()
+
+    await switchUser(page, 'Nguyễn Minh Anh', 'ha.le@demo.test')
+    await openNavLink(page, 'Công việc')
+    await expect(page.getByRole('heading', { name: 'Công việc', level: 1 })).toBeVisible()
+    await expect(page.getByRole('tab', { name: 'Timeline' })).toHaveCount(0)
+  })
+
   test('hạ ngưỡng quá tải rồi giao thêm việc: thấy cảnh báo, vẫn giao được (FR-TASK-09)', async ({ page }, testInfo) => {
     await loginAs(page, 'anh.nguyen@demo.test')
     await page.goto('/clubs/c-guitar')

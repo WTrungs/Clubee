@@ -214,6 +214,34 @@ export interface Workload {
   rows: WorkloadRow[]
 }
 
+export interface TimelineTask {
+  id: string
+  clubId: string
+  title: string
+  scopeName: string
+  status: TaskStatus
+  owner: PersonRef
+  startAt: string
+  dueAt: string
+  overdue: boolean
+  prerequisiteIds: string[]
+}
+
+export interface TaskTimeline {
+  scopes: WorkloadScope[]
+  scope: WorkloadScope
+  from: string
+  to: string
+  tasks: TimelineTask[]
+}
+
+export interface TimelineQuery {
+  scopeType?: WorkloadScopeType
+  scopeId?: string | null
+  from: string
+  to: string
+}
+
 /** FR-TASK-07: người viết hoặc người giao ẩn được bình luận, không xóa. */
 export type TaskCommentAction = 'HIDE'
 

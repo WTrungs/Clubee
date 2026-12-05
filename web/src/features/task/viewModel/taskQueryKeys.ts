@@ -1,10 +1,11 @@
-import type { TaskQuery, WorkloadScope } from '../model/taskTypes'
+import type { TaskQuery, TimelineQuery, WorkloadScope } from '../model/taskTypes'
 
 export const taskQueryKeys = {
   all: ['tasks'] as const,
   lists: ['tasks', 'list'] as const,
   mine: (query: TaskQuery) => ['tasks', 'list', 'mine', query] as const,
   club: (clubId: string, query: TaskQuery) => ['tasks', 'list', 'club', clubId, query] as const,
+  timeline: (clubId: string, query: TimelineQuery) => ['tasks', 'list', 'timeline', clubId, query] as const,
   facets: ['tasks', 'facets'] as const,
   details: ['tasks', 'detail'] as const,
   detail: (clubId: string, taskId: string) => ['tasks', 'detail', clubId, taskId] as const,
