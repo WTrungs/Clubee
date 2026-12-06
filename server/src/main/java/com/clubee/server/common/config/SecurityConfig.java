@@ -1,4 +1,4 @@
-package com.clubee.server.config;
+package com.clubee.server.common.config;
 
 import static org.springframework.security.config.Customizer.withDefaults;
 
