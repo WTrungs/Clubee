@@ -2,8 +2,75 @@ services:
   web:
     build:
       context: ./web
-      args:
-        VITE_USE_MOCK: ${VITE_USE_MOCK:-true}
+      target: dev
     ports:
-      - "${WEB_PORT:-3000}:80"
+      - "5173:5173"
+    environment:
+      API_PROXY_TARGET: http://server:8080
+    depends_on:
+      postgres:
+        condition: service_healthy
+      server:
+        condition: service_healthy
     restart: unless-stopped
+    develop:
+      watch:
+        - action: sync
+          path: ./web
+          target: /app
+          ignore:
+            - node_modules/
+            - dist/
+            - test-results/
+            - playwright-report/
+        - action: rebuild
+          path: ./web/package.json
+        - action: rebuild
+          path: ./web/package-lock.json
+
+  server:
+    build:
+      context: ./server
+      target: dev
+    ports:
+      - "${SERVER_PORT:-8080}:8080"
+    env_file: ./server/.env
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+    volumes:
+      - server-m2:/root/.m2
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8080/actuator/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 120s
+    restart: unless-stopped
+    develop:
+      watch:
+        - action: sync+exec
+          path: ./server/src
+          target: /app/src
+          exec:
+            command: ["./mvnw", "-B", "-q", "-o", "compile"]
+        - action: rebuild
+          path: ./server/pom.xml
+
+  postgres:
+    image: postgres:18-alpine
+    env_file: ./server/.env
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  server-m2:
