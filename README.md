@@ -47,6 +47,7 @@ Chạy ở gốc repo: `docker compose up --build`, hoặc thêm `--watch` để
 |---|---|
 | web (Vite dev server) | http://localhost:5173 |
 | server | http://localhost:8080, kiểm tra sức khỏe ở `/actuator/health` |
+| Swagger UI | http://localhost:8080/swagger-ui.html (spec JSON ở `/v3/api-docs`) |
 | PostgreSQL | `localhost:5432` (chỉ mở cho máy đang chạy) |
 
 - PostgreSQL và server khởi động song song. Web chỉ khởi động khi cả hai đã healthy (server healthy nghĩa là đã kết nối được DB). Lần chạy đầu server cần biên dịch nên web chờ khoảng 1–2 phút.
