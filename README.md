@@ -3,7 +3,7 @@ This is an academic project.
 
 ## Chạy khi develop
 
-Cần Node.js 24 trở lên và `make`. Docker chỉ cần khi chạy `make up`.
+Cần Node.js 24 trở lên và `make`. Docker chỉ cần khi chạy `make up` hoặc `make watch`.
 
 Cài `make`:
 
@@ -21,9 +21,36 @@ Chạy ở gốc repo:
 | `make check` | Lint, kiểm tra kiểu, unit test, build |
 | `make test` | Chạy unit test |
 | `make e2e` | Chạy test Playwright (cần `npx playwright install chromium` trong `web/`) |
-| `make up` | Build và chạy web bằng Docker ở http://localhost:3000 |
+| `make up` | Build và chạy web, server, PostgreSQL bằng Docker |
+| `make watch` | Như `make up`, tự cập nhật khi sửa code: web cập nhật ngay, server biên dịch lại và khởi động lại |
 | `make down` | Dừng và xóa container Docker |
-| `make logs` | Xem log của web trong Docker |
+| `make logs` | Xem log của các container Docker |
 | `make ps` | Xem trạng thái container Docker |
 
 Không có `make` thì chạy lệnh npm trong `web/` (xem [web/README.md](web/README.md)).
+
+## Chạy bằng Docker
+
+Tạo file cấu hình từ file mẫu:
+
+```bash
+cp web/.env.example web/.env
+cp server/.env.example server/.env
+```
+
+- `web/.env`: cấu hình frontend, chỉ chứa giá trị công khai (`VITE_USE_MOCK`, `VITE_API_BASE_URL`).
+- `server/.env`: cấu hình backend và database. Đặt `POSTGRES_PASSWORD` trước khi chạy. PostgreSQL tạo user bằng giá trị này, server cũng dùng nó để kết nối.
+
+Chạy ở gốc repo: `docker compose up --build`, hoặc thêm `--watch` để có hot-reload cho cả web và server.
+
+| Service | Địa chỉ |
+|---|---|
+| web (Vite dev server) | http://localhost:5173 |
+| server | http://localhost:8080, kiểm tra sức khỏe ở `/actuator/health` |
+| PostgreSQL | `localhost:5432` (chỉ mở cho máy đang chạy) |
+
+- PostgreSQL và server khởi động song song. Web chỉ khởi động khi cả hai đã healthy (server healthy nghĩa là đã kết nối được DB). Lần chạy đầu server cần biên dịch nên web chờ khoảng 1–2 phút.
+- Web trong Docker dùng cổng 5173, trùng với `npm run dev` trên máy, nên không chạy cả hai cùng lúc.
+- Đổi cổng server và DB bằng biến `SERVER_PORT`, `DB_PORT` (đặt trong shell hoặc trong file `.env` ở gốc repo, file này không bắt buộc).
+- PostgreSQL chỉ tạo user lúc khởi tạo dữ liệu lần đầu. Đổi `POSTGRES_PASSWORD` sau đó thì phải xóa dữ liệu bằng `docker compose down -v`.
+- Chạy server ngoài Docker: chạy `./mvnw spring-boot:run` trong `server/` (PostgreSQL vẫn chạy bằng Docker). Spring Boot đọc `server/.env`. Nếu đổi `DB_PORT` khác 5432 thì đặt thêm `DB_PORT` cùng giá trị trong `server/.env`.

@@ -2,7 +2,7 @@ NPM := npm --prefix web
 
 .DEFAULT_GOAL := help
 
-.PHONY: help install dev check test e2e up down logs ps
+.PHONY: help install dev check test e2e up watch down logs ps
 
 help:
 	@echo Lệnh có sẵn:
@@ -11,9 +11,10 @@ help:
 	@echo   make check     Lint, kiểm tra kiểu, unit test, build
 	@echo   make test      Chạy unit test
 	@echo   make e2e       Chạy test Playwright
-	@echo   make up        Build và chạy web bằng Docker ở http://localhost:3000
+	@echo   make up        Build và chạy web, server, PostgreSQL bằng Docker
+	@echo   make watch     Như make up, tự cập nhật khi sửa code trong web/ và server/src
 	@echo   make down      Dừng và xóa container Docker
-	@echo   make logs      Xem log của web trong Docker
+	@echo   make logs      Xem log của các container Docker
 	@echo   make ps        Xem trạng thái container Docker
 
 web/node_modules:
@@ -36,13 +37,17 @@ e2e: | web/node_modules
 
 up:
 	docker compose up -d --build
-	@echo Web: http://localhost:3000
+	@echo "Web: http://localhost:5173 (chạy sau khi server và PostgreSQL healthy)"
+	@echo Server: http://localhost:8080
+
+watch:
+	docker compose up --build --watch
 
 down:
 	docker compose down
 
 logs:
-	docker compose logs -f web
+	docker compose logs -f
 
 ps:
 	docker compose ps
