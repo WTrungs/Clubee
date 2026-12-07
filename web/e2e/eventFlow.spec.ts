@@ -199,6 +199,26 @@ test.describe('Sự kiện', () => {
     await snap(page, testInfo, 'eventMemberView')
   })
 
+  test('Trưởng BTC đổi ảnh bìa, thành viên thường không thấy nút', async ({ page }, testInfo) => {
+    const onePixelPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+    await loginAs(page, 'bao.tran@demo.test')
+    await page.goto('/clubs/c-guitar/events/e-winter')
+    await expect(page.locator('img[src="/mockMedia/events/winter.jpg"]')).toHaveCount(1)
+    await snap(page, testInfo, 'eventCover', { fullPage: false })
+    await page.getByLabel('Chọn ảnh bìa sự kiện').setInputFiles({ name: 'bia.png', mimeType: 'image/png', buffer: onePixelPng })
+    await expect(page.getByText('Đã cập nhật ảnh bìa sự kiện.')).toBeVisible()
+    await expect(page.locator('img[src^="data:image/png"]')).toHaveCount(1)
+    await expect(page.locator('img[src="/mockMedia/events/winter.jpg"]')).toHaveCount(0)
+
+    await page.getByLabel('Chọn ảnh bìa sự kiện').setInputFiles({ name: 'bia.gif', mimeType: 'image/gif', buffer: onePixelPng })
+    await expect(page.getByText('Ảnh bìa sự kiện chỉ nhận tệp JPG hoặc PNG.')).toBeVisible()
+
+    await switchUser(page, 'Trần Quốc Bảo', 'ha.le@demo.test')
+    await page.goto('/clubs/c-guitar/events/e-winter')
+    await expect(page.getByRole('heading', { name: 'Đêm nhạc Mùa đông' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Đổi ảnh bìa' })).toHaveCount(0)
+  })
+
   test('giao diện tối', async ({ page }, testInfo) => {
     await useDarkTheme(page)
     await loginAs(page, 'bao.tran@demo.test')

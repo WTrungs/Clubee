@@ -3611,6 +3611,43 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/UnprocessableEntity' }
+  /clubs/{clubId}/events/{eventId}/cover:
+    post:
+      tags: [EVT]
+      operationId: uploadEventCover
+      summary: Đổi ảnh bìa sự kiện
+      description: |
+        Người có `CHANGE_COVER`: ban chủ nhiệm và Trưởng BTC (mã quyền EVT-02 ở phạm vi sự kiện), khi sự kiện chưa Đã đóng, chưa Đã hủy.
+        Trường `file`: JPG, PNG (đuôi tệp và kiểu khớp nhau), tối đa 15 MB (IF-05). Tăng `version` của sự kiện.
+        Lỗi: 400 `VALIDATION` (thiếu tệp), `INVALID_FILE`; 403 `FORBIDDEN`; 404 `EVENT_NOT_FOUND`; 422 `EVENT_READ_ONLY`.
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - $ref: '#/components/parameters/EventId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  contentMediaType: application/octet-stream
+      responses:
+        '200':
+          description: Sự kiện với ảnh bìa mới.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EventDetail' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
   /clubs/{clubId}/events/{eventId}/report:
     get:
       tags: [RPT]
@@ -11989,9 +12026,10 @@ components:
         `DECIDE_STAFF_REQUESTS`: Trưởng BTC duyệt yêu cầu vượt chỉ tiêu (FR-EVT-06).
         Chuyển trạng thái cộng các quyền khác do máy chủ tính: `MANAGE_SUBCOMMITTEES`, `REGISTER`, `RESCHEDULE` (dời thời gian, FR-EVT-14),
         `VIEW_STAFF`, `VIEW_REGISTRATIONS`, `VIEW_FUND`, `VIEW_ATTENDANCE` (dữ liệu BTC, danh sách tham dự, quỹ sự kiện, điểm danh chỉ BTC và ban chủ nhiệm xem, SRS 3.5).
+        `CHANGE_COVER`: đổi ảnh bìa sự kiện (ban chủ nhiệm, Trưởng BTC; sự kiện chưa Đã đóng, chưa Đã hủy).
         `VIEW_REPORT`: báo cáo sự kiện (FR-RPT-05, gồm số việc theo tiểu ban của FR-EVT-09). Ban chủ nhiệm CLB đồng tổ chức (đang Chấp nhận, sự kiện còn hoạt
         động) chỉ có `VIEW_REPORT`, `VIEW_STAFF`, `VIEW_FUND`: không có `VIEW_REGISTRATIONS`, `VIEW_ATTENDANCE` và không thao tác ghi nào.
-      enum: [SUBMIT, APPROVE, REJECT, OPEN_REGISTRATION, CANCEL, CLOSE, MANAGE_SUBCOMMITTEES, REGISTER, RESCHEDULE, VIEW_STAFF, VIEW_REPORT, VIEW_REGISTRATIONS, VIEW_FUND, VIEW_ATTENDANCE, DECIDE_STAFF_REQUESTS]
+      enum: [SUBMIT, APPROVE, REJECT, OPEN_REGISTRATION, CANCEL, CLOSE, MANAGE_SUBCOMMITTEES, REGISTER, RESCHEDULE, VIEW_STAFF, VIEW_REPORT, VIEW_REGISTRATIONS, VIEW_FUND, VIEW_ATTENDANCE, DECIDE_STAFF_REQUESTS, CHANGE_COVER]
     EventFormat:
       type: string
       enum: [OFFLINE, ONLINE]
@@ -12031,6 +12069,7 @@ components:
         - id
         - clubId
         - name
+        - coverUrl
         - startAt
         - endAt
         - format
@@ -12049,6 +12088,9 @@ components:
         id: { type: string }
         clubId: { type: string }
         name: { type: string }
+        coverUrl:
+          $ref: '#/components/schemas/NullableString'
+          description: Ảnh bìa sự kiện; null thì giao diện dùng màu nền theo mã sự kiện.
         startAt: { type: string, format: date-time }
         endAt: { type: string, format: date-time }
         format: { $ref: '#/components/schemas/EventFormat' }

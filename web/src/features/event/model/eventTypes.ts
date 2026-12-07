@@ -28,6 +28,7 @@ export type EventCapability =
   | 'VIEW_ATTENDANCE'
   /** FR-EVT-06: Trưởng BTC duyệt, từ chối yêu cầu vào tiểu ban vượt chỉ tiêu (BR-EVT-07). */
   | 'DECIDE_STAFF_REQUESTS'
+  | 'CHANGE_COVER'
 
 export type EventAction = EventTransitionAction | EventCapability
 
@@ -57,6 +58,7 @@ export interface EventSummary {
   id: string
   clubId: string
   name: string
+  coverUrl: string | null
   startAt: string
   endAt: string
   format: EventFormat

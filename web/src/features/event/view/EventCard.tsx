@@ -20,9 +20,9 @@ export function EventCard({ event }: { event: EventSummary }) {
         className="group flex h-full flex-col overflow-hidden rounded-2xl border bg-card shadow-sm transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-1 hover:border-primary/40 hover:shadow-lg"
       >
         <span className="relative block h-28 overflow-hidden">
-          <EventCover seed={event.id} muted={inactive} className="absolute inset-0" />
+          <EventCover seed={event.id} coverUrl={event.coverUrl} muted={inactive} className="absolute inset-0" />
           <DateBlock startAt={event.startAt} className="absolute top-3 left-3" />
-          <span className="absolute top-3 right-3">
+          <span className="absolute top-3 right-3 rounded-full bg-card shadow-md">
             <EventStatusBadge status={event.status} />
           </span>
         </span>

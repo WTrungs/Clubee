@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw'
 import { formatDateTime, formatTimeRange, toVnDateKey } from '@/shared/format/formatDate'
 import { REASON_MAX, REASON_MIN } from '@/shared/lib/reasonRules'
+import { imageContentType, validateImageFile } from '@/shared/lib/validateImageFile'
 import type {
   CreateEventRequest,
   CreateSubcommitteeRequest,
@@ -25,7 +26,7 @@ import { mailGuest } from '../mockGuests'
 import { scheduleConflictsOf } from '../mockScheduleConflicts'
 import { auditExport, eventReportDocument, formatOf, reportFileResponse } from '../mockReportExports'
 import { newActivityBlocked } from '../mockClubStatus'
-import { API, currentUser, matchesKeyword, networkDelay, newId, paginate, problem, writer } from '../mockHttp'
+import { API, currentUser, fileToDataUrl, matchesKeyword, networkDelay, newId, paginate, problem, writer } from '../mockHttp'
 import { canAccessClub, departmentNameOf, eligibleMembers, isActiveMember, membershipOf, personRef as person, studentFieldsOf } from '../mockMembers'
 import { normalizeEmail } from '../mockInvitations'
 import { isEmail } from '@/shared/lib/contactRules'
@@ -99,6 +100,7 @@ const openAdvancesOfEvent = (event: DbEvent) => {
   const fund = eventFundOf(event.id)
   return fund ? openAdvanceCountOf(fund.id) : 0
 }
+const coverEditable = (event: DbEvent) => event.status !== 'CLOSED' && event.status !== 'CANCELLED'
 const closable = (event: DbEvent) => event.status === 'ENDED' && openAdvancesOfEvent(event) === 0 && fundSettled(event)
 
 function eventActions(userId: string, event: DbEvent): EventAction[] {
@@ -113,6 +115,7 @@ function eventActions(userId: string, event: DbEvent): EventAction[] {
   if (CANCELLABLE.includes(event.status) && can(userId, event.clubId, 'EVT-03')) actions.push('CANCEL')
   if (closable(event) && runs('EVT-09')) actions.push('CLOSE')
   if (STAFF_ACTIVE.includes(event.status) && runs('EVT-06')) actions.push('MANAGE_SUBCOMMITTEES')
+  if (coverEditable(event) && runs('EVT-02')) actions.push('CHANGE_COVER')
   if (lead) actions.push('DECIDE_STAFF_REQUESTS')
   if (registrationOpen(event) && isActiveMember(userId, event.clubId) && !myRegistration(userId, event)) actions.push('REGISTER')
   // Ban chủ nhiệm CLB đồng tổ chức xem cơ cấu và báo cáo, không xem danh sách tham dự (FR-EVT-09, FR-RPT-05).
@@ -132,6 +135,7 @@ function toSummary(event: DbEvent, userId: string): EventSummary {
     id: event.id,
     clubId: event.clubId,
     name: event.name,
+    coverUrl: event.coverUrl,
     startAt: event.startAt,
     endAt: event.endAt,
     format: event.format,
@@ -417,6 +421,7 @@ export const eventHandlers = [
       rejectionReason: null,
       cancellationReason: null,
       scheduleChanges: [],
+      coverUrl: null,
       createdAt,
       version: 1,
     }
@@ -851,6 +856,23 @@ export const eventHandlers = [
     const { seated, deadline: confirmBy } = requireReconfirmation(event, user.value.id)
     notifyReschedule(event, change, seated, confirmBy)
     mailGuestsOf(event, `Sự kiện ${event.name} đổi thời gian`, `Thời gian mới: ${formatDateTime(change.toStartAt)}. Chỗ của bạn vẫn giữ nguyên.`)
+    event.version += 1
+    return HttpResponse.json(toDetail(event, user.value.id))
+  }),
+
+  http.post(`${API}/clubs/:clubId/events/:eventId/cover`, async ({ request, params }) => {
+    await networkDelay()
+    const user = writer(request)
+    if (!user.ok) return user.response
+    const event = findEvent(params)
+    if (!event || !canViewEvent(user.value.id, event)) return problem(404, 'Không tìm thấy sự kiện.', 'EVENT_NOT_FOUND')
+    if (!can(user.value.id, event.clubId, 'EVT-02', eventScope(event))) return forbidden(event.clubId, 'EVT-02', 'đổi ảnh bìa sự kiện', eventScope(event))
+    if (!coverEditable(event)) return problem(422, `Sự kiện ${statusLabel[event.status]} nên không đổi ảnh bìa được.`, 'EVENT_READ_ONLY')
+    const upload = (await request.formData().catch(() => null))?.get('file')
+    if (!(upload instanceof File)) return problem(400, 'Thiếu tệp ảnh bìa sự kiện.', 'VALIDATION')
+    const invalid = validateImageFile(upload, 'Ảnh bìa sự kiện')
+    if (invalid) return problem(400, invalid, 'INVALID_FILE')
+    event.coverUrl = await fileToDataUrl(upload, imageContentType(upload.name) ?? upload.type)
     event.version += 1
     return HttpResponse.json(toDetail(event, user.value.id))
   }),

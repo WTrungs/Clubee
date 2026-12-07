@@ -28,6 +28,7 @@ export interface DbEvent {
   scheduleChanges: DbScheduleChange[]
   createdAt: string
   version: number
+  coverUrl: string | null
 }
 
 export interface DbScheduleChange {
@@ -135,6 +136,26 @@ export interface DbRegistration {
 
 const registrationExtras = { cancelledAt: null, cancelKind: null, promotedAt: null, reconfirmDeadline: null, guest: null } as const
 
+const EVENT_COVERS: Record<string, string> = {
+  'e-winter': 'winter',
+  'e-workshop': 'workshop',
+  'e-busking': 'busking',
+  'e-camp': 'camp',
+  'e-livestream': 'livestream',
+  'e-exchange': 'exchange',
+  'e-acoustic-sep': 'acousticSep',
+  'e-speaking': 'speaking',
+  'e-orientation': 'orientation',
+  'e-spring': 'spring',
+  'e-charity': 'charity',
+  'e-recording': 'recording',
+  'e-fingerstyle-camp': 'fingerstyleCamp',
+  'e-contest': 'contest',
+  'e-welcome': 'welcome',
+}
+
+const coverOf = (id: string) => (EVENT_COVERS[id] ? `/mockMedia/events/${EVENT_COVERS[id]}.jpg` : null)
+
 const event = (spec: Partial<DbEvent> & Pick<DbEvent, 'id' | 'name' | 'status' | 'startAt' | 'endAt' | 'proposerId'>): DbEvent => ({
   clubId: 'c-guitar',
   description: '',
@@ -153,6 +174,7 @@ const event = (spec: Partial<DbEvent> & Pick<DbEvent, 'id' | 'name' | 'status' |
   createdAt: vnDayAt(-30, 10),
   version: 1,
   publicActivity: spec.openToGuests ?? false,
+  coverUrl: coverOf(spec.id),
   ...spec,
 })
 
