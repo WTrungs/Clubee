@@ -1,11 +1,8 @@
 package com.clubee.server.common.exception;
 
 import java.util.List;
-import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.MessageSource;
-import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
@@ -25,11 +22,15 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 @RequiredArgsConstructor
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
-	private final MessageSource messageSource;
+	private final ProblemFactory problemFactory;
 
 	@ExceptionHandler(BusinessException.class)
 	ResponseEntity<ProblemDetail> handleBusiness(BusinessException ex) {
-		return build(ex.getErrorCode(), ex.getArgs());
+		List<FieldErrorDetail> errors = ex.getFieldErrorKeys().entrySet().stream()
+			.map(entry -> new FieldErrorDetail(entry.getKey(), problemFactory.message(entry.getValue())))
+			.toList();
+		ProblemDetail problem = problemFactory.withErrors(problemFactory.create(ex.getErrorCode(), ex.getArgs()), errors);
+		return ResponseEntity.status(ex.getErrorCode().status()).body(problem);
 	}
 
 	@ExceptionHandler(OptimisticLockingFailureException.class)
@@ -49,32 +50,24 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	@Override
 	protected ResponseEntity<Object> handleMethodArgumentNotValid(
 			MethodArgumentNotValidException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-		List<Map<String, String>> errors = ex.getBindingResult().getAllErrors().stream()
-			.map(error -> Map.of(
-				"field", error instanceof FieldError fieldError ? fieldError.getField() : "",
-				"message", messageSource.getMessage(error, LocaleContextHolder.getLocale())))
+		List<FieldErrorDetail> errors = ex.getBindingResult().getAllErrors().stream()
+			.map(error -> new FieldErrorDetail(
+				error instanceof FieldError fieldError ? fieldError.getField() : "",
+				problemFactory.message(error)))
 			.toList();
-		ProblemDetail problem = problemOf(ErrorCode.VALIDATION, ErrorCode.VALIDATION.status());
-		problem.setProperty("errors", errors);
+		ProblemDetail problem = problemFactory.withErrors(problemFactory.create(ErrorCode.VALIDATION), errors);
 		return ResponseEntity.status(ErrorCode.VALIDATION.status()).headers(headers).body(problem);
 	}
 
 	@Override
 	protected ResponseEntity<Object> handleExceptionInternal(
 			Exception ex, Object body, HttpHeaders headers, HttpStatusCode statusCode, WebRequest request) {
-		ProblemDetail problem = problemOf(ErrorCode.fromStatus(statusCode), statusCode);
+		ProblemDetail problem = problemFactory.create(ErrorCode.fromStatus(statusCode), statusCode);
 		return super.handleExceptionInternal(ex, problem, headers, statusCode, request);
 	}
 
-	private ResponseEntity<ProblemDetail> build(ErrorCode code, Object... args) {
-		return ResponseEntity.status(code.status()).body(problemOf(code, code.status(), args));
-	}
-
-	private ProblemDetail problemOf(ErrorCode code, HttpStatusCode status, Object... args) {
-		String detail = messageSource.getMessage(code.messageKey(), args, code.name(), LocaleContextHolder.getLocale());
-		ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
-		problem.setProperty("code", code.name());
-		return problem;
+	private ResponseEntity<ProblemDetail> build(ErrorCode code) {
+		return ResponseEntity.status(code.status()).body(problemFactory.create(code));
 	}
 
 }

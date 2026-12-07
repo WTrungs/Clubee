@@ -1,19 +1,57 @@
 package com.clubee.server.common.config;
 
-import static org.springframework.security.config.Customizer.withDefaults;
-
+import com.clubee.server.common.security.ProblemAccessDeniedHandler;
+import com.clubee.server.common.security.ProblemAuthenticationEntryPoint;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
+import org.springframework.security.web.authentication.logout.LogoutSuccessHandler;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
 
 @Configuration
 public class SecurityConfig {
 
 	@Bean
-	SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+	SecurityContextRepository securityContextRepository() {
+		return new HttpSessionSecurityContextRepository();
+	}
+
+	@Bean
+	CsrfTokenRepository csrfTokenRepository() {
+		return CookieCsrfTokenRepository.withHttpOnlyFalse();
+	}
+
+	@Bean
+	PasswordEncoder passwordEncoder() {
+		return new BCryptPasswordEncoder();
+	}
+
+	@Bean
+	SecurityFilterChain securityFilterChain(
+			HttpSecurity http,
+			SecurityContextRepository securityContextRepository,
+			CsrfTokenRepository csrfTokenRepository,
+			ProblemAuthenticationEntryPoint authenticationEntryPoint,
+			ProblemAccessDeniedHandler accessDeniedHandler) throws Exception {
 		http
+			.securityContext(context -> context.securityContextRepository(securityContextRepository))
+			.csrf(csrf -> csrf.spa().csrfTokenRepository(csrfTokenRepository))
 			.authorizeHttpRequests(auth -> auth
+				.requestMatchers(HttpMethod.POST,
+					"/api/v1/auth/register",
+					"/api/v1/auth/login",
+					"/api/v1/auth/logout")
+				.permitAll()
 				.requestMatchers(
 					"/actuator/health",
 					"/actuator/health/**",
@@ -23,9 +61,24 @@ public class SecurityConfig {
 					"/swagger-ui/**")
 				.permitAll()
 				.anyRequest().authenticated())
-			.formLogin(withDefaults())
-			.httpBasic(withDefaults());
+			.exceptionHandling(exceptions -> exceptions
+				.authenticationEntryPoint(authenticationEntryPoint)
+				.accessDeniedHandler(accessDeniedHandler))
+			.logout(logout -> logout
+				.logoutUrl("/api/v1/auth/logout")
+				.logoutSuccessHandler(logoutSuccessHandler(csrfTokenRepository)))
+			.requestCache(AbstractHttpConfigurer::disable)
+			.formLogin(AbstractHttpConfigurer::disable)
+			.httpBasic(AbstractHttpConfigurer::disable);
 		return http.build();
+	}
+
+	private LogoutSuccessHandler logoutSuccessHandler(CsrfTokenRepository csrfTokenRepository) {
+		LogoutSuccessHandler noContent = new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT);
+		return (request, response, authentication) -> {
+			csrfTokenRepository.saveToken(csrfTokenRepository.generateToken(request), request, response);
+			noContent.onLogoutSuccess(request, response, authentication);
+		};
 	}
 
 }

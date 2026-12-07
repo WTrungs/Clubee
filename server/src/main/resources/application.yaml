@@ -15,6 +15,12 @@ spring:
     fallback-to-system-locale: false
   modulith:
     detection-strategy: explicitly-annotated
+  session:
+    timeout: 7d
+    jdbc:
+      initialize-schema: never
+  autoconfigure:
+    exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
 
 springdoc:
   api-docs:
