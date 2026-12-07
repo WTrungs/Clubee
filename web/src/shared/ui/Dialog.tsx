@@ -3,6 +3,9 @@ import { X } from 'lucide-react'
 import type { ComponentProps, ReactNode } from 'react'
 import { cn } from '@/shared/lib/cn'
 
+export const popupFrameClass =
+  'fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border bg-popover text-popover-foreground shadow-xl focus:outline-none data-[state=closed]:animate-dialog-out data-[state=open]:animate-dialog-in'
+
 export const Dialog = DialogPrimitive.Root
 export const DialogTrigger = DialogPrimitive.Trigger
 export const DialogClose = DialogPrimitive.Close
@@ -30,10 +33,7 @@ export function DialogContent({ className, title, description, footer, children,
     <DialogPrimitive.Portal>
       <Overlay />
       <DialogPrimitive.Content
-        className={cn(
-          'fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col rounded-2xl border bg-popover text-popover-foreground shadow-xl focus:outline-none data-[state=closed]:animate-dialog-out data-[state=open]:animate-dialog-in',
-          className,
-        )}
+        className={cn(popupFrameClass, className)}
         {...(description ? {} : { 'aria-describedby': undefined })}
         {...props}
       >
