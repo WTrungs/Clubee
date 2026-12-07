@@ -1,0 +1,50 @@
+package com.clubee.server.modules.account.service;
+
+import com.clubee.server.modules.account.api.AccountProvisioning;
+import com.clubee.server.modules.account.api.NewAccount;
+import com.clubee.server.modules.account.entity.Account;
+import com.clubee.server.modules.account.repository.AccountRepository;
+import java.util.Locale;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+class AccountProvisioningService implements AccountProvisioning {
+
+	private final AccountRepository accountRepository;
+
+	private final PasswordEncoder passwordEncoder;
+
+	AccountProvisioningService(AccountRepository accountRepository, PasswordEncoder passwordEncoder) {
+		this.accountRepository = accountRepository;
+		this.passwordEncoder = passwordEncoder;
+	}
+
+	@Override
+	@Transactional
+	public boolean createIfMissing(NewAccount newAccount) {
+		String email = newAccount.email().trim().toLowerCase(Locale.ROOT);
+		if (accountRepository.existsByEmailIgnoreCase(email)) {
+			return false;
+		}
+		Account account = Account.register(email, newAccount.fullName().trim(),
+			passwordEncoder.encode(newAccount.rawPassword()));
+		switch (newAccount.kind()) {
+			case ACTIVE_USER -> account.activate();
+			case ADMIN -> {
+				account.activate();
+				account.grantAdmin();
+			}
+			case LOCKED_USER -> {
+				account.activate();
+				account.lock();
+			}
+			case UNVERIFIED_USER -> {
+			}
+		}
+		accountRepository.saveAndFlush(account);
+		return true;
+	}
+
+}

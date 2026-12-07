@@ -38,6 +38,7 @@ services:
     environment:
       DB_HOST: postgres
       DB_PORT: 5432
+      SPRING_PROFILES_ACTIVE: dev
     volumes:
       - server-m2:/root/.m2
     healthcheck:
