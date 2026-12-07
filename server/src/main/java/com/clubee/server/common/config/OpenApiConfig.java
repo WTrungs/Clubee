@@ -1,4 +1,4 @@
-package com.clubee.server.config;
+package com.clubee.server.common.config;
 
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;

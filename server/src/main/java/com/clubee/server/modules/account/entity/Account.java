@@ -1,0 +1,63 @@
+package com.clubee.server.modules.account.entity;
+
+import com.clubee.server.common.entity.BaseEntity;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Table;
+import java.time.Instant;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+@Getter
+@Entity
+@Table(name = "account")
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Account extends BaseEntity {
+
+	@Column(nullable = false, length = 254)
+	private String email;
+
+	@Column(name = "full_name", nullable = false, length = 100)
+	private String fullName;
+
+	@Column(name = "password_hash", nullable = false, length = 100)
+	private String passwordHash;
+
+	@Column(name = "avatar_url", length = 500)
+	private String avatarUrl;
+
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false, length = 30)
+	private AccountStatus status;
+
+	@Enumerated(EnumType.STRING)
+	@Column(name = "account_type", nullable = false, length = 20)
+	private AccountType accountType;
+
+	@Column(name = "last_login_at")
+	private Instant lastLoginAt;
+
+	public static Account register(String email, String fullName, String passwordHash) {
+		Account account = new Account();
+		account.email = email;
+		account.fullName = fullName;
+		account.passwordHash = passwordHash;
+		account.status = AccountStatus.PENDING_VERIFICATION;
+		account.accountType = AccountType.USER;
+		return account;
+	}
+
+	public void activate() {
+		if (status == AccountStatus.PENDING_VERIFICATION) {
+			status = AccountStatus.ACTIVE;
+		}
+	}
+
+	public void recordLogin(Instant at) {
+		lastLoginAt = at;
+	}
+
+}
