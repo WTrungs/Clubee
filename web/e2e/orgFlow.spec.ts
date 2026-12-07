@@ -186,7 +186,7 @@ test.describe('Cơ cấu', () => {
     await loginAs(page, 'anh.nguyen@demo.test')
     await page.goto('/clubs/c-guitar/structure')
     const board = page.getByRole('region', { name: 'Ban chủ nhiệm' })
-    await expect(board.getByText('Nhiệm kỳ 2026–2027')).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Nhiệm kỳ hiện tại' }).getByText('Nhiệm kỳ 2026–2027')).toBeVisible()
     await expect(board.getByRole('listitem').filter({ hasText: 'Nguyễn Minh Anh' }).getByText('Chủ nhiệm', { exact: true })).toBeVisible()
     if (testInfo.project.name === 'desktop1440') {
       await expect(page.getByRole('complementary', { name: 'Chi tiết ban' }).getByRole('heading', { name: /^Ban / })).toBeVisible()
@@ -213,7 +213,9 @@ test.describe('Cơ cấu', () => {
     await snap(page, testInfo, 'personnelHistory')
     await expectNoHorizontalScroll(page)
 
-    await page.getByRole('tab', { name: 'Chức vụ' }).click()
+    const positionsTab = page.getByRole('tab', { name: 'Chức vụ' })
+    await positionsTab.click()
+    await expect(positionsTab).toHaveAttribute('aria-selected', 'true')
     await (await openFilters(page)).getByRole('button', { name: 'Đã kết thúc' }).click()
     await closeFilters(page)
     await expect(page.getByText('Đặng Khánh Linh').first()).toBeVisible()

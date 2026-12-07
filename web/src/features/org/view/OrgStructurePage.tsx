@@ -18,6 +18,7 @@ import type { DepartmentStatus } from '../model/orgTypes'
 import { useOrgStructureViewModel, type OrgStructureViewModel } from '../viewModel/useOrgStructureViewModel'
 import { AssignPositionSheet } from './AssignPositionSheet'
 import { BoardBlock } from './BoardBlock'
+import { OrgBanner } from './OrgBanner'
 import { DepartmentNode } from './DepartmentNode'
 import { DepartmentDetail } from './DepartmentDetail'
 import { DepartmentFormSheet } from './DepartmentFormSheet'
@@ -68,7 +69,10 @@ function ChartTab({ vm, treeMode, wide }: { vm: OrgStructureViewModel; treeMode:
         </FilterBar>
       </div>
 
-      <BoardBlock clubName={vm.clubName} coverUrl={vm.coverUrl} term={vm.term} board={vm.board} loading={vm.boardLoading} error={vm.boardError} onRevoke={vm.openRevoke} />
+      <div className="space-y-4">
+        <OrgBanner clubName={vm.clubName} coverUrl={vm.coverUrl} term={vm.term} />
+        <BoardBlock board={vm.board} loading={vm.boardLoading} error={vm.boardError} onRevoke={vm.openRevoke} />
+      </div>
       <div className={cn(hasAside && 'grid grid-cols-[minmax(0,1fr)_22rem] gap-5')}>
         <div>
           {!vm.loading && !vm.error && treeMode && vm.departments.length > 0 && (
