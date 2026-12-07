@@ -55,3 +55,19 @@ Chạy ở gốc repo: `docker compose up --build`, hoặc thêm `--watch` để
 - Đổi cổng server và DB bằng biến `SERVER_PORT`, `DB_PORT` (đặt trong shell hoặc trong file `.env` ở gốc repo, file này không bắt buộc).
 - PostgreSQL chỉ tạo user lúc khởi tạo dữ liệu lần đầu. Đổi `POSTGRES_PASSWORD` sau đó thì phải xóa dữ liệu bằng `docker compose down -v`.
 - Chạy server ngoài Docker: chạy `./mvnw spring-boot:run` trong `server/` (PostgreSQL vẫn chạy bằng Docker). Spring Boot đọc `server/.env`. Nếu đổi `DB_PORT` khác 5432 thì đặt thêm `DB_PORT` cùng giá trị trong `server/.env`.
+
+## Dữ liệu mẫu (seed)
+
+Server chạy ở profile `dev` sẽ tự tạo các tài khoản mẫu mỗi lần khởi động. Docker Compose đã bật sẵn profile này. Không bật profile `dev` trên môi trường triển khai thật.
+
+1. Đặt `DEMO_PASSWORD` trong `server/.env` (ít nhất 8 ký tự, tối đa 72 byte). Đây là mật khẩu chung của mọi tài khoản mẫu. Để trống thì không tạo tài khoản nào.
+2. Chạy `docker compose up --build`. Chạy ngoài Docker thì dùng `./mvnw spring-boot:run -Dspring-boot.run.profiles=dev` trong `server/` (PowerShell: `.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev"`).
+
+| Email | Loại tài khoản |
+|---|---|
+| `anh.nguyen@demo.test` (và 21 thành viên khác) | Người dùng, đang hoạt động |
+| `admin@demo.test` | Quản trị, đang hoạt động |
+| `khanh.vuong@demo.test` | Người dùng, đã khóa |
+| `lan.to@demo.test` | Người dùng, chờ xác thực email |
+
+Email đã có trong database thì được giữ nguyên. Đổi `DEMO_PASSWORD` không đổi mật khẩu của tài khoản đã tạo.

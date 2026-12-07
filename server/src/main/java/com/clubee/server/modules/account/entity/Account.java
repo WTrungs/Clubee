@@ -56,6 +56,16 @@ public class Account extends BaseEntity {
 		}
 	}
 
+	public void lock() {
+		if (status == AccountStatus.ACTIVE) {
+			status = AccountStatus.LOCKED;
+		}
+	}
+
+	public void grantAdmin() {
+		accountType = AccountType.ADMIN;
+	}
+
 	public void recordLogin(Instant at) {
 		lastLoginAt = at;
 	}

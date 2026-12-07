@@ -1,3 +1,7 @@
 logging:
   level:
     com.clubee: DEBUG
+
+clubee:
+  seed:
+    password: ${DEMO_PASSWORD:}
