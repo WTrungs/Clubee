@@ -9,7 +9,6 @@ import {
   planSummary,
   termLifecycleSteps,
   termPeriod,
-  termRemainingText,
   termStatusDisplay,
 } from './termDisplay'
 
@@ -47,13 +46,6 @@ describe('term status and lifecycle (ST-TERM)', () => {
     expect(termPeriod({ startOn: '2026-09-01', endOn: '2027-08-31' })).toBe('01/09/2026 – 31/08/2027')
   })
 
-  it('counts the days left, treating the end date as part of the term', () => {
-    const now = new Date('2026-11-14T10:00:00+07:00')
-    expect(termRemainingText('2026-11-20', now)).toBe('Còn 6 ngày')
-    expect(termRemainingText('2026-11-14', now)).toBe('Kết thúc hôm nay')
-    expect(termRemainingText('2026-11-10', now)).toBe('Đã quá ngày kết thúc 4 ngày')
-  })
-
   it('treats a running term as overdue only from the day after its end date (BR-TERM-02)', () => {
     const now = new Date('2026-11-14T23:30:00+07:00')
     expect(isTermOverdue({ status: 'RUNNING', endOn: '2026-11-14' }, now)).toBe(false)
@@ -83,7 +75,7 @@ describe('department plan summary (FR-TERM-01)', () => {
   })
 
   it('counts renamed departments as kept and leaves zero parts out', () => {
-    expect(planSummary([kept, renamed, fresh, dropped])).toBe('Giữ 2 ban · đổi tên 1 · thêm 1 · bỏ 1')
+    expect(planSummary([kept, renamed, fresh, dropped])).toBe('Giữ 2 ban - đổi tên 1 - thêm 1 - bỏ 1')
     expect(planSummary([kept, kept])).toBe('Giữ 2 ban')
     expect(planSummary([])).toBe('Giữ 0 ban')
   })

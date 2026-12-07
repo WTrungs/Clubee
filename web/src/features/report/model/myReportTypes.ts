@@ -1,4 +1,5 @@
 import type { Page } from '@/api/pagination'
+import type { ContributionSourceTotal } from '@/features/contribution/model/contributionTypes'
 import type { MemberStatus } from '@/features/account/model/accountTypes'
 import type { AttendanceMethod, AttendanceStatus } from '@/features/attendance/model/attendanceTypes'
 import type { DuesItemStatus } from '@/features/finance/model/duesTypes'
@@ -64,6 +65,8 @@ export interface MyReport {
   tasks: TaskTally
   /** Đợt đóng quỹ có hạn nộp trong kỳ. */
   dues: MyDuesRow[]
+  /** FR-KPI-04: điểm đóng góp ghi trong kỳ, theo nguồn. */
+  contribution: { total: number; bySource: ContributionSourceTotal[] }
 }
 
 export type MyReportQuery = ReportPeriodQuery & { clubId: string }

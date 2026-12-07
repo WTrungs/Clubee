@@ -164,7 +164,7 @@ function CreateSubcommitteeDialog({ staff }: { staff: EventStaffViewModel }) {
               {staff.leadCandidates.map((candidate) => (
                 <option key={candidate.id} value={candidate.id}>
                   {candidate.fullName}
-                  {candidate.departmentName ? ` · Ban ${candidate.departmentName}` : ''}
+                  {candidate.departmentName ? ` - Ban ${candidate.departmentName}` : ''}
                 </option>
               ))}
             </NativeSelect>
@@ -317,7 +317,7 @@ function SetLeadDialog({ vm }: { vm: SetLeadViewModel }) {
               {vm.choices.map((member) => (
                 <option key={member.id} value={member.id}>
                   {member.fullName}
-                  {member.homeClubName ? ` · ${member.homeClubName}` : member.departmentName ? ` · Ban ${member.departmentName}` : ''}
+                  {member.homeClubName ? ` - ${member.homeClubName}` : member.departmentName ? ` - Ban ${member.departmentName}` : ''}
                 </option>
               ))}
             </NativeSelect>
@@ -346,8 +346,8 @@ export function EventStaffTab({ event, clubId, canManage }: { event: EventDetail
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
           <UsersRound aria-hidden className="size-4" />
-          {staff.subcommittees.length} tiểu ban · {staff.staffCount} nhân sự
-          {event.lead && <> · Trưởng BTC: <span className="font-semibold text-foreground">{event.lead.fullName}</span></>}
+          {staff.subcommittees.length} tiểu ban - {staff.staffCount} nhân sự
+          {event.lead && <> - Trưởng BTC: <span className="font-semibold text-foreground">{event.lead.fullName}</span></>}
         </p>
         {canManage && (
           <Button onClick={staff.openCreate}>
@@ -368,7 +368,7 @@ export function EventStaffTab({ event, clubId, canManage }: { event: EventDetail
       )}
       {staff.error && <ErrorState error={staff.error} onRetry={staff.refetch} />}
       {!staff.loading && !staff.error && staff.subcommittees.length === 0 && (
-        <EmptyState icon={UsersRound} title="Chưa có tiểu ban" description={canManage ? 'Lập tiểu ban đầu tiên để bắt đầu phân công.' : 'Trưởng BTC chưa lập tiểu ban.'} />
+        <EmptyState icon={UsersRound} title="Chưa có tiểu ban" />
       )}
       {staff.subcommittees.length > 0 && (
         <motion.ul variants={listVariants} initial="initial" animate="animate" className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">

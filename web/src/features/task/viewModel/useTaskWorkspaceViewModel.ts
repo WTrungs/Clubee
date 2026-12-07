@@ -86,9 +86,8 @@ export function useTaskWorkspaceViewModel(source: TaskSource) {
       setEventId: resetPage(setEventId),
       clubOptions: facets.data?.clubs ?? [],
       eventOptions: facets.data?.events ?? [],
-      activeCount: [priority, due, clubId, eventId, debouncedKeyword].filter(Boolean).length,
+      activeCount: [priority, due, clubId, eventId].filter(Boolean).length,
       clear: () => {
-        setKeyword('')
         setPriority('')
         setDue('')
         setClubId('')

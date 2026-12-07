@@ -74,7 +74,7 @@ function AssignForm({ preset, clubName, onClose, onPendingChange }: { preset: As
               {vm.candidates.map((candidate) => (
                 <option key={candidate.id} value={candidate.id}>
                   {candidate.fullName}
-                  {candidate.departmentName ? ` · Ban ${candidate.departmentName}` : ''}
+                  {candidate.departmentName ? ` - Ban ${candidate.departmentName}` : ''}
                 </option>
               ))}
             </NativeSelect>

@@ -1,10 +1,11 @@
 import { motion } from 'motion/react'
-import { ArrowLeft, CalendarClock, CalendarHeart, LogIn, MapPin, Newspaper, Send, UserPlus, Users } from 'lucide-react'
+import { ArrowLeft, Building2, CalendarClock, CalendarHeart, LogIn, MapPin, Send, UserPlus, Users } from 'lucide-react'
 import { Link, useParams } from 'react-router'
-import { ClubMonogram } from '@/features/account/view/ClubMonogram'
+import { ApiError } from '@/api/apiError'
 import { formatEventTime, publicSeatsText } from '@/features/event/viewModel/eventDisplay'
 import { NewsCover } from '@/features/news/view/NewsCover'
 import { formatDate, formatDateTime } from '@/shared/format/formatDate'
+import { cn } from '@/shared/lib/cn'
 import { itemVariants, listVariants } from '@/shared/motion/presets'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
@@ -12,6 +13,7 @@ import { Skeleton } from '@/shared/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/StateViews'
 import { usePublicClubViewModel } from '../viewModel/usePublicClubViewModels'
 import { ClubContactList } from './ClubContactList'
+import { ClubCover } from './ClubCover'
 
 /** FR-CLB-05, 07: thông tin công khai, sự kiện mở cho khách, đợt tuyển đang mở, tin đã xuất bản; không có cơ cấu, người giữ chức vụ. */
 export function PublicClubPage() {
@@ -23,7 +25,7 @@ export function PublicClubPage() {
     <div className="space-y-6">
       <Link to="/explore" className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-foreground">
         <ArrowLeft aria-hidden className="size-4" />
-        Danh bạ CLB
+        Danh sách CLB
       </Link>
 
       {vm.loading && (
@@ -32,36 +34,56 @@ export function PublicClubPage() {
           <Skeleton className="h-32 rounded-2xl" />
         </div>
       )}
-      {vm.error && (
+      {vm.error instanceof ApiError && vm.error.status === 404 ? (
+        <EmptyState
+          icon={Building2}
+          title="Không tìm thấy CLB, hoặc CLB không còn hoạt động"
+          action={
+            <Button asChild variant="outline" size="sm">
+              <Link to="/explore">Về danh sách CLB</Link>
+            </Button>
+          }
+        />
+      ) : vm.error ? (
         <ErrorState
           error={vm.error}
           onRetry={vm.refetch}
           action={
             <Button asChild variant="outline" size="sm">
-              <Link to="/explore">Về danh bạ</Link>
+              <Link to="/explore">Về danh sách CLB</Link>
             </Button>
           }
         />
-      )}
+      ) : null}
 
       {club && (
         <>
-          <section className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
-            <div className="flex items-start gap-4">
-              <ClubMonogram clubId={club.id} shortName={club.shortName} logoUrl={club.logoUrl} className="size-14 rounded-2xl text-sm" />
-              <div className="min-w-0 space-y-1.5">
-                <h1 className="text-2xl font-bold tracking-tight [overflow-wrap:anywhere] sm:text-3xl">{club.name}</h1>
-                <p className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
-                  <span className="font-semibold">{club.shortName}</span>
-                  <Badge tone="neutral">{club.field}</Badge>
-                </p>
+          <section
+            className={cn(
+              'relative isolate overflow-hidden rounded-3xl bg-brand p-6 text-brand-foreground sm:p-8',
+              club.coverUrl && 'flex min-h-80 flex-col justify-end sm:min-h-96',
+            )}
+          >
+            {club.coverUrl && (
+              <>
+                <ClubCover coverUrl={club.coverUrl} className="absolute inset-0 -z-10 size-full" />
+                <span aria-hidden className="absolute inset-0 -z-10 bg-linear-to-t from-brand via-brand/80 to-brand/20" />
+              </>
+            )}
+            <div className="w-full space-y-3">
+              <h1 className="text-2xl font-extrabold tracking-tight text-balance [overflow-wrap:anywhere] sm:text-4xl">{club.name}</h1>
+              <p className="max-w-2xl text-sm whitespace-pre-line opacity-90 [overflow-wrap:anywhere] sm:text-base">{club.description}</p>
+              <div className="flex flex-wrap items-center gap-2 pt-1 text-xs font-bold">
+                <span className="rounded-full bg-brand-foreground/15 px-3 py-1">{club.field}</span>
               </div>
             </div>
-            <p className="mt-4 leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">{club.description}</p>
-            <div className="mt-5 border-t pt-4">
-              <h2 className="mb-2 text-sm font-bold">Liên hệ</h2>
-              <ClubContactList contacts={club} emptyText="CLB chưa công bố liên hệ." />
-            </div>
+          </section>
+
+          <section aria-labelledby="public-club-contacts" className="rounded-2xl border bg-card p-5 shadow-sm">
+            <h2 id="public-club-contacts" className="mb-2 text-sm font-bold">
+              Liên hệ
+            </h2>
+            <ClubContactList contacts={club} emptyText="CLB chưa công bố liên hệ." />
           </section>
 
           <section aria-labelledby="public-guest-events" className="space-y-3">
@@ -69,9 +91,9 @@ export function PublicClubPage() {
               Sự kiện mở cho khách
             </h2>
             {club.guestEvents.length === 0 ? (
-              <EmptyState icon={CalendarHeart} title="Chưa có sự kiện nào mở cho khách" description="Sự kiện mở cho khách đang nhận đăng ký sẽ hiện ở đây." />
+              <EmptyState icon={CalendarHeart} title="Chưa có sự kiện nào mở cho khách" />
             ) : (
-              <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+              <ul className="grid grid-cols-1 gap-3">
                 {club.guestEvents.map((event) => (
                   <li key={event.id}>
                     <Link
@@ -104,26 +126,28 @@ export function PublicClubPage() {
               Đợt tuyển đang nhận đơn
             </h2>
             {club.openRecruitments.length === 0 ? (
-              <EmptyState icon={Users} title="Chưa có đợt tuyển nào đang mở" description="Bạn vẫn có thể đăng nhập và gửi yêu cầu gia nhập CLB." />
+              <EmptyState icon={Users} title="Chưa có đợt tuyển nào đang mở" />
             ) : (
-              <motion.ul variants={listVariants} initial="initial" animate="animate" className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+              <motion.ul variants={listVariants} initial="initial" animate="animate" className="grid grid-cols-1 gap-3">
                 {club.openRecruitments.map((recruitment) => (
-                  <motion.li key={recruitment.id} variants={itemVariants} className="flex min-w-0 flex-col gap-3 rounded-2xl border bg-card p-4 shadow-sm">
-                    <div className="min-w-0 space-y-1">
-                      <h3 className="font-semibold [overflow-wrap:anywhere]">{recruitment.name}</h3>
-                      <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                        <CalendarClock aria-hidden className="size-4 shrink-0" />
-                        Nhận đơn đến {formatDateTime(recruitment.closesAt)}
+                  <motion.li key={recruitment.id} variants={itemVariants} className="flex min-w-0 flex-col gap-3 rounded-2xl border bg-card p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0 space-y-3">
+                      <div className="min-w-0 space-y-1">
+                        <h3 className="font-semibold [overflow-wrap:anywhere]">{recruitment.name}</h3>
+                        <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                          <CalendarClock aria-hidden className="size-4 shrink-0" />
+                          Nhận đơn đến {formatDateTime(recruitment.closesAt)}
+                        </p>
+                      </div>
+                      <p className="flex flex-wrap gap-1.5">
+                        {recruitment.departments.map((department) => (
+                          <Badge key={department.id} tone="info">
+                            Ban {department.name}: {department.quota} chỉ tiêu
+                          </Badge>
+                        ))}
                       </p>
                     </div>
-                    <p className="flex flex-wrap gap-1.5">
-                      {recruitment.departments.map((department) => (
-                        <Badge key={department.id} tone="info">
-                          Ban {department.name}: {department.quota} chỉ tiêu
-                        </Badge>
-                      ))}
-                    </p>
-                    <Button asChild className="self-start">
+                    <Button asChild className="self-start sm:self-center">
                       <Link to={`/recruitments/${encodeURIComponent(recruitment.id)}`} aria-label={`Nộp đơn: ${recruitment.name}`}>
                         <Send aria-hidden />
                         Nộp đơn
@@ -137,8 +161,7 @@ export function PublicClubPage() {
 
           {club.news.length > 0 && (
             <section aria-labelledby="public-news" className="space-y-3">
-              <h2 id="public-news" className="flex items-center gap-2 text-lg font-bold">
-                <Newspaper aria-hidden className="size-5 text-primary" />
+              <h2 id="public-news" className="text-lg font-bold">
                 Tin tức
               </h2>
               <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -148,7 +171,7 @@ export function PublicClubPage() {
                       to={`/explore/${encodeURIComponent(club.id)}/news/${encodeURIComponent(news.id)}`}
                       className="flex h-full flex-col overflow-hidden rounded-2xl border bg-card shadow-sm transition-colors hover:border-primary/40"
                     >
-                      <NewsCover imageUrl={news.imageUrl} />
+                      {news.imageUrl && <NewsCover imageUrl={news.imageUrl} />}
                       <span className="flex flex-1 flex-col gap-1.5 p-4">
                         <span className="line-clamp-2 font-semibold">{news.title}</span>
                         <span className="line-clamp-3 text-sm text-muted-foreground">{news.excerpt}</span>

@@ -30,8 +30,8 @@ export interface CompleteHandoverRequest {
   version: number
 }
 
-/** FR-TERM-04: quỹ, tạm ứng chưa quyết toán, sự kiện, việc của ban và tài liệu của nhiệm kỳ cũ; tài sản thêm khi có module tương ứng. */
-export type HandoverItemKind = 'FUND' | 'ADVANCE' | 'EVENT' | 'TASK' | 'DOCUMENTS'
+/** FR-TERM-04: quỹ, tạm ứng chưa quyết toán, sự kiện, việc của ban, tài liệu của nhiệm kỳ cũ và tài sản (gồm lượt đang cho mượn). */
+export type HandoverItemKind = 'FUND' | 'ADVANCE' | 'EVENT' | 'TASK' | 'DOCUMENTS' | 'ASSETS'
 
 /** Chờ xác nhận, Đã xác nhận, hoặc Không cần bàn giao nữa (đối tượng đã xong, đã đóng, đã quyết toán). */
 export type HandoverItemStatus = 'PENDING' | 'CONFIRMED' | 'RESOLVED'
@@ -101,6 +101,13 @@ export interface HandoverDocumentsInfo {
   count: number
 }
 
+/** Một mục gộp tài sản của CLB: số chiếc theo tình trạng và các lượt đang cho mượn. */
+export interface HandoverAssetsInfo {
+  assetCount: number
+  quantities: { good: number; damaged: number; lost: number; disposed: number }
+  onLoan: Array<{ loanId: string; assetName: string; borrower: PersonRef; quantity: number; dueOn: string; overdue: boolean }>
+}
+
 /** FR-TERM-07: mục do ban chủ nhiệm hiện tại xác nhận thay người cũ không bàn giao. */
 export interface HandoverSubstitute {
   by: PersonRef
@@ -124,6 +131,7 @@ export interface HandoverItem {
   task: HandoverTaskInfo | null
   event: HandoverEventInfo | null
   documents: HandoverDocumentsInfo | null
+  assets: HandoverAssetsInfo | null
   eventLead: EventLeadDecision | null
   /** Vì sao mục quay về Chờ xác nhận hoặc không cần bàn giao nữa. */
   note: string | null

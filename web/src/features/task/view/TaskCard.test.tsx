@@ -38,7 +38,7 @@ describe('TaskCard due flags (FR-TASK-06)', () => {
   it('shows only the date, not overdue, when the due date passed but the server does not flag it (closed event)', () => {
     const pastDue = '2026-01-10T21:00:00+07:00'
     render(<TaskCard task={task({ overdue: false, dueAt: pastDue, status: 'IN_PROGRESS' })} showClub={false} onOpen={() => {}} onAction={() => {}} />)
-    expect(screen.getByText('10/01/2026 21:00')).toBeInTheDocument()
+    expect(screen.getByText('21:00 10/01/2026')).toBeInTheDocument()
     expect(screen.queryByText(/Quá hạn/)).not.toBeInTheDocument()
     expect(screen.queryByText('(quá hạn)')).not.toBeInTheDocument()
   })

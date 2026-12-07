@@ -66,36 +66,24 @@ export function FilterChip({ selected, onToggle, label, count }: FilterChipProps
 interface PaginationProps {
   page: number
   totalPages: number
-  totalElements: number
-  pageSize: number
   onPageChange: (page: number) => void
   className?: string
 }
 
-/** Phân trang khi danh sách dài (FR-RPT-01); page bắt đầu từ 0 như Spring Data. */
-export function Pagination({ page, totalPages, totalElements, pageSize, onPageChange, className }: PaginationProps) {
-  if (totalElements === 0) return null
-  const from = page * pageSize + 1
-  const to = Math.min((page + 1) * pageSize, totalElements)
+/** Phân trang khi danh sách dài (FR-RPT-01); page bắt đầu từ 0 như Spring Data. Chỉ một trang thì không hiện. */
+export function Pagination({ page, totalPages, onPageChange, className }: PaginationProps) {
+  if (totalPages <= 1) return null
   return (
-    <nav aria-label="Phân trang" className={cn('flex flex-wrap items-center justify-between gap-3', className)}>
-      <p className="text-sm text-muted-foreground">
-        Hiển thị <span className="font-semibold text-foreground tabular-nums">{formatNumber(from)}–{formatNumber(to)}</span> trên{' '}
-        <span className="font-semibold text-foreground tabular-nums">{formatNumber(totalElements)}</span>
-      </p>
-      {totalPages > 1 && (
-        <div className="flex items-center gap-1">
-          <Button variant="outline" size="iconSm" aria-label="Trang trước" disabled={page <= 0} onClick={() => onPageChange(page - 1)}>
-            <ChevronLeft aria-hidden />
-          </Button>
-          <span className="min-w-16 text-center text-sm font-semibold tabular-nums" aria-current="page">
-            {page + 1} / {totalPages}
-          </span>
-          <Button variant="outline" size="iconSm" aria-label="Trang sau" disabled={page >= totalPages - 1} onClick={() => onPageChange(page + 1)}>
-            <ChevronRight aria-hidden />
-          </Button>
-        </div>
-      )}
+    <nav aria-label="Phân trang" className={cn('flex items-center justify-end gap-1', className)}>
+      <Button variant="outline" size="iconSm" aria-label="Trang trước" disabled={page <= 0} onClick={() => onPageChange(page - 1)}>
+        <ChevronLeft aria-hidden />
+      </Button>
+      <span className="min-w-16 text-center text-sm font-semibold tabular-nums" aria-current="page">
+        {formatNumber(page + 1)} / {formatNumber(totalPages)}
+      </span>
+      <Button variant="outline" size="iconSm" aria-label="Trang sau" disabled={page >= totalPages - 1} onClick={() => onPageChange(page + 1)}>
+        <ChevronRight aria-hidden />
+      </Button>
     </nav>
   )
 }

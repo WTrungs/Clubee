@@ -1,4 +1,4 @@
-import { BadgeCheck, CalendarCheck, CalendarDays, CalendarRange, ClipboardList, Megaphone, Pin, UserPlus, Wallet, type LucideIcon } from 'lucide-react'
+import { BadgeCheck, Boxes, CalendarCheck, CalendarDays, CalendarRange, ClipboardList, Megaphone, Pin, UserPlus, Wallet, type LucideIcon } from 'lucide-react'
 import { formatDateTime } from '@/shared/format/formatDate'
 import { cn } from '@/shared/lib/cn'
 import { toneVariants } from '@/shared/ui/tone'
@@ -15,6 +15,7 @@ const categoryIcon: Record<NotificationCategory, LucideIcon> = {
   TERM: CalendarRange,
   RECRUITMENT: UserPlus,
   MEMBERSHIP: UserPlus,
+  ASSET: Boxes,
 }
 
 export function NotificationItem({ item, onOpen }: { item: NotificationSummary; onOpen: (item: NotificationSummary) => void }) {
@@ -42,11 +43,11 @@ export function NotificationItem({ item, onOpen }: { item: NotificationSummary; 
           {item.pinned && (
             <span className="mr-1.5 inline-flex items-center gap-1 font-semibold text-primary">
               <Pin aria-hidden className="size-3" />
-              Đã ghim ·
+              Đã ghim -
             </span>
           )}
           {display.label}
-          {item.clubName ? ` · ${item.clubName}` : ''} · {formatDateTime(item.createdAt)}
+          {item.clubName ? ` - ${item.clubName}` : ''} - {formatDateTime(item.createdAt)}
         </span>
       </span>
       {unread && <span aria-hidden className="mt-1.5 size-2.5 shrink-0 rounded-full bg-primary" />}

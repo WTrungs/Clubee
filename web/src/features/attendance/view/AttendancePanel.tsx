@@ -111,7 +111,6 @@ export function AttendancePanel({ activity, extra }: { activity: AttendanceActiv
         <EmptyState
           icon={UsersRound}
           title={filtered ? 'Không có ai phù hợp' : 'Danh sách đang trống'}
-          description={filtered ? 'Thử từ khóa hoặc bộ lọc khác.' : activity.type === 'EVENT' ? 'Chưa có ai nhận chỗ ở sự kiện này.' : 'Buổi này chưa có thành viên nào trong phạm vi.'}
         />
       ) : (
         <motion.ul key={`${sheet.day}-${vm.filter}-${vm.page}`} variants={listVariants} initial="initial" animate="animate" className="space-y-2">
@@ -130,7 +129,7 @@ export function AttendancePanel({ activity, extra }: { activity: AttendanceActiv
           ))}
         </motion.ul>
       )}
-      <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} />
+      <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} />
 
       <p role="status" aria-atomic="true" className="sr-only">
         {vm.announcement}

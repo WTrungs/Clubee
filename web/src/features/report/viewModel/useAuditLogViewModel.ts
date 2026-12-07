@@ -83,6 +83,10 @@ export function useAuditLogViewModel(clubId: string) {
     toText,
     setToText,
     rangeError,
+    /** Khoảng ngày đã áp dụng (yyyy-mm-dd), rỗng là không giới hạn. */
+    appliedFrom: from,
+    appliedTo: to,
+    clearRange: () => write({ from: null, to: null }),
     applyRange: () => {
       const parsed = parseLogRange(fromText, toText)
       if (!parsed.ok) return setRangeError({ field: parsed.field, message: parsed.message })

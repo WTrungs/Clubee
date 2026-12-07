@@ -8,6 +8,7 @@ import { cn } from '@/shared/lib/cn'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog'
+import { FilterBar, FilterSection } from '@/shared/ui/FilterMenu'
 import { FilterChip, Pagination } from '@/shared/ui/ListControls'
 import { ProgressBar } from '@/shared/ui/ProgressBar'
 import { ReasonDialog } from '@/shared/ui/ReasonDialog'
@@ -24,7 +25,7 @@ function ItemFacts({ item }: { item: HandoverItem }) {
     return (
       <p className="text-sm text-muted-foreground">
         Số dư <span className="font-semibold text-foreground tabular-nums">{formatMoney(item.fund.balance)}</span>
-        {' · '}
+        {' - '}
         {item.fund.pendingCount > 0 ? (
           <span className="font-medium text-status-warning">{item.fund.pendingCount} khoản chờ duyệt hoặc chờ ghi sổ</span>
         ) : (
@@ -38,11 +39,11 @@ function ItemFacts({ item }: { item: HandoverItem }) {
     return (
       <div className="space-y-0.5 text-sm text-muted-foreground">
         <p>
-          {advance.fundName} · {advanceStatusDisplay[advance.status].label} · Người ứng <span className="font-medium text-foreground">{advance.requester.fullName}</span>
+          {advance.fundName} - {advanceStatusDisplay[advance.status].label} - Người ứng <span className="font-medium text-foreground">{advance.requester.fullName}</span>
         </p>
         <p>
           Tạm ứng <span className="tabular-nums">{formatMoney(advance.amount)}</span>
-          {' · '}
+          {' - '}
           {advance.status === 'APPROVED' ? (
             'Chưa ứng tiền'
           ) : (
@@ -53,7 +54,7 @@ function ItemFacts({ item }: { item: HandoverItem }) {
         </p>
         <p>
           Hạn quyết toán {formatDate(advance.settleBy)}
-          {advance.overdue && <span className="font-medium text-status-danger"> · Quá hạn</span>}
+          {advance.overdue && <span className="font-medium text-status-danger"> - Quá hạn</span>}
         </p>
       </div>
     )
@@ -65,15 +66,37 @@ function ItemFacts({ item }: { item: HandoverItem }) {
       </p>
     )
   }
+  if (item.assets) {
+    const assets = item.assets
+    return (
+      <div className="space-y-0.5 text-sm text-muted-foreground">
+        <p>
+          {assets.assetCount} tài sản - Tốt {assets.quantities.good} - Hỏng {assets.quantities.damaged} - Mất {assets.quantities.lost} - Đã thanh lý {assets.quantities.disposed}
+        </p>
+        {assets.onLoan.length === 0 ? (
+          <p>Không có lượt nào đang cho mượn.</p>
+        ) : (
+          <ul aria-label="Đang cho mượn" className="space-y-0.5">
+            {assets.onLoan.map((loan) => (
+              <li key={loan.loanId}>
+                <span className="font-medium text-foreground">{loan.borrower.fullName}</span> mượn {loan.quantity} {loan.assetName}, hạn {formatDate(loan.dueOn)}
+                {loan.overdue && <span className="font-medium text-status-danger"> - Quá hạn</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    )
+  }
   if (item.event) {
     return (
       <div className="space-y-0.5 text-sm text-muted-foreground">
         <p>
-          {eventStatusDisplay[item.event.status].label} · {formatEventTime(item.event)}
+          {eventStatusDisplay[item.event.status].label} - {formatEventTime(item.event)}
         </p>
         <p>
           Trưởng BTC: <span className="font-medium text-foreground">{item.event.lead?.fullName ?? 'chưa có'}</span>
-          {item.event.openTaskCount > 0 && ` · ${item.event.openTaskCount} việc của tiểu ban chưa xong`}
+          {item.event.openTaskCount > 0 && ` - ${item.event.openTaskCount} việc của tiểu ban chưa xong`}
         </p>
       </div>
     )
@@ -82,14 +105,14 @@ function ItemFacts({ item }: { item: HandoverItem }) {
     return (
       <div className="space-y-0.5 text-sm text-muted-foreground">
         <p>
-          Ban {item.task.departmentName} · {taskStatusDisplay[item.task.status].label}
+          Ban {item.task.departmentName} - {taskStatusDisplay[item.task.status].label}
         </p>
         <p>
-          Người làm <span className="font-medium text-foreground">{item.task.owner.fullName}</span> · Người giao {item.task.assigner.fullName}
+          Người làm <span className="font-medium text-foreground">{item.task.owner.fullName}</span> - Người giao {item.task.assigner.fullName}
         </p>
         <p>
           Hạn {formatDateTime(item.task.dueAt)}
-          {item.task.overdue && <span className="font-medium text-status-danger"> · Quá hạn</span>}
+          {item.task.overdue && <span className="font-medium text-status-danger"> - Quá hạn</span>}
         </p>
       </div>
     )
@@ -138,7 +161,7 @@ function ItemRow({ item, vm }: { item: HandoverItem; vm: HandoverItemsViewModel 
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <p className="text-sm font-semibold break-words">{item.title}</p>
-            <Badge tone={status.tone} dot>
+            <Badge tone={status.tone}>
               {status.label}
             </Badge>
           </div>
@@ -165,14 +188,14 @@ function ItemRow({ item, vm }: { item: HandoverItem; vm: HandoverItemsViewModel 
               <UserRoundCheck aria-hidden className="size-4 shrink-0" />
               <span>
                 {substitute}
-                {item.confirmedAt && ` · ${formatDateTime(item.confirmedAt)}`}
+                {item.confirmedAt && ` - ${formatDateTime(item.confirmedAt)}`}
               </span>
             </p>
           ) : (
             item.confirmedBy &&
             item.confirmedAt && (
               <p className="text-xs text-muted-foreground">
-                Xác nhận bởi {item.confirmedBy.fullName} · {formatDateTime(item.confirmedAt)}
+                Xác nhận bởi {item.confirmedBy.fullName} - {formatDateTime(item.confirmedAt)}
               </p>
             )
           )}
@@ -198,7 +221,6 @@ function ItemList({ vm }: { vm: HandoverItemsViewModel }) {
       <EmptyState
         icon={ListChecks}
         title={vm.status === '' ? `Không có mục ${vm.kindLabel.toLowerCase()} nào` : 'Không có mục nào ở trạng thái này'}
-        description={vm.status === '' ? 'Danh mục tự cập nhật theo dữ liệu hiện tại của CLB.' : 'Chọn bộ lọc khác để xem các mục còn lại.'}
       />
     )
   }
@@ -232,13 +254,10 @@ function SubstituteBar({ vm }: { vm: HandoverItemsViewModel }) {
   if (!vm.canSubstitute || (!vm.substituting && !vm.hasPending)) return null
   if (!vm.substituting) {
     return (
-      <div className="flex flex-col gap-3 rounded-xl border border-dashed p-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm text-muted-foreground">Người được bầu không nhận được bàn giao từ người cũ? Ban chủ nhiệm hiện tại xác nhận thay các mục đang chờ, kèm lý do.</p>
-        <Button variant="outline" className="w-full shrink-0 sm:w-auto" onClick={vm.startSubstitute}>
-          <UserRoundCheck aria-hidden />
-          Xác nhận thay
-        </Button>
-      </div>
+      <Button variant="outline" className="w-full sm:w-auto" onClick={vm.startSubstitute}>
+        <UserRoundCheck aria-hidden />
+        Xác nhận thay các mục đang chờ
+      </Button>
     )
   }
   return (
@@ -297,11 +316,16 @@ export function HandoverItemsSection({ handover }: { handover: Handover }) {
         <TabsBar items={vm.kindTabs} active={vm.kind} aria-label="Loại mục bàn giao (số mục chờ xác nhận)" />
       </Tabs>
 
-      <div role="group" aria-label="Lọc theo trạng thái" className="flex flex-wrap gap-2">
-        {vm.statusFilters.map((filter) => (
-          <FilterChip key={filter.value || 'ALL'} label={filter.label} count={filter.count} selected={vm.status === filter.value} onToggle={() => vm.setStatus(filter.value)} />
-        ))}
-      </div>
+      <FilterBar
+        active={vm.status ? [{ key: 'status', label: vm.statusFilters.find((filter) => filter.value === vm.status)?.label ?? '', onRemove: () => vm.setStatus('') }] : []}
+        onClear={() => vm.setStatus('')}
+      >
+        <FilterSection title="Trạng thái">
+          {vm.statusFilters.map((filter) => (
+            <FilterChip key={filter.value || 'ALL'} label={filter.label} count={filter.count} selected={vm.status === filter.value} onToggle={() => vm.setStatus(filter.value)} />
+          ))}
+        </FilterSection>
+      </FilterBar>
 
       <div role="status" aria-atomic="true">
         {vm.notice && (
@@ -320,7 +344,7 @@ export function HandoverItemsSection({ handover }: { handover: Handover }) {
       {open && <SubstituteBar vm={vm} />}
       {!vm.substituting && <BatchBar vm={vm} />}
       <ItemList vm={vm} />
-      <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} />
+      <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} />
 
       <ConfirmDialog
         open={vm.batchOpen}

@@ -25,8 +25,7 @@ test.describe('CLB', () => {
 
     await expect(page.getByText('Đã tạo CLB Nhiếp ảnh Sinh viên.', { exact: false })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'CLB Nhiếp ảnh Sinh viên', level: 1 })).toBeVisible()
-    await expect(page.getByText('Nghệ thuật · NASV · Nhiệm kỳ đầu tiên')).toBeVisible()
-    await expect(page.getByText('Chủ nhiệm', { exact: true }).first()).toBeVisible()
+    await expect(page.getByText('Chụp ảnh, triển lãm và dạy nhiếp ảnh cơ bản cho tân sinh viên.')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Quản lý CLB' })).toBeVisible()
     await snap(page, testInfo, 'newClubOverview')
   })
@@ -39,6 +38,8 @@ test.describe('CLB', () => {
 
     await sheet.getByLabel('Chọn logo CLB').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: PNG_1PX })
     await expect(page.getByText('Đã cập nhật logo CLB.')).toBeVisible()
+    await sheet.getByLabel('Chọn ảnh bìa CLB').setInputFiles({ name: 'bia.png', mimeType: 'image/png', buffer: PNG_1PX })
+    await expect(page.getByText('Đã cập nhật ảnh bìa CLB.')).toBeVisible()
 
     await sheet.getByRole('textbox', { name: 'Số điện thoại' }).fill('0283 725 2002')
     await sheet.getByRole('textbox', { name: 'Trang web hoặc fanpage' }).fill('javascript:alert(1)')

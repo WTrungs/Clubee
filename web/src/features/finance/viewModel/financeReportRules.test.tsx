@@ -144,10 +144,11 @@ describe('report figures (FR-FIN-12, BR-FIN-02)', () => {
 describe('report filters and periods given by the caller (FR-FIN-12)', () => {
   it('filters by category and by event fund, together with the period', async () => {
     signInAs('u-anh')
-    const all = await monthReport()
+    const recent = { period: 'CUSTOM' as const, from: vnDate(-60), to: vnDate(0) }
+    const all = await financeReportRepository.get('c-guitar', recent)
     const category = all.byCategory[0]?.category
-    if (!category) throw new Error('Tháng này chưa có giao dịch')
-    const byCategory = await monthReport({ category })
+    if (!category) throw new Error('60 ngày qua chưa có giao dịch')
+    const byCategory = await financeReportRepository.get('c-guitar', { ...recent, category })
     expect(byCategory.category).toBe(category)
     expect(byCategory.byCategory.map((row) => row.category)).toEqual([category])
 
@@ -244,7 +245,7 @@ describe('useFinanceReportViewModel (FR-FIN-12)', () => {
 describe('FinanceReportPanel (FR-FIN-12)', () => {
   it('shows the figures and filters by a category row', async () => {
     signInAs('u-anh')
-    render(<FinanceReportPanel active />, { wrapper: await clubWrapper() })
+    render(<FinanceReportPanel active />, { wrapper: await clubWrapper(`/clubs/c-guitar/finance?view=report&period=CUSTOM&from=${vnDate(-60)}&to=${vnDate(0)}`) })
     expect(await screen.findByText('Tổng thu')).toBeInTheDocument()
     const categories = screen.getByRole('region', { name: 'Theo hạng mục' })
     const first = within(categories).getAllByRole('button')[0]
@@ -268,10 +269,10 @@ describe('FinanceReportPanel (FR-FIN-12)', () => {
     signInAs('u-anh')
     render(<FinanceReportPanel active />, { wrapper: await clubWrapper() })
     const unpaid = await screen.findByRole('region', { name: /Chưa nộp quỹ/ })
-    expect(await within(unpaid).findByText(/Không tải được danh sách chưa nộp/)).toBeInTheDocument()
+    expect(await within(unpaid).findByText('Không tải được dữ liệu')).toBeInTheDocument()
     expect(within(unpaid).queryByText('Không ai còn thiếu.')).toBeNull()
     const overdue = screen.getByRole('region', { name: /Tạm ứng quá hạn/ })
-    expect(await within(overdue).findByText(/Không tải được tạm ứng/)).toBeInTheDocument()
+    expect(await within(overdue).findByText('Không tải được dữ liệu')).toBeInTheDocument()
   })
 
   it('pages through the unpaid list', async () => {
@@ -280,13 +281,13 @@ describe('FinanceReportPanel (FR-FIN-12)', () => {
     const unpaid = await screen.findByRole('region', { name: /Chưa nộp quỹ/ })
     await waitFor(() => expect(within(unpaid).getAllByRole('link')).toHaveLength(5))
     await userEvent.setup().click(within(unpaid).getByRole('button', { name: 'Trang sau' }))
-    await waitFor(() => expect(within(unpaid).getByText(/6–10/)).toBeInTheDocument())
+    await waitFor(() => expect(within(unpaid).getByText(/^2 \/ \d+$/)).toBeInTheDocument())
   })
 
   it('shows the error with a retry', async () => {
     server.use(http.get('*/api/v1/clubs/:clubId/finance-report', () => HttpResponse.json({ detail: 'Máy chủ đang bận.' }, { status: 503, headers: { 'Content-Type': 'application/problem+json' } })))
     signInAs('u-anh')
     render(<FinanceReportPanel active />, { wrapper: await clubWrapper() })
-    expect(await screen.findByText(/Máy chủ đang bận/)).toBeInTheDocument()
+    expect(await screen.findByText('Không tải được dữ liệu')).toBeInTheDocument()
   })
 })

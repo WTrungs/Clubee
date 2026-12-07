@@ -4,10 +4,12 @@ import { formatDate } from '@/shared/format/formatDate'
 import { itemVariants, listVariants } from '@/shared/motion/presets'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
+import { FilterBar, FilterSection } from '@/shared/ui/FilterMenu'
 import { FilterChip, Pagination, SearchInput } from '@/shared/ui/ListControls'
 import { PageHeader } from '@/shared/ui/PageHeader'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/StateViews'
+import type { NewsStatus } from '../model/newsTypes'
 import { NEWS_STATUS_FILTERS, newsStatusDisplay } from '../viewModel/newsDisplay'
 import { useNewsListViewModel } from '../viewModel/useNewsViewModels'
 import { NewsCover } from './NewsCover'
@@ -22,7 +24,6 @@ export function NewsPage() {
       <PageHeader
         eyebrow={vm.clubName}
         title="Tin tức"
-        description={vm.canManage ? 'Soạn, xuất bản và ẩn tin. Tin đã xuất bản hiện cho thành viên và trên trang công khai.' : 'Tin mới của CLB.'}
         actions={
           vm.canManage && (
             <Button onClick={vm.openCreate}>
@@ -32,16 +33,20 @@ export function NewsPage() {
           )
         }
       />
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
-        <SearchInput label="Tìm tin" placeholder="Tìm theo tiêu đề…" value={vm.keyword} onValueChange={vm.setKeyword} className="w-full sm:w-72" />
+      <FilterBar
+        className="mb-4"
+        search={<SearchInput label="Tìm tin" placeholder="Tìm theo tiêu đề…" value={vm.keyword} onValueChange={vm.setKeyword} />}
+        active={vm.status ? [{ key: 'status', label: newsStatusDisplay[vm.status].label, onRemove: () => vm.toggleStatus(vm.status as NewsStatus) }] : []}
+        onClear={() => vm.status && vm.toggleStatus(vm.status)}
+      >
         {vm.canManage && (
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Lọc theo trạng thái">
+          <FilterSection title="Trạng thái">
             {NEWS_STATUS_FILTERS.map((status) => (
               <FilterChip key={status} label={newsStatusDisplay[status].label} selected={vm.status === status} onToggle={() => vm.toggleStatus(status)} />
             ))}
-          </div>
+          </FilterSection>
         )}
-      </div>
+      </FilterBar>
 
       {vm.error ? (
         <ErrorState error={vm.error} onRetry={vm.retry} />
@@ -53,9 +58,9 @@ export function NewsPage() {
         </div>
       ) : vm.rows.length === 0 ? (
         vm.filtered ? (
-          <EmptyState icon={SearchX} title="Không có tin phù hợp" description="Thử từ khóa hoặc bộ lọc khác." />
+          <EmptyState icon={SearchX} title="Không có tin phù hợp" />
         ) : (
-          <EmptyState icon={Newspaper} title="Chưa có tin nào" description={vm.canManage ? 'Bấm Viết tin để đăng tin đầu tiên.' : 'CLB chưa đăng tin nào.'} />
+          <EmptyState icon={Newspaper} title="Chưa có tin nào" />
         )
       ) : (
         <>
@@ -70,21 +75,21 @@ export function NewsPage() {
                   <NewsCover imageUrl={news.imageUrl} />
                   <span className="flex flex-1 flex-col gap-2 p-4">
                     {vm.canManage && (
-                      <Badge tone={newsStatusDisplay[news.status].tone} dot className="self-start">
+                      <Badge tone={newsStatusDisplay[news.status].tone} className="self-start">
                         {newsStatusDisplay[news.status].label}
                       </Badge>
                     )}
                     <span className="line-clamp-2 font-semibold group-hover:text-primary">{news.title}</span>
                     <span className="line-clamp-3 text-sm text-muted-foreground">{news.excerpt}</span>
                     <span className="mt-auto pt-1 text-xs text-muted-foreground">
-                      {news.publishedAt ? formatDate(news.publishedAt) : `Sửa ${formatDate(news.updatedAt)}`} · {news.author.fullName}
+                      {news.publishedAt ? formatDate(news.publishedAt) : `Sửa ${formatDate(news.updatedAt)}`} - {news.author.fullName}
                     </span>
                   </span>
                 </button>
               </motion.li>
             ))}
           </motion.ul>
-          <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} className="mt-4" />
+          <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} className="mt-4" />
         </>
       )}
 

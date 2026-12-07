@@ -20,7 +20,7 @@ describe('presidency transfer display (FR-ACC-08)', () => {
   it('labels statuses and the board check', () => {
     expect(transferStatusDisplay.APPROVED).toEqual({ label: 'Đã chuyển quyền', tone: 'success' })
     expect(boardCheckText({ boardInactive: true, inactiveDays: 30, lastBoardLoginAt: '2026-10-01T20:00:00+07:00', checkedAt: '' })).toBe(
-      'ban chủ nhiệm không đăng nhập quá 30 ngày (lần cuối 01/10/2026 20:00)',
+      'ban chủ nhiệm không đăng nhập quá 30 ngày (lần cuối 20:00 01/10/2026)',
     )
     expect(boardCheckText({ boardInactive: false, inactiveDays: 30, lastBoardLoginAt: null, checkedAt: '' })).toBe('ban chủ nhiệm đã đăng nhập trong 30 ngày qua')
   })

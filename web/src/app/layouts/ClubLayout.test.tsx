@@ -39,7 +39,7 @@ describe('ClubLayout for an event guest (FR-EVT-07, SRS 3.5)', () => {
   it('opens the event page but explains why other club pages are closed', async () => {
     await addTamAsCollaborator()
     renderClub('/clubs/c-guitar/members')
-    expect(await screen.findByText('Bạn là khách ban tổ chức của CLB Guitar Sinh viên')).toBeInTheDocument()
+    expect(await screen.findByText('Bạn là khách ban tổ chức của CLB Guitar Sinh viên, chỉ xem được sự kiện mình tham gia')).toBeInTheDocument()
     expect(screen.queryByText('Trang thành viên')).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Xem sự kiện' })).toHaveAttribute('href', '/clubs/c-guitar/events')
   })

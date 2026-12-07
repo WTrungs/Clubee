@@ -61,7 +61,7 @@ function AppointmentRow({ vm, index }: { vm: AppointmentsVm; index: number }) {
           )}
           {people.map((member) => (
             <option key={member.person.id} value={member.person.id}>
-              {member.department ? `${member.person.fullName} · Ban ${member.department.name}` : member.person.fullName}
+              {member.department ? `${member.person.fullName} - Ban ${member.department.name}` : member.person.fullName}
             </option>
           ))}
         </NativeSelect>

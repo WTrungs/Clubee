@@ -65,7 +65,7 @@ function FloatingPreview() {
           Công việc
         </p>
         <p className="mt-1 font-bold">Thiết kế poster</p>
-        <Badge tone="warning" dot className="mt-2">
+        <Badge tone="warning" className="mt-2">
           Chờ nghiệm thu
         </Badge>
       </motion.div>
@@ -79,7 +79,7 @@ export function AuthLayout() {
 
   return (
     <div className="grid min-h-dvh grid-cols-1 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
-      <aside className="hidden flex-col justify-between bg-brand p-10 text-brand-foreground lg:flex xl:p-14">
+      <aside className="hidden flex-col justify-between bg-brand p-10 text-brand-foreground lg:flex">
         <div className="inline-flex items-center gap-2.5 text-lg font-extrabold">
           Clubee
         </div>
@@ -90,7 +90,8 @@ export function AuthLayout() {
             transition={{ duration: duration.slow, ease: easeOut }}
           >
             <h2 className="max-w-md text-4xl leading-tight font-extrabold tracking-tight text-balance">
-              Mọi hoạt động của CLB gói gọn trong một nơi
+              Mọi hoạt động của CLB trong một nơi, giúp bạn quản lý dễ dàng và
+              hiệu quả hơn
             </h2>
           </motion.div>
           <FloatingPreview />
@@ -124,13 +125,16 @@ export function AuthLayout() {
         <div className="flex items-center justify-between gap-2">
           <Logo className="lg:invisible" />
           <div className="flex items-center gap-1">
-            <Link to="/explore" className="inline-flex h-11 items-center rounded-lg px-3 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
-              Danh bạ CLB
+            <Link
+              to="/explore"
+              className="inline-flex h-11 items-center rounded-lg px-3 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              Danh sách CLB
             </Link>
             <ThemeToggle />
           </div>
         </div>
-        <div className="flex flex-1 items-center justify-center py-8">
+        <div className="flex flex-1 items-center justify-center py-8 sm:pb-[max(2rem,14vh)]">
           <div className="w-full max-w-md">
             <AnimatePresence mode="wait" initial={false}>
               {outlet && (

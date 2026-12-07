@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { expectNoHorizontalScroll, loginAs, openNavLink, snap } from './helpers.ts'
+import { closeFilters, expectNoHorizontalScroll, loginAs, openFilters, openNavLink, snap } from './helpers.ts'
 
 test.describe('Nhật ký thao tác (FR-RPT-06)', () => {
   test('ban chủ nhiệm lọc nhật ký theo loại đối tượng, người làm, ngày và mở xem trước → sau', async ({ page }, testInfo) => {
@@ -8,11 +8,13 @@ test.describe('Nhật ký thao tác (FR-RPT-06)', () => {
     await openNavLink(page, 'Báo cáo')
     await page.getByRole('tab', { name: 'Nhật ký' }).click()
     await expect(page).toHaveURL(/tab=audit/)
-    await expect(page.getByRole('combobox', { name: 'Loại kỳ' })).toHaveCount(0)
+    await expect((await openFilters(page)).getByRole('combobox', { name: 'Loại kỳ' })).toHaveCount(0)
+    await closeFilters(page)
     const list = page.getByRole('list', { name: 'Nhật ký thao tác' })
     await expect(list.getByRole('listitem').first()).toBeVisible()
 
-    await page.getByRole('combobox', { name: 'Loại đối tượng' }).selectOption({ label: 'Giao dịch quỹ' })
+    await (await openFilters(page)).getByRole('combobox', { name: 'Loại đối tượng' }).selectOption({ label: 'Giao dịch quỹ' })
+    await closeFilters(page)
     await expect(page).toHaveURL(/logType=TRANSACTION/)
     const first = list.getByRole('listitem').first()
     await expect(first.getByText('Giao dịch quỹ', { exact: true })).toBeVisible()
@@ -23,13 +25,16 @@ test.describe('Nhật ký thao tác (FR-RPT-06)', () => {
     await expectNoHorizontalScroll(page)
     await snap(page, testInfo, 'auditLog')
 
-    await page.getByRole('combobox', { name: 'Người làm' }).selectOption({ label: 'Võ Ngọc Mai' })
+    await (await openFilters(page)).getByRole('combobox', { name: 'Người làm' }).selectOption({ label: 'Võ Ngọc Mai' })
+    await closeFilters(page)
     await expect(list.getByRole('listitem').first()).toContainText('Võ Ngọc Mai')
 
-    await page.getByRole('textbox', { name: 'Từ ngày' }).fill('31/02/2026')
-    await page.getByRole('button', { name: 'Lọc theo ngày' }).click()
-    await expect(page.getByText('Nhập ngày dạng dd/mm/yyyy.')).toBeVisible()
-    await page.getByRole('button', { name: 'Bỏ lọc' }).click()
+    const dates = await openFilters(page)
+    await dates.getByRole('textbox', { name: 'Từ ngày' }).fill('31/02/2026')
+    await dates.getByRole('button', { name: 'Lọc theo ngày' }).click()
+    await expect(dates.getByText('Nhập ngày dạng dd/mm/yyyy.')).toBeVisible()
+    await dates.getByRole('button', { name: 'Xóa bộ lọc' }).click()
+    await closeFilters(page)
     await expect(page).not.toHaveURL(/logType=/)
     await expectNoHorizontalScroll(page)
   })

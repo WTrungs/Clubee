@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { loginAs, openNavLink, openNotification, snap, switchUser, useDarkTheme } from './helpers.ts'
+import { closeFilters, loginAs, openFilters, openNavLink, openNotification, snap, switchUser, useDarkTheme } from './helpers.ts'
 
 test.describe('Sinh hoạt', () => {
   test('trưởng ban tạo buổi của ban, thành viên ban được báo và mở đúng trang', async ({ page }, testInfo) => {
@@ -99,7 +99,7 @@ test.describe('Sinh hoạt', () => {
       const code = dialog.getByRole('img', { name: /^Mã QR điểm danh/ })
       await expect(code.locator('svg path').first()).toBeAttached()
       await expect(dialog.getByText(/^Đổi mã sau \d+ giây$/)).toBeVisible()
-      await expect(dialog.getByText(/người có mặt · \d+ người chưa điểm danh/)).toBeVisible()
+      await expect(dialog.getByText(/người có mặt - \d+ người chưa điểm danh/)).toBeVisible()
       // Máy quét cần mã đen trên nền trắng ở cả hai giao diện.
       expect(await code.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe('rgb(255, 255, 255)')
       expect(await code.evaluate((element) => getComputedStyle(element).color)).toBe('rgb(0, 0, 0)')
@@ -117,7 +117,8 @@ test.describe('Sinh hoạt', () => {
     await page.getByRole('tab', { name: 'Đã qua' }).click()
     await expect(page).toHaveURL(/when=past/)
     await expect(page.getByRole('link', { name: /Workshop chụp ảnh sân khấu/ })).toBeVisible()
-    await page.getByRole('combobox', { name: 'Lọc theo phạm vi' }).selectOption({ label: 'Toàn CLB' })
+    await (await openFilters(page)).getByRole('combobox', { name: 'Phạm vi' }).selectOption({ label: 'Toàn CLB' })
+    await closeFilters(page)
     await expect(page.getByRole('link', { name: /Workshop chụp ảnh sân khấu/ })).toHaveCount(0)
     await expect(page.getByRole('link', { name: /luyện ngón fingerstyle/ })).toBeVisible()
     await snap(page, testInfo, 'sessionsPast')

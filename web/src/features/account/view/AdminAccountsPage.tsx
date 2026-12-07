@@ -14,7 +14,7 @@ import { ReasonDialog } from '@/shared/ui/ReasonDialog'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/StateViews'
 import type { AdminAccount } from '../model/adminTypes'
-import { ADMIN_EMAIL_QUERY_MIN, accountStatusDisplay, clubCountText, lastLoginText, lockLine } from '../viewModel/adminDisplay'
+import { accountStatusDisplay, clubCountText, lastLoginText, lockLine } from '../viewModel/adminDisplay'
 import { useAdminAccountsViewModel, type AdminAccountsViewModel } from '../viewModel/useAdminAccountsViewModel'
 
 function AccountActions({ account, vm }: { account: AdminAccount; vm: AdminAccountsViewModel }) {
@@ -54,7 +54,7 @@ function AccountSummary({ account }: { account: AdminAccount }) {
       </div>
       <p className="text-sm break-all">{account.email}</p>
       <p className="text-xs text-muted-foreground">
-        Tạo ngày {formatDate(account.createdAt)} · {lastLoginText(account.lastLoginAt)} · {clubCountText(account.clubCount)}
+        Tạo ngày {formatDate(account.createdAt)} - {lastLoginText(account.lastLoginAt)} - {clubCountText(account.clubCount)}
       </p>
       {lock && <p className="text-xs text-status-danger">{lock}</p>}
     </div>
@@ -71,18 +71,17 @@ export function AdminAccountsPage() {
 
   return (
     <div>
-      <PageHeader eyebrow="Quản trị hệ thống" title="Tài khoản" description="Tìm theo email để khóa, mở khóa hoặc gửi lại liên kết đặt mật khẩu. Mọi thao tác đều được ghi nhật ký." />
+      <PageHeader eyebrow="Quản trị hệ thống" title="Tài khoản" />
       <SearchInput
         label="Tìm theo email"
         placeholder="Nhập ít nhất 3 ký tự của email…"
         value={vm.email}
         onValueChange={vm.setEmail}
-        className="mb-2 sm:max-w-md"
+        className="mb-5 sm:max-w-md"
       />
-      <p className="mb-5 text-xs text-muted-foreground">Không liệt kê toàn bộ người dùng; nhập ít nhất {ADMIN_EMAIL_QUERY_MIN} ký tự để tìm.</p>
       <ConflictBanner show={vm.conflict} onReload={vm.reloadAfterConflict} message="Tài khoản vừa được thay đổi ở nơi khác. Tải lại để xem trạng thái mới nhất." />
 
-      {vm.needsMoreInput && <EmptyState icon={UserSearch} title="Nhập email để tìm tài khoản" description="Ví dụ: một phần tên trước @ hoặc tên miền." />}
+      {vm.needsMoreInput && <EmptyState icon={UserSearch} title="Nhập email để tìm tài khoản" />}
       {vm.loading && (
         <div className="space-y-3" role="status" aria-label="Đang tìm tài khoản">
           <Skeleton className="h-24 rounded-2xl" />
@@ -90,7 +89,7 @@ export function AdminAccountsPage() {
         </div>
       )}
       {vm.error && <ErrorState error={vm.error} onRetry={vm.refetch} />}
-      {vm.searched && !vm.error && vm.accounts.length === 0 && <EmptyState icon={SearchX} title="Không có tài khoản phù hợp" description="Thử một phần email khác." />}
+      {vm.searched && !vm.error && vm.accounts.length === 0 && <EmptyState icon={SearchX} title="Không có tài khoản phù hợp" />}
       {vm.accounts.length > 0 && (
         <motion.ul
           key={vm.page}
@@ -114,7 +113,7 @@ export function AdminAccountsPage() {
         </motion.ul>
       )}
       {!vm.error && (
-        <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} className="mt-5" />
+        <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} className="mt-5" />
       )}
 
       <ReasonDialog

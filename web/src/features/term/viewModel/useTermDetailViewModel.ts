@@ -25,10 +25,10 @@ export const TERM_DETAIL_TABS: Array<{ value: TermDetailTab; label: string }> = 
 
 export const parseTermDetailTab = (value: string | null): TermDetailTab => TERM_DETAIL_TABS.find((tab) => tab.value === value)?.value ?? 'structure'
 
-/** "Trưởng ban · 01/02/2026 – 31/12/2026 · đã thu hồi"; chức chưa có ngày cuối là giữ tới khi bàn giao xong. */
+/** "Trưởng ban - 01/02/2026 – 31/12/2026 - đã thu hồi"; chức chưa có ngày cuối là giữ tới khi bàn giao xong. */
 export function holderPeriodText(holder: Pick<TermPositionHolder, 'role' | 'startOn' | 'endOn' | 'revoked'>): string {
   const end = holder.endOn ? formatDate(holder.endOn) : 'tới khi bàn giao xong'
-  return `${positionRoleLabel[holder.role]} · ${formatDate(holder.startOn)} – ${end}${holder.revoked ? ' · đã thu hồi' : ''}`
+  return `${positionRoleLabel[holder.role]} - ${formatDate(holder.startOn)} – ${end}${holder.revoked ? ' - đã thu hồi' : ''}`
 }
 
 const EVENT_PAGE_SIZE = 12

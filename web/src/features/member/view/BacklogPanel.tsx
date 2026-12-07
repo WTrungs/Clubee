@@ -1,9 +1,12 @@
 import { CircleCheck, Inbox, Info, UserRoundCog, UserX, X } from 'lucide-react'
+import { Link } from 'react-router'
+import { useCurrentClub } from '@/features/club/viewModel/clubContext'
 import { taskStatusDisplay } from '@/features/task/viewModel/taskDisplay'
-import { formatDateTime } from '@/shared/format/formatDate'
+import { formatDate, formatDateTime } from '@/shared/format/formatDate'
 import { Avatar } from '@/shared/ui/Avatar'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
+import { FilterBar, FilterSection } from '@/shared/ui/FilterMenu'
 import { FilterChip, Pagination } from '@/shared/ui/ListControls'
 import { ReasonDialog } from '@/shared/ui/ReasonDialog'
 import { Skeleton } from '@/shared/ui/Skeleton'
@@ -14,25 +17,38 @@ import { useBacklogViewModel, type BacklogViewModel } from '../viewModel/useBack
 import { ResolveBacklogSheet } from './ResolveBacklogSheet'
 
 function ItemDetails({ item }: { item: BacklogItem }) {
+  const { clubId } = useCurrentClub()
   if (item.task) {
     return (
       <div className="space-y-0.5 text-sm text-muted-foreground">
         <p>
           {item.task.scopeName}
-          {item.task.eventName && ` · ${item.task.eventName}`} · {taskStatusDisplay[item.task.status].label}
+          {item.task.eventName && ` - ${item.task.eventName}`} - {taskStatusDisplay[item.task.status].label}
         </p>
         <p>
-          {item.kind === 'TASK' ? 'Người giao' : 'Người làm'} {item.task.counterpart.fullName} · Hạn {formatDateTime(item.task.dueAt)}
-          {item.task.overdue && <span className="font-medium text-status-danger"> · Quá hạn</span>}
+          {item.kind === 'TASK' ? 'Người giao' : 'Người làm'} {item.task.counterpart.fullName} - Hạn {formatDateTime(item.task.dueAt)}
+          {item.task.overdue && <span className="font-medium text-status-danger"> - Quá hạn</span>}
         </p>
       </div>
+    )
+  }
+  if (item.loan) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        Hạn trả {formatDate(item.loan.dueOn)}
+        {item.loan.overdue && <span className="font-medium text-status-danger"> - Quá hạn</span>}
+        {' - '}
+        <Link to={`/clubs/${encodeURIComponent(clubId)}/assets?tab=loans&loan=${encodeURIComponent(item.loan.loanId)}`} className="font-medium text-primary underline-offset-2 hover:underline">
+          Mở lượt mượn để nhận trả
+        </Link>
+      </p>
     )
   }
   if (item.position) {
     return (
       <p className="text-sm text-muted-foreground">
         {item.position.role === 'EVENT_LEAD' ? `Sự kiện ${item.position.scopeName}` : item.position.scopeName}
-        {item.position.eventName && item.position.eventName !== item.position.scopeName && ` · ${item.position.eventName}`}
+        {item.position.eventName && item.position.eventName !== item.position.scopeName && ` - ${item.position.eventName}`}
       </p>
     )
   }
@@ -48,7 +64,7 @@ function ItemRow({ item, vm }: { item: BacklogItem; vm: BacklogViewModel }) {
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <p className="text-sm font-semibold break-words">{item.title}</p>
           <Badge tone={backlogKindDisplay[item.kind].tone}>{backlogKindDisplay[item.kind].label}</Badge>
-          <Badge tone={status.tone} dot>
+          <Badge tone={status.tone}>
             {status.label}
           </Badge>
         </div>
@@ -102,7 +118,6 @@ function Groups({ vm }: { vm: BacklogViewModel }) {
       <EmptyState
         icon={Inbox}
         title={vm.status === 'OPEN' ? 'Không còn tồn đọng chờ xử lý' : 'Chưa có mục nào đã xử lý'}
-        description="Khi một người bị đưa ra khỏi CLB, việc dở và chức vụ của họ sẽ nằm ở đây để ban chủ nhiệm gán lại."
       />
     )
   }
@@ -113,7 +128,7 @@ function Groups({ vm }: { vm: BacklogViewModel }) {
           <h3 id={`backlog-${group.person.id}`} className="flex items-center gap-2 text-sm font-bold">
             <Avatar name={group.person.fullName} size="sm" />
             {group.person.fullName}
-            <span className="font-normal text-muted-foreground">· {group.items.length} mục</span>
+            <span className="font-normal text-muted-foreground">- {group.items.length} mục</span>
           </h3>
           <ul aria-label={`Tồn đọng của ${group.person.fullName}`} className="divide-y rounded-2xl border bg-card">
             {group.items.map((item) => (
@@ -131,16 +146,24 @@ export function BacklogPanel({ formerMemberId, clearFormer }: { formerMemberId: 
   const vm = useBacklogViewModel(formerMemberId, clearFormer)
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Lọc theo trạng thái">
-        {vm.statusFilters.map((filter) => (
-          <FilterChip key={filter.value} label={filter.label} selected={vm.status === filter.value} onToggle={() => vm.setStatus(filter.value)} />
-        ))}
-      </div>
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Lọc theo loại">
-        {vm.kindFilters.map((filter) => (
-          <FilterChip key={filter.value || 'ALL'} label={filter.label} selected={vm.kind === filter.value} onToggle={() => vm.setKind(filter.value)} />
-        ))}
-      </div>
+      <FilterBar
+        active={[
+          ...vm.statusFilters.filter((filter) => filter.value === vm.status).map((filter) => ({ key: 'status', label: filter.label })),
+          ...(vm.kind ? [{ key: 'kind', label: vm.kindFilters.find((filter) => filter.value === vm.kind)?.label ?? '', onRemove: () => vm.setKind('') }] : []),
+        ]}
+        onClear={() => vm.setKind('')}
+      >
+        <FilterSection title="Tình trạng">
+          {vm.statusFilters.map((filter) => (
+            <FilterChip key={filter.value} label={filter.label} selected={vm.status === filter.value} onToggle={() => vm.setStatus(filter.value)} />
+          ))}
+        </FilterSection>
+        <FilterSection title="Loại">
+          {vm.kindFilters.map((filter) => (
+            <FilterChip key={filter.value || 'ALL'} label={filter.label} selected={vm.kind === filter.value} onToggle={() => vm.setKind(filter.value)} />
+          ))}
+        </FilterSection>
+      </FilterBar>
       {vm.formerMemberId && (
         <p className="flex flex-wrap items-center gap-2 text-sm">
           Chỉ hiện tồn đọng của <span className="font-semibold">{vm.formerName ?? 'người đã chọn'}</span>
@@ -151,7 +174,7 @@ export function BacklogPanel({ formerMemberId, clearFormer }: { formerMemberId: 
         </p>
       )}
       <Groups vm={vm} />
-      <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} />
+      <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} />
 
       <ResolveBacklogSheet target={vm.resolving} onClose={vm.closeResolve} />
       <ReasonDialog

@@ -60,6 +60,7 @@ import {
 import { acceptedCoHost, clubNameOf, coHostCandidates, hasAcceptedCoHost } from '../mockCoHosts'
 import { isBoardAppointee, openHandoverOf } from '../mockTerms'
 import { nowIso } from '../mockTime'
+import { recordEventRolePoints } from '../mockContributions'
 import { eventReport } from '../mockEventReport'
 import type { DbEvent, DbEventStaff, DbRegistration, DbScheduleChange, DbSubcommittee } from '../seed/eventSeed'
 
@@ -511,6 +512,8 @@ export const eventHandlers = [
         }
         if (!fundSettled(event)) return problem(422, 'Quỹ sự kiện chưa quyết toán nên chưa đóng được sự kiện.', 'FUND_NOT_SETTLED')
         event.status = 'CLOSED'
+        // Ghi điểm vai trò BTC trước khi chức vụ sự kiện hết hiệu lực (FR-KPI-02).
+        recordEventRolePoints(event, nowIso())
         endEventPositions(event.id, 'Sự kiện đã đóng.', user.value.id)
         break
       }

@@ -69,8 +69,8 @@ function FinalizeSheet({ vm }: { vm: ResultsViewModel }) {
                           {row.application.applicant.fullName}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          {choicesText(row.application.choices)} · tổng điểm {row.application.totalScore}
-                          {!eligible && ' · chưa đạt mọi vòng'}
+                          {choicesText(row.application.choices)} - tổng điểm {row.application.totalScore}
+                          {!eligible && ' - chưa đạt mọi vòng'}
                         </p>
                       </div>
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -140,19 +140,19 @@ function ResultGroup({ clubId, recruitmentId, outcome, title }: { clubId: string
               <span className="block font-semibold">{row.applicant.fullName}</span>
               <span className="block text-xs text-muted-foreground">
                 {outcome === 'NOT_ADMITTED'
-                  ? `${choicesText(row.choices)} · tổng điểm ${row.totalScore}`
+                  ? `${choicesText(row.choices)} - tổng điểm ${row.totalScore}`
                   : outcome === 'RESERVE'
-                    ? `Ban ${row.outcome?.departmentName ?? ''} · thứ tự ${row.outcome?.reserveOrder ?? ''}`
-                    : `Ban ${row.outcome?.departmentName ?? ''}${row.outcome?.respondBy ? ` · hạn nhận ${formatDateTime(row.outcome.respondBy)}` : ''}`}
+                    ? `Ban ${row.outcome?.departmentName ?? ''} - thứ tự ${row.outcome?.reserveOrder ?? ''}`
+                    : `Ban ${row.outcome?.departmentName ?? ''}${row.outcome?.respondBy ? ` - hạn nhận ${formatDateTime(row.outcome.respondBy)}` : ''}`}
               </span>
             </span>
-            <Badge tone={applicationStatusDisplay[row.status].tone} dot>
+            <Badge tone={applicationStatusDisplay[row.status].tone}>
               {applicationStatusDisplay[row.status].label}
             </Badge>
           </li>
         ))}
       </ul>
-      <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} />
+      <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} />
     </section>
   )
 }
@@ -180,7 +180,7 @@ function DepartmentResults({ clubId, recruitment }: { clubId: string; recruitmen
               ))}
             </dl>
             <p className="text-xs text-muted-foreground">
-              {result.freeSlots} chỗ trống · {result.reserves} người dự bị
+              {result.freeSlots} chỗ trống - {result.reserves} người dự bị
             </p>
             {vm.canCallFor(result.departmentId) && (
               <Button size="sm" variant="outline" className="w-full" loading={vm.callingId === result.departmentId} disabled={vm.callingId !== null} onClick={() => vm.callReserve(result.departmentId)} aria-label={`Gọi dự bị kế tiếp ban ${result.departmentName}`}>
@@ -265,7 +265,7 @@ export function ResultsPanel({ clubId, recruitment, active }: { clubId: string; 
                         {row.application.applicant.fullName}
                       </span>
                       <span className="block text-xs text-muted-foreground">
-                        {choicesText(row.application.choices)} · tổng điểm {row.application.totalScore}
+                        {choicesText(row.application.choices)} - tổng điểm {row.application.totalScore}
                       </span>
                     </span>
                     <Badge tone={row.decision === 'ADMITTED' ? 'success' : row.decision === 'RESERVE' ? 'warning' : 'neutral'}>

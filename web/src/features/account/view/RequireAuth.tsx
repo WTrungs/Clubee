@@ -47,8 +47,7 @@ export function AdminOnly() {
   return (
     <EmptyState
       icon={ShieldAlert}
-      title="Không có quyền truy cập"
-      description="Trang này chỉ dành cho quản trị hệ thống. Tài khoản của bạn là tài khoản thành viên CLB."
+      title="Trang này chỉ dành cho quản trị hệ thống"
       action={
         <Button asChild variant="outline">
           <Link to="/clubs">Về CLB của tôi</Link>

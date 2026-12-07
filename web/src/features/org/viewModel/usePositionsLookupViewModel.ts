@@ -56,7 +56,7 @@ export function usePositionsLookupViewModel(enabled: boolean, fixedTermId?: stri
     termId,
     termFixed: fixedTermId !== undefined,
     termOptions: [
-      { value: '', label: club.currentTerm ? `Hiện tại · ${club.currentTerm.name}` : 'Hiện tại' },
+      { value: '', label: club.currentTerm ? `Hiện tại - ${club.currentTerm.name}` : 'Hiện tại' },
       ...closedTerms.map((term) => ({ value: term.id, label: `${term.name} (đã đóng)` })),
       // Nhiệm kỳ trên URL chưa có trong danh sách (đang tải, lỗi, mã sai): giữ một dòng tạm để ô chọn không báo nhầm là Hiện tại.
       ...(termId && !closedTerm ? [{ value: termId, label: terms.isPending ? 'Đang tải nhiệm kỳ…' : 'Nhiệm kỳ đã chọn' }] : []),

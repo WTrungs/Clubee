@@ -67,7 +67,7 @@ describe('cancelling a registration (FR-EVT-13, ST-REG)', () => {
     const mai = await mineOf('u-mai')
     expect(mai?.allowedActions).toEqual([])
     const late = await fail(cancelOwn('u-mai'))
-    expect(late).toMatchObject({ status: 422, code: 'CANCEL_DEADLINE_PASSED', detail: expect.stringMatching(/^Đã qua hạn hủy đăng ký \(\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}\)/) })
+    expect(late).toMatchObject({ status: 422, code: 'CANCEL_DEADLINE_PASSED', detail: expect.stringMatching(/^Đã qua hạn hủy đăng ký \(\d{2}:\d{2} \d{2}\/\d{2}\/\d{4}\)/) })
     expect((await cancelOwn('u-bao')).status).toBe('CANCELLED')
 
     // Hạn hủy mới có hiệu lực ngay cho lần hủy sau.

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { loginAs, openNavLink, openNotification, settleToast, snap, switchUser, useDarkTheme } from './helpers.ts'
+import { closeFilters, loginAs, openFilters, openNavLink, openNotification, settleToast, snap, switchUser, useDarkTheme } from './helpers.ts'
 
 test.describe('Sự kiện', () => {
   test('danh sách và tổng quan CLB', async ({ page }, testInfo) => {
@@ -41,7 +41,9 @@ test.describe('Sự kiện', () => {
     await expect(page.getByText('Đề xuất bị từ chối:')).toBeVisible()
     // Hỏi lại máy chủ qua danh sách (không tải lại trang vì mock nằm trong trình duyệt): ban chủ nhiệm vẫn thấy đề xuất đã từ chối.
     await page.getByRole('link', { name: 'Tất cả sự kiện' }).click()
-    await page.getByRole('button', { name: 'Dự thảo' }).click()
+    const filters = await openFilters(page)
+    await filters.getByRole('button', { name: 'Dự thảo' }).click()
+    await closeFilters(page)
     await expect(page.getByRole('link', { name: /Biểu diễn đường phố gây quỹ/ })).toBeVisible()
   })
 
@@ -69,11 +71,11 @@ test.describe('Sự kiện', () => {
     await switchUser(page, 'Lê Thu Hà', 'bao.tran@demo.test')
     await openWinterRegistrations()
     await page.getByRole('button', { name: 'Vào danh sách chờ' }).click()
-    await expect(page.getByRole('region', { name: 'Tình hình đăng ký' }).getByText('Danh sách chờ · #1')).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Tình hình đăng ký' }).getByText('Danh sách chờ - #1')).toBeVisible()
 
     await switchUser(page, 'Trần Quốc Bảo', 'ha.le@demo.test')
     await openWinterRegistrations()
-    await expect(page.getByText(/^Hủy được đến \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}\.$/)).toBeVisible()
+    await expect(page.getByText(/^Hủy được đến \d{2}:\d{2} \d{2}\/\d{2}\/\d{4}\.$/)).toBeVisible()
     await page.getByRole('button', { name: 'Hủy đăng ký' }).click()
     const confirm = page.getByRole('dialog', { name: 'Hủy đăng ký?' })
     await expect(confirm.getByText(/người đầu danh sách chờ được nhận chỗ thay/)).toBeVisible()
@@ -137,7 +139,7 @@ test.describe('Sự kiện', () => {
     const create = page.getByRole('dialog', { name: 'Lập tiểu ban' })
     await create.getByRole('textbox', { name: 'Tên tiểu ban' }).fill('Lễ tân')
     await create.getByRole('textbox', { name: 'Chỉ tiêu nhân sự' }).fill('2')
-    await create.getByRole('combobox', { name: 'Trưởng tiểu ban' }).selectOption({ label: 'Võ Ngọc Mai · Ban Hậu cần' })
+    await create.getByRole('combobox', { name: 'Trưởng tiểu ban' }).selectOption({ label: 'Võ Ngọc Mai - Ban Hậu cần' })
     await create.getByRole('button', { name: 'Lập tiểu ban' }).click()
     await expect(page.getByText('Đã lập tiểu ban Lễ tân.')).toBeVisible()
 
@@ -159,7 +161,7 @@ test.describe('Sự kiện', () => {
     await sheet.getByRole('textbox', { name: 'Tên sự kiện' }).fill('Buổi tập mở cho tân thành viên')
     await sheet.getByRole('textbox', { name: 'Địa điểm' }).fill('Phòng tập B1')
     await sheet.getByRole('textbox', { name: 'Số chỗ' }).fill('20')
-    await sheet.getByRole('combobox', { name: 'Trưởng BTC' }).selectOption({ label: 'Lý Tuấn Kiệt · Ban Chuyên môn' })
+    await sheet.getByRole('combobox', { name: 'Trưởng BTC' }).selectOption({ label: 'Lý Tuấn Kiệt - Ban Chuyên môn' })
     await snap(page, testInfo, 'eventForm')
     await sheet.getByRole('button', { name: 'Tạo sự kiện' }).click()
     await expect(page.getByRole('heading', { name: 'Buổi tập mở cho tân thành viên' })).toBeVisible()

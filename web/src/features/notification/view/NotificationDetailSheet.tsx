@@ -16,7 +16,7 @@ function DetailBody({ id, onClose }: { id: string; onClose: () => void }) {
   return (
     <SheetContent
       title={data?.title ?? 'Thông báo'}
-      description={data ? `${notificationCategoryDisplay[data.category].label}${data.clubName ? ` · ${data.clubName}` : ''}` : undefined}
+      description={data ? `${notificationCategoryDisplay[data.category].label}${data.clubName ? ` - ${data.clubName}` : ''}` : undefined}
       footer={
         path ? (
           <Button asChild>

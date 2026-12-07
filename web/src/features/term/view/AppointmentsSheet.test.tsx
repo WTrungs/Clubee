@@ -36,10 +36,10 @@ describe('AppointmentsSheet (FR-TERM-03)', () => {
     const president = within(rows[0] as HTMLElement).getByRole('combobox', { name: 'Người được bầu' })
     const head = within(rows[1] as HTMLElement).getByRole('combobox', { name: 'Người được bầu' })
     // Chờ danh sách thành viên về hẳn rồi mới kiểm, để lỗi không bị che bởi lúc đang tải.
-    await within(president).findByRole('option', { name: 'Đặng Khánh Linh · Ban Truyền thông' })
-    await within(head).findByRole('option', { name: 'Hoàng Thảo Vy · Ban Truyền thông' })
-    expect(president).toHaveDisplayValue('Đặng Khánh Linh · Ban Truyền thông')
-    expect(head).toHaveDisplayValue('Hoàng Thảo Vy · Ban Truyền thông')
+    await within(president).findByRole('option', { name: 'Đặng Khánh Linh - Ban Truyền thông' })
+    await within(head).findByRole('option', { name: 'Hoàng Thảo Vy - Ban Truyền thông' })
+    expect(president).toHaveDisplayValue('Đặng Khánh Linh - Ban Truyền thông')
+    expect(head).toHaveDisplayValue('Hoàng Thảo Vy - Ban Truyền thông')
   })
 })
 
@@ -71,7 +71,7 @@ describe('AppointmentsSheet with a person who no longer qualifies', () => {
 
     const sheet = await screen.findByRole('dialog', { name: 'Kết quả bầu' })
     const rows = await within(sheet).findAllByRole('listitem')
-    expect(within(rows[0] as HTMLElement).getByRole('combobox', { name: 'Người được bầu' })).toHaveDisplayValue('Đặng Khánh Linh · Ban Hậu cần')
+    expect(within(rows[0] as HTMLElement).getByRole('combobox', { name: 'Người được bầu' })).toHaveDisplayValue('Đặng Khánh Linh - Ban Hậu cần')
     expect(within(rows[1] as HTMLElement).getByRole('combobox', { name: 'Người được bầu' })).toHaveDisplayValue('Đặng Khánh Linh (không còn đủ điều kiện, chọn người khác)')
   })
 })

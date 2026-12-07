@@ -37,14 +37,3 @@ export const resetPasswordSchema = z
     message: 'Mật khẩu nhập lại không khớp.',
   })
 export type ResetPasswordValues = z.infer<typeof resetPasswordSchema>
-
-/** Độ mạnh mật khẩu 0–4 để hiện thanh gợi ý; chỉ mang tính hướng dẫn, máy chủ mới quyết định. */
-export function passwordStrength(password: string): 0 | 1 | 2 | 3 | 4 {
-  if (password.length === 0) return 0
-  let score = 0
-  if (password.length >= 8) score++
-  if (password.length >= 12) score++
-  if (/[a-z]/.test(password) && /[A-Z]/.test(password)) score++
-  if (/\d/.test(password) && /[^A-Za-z0-9]/.test(password)) score++
-  return Math.max(1, Math.min(score, 4)) as 1 | 2 | 3 | 4
-}

@@ -185,7 +185,7 @@ describe('reaching the dues tab (FR-FIN-09, BR-SEC-02)', () => {
 
 describe('dues display and schemas (FR-FIN-09)', () => {
   it('words progress, amounts and statuses', () => {
-    expect(duesProgressText({ settledCount: 3, memberCount: 16, collectedAmount: 300_000, expectedAmount: 1_600_000 })).toBe('3/16 người xong · 300.000 đ / 1.600.000 đ')
+    expect(duesProgressText({ settledCount: 3, memberCount: 16, collectedAmount: 300_000, expectedAmount: 1_600_000 })).toBe('3/16 người xong - 300.000 đ / 1.600.000 đ')
     expect(duesDueText({ amountDue: 60_000, exemption: { kind: 'REDUCED', reason: 'x', by: { id: 'u', fullName: 'A' }, at: '' } }, 120_000)).toBe('60.000 đ (giảm từ 120.000 đ)')
     expect(duesDueText({ amountDue: 0, exemption: { kind: 'EXEMPT', reason: 'x', by: { id: 'u', fullName: 'A' }, at: '' } }, 120_000)).toBe('Miễn đóng')
     expect(Object.keys(duesItemStatusDisplay)).toEqual(['UNPAID', 'PARTIAL', 'PAID', 'EXEMPT'])

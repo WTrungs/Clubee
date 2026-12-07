@@ -14,6 +14,7 @@ import type { PublicRecruitment } from '../model/recruitmentTypes'
 import { recruitmentPeriod, recruitmentStatusDisplay } from '../viewModel/recruitmentDisplay'
 import { useApplicationFormViewModel, useApplyViewModel } from '../viewModel/useApplicationViewModels'
 import { MyApplicationCard, WithdrawDialog } from './MyApplicationCard'
+import { MyInterviewSection } from './MyInterviewSection'
 
 function ApplyForm({ recruitment }: { recruitment: PublicRecruitment }) {
   const formId = useId()
@@ -25,7 +26,7 @@ function ApplyForm({ recruitment }: { recruitment: PublicRecruitment }) {
       <h2 className="text-base font-bold">Nộp đơn</h2>
       <fieldset className="space-y-3">
         <legend className="text-sm font-semibold">Nguyện vọng ban</legend>
-        <p className="text-xs text-muted-foreground">Chọn tối đa 3 ban theo thứ tự ưu tiên; ban chủ nhiệm xếp bạn vào nguyện vọng đầu tiên còn chỉ tiêu.</p>
+        <p className="text-xs text-muted-foreground">Chọn tối đa 3 ban theo thứ tự ưu tiên.</p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           {[0, 1, 2].map((index) => (
             <FormField key={index} label={`Nguyện vọng ${index + 1}`} required={index === 0} error={errors.choices?.[index]?.message}>
@@ -73,15 +74,16 @@ export function ApplyPage() {
       <PageHeader
         eyebrow={recruitment?.club.name}
         title={recruitment?.name ?? 'Đợt tuyển'}
-        description={recruitment ? `Nhận đơn ${recruitmentPeriod(recruitment)}` : undefined}
-        actions={
-          recruitment && (
-            <Badge tone={recruitmentStatusDisplay[recruitment.status].tone} dot>
-              {recruitmentStatusDisplay[recruitment.status].label}
-            </Badge>
-          )
-        }
+        className={recruitment ? 'mb-3' : undefined}
       />
+      {recruitment && (
+        <div className="mb-6 flex flex-wrap gap-2">
+          <Badge tone={recruitmentStatusDisplay[recruitment.status].tone}>
+            {recruitmentStatusDisplay[recruitment.status].label}
+          </Badge>
+          <Badge tone="neutral">Nhận đơn {recruitmentPeriod(recruitment)}</Badge>
+        </div>
+      )}
       {vm.loading && <Skeleton role="status" aria-label="Đang tải đợt tuyển" className="h-64 rounded-2xl" />}
       {vm.error && <ErrorState error={vm.error} onRetry={vm.refetch} />}
       {recruitment && (
@@ -99,9 +101,12 @@ export function ApplyPage() {
             </ul>
           </section>
           {recruitment.myApplication ? (
-            <section aria-label="Đơn của bạn" className="rounded-2xl border bg-card p-5 shadow-sm">
-              <MyApplicationCard application={recruitment.myApplication} vm={vm} />
-            </section>
+            <>
+              <section aria-label="Đơn của bạn" className="rounded-2xl border bg-card p-5 shadow-sm">
+                <MyApplicationCard application={recruitment.myApplication} vm={vm} />
+              </section>
+              <MyInterviewSection recruitmentId={recruitment.id} application={recruitment.myApplication} />
+            </>
           ) : recruitment.applyBlocker ? (
             <p role="status" className="flex items-start gap-2 rounded-2xl bg-muted p-4 text-sm">
               <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />

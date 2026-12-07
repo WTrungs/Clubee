@@ -5,6 +5,7 @@ import { EventStatusBadge } from '@/features/event/view/EventMeta'
 import { formatMoney } from '@/shared/format/formatMoney'
 import { itemVariants, listVariants } from '@/shared/motion/presets'
 import { Badge } from '@/shared/ui/Badge'
+import { FilterBar, FilterSection } from '@/shared/ui/FilterMenu'
 import { FilterChip, Pagination } from '@/shared/ui/ListControls'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/StateViews'
@@ -21,11 +22,16 @@ const FILTERS: Array<{ value: EventFundFilter; label: string }> = [
 export function EventFundList({ vm }: { vm: FinancePageViewModel }) {
   return (
     <div className="space-y-4">
-      <div role="group" aria-label="Lọc quỹ sự kiện" className="flex flex-wrap gap-2">
-        {FILTERS.map((filter) => (
-          <FilterChip key={filter.value} label={filter.label} selected={vm.filter === filter.value} onToggle={() => vm.setFilter(filter.value)} />
-        ))}
-      </div>
+      <FilterBar
+        active={vm.filter !== 'ALL' ? [{ key: 'status', label: FILTERS.find((filter) => filter.value === vm.filter)?.label ?? '', onRemove: () => vm.setFilter('ALL') }] : []}
+        onClear={() => vm.setFilter('ALL')}
+      >
+        <FilterSection title="Tình trạng">
+          {FILTERS.map((filter) => (
+            <FilterChip key={filter.value} label={filter.label} selected={vm.filter === filter.value} onToggle={() => vm.setFilter(filter.value)} />
+          ))}
+        </FilterSection>
+      </FilterBar>
       <section aria-label="Quỹ sự kiện" className="rounded-2xl border bg-card p-2 shadow-sm">
         {vm.loading && (
           <div className="space-y-2 p-2" role="status" aria-label="Đang tải quỹ sự kiện">
@@ -63,7 +69,7 @@ export function EventFundList({ vm }: { vm: FinancePageViewModel }) {
           </motion.ul>
         )}
       </section>
-      <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} />
+      <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} />
     </div>
   )
 }

@@ -52,7 +52,7 @@ describe('changing who works on a task and its due date (FR-TASK-05)', () => {
     const saved = await update('t-teaser', { dueAt: next, reason: 'Phòng tập bận tuần này.' })
     expect(saved).toMatchObject({ status: 'ASSIGNED', version: 2, dueAt: next })
     expect(saved.changes[0]).toMatchObject({ field: 'DUE_AT', fromDueAt: before, toDueAt: next, reason: 'Phòng tập bận tuần này.', actor: { id: 'u-linh' } })
-    expect((await titlesFor('u-vy'))[0]).toMatch(/^Hạn việc Quay video teaser 30 giây đổi thành \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/)
+    expect((await titlesFor('u-vy'))[0]).toMatch(/^Hạn việc Quay video teaser 30 giây đổi thành \d{2}:\d{2} \d{2}\/\d{2}\/\d{4}$/)
     expect((await titlesFor('u-ha'))[0]).toMatch(/^Hạn việc Quay video teaser/)
   })
 

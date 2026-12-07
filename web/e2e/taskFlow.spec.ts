@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { loginAs, openNavLink, settleToast, snap, switchUser, useDarkTheme } from './helpers.ts'
+import { closeFilters, loginAs, openFilters, openNavLink, settleToast, snap, switchUser, useDarkTheme } from './helpers.ts'
 
 const column = (page: Page, label: string) => page.getByRole('region', { name: new RegExp(`^Cột ${label},`) })
 
@@ -19,7 +19,9 @@ test.describe('Công việc', () => {
     await page.keyboard.press('Escape')
 
     await page.getByRole('button', { name: 'Danh sách' }).click()
-    await expect(page.getByRole('navigation', { name: 'Phân trang' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Thiết kế poster Đêm nhạc Mùa đông', exact: true }).filter({ visible: true }).first()).toBeVisible()
+    // Danh sách chỉ một trang thì không hiện thanh phân trang.
+    await expect(page.getByRole('navigation', { name: 'Phân trang' })).toHaveCount(0)
     await snap(page, testInfo, 'myTasksList')
   })
 
@@ -106,7 +108,7 @@ test.describe('Công việc', () => {
     await snap(page, testInfo, 'taskChangeDue', { fullPage: false })
     await due.getByRole('button', { name: 'Lưu hạn mới' }).click()
     await settleToast(page, 'Đã đổi hạn công việc.')
-    await expect(detail.getByText(new RegExp(`đổi hạn từ .+ thành ${nextDue}`))).toBeVisible()
+    await expect(detail.getByText(new RegExp(`đổi hạn từ .+ thành \\d{2}:\\d{2} ${nextDue}`))).toBeVisible()
     await page.keyboard.press('Escape')
 
     detail = await openTask('Viết bài giới thiệu thành viên mới')
@@ -146,7 +148,7 @@ test.describe('Công việc', () => {
     const detail = page.getByRole('dialog', { name: 'Dịch phụ đề clip biểu diễn' })
     await expect(detail.getByText('(quá hạn)')).toBeAttached()
     await expect(detail.getByText('Từng quá hạn 1 lần; đổi hạn không xóa các mốc này.')).toBeVisible()
-    await expect(detail.getByText(/^Hệ thống ghi nhận quá hạn \(hạn \d{2}\/\d{2}\/\d{4} 21:00\)$/)).toBeVisible()
+    await expect(detail.getByText(/^Hệ thống ghi nhận quá hạn \(hạn 21:00 \d{2}\/\d{2}\/\d{4}\)$/)).toBeVisible()
     await snap(page, testInfo, 'taskOverdueHistory')
     await page.keyboard.press('Escape')
 
@@ -178,9 +180,11 @@ test.describe('Công việc', () => {
     await expect(club).toBeVisible()
     await expect(club.getByText('Đặng Khánh Linh').filter({ visible: true }).first()).toBeVisible()
     await snap(page, testInfo, 'workloadClub')
-    await page.getByRole('combobox', { name: 'Phạm vi' }).selectOption({ label: 'Ban Truyền thông' })
+    const filters = await openFilters(page)
+    await filters.getByRole('combobox', { name: 'Phạm vi' }).selectOption({ label: 'Ban Truyền thông' })
     await expect(page.getByRole('region', { name: 'Khối lượng việc: Ban Truyền thông' })).toBeVisible()
-    await page.getByRole('combobox', { name: 'Phạm vi' }).selectOption({ label: 'Sự kiện Đêm nhạc Mùa đông' })
+    await filters.getByRole('combobox', { name: 'Phạm vi' }).selectOption({ label: 'Sự kiện Đêm nhạc Mùa đông' })
+    await closeFilters(page)
     const winter = page.getByRole('region', { name: 'Khối lượng việc: Sự kiện Đêm nhạc Mùa đông' })
     await expect(winter.getByText('Trưởng BTC').filter({ visible: true }).first()).toBeVisible()
     await snap(page, testInfo, 'workloadEvent')
@@ -189,7 +193,7 @@ test.describe('Công việc', () => {
     await openNavLink(page, 'Công việc')
     await page.getByRole('tab', { name: 'Khối lượng theo người' }).click()
     await expect(page.getByRole('region', { name: 'Khối lượng việc: Ban Truyền thông' })).toBeVisible()
-    await expect(page.getByRole('combobox', { name: 'Phạm vi' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^Bộ lọc/ })).toHaveCount(0)
 
     await switchUser(page, 'Đặng Khánh Linh', 'ha.le@demo.test')
     await openNavLink(page, 'Công việc')

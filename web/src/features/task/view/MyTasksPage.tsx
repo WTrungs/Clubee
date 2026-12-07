@@ -7,7 +7,7 @@ export function MyTasksPage() {
   const vm = useTaskWorkspaceViewModel({ kind: 'mine' })
   return (
     <div>
-      <PageHeader title="Công việc của tôi" description="Việc bạn là người chính hoặc người phối hợp, từ mọi CLB bạn tham gia." />
+      <PageHeader title="Công việc của tôi" />
       <TaskWorkspace vm={vm} showClub />
     </div>
   )

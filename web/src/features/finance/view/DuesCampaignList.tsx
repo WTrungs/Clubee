@@ -4,6 +4,7 @@ import { useId } from 'react'
 import { itemVariants, listVariants } from '@/shared/motion/presets'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
+import { FilterBar, FilterSection } from '@/shared/ui/FilterMenu'
 import { FilterChip, Pagination } from '@/shared/ui/ListControls'
 import { ProgressBar } from '@/shared/ui/ProgressBar'
 import { Skeleton } from '@/shared/ui/Skeleton'
@@ -53,11 +54,16 @@ export function DuesCampaignList({ vm }: { vm: DuesCampaignsViewModel }) {
               </Button>
             )}
           </div>
-          <div role="group" aria-label="Lọc đợt đóng quỹ" className="flex flex-wrap gap-2">
-            {vm.filters.map((item) => (
-              <FilterChip key={item.key} label={item.label} selected={vm.filter === item.key} onToggle={() => vm.setFilter(item.key)} />
-            ))}
-          </div>
+          <FilterBar
+            active={vm.filter !== 'ALL' ? [{ key: 'status', label: vm.filters.find((item) => item.key === vm.filter)?.label ?? '', onRemove: () => vm.setFilter('ALL') }] : []}
+            onClear={() => vm.setFilter('ALL')}
+          >
+            <FilterSection title="Tình trạng">
+              {vm.filters.map((item) => (
+                <FilterChip key={item.key} label={item.label} selected={vm.filter === item.key} onToggle={() => vm.setFilter(item.key)} />
+              ))}
+            </FilterSection>
+          </FilterBar>
         </header>
         <div className="p-2">
           {vm.loading && (
@@ -71,7 +77,6 @@ export function DuesCampaignList({ vm }: { vm: DuesCampaignsViewModel }) {
             <EmptyState
               icon={WalletCards}
               title={vm.filter === 'ALL' ? 'Chưa có đợt đóng quỹ' : 'Không có đợt phù hợp'}
-              description={vm.canOpen ? 'Mở một đợt để thu quỹ thành viên theo kỳ.' : 'Thủ quỹ mở đợt để thu quỹ thành viên theo kỳ.'}
               className="border-0"
             />
           )}
@@ -86,7 +91,7 @@ export function DuesCampaignList({ vm }: { vm: DuesCampaignsViewModel }) {
           )}
         </div>
       </section>
-      <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} />
+      <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} />
     </>
   )
 }

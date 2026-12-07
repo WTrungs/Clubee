@@ -14,7 +14,7 @@ describe('danh bạ CLB công khai (FR-CLB-05, SRS 3.5)', () => {
     expect(page.content.map((club) => club.id)).toEqual(['c-guitar', 'c-english', 'c-volunteer'])
     const guitar = page.content[0]
     expect(Object.keys(guitar ?? {}).toSorted()).toEqual(
-      ['contactEmail', 'contactPhone', 'contactUrl', 'description', 'field', 'id', 'logoUrl', 'name', 'openRecruitmentCount', 'shortName'].toSorted(),
+      ['contactEmail', 'contactPhone', 'contactUrl', 'coverUrl', 'description', 'field', 'id', 'logoUrl', 'name', 'openRecruitmentCount', 'shortName'].toSorted(),
     )
     expect(guitar?.openRecruitmentCount).toBe(1)
   })

@@ -43,7 +43,7 @@ export function TaskListView({ vm, showClub }: { vm: TaskWorkspaceViewModel; sho
                       {task.title}
                     </button>
                     <p className="truncate text-xs text-muted-foreground">
-                      {showClub ? `${task.clubName} · ` : ''}
+                      {showClub ? `${task.clubName} - ` : ''}
                       {task.scope.name}
                     </p>
                   </td>
@@ -86,7 +86,7 @@ export function TaskListView({ vm, showClub }: { vm: TaskWorkspaceViewModel; sho
           ))}
         </motion.div>
       )}
-      <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} />
+      <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} />
     </div>
   )
 }

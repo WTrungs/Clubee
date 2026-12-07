@@ -11,9 +11,9 @@ import type {
   HandoverProgress,
 } from '../model/handoverTypes'
 
-export const HANDOVER_ITEM_KINDS: HandoverItemKind[] = ['FUND', 'ADVANCE', 'EVENT', 'TASK', 'DOCUMENTS']
+export const HANDOVER_ITEM_KINDS: HandoverItemKind[] = ['FUND', 'ADVANCE', 'EVENT', 'TASK', 'DOCUMENTS', 'ASSETS']
 
-export const handoverItemKindLabel: Record<HandoverItemKind, string> = { FUND: 'Quỹ', ADVANCE: 'Tạm ứng', EVENT: 'Sự kiện', TASK: 'Công việc', DOCUMENTS: 'Tài liệu' }
+export const handoverItemKindLabel: Record<HandoverItemKind, string> = { FUND: 'Quỹ', ADVANCE: 'Tạm ứng', EVENT: 'Sự kiện', TASK: 'Công việc', DOCUMENTS: 'Tài liệu', ASSETS: 'Tài sản' }
 
 export const handoverItemStatusDisplay: Record<HandoverItemStatus, { label: string; tone: Tone }> = {
   PENDING: { label: 'Chờ xác nhận', tone: 'warning' },

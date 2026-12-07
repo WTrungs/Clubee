@@ -10,7 +10,7 @@ import { auditExport, auditLogDocument, formatOf, reportFileResponse } from '../
 
 // FR-RPT-06: chỉ ban chủ nhiệm xem nhật ký của CLB; không có route sửa hay xóa (NFR-SEC-05).
 
-const OBJECT_TYPES: AuditObjectType[] = ['ACCOUNT', 'CLUB', 'POSITION', 'PERMISSION', 'TRANSFER_REQUEST', 'MEMBERSHIP', 'TRANSACTION', 'ATTENDANCE', 'TERM', 'HANDOVER_ITEM']
+const OBJECT_TYPES: AuditObjectType[] = ['ACCOUNT', 'CLUB', 'POSITION', 'PERMISSION', 'TRANSFER_REQUEST', 'MEMBERSHIP', 'TRANSACTION', 'ATTENDANCE', 'TERM', 'HANDOVER_ITEM', 'CONTRIBUTION']
 const PAGE_SIZE = 50
 
 function gate(userId: string, clubId: string): Response | null {
@@ -101,7 +101,7 @@ export const auditHandlers = [
     const from = url.searchParams.get('from')
     const to = url.searchParams.get('to')
     const range = from || to ? `Từ ${from ?? '…'} đến ${to ?? '…'}` : 'Mọi thời điểm'
-    const document = auditLogDocument(entries, clubName, `${range} · ${entries.length} dòng`)
+    const document = auditLogDocument(entries, clubName, `${range} - ${entries.length} dòng`)
     auditExport(user.value.id, clubId, 'Nhật ký thao tác', format, entries.length)
     return reportFileResponse(document, format)
   }),

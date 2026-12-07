@@ -2,8 +2,8 @@ import type { PersonRef } from '@/api/commonTypes'
 import type { PositionRole } from '@/features/org/model/orgTypes'
 import type { TaskStatus } from '@/features/task/model/taskTypes'
 
-/** Việc đang làm, việc chờ người giao nghiệm thu, hoặc chức vụ cần người thay (FR-MEM-08, 09). */
-export type BacklogKind = 'TASK' | 'TASK_REVIEW' | 'POSITION'
+/** Việc đang làm, việc chờ người giao nghiệm thu, chức vụ cần người thay, hoặc tài sản đang mượn chờ thu hồi (FR-MEM-08, 09). */
+export type BacklogKind = 'TASK' | 'TASK_REVIEW' | 'POSITION' | 'ASSET_LOAN'
 
 /** Chưa xử lý, hoặc đã xử lý (có người xử lý, hoặc đối tượng đã xong nên không cần nữa). */
 export type BacklogStatus = 'OPEN' | 'RESOLVED'
@@ -28,6 +28,13 @@ export interface BacklogPositionInfo {
   eventName: string | null
 }
 
+/** Tài sản đang mượn của người cũ; thu hồi bằng cách nhận trả ở trang Tài sản. */
+export interface BacklogLoanInfo {
+  loanId: string
+  dueOn: string
+  overdue: boolean
+}
+
 export interface BacklogResolution {
   action: BacklogAction
   /** Người nhận việc hoặc nhận chức; null khi không cần thay. */
@@ -45,6 +52,7 @@ export interface BacklogItem {
   title: string
   task: BacklogTaskInfo | null
   position: BacklogPositionInfo | null
+  loan: BacklogLoanInfo | null
   resolution: BacklogResolution | null
   /** Vì sao mục tự thành đã xử lý khi không ai xử lý (việc đã xong, sự kiện đã đóng, đã có người giữ vai trò…). */
   resolvedNote: string | null

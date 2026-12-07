@@ -26,7 +26,7 @@ export const DUES_ITEM_FILTERS: Array<{ key: DuesItemStatus | 'ALL'; label: stri
 
 /** Tiến độ thu của một đợt, dạng đọc được trên thẻ. */
 export function duesProgressText(campaign: Pick<DuesCampaignSummary, 'settledCount' | 'memberCount' | 'collectedAmount' | 'expectedAmount'>): string {
-  return `${campaign.settledCount}/${campaign.memberCount} người xong · ${formatMoney(campaign.collectedAmount)} / ${formatMoney(campaign.expectedAmount)}`
+  return `${campaign.settledCount}/${campaign.memberCount} người xong - ${formatMoney(campaign.collectedAmount)} / ${formatMoney(campaign.expectedAmount)}`
 }
 
 /** Mức phải đóng của một người, kèm ghi chú miễn giảm. */

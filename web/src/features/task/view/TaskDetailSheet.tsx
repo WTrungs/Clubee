@@ -70,7 +70,7 @@ export function TaskDetailSheet({ selection, onClose, transition }: TaskDetailSh
     <Sheet open={selection !== null} onOpenChange={(open) => !open && onClose()}>
       <SheetContent
         title={task?.title ?? 'Chi tiết công việc'}
-        description={task ? `${task.clubName} · ${task.scope.eventName ? `${task.scope.eventName} · ` : ''}${task.scope.name}` : undefined}
+        description={task ? `${task.clubName} - ${task.scope.eventName ? `${task.scope.eventName} - ` : ''}${task.scope.name}` : undefined}
         footer={
           task && vm.actions.length > 0 ? (
             vm.actions.map((action) => (
@@ -183,7 +183,7 @@ export function TaskDetailSheet({ selection, onClose, transition }: TaskDetailSh
               <motion.section variants={itemVariants} className="space-y-2 rounded-2xl border bg-muted/40 p-4">
                 <h3 className="flex items-center gap-2 text-sm font-bold">
                   <Send aria-hidden className="size-4 text-primary" />
-                  Kết quả đã nộp · {formatDateTime(task.submission.submittedAt)}
+                  Kết quả đã nộp - {formatDateTime(task.submission.submittedAt)}
                 </h3>
                 {task.submission.note && <p className="text-sm whitespace-pre-line">{task.submission.note}</p>}
                 {task.submission.attachments.length > 0 && <TaskFileList files={task.submission.attachments} clubId={task.clubId} taskId={task.id} />}

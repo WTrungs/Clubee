@@ -56,8 +56,7 @@ export function ClubLayout() {
     return (
       <EmptyState
         icon={CalendarHeart}
-        title={`Bạn là khách ban tổ chức của ${value.club.name}`}
-        description="Bạn chỉ xem được các sự kiện mình đang tham gia ban tổ chức, không xem được dữ liệu khác của CLB."
+        title={`Bạn là khách ban tổ chức của ${value.club.name}, chỉ xem được sự kiện mình tham gia`}
         action={
           <Button asChild size="sm">
             <Link to={eventsPath}>Xem sự kiện</Link>

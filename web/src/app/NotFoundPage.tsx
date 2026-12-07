@@ -11,7 +11,6 @@ export function NotFoundPage() {
     <EmptyState
       icon={Compass}
       title="Không tìm thấy trang"
-      description="Đường dẫn có thể đã sai hoặc trang không còn tồn tại."
       action={
         <Button asChild variant="outline">
           <Link to={homeOf(accountType)}>{accountType === 'ADMIN' ? 'Về trang quản trị' : 'Về danh sách CLB'}</Link>

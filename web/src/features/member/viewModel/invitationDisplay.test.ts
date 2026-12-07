@@ -20,9 +20,9 @@ describe('invitation display (FR-MEM-01)', () => {
     expect(invitationTitle({ kind: 'LINK', email: null })).toBe('Liên kết mời')
     expect(invitationTitle({ kind: 'EMAIL', email: 'tu.chau@demo.test' })).toBe('tu.chau@demo.test')
     const base = { expiresAt: '2026-11-20T09:00:00+07:00', revokedAt: '2026-11-16T10:30:00+07:00', revokedBy: { id: 'u-anh', fullName: 'Nguyễn Minh Anh' } }
-    expect(invitationStateLine({ ...base, status: 'ACTIVE' })).toBe('Còn hiệu lực đến 20/11/2026 09:00')
-    expect(invitationStateLine({ ...base, status: 'EXPIRED' })).toBe('Hết hạn lúc 20/11/2026 09:00')
-    expect(invitationStateLine({ ...base, status: 'REVOKED' })).toBe('Thu hồi lúc 16/11/2026 10:30 bởi Nguyễn Minh Anh')
+    expect(invitationStateLine({ ...base, status: 'ACTIVE' })).toBe('Còn hiệu lực đến 09:00 20/11/2026')
+    expect(invitationStateLine({ ...base, status: 'EXPIRED' })).toBe('Hết hạn lúc 09:00 20/11/2026')
+    expect(invitationStateLine({ ...base, status: 'REVOKED' })).toBe('Thu hồi lúc 10:30 16/11/2026 bởi Nguyễn Minh Anh')
     expect(invitationStateLine({ ...base, status: 'USED' })).toBe('Người được mời đã dùng để gửi yêu cầu gia nhập')
   })
 

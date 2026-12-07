@@ -9,7 +9,7 @@ import { canAccessClub, personRef } from '../mockMembers'
 import { PREFERENCE_CATEGORIES, preferenceRecordOf, toPreferences } from '../mockNotificationPreferences'
 import { nowIso } from '../mockTime'
 
-const CATEGORIES: NotificationCategory[] = ['MEMBERSHIP', 'POSITION', 'TASK', 'EVENT', 'SESSION', 'FINANCE', 'TERM', 'ANNOUNCEMENT', 'RECRUITMENT']
+const CATEGORIES: NotificationCategory[] = ['MEMBERSHIP', 'POSITION', 'TASK', 'EVENT', 'SESSION', 'FINANCE', 'TERM', 'ANNOUNCEMENT', 'RECRUITMENT', 'ASSET']
 
 const clubNameOf = (clubId: string | null) => (clubId ? (db.clubs.find((club) => club.id === clubId)?.name ?? null) : null)
 

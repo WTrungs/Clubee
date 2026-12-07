@@ -9,6 +9,11 @@ export const recruitmentQueryKeys = {
   open: (q: string, page: number) => ['recruitments', 'open', q, page] as const,
   public: (recruitmentId: string) => ['recruitments', 'public', recruitmentId] as const,
   mine: ['recruitments', 'mine'] as const,
+  interviewSlots: (clubId: string, recruitmentId: string) => ['recruitments', 'interviews', clubId, recruitmentId] as const,
+  interviewRound: (clubId: string, recruitmentId: string, roundId: string) => ['recruitments', 'interviews', clubId, recruitmentId, roundId] as const,
+  myInterview: (recruitmentId: string) => ['recruitments', 'myInterview', recruitmentId] as const,
+  judging: (clubId: string, recruitmentId: string) => ['recruitments', 'judging', clubId, recruitmentId] as const,
+  scorecards: (clubId: string, applicationId: string) => ['recruitments', 'scorecards', clubId, applicationId] as const,
   proposal: (clubId: string, recruitmentId: string) => ['recruitments', 'proposal', clubId, recruitmentId] as const,
   results: (clubId: string, recruitmentId: string, outcome: string, page: number) => ['recruitments', 'applications', clubId, recruitmentId, 'results', outcome, page] as const,
 }

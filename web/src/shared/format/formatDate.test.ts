@@ -23,7 +23,7 @@ describe('formatDate', () => {
   })
 
   it('joins date and time', () => {
-    expect(formatDateTime('2026-11-02T18:30:00+07:00')).toBe('02/11/2026 18:30')
+    expect(formatDateTime('2026-11-02T18:30:00+07:00')).toBe('18:30 02/11/2026')
   })
 
   it('prefixes a capitalised Vietnamese weekday', () => {

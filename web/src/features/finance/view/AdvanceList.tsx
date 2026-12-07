@@ -4,6 +4,7 @@ import { useId } from 'react'
 import { formatMoney } from '@/shared/format/formatMoney'
 import { itemVariants, listVariants } from '@/shared/motion/presets'
 import { Badge } from '@/shared/ui/Badge'
+import { FilterBar, FilterSection } from '@/shared/ui/FilterMenu'
 import { FilterChip, Pagination, SearchInput } from '@/shared/ui/ListControls'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/StateViews'
@@ -25,7 +26,7 @@ function AdvanceRow({ advance, onOpen }: { advance: AdvanceSummary; onOpen: (id:
         <span className="block truncate text-sm font-semibold">{advance.purpose}</span>
         <span className="block text-xs text-muted-foreground">
           {advance.requester.fullName}
-          {settle ? ` · ${settle}` : ''}
+          {settle ? ` - ${settle}` : ''}
         </span>
         <span className="flex flex-wrap gap-1.5">
           <Badge tone={status.tone}>{status.label}</Badge>
@@ -49,14 +50,29 @@ export function AdvanceList({ vm }: { vm: AdvanceListViewModel }) {
             <HandCoins aria-hidden className="size-5 text-muted-foreground" />
             Tạm ứng
           </h2>
-          <SearchInput label="Tìm tạm ứng" placeholder="Tìm theo mục đích, người ứng…" value={vm.keyword} onValueChange={vm.setKeyword} className="sm:max-w-md" />
-          <div role="group" aria-label="Lọc tạm ứng" className="flex flex-wrap gap-2">
-            {vm.filters.map((item) => (
-              <FilterChip key={item.key} label={item.label} selected={vm.filter === item.key} onToggle={() => vm.setFilter(item.key)} />
-            ))}
-            <FilterChip label="Của tôi" selected={vm.mine} onToggle={() => vm.setMine(!vm.mine)} />
-            <FilterChip label="Quá hạn" selected={vm.overdue} onToggle={() => vm.setOverdue(!vm.overdue)} />
-          </div>
+          <FilterBar
+            search={<SearchInput label="Tìm tạm ứng" placeholder="Tìm theo mục đích, người ứng…" value={vm.keyword} onValueChange={vm.setKeyword} />}
+            active={[
+              ...(vm.filter !== 'OPEN' ? [{ key: 'status', label: vm.filters.find((item) => item.key === vm.filter)?.label ?? '', onRemove: () => vm.setFilter('OPEN') }] : []),
+              ...(vm.mine ? [{ key: 'mine', label: 'Của tôi', onRemove: () => vm.setMine(false) }] : []),
+              ...(vm.overdue ? [{ key: 'overdue', label: 'Quá hạn', onRemove: () => vm.setOverdue(false) }] : []),
+            ]}
+            onClear={() => {
+              vm.setFilter('OPEN')
+              vm.setMine(false)
+              vm.setOverdue(false)
+            }}
+          >
+            <FilterSection title="Tình trạng">
+              {vm.filters.map((item) => (
+                <FilterChip key={item.key} label={item.label} selected={vm.filter === item.key} onToggle={() => vm.setFilter(item.key)} />
+              ))}
+            </FilterSection>
+            <FilterSection title="Khác">
+              <FilterChip label="Của tôi" selected={vm.mine} onToggle={() => vm.setMine(!vm.mine)} />
+              <FilterChip label="Quá hạn" selected={vm.overdue} onToggle={() => vm.setOverdue(!vm.overdue)} />
+            </FilterSection>
+          </FilterBar>
         </header>
         <div className="p-2">
           {vm.loading && (
@@ -70,7 +86,6 @@ export function AdvanceList({ vm }: { vm: AdvanceListViewModel }) {
             <EmptyState
               icon={HandCoins}
               title={filtered ? 'Không có tạm ứng phù hợp' : 'Chưa có tạm ứng đang mở'}
-              description={filtered ? 'Thử đổi bộ lọc hoặc từ khóa.' : 'Tạm ứng đang chờ duyệt, chờ ghi đã ứng hoặc chưa quyết toán sẽ hiện ở đây.'}
               className="border-0"
             />
           )}
@@ -85,7 +100,7 @@ export function AdvanceList({ vm }: { vm: AdvanceListViewModel }) {
           )}
         </div>
       </section>
-      <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} />
+      <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} />
     </>
   )
 }

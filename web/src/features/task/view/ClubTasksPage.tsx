@@ -24,7 +24,6 @@ export function ClubTasksPage() {
       <PageHeader
         eyebrow={club.name}
         title="Công việc"
-        description="Việc trong các ban, tiểu ban bạn tham gia hoặc phụ trách."
         actions={
           canAssign && (
             <Button onClick={() => setAssignOpen(true)}>

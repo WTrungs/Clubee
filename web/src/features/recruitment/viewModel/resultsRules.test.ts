@@ -102,7 +102,7 @@ describe('finalizing results (FR-REC-07)', () => {
     }
     const tu = await bodyOf('u-tu')
     expect(tu).toMatchObject({ title: 'Tuyển thành viên học kỳ 1 năm học 2026–2027: Trúng tuyển', target: { type: 'APPLICATION', id: 'rec-guitar-k1' } })
-    expect(tu?.body).toMatch(/^Bạn trúng tuyển vào ban Chuyên môn\. Nhận kết quả trước \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}\.$/)
+    expect(tu?.body).toMatch(/^Bạn trúng tuyển vào ban Chuyên môn\. Nhận kết quả trước \d{2}:\d{2} \d{2}\/\d{2}\/\d{4}\.$/)
     expect((await bodyOf('u-tam'))?.body).toBe('Bạn ở danh sách dự bị của ban Chuyên môn, thứ tự 1. CLB sẽ báo nếu có chỗ.')
     expect((await bodyOf('u-yen'))?.body).toBe('Cảm ơn bạn đã ứng tuyển. Lần này bạn chưa trúng tuyển.')
     signInAs('u-tu')

@@ -14,7 +14,7 @@ const membership = (clubId: string, memberStatus: ClubMembershipSummary['memberS
   clubId,
   clubName: clubId,
   shortName: clubId,
-  logoUrl: null,
+  logoUrl: null, coverUrl: null,
   field: '',
   memberStatus,
   departmentName: null,

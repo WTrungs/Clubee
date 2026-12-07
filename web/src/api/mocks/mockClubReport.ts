@@ -4,6 +4,7 @@ import type { ReportRange } from '@/features/report/model/reportPeriodTypes'
 import { toVnDateKey } from '@/shared/format/formatDate'
 import { db, type DbClub, type DbDepartment } from './db'
 import { attendanceRecordsOf, tallyAttendance } from './mockAttendanceStats'
+import { isLoanOverdue } from './mockAssets'
 import { fundBalance } from './mockFinance'
 import { buildFinanceReport } from './mockFinanceReport'
 import { ROSTER_STATUSES, personRef } from './mockMembers'
@@ -50,6 +51,9 @@ export function clubReport(club: DbClub, range: ReportRange): ClubReport {
   const events = db.events.filter((event) => event.clubId === club.id && event.status !== 'DRAFT' && inRange(toVnDateKey(event.startAt), range))
   const finance = buildFinanceReport(club, range, { category: null, eventId: null })
   const funds = db.funds.filter((fund) => fund.clubId === club.id)
+  const assets = db.assets.filter((asset) => asset.clubId === club.id)
+  const loans = db.assetLoans.filter((loan) => loan.clubId === club.id)
+  const sum = (pick: (asset: (typeof assets)[number]) => number) => assets.reduce((total, asset) => total + pick(asset), 0)
   return {
     club: { id: club.id, name: club.name },
     range,
@@ -75,6 +79,18 @@ export function clubReport(club: DbClub, range: ReportRange): ClubReport {
       net: finance.net,
       generalBalance: funds.filter((fund) => fund.kind === 'GENERAL').reduce((total, fund) => total + fundBalance(fund.id), 0),
       eventFundsBalance: funds.filter((fund) => fund.kind === 'EVENT').reduce((total, fund) => total + fundBalance(fund.id), 0),
+    },
+    assets: {
+      assetCount: assets.length,
+      good: sum((asset) => asset.quantities.good),
+      damaged: sum((asset) => asset.quantities.damaged),
+      lost: sum((asset) => asset.quantities.lost),
+      disposed: sum((asset) => asset.quantities.disposed),
+      heldValue: sum((asset) => (asset.unitValue ?? 0) * (asset.quantities.good + asset.quantities.damaged)),
+      onLoan: loans.filter((loan) => loan.status === 'ON_LOAN').reduce((total, loan) => total + loan.quantity, 0),
+      overdueLoans: loans.filter((loan) => isLoanOverdue(loan)).length,
+      loansInRange: loans.filter((loan) => loan.decidedAt !== null && loan.status !== 'REJECTED' && inRange(toVnDateKey(loan.decidedAt), range)).length,
+      incidentsInRange: db.assetIncidents.filter((incident) => incident.clubId === club.id && inRange(toVnDateKey(incident.reportedAt), range)).length,
     },
   }
 }

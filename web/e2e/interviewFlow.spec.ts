@@ -1,0 +1,110 @@
+import { expect, test } from '@playwright/test'
+import { expectNoHorizontalScroll, loginAs, openNavLink, settleToast, snap, switchUser } from './helpers.ts'
+
+/** Ngày dd/mm/yyyy cách hôm nay `days` ngày theo giờ Việt Nam. */
+function vnDateText(days: number): string {
+  const date = new Date(Date.now() + 7 * 3600_000 + days * 86_400_000)
+  return `${String(date.getUTCDate()).padStart(2, '0')}/${String(date.getUTCMonth() + 1).padStart(2, '0')}/${date.getUTCFullYear()}`
+}
+
+test.describe('Ca phỏng vấn (FR-REC-05)', () => {
+  test('ban chủ nhiệm thêm ca cho vòng Phỏng vấn, thấy ca đủ chỗ và người đã chọn', async ({ page }, testInfo) => {
+    await loginAs(page, 'anh.nguyen@demo.test')
+    await page.goto('/clubs/c-guitar/recruitments/rec-guitar-k1?tab=interviews')
+    const slots = page.getByRole('list', { name: 'Ca phỏng vấn' })
+    await expect(slots.getByRole('listitem').filter({ hasText: 'Đủ chỗ (1/1)' })).toContainText('Châu Minh Tú')
+
+    await page.getByRole('button', { name: 'Thêm ca' }).click()
+    const sheet = page.getByRole('dialog', { name: 'Thêm ca phỏng vấn' })
+    await sheet.getByRole('textbox', { name: 'Ngày' }).fill(vnDateText(14))
+    await sheet.getByRole('textbox', { name: 'Bắt đầu' }).fill('19:00')
+    await sheet.getByRole('textbox', { name: 'Kết thúc' }).fill('18:00')
+    await sheet.getByRole('textbox', { name: 'Nơi phỏng vấn' }).fill('Phòng họp C3')
+    await sheet.getByRole('textbox', { name: 'Sức chứa' }).fill('4')
+    await sheet.getByRole('checkbox', { name: 'Đặng Khánh Linh' }).check()
+    await sheet.getByRole('button', { name: 'Thêm ca' }).click()
+    await expect(sheet.getByText('Giờ kết thúc phải sau giờ bắt đầu.')).toBeVisible()
+    await sheet.getByRole('textbox', { name: 'Kết thúc' }).fill('20:30')
+    await expectNoHorizontalScroll(page)
+    await snap(page, testInfo, 'interviewSlotForm', { fullPage: false })
+    await sheet.getByRole('button', { name: 'Thêm ca' }).click()
+    await settleToast(page, 'Đã thêm ca và báo ứng viên đang ở vòng này.')
+    await expect(slots.getByRole('listitem').filter({ hasText: 'Phòng họp C3' })).toContainText('Đã chọn 0/4')
+    await expectNoHorizontalScroll(page)
+    await snap(page, testInfo, 'interviewSlots')
+  })
+
+  test('ứng viên vừa qua vòng lọc chọn ca, ca đủ chỗ bị khóa; ban chủ nhiệm thấy giờ ca khi xét vòng', async ({ page }, testInfo) => {
+    await loginAs(page, 'anh.nguyen@demo.test')
+    await page.goto('/clubs/c-guitar/recruitments/rec-guitar-k1?tab=rounds')
+    await page.getByRole('list', { name: 'Đơn theo vòng' }).getByRole('button', { name: 'Đạt: Hồ Tấn Đạt' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Xét vòng: Hồ Tấn Đạt' })
+    await dialog.getByRole('textbox', { name: /^Điểm/ }).fill('80')
+    await dialog.getByRole('button', { name: 'Ghi Đạt' }).click()
+    await settleToast(page, 'Hồ Tấn Đạt đạt vòng này.')
+
+    // Đi trong app (không tải lại trang) để giữ kết quả vòng vừa ghi ở mock.
+    await switchUser(page, 'Nguyễn Minh Anh', 'dat.ho@demo.test')
+    await openNavLink(page, 'Tìm CLB')
+    await page.getByRole('tab', { name: 'Đơn của tôi' }).click()
+    await page.getByRole('list', { name: 'Đơn của tôi' }).getByRole('listitem').filter({ hasText: '2026–2027' }).getByRole('link', { name: 'Xem đợt tuyển' }).click()
+    const section = page.getByRole('region', { name: 'Ca phỏng vấn' })
+    const options = section.getByRole('list', { name: 'Các ca' })
+    const fullSlot = options.getByRole('listitem').filter({ hasText: 'Đủ chỗ' })
+    await expect(fullSlot.getByRole('button', { name: /^Chọn ca/ })).toBeDisabled()
+    await options.getByRole('listitem').filter({ hasText: 'Còn 3 chỗ' }).getByRole('button', { name: /^Chọn ca/ }).click()
+    await expect(page.getByText(/^Đã chọn ca /)).toBeVisible()
+    await expect(section).toContainText('Ca đã chọn:')
+    await expect(options.getByRole('listitem').filter({ hasText: 'Ca của bạn' })).toContainText('Phòng tập A2.101')
+    await expect(page.getByRole('region', { name: 'Đơn của bạn' })).toContainText('Ca phỏng vấn:')
+    await expectNoHorizontalScroll(page)
+    await snap(page, testInfo, 'interviewBooking')
+
+    // Đăng nhập lại thì về trang đang xem, nên về CLB của tôi trước khi đổi người.
+    await openNavLink(page, 'CLB của tôi')
+    await switchUser(page, 'Hồ Tấn Đạt', 'anh.nguyen@demo.test')
+    await page.getByRole('button', { name: /^CLB Guitar Sinh viên/ }).click()
+    await openNavLink(page, 'Tuyển thành viên')
+    await page.getByRole('link', { name: /Tuyển thành viên học kỳ 1 năm học 2026–2027/ }).click()
+    await page.getByRole('tab', { name: 'Lọc theo vòng' }).click()
+    await page.getByRole('group', { name: 'Chọn vòng' }).getByRole('button', { name: /Vòng 2: Phỏng vấn/ }).click()
+    await expect(page.getByRole('list', { name: 'Đơn theo vòng' }).getByRole('listitem').filter({ hasText: 'Hồ Tấn Đạt' })).toContainText('Ca phỏng vấn:')
+  })
+
+  test('giám khảo khai quan hệ rồi chấm phiếu (FR-REC-06); người có quan hệ không chấm; chủ nhiệm thấy điểm trung bình điền sẵn', async ({ page }, testInfo) => {
+    await loginAs(page, 'linh.dang@demo.test')
+    await page.goto('/clubs/c-guitar/recruitments/rec-guitar-k1?tab=judging')
+    const rows = page.getByRole('list', { name: 'Đơn cần chấm' })
+    await rows.getByRole('button', { name: 'Khai quan hệ: Hồ Tấn Đạt' }).click()
+    const sheet = page.getByRole('dialog', { name: 'Phiếu chấm: Hồ Tấn Đạt' })
+    await sheet.getByRole('radio', { name: 'Không có quan hệ' }).click()
+    await sheet.getByRole('button', { name: 'Gửi khai báo' }).click()
+    await sheet.getByRole('textbox', { name: /Cảm âm, giữ nhịp/ }).fill('36')
+    await sheet.getByRole('textbox', { name: /Thái độ, cam kết/ }).fill('27')
+    await sheet.getByRole('textbox', { name: /Làm việc nhóm/ }).fill('27')
+    await expect(sheet).toContainText('Tổng quy ra thang 100: 90')
+    await sheet.getByRole('radio', { name: 'Đạt' }).click()
+    await expectNoHorizontalScroll(page)
+    await snap(page, testInfo, 'judgingScorecard', { fullPage: false })
+    await sheet.getByRole('button', { name: 'Nộp phiếu' }).click()
+    await settleToast(page, 'Đã lưu phiếu chấm Hồ Tấn Đạt: 90/100.')
+    await expect(rows.getByRole('listitem').filter({ hasText: 'Hồ Tấn Đạt' })).toContainText('Đã chấm 90/100')
+    await expectNoHorizontalScroll(page)
+    await snap(page, testInfo, 'judgingList')
+
+    await switchUser(page, 'Đặng Khánh Linh', 'ha.le@demo.test')
+    await page.getByRole('tab', { name: 'Chấm phiếu' }).click()
+    const tu = rows.getByRole('listitem').filter({ hasText: 'Châu Minh Tú' })
+    await expect(tu).toContainText('Có quan hệ, không chấm')
+    await expect(tu.getByRole('button')).toHaveCount(0)
+
+    await switchUser(page, 'Lê Thu Hà', 'anh.nguyen@demo.test')
+    await page.getByRole('tab', { name: 'Lọc theo vòng' }).click()
+    await page.getByRole('list', { name: 'Đơn theo vòng' }).getByRole('button', { name: 'Đạt: Hồ Tấn Đạt' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Xét vòng: Hồ Tấn Đạt' })
+    await expect(dialog.getByRole('region', { name: 'Phiếu chấm' })).toContainText('trung bình 90/100')
+    await expect(dialog.getByRole('textbox', { name: /^Điểm/ })).toHaveValue('90')
+    await expectNoHorizontalScroll(page)
+    await snap(page, testInfo, 'judgingAverage', { fullPage: false })
+  })
+})

@@ -40,7 +40,7 @@ export function TabsBar({ items, active, className, ...props }: TabsBarProps) {
         <TabsPrimitive.Trigger
           key={item.value}
           value={item.value}
-          className="relative flex h-11 shrink-0 items-center gap-2 px-3 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground data-[state=active]:text-foreground"
+          className="relative flex h-11 shrink-0 items-center gap-2 px-2.5 text-sm sm:px-3 font-semibold text-muted-foreground transition-colors hover:text-foreground data-[state=active]:text-foreground"
         >
           {item.label}
           {item.count !== undefined && (

@@ -10,6 +10,7 @@ import { ConflictBanner } from '@/shared/ui/ConflictBanner'
 import { FormAlert } from '@/shared/ui/FormAlert'
 import { FormField } from '@/shared/ui/FormField'
 import { Input } from '@/shared/ui/Input'
+import { FilterBar, FilterSection } from '@/shared/ui/FilterMenu'
 import { FilterChip, Pagination } from '@/shared/ui/ListControls'
 import { Sheet, SheetContent } from '@/shared/ui/Sheet'
 import { Skeleton } from '@/shared/ui/Skeleton'
@@ -58,7 +59,7 @@ function CreatePanel({ vm }: { vm: InvitationsViewModel }) {
       {vm.created && (
         <div role="status" className="space-y-2 rounded-2xl bg-status-success-soft p-4">
           <p className="text-sm font-semibold text-status-success">
-            {vm.created.kind === 'EMAIL' ? `Đã mời ${vm.created.email ?? ''}` : 'Liên kết mới'} · hết hạn {formatDateTime(vm.created.expiresAt)}
+            {vm.created.kind === 'EMAIL' ? `Đã mời ${vm.created.email ?? ''}` : 'Liên kết mới'} - hết hạn {formatDateTime(vm.created.expiresAt)}
           </p>
           <p className="text-sm break-all">{invitationUrl(vm.created.token)}</p>
           <Button size="sm" variant="outline" onClick={() => void vm.copy(vm.created?.token ?? '', 'created')}>
@@ -88,7 +89,7 @@ function InvitationItem({ invitation, vm }: { invitation: Invitation; vm: Invita
           <p className="text-xs text-muted-foreground">{invitationStateLine(invitation)}</p>
           <p className="text-xs text-muted-foreground">
             Tạo bởi {invitation.createdBy.fullName} lúc {formatDateTime(invitation.createdAt)}
-            {uses && ` · ${uses}`}
+            {uses && ` - ${uses}`}
           </p>
         </div>
         <Badge tone={display.tone}>{display.label}</Badge>
@@ -135,11 +136,16 @@ function InvitationList({ vm }: { vm: InvitationsViewModel }) {
       <h3 id={titleId} className="text-sm font-bold">
         Lời mời đã tạo
       </h3>
-      <div role="group" aria-label="Lọc lời mời" className="flex flex-wrap gap-2">
-        {INVITATION_FILTERS.map((filter) => (
-          <FilterChip key={filter.value || 'all'} label={filter.label} selected={vm.status === filter.value} onToggle={() => vm.setStatus(filter.value)} />
-        ))}
-      </div>
+      <FilterBar
+        active={vm.status ? [{ key: 'status', label: INVITATION_FILTERS.find((filter) => filter.value === vm.status)?.label ?? '', onRemove: () => vm.setStatus('') }] : []}
+        onClear={() => vm.setStatus('')}
+      >
+        <FilterSection title="Tình trạng">
+          {INVITATION_FILTERS.map((filter) => (
+            <FilterChip key={filter.value || 'all'} label={filter.label} selected={vm.status === filter.value} onToggle={() => vm.setStatus(filter.value)} />
+          ))}
+        </FilterSection>
+      </FilterBar>
       <ConflictBanner show={vm.conflict} onReload={vm.reloadAfterConflict} message="Lời mời vừa được người khác thay đổi. Tải lại danh sách rồi thử lại." />
       {vm.loading && (
         <div className="space-y-3" role="status" aria-label="Đang tải lời mời">
@@ -149,7 +155,7 @@ function InvitationList({ vm }: { vm: InvitationsViewModel }) {
       )}
       {vm.error && <ErrorState error={vm.error} onRetry={vm.refetch} />}
       {!vm.loading && !vm.error && vm.invitations.length === 0 && (
-        <EmptyState icon={Inbox} title={vm.status ? 'Không có lời mời phù hợp' : 'Chưa có lời mời nào'} description="Tạo liên kết hoặc mời qua email ở phía trên." />
+        <EmptyState icon={Inbox} title={vm.status ? 'Không có lời mời phù hợp' : 'Chưa có lời mời nào'} />
       )}
       {!vm.error && vm.invitations.length > 0 && (
         <motion.ul variants={listVariants} initial="initial" animate="animate" key={`${vm.status}-${vm.page}`} className="space-y-3">
@@ -158,7 +164,7 @@ function InvitationList({ vm }: { vm: InvitationsViewModel }) {
           ))}
         </motion.ul>
       )}
-      {!vm.error && <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} />}
+      {!vm.error && <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} />}
     </section>
   )
 }

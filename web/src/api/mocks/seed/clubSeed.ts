@@ -19,6 +19,8 @@ export interface DbClub {
   description: string
   foundedOn: string
   logoUrl: string | null
+  /** Ảnh bìa (FR-CLB-02); chưa có thì giao diện dùng khối màu thương hiệu. */
+  coverUrl: string | null
   /** Liên hệ công khai, ai cũng xem được (SRS 3.5). */
   contactEmail: string | null
   contactPhone: string | null
@@ -30,6 +32,8 @@ export interface DbClub {
   /** Tham số CLB ở SRS 9.2. */
   collectsStudentId: boolean
   probationStep: boolean
+  /** FR-KPI-05: hiện bảng xếp hạng điểm đóng góp cho mọi thành viên. */
+  contributionLeaderboardEnabled: boolean
   /** Ngưỡng chi bắt buộc chứng từ (BR-FIN-03); sửa ở FR-CLB-03. */
   expenseReceiptThreshold: number
   /** Số phút mở điểm danh trước giờ bắt đầu (BR-ATT-02). */
@@ -67,6 +71,7 @@ export const DEFAULT_ATTENDANCE_EDIT_HOURS = 48
 /** Tham số chưa từng sửa: theo mặc định SRS 9.2. */
 export const defaultClubSettings = () => ({
   probationStep: true,
+  contributionLeaderboardEnabled: false,
   expenseReceiptThreshold: DEFAULT_RECEIPT_THRESHOLD,
   attendanceLeadMinutes: DEFAULT_ATTENDANCE_LEAD_MINUTES,
   attendanceQrRotateSeconds: DEFAULT_QR_ROTATE_SECONDS,
@@ -94,7 +99,8 @@ export function createClubSeed(): DbClub[] {
       field: 'Âm nhạc',
       description: 'Nơi những bạn yêu guitar cùng tập luyện, biểu diễn và tổ chức các đêm nhạc gây quỹ.',
       foundedOn: '2016-09-15',
-      logoUrl: null,
+      logoUrl: '/mockMedia/clubs/guitarLogo.jpg',
+      coverUrl: '/mockMedia/clubs/guitarCover.jpg',
       contactEmail: 'guitar.gsv@demo.test',
       contactPhone: null,
       contactUrl: 'https://example.com/clb-guitar',
@@ -116,7 +122,8 @@ export function createClubSeed(): DbClub[] {
       field: 'Ngoại ngữ',
       description: 'Sinh hoạt nói tiếng Anh hằng tuần, tổ chức cuộc thi hùng biện và trại hè ngoại ngữ.',
       foundedOn: '2014-03-01',
-      logoUrl: null,
+      logoUrl: '/mockMedia/clubs/englishLogo.jpg',
+      coverUrl: '/mockMedia/clubs/englishCover.jpg',
       contactEmail: 'ecc@demo.test',
       contactPhone: null,
       contactUrl: null,
@@ -134,7 +141,8 @@ export function createClubSeed(): DbClub[] {
       field: 'Tình nguyện',
       description: 'Các chiến dịch môi trường, hiến máu và mùa hè tình nguyện cho cộng đồng.',
       foundedOn: '2012-05-19',
-      logoUrl: null,
+      logoUrl: '/mockMedia/clubs/volunteerLogo.jpg',
+      coverUrl: '/mockMedia/clubs/volunteerCover.jpg',
       contactEmail: null,
       contactPhone: null,
       contactUrl: null,

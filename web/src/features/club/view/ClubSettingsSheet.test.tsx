@@ -93,7 +93,7 @@ describe('ClubSettingsSheet (FR-CLB-03, NFR-REL-01)', () => {
     queryClient.removeQueries({ queryKey: clubQueryKeys.settings('c-guitar') })
     server.use(http.get('*/clubs/:clubId/settings', () => problem(503, 'Máy chủ đang bận.', 'UNAVAILABLE')))
     await user.click(screen.getByRole('button', { name: 'Mở tham số' }))
-    expect(await screen.findByText('Máy chủ đang bận.')).toBeInTheDocument()
+    expect(await screen.findByText('Không tải được dữ liệu')).toBeInTheDocument()
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Tham số CLB' })).not.toBeInTheDocument())
   })

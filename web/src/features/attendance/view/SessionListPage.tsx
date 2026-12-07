@@ -2,7 +2,7 @@ import { motion } from 'motion/react'
 import { CalendarPlus, CalendarX2 } from 'lucide-react'
 import { listVariants } from '@/shared/motion/presets'
 import { Button } from '@/shared/ui/Button'
-import { NativeSelect } from '@/shared/ui/Input'
+import { FilterBar, FilterSelect } from '@/shared/ui/FilterMenu'
 import { Pagination, SearchInput } from '@/shared/ui/ListControls'
 import { PageHeader } from '@/shared/ui/PageHeader'
 import { Skeleton } from '@/shared/ui/Skeleton'
@@ -14,14 +14,11 @@ import { SessionFormSheet } from './SessionFormSheet'
 
 export function SessionListPage() {
   const vm = useSessionListViewModel()
-  const filtered = vm.keyword !== '' || vm.scopeFilter !== ''
-
   return (
     <div>
       <PageHeader
         eyebrow={vm.clubName}
         title="Sinh hoạt"
-        description="Buổi sinh hoạt của CLB và các ban."
         actions={
           vm.scopes.length > 0 && (
             <Button onClick={() => vm.setFormOpen(true)}>
@@ -36,9 +33,17 @@ export function SessionListPage() {
         <TabsBar items={SESSION_TABS} active={vm.when} aria-label="Thời gian" />
       </Tabs>
 
-      <div className="mb-5 flex flex-col gap-3 sm:flex-row">
-        <SearchInput label="Tìm buổi sinh hoạt" placeholder="Tìm theo tên, địa điểm…" value={vm.keyword} onValueChange={vm.setKeyword} className="sm:max-w-md sm:flex-1" />
-        <NativeSelect aria-label="Lọc theo phạm vi" value={vm.scopeFilter} onChange={(event) => vm.setScopeFilter(event.target.value)} className="sm:w-56">
+      <FilterBar
+        className="mb-5"
+        search={<SearchInput label="Tìm buổi sinh hoạt" placeholder="Tìm theo tên, địa điểm…" value={vm.keyword} onValueChange={vm.setKeyword} />}
+        active={
+          vm.scopeFilter
+            ? [{ key: 'scope', label: vm.scopeFilter === 'CLUB' ? 'Toàn CLB' : `Ban ${vm.departments.find((department) => department.id === vm.scopeFilter)?.name ?? ''}`, onRemove: () => vm.setScopeFilter('') }]
+            : []
+        }
+        onClear={() => vm.setScopeFilter('')}
+      >
+        <FilterSelect label="Phạm vi" value={vm.scopeFilter} onValueChange={vm.setScopeFilter}>
           <option value="">Mọi phạm vi</option>
           <option value="CLUB">Toàn CLB</option>
           {vm.departments.map((department) => (
@@ -46,8 +51,8 @@ export function SessionListPage() {
               Ban {department.name}
             </option>
           ))}
-        </NativeSelect>
-      </div>
+        </FilterSelect>
+      </FilterBar>
       {vm.scopesError && (
         <p role="alert" className="-mt-2 mb-5 flex flex-wrap items-center gap-2 text-sm text-status-danger">
           Không tải được quyền tạo buổi: {vm.scopesError}
@@ -77,7 +82,6 @@ export function SessionListPage() {
         <EmptyState
           icon={CalendarX2}
           title={vm.when === 'UPCOMING' ? 'Chưa có buổi sắp tới' : 'Chưa có buổi đã qua'}
-          description={filtered ? 'Thử từ khóa hoặc phạm vi khác.' : vm.when === 'UPCOMING' ? 'Buổi mới tạo sẽ hiện ở đây.' : 'Buổi đã kết thúc sẽ hiện ở đây.'}
         />
       )}
       {!vm.loading && vm.sessions.length > 0 && (
@@ -87,7 +91,7 @@ export function SessionListPage() {
           ))}
         </motion.ul>
       )}
-      <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} />
+      <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} />
 
       <SessionFormSheet clubId={vm.clubId} clubName={vm.clubName} scopes={vm.scopes} open={vm.formOpen} onOpenChange={vm.setFormOpen} />
     </div>

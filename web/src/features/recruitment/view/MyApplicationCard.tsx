@@ -1,5 +1,5 @@
 import { CircleCheck, CircleX, Undo2 } from 'lucide-react'
-import { formatDateTime } from '@/shared/format/formatDate'
+import { formatDateTime, formatTimeRange } from '@/shared/format/formatDate'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog'
@@ -14,7 +14,7 @@ export function MyApplicationCard({ application, vm, showRecruitment = false }: 
     <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="min-w-0 font-semibold [overflow-wrap:anywhere]">{showRecruitment ? application.recruitment.name : 'Đơn của bạn'}</p>
-        <Badge tone={status.tone} dot>
+        <Badge tone={status.tone}>
           {status.label}
         </Badge>
       </div>
@@ -29,9 +29,14 @@ export function MyApplicationCard({ application, vm, showRecruitment = false }: 
             : `Ban ${application.outcome.departmentName}${application.status === 'ADMITTED' && application.outcome.respondBy ? `, nhận kết quả trước ${formatDateTime(application.outcome.respondBy)}` : ''}.`}
         </p>
       )}
+      {application.interview && (
+        <p className="text-sm">
+          <span className="font-semibold">Ca phỏng vấn:</span> {formatTimeRange(application.interview.startsAt, application.interview.endsAt)} - {application.interview.location}
+        </p>
+      )}
       <p className="text-xs text-muted-foreground">
         Nộp lúc {formatDateTime(application.submittedAt)}
-        {application.withdrawnAt && ` · rút lúc ${formatDateTime(application.withdrawnAt)}`}
+        {application.withdrawnAt && ` - rút lúc ${formatDateTime(application.withdrawnAt)}`}
       </p>
       {application.allowedActions.includes('RESPOND') && (
         <div className="flex flex-col gap-2 sm:flex-row">

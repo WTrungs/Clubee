@@ -31,4 +31,10 @@ export const demoAccounts: DemoAccount[] = [
     roleLabel: 'Thành viên',
     description: 'Nhận và nộp việc, đề xuất sự kiện, đăng ký tham dự.',
   },
+  {
+    email: 'admin@demo.test',
+    fullName: 'Quản trị hệ thống',
+    roleLabel: 'Quản trị',
+    description: 'Xem số liệu hệ thống, khóa và mở khóa tài khoản, duyệt chuyển quyền chủ nhiệm.',
+  },
 ]

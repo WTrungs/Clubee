@@ -50,9 +50,9 @@ export function formatTime(value: string | Date): string {
   return parts ? `${parts.hour}:${parts.minute}` : INVALID_DATE_TEXT
 }
 
-/** Ngày giờ dạng dd/mm/yyyy HH:mm theo giờ Việt Nam. */
+/** Giờ ngày dạng HH:mm dd/mm/yyyy theo giờ Việt Nam. */
 export function formatDateTime(value: string | Date): string {
-  return vnParts(value) ? `${formatDate(value)} ${formatTime(value)}` : INVALID_DATE_TEXT
+  return vnParts(value) ? `${formatTime(value)} ${formatDate(value)}` : INVALID_DATE_TEXT
 }
 
 /** Ví dụ: "Thứ Hai, 02/11/2026". */

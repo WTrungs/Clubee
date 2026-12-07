@@ -41,7 +41,7 @@ export function GuestCheckInSection({ clubId, eventId, day, canMark }: GuestChec
                 <p className="truncate text-sm font-semibold">{row.fullName}</p>
                 <p className="text-xs break-all text-muted-foreground">
                   Mã {row.code}
-                  {(row.emailHint ?? row.phoneHint) && ` · ${row.emailHint ?? row.phoneHint}`}
+                  {(row.emailHint ?? row.phoneHint) && ` - ${row.emailHint ?? row.phoneHint}`}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">

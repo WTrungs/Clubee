@@ -49,8 +49,8 @@ describe('member info form (FR-MEM-05)', () => {
   it('describes history lines and the subtitle', () => {
     expect(describeInfoChange({ field: 'joinedOn', from: '2025-09-01', to: '2025-09-15' })).toEqual({ label: 'Ngày gia nhập', from: '01/09/2025', to: '15/09/2025' })
     expect(describeInfoChange({ field: 'displayTitle', from: null, to: 'Bè trầm' })).toEqual({ label: 'Chức danh hiển thị', from: '(trống)', to: 'Bè trầm' })
-    expect(memberSubtitle({ displayTitle: 'Bè trầm', department: { id: 'd-music', name: 'Chuyên môn' }, status: 'ACTIVE' })).toBe('Bè trầm · Ban Chuyên môn · Chính thức')
-    expect(memberSubtitle({ displayTitle: null, department: null, status: 'ON_LEAVE' })).toBe('Chưa có ban · Tạm nghỉ')
+    expect(memberSubtitle({ displayTitle: 'Bè trầm', department: { id: 'd-music', name: 'Chuyên môn' }, status: 'ACTIVE' })).toBe('Bè trầm - Ban Chuyên môn - Chính thức')
+    expect(memberSubtitle({ displayTitle: null, department: null, status: 'ON_LEAVE' })).toBe('Chưa có ban - Tạm nghỉ')
   })
 })
 

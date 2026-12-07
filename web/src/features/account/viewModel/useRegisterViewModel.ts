@@ -1,11 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useForm, useWatch } from 'react-hook-form'
+import { useForm } from 'react-hook-form'
 import { getErrorMessage } from '@/api/apiError'
 import { applyServerFieldErrors } from '@/shared/form/applyServerFieldErrors'
 import { accountRepository } from '../model/accountRepository'
-import { passwordStrength, registerSchema, type RegisterValues } from './accountSchemas'
+import { registerSchema, type RegisterValues } from './accountSchemas'
 
 const SERVER_FIELDS = ['fullName', 'email', 'password'] as const
 
@@ -14,7 +14,6 @@ export function useRegisterViewModel() {
     resolver: zodResolver(registerSchema),
     defaultValues: { fullName: '', email: '', password: '', confirmPassword: '' },
   })
-  const password = useWatch({ control: form.control, name: 'password' })
   const [fieldErrorsApplied, setFieldErrorsApplied] = useState(false)
 
   const mutation = useMutation({
@@ -35,6 +34,5 @@ export function useRegisterViewModel() {
     errorMessage: mutation.error && !fieldErrorsApplied ? getErrorMessage(mutation.error) : null,
     /** FR-ACC-01: tài khoản ở Chờ xác thực cho đến khi bấm liên kết trong email. */
     registeredEmail: mutation.data?.email ?? null,
-    strength: passwordStrength(password),
   }
 }

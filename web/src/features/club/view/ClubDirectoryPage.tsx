@@ -15,6 +15,7 @@ import { Tabs, TabsBar, TabsContent } from '@/shared/ui/Tabs'
 import type { ClubDirectoryEntry } from '../model/clubTypes'
 import { directoryState, useClubDirectoryViewModel } from '../viewModel/useClubDirectoryViewModel'
 import { ClubContactList } from './ClubContactList'
+import { ClubCover } from './ClubCover'
 
 function ClubStatus({ entry, onJoin, onEnter }: { entry: ClubDirectoryEntry; onJoin: () => void; onEnter: () => void }) {
   const state = directoryState(entry)
@@ -67,12 +68,15 @@ function DirectoryPanel() {
       )}
       {vm.error && <ErrorState error={vm.error} onRetry={vm.refetch} />}
       {!vm.loading && !vm.error && vm.clubs.length === 0 && (
-        <EmptyState icon={SearchX} title="Không có CLB phù hợp" description={vm.keyword ? 'Thử tìm theo tên viết tắt hoặc lĩnh vực khác.' : 'Chưa có CLB nào đang hoạt động.'} />
+        <EmptyState icon={SearchX} title="Không có CLB phù hợp" />
       )}
       {!vm.error && vm.clubs.length > 0 && (
         <motion.ul key={vm.page} variants={listVariants} initial="initial" animate="animate" className="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {vm.clubs.map((entry) => (
-            <motion.li key={entry.id} variants={itemVariants} className="flex flex-col gap-4 rounded-2xl border bg-card p-5 shadow-sm">
+            <motion.li key={entry.id} variants={itemVariants} className="flex flex-col gap-4 overflow-hidden rounded-2xl border bg-card p-5 shadow-sm">
+              <div className="-mx-5 -mt-5">
+                <ClubCover coverUrl={entry.coverUrl} className="h-24 w-full" />
+              </div>
               <div className="flex items-start gap-3">
                 <ClubMonogram clubId={entry.id} shortName={entry.shortName} logoUrl={entry.logoUrl} />
                 <div className="min-w-0">
@@ -90,7 +94,7 @@ function DirectoryPanel() {
         </motion.ul>
       )}
       {!vm.error && (
-        <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} />
+        <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} />
       )}
 
       <JoinRequestDialog target={vm.joinTarget} onClose={vm.closeJoin} />
@@ -99,7 +103,7 @@ function DirectoryPanel() {
 }
 
 const TABS = [
-  { value: 'directory', label: 'Danh bạ' },
+  { value: 'directory', label: 'Danh sách CLB' },
   { value: 'recruitments', label: 'Đợt tuyển đang mở' },
   { value: 'applications', label: 'Đơn của tôi' },
 ]
@@ -110,7 +114,7 @@ export function ClubDirectoryPage() {
   const tab = TABS.find((candidate) => candidate.value === searchParams.get('tab'))?.value ?? 'directory'
   return (
     <div>
-      <PageHeader title="Tìm CLB" description="Các CLB, đội, nhóm đang hoạt động. Gửi yêu cầu gia nhập hoặc nộp đơn vào đợt tuyển đang mở." />
+      <PageHeader title="Tìm CLB" />
       <Tabs value={tab} onValueChange={(value) => setSearchParams(value === 'directory' ? {} : { tab: value }, { replace: true })}>
         <TabsBar aria-label="Tìm CLB" active={tab} items={TABS} />
         <TabsContent value="directory" className="pt-5">

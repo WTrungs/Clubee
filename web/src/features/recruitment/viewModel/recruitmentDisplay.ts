@@ -23,8 +23,8 @@ export const applicationStatusDisplay: Record<ApplicationStatus, { label: string
   DECLINED: { label: 'Từ chối nhận', tone: 'neutral' },
 }
 
-/** "1. Chuyên môn · 2. Truyền thông". */
-export const choicesText = (choices: DepartmentChoice[]) => choices.map((choice, index) => `${index + 1}. ${choice.departmentName}`).join(' · ')
+/** "1. Chuyên môn - 2. Truyền thông". */
+export const choicesText = (choices: DepartmentChoice[]) => choices.map((choice, index) => `${index + 1}. ${choice.departmentName}`).join(' - ')
 
 export const finalDecisionLabel: Record<FinalDecision, string> = { ADMITTED: 'Trúng tuyển', RESERVE: 'Dự bị', NOT_ADMITTED: 'Trượt' }
 

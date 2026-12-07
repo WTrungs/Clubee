@@ -79,7 +79,7 @@ describe('applying to a recruitment (FR-REC-02, ST-APP)', () => {
     expect((await recruitmentRepository.openRecruitments()).content).toHaveLength(0)
     signInAs('u-tu')
     const tu = (await recruitmentRepository.myApplications())[0]
-    expect(tu?.allowedActions).toEqual([])
+    expect(tu?.allowedActions).toEqual(['BOOK_INTERVIEW'])
 
     // Đợt đã đóng nhận đơn: người không có đơn, không thuộc CLB không xem được nữa.
     signInAs('u-tam')

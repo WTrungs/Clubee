@@ -13,6 +13,7 @@ import { memberStatusDisplay } from '../viewModel/memberStatus'
 import { useMyClubsViewModel } from '../viewModel/useMyClubsViewModel'
 import { CreateClubSheet } from '@/features/club/view/CreateClubSheet'
 import { clubStatusDisplay } from '@/features/club/viewModel/clubStatusDisplay'
+import { ClubCover } from '@/features/club/view/ClubCover'
 import { ClubMonogram } from './ClubMonogram'
 
 export function MyClubsPage() {
@@ -23,7 +24,6 @@ export function MyClubsPage() {
       <PageHeader
         eyebrow={`Xin chào, ${vm.firstName}`}
         title="CLB của tôi"
-        description="Chọn CLB để làm việc. Mọi thao tác sau đó gắn với CLB bạn chọn."
         actions={
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
             {vm.hasAnyClub && (
@@ -47,7 +47,6 @@ export function MyClubsPage() {
         <EmptyState
           icon={Compass}
           title="Bạn chưa tham gia CLB nào"
-          description="Tìm CLB và gửi yêu cầu gia nhập, hoặc tự tạo CLB mới. CLB bạn tham gia sẽ xuất hiện ở đây."
           action={
             <div className="flex flex-col gap-2 sm:flex-row">
               <Button asChild>
@@ -63,7 +62,7 @@ export function MyClubsPage() {
       )}
 
       {vm.hasAnyClub && vm.memberships.length === 0 && vm.staffEvents.length === 0 && (
-        <EmptyState icon={SearchX} title="Không có CLB phù hợp" description={`Không tìm thấy CLB nào khớp với “${vm.keyword}”.`} />
+        <EmptyState icon={SearchX} title="Không có CLB phù hợp" />
       )}
 
       {vm.memberships.length > 0 && (
@@ -81,18 +80,15 @@ export function MyClubsPage() {
                     enterable && 'transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-1 hover:border-primary/40 hover:shadow-lg',
                   )}
                 >
-                  <span aria-hidden className={cn('h-16 bg-brand transition-opacity', enterable ? 'opacity-90 group-hover:opacity-100' : 'opacity-40')} />
+                  <ClubCover coverUrl={membership.coverUrl} className={cn('h-20 w-full transition-opacity', enterable ? 'opacity-90 group-hover:opacity-100' : 'opacity-40')} />
                   <span className="relative -mt-7 flex flex-1 flex-col gap-3 p-5 pt-0">
                     <ClubMonogram clubId={membership.clubId} shortName={membership.shortName} logoUrl={membership.logoUrl} className="size-14 rounded-2xl text-base ring-4 ring-card" />
                     <span className="space-y-1">
                       <span className="block text-lg leading-snug font-bold">{membership.clubName}</span>
-                      <span className="block text-sm text-muted-foreground">
-                        {membership.field}
-                        {membership.departmentName && ` · Ban ${membership.departmentName}`}
-                      </span>
+                      <span className="block text-sm text-muted-foreground">{membership.field}</span>
                     </span>
                     <span className="flex flex-wrap gap-1.5">
-                      <Badge tone={status.tone} dot>
+                      <Badge tone={status.tone}>
                         {status.label}
                       </Badge>
                       {membership.clubStatus !== 'ACTIVE' && <Badge tone={clubStatusDisplay[membership.clubStatus].tone}>CLB {clubStatusDisplay[membership.clubStatus].label.toLowerCase()}</Badge>}
@@ -101,6 +97,7 @@ export function MyClubsPage() {
                           {title}
                         </Badge>
                       ))}
+                      {membership.departmentName && <Badge tone="neutral">Ban {membership.departmentName}</Badge>}
                     </span>
                     <span className="mt-auto flex items-center justify-between border-t pt-3 text-sm">
                       <span className="inline-flex items-center gap-1.5 text-muted-foreground">
@@ -140,7 +137,7 @@ export function MyClubsPage() {
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold">{event.eventName}</span>
                     <span className="block text-sm text-muted-foreground">
-                      {event.clubName} · {event.roleTitle}
+                      {event.clubName} - {event.roleTitle}
                     </span>
                   </span>
                   <ArrowRight aria-hidden className="size-4 shrink-0 text-primary transition-transform group-hover:translate-x-1" />

@@ -1,7 +1,7 @@
 import { UsersRound } from 'lucide-react'
 import { cn } from '@/shared/lib/cn'
 import { Badge } from '@/shared/ui/Badge'
-import { NativeSelect } from '@/shared/ui/Input'
+import { FilterBar, FilterSelect } from '@/shared/ui/FilterMenu'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/StateViews'
 import { useWorkloadViewModel, workloadScopeKey } from '../viewModel/useWorkloadViewModel'
@@ -21,20 +21,17 @@ export function WorkloadPanel({ clubId, active }: { clubId: string; active: bool
   if (vm.noScope) return <EmptyState icon={UsersRound} title="Bạn không quản lý ban hay sự kiện nào" />
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <p className="max-w-2xl text-sm text-muted-foreground">
-          Đang làm là việc người đó làm chính còn mở (Mới giao, Đang làm, Chờ nghiệm thu); quá hạn là việc đang làm đã qua hạn. Việc của sự kiện đã đóng, đã hủy không tính.
-        </p>
-        {vm.scopes.length > 1 && (
-          <NativeSelect aria-label="Phạm vi" value={vm.scopeKey} onChange={(event) => vm.setScopeKey(event.target.value)} className="sm:w-72">
+      {vm.scopes.length > 1 && (
+        <FilterBar active={[{ key: 'scope', label: vm.scopeName }]} onClear={() => undefined}>
+          <FilterSelect label="Phạm vi" value={vm.scopeKey} onValueChange={vm.setScopeKey}>
             {vm.scopes.map((scope) => (
               <option key={workloadScopeKey(scope)} value={workloadScopeKey(scope)}>
                 {scope.name}
               </option>
             ))}
-          </NativeSelect>
-        )}
-      </div>
+          </FilterSelect>
+        </FilterBar>
+      )}
 
       {vm.error ? (
         <ErrorState error={vm.error} onRetry={vm.retry} />
@@ -56,9 +53,9 @@ export function WorkloadPanel({ clubId, active }: { clubId: string; active: bool
                   <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
                     <tr>
                       <th className="px-4 py-2.5 font-semibold">Người</th>
-                      <th className="px-4 py-2.5 text-right font-semibold">Đang làm</th>
-                      <th className="px-4 py-2.5 text-right font-semibold">Quá hạn</th>
-                      <th className="px-4 py-2.5 text-right font-semibold">Phối hợp</th>
+                      <th className="w-28 px-4 py-2.5 text-center font-semibold">Đang làm</th>
+                      <th className="w-28 px-4 py-2.5 text-center font-semibold">Quá hạn</th>
+                      <th className="w-28 px-4 py-2.5 text-center font-semibold">Phối hợp</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">
@@ -71,9 +68,9 @@ export function WorkloadPanel({ clubId, active }: { clubId: string; active: bool
                           </span>
                           {row.detail && <span className="block text-xs text-muted-foreground">{row.detail}</span>}
                         </td>
-                        <td className="px-4 py-3 text-right font-semibold tabular-nums">{row.open}</td>
-                        <td className={cn('px-4 py-3 text-right tabular-nums', row.overdue > 0 && 'font-semibold text-status-danger')}>{row.overdue}</td>
-                        <td className="px-4 py-3 text-right tabular-nums">{row.collaborating}</td>
+                        <td className="px-4 py-3 text-center font-semibold tabular-nums">{row.open}</td>
+                        <td className={cn('px-4 py-3 text-center tabular-nums', row.overdue > 0 && 'font-semibold text-status-danger')}>{row.overdue}</td>
+                        <td className="px-4 py-3 text-center tabular-nums">{row.collaborating}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -88,8 +85,8 @@ export function WorkloadPanel({ clubId, active }: { clubId: string; active: bool
                     </p>
                     {row.detail && <p className="text-xs text-muted-foreground">{row.detail}</p>}
                     <p className="mt-2 text-sm">
-                      Đang làm <span className="font-semibold tabular-nums">{row.open}</span> · Quá hạn{' '}
-                      <span className={cn('font-semibold tabular-nums', row.overdue > 0 && 'text-status-danger')}>{row.overdue}</span> · Phối hợp{' '}
+                      Đang làm <span className="font-semibold tabular-nums">{row.open}</span> - Quá hạn{' '}
+                      <span className={cn('font-semibold tabular-nums', row.overdue > 0 && 'text-status-danger')}>{row.overdue}</span> - Phối hợp{' '}
                       <span className="font-semibold tabular-nums">{row.collaborating}</span>
                     </p>
                   </li>

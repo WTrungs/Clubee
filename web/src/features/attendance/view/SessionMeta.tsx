@@ -9,7 +9,7 @@ export function SessionTimingBadge({ session }: { session: Pick<SessionSummary, 
   const now = useNow(30_000)
   const display = sessionTimingDisplay[sessionTiming(session, now)]
   return (
-    <Badge tone={display.tone} dot>
+    <Badge tone={display.tone}>
       {display.label}
     </Badge>
   )

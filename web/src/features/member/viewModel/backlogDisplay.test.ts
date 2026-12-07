@@ -21,6 +21,7 @@ const item = (overrides: Partial<BacklogItem>): BacklogItem => ({
   title: 'Chuẩn bị âm thanh',
   task: null,
   position: null,
+  loan: null,
   resolution: null,
   resolvedNote: null,
   appointBlockedReason: null,
@@ -32,7 +33,7 @@ const item = (overrides: Partial<BacklogItem>): BacklogItem => ({
 
 describe('backlog labels (FR-MEM-09)', () => {
   it('names every kind and status with words', () => {
-    expect(Object.values(backlogKindDisplay).map((display) => display.label)).toEqual(['Chức vụ', 'Việc đang làm', 'Việc chờ nghiệm thu'])
+    expect(Object.values(backlogKindDisplay).map((display) => display.label)).toEqual(['Chức vụ', 'Việc đang làm', 'Việc chờ nghiệm thu', 'Tài sản đang mượn'])
     expect(Object.values(backlogStatusDisplay).map((display) => display.label)).toEqual(['Chưa xử lý', 'Đã xử lý'])
   })
 
@@ -49,10 +50,10 @@ describe('backlog labels (FR-MEM-09)', () => {
     const by = { id: 'u-anh', fullName: 'Nguyễn Minh Anh' }
     const at = '2026-11-14T14:00:00Z'
     expect(backlogOutcome(item({ resolution: { action: 'REASSIGN', person: { id: 'u-tram', fullName: 'Ngô Bảo Trâm' }, reason: null, by, at } }))).toBe(
-      'Đã giao lại cho Ngô Bảo Trâm · Nguyễn Minh Anh, 14/11/2026 21:00',
+      'Đã giao lại cho Ngô Bảo Trâm - Nguyễn Minh Anh, 21:00 14/11/2026',
     )
-    expect(backlogOutcome(item({ kind: 'TASK_REVIEW', resolution: { action: 'REASSIGN', person: { id: 'u-mai', fullName: 'Võ Ngọc Mai' }, reason: null, by, at } }))).toMatch(/^Võ Ngọc Mai nghiệm thu thay · /)
-    expect(backlogOutcome(item({ kind: 'POSITION', resolution: { action: 'DISMISS', person: null, reason: 'Gộp tiểu ban.', by, at } }))).toMatch(/^Không cần thay: Gộp tiểu ban\. · /)
+    expect(backlogOutcome(item({ kind: 'TASK_REVIEW', resolution: { action: 'REASSIGN', person: { id: 'u-mai', fullName: 'Võ Ngọc Mai' }, reason: null, by, at } }))).toMatch(/^Võ Ngọc Mai nghiệm thu thay - /)
+    expect(backlogOutcome(item({ kind: 'POSITION', resolution: { action: 'DISMISS', person: null, reason: 'Gộp tiểu ban.', by, at } }))).toMatch(/^Không cần thay: Gộp tiểu ban\. - /)
     expect(backlogOutcome(item({ status: 'RESOLVED', resolvedNote: 'Việc đã hoàn thành.' }))).toBe('Việc đã hoàn thành.')
     expect(backlogOutcome(item({}))).toBeNull()
     expect(resolvedToast({ kind: 'TASK' }, 'REASSIGN', 'Ngô Bảo Trâm')).toBe('Đã giao lại việc cho Ngô Bảo Trâm.')

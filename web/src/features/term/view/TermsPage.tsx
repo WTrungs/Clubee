@@ -10,10 +10,11 @@ import { ConfirmDialog } from '@/shared/ui/ConfirmDialog'
 import { PageHeader } from '@/shared/ui/PageHeader'
 import { ProgressBar } from '@/shared/ui/ProgressBar'
 import { Skeleton } from '@/shared/ui/Skeleton'
+import { InfoHint } from '@/shared/ui/InfoHint'
 import { EmptyState, ErrorState } from '@/shared/ui/StateViews'
 import type { Term } from '../model/termTypes'
 import { progressText } from '../viewModel/handoverDisplay'
-import { isTermOverdue, planEntryKind, planEntryKindDisplay, planSummary, termLifecycleSteps, termPeriod, termRemainingText, termStatusDisplay } from '../viewModel/termDisplay'
+import { isTermOverdue, planEntryKind, planEntryKindDisplay, planSummary, termLifecycleSteps, termPeriod, termStatusDisplay } from '../viewModel/termDisplay'
 import { useTermsPageViewModel } from '../viewModel/useTermsPageViewModel'
 import { DepartmentPlanSheet } from './DepartmentPlanSheet'
 import { ExtendTermDialog } from './ExtendTermDialog'
@@ -23,7 +24,7 @@ import { TermLifecycle } from './TermLifecycle'
 function StatusBadge({ term }: { term: Term }) {
   const display = termStatusDisplay[term.status]
   return (
-    <Badge tone={display.tone} dot>
+    <Badge tone={display.tone}>
       {display.label}
     </Badge>
   )
@@ -54,11 +55,11 @@ function ExtensionHistory({ term }: { term: Term }) {
               <ArrowRight aria-hidden className="mx-1 inline size-3.5 align-[-2px] text-muted-foreground" />
               <span className="sr-only">tới </span>
               {formatDate(extension.toEndOn)}
-              <span className="font-normal text-muted-foreground"> · {extension.movedPositions} chức vụ dời theo</span>
+              <span className="font-normal text-muted-foreground"> - {extension.movedPositions} chức vụ dời theo</span>
             </p>
             <p className="text-muted-foreground [overflow-wrap:anywhere]">{extension.reason}</p>
             <p className="text-xs text-muted-foreground">
-              {extension.extendedBy.fullName} · {formatDateTime(extension.extendedAt)}
+              {extension.extendedBy.fullName} - {formatDateTime(extension.extendedAt)}
             </p>
           </li>
         ))}
@@ -84,12 +85,12 @@ function CurrentTermCard({ term, overdueHint, handoverPath, canExtend, onExtend 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
           <p className="text-xs font-bold tracking-wider text-muted-foreground uppercase">Nhiệm kỳ hiện tại</p>
-          <h2 id="current-term-title" className="text-lg font-bold tracking-tight">
-            {term.name}
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            {termPeriod(term)} · {termRemainingText(term.endOn, new Date(now))}
-          </p>
+          <div className="flex items-center gap-1">
+            <h2 id="current-term-title" className="text-lg font-bold tracking-tight">
+              {term.name}
+            </h2>
+            <InfoHint label="Thời gian nhiệm kỳ">{termPeriod(term)}</InfoHint>
+          </div>
         </div>
         <StatusBadge term={term} />
       </div>
@@ -150,7 +151,7 @@ function PreparingTermCard({ term, canEdit, canStartHandover, onEdit, onEditPlan
           </h2>
           <p className="text-sm text-muted-foreground">
             Dự kiến {termPeriod(term)}
-            {term.createdBy && ` · khai báo bởi ${term.createdBy.fullName}`}
+            {term.createdBy && ` - khai báo bởi ${term.createdBy.fullName}`}
           </p>
         </div>
         <StatusBadge term={term} />
@@ -187,7 +188,6 @@ function PreparingTermCard({ term, canEdit, canStartHandover, onEdit, onEditPlan
             })}
           </ul>
         )}
-        <p className="text-xs text-muted-foreground">Kế hoạch chỉ áp dụng khi bàn giao hoàn tất; cơ cấu đang chạy chưa đổi.</p>
       </div>
 
       {(canEdit || canStartHandover) && (
@@ -223,7 +223,7 @@ function PastTerms({ terms, detailPath }: { terms: Term[]; detailPath: (term: Te
         Nhiệm kỳ đã qua
       </h2>
       {terms.length === 0 ? (
-        <EmptyState icon={History} title="Chưa có nhiệm kỳ nào đã đóng" description="Nhiệm kỳ kết thúc sau khi bàn giao xong sẽ nằm ở đây." />
+        <EmptyState icon={History} title="Chưa có nhiệm kỳ nào đã đóng" />
       ) : (
         <motion.ul variants={listVariants} initial="initial" animate="animate" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {terms.map((term) => (
@@ -260,7 +260,6 @@ export function TermsPage() {
       <PageHeader
         eyebrow={vm.clubName}
         title="Nhiệm kỳ"
-        description="Nhiệm kỳ đang chạy, nhiệm kỳ kế tiếp đang chuẩn bị và các nhiệm kỳ đã qua."
         actions={
           vm.canCreate && (
             <Button onClick={vm.openCreate}>
@@ -292,7 +291,7 @@ export function TermsPage() {
           ) : (
             <EmptyState icon={CalendarRange} title="CLB chưa có nhiệm kỳ đang chạy" />
           )}
-          {vm.preparing ? (
+          {vm.preparing && (
             <PreparingTermCard
               term={vm.preparing}
               canEdit={vm.canEdit}
@@ -301,11 +300,6 @@ export function TermsPage() {
               onEditPlan={vm.openPlan}
               onStartHandover={vm.openStart}
             />
-          ) : (
-            <p className="rounded-2xl border border-dashed bg-card/60 p-4 text-sm text-muted-foreground">
-              {vm.canCreate ? 'Chưa có nhiệm kỳ kế tiếp. Khai báo khi gần hết nhiệm kỳ để chuẩn bị kế hoạch ban và bàn giao.' : 'Chưa có nhiệm kỳ kế tiếp.'}
-              {vm.current && ` Nhiệm kỳ hiện tại kết thúc ngày ${formatDate(vm.current.endOn)}.`}
-            </p>
           )}
           <PastTerms terms={vm.past} detailPath={vm.detailPath} />
         </motion.div>

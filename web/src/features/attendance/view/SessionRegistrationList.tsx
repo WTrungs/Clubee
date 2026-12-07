@@ -34,7 +34,7 @@ export function SessionRegistrationList({ clubId, sessionId }: { clubId: string;
                 <span className="block truncate text-sm font-semibold">{row.attendee.fullName}</span>
                 <span className="block text-xs text-muted-foreground">
                   {formatDateTime(row.registeredAt)}
-                  {row.promotedAt && ` · được đôn lúc ${formatDateTime(row.promotedAt)}`}
+                  {row.promotedAt && ` - được đôn lúc ${formatDateTime(row.promotedAt)}`}
                 </span>
               </span>
               <RegistrationBadge status={row.status} waitlistPosition={row.waitlistPosition} />
@@ -42,7 +42,7 @@ export function SessionRegistrationList({ clubId, sessionId }: { clubId: string;
           ))}
         </motion.ul>
       )}
-      <Pagination page={list.page} totalPages={list.totalPages} totalElements={list.totalElements} pageSize={list.pageSize} onPageChange={list.setPage} />
+      <Pagination page={list.page} totalPages={list.totalPages} onPageChange={list.setPage} />
     </section>
   )
 }

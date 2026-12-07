@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { loginAs, settleToast, snap } from './helpers.ts'
+import { closeFilters, loginAs, openFilters, settleToast, snap } from './helpers.ts'
 
 test.describe('Lời mời gia nhập', () => {
   test('chủ nhiệm tạo liên kết, mời qua email và thu hồi một lời mời', async ({ page }, testInfo) => {
@@ -28,7 +28,8 @@ test.describe('Lời mời gia nhập', () => {
     await page.getByRole('dialog', { name: 'Thu hồi lời mời' }).getByRole('button', { name: 'Thu hồi' }).click()
     await settleToast(page, 'Đã thu hồi lời mời.')
     await expect(list.getByRole('listitem').filter({ hasText: 'Đã thu hồi' })).toHaveCount(1)
-    await sheet.getByRole('button', { name: 'Đã thu hồi' }).click()
+    await (await openFilters(page, sheet)).getByRole('button', { name: 'Đã thu hồi' }).click()
+    await closeFilters(page)
     await expect(list.getByRole('listitem')).toHaveCount(1)
   })
 

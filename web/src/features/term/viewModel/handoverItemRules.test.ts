@@ -65,8 +65,13 @@ describe('handover catalog (FR-TERM-04)', () => {
     const documents = await list(handover.id, 'DOCUMENTS')
     expect(documents).toEqual([expect.objectContaining({ title: 'Tài liệu Nhiệm kỳ 2026–2027', documents: { termName: 'Nhiệm kỳ 2026–2027', count: 3 } })])
 
+    // Tài sản gộp thành một mục kèm các lượt đang cho mượn (FR-TERM-04).
+    const assets = await list(handover.id, 'ASSETS')
+    expect(assets).toEqual([expect.objectContaining({ title: 'Tài sản của CLB', assets: expect.objectContaining({ assetCount: 6 }) })])
+    expect(assets[0]?.assets?.onLoan.map((loan) => loan.loanId)).toEqual(['loan-nam-mic', 'loan-huy-guitar'])
+
     const fresh = await termRepository.handover('c-guitar', handover.id)
-    expect(fresh.counts).toMatchObject({ pending: funds.length + events.length + tasks.length + documents.length, confirmed: 0, resolved: 0 })
+    expect(fresh.counts).toMatchObject({ pending: funds.length + events.length + tasks.length + documents.length + assets.length, confirmed: 0, resolved: 0 })
     expect(fresh.counts.byKind.EVENT.pending).toBe(events.length)
     expect(fresh.blockers).toContain(`Còn ${fresh.counts.pending} mục bàn giao chờ ban chủ nhiệm mới xác nhận.`)
   })

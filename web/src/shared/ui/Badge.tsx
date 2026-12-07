@@ -4,11 +4,9 @@ import { toneVariants, type Tone } from './tone'
 
 interface BadgeProps extends ComponentProps<'span'> {
   tone?: Tone
-  /** Chấm màu trước chữ; trạng thái luôn có chữ đi kèm nên không chỉ dựa vào màu. */
-  dot?: boolean
 }
 
-export function Badge({ className, tone = 'neutral', dot = false, children, ...props }: BadgeProps) {
+export function Badge({ className, tone = 'neutral', children, ...props }: BadgeProps) {
   return (
     <span
       className={cn(
@@ -18,7 +16,6 @@ export function Badge({ className, tone = 'neutral', dot = false, children, ...p
       )}
       {...props}
     >
-      {dot && <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-current" />}
       <span className="truncate">{children}</span>
     </span>
   )

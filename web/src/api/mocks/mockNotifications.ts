@@ -60,4 +60,6 @@ export const termsTarget = (clubId: string): NotificationTarget => ({ type: 'TER
 export const handoverTarget = (clubId: string, handoverId: string): NotificationTarget => ({ type: 'HANDOVER', clubId, id: handoverId })
 /** Trang đợt tuyển phía ứng viên; mở ra thì máy chủ kiểm lại quyền xem (BR-SEC-02). */
 export const applicationTarget = (recruitmentId: string): NotificationTarget => ({ type: 'APPLICATION', clubId: null, id: recruitmentId })
+export const assetLoanTarget = (clubId: string, loanId: string): NotificationTarget => ({ type: 'ASSET_LOAN', clubId, id: loanId })
+export const contributionTarget = (clubId: string): NotificationTarget => ({ type: 'CONTRIBUTION', clubId, id: null })
 export const recruitmentTarget = (clubId: string, recruitmentId: string): NotificationTarget => ({ type: 'RECRUITMENT', clubId, id: recruitmentId })

@@ -64,12 +64,12 @@ export function NewsDetailSheet({ newsId, onClose, onEdit }: NewsDetailSheetProp
             <NewsCover imageUrl={news.imageUrl} className="rounded-xl" />
             <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
               {(vm.canEdit || news.status !== 'PUBLISHED') && (
-                <Badge tone={status.tone} dot>
+                <Badge tone={status.tone}>
                   {status.label}
                 </Badge>
               )}
               <span>
-                {news.author.fullName} · {news.publishedAt ? `Xuất bản ${formatDate(news.publishedAt)}` : `Sửa lần cuối ${formatDateTime(news.updatedAt)}`}
+                {news.author.fullName} - {news.publishedAt ? `Xuất bản ${formatDate(news.publishedAt)}` : `Sửa lần cuối ${formatDateTime(news.updatedAt)}`}
               </span>
             </div>
             {news.hiddenAt && news.hiddenBy && (

@@ -32,8 +32,8 @@ describe('term detail texts (FR-TERM-08)', () => {
     expect(parseTermDetailTab('ledger')).toBe('ledger')
     expect(parseTermDetailTab('khac')).toBe('structure')
     expect(parseTermDetailTab(null)).toBe('structure')
-    expect(holderPeriodText({ role: 'DEPARTMENT_HEAD', startOn: '2025-09-01', endOn: '2026-08-31', revoked: false })).toBe('Trưởng ban · 01/09/2025 – 31/08/2026')
-    expect(holderPeriodText({ role: 'TREASURER', startOn: '2025-09-01', endOn: null, revoked: true })).toBe('Thủ quỹ · 01/09/2025 – tới khi bàn giao xong · đã thu hồi')
+    expect(holderPeriodText({ role: 'DEPARTMENT_HEAD', startOn: '2025-09-01', endOn: '2026-08-31', revoked: false })).toBe('Trưởng ban - 01/09/2025 – 31/08/2026')
+    expect(holderPeriodText({ role: 'TREASURER', startOn: '2025-09-01', endOn: null, revoked: true })).toBe('Thủ quỹ - 01/09/2025 – tới khi bàn giao xong - đã thu hồi')
   })
 })
 

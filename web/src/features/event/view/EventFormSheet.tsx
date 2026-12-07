@@ -126,7 +126,7 @@ export function EventFormSheet({ clubId, clubName, mode, open, onOpenChange }: E
                 {vm.leadCandidates.map((candidate) => (
                   <option key={candidate.id} value={candidate.id}>
                     {candidate.fullName}
-                    {candidate.departmentName ? ` · Ban ${candidate.departmentName}` : ''}
+                    {candidate.departmentName ? ` - Ban ${candidate.departmentName}` : ''}
                   </option>
                 ))}
               </NativeSelect>

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { expectNoHorizontalScroll, loginAs, openNavLink, snap } from './helpers.ts'
+import { closeFilters, expectNoHorizontalScroll, loginAs, openFilters, openNavLink, snap } from './helpers.ts'
 
 test.describe('Tra cứu nhiệm kỳ đã qua', () => {
   test('thành viên xem cơ cấu, chức vụ, sự kiện và sổ quỹ của nhiệm kỳ cũ', async ({ page }, testInfo) => {
@@ -21,8 +21,9 @@ test.describe('Tra cứu nhiệm kỳ đã qua', () => {
     await snap(page, testInfo, 'termArchiveStructure')
 
     await page.getByRole('tab', { name: 'Chức vụ' }).click()
-    await expect(page.getByRole('combobox', { name: 'Nhiệm kỳ' })).toHaveCount(0)
-    await expect(page.getByText('Tên ban theo lúc nhiệm kỳ đóng', { exact: false })).toBeVisible()
+    await expect((await openFilters(page)).getByRole('combobox', { name: 'Nhiệm kỳ' })).toHaveCount(0)
+    await closeFilters(page)
+    await expect(page.getByRole('status').filter({ hasText: 'đã đóng.' })).toBeVisible()
     await expect(page.getByText('Hồ Tấn Đạt').first()).toBeVisible()
 
     await page.getByRole('tab', { name: 'Sự kiện' }).click()

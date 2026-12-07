@@ -14,6 +14,7 @@ import { useClubSettingsViewModel } from './useClubSettingsViewModel'
 
 const settings: ClubSettings = {
   probationStep: true,
+  contributionLeaderboardEnabled: false,
   inviteLinkDays: 7,
   registrationCancelHours: 24,
   rescheduleConfirmHours: 48,
@@ -42,6 +43,7 @@ describe('clubSettingsSchema (FR-CLB-03)', () => {
   it('turns stored settings into form text and back', () => {
     expect(values()).toEqual({
       probationStep: true,
+      contributionLeaderboardEnabled: false,
       inviteLinkDays: '7',
       registrationCancelHours: '24',
       rescheduleConfirmHours: '48',
@@ -59,6 +61,7 @@ describe('clubSettingsSchema (FR-CLB-03)', () => {
     })
     expect(toUpdateClubSettingsRequest(values({ expenseReceiptThreshold: '0' }), 3)).toEqual({
       probationStep: true,
+      contributionLeaderboardEnabled: false,
       inviteLinkDays: 7,
       registrationCancelHours: 24,
       rescheduleConfirmHours: 48,

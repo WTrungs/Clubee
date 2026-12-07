@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { expectNoHorizontalScroll, loginAs, snap } from './helpers.ts'
+import { closeFilters, expectNoHorizontalScroll, loginAs, openFilters, snap } from './helpers.ts'
 
 test.describe('Báo cáo thu chi', () => {
   test('chủ nhiệm xem báo cáo tháng, lọc theo hạng mục, đổi sang học kỳ và mở danh sách chưa nộp', async ({ page }, testInfo) => {
@@ -7,28 +7,34 @@ test.describe('Báo cáo thu chi', () => {
     await page.goto('/clubs/c-guitar/finance')
     await page.getByRole('tab', { name: 'Báo cáo' }).click()
     await expect(page.getByText('Tổng thu')).toBeVisible()
-    await expect(page.getByRole('combobox', { name: 'Kỳ', exact: true })).toHaveValue(/^\d{4}-\d{2}$/)
+    await expect((await openFilters(page)).getByRole('combobox', { name: 'Kỳ', exact: true })).toHaveValue(/^\d{4}-\d{2}$/)
+    await closeFilters(page)
     await expectNoHorizontalScroll(page)
     await snap(page, testInfo, 'financeReport')
 
+    const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' })
+    await page.goto(`/clubs/c-guitar/finance?view=report&period=CUSTOM&from=${day(-60)}&to=${day(0)}`)
+    await expect(page.getByText('Tổng thu')).toBeVisible()
     const categories = page.getByRole('region', { name: 'Theo hạng mục' })
     await categories.getByRole('button', { name: /^Lọc theo Tài trợ/ }).click()
     await page.waitForURL((url) => url.searchParams.get('category') === 'SPONSORSHIP')
     await expect(page.getByRole('status').filter({ hasText: 'Đang lọc theo hạng mục Tài trợ' })).toBeVisible()
     await expect(categories.getByRole('button')).toHaveCount(0)
     await snap(page, testInfo, 'financeReportFiltered', { fullPage: false })
-    await page.getByRole('button', { name: 'Bỏ lọc' }).click()
+    await page.getByRole('button', { name: 'Bỏ lọc', exact: true }).click()
     await page.waitForURL((url) => !url.searchParams.has('category'))
 
-    await page.getByRole('combobox', { name: 'Loại kỳ' }).selectOption({ label: 'Học kỳ' })
+    const periodFilters = await openFilters(page)
+    await periodFilters.getByRole('combobox', { name: 'Loại kỳ' }).selectOption({ label: 'Học kỳ' })
     await page.waitForURL((url) => url.searchParams.get('period') === 'SEMESTER')
-    await expect(page.getByRole('combobox', { name: 'Kỳ', exact: true })).toHaveValue(/^\d{4}-(S1|S2|SUMMER)$/)
-    await expect(page.getByText(/^Học kỳ \d.*Chỉ tính khoản Đã ghi sổ/)).toBeVisible()
+    await expect(periodFilters.getByRole('combobox', { name: 'Kỳ', exact: true })).toHaveValue(/^\d{4}-(S1|S2|SUMMER)$/)
+    await closeFilters(page)
+    await expect(page.getByRole('group', { name: 'Bộ lọc đang bật' })).toContainText(/Học kỳ \d/)
     await snap(page, testInfo, 'financeReportSemester', { fullPage: false })
 
     const unpaid = page.getByRole('region', { name: /Chưa nộp quỹ/ })
     await expect(unpaid.getByRole('link')).toHaveCount(5)
-    await expect(unpaid.getByText(/1–5/)).toBeVisible()
+    await expect(unpaid.getByText(/^1 \/ \d+$/)).toBeVisible()
     await unpaid.getByRole('link').first().click()
     await page.waitForURL((url) => url.searchParams.get('view') === 'dues' && url.searchParams.get('dues') === 'dues-guitar-hk1')
     await expect(page.getByRole('region', { name: 'Đợt Quỹ học kỳ 1' })).toBeVisible()

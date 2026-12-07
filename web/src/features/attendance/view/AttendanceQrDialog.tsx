@@ -27,8 +27,8 @@ export function AttendanceQrDialog({ activity, vm }: AttendanceQrDialogProps) {
   const sheet = vm.sheet
   if (!sheet) return null
   const dayIndex = sheet.day ? sheet.days.indexOf(sheet.day) : -1
-  const day = dayIndex >= 0 && sheet.day && sheet.days.length > 1 ? ` · ${dayLabel(sheet.day, dayIndex)}` : ''
-  const subtitle = `${club.name} · ${sheet.activity.name}${day}`
+  const day = dayIndex >= 0 && sheet.day && sheet.days.length > 1 ? ` - ${dayLabel(sheet.day, dayIndex)}` : ''
+  const subtitle = `${club.name} - ${sheet.activity.name}${day}`
 
   return (
     <Dialog open={vm.qrOpen} onOpenChange={vm.setQrOpen}>
@@ -104,7 +104,7 @@ function QrBody({ activity, vm, name, large }: QrBodyProps) {
         </div>
       </div>
 
-      <p className="text-center text-sm text-muted-foreground">Quét bằng ứng dụng Android hoặc mục Quét mã điểm danh trên web.</p>
+      <p className="text-center text-sm text-muted-foreground">Quét bằng ứng dụng Android hoặc nút Quét QR trên web.</p>
 
       {sheet && (
         <p role="status" className="text-center text-sm text-muted-foreground">

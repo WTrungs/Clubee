@@ -45,7 +45,7 @@ export function SessionSeatPanel({ clubId, session, seats }: { clubId: string; s
             <span className="inline-flex items-center gap-1.5">
               <Hourglass aria-hidden className="size-4" />
               {`${session.registrationDeadline ? 'Hạn đăng ký' : 'Nhận đăng ký đến khi bắt đầu'} ${formatDateTime(closesAt)}`}
-              {closed ? ' (đã qua)' : ` · ${describeDueDate(closesAt).toLowerCase()}`}
+              {closed ? ' (đã qua)' : ` - ${describeDueDate(closesAt).toLowerCase()}`}
             </span>
             <span className={full ? 'font-semibold text-status-warning' : 'font-semibold text-status-success'}>
               {full ? 'Đã hết chỗ, đăng ký mới vào danh sách chờ' : `Còn ${remaining} chỗ`}

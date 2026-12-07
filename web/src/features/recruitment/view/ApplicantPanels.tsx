@@ -46,7 +46,7 @@ export function OpenRecruitmentsPanel({ active }: { active: boolean }) {
               </li>
             ))}
           </ul>
-          <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} />
+          <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} />
         </>
       )}
     </div>
@@ -63,7 +63,7 @@ export function MyApplicationsPanel({ active }: { active: boolean }) {
       ) : vm.error ? (
         <ErrorState error={vm.error} onRetry={vm.refetch} />
       ) : vm.rows.length === 0 ? (
-        <EmptyState icon={FileText} title="Bạn chưa nộp đơn nào" description="Xem các đợt đang nhận đơn ở tab Đợt tuyển đang mở." />
+        <EmptyState icon={FileText} title="Bạn chưa nộp đơn nào" />
       ) : (
         <ul aria-label="Đơn của tôi" className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {vm.rows.map((application) => (

@@ -122,7 +122,6 @@ export function useDocumentsViewModel() {
     setOwner: resetPage(setOwner),
     filtered,
     clearFilters: () => {
-      setKeyword('')
       setTag('')
       setTermId('')
       setOwner('')

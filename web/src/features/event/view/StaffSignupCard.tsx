@@ -20,7 +20,6 @@ export function StaffSignupCard({ event }: { event: EventDetail }) {
           <UsersRound aria-hidden className="size-5 text-primary" />
           Tham gia ban tổ chức
         </h2>
-        <p className="text-sm text-muted-foreground">Ban tổ chức đang mở cho thành viên tự đăng ký vào tiểu ban.</p>
       </div>
       {info.mySubcommitteeName ? (
         <p className="rounded-xl bg-status-success-soft p-3 text-sm font-medium text-status-success">Bạn đang ở tiểu ban {info.mySubcommitteeName}.</p>

@@ -30,14 +30,16 @@ Tắt mock để gọi backend thật (Vite chuyển `/api` sang `http://localho
 
 ## Chạy bằng Docker
 
-Ở gốc repo:
+Trong Docker, web chạy bằng Vite dev server (stage `dev` của `Dockerfile`) ở http://localhost:5173, và chỉ khởi động khi server cùng PostgreSQL đã healthy. Cấu hình lấy từ `web/.env`. Tạo file này trước:
 
 ```bash
-docker compose up --build
+cp .env.example .env
 ```
 
-Mở http://localhost:3000 (đổi cổng bằng biến `WEB_PORT`). Image mặc định build với mock MSW bật.
-Để gọi backend thật qua nginx (`/api` chuyển sang service `server:8080`), build lại với `VITE_USE_MOCK=false docker compose up --build`. `VITE_USE_MOCK` được nhúng lúc build nên đổi giá trị thì phải build lại image.
+Sau đó làm theo phần Docker trong [README ở gốc repo](../README.md).
+- Để gọi backend thật, đặt `VITE_USE_MOCK=false` trong `web/.env`. Đang chạy kèm `--watch` thì Vite tự nhận giá trị mới; nếu không thì chạy lại `docker compose up --build` (`docker compose restart web` vẫn dùng giá trị cũ trong image). Vite chuyển `/api` sang service `server:8080` theo biến `API_PROXY_TARGET`.
+- `.env.local` không được đưa vào image.
+- Stage `build` + `runtime` (nginx) vẫn có trong `Dockerfile` để dùng cho production sau này.
 
 ## Cấu trúc
 

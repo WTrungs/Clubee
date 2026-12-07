@@ -35,7 +35,6 @@ function MemberListPanel({ vm, onOpen }: { vm: MemberListViewModel; onOpen: (mem
         <EmptyState
           icon={UsersRound}
           title="Không có thành viên phù hợp"
-          description={vm.keyword || vm.activeCount > 0 ? 'Thử từ khóa khác hoặc bỏ bớt bộ lọc.' : 'CLB chưa có thành viên nào.'}
         />
       )}
       {!vm.loading && !vm.error && vm.members.length > 0 && (
@@ -44,7 +43,7 @@ function MemberListPanel({ vm, onOpen }: { vm: MemberListViewModel; onOpen: (mem
             {formatNumber(vm.totalElements)} thành viên
           </p>
           <MemberTable members={vm.members} listKey={`${vm.page}-${vm.members.length}`} onOpen={(member) => onOpen(member.membershipId)} />
-          <Pagination page={vm.page} totalPages={vm.totalPages} totalElements={vm.totalElements} pageSize={vm.pageSize} onPageChange={vm.setPage} />
+          <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} />
         </div>
       )}
     </div>
@@ -63,7 +62,6 @@ export function MembersPage() {
       <PageHeader
         eyebrow={page.clubName}
         title="Thành viên"
-        description="Tên, ban và chức vụ của thành viên. Liên hệ, MSSV chỉ ban chủ nhiệm xem được."
         actions={
           (page.canManage || list.canExport) && (
             <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">

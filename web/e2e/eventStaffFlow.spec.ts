@@ -40,7 +40,7 @@ test.describe('Ban tổ chức sự kiện', () => {
       window.history.pushState({}, '', '/clubs/c-guitar/members')
       window.dispatchEvent(new PopStateEvent('popstate'))
     })
-    await expect(page.getByText('Bạn là khách ban tổ chức của CLB Guitar Sinh viên')).toBeVisible()
+    await expect(page.getByText('Bạn là khách ban tổ chức của CLB Guitar Sinh viên, chỉ xem được sự kiện mình tham gia')).toBeVisible()
   })
 
   test('CLB được mời nhận lời đồng tổ chức; Trưởng BTC thêm nhân sự của CLB đó rồi gỡ CLB', async ({ page }, testInfo) => {

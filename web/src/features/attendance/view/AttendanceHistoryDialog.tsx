@@ -27,7 +27,7 @@ export function AttendanceHistoryDialog({ vm }: { vm: AttendanceViewModel }) {
                 </p>
                 <p className="text-sm break-words">{change.reason}</p>
                 <p className="text-xs text-muted-foreground">
-                  {change.by.fullName} · {formatDateTime(change.at)}
+                  {change.by.fullName} - {formatDateTime(change.at)}
                 </p>
               </li>
             ))}
