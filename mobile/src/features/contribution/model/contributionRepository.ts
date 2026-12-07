@@ -1,16 +1,31 @@
+import type { PersonRef } from '@/api/commonTypes'
 import { httpClient } from '@/api/httpClient'
-import type { Page } from '@/api/pagination'
-import { collectPageContent } from '@/api/pagination'
 import type { PeriodQuery } from '@/features/report/model/reportTypes'
-/** Hợp đồng đề xuất trong HANDOFF_PERSON2; chưa có trong OpenAPI web. */
-export interface ContributionEntry { id: string; source: 'SESSION' | 'EVENT' | 'TASK' | 'MANUAL'; title: string; points: number; at: string; reason: string | null }
-export interface MyContributions extends Page<ContributionEntry> { totalPoints: number; classification: string | null }
+
+export type ContributionSource = 'ATTENDANCE' | 'ATTENDANCE_EDIT' | 'TASK' | 'EVENT_ROLE' | 'MANUAL'
+
+export interface ContributionRecord {
+  id: string
+  person: PersonRef
+  source: ContributionSource
+  ref: { type: 'SESSION' | 'EVENT' | 'TASK'; id: string } | null
+  refLabel: string
+  detail: string
+  points: number
+  at: string
+  adjustedBy: PersonRef | null
+  reason: string | null
+}
+
+export interface ContributionSummary {
+  person: PersonRef
+  range: { from: string; to: string; label: string }
+  total: number
+  bySource: Array<{ source: ContributionSource; points: number; count: number }>
+  records: ContributionRecord[]
+}
+
 export const contributionRepository = {
-  mine: (clubId: string, period: PeriodQuery, page: number) => httpClient.get<MyContributions>(`/clubs/${encodeURIComponent(clubId)}/my-contributions`, { query: { ...period, page, size: 10 } }),
-  inPeriod: async (clubId: string, period: PeriodQuery) => {
-    const url = `/clubs/${encodeURIComponent(clubId)}/my-contributions`
-    const first = await httpClient.get<MyContributions>(url, { query: { ...period, page: 0, size: 50 } })
-    const content = await collectPageContent(first, (page) => httpClient.get<MyContributions>(url, { query: { ...period, page, size: 50 } }))
-    return { content, totalPoints: first.totalPoints, classification: first.classification }
-  },
+  mine: (clubId: string, period: PeriodQuery) =>
+    httpClient.get<ContributionSummary>('/me/contributions', { query: { clubId, ...period } }),
 }

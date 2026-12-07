@@ -41,7 +41,9 @@ export async function saveTaskAttachment(clubId: string, taskId: string, file: F
   const cachedFile = new File(temporary, name === '.' || name === '..' ? 'tep-dinh-kem' : name)
   try {
     const headers = await cookieStore.getRequestHeaders('GET')
-    const response = await downloadAsync(url, cachedFile.uri, { headers })
+    const response = await downloadAsync(url, cachedFile.uri, { headers }).catch(() => {
+      throw new ApiError(0)
+    })
     if (response.status < 200 || response.status >= 300) throw new ApiError(response.status)
 
     if (directoryUri) {

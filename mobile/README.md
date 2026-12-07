@@ -92,7 +92,7 @@ mobile/
 
 - Trạng thái công việc dùng tên của web/OpenAPI: `ASSIGNED → IN_PROGRESS → PENDING_REVIEW → DONE`; `TODO`/`SUBMITTED` trong handoff chỉ là tên mô tả cũ.
 - Mobile đọc vòng đời sự kiện từ API, hỗ trợ cả nhãn `SETTLED` khi backend triển khai bước Đã quyết toán của SRS; không thay vòng đời quản trị web.
-- `GET /clubs/{clubId}/my-contributions?period=...&key=...&page=...&size=...` là **hợp đồng đề xuất theo handoff**, chưa có trong OpenAPI web. Trả `Page<ContributionEntry>` kèm `totalPoints` của toàn kỳ và `classification` (có thể null). Cần backend xác nhận trước khi nghiệm thu tích hợp thật.
+- `GET /me/contributions?clubId=...&period=...&key=...` dùng hợp đồng OpenAPI `ContributionSummary`. Kỳ `CUSTOM` dùng `from` và `to`. API trả tổng điểm, tổng theo nguồn và bản ghi trong kỳ cho thành viên đang có tư cách.
 - Các kiểm thử hiện tại chạy trên mock trong bộ nhớ, không chứng minh khả năng chịu tải/transaction, phân quyền hoặc lưu trữ thật của backend. Tải lại app sẽ đặt lại dữ liệu demo.
 
 ### Thử nhanh bằng tài khoản Lê Thu Hà

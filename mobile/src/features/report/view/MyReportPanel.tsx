@@ -36,7 +36,8 @@ function ReportContent({ club }: { club: ClubHistory }) {
   const { user } = useSession(), { colors } = useAppTheme()
   const [period, setPeriod] = useState<PeriodQuery | null>(null), [tab, setTab] = useState<'report' | 'history'>('report'), [page, setPage] = useState(0), [keyword, setKeyword] = useState(''), [status, setStatus] = useState<string>('ALL')
   const report = useQuery({ queryKey: ['member', 'report', user?.id, club.clubId, period], queryFn: () => reportRepository.report(club.clubId, period!), enabled: Boolean(period && tab === 'report') })
-  const points = useQuery({ queryKey: ['member', 'contributions', 'summary', user?.id, club.clubId, period], queryFn: () => contributionRepository.mine(club.clubId, period!, 0), enabled: Boolean(period && tab === 'report') })
+  const showPoints = club.status !== 'LEFT'
+  const points = useQuery({ queryKey: ['member', 'report', 'contributions', user?.id, club.clubId, period], queryFn: () => contributionRepository.mine(club.clubId, period!), enabled: Boolean(period && tab === 'report' && showPoints) })
   const attendance = useQuery({ queryKey: ['member', 'report', 'attendance', user?.id, club.clubId, period], queryFn: () => reportRepository.attendanceInPeriod(club.clubId, period!), enabled: Boolean(period && tab === 'history') })
   const rows = (attendance.data?.content ?? []).filter((r) => matchesKeyword(r.activity.title, keyword) && (status === 'ALL' || r.status === status))
   const selectedQuery = tab === 'report' ? report : attendance
@@ -50,10 +51,12 @@ function ReportContent({ club }: { club: ClubHistory }) {
       <Text className="font-sans text-xs" style={{ color: colors.mutedForeground }}>Tỷ lệ = (Có mặt + Đi muộn) / (tổng − Vắng có phép). Không có mẫu số thì hiển thị “—”.</Text>
       <Text className="font-bold text-base" style={{ color: colors.foreground }}>Công việc làm chính</Text>
       <StatGrid rows={[{ label: 'Xong đúng hạn', value: report.data.tasks.doneOnTime }, { label: 'Xong trễ hạn', value: report.data.tasks.doneLate }, { label: 'Còn mở', value: report.data.tasks.open }, { label: 'Đang quá hạn', value: report.data.tasks.overdue }]} />
+      {showPoints && <>
       <Text className="font-bold text-base" style={{ color: colors.foreground }}>Điểm đóng góp trong kỳ</Text>
       {points.isPending ? <LoadingBlock /> : points.error instanceof ApiError && points.error.status === 404
         ? <Text className="font-sans text-sm" style={{ color: colors.mutedForeground }}>Chức năng điểm đóng góp chưa sẵn sàng trên máy chủ.</Text>
-        : points.error ? <ErrorState error={points.error} onRetry={() => { void points.refetch() }} /> : <StatGrid rows={[{ label: 'Tổng điểm', value: points.data?.totalPoints ?? 0 }]} />}
+        : points.error ? <ErrorState error={points.error} onRetry={() => { void points.refetch() }} /> : <StatGrid rows={[{ label: 'Tổng điểm', value: points.data?.total ?? 0 }]} />}
+      </>}
       <Text className="font-bold text-base" style={{ color: colors.foreground }}>Đóng quỹ trong kỳ</Text>
       {report.data.dues.length === 0 && <Text className="font-sans text-sm" style={{ color: colors.mutedForeground }}>Không có đợt đóng quỹ trong kỳ này.</Text>}
       {report.data.dues.map((d) => <Card key={d.campaignId} className="gap-2"><Text className="font-semibold text-sm" style={{ color: colors.foreground }}>{d.name}</Text><Text className="font-sans text-sm" style={{ color: colors.mutedForeground }}>Đã nộp {formatMoney(d.paid)} / {formatMoney(d.amountDue)} · Hạn {formatDate(d.dueOn)}</Text></Card>)}

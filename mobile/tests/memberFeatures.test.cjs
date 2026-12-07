@@ -76,7 +76,9 @@ test('BR-EVT-03: 50 yêu cầu đồng thời với 10 chỗ chỉ nhận đúng
   assert.equal(get(url).confirmedCount, 12)
 })
 test('FR-EVT-13/14: chặn hủy sát giờ, cho xác nhận lại đúng chủ và trong hạn', () => {
-  const soon = '/clubs/c-guitar/events/evt-soon', r = get(soon).myRegistration
+  mock.timers.setTime(new Date('2026-11-30T22:00:00+07:00').getTime())
+  const soon = '/clubs/c-guitar/events/evt-soon', upcoming = get(soon), r = upcoming.myRegistration
+  assert.equal(Date.parse(upcoming.startAt) - Date.now(), 6 * 3600000)
   assert.deepEqual(r.allowedActions, [])
   error(() => post(`${soon}/registrations/${r.id}/cancellation`), 422)
   const moved = '/clubs/c-guitar/events/evt-moved', mine = get(moved).myRegistration
@@ -180,6 +182,9 @@ test('BR-MEM-05: tạm nghỉ vẫn xem khoản đóng và việc cũ, không đ
   assert.ok(get(task))
   error(() => post(`${event}/registrations`), 403)
   assert.ok(!get(session).allowedActions.includes('REQUEST_ABSENCE'))
+  const calendar = get('/me/calendar?clubId=c-guitar&from=2026-11-30&to=2026-12-15')
+  assert.deepEqual(calendar.items.find((item) => item.id === 'evt-autumn')?.relations, ['REGISTERED'])
+  assert.ok(!calendar.items.some((item) => item.relations.includes('OPEN') || item.relations.includes('AUDIENCE')))
 })
 test('lọc lịch sử đầy đủ qua phân trang, không bỏ sót trang sau', async () => {
   const { collectPageContent } = load(path.join(src, 'api/pagination'))
@@ -216,16 +221,33 @@ test('FR-FIN-13/KPI-04: chỉ trả dữ liệu của mình, tổng điểm đ�
   assert.ok(dues.some((d) => d.exemption?.kind === 'REDUCED'))
   assert.ok(dues.some((d) => d.status === 'EXEMPT' && d.remaining === 0))
   assert.ok(dues.every((d) => d.remaining === d.amountDue - d.paidAmount && !('userId' in d)))
-  const url = '/clubs/c-guitar/my-contributions?period=MONTH&key=2026-11'
-  const first = get(`${url}&size=5`), second = get(`${url}&size=5&page=1`)
-  assert.equal(first.totalPoints, second.totalPoints)
-  const all = get(`${url}&size=50`)
-  assert.equal(first.totalPoints, all.content.reduce((sum, row) => sum + row.points, 0))
+  const result = get('/me/contributions?clubId=c-guitar&period=MONTH&key=2026-11')
+  assert.equal(result.person.id, 'u-ha')
+  assert.equal(result.records.length, 18)
+  assert.ok(result.records.every((row) => row.person.id === 'u-ha' && !('clubId' in row)))
+  assert.equal(result.total, result.records.reduce((sum, row) => sum + row.points, 0))
+  assert.deepEqual(result.bySource.map((row) => row.source).sort(), ['ATTENDANCE', 'ATTENDANCE_EDIT', 'EVENT_ROLE', 'MANUAL', 'TASK'])
+  for (const summary of result.bySource) {
+    const records = result.records.filter((row) => row.source === summary.source)
+    assert.equal(summary.count, records.length)
+    assert.equal(summary.points, records.reduce((sum, row) => sum + row.points, 0))
+  }
+  error(() => get('/me/contributions?clubId=c-photo&period=MONTH&key=2026-11'), 403, 'NOT_A_MEMBER')
 })
 test('tích hợp mockRouter nền tảng: đăng nhập, API Người 2, đăng xuất không phá phiên', async () => {
   await mockDispatch('POST', '/auth/login', { email: 'ha.le@demo.test', password: '12345678' })
   assert.ok((await mockDispatch('GET', '/me/tasks')).content.length > 0)
   assert.equal((await mockDispatch('GET', '/me')).id, 'u-ha')
+  const contributions = await mockDispatch('GET', '/me/contributions?clubId=c-guitar&period=MONTH&key=2026-11')
+  assert.equal(contributions.bySource.length, 5)
+  const activity = mockDb.attendanceActivities.find((row) => row.clubId === 'c-guitar' && row.type === 'SESSION')
+  assert.ok(activity)
+  const historyUrl = '/me/attendance?clubId=c-guitar&period=MONTH&key=2026-11'
+  const before = await mockDispatch('GET', historyUrl)
+  assert.ok(!before.content.some((row) => row.activity.id === activity.id && row.date === '2026-11-30' && row.method === 'QR'))
+  await mockDispatch('POST', '/clubs/c-guitar/sessions/' + activity.id + '/attendance/check-ins', { code: activity.validCode })
+  const after = await mockDispatch('GET', historyUrl)
+  assert.ok(after.content.some((row) => row.activity.id === activity.id && row.date === '2026-11-30' && row.method === 'QR'))
   await mockDispatch('POST', '/auth/logout')
   await assert.rejects(() => mockDispatch('GET', '/me/tasks'), (e) => e.status === 401)
 })

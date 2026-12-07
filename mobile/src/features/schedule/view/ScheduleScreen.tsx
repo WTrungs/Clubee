@@ -39,7 +39,7 @@ function ScheduleContent() {
       <SegmentedTabs options={[{ value: 'list', label: 'Danh sách' }, { value: 'month', label: 'Lịch tháng' }]} value={mode} onChange={setMode} />
       <View className="flex-row items-center justify-between gap-2">
         <Button variant="outline" accessibilityLabel="Tháng trước" onPress={() => changeMonth(-1)}><ChevronLeft size={18} color={colors.foreground} /></Button>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Về tháng hiện tại" onPress={() => { setMonth(today.slice(0, 7)); setSelectedDay(today) }} style={{ minHeight: 44, justifyContent: 'center' }}><Text className="font-bold text-base" style={{ color: colors.foreground }}>Tháng {Number(month.slice(5))}/{month.slice(0, 4)}</Text></TouchableOpacity>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Về tháng hiện tại" onPress={() => { setMonth(today.slice(0, 7)); setSelectedDay(today) }} style={{ minHeight: 44, justifyContent: 'center' }}><Text className="font-bold text-base" maxFontSizeMultiplier={1.25} style={{ color: colors.foreground }}>Tháng {Number(month.slice(5))}/{month.slice(0, 4)}</Text></TouchableOpacity>
         <Button variant="outline" accessibilityLabel="Tháng sau" onPress={() => changeMonth(1)}><ChevronRight size={18} color={colors.foreground} /></Button>
       </View>
       <SearchInput value={keyword} onChangeText={setKeyword} placeholder="Tìm hoạt động, địa điểm…" />

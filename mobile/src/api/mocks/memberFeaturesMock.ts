@@ -3,7 +3,7 @@ import type { FileRef, PickedFile } from '@/api/commonTypes'
 import type { Page } from '@/api/pagination'
 import type { EventDetail } from '@/features/event/model/eventTypes'
 import type { MyDuesItem } from '@/features/finance/model/duesRepository'
-import type { ContributionEntry } from '@/features/contribution/model/contributionRepository'
+import type { ContributionRecord, ContributionSource, ContributionSummary } from '@/features/contribution/model/contributionRepository'
 import type { AttendanceRow, ClubHistory, PeriodOption, ReportPeriods } from '@/features/report/model/reportTypes'
 import type { CalendarItem, Registration, SessionDetail } from '@/features/schedule/model/scheduleTypes'
 import type { TaskComment, TaskDetail } from '@/features/task/model/taskTypes'
@@ -40,6 +40,7 @@ function notify(userId: string, clubId: string, category: 'TASK' | 'EVENT' | 'SE
 }
 
 function createState() {
+  const now = Date.now()
   const activities: Activity[] = []
   for (const clubId of ['c-guitar', 'c-english']) {
     const guitar = clubId === 'c-guitar'
@@ -58,9 +59,9 @@ function createState() {
         id: guitar ? ['evt-autumn', 'evt-workshop', 'evt-moved', 'evt-soon', 'evt-open'][i]! : `evt-english-${i}`, clubId,
         name: (guitar ? ['Đêm nhạc Mùa Thu 2026', 'Workshop Acoustic cuối tuần', 'Giao lưu các CLB âm nhạc', 'Mini show tối nay', 'Ngày hội Guitar mở rộng'] : ['English Culture Fair', 'Public Speaking Workshop', 'International Exchange', 'English Quiz Night', 'English Open Day'])[i]!,
         description: 'Hoạt động giao lưu của CLB. Đăng ký nhận chỗ hoặc vào danh sách chờ khi hết chỗ. Ban tổ chức sẽ thông báo khi lịch thay đổi.',
-        startAt: i === 0 && guitar ? toVnIso(Date.now() - 600000) : vnDayAt(i === 3 ? 0 : 6 + i * 2, 20), endAt: i === 0 && guitar ? toVnIso(Date.now() + 7200000) : vnDayAt(i === 3 ? 0 : 6 + i * 2, 22),
+        startAt: i === 0 && guitar ? toVnIso(Date.now() - 600000) : i === 3 ? toVnIso(now + 6 * 3600000) : vnDayAt(6 + i * 2, 20), endAt: i === 0 && guitar ? toVnIso(Date.now() + 7200000) : i === 3 ? toVnIso(now + 8 * 3600000) : vnDayAt(6 + i * 2, 22),
         status: i === 0 && guitar ? 'ONGOING' : 'REGISTRATION_OPEN', format: 'OFFLINE', location: guitar ? 'Hội trường A' : 'Hội trường C', onlineUrl: null,
-        capacity: i === 1 ? 2 : 12, confirmedCount: 0, waitlistCount: 0, registrationDeadline: i === 0 && guitar ? vnDayAt(-1, 19) : vnDayAt(i === 3 ? 0 : 5 + i * 2, 19),
+        capacity: i === 1 ? 2 : 12, confirmedCount: 0, waitlistCount: 0, registrationDeadline: i === 0 && guitar ? vnDayAt(-1, 19) : i === 3 ? toVnIso(now + 5 * 3600000) : vnDayAt(5 + i * 2, 19),
         myRegistration: null, allowedActions: [], version: 1,
         lastScheduleChange: i === 2 ? { fromStartAt: vnDayAt(8, 20), toStartAt: vnDayAt(10, 20), reason: 'Hội trường đổi lịch sử dụng.' } : null,
       } })
@@ -104,7 +105,7 @@ function createState() {
       date: toVnDateKey(vnDayAt(-i - 1, 18)), status: (['PRESENT', 'PRESENT', 'LATE', 'EXCUSED', 'ABSENT'] as const)[i % 5]!, method: i % 2 === 0 ? 'QR' : 'MANUAL', edited: i % 9 === 0 })
   }
   const dues: Array<MyDuesItem & { userId: string }> = []
-  const contributions: Array<ContributionEntry & { userId: string; clubId: string }> = []
+  const contributions: Array<ContributionRecord & { clubId: string }> = []
   for (const m of mockDb.memberships.filter((row) => ['ACTIVE', 'PROBATION', 'ON_LEAVE'].includes(row.status))) {
     for (let i = 0; i < 4; i++) {
       const amountDue = i === 3 ? 0 : i === 2 ? 50000 : 100000
@@ -114,7 +115,19 @@ function createState() {
         exemption: i === 3 ? { kind: 'EXEMPT', reason: 'Hỗ trợ thành viên theo quyết định CLB.' } : i === 2 ? { kind: 'REDUCED', reason: 'Hỗ trợ 50% mức đóng.' } : null,
         payments: paidAmount > 0 ? [{ id: nextId('payment'), amount: paidAmount, paidOn: toVnDateKey(vnDayAt(-5, 12)), confirmedBy: person('u-mai'), confirmedAt: vnDayAt(-5, 12), transactionId: nextId('tx') }] : [] })
     }
-    for (let i = 0; i < 18; i++) contributions.push({ id: nextId('point'), userId: m.userId, clubId: m.clubId, source: (['SESSION', 'TASK', 'EVENT', 'MANUAL'] as const)[i % 4]!, title: ['Tham gia sinh hoạt', 'Hoàn thành công việc', 'Hỗ trợ ban tổ chức', 'Điều chỉnh điểm đóng góp'][i % 4]!, points: i % 7 === 0 ? -2 : 5, at: vnDayAt(-i, 18), reason: i % 4 === 3 ? 'Hỗ trợ quay dựng video recap của CLB.' : null })
+    const sources: ContributionSource[] = ['ATTENDANCE', 'ATTENDANCE_EDIT', 'TASK', 'EVENT_ROLE', 'MANUAL']
+    const labels = ['Tham gia sinh hoạt', 'Cập nhật điểm danh', 'Hoàn thành công việc', 'Hỗ trợ ban tổ chức', 'Điều chỉnh điểm đóng góp']
+    for (let i = 0; i < 18; i++) {
+      const index = i % sources.length
+      const source = sources[index]!
+      const adjusted = source === 'MANUAL' || source === 'ATTENDANCE_EDIT'
+      contributions.push({
+        id: nextId('point'), clubId: m.clubId, person: person(m.userId), source, ref: null,
+        refLabel: labels[index]!, detail: labels[index]!, points: i % 7 === 0 ? -2 : 5, at: vnDayAt(-i, 18),
+        adjustedBy: adjusted ? person('u-anh') : null,
+        reason: source === 'MANUAL' ? 'Hỗ trợ quay dựng video recap của CLB.' : source === 'ATTENDANCE_EDIT' ? 'Cập nhật theo biên bản điểm danh.' : null,
+      })
+    }
   }
   // Snapshot lịch sử: vẫn xem được báo cáo cá nhân sau khi rời CLB.
   const historical = mockDb.memberships.map((m): ClubHistory & { userId: string } => ({ userId: m.userId, clubId: m.clubId, clubName: clubName(m.clubId), status: m.status, departmentName: m.departmentName, joinedOn: m.joinedOn, leftOn: null }))
@@ -323,19 +336,23 @@ export function dispatchMemberFeatureMock(method: string, path: string, query: U
     const items: CalendarItem[] = []
     for (const a of db().activities) {
       if (clubId && a.detail.clubId !== clubId) continue
-      if (!activeMember(user.id, a.detail.clubId) && !(a.type === 'EVENT' && staffFor(user.id, a.detail.id))) continue
-      const d = a.detail; syncRegistrations(a)
+      const d = a.detail
+      const active = activeMember(user.id, d.clubId)
+      const staff = a.type === 'EVENT' && staffFor(user.id, d.id)
+      if (!active && !staff && !currentMember(user.id, d.clubId)) continue
+      syncRegistrations(a)
       const reg = registrationView(a, user.id)
+      if (!active && !staff && !reg) continue
       const relations: CalendarItem['relations'] = []
-      if (a.type === 'SESSION') relations.push('AUDIENCE')
-      else if (staffFor(user.id, d.id)) relations.push('STAFF')
+      if (active && a.type === 'SESSION') relations.push('AUDIENCE')
+      if (staff) relations.push('STAFF')
       if (reg) relations.push(reg.status === 'WAITLISTED' ? 'WAITLISTED' : 'REGISTERED')
-      else if (canRegister(a)) relations.push('OPEN')
+      else if ((active || (staff && !currentMember(user.id, d.clubId))) && canRegister(a)) relations.push('OPEN')
       if (a.type === 'EVENT' && relations.length === 0) continue
       const item: CalendarItem = { type: a.type, id: d.id, clubId: d.clubId, clubName: clubName(d.clubId), title: a.type === 'SESSION' ? a.detail.title : a.detail.name, startAt: d.startAt, endAt: d.endAt, location: d.location ?? 'Trực tuyến', cancelled: isCancelled(a), relations }
       if (toVnDateKey(d.startAt) <= to && toVnDateKey(new Date(Date.parse(d.endAt) - 1)) >= from) items.push(item)
     }
-    return { from, to, items: items.sort((a, b) => a.startAt.localeCompare(b.startAt)), clubs: mockDb.clubs.filter((c) => activeMember(user.id, c.id)).map((c) => ({ id: c.id, name: c.name })) }
+    return { from, to, items: items.sort((a, b) => a.startAt.localeCompare(b.startAt)), clubs: mockDb.clubs.filter((c) => currentMember(user.id, c.id)).map((c) => ({ id: c.id, name: c.name })) }
   }
   const activityMatch = /^\/clubs\/([^/]+)\/(sessions|events)\/([^/]+)(.*)$/.exec(path)
   if (activityMatch) {
@@ -408,12 +425,23 @@ export function dispatchMemberFeatureMock(method: string, path: string, query: U
       overdue: tasks.filter((t) => !['DONE', 'CANCELLED'].includes(t.status) && !future(t.dueAt)).length,
     }, dues: db().dues.filter((d) => d.userId === user.id && d.campaign.clubId === clubId && within(d.campaign.dueOn)).map((d) => ({ campaignId: d.campaign.id, name: d.campaign.name, dueOn: d.campaign.dueOn, amountDue: d.amountDue, paid: d.paidAmount, status: d.status })) }
   }
-  const contributionMatch = /^\/clubs\/([^/]+)\/my-contributions$/.exec(path)
-  if (contributionMatch && method === 'GET') {
-    const clubId = contributionMatch[1]!; assertClub(user, clubId, true)
+  if (method === 'GET' && path === '/me/contributions') {
+    const clubId = query.get('clubId') ?? ''
+    if (!clubId) fail(400, 'VALIDATION', 'Thiếu mã CLB.')
+    assertClub(user, clubId)
     const range = reportRange(query)
-    const rows = db().contributions.filter((r) => r.userId === user.id && r.clubId === clubId && toVnDateKey(r.at) >= range.from && toVnDateKey(r.at) <= range.to).sort((a, b) => b.at.localeCompare(a.at)).map(({ userId: _user, clubId: _club, ...r }) => r)
-    return { ...page(rows, query), totalPoints: rows.reduce((sum, row) => sum + row.points, 0), classification: null }
+    const records = db().contributions.filter((r) => r.person.id === user.id && r.clubId === clubId && toVnDateKey(r.at) >= range.from && toVnDateKey(r.at) <= range.to)
+      .sort((a, b) => b.at.localeCompare(a.at)).map(({ clubId: _club, ...record }) => record)
+    const totals = new Map<ContributionSource, ContributionSummary['bySource'][number]>()
+    let total = 0
+    for (const record of records) {
+      const row = totals.get(record.source) ?? { source: record.source, points: 0, count: 0 }
+      row.points += record.points
+      row.count++
+      totals.set(record.source, row)
+      total += record.points
+    }
+    return { person: person(user.id), range, total, bySource: [...totals.values()], records } satisfies ContributionSummary
   }
   return undefined
 }

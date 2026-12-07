@@ -140,6 +140,13 @@ function TaskContent({ clubId, id }: { clubId: string; id: string }) {
     if (!download.isPending) download.mutate(file)
   }
   const task = detail.data, pending = mutation.isPending
+  let roleHint: string | undefined
+  if (task && user) {
+    if (task.owner.id === user.id) roleHint = 'Bạn là người chính: cập nhật tiến độ và nộp kết quả.'
+    else if (task.assigner.id === user.id) roleHint = 'Bạn là người giao việc: theo dõi tiến độ và nghiệm thu trên web khi việc được nộp.'
+    else if (task.collaborators.some((person) => person.id === user.id)) roleHint = 'Bạn là người phối hợp: xem, bình luận và đính kèm tệp; chỉ người chính được nộp kết quả.'
+  }
+  const roleMessage = task?.readOnlyReason ?? roleHint
   return <ScreenContainer keyboard edges={['left', 'right', 'bottom']} refreshing={detail.isRefetching} onRefresh={() => { void refresh() }}>
     {detail.isPending ? <LoadingBlock /> : detail.error ? <ErrorState error={detail.error} onRetry={() => { void detail.refetch() }} /> : task ? <View className="gap-4 pb-4">
       {conflict && <FormAlert message="Dữ liệu vừa thay đổi. Đã tải lại bản mới nhất; kiểm tra nội dung rồi thao tác lại." />}
@@ -150,7 +157,7 @@ function TaskContent({ clubId, id }: { clubId: string; id: string }) {
         {Boolean(task.scope.eventName) && <Text className="font-sans text-xs" style={{ color: colors.mutedForeground }}>{task.scope.eventName}</Text>}
         <Text className="font-sans text-sm leading-6" style={{ color: colors.foreground }}>{task.description}</Text>
         <Text className="font-sans text-sm" style={{ color: colors.foreground }}>Hạn: {formatDateTime(task.dueAt)}{'\n'}Người giao: {task.assigner.fullName}{'\n'}Người chính: {task.owner.fullName}{'\n'}Phối hợp: {task.collaborators.map((p) => p.fullName).join(', ') || 'Không có'}</Text>
-        <Text className="font-medium text-sm" style={{ color: colors.mutedForeground }}>{task.readOnlyReason ?? (task.owner.id === user?.id ? 'Bạn là người chính: cập nhật tiến độ và nộp kết quả.' : 'Bạn là người phối hợp: xem, bình luận và đính kèm tệp; chỉ người chính được nộp kết quả.')}</Text>
+        {Boolean(roleMessage) && <Text className="font-medium text-sm" style={{ color: colors.mutedForeground }}>{roleMessage}</Text>}
         {task.allowedActions.includes('START') && task.owner.id === user?.id && <Button loading={pending} onPress={() => mutation.mutate('START')}>Bắt đầu làm</Button>}
         {task.allowedActions.includes('SUBMIT') && task.owner.id === user?.id && <Button disabled={pending} onPress={() => { setFormError(null); setSubmitOpen(true) }}>Nộp kết quả</Button>}
       </Card>

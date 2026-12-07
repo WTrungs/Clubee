@@ -58,7 +58,13 @@ function ActivityContent({ kind, clubId, id }: { kind: 'SESSION' | 'EVENT'; club
       await Promise.all([cache.invalidateQueries({ queryKey: key }), cache.invalidateQueries({ queryKey: ['member', 'calendar'] }), cache.invalidateQueries({ queryKey: ['notifications'] })])
       toast.success(input.action === 'REGISTER' ? 'Đã ghi nhận đăng ký. Kiểm tra trạng thái nhận chỗ bên dưới.' : input.action === 'ABSENCE' ? 'Đã gửi đơn xin phép, chờ duyệt.' : input.action === 'RECONFIRM' ? 'Đã xác nhận vẫn tham dự.' : input.action === 'WITHDRAW' ? 'Đã rút đơn xin phép.' : 'Đã hủy đăng ký.')
     },
-    onError: (error) => { toast.error(getErrorMessage(error)); setConfirm(null); setAbsenceOpen(false); void cache.invalidateQueries({ queryKey: key }) },
+    onError: (error, input) => {
+      toast.error(getErrorMessage(error))
+      if (input.action === 'ABSENCE' && (!(error instanceof ApiError) || ![403, 409, 422].includes(error.status))) return
+      setConfirm(null)
+      setAbsenceOpen(false)
+      void cache.invalidateQueries({ queryKey: key })
+    },
   })
   const pending = mutation.isPending, cancelled = event?.status === 'CANCELLED' || session?.cancelled
   const cancellationReason = session?.cancellation?.reason ?? event?.cancellationReason
@@ -86,7 +92,7 @@ function ActivityContent({ kind, clubId, id }: { kind: 'SESSION' | 'EVENT'; club
           <Badge label={reg.status === 'CONFIRMED' ? 'Đã nhận chỗ' : reg.status === 'WAITLISTED' ? `Danh sách chờ · vị trí ${reg.waitlistPosition ?? '—'}` : reg.status === 'RECONFIRM_PENDING' ? 'Cần xác nhận lại' : 'Đã hủy'} tone={reg.status === 'CONFIRMED' ? 'success' : 'warning'} />
           <Text className="font-sans text-xs" style={{ color: colors.mutedForeground }}>Đăng ký lúc {formatDateTime(reg.registeredAt)}</Text>
           {Boolean(reg.promotedAt) && <Text className="font-sans text-xs" style={{ color: colors.primary }}>Được đôn nhận chỗ lúc {formatDateTime(reg.promotedAt!)}</Text>}
-          {reg.status === 'RECONFIRM_PENDING' && <Text className="font-medium text-sm" style={{ color: colors.status.warning.fg }}>Xác nhận trước {formatDateTime(reg.reconfirmDeadline!)} để giữ chỗ.</Text>}
+          {reg.status === 'RECONFIRM_PENDING' && reg.reconfirmDeadline != null && <Text className="font-medium text-sm" style={{ color: colors.status.warning.fg }}>Xác nhận trước {formatDateTime(reg.reconfirmDeadline)} để giữ chỗ.</Text>}
           {!cancelled && <Text className="font-sans text-xs" style={{ color: colors.mutedForeground }}>{canCancel ? 'Có thể hủy đến' : 'Đã qua hạn hủy'} {formatDateTime(reg.cancelDeadline)}</Text>}
           {reg.allowedActions.includes('RECONFIRM') && Boolean(reg.reconfirmDeadline && Date.parse(reg.reconfirmDeadline) > Date.now()) && <Button loading={pending} onPress={() => mutation.mutate({ action: 'RECONFIRM' })}>Xác nhận vẫn tham dự</Button>}
           {canCancel && <Button variant="outline" disabled={pending} onPress={() => setConfirm('CANCEL')}>Hủy đăng ký</Button>}

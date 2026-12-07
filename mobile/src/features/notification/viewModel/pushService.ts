@@ -58,8 +58,9 @@ export function resolveNotificationRoute(target: NotificationTarget | null): Hre
       return target.id && target.clubId
         ? { pathname: '/sessions/[id]', params: { id: target.id, clubId: target.clubId } }
         : '/(tabs)/schedule'
-    case 'EVENT':
     case 'EVENT_SHARED':
+      return '/(tabs)/schedule'
+    case 'EVENT':
       return target.id && target.clubId
         ? { pathname: '/events/[id]', params: { id: target.id, clubId: target.clubId } }
         : '/(tabs)/schedule'
