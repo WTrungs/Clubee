@@ -1,0 +1,47 @@
+package com.clubee.server.modules.member.entity;
+
+import com.clubee.server.common.entity.BaseEntity;
+import com.clubee.server.modules.member.api.MemberStatus;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Table;
+import java.time.LocalDate;
+import java.util.UUID;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+@Getter
+@Entity
+@Table(name = "membership")
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Membership extends BaseEntity {
+
+	@Column(name = "club_id", nullable = false, updatable = false)
+	private UUID clubId;
+
+	@Column(name = "account_id", nullable = false, updatable = false)
+	private UUID accountId;
+
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false, length = 20)
+	private MemberStatus status;
+
+	@Column(name = "joined_on")
+	private LocalDate joinedOn;
+
+	@Column(name = "left_on")
+	private LocalDate leftOn;
+
+	public static Membership founder(UUID clubId, UUID accountId, LocalDate joinedOn) {
+		Membership membership = new Membership();
+		membership.clubId = clubId;
+		membership.accountId = accountId;
+		membership.status = MemberStatus.ACTIVE;
+		membership.joinedOn = joinedOn;
+		return membership;
+	}
+
+}
