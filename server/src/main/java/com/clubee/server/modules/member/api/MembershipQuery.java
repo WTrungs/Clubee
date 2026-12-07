@@ -1,0 +1,18 @@
+package com.clubee.server.modules.member.api;
+
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface MembershipQuery {
+
+	Optional<MembershipView> findCurrent(UUID clubId, UUID accountId);
+
+	List<MembershipView> findCurrentByAccount(UUID accountId);
+
+	List<MembershipView> findCurrentByAccountInClubs(UUID accountId, Collection<UUID> clubIds);
+
+	long countRoster(UUID clubId);
+
+}

@@ -58,7 +58,7 @@ Chạy ở gốc repo: `docker compose up --build`, hoặc thêm `--watch` để
 
 ## Dữ liệu mẫu (seed)
 
-Server chạy ở profile `dev` sẽ tự tạo các tài khoản mẫu mỗi lần khởi động. Docker Compose đã bật sẵn profile này. Không bật profile `dev` trên môi trường triển khai thật.
+Server chạy ở profile `dev` sẽ tự tạo các tài khoản và CLB mẫu mỗi lần khởi động. Docker Compose đã bật sẵn profile này. Không bật profile `dev` trên môi trường triển khai thật.
 
 1. Đặt `DEMO_PASSWORD` trong `server/.env` (ít nhất 8 ký tự, tối đa 72 byte). Đây là mật khẩu chung của mọi tài khoản mẫu. Để trống thì không tạo tài khoản nào.
 2. Chạy `docker compose up --build`. Chạy ngoài Docker thì dùng `./mvnw spring-boot:run -Dspring-boot.run.profiles=dev` trong `server/` (PowerShell: `.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev"`).
@@ -71,3 +71,11 @@ Server chạy ở profile `dev` sẽ tự tạo các tài khoản mẫu mỗi l�
 | `lan.to@demo.test` | Người dùng, chờ xác thực email |
 
 Email đã có trong database thì được giữ nguyên. Đổi `DEMO_PASSWORD` không đổi mật khẩu của tài khoản đã tạo.
+
+| CLB mẫu | Chủ nhiệm |
+|---|---|
+| CLB Guitar Sinh viên | `anh.nguyen@demo.test` |
+| CLB Tiếng Anh Giao tiếp | `bao.tran@demo.test` |
+| Đội Tình nguyện Xanh | `ha.le@demo.test` |
+
+CLB mẫu được nhận diện theo tên: CLB đã có thì được giữ nguyên, CLB đã đổi tên thì CLB mẫu được tạo lại. Chưa có tài khoản chủ nhiệm thì CLB đó được bỏ qua.

@@ -1,0 +1,227 @@
+package com.clubee.server.modules.club.service;
+
+import static com.clubee.server.modules.club.service.ClubFixtures.ACCOUNT_ID;
+import static com.clubee.server.modules.club.service.ClubFixtures.BOARD;
+import static com.clubee.server.modules.club.service.ClubFixtures.CLUB_ID;
+import static com.clubee.server.modules.club.service.ClubFixtures.TODAY;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.clubee.server.common.exception.BusinessException;
+import com.clubee.server.common.exception.ErrorCode;
+import com.clubee.server.modules.account.api.AccountDirectory;
+import com.clubee.server.modules.club.dto.ClubDetailResponse;
+import com.clubee.server.modules.club.dto.ClubTransitionRequest;
+import com.clubee.server.modules.club.dto.CreateClubRequest;
+import com.clubee.server.modules.club.dto.UpdateClubRequest;
+import com.clubee.server.modules.club.entity.Club;
+import com.clubee.server.modules.club.entity.ClubSettings;
+import com.clubee.server.modules.club.entity.ClubStatus;
+import com.clubee.server.modules.club.entity.ClubStatusChange;
+import com.clubee.server.modules.club.repository.ClubRepository;
+import com.clubee.server.modules.club.repository.ClubSettingsRepository;
+import com.clubee.server.modules.club.repository.ClubStatusChangeRepository;
+import com.clubee.server.modules.member.api.MemberStatus;
+import com.clubee.server.modules.member.api.MembershipProvisioning;
+import com.clubee.server.modules.member.api.MembershipQuery;
+import com.clubee.server.modules.org.api.AccessView;
+import com.clubee.server.modules.org.api.ClubAccess;
+import com.clubee.server.modules.term.api.TermApi;
+import com.clubee.server.modules.term.api.TermStatus;
+import com.clubee.server.modules.term.api.TermView;
+import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.Validation;
+import java.util.Optional;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
+
+@ExtendWith(MockitoExtension.class)
+class ClubServiceTest {
+
+	@Mock
+	private ClubRepository clubRepository;
+
+	@Mock
+	private ClubSettingsRepository settingsRepository;
+
+	@Mock
+	private ClubStatusChangeRepository statusChangeRepository;
+
+	@Mock
+	private MembershipQuery membershipQuery;
+
+	@Mock
+	private MembershipProvisioning membershipProvisioning;
+
+	@Mock
+	private TermApi termApi;
+
+	@Mock
+	private ClubAccess clubAccess;
+
+	@Mock
+	private AccountDirectory accountDirectory;
+
+	private ClubService service;
+
+	private final Club club = ClubFixtures.club();
+
+	@BeforeEach
+	void setUp() {
+		service = new ClubService(clubRepository, settingsRepository, statusChangeRepository,
+			new ClubGuard(clubRepository, membershipQuery), new PersonRefs(accountDirectory), membershipQuery,
+			membershipProvisioning, termApi, clubAccess,
+			Validation.buildDefaultValidatorFactory().getValidator(), ClubFixtures.CLOCK);
+		lenient().when(clubRepository.findById(CLUB_ID)).thenReturn(Optional.of(club));
+		lenient().when(clubRepository.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
+		lenient().when(termApi.findCurrent(CLUB_ID)).thenReturn(Optional.empty());
+		lenient().when(statusChangeRepository.findFirstByClubIdOrderByCreatedAtDesc(CLUB_ID))
+			.thenReturn(Optional.empty());
+		memberIs(MemberStatus.ACTIVE);
+		accessIs(BOARD);
+	}
+
+	@Test
+	void createSetsUpFounderTermAndPosition() {
+		TermView term = new TermView(UUID.randomUUID(), CLUB_ID, "Nhiệm kỳ đầu tiên", TODAY,
+			TODAY.plusYears(1).minusDays(1), TermStatus.RUNNING);
+		when(clubRepository.saveAndFlush(any())).thenAnswer(call -> {
+			Club saved = call.getArgument(0);
+			ReflectionTestUtils.setField(saved, "id", CLUB_ID);
+			return saved;
+		});
+		when(termApi.startFirstTerm(CLUB_ID, TODAY, ACCOUNT_ID)).thenReturn(term);
+		when(termApi.findCurrent(CLUB_ID)).thenReturn(Optional.of(term));
+
+		ClubDetailResponse response = service.create(ACCOUNT_ID,
+			new CreateClubRequest("  CLB Cờ vua  ", "CV", "Thể thao", "Chơi cờ mỗi tuần một buổi."));
+
+		assertThat(response.name()).isEqualTo("CLB Cờ vua");
+		assertThat(response.status()).isEqualTo("ACTIVE");
+		assertThat(response.foundedOn()).isEqualTo(TODAY);
+		assertThat(response.currentTermName()).isEqualTo("Nhiệm kỳ đầu tiên");
+		verify(settingsRepository).saveAndFlush(any(ClubSettings.class));
+		verify(membershipProvisioning).addFounder(CLUB_ID, ACCOUNT_ID, TODAY);
+		verify(clubAccess).assignFounder(CLUB_ID, ACCOUNT_ID, term.startOn(), term.endOn());
+	}
+
+	@Test
+	void getRejectsUnknownClubOutsiderAndPendingMember() {
+		UUID unknown = UUID.randomUUID();
+		assertCode(() -> service.get(unknown, ACCOUNT_ID), ErrorCode.CLUB_NOT_FOUND);
+
+		memberIs(MemberStatus.PENDING);
+		assertCode(() -> service.get(CLUB_ID, ACCOUNT_ID), ErrorCode.MEMBERSHIP_PENDING);
+
+		when(membershipQuery.findCurrent(CLUB_ID, ACCOUNT_ID)).thenReturn(Optional.empty());
+		assertCode(() -> service.get(CLUB_ID, ACCOUNT_ID), ErrorCode.NOT_A_MEMBER);
+	}
+
+	@Test
+	void updateChangesProfile() {
+		ClubDetailResponse response = service.update(CLUB_ID, ACCOUNT_ID, update("CLB Nhạc cụ", "0912 345.678", 3L));
+
+		assertThat(response.name()).isEqualTo("CLB Nhạc cụ");
+		assertThat(response.contactPhone()).isEqualTo("0912345678");
+		assertThat(club.getSearchName()).isEqualTo("clb nhac cu mc");
+	}
+
+	@Test
+	void updateChecksPermissionThenVersionThenValues() {
+		accessIs(AccessView.NONE);
+		assertCode(() -> service.update(CLUB_ID, ACCOUNT_ID, update("A", "1", 1L)), ErrorCode.FORBIDDEN);
+
+		accessIs(BOARD);
+		assertCode(() -> service.update(CLUB_ID, ACCOUNT_ID, update("A", "1", 1L)), ErrorCode.VERSION_CONFLICT);
+		assertCode(() -> service.update(CLUB_ID, ACCOUNT_ID, update("A", "1", null)), ErrorCode.VERSION_CONFLICT);
+		assertThatThrownBy(() -> service.update(CLUB_ID, ACCOUNT_ID, update("A", "1", 3L)))
+			.isInstanceOf(ConstraintViolationException.class);
+		verify(clubRepository, never()).saveAndFlush(any());
+	}
+
+	@Test
+	void dissolvedClubRejectsWritesBeforeCheckingPermission() {
+		club.changeStatus(ClubStatus.DISSOLVED);
+		accessIs(AccessView.NONE);
+
+		assertCode(() -> service.update(CLUB_ID, ACCOUNT_ID, update("CLB Nhạc", null, 3L)), ErrorCode.CLUB_DISSOLVED);
+		assertCode(() -> service.transition(CLUB_ID, ACCOUNT_ID, transition("DISSOLVE")), ErrorCode.CLUB_DISSOLVED);
+	}
+
+	@ParameterizedTest
+	@CsvSource({
+		"ACTIVE, SUSPEND, SUSPENDED",
+		"ACTIVE, DISSOLVE, DISSOLVED",
+		"SUSPENDED, REACTIVATE, ACTIVE",
+		"SUSPENDED, DISSOLVE, DISSOLVED"})
+	void validTransitionsRecordHistory(ClubStatus from, String action, ClubStatus to) {
+		club.changeStatus(from);
+		ArgumentCaptor<ClubStatusChange> change = ArgumentCaptor.forClass(ClubStatusChange.class);
+
+		ClubDetailResponse response = service.transition(CLUB_ID, ACCOUNT_ID, transition(action));
+
+		assertThat(response.status()).isEqualTo(to.name());
+		verify(statusChangeRepository).saveAndFlush(change.capture());
+		assertThat(change.getValue().getFromStatus()).isEqualTo(from);
+		assertThat(change.getValue().getToStatus()).isEqualTo(to);
+	}
+
+	@ParameterizedTest
+	@CsvSource({"ACTIVE, REACTIVATE", "SUSPENDED, SUSPEND"})
+	void invalidTransitionsAreRejected(ClubStatus from, String action) {
+		club.changeStatus(from);
+
+		assertCode(() -> service.transition(CLUB_ID, ACCOUNT_ID, transition(action)), ErrorCode.INVALID_TRANSITION);
+	}
+
+	@Test
+	void transitionRequiresBoardAndValidInput() {
+		accessIs(AccessView.NONE);
+		assertCode(() -> service.transition(CLUB_ID, ACCOUNT_ID, transition("SUSPEND")), ErrorCode.FORBIDDEN);
+
+		accessIs(BOARD);
+		assertThatThrownBy(() -> service.transition(CLUB_ID, ACCOUNT_ID, new ClubTransitionRequest("XOA", "  ab ", 3L)))
+			.isInstanceOfSatisfying(ConstraintViolationException.class,
+				ex -> assertThat(ex.getConstraintViolations())
+					.extracting(violation -> violation.getPropertyPath().toString())
+					.containsExactlyInAnyOrder("action", "reason"));
+		verify(statusChangeRepository, never()).saveAndFlush(any());
+	}
+
+	private void memberIs(MemberStatus status) {
+		lenient().when(membershipQuery.findCurrent(CLUB_ID, ACCOUNT_ID))
+			.thenReturn(Optional.of(ClubFixtures.membership(status)));
+	}
+
+	private void accessIs(AccessView access) {
+		lenient().when(clubAccess.accessOf(CLUB_ID, ACCOUNT_ID)).thenReturn(access);
+	}
+
+	private static UpdateClubRequest update(String name, String phone, Long version) {
+		return new UpdateClubRequest(name, "MC", "Nghệ thuật", "Sinh hoạt âm nhạc hằng tuần.", null, phone, null, "",
+			false, version);
+	}
+
+	private static ClubTransitionRequest transition(String action) {
+		return new ClubTransitionRequest(action, "Lý do đủ dài", 3L);
+	}
+
+	private static void assertCode(Runnable call, ErrorCode code) {
+		assertThatThrownBy(call::run).isInstanceOfSatisfying(BusinessException.class,
+			ex -> assertThat(ex.getErrorCode()).isEqualTo(code));
+	}
+
+}

@@ -11,13 +11,17 @@ public class SeedRunner implements ApplicationRunner {
 
 	private final AccountSeeder accountSeeder;
 
-	public SeedRunner(AccountSeeder accountSeeder) {
+	private final ClubSeeder clubSeeder;
+
+	public SeedRunner(AccountSeeder accountSeeder, ClubSeeder clubSeeder) {
 		this.accountSeeder = accountSeeder;
+		this.clubSeeder = clubSeeder;
 	}
 
 	@Override
 	public void run(ApplicationArguments args) {
 		accountSeeder.seed();
+		clubSeeder.seed();
 	}
 
 }

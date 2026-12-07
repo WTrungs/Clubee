@@ -24,6 +24,7 @@ import com.clubee.server.common.security.SessionAuthenticator;
 import com.clubee.server.modules.account.entity.Account;
 import com.clubee.server.modules.account.entity.AccountStatus;
 import com.clubee.server.modules.account.service.AccountService;
+import com.clubee.server.modules.account.service.CurrentUserService;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -42,7 +43,8 @@ import org.springframework.test.web.servlet.MockMvc;
 	ProblemResponseWriter.class,
 	ProblemAuthenticationEntryPoint.class,
 	ProblemAccessDeniedHandler.class,
-	SessionAuthenticator.class})
+	SessionAuthenticator.class,
+	CurrentUserService.class})
 class AuthControllerTest {
 
 	private static final String VALID_REGISTER = """

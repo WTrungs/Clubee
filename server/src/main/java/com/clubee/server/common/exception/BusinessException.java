@@ -11,6 +11,8 @@ public class BusinessException extends RuntimeException {
 
 	private final Map<String, String> fieldErrorKeys = new LinkedHashMap<>();
 
+	private String detailKey;
+
 	public BusinessException(ErrorCode errorCode, Object... args) {
 		super(errorCode.name());
 		this.errorCode = errorCode;
@@ -20,6 +22,15 @@ public class BusinessException extends RuntimeException {
 	public BusinessException withFieldError(String field, String messageKey) {
 		fieldErrorKeys.put(field, messageKey);
 		return this;
+	}
+
+	public BusinessException withDetail(String messageKey) {
+		detailKey = messageKey;
+		return this;
+	}
+
+	public String getDetailKey() {
+		return detailKey;
 	}
 
 	public ErrorCode getErrorCode() {

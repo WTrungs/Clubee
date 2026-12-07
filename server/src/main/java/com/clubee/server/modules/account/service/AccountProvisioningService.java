@@ -5,6 +5,8 @@ import com.clubee.server.modules.account.api.NewAccount;
 import com.clubee.server.modules.account.entity.Account;
 import com.clubee.server.modules.account.repository.AccountRepository;
 import java.util.Locale;
+import java.util.Optional;
+import java.util.UUID;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,7 +26,7 @@ class AccountProvisioningService implements AccountProvisioning {
 	@Override
 	@Transactional
 	public boolean createIfMissing(NewAccount newAccount) {
-		String email = newAccount.email().trim().toLowerCase(Locale.ROOT);
+		String email = normalize(newAccount.email());
 		if (accountRepository.existsByEmailIgnoreCase(email)) {
 			return false;
 		}
@@ -45,6 +47,16 @@ class AccountProvisioningService implements AccountProvisioning {
 		}
 		accountRepository.saveAndFlush(account);
 		return true;
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public Optional<UUID> findIdByEmail(String email) {
+		return accountRepository.findByEmailIgnoreCase(normalize(email)).map(Account::getId);
+	}
+
+	private static String normalize(String email) {
+		return email.trim().toLowerCase(Locale.ROOT);
 	}
 
 }

@@ -8,6 +8,7 @@ import com.clubee.server.modules.account.dto.RegisterRequest;
 import com.clubee.server.modules.account.dto.RegisterResponse;
 import com.clubee.server.modules.account.entity.Account;
 import com.clubee.server.modules.account.service.AccountService;
+import com.clubee.server.modules.account.service.CurrentUserService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -28,6 +29,8 @@ public class AuthController {
 
 	private final SessionAuthenticator sessionAuthenticator;
 
+	private final CurrentUserService currentUserService;
+
 	@PostMapping("/register")
 	@ResponseStatus(HttpStatus.CREATED)
 	RegisterResponse register(@Valid @RequestBody RegisterRequest request) {
@@ -38,9 +41,10 @@ public class AuthController {
 	CurrentUserResponse login(
 			@RequestBody LoginRequest request, HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
 		Account account = accountService.authenticate(request.email(), request.password());
+		CurrentUserResponse response = currentUserService.describe(account);
 		sessionAuthenticator.signIn(
 			new CurrentUser(account.getId(), account.getAccountType().name()), httpRequest, httpResponse);
-		return CurrentUserResponse.from(account);
+		return response;
 	}
 
 }
