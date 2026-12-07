@@ -11,6 +11,8 @@ import com.clubee.server.modules.account.entity.Account;
 import com.clubee.server.modules.account.entity.AccountStatus;
 import com.clubee.server.modules.account.entity.AccountType;
 import com.clubee.server.modules.account.repository.AccountRepository;
+import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,6 +23,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 class AccountProvisioningServiceTest {
@@ -67,6 +70,23 @@ class AccountProvisioningServiceTest {
 		account.lock();
 
 		assertThat(account.getStatus()).isEqualTo(AccountStatus.PENDING_VERIFICATION);
+	}
+
+	@Test
+	void findsIdByNormalizedEmail() {
+		Account account = Account.register("an@example.com", "Nguyễn An", "hash");
+		UUID id = UUID.randomUUID();
+		ReflectionTestUtils.setField(account, "id", id);
+		when(accountRepository.findByEmailIgnoreCase("an@example.com")).thenReturn(Optional.of(account));
+
+		assertThat(service.findIdByEmail(" An@Example.COM ")).contains(id);
+	}
+
+	@Test
+	void findsNothingForUnknownEmail() {
+		when(accountRepository.findByEmailIgnoreCase("an@example.com")).thenReturn(Optional.empty());
+
+		assertThat(service.findIdByEmail("an@example.com")).isEmpty();
 	}
 
 	@Test
