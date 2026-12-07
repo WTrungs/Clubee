@@ -27,9 +27,14 @@ export interface FileCheckInput {
 
 export type UploadValidationResult = { ok: true } | { ok: false; message: string }
 
+export function resolveAllowedMimeType(fileName: string): string | undefined {
+  const extension = fileName.includes('.') ? fileName.split('.').pop()?.toLowerCase() : undefined
+  return extension && Object.hasOwn(ALLOWED_TYPES, extension) ? ALLOWED_TYPES[extension] : undefined
+}
+
 export function validateUploadFile(file: FileCheckInput): UploadValidationResult {
   const extension = file.name.includes('.') ? (file.name.split('.').pop() ?? '').toLowerCase() : ''
-  const expectedType = ALLOWED_TYPES[extension]
+  const expectedType = resolveAllowedMimeType(file.name)
   const mime = (file.mimeType ?? '').toLowerCase()
   if (!expectedType || (mime !== '' && mime !== expectedType && !(extension === 'jpg' && mime === 'image/jpg'))) {
     return { ok: false, message: `Tệp "${file.name}" không đúng định dạng. Chỉ nhận ${UPLOAD_HINT.split(';')[0]}.` }

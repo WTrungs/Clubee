@@ -34,6 +34,7 @@ Quét mã QR trên terminal bằng **Expo Go** (Android):
 |---|---|
 | `npm run start` | Khởi chạy Expo Dev Server |
 | `npm run typecheck` | Kiểm tra TypeScript strict (`tsc --noEmit`) |
+| `npm run test:member` | Kiểm thử nghiệp vụ và tích hợp mock của phần Người 2 (Node test runner, không thêm thư viện) |
 | `npm run export:android` | Đóng gói thử bundle Android (kiểm tra Babel + NativeWind + Expo Router) |
 
 ## 3. Cấu trúc & Phân công 2 người (tối thiểu conflict)
@@ -69,13 +70,41 @@ mobile/
 - **P1:** `FR-ACC-04` Đổi MK, `FR-MEM-07` Tạm nghỉ / Xin rời + tồn đọng `BR-MEM-03`, `FR-REC-08` Nhận kết quả tuyển (thử bằng tài khoản `Lê Thu Hà`), `FR-NOT-04` Push Notification & Deep Link Android.
 - **P2:** `FR-ACC-07` Tùy chọn thông báo 10 loại.
 
-### Hướng dẫn bắt đầu nhanh cho Người 2 (13 FR còn lại)
+### Hướng dẫn và phạm vi Người 2
 > **Lưu ý cho Người 2 & AI Agent:** Đọc đầy đủ tài liệu chi tiết tại [`HANDOFF_PERSON2.md`](./HANDOFF_PERSON2.md) (có đủ bảng 13 FR kèm file tham chiếu bên `web/`, quy tắc tránh conflict và 7 lỗi NativeWind/Android cần tránh).
 
 1. Pull nhánh nền tảng về máy, chạy `cd mobile && npm install && npx expo start`.
 2. Tách nhánh riêng (ví dụ `mobile/p0-schedule-tasks`).
-3. Chỉ cần thêm code vào các thư mục độc lập trong `src/features/` (`schedule/`, `event/`, `task/`, `finance/`, `contribution/`, `report/`), thêm route mock tương ứng vào `src/api/mocks/` (tách file handler riêng rồi import vào `mockRouter.ts`), và thay nội dung placeholder ở 3 màn hình:
+3. Code phần thành viên nằm trong các thư mục độc lập ở `src/features/` (`schedule/`, `event/`, `task/`, `finance/`, `contribution/`, `report/`). Mock riêng tại `src/api/mocks/memberFeaturesMock.ts`, được nối vào cuối `mockRouter.ts`. Ba route chính dùng lại màn hình feature:
    - `app/(tabs)/schedule.tsx` (`FR-EVT-11`, `FR-ATT-09`, `FR-ATT-03`, `FR-ATT-04`, `FR-EVT-13`, `FR-ATT-10`)
    - `app/(tabs)/tasks.tsx` (`FR-TASK-02`, `FR-TASK-03`, `FR-RPT-01`, `FR-TASK-07`)
    - `app/personal-hub.tsx` (`FR-FIN-13`, `FR-KPI-04`, `FR-RPT-02`)
 4. **Dùng lại UI Kit có sẵn** trong `src/shared/ui/` (`ScreenContainer`, `ClubBannerHeader`, `Card`, `Badge`, `Button`, `SearchInput`, `FilterChip`, `SegmentedTabs`, `LoadMoreFooter`, `BottomSheet`, `ReasonDialog`, `ConfirmDialog`, `FilePickerButton`) và `useSession()` để lấy `activeClubId` — đảm bảo 100% tương thích mọi cỡ màn hình Android và Dark Mode.
+
+## 4. Phần thành viên Người 2 đã triển khai
+
+- **Lịch, sinh hoạt, sự kiện:** danh sách/lịch tháng theo CLB; tìm không dấu, lọc loại hoạt động, phân trang; đăng ký nhận chỗ/danh sách chờ; hủy trong hạn; xác nhận lại khi dời lịch; gửi/rút đơn xin vắng. Chi tiết dùng chung một màn hình cho sinh hoạt và sự kiện.
+- **Công việc:** tổng hợp từ mọi CLB/BTC, lọc nhiều trạng thái và mức ưu tiên, CLB/sự kiện/hạn; cập nhật Đang làm và nộp kết quả với ghi chú/tệp; bình luận kèm tệp và ẩn bình luận. Chỉ người chính nộp; mọi thao tác theo `allowedActions` và `version` API trả về.
+- **Cá nhân:** khoản đóng quỹ, miễn giảm và lịch sử nộp; tổng điểm và nguồn cộng/trừ; báo cáo chuyên cần/công việc/quỹ/điểm theo tháng, học kỳ, nhiệm kỳ hoặc khoảng ngày; lịch sử cá nhân của CLB đã rời. Bộ chọn kỳ và các khối thống kê được dùng lại giữa các màn hình.
+- API chưa hỗ trợ tìm kiếm lịch sử/điểm ở máy chủ: client đọc tiếp các trang trong kỳ bằng `collectPageContent` rồi mới tìm/lọc/phân trang, tránh tìm kiếm chỉ trên trang hiện tại.
+
+### Các quyết định hợp đồng API
+
+- Trạng thái công việc dùng tên của web/OpenAPI: `ASSIGNED → IN_PROGRESS → PENDING_REVIEW → DONE`; `TODO`/`SUBMITTED` trong handoff chỉ là tên mô tả cũ.
+- Mobile đọc vòng đời sự kiện từ API, hỗ trợ cả nhãn `SETTLED` khi backend triển khai bước Đã quyết toán của SRS; không thay vòng đời quản trị web.
+- `GET /me/contributions?clubId=...&period=...&key=...` dùng hợp đồng OpenAPI `ContributionSummary`. Kỳ `CUSTOM` dùng `from` và `to`. API trả tổng điểm, tổng theo nguồn và bản ghi trong kỳ cho thành viên đang có tư cách.
+- Các kiểm thử hiện tại chạy trên mock trong bộ nhớ, không chứng minh khả năng chịu tải/transaction, phân quyền hoặc lưu trữ thật của backend. Tải lại app sẽ đặt lại dữ liệu demo.
+
+### Thử nhanh bằng tài khoản Lê Thu Hà
+
+1. Tab **Lịch**: buổi Sinh hoạt Tuần 12 và Đêm nhạc Mùa Thu đang diễn ra, cùng ID với demo quét QR nền tảng. Các hoạt động khác nằm ở những ngày sau; bấm mũi tên sang tháng tiếp theo nếu cần.
+2. **Workshop Acoustic cuối tuần** đã đủ 2 chỗ: đăng ký sẽ vào danh sách chờ. **Ngày hội Guitar mở rộng** còn chỗ. **Giao lưu các CLB âm nhạc** cần xác nhận lại; **Mini show tối nay** có đăng ký đã qua hạn hủy.
+3. Buổi **Workshop luyện nhịp & hòa âm** có giới hạn chỗ. Buổi **Tập dượt Đêm nhạc Mùa Thu** cho thử gửi/rút đơn xin phép vắng trước giờ bắt đầu.
+4. Tab **Việc**: tìm `thiet ke poster dem`, mở việc làm chính để nộp kết quả. Những thẻ **Bạn phối hợp** không có nút nộp nhưng bình luận được. Dữ liệu đủ nhiều để thử phân trang.
+5. **Cá nhân → Báo cáo**: chọn CLB Nhiếp ảnh & Media (Đã rời), tháng 8/2026, mở **Lịch sử tham gia**. Không cho vào nội dung nội bộ của CLB đã rời.
+
+### Kiểm tra trước PR
+
+Chạy trong `mobile/`: `npm run typecheck`, `npm run test:member`, `npm run export:android`.
+
+Đã kiểm tra bản web preview ở 360 px cho đăng ký danh sách chờ, tìm không dấu, nộp việc, báo cáo, điểm, lịch sử CLB đã rời và giao diện sáng/tối. Vẫn cần kiểm tra trên **Android thật**: bàn phím không che nút của form xin vắng/nộp việc/bình luận; chọn tệp đúng/sai định dạng và giới hạn 15 MB; đổi CLB/đổi tài khoản; camera QR và push của nền tảng. Chưa tạo PR hoặc xác nhận nghiệm thu trên thiết bị thật.
