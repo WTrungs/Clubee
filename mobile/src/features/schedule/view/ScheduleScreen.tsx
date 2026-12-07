@@ -28,6 +28,7 @@ function ScheduleContent() {
   const [month, setMonth] = useState(today.slice(0, 7)), [selectedDay, setSelectedDay] = useState(today)
   const [mode, setMode] = useState<'list' | 'month'>('list'), [keyword, setKeyword] = useState(''), [kinds, setKinds] = useState<string[]>([]), [page, setPage] = useState(0)
   const days = monthDays(month)
+  const weeks = Array.from({ length: days.length / 7 }, (_, index) => days.slice(index * 7, index * 7 + 7))
   const calendar = useQuery({ queryKey: ['member', 'calendar', user?.id, activeClubId, month], queryFn: () => scheduleRepository.calendar(days[0]!, days[days.length - 1]!, activeClubId!), enabled: Boolean(activeClubId && user), refetchInterval: 30000 })
   const items = (calendar.data?.items ?? []).filter((item) => (activeWorkspace?.kind !== 'STAFF_EVENT' || (item.type === 'EVENT' && item.id === activeWorkspace.event.eventId)) && matchesKeyword(`${item.title} ${item.location}`, keyword) && (kinds.length === 0 || kinds.includes(item.type)))
   const visible = items.filter((item) => mode === 'month' ? occursOn(item, selectedDay) : toVnDateKey(item.startAt).slice(0, 7) === month || occursOn(item, `${month}-01`))
@@ -47,14 +48,14 @@ function ScheduleContent() {
       </ScrollView>
       {!activeClubId ? <EmptyState icon={CalendarDays} title="Chọn CLB hoặc sự kiện để xem lịch" /> : calendar.isPending ? <LoadingBlock /> : calendar.error ? <ErrorState error={calendar.error} onRetry={() => { void calendar.refetch() }} /> : <>
         {mode === 'month' && <Card padded={false} style={{ padding: 8 }}>
-          <View className="flex-row">{['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map((day) => <Text key={day} className="font-semibold text-xs text-center" style={{ width: '14.2857%', color: colors.mutedForeground, paddingVertical: 8 }}>{day}</Text>)}</View>
-          <View className="flex-row flex-wrap">{days.map((day) => {
+          <View className="flex-row">{['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map((day) => <Text key={day} className="font-semibold text-xs text-center" maxFontSizeMultiplier={1.2} style={{ flex: 1, color: colors.mutedForeground, paddingVertical: 8 }}>{day}</Text>)}</View>
+          <View className="gap-1">{weeks.map((week) => <View key={week[0]} className="flex-row">{week.map((day) => {
             const active = day === selectedDay, hasItems = items.some((item) => occursOn(item, day))
-            return <TouchableOpacity key={day} accessibilityRole="button" accessibilityState={{ selected: active }} accessibilityLabel={`${formatLongDate(day)}${hasItems ? ', có hoạt động' : ''}`} onPress={() => { setSelectedDay(day); setPage(0) }} activeOpacity={0.8} style={{ width: '14.2857%', minHeight: 46, alignItems: 'center', justifyContent: 'center', gap: 4, borderRadius: 10, backgroundColor: active ? colors.primary : day === today ? colors.primarySoft : 'transparent' }}>
+            return <TouchableOpacity key={day} accessibilityRole="button" accessibilityState={{ selected: active }} accessibilityLabel={`${formatLongDate(day)}${hasItems ? ', có hoạt động' : ''}`} onPress={() => { setSelectedDay(day); setPage(0) }} activeOpacity={0.8} style={{ flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', gap: 4, borderRadius: 10, backgroundColor: active ? colors.primary : day === today ? colors.primarySoft : 'transparent' }}>
               <Text className="font-semibold text-sm" maxFontSizeMultiplier={1.2} style={{ color: active ? colors.primaryForeground : day.startsWith(month) ? colors.foreground : colors.mutedForeground }}>{Number(day.slice(8))}</Text>
               <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: hasItems ? active ? colors.primaryForeground : colors.primary : 'transparent' }} />
             </TouchableOpacity>
-          })}</View>
+          })}</View>)}</View>
         </Card>}
         {mode === 'month' && <Text className="font-bold text-sm" style={{ color: colors.foreground }}>{formatLongDate(selectedDay)}</Text>}
         {visible.length === 0 && <EmptyState icon={CalendarDays} title="Chưa có hoạt động phù hợp" description="Thử đổi ngày, tháng hoặc bỏ bộ lọc." />}

@@ -290,8 +290,8 @@ export function dispatchMemberFeatureMock(method: string, path: string, query: U
     if (suffix === '/attachments' && method === 'POST') {
       if (!canComment) fail(403, 'FORBIDDEN', 'Công việc đã khóa, không thể đính kèm tệp.')
       const file = body as PickedFile
-      if (!file || typeof file.name !== 'string' || typeof file.size !== 'number' || file.size <= 0) fail(400, 'VALIDATION', 'Không đọc được thông tin tệp.')
-      const result = validateUploadFile(file)
+      if (!file || typeof file.name !== 'string' || typeof file.size !== 'number' || file.size < 0) fail(400, 'VALIDATION', 'Không đọc được thông tin tệp.')
+      const result = validateUploadFile({ ...file, size: file.size === 0 ? undefined : file.size })
       if (!result.ok) fail(422, 'INVALID_FILE', result.message)
       const saved = { id: nextId('file'), name: file.name, size: file.size, contentType: file.mimeType }
       task.files.push({ ...saved, uploaderId: user.id }); return saved

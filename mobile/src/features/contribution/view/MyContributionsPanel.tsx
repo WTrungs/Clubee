@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Award } from 'lucide-react-native'
 import { useState } from 'react'
 import { ScrollView, Text, View } from 'react-native'
+import { ApiError } from '@/api/apiError'
 import { useSession } from '@/features/club/viewModel/ClubContext'
 import type { PeriodQuery } from '@/features/report/model/reportTypes'
 import { PeriodPicker } from '@/features/report/view/PeriodPicker'
@@ -23,7 +24,9 @@ export function MyContributionsPanel({ clubId }: { clubId: string }) {
     <PeriodPicker clubId={clubId} value={period} onChange={(value) => { setPeriod(value); setPage(0) }} />
     <SearchInput value={keyword} onChangeText={(value) => { setKeyword(value); setPage(0) }} placeholder="Tìm nguồn điểm, lý do…" />
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>{[{ key: 'ALL', label: 'Tất cả nguồn' }, ...Object.entries(sources).map(([key, label]) => ({ key, label }))].map((s) => <FilterChip key={s.key} label={s.label} selected={source === s.key} onPress={() => { setSource(s.key); setPage(0) }} />)}</ScrollView>
-    {!period ? <Text className="font-sans text-sm" style={{ color: colors.mutedForeground }}>Chọn kỳ để xem điểm.</Text> : list.isPending ? <LoadingBlock /> : list.error ? <ErrorState error={list.error} onRetry={() => { void list.refetch() }} /> : list.data ? <>
+    {!period ? <Text className="font-sans text-sm" style={{ color: colors.mutedForeground }}>Chọn kỳ để xem điểm.</Text> : list.isPending ? <LoadingBlock /> : list.error instanceof ApiError && list.error.status === 404
+        ? <Text className="font-sans text-sm" style={{ color: colors.mutedForeground }}>Chức năng điểm đóng góp chưa sẵn sàng trên máy chủ.</Text>
+        : list.error ? <ErrorState error={list.error} onRetry={() => { void list.refetch() }} /> : list.data ? <>
       <Card className="gap-1"><Text className="font-sans text-sm" style={{ color: colors.mutedForeground }}>Tổng điểm trong kỳ</Text><Text className="font-bold text-3xl" style={{ color: colors.primary }}>{list.data.totalPoints}</Text>{Boolean(list.data.classification) && <Text className="font-medium text-sm" style={{ color: colors.foreground }}>{list.data.classification}</Text>}</Card>
       {rows.length === 0 && <EmptyState icon={Award} title="Không có điểm phù hợp" description="Thử đổi kỳ hoặc bộ lọc; CLB cũng có thể chưa bật quy tắc tính điểm." />}
       {rows.slice(page * 10, (page + 1) * 10).map((entry) => <Card key={entry.id} className="gap-2"><Badge label={sources[entry.source]} tone={entry.points < 0 ? 'warning' : 'success'} /><Text className="font-bold text-base" style={{ color: colors.foreground }}>{entry.title}</Text><Text className="font-bold text-xl" style={{ color: entry.points < 0 ? colors.status.danger.fg : colors.status.success.fg }}>{entry.points > 0 ? '+' : ''}{entry.points} điểm</Text><Text className="font-sans text-xs" style={{ color: colors.mutedForeground }}>{formatDateTime(entry.at)}</Text>{Boolean(entry.reason) && <Text className="font-sans text-sm" style={{ color: colors.foreground }}>Lý do: {entry.reason}</Text>}</Card>)}

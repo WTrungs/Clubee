@@ -146,9 +146,12 @@ test('ST-TASK: bắt đầu việc mới rồi mới nộp, không tự nghiệm
 test('FR-TASK-03/07: upload kiểm tra định dạng/15MB, tệp gắn đúng người và việc', () => {
   error(() => post(`${task}/attachments`, { name: 'virus.exe', size: 100, mimeType: 'application/octet-stream' }), 422)
   error(() => post(`${task}/attachments`, { name: 'large.pdf', size: 15 * 1024 * 1024 + 1, mimeType: 'application/pdf' }), 422)
+  assert.equal(validateUploadFile({ name: 'empty.pdf', size: 0, mimeType: 'application/pdf' }).ok, false)
+  const driveFile = post(`${task}/attachments`, { name: 'Drive.pdf', size: 0, mimeType: 'application/pdf' })
+  assert.equal(driveFile.size, 0)
   const file = post(`${task}/attachments`, { name: 'poster.png', size: 1000, mimeType: 'image/png' })
   const version = get(task).version
-  assert.equal(post(`${task}/transitions`, { action: 'SUBMIT', version, attachmentIds: [file.id] }).submission.attachments[0].id, file.id)
+  assert.deepEqual(post(`${task}/transitions`, { action: 'SUBMIT', version, attachmentIds: [file.id, driveFile.id] }).submission.attachments.map((attachment) => attachment.id).sort(), [file.id, driveFile.id].sort())
   assert.equal(validateUploadFile({ name: 'a.pdf', size: 15 * 1024 * 1024, mimeType: 'application/pdf' }).ok, true)
 })
 test('FR-TASK-07: người phối hợp bình luận, chỉ chủ/người giao ẩn, nội dung ẩn không bị trả về', () => {

@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 import { Text, View } from 'react-native'
-import { getErrorMessage } from '@/api/apiError'
+import { ApiError, getErrorMessage } from '@/api/apiError'
+import { firstRouteParam } from '@/shared/lib/firstRouteParam'
 import { useSession } from '@/features/club/viewModel/ClubContext'
 import { eventRepository } from '@/features/event/model/eventRepository'
 import type { EventDetail } from '@/features/event/model/eventTypes'
@@ -12,6 +13,7 @@ import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
 import { Card } from '@/shared/ui/Card'
 import { ConfirmDialog, ReasonDialog } from '@/shared/ui/Dialogs'
+import { FormAlert } from '@/shared/ui/Input'
 import { ScreenContainer } from '@/shared/ui/ScreenContainer'
 import { ErrorState, LoadingBlock } from '@/shared/ui/StateViews'
 import { useToast } from '@/shared/ui/ToastProvider'
@@ -20,9 +22,19 @@ import type { SessionDetail } from '../model/scheduleTypes'
 
 const eventLabels: Record<EventDetail['status'], string> = { DRAFT: 'Dự thảo', PENDING_APPROVAL: 'Chờ duyệt', APPROVED: 'Đã duyệt', REGISTRATION_OPEN: 'Mở đăng ký', ONGOING: 'Đang diễn ra', ENDED: 'Đã kết thúc', SETTLED: 'Đã quyết toán', CLOSED: 'Đã đóng', CANCELLED: 'Đã hủy' }
 const absenceLabels = { PENDING: 'Chờ duyệt', APPROVED: 'Đã duyệt', REJECTED: 'Bị từ chối', WITHDRAWN: 'Đã rút' }
+const absenceTone = { PENDING: 'warning', APPROVED: 'success', REJECTED: 'danger', WITHDRAWN: 'neutral' } as const
+
 export function ActivityDetailScreen({ kind }: { kind: 'SESSION' | 'EVENT' }) {
-  const { id, clubId } = useLocalSearchParams<{ id: string; clubId: string }>()
-  const { user } = useSession()
+  const params = useLocalSearchParams<{ id?: string | string[]; clubId?: string | string[] }>()
+  const { user, activeClubId } = useSession()
+  const id = firstRouteParam(params.id)
+  const clubId = firstRouteParam(params.clubId) || activeClubId
+
+  if (!id || !clubId) {
+    return <ScreenContainer edges={['left', 'right', 'bottom']}>
+      <ErrorState error={new ApiError(400, { detail: 'Thiếu mã hoạt động hoặc CLB để mở chi tiết.' })} />
+    </ScreenContainer>
+  }
   return <ActivityContent key={`${kind}-${clubId}-${id}-${user?.id}`} kind={kind} clubId={clubId} id={id} />
 }
 function ActivityContent({ kind, clubId, id }: { kind: 'SESSION' | 'EVENT'; clubId: string; id: string }) {
@@ -49,11 +61,13 @@ function ActivityContent({ kind, clubId, id }: { kind: 'SESSION' | 'EVENT'; club
     onError: (error) => { toast.error(getErrorMessage(error)); setConfirm(null); setAbsenceOpen(false); void cache.invalidateQueries({ queryKey: key }) },
   })
   const pending = mutation.isPending, cancelled = event?.status === 'CANCELLED' || session?.cancelled
+  const cancellationReason = session?.cancellation?.reason ?? event?.cancellationReason
   const canCancel = Boolean(reg?.allowedActions.includes('CANCEL') && Date.parse(reg.cancelDeadline) > Date.now())
   const canRegister = Boolean(data?.allowedActions.includes('REGISTER') && Date.parse(data.registrationDeadline ?? data.startAt) > Date.now())
   const count = event?.confirmedCount ?? session?.seats?.taken ?? 0, waitlist = event?.waitlistCount ?? session?.seats?.waitlist ?? 0
   return <ScreenContainer edges={['left', 'right', 'bottom']} refreshing={detail.isRefetching} onRefresh={() => { void detail.refetch() }}>
     {detail.isPending ? <LoadingBlock /> : detail.error ? <ErrorState error={detail.error} onRetry={() => { void detail.refetch() }} /> : data ? <View className="gap-4 pb-4">
+      {cancelled && Boolean(cancellationReason) && <FormAlert message={cancellationReason} />}
       <Card className="gap-3">
         <Badge label={event ? eventLabels[event.status] : cancelled ? 'Đã hủy' : session?.attendanceClosed ? 'Đã chốt điểm danh' : 'Buổi sinh hoạt'} tone={cancelled ? 'danger' : 'info'} />
         <Text className="font-bold text-xl" style={{ color: colors.foreground }}>{event?.name ?? session?.title}</Text>
@@ -67,7 +81,7 @@ function ActivityContent({ kind, clubId, id }: { kind: 'SESSION' | 'EVENT'; club
       <Card className="gap-3">
         <Text className="font-bold text-base" style={{ color: colors.foreground }}>Đăng ký tham dự</Text>
         <Text className="font-sans text-sm" style={{ color: colors.foreground }}>{data.capacity === null ? 'Không giới hạn chỗ' : `${count}/${data.capacity} chỗ đã nhận · ${waitlist} người chờ`}</Text>
-        <Text className="font-sans text-xs" style={{ color: colors.mutedForeground }}>Hạn đăng ký: {formatDateTime(data.registrationDeadline ?? data.startAt)}</Text>
+        {(event || data.capacity !== null) && <Text className="font-sans text-xs" style={{ color: colors.mutedForeground }}>Hạn đăng ký: {formatDateTime(data.registrationDeadline ?? data.startAt)}</Text>}
         {reg ? <>
           <Badge label={reg.status === 'CONFIRMED' ? 'Đã nhận chỗ' : reg.status === 'WAITLISTED' ? `Danh sách chờ · vị trí ${reg.waitlistPosition ?? '—'}` : reg.status === 'RECONFIRM_PENDING' ? 'Cần xác nhận lại' : 'Đã hủy'} tone={reg.status === 'CONFIRMED' ? 'success' : 'warning'} />
           <Text className="font-sans text-xs" style={{ color: colors.mutedForeground }}>Đăng ký lúc {formatDateTime(reg.registeredAt)}</Text>
@@ -80,7 +94,7 @@ function ActivityContent({ kind, clubId, id }: { kind: 'SESSION' | 'EVENT'; club
       </Card>
       {session && (session.myAbsenceRequest || session.allowedActions.includes('REQUEST_ABSENCE')) && <Card className="gap-3">
         <Text className="font-bold text-base" style={{ color: colors.foreground }}>Xin phép vắng</Text>
-        {session.myAbsenceRequest && <><Badge label={absenceLabels[session.myAbsenceRequest.status]} tone={session.myAbsenceRequest.status === 'APPROVED' ? 'success' : 'warning'} /><Text className="font-sans text-sm" style={{ color: colors.foreground }}>{session.myAbsenceRequest.reason}</Text>
+        {session.myAbsenceRequest && <><Badge label={absenceLabels[session.myAbsenceRequest.status]} tone={absenceTone[session.myAbsenceRequest.status]} /><Text className="font-sans text-sm" style={{ color: colors.foreground }}>{session.myAbsenceRequest.reason}</Text>
           {Boolean(session.myAbsenceRequest.decision) && <Text className="font-sans text-sm" style={{ color: colors.mutedForeground }}>{session.myAbsenceRequest.decision!.by.fullName} · {formatDateTime(session.myAbsenceRequest.decision!.at)}{session.myAbsenceRequest.decision!.note ? `\n${session.myAbsenceRequest.decision!.note}` : ''}</Text>}
           {session.myAbsenceRequest.allowedActions.includes('WITHDRAW') && <Button variant="outline" disabled={pending} onPress={() => setConfirm('WITHDRAW')}>Rút đơn xin phép</Button>}</>}
         {session.allowedActions.includes('REQUEST_ABSENCE') && Date.parse(session.startAt) > Date.now() && <Button variant="outline" disabled={pending} onPress={() => setAbsenceOpen(true)}>Gửi đơn xin phép vắng</Button>}

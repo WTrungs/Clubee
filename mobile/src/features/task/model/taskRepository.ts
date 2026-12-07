@@ -23,6 +23,8 @@ export const taskRepository = {
     }
     return httpClient.post<FileRef>(`${taskPath(clubId, id)}/attachments`, form)
   },
+  attachmentPath: (clubId: string, id: string, attachmentId: string) =>
+    taskPath(clubId, id) + '/attachments/' + encodeURIComponent(attachmentId) + '/file',
   comments: (clubId: string, id: string) => httpClient.get<TaskCommentList>(`${taskPath(clubId, id)}/comments`),
   comment: (clubId: string, id: string, body: string, attachmentIds: string[]) =>
     httpClient.post<TaskComment>(`${taskPath(clubId, id)}/comments`, { body, attachmentIds }),

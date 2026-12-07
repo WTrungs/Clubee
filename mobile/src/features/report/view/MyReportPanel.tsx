@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { History } from 'lucide-react-native'
 import { useState } from 'react'
 import { ScrollView, Text, View } from 'react-native'
+import { ApiError } from '@/api/apiError'
 import { useSession } from '@/features/club/viewModel/ClubContext'
 import { contributionRepository } from '@/features/contribution/model/contributionRepository'
 import { formatDate } from '@/shared/format/formatDate'
@@ -50,7 +51,9 @@ function ReportContent({ club }: { club: ClubHistory }) {
       <Text className="font-bold text-base" style={{ color: colors.foreground }}>Công việc làm chính</Text>
       <StatGrid rows={[{ label: 'Xong đúng hạn', value: report.data.tasks.doneOnTime }, { label: 'Xong trễ hạn', value: report.data.tasks.doneLate }, { label: 'Còn mở', value: report.data.tasks.open }, { label: 'Đang quá hạn', value: report.data.tasks.overdue }]} />
       <Text className="font-bold text-base" style={{ color: colors.foreground }}>Điểm đóng góp trong kỳ</Text>
-      {points.isPending ? <LoadingBlock /> : points.error ? <ErrorState error={points.error} onRetry={() => { void points.refetch() }} /> : <StatGrid rows={[{ label: 'Tổng điểm', value: points.data?.totalPoints ?? 0 }]} />}
+      {points.isPending ? <LoadingBlock /> : points.error instanceof ApiError && points.error.status === 404
+        ? <Text className="font-sans text-sm" style={{ color: colors.mutedForeground }}>Chức năng điểm đóng góp chưa sẵn sàng trên máy chủ.</Text>
+        : points.error ? <ErrorState error={points.error} onRetry={() => { void points.refetch() }} /> : <StatGrid rows={[{ label: 'Tổng điểm', value: points.data?.totalPoints ?? 0 }]} />}
       <Text className="font-bold text-base" style={{ color: colors.foreground }}>Đóng quỹ trong kỳ</Text>
       {report.data.dues.length === 0 && <Text className="font-sans text-sm" style={{ color: colors.mutedForeground }}>Không có đợt đóng quỹ trong kỳ này.</Text>}
       {report.data.dues.map((d) => <Card key={d.campaignId} className="gap-2"><Text className="font-semibold text-sm" style={{ color: colors.foreground }}>{d.name}</Text><Text className="font-sans text-sm" style={{ color: colors.mutedForeground }}>Đã nộp {formatMoney(d.paid)} / {formatMoney(d.amountDue)} · Hạn {formatDate(d.dueOn)}</Text></Card>)}

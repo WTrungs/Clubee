@@ -17,6 +17,7 @@ export interface AbsenceRequest {
 export interface SessionDetail {
   id: string; clubId: string; title: string; description: string; startAt: string; endAt: string; location: string
   capacity: number | null; registrationDeadline: string | null; cancelled: boolean; attendanceClosed: boolean
+  cancellation?: { by: { id: string; fullName: string }; at: string; reason: string } | null
   seats: { capacity: number; taken: number; waitlist: number } | null
   myRegistration: Registration | null; myAbsenceRequest: AbsenceRequest | null
   allowedActions: string[]; version: number
