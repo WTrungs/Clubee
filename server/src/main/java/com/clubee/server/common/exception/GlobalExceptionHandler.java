@@ -1,5 +1,7 @@
 package com.clubee.server.common.exception;
 
+import jakarta.validation.ConstraintViolationException;
+import java.util.Comparator;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -30,7 +32,21 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 			.map(entry -> new FieldErrorDetail(entry.getKey(), problemFactory.message(entry.getValue())))
 			.toList();
 		ProblemDetail problem = problemFactory.withErrors(problemFactory.create(ex.getErrorCode(), ex.getArgs()), errors);
+		if (ex.getDetailKey() != null) {
+			problem.setDetail(problemFactory.message(ex.getDetailKey()));
+		}
 		return ResponseEntity.status(ex.getErrorCode().status()).body(problem);
+	}
+
+	@ExceptionHandler(ConstraintViolationException.class)
+	ResponseEntity<ProblemDetail> handleConstraintViolation(ConstraintViolationException ex) {
+		List<FieldErrorDetail> errors = ex.getConstraintViolations().stream()
+			.map(violation -> new FieldErrorDetail(violation.getPropertyPath().toString(), violation.getMessage()))
+			.distinct()
+			.sorted(Comparator.comparing(FieldErrorDetail::field))
+			.toList();
+		ProblemDetail problem = problemFactory.withErrors(problemFactory.create(ErrorCode.VALIDATION), errors);
+		return ResponseEntity.status(ErrorCode.VALIDATION.status()).body(problem);
 	}
 
 	@ExceptionHandler(OptimisticLockingFailureException.class)
