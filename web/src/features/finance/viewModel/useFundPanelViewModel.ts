@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useLocation, useNavigate, useSearchParams } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
+import { useQueryParams } from '@/shared/hooks/useQueryParams'
 import { toast } from 'sonner'
 import { ApiError, getErrorMessage, isConflict } from '@/api/apiError'
 import { useCurrentClub } from '@/features/club/viewModel/clubContext'
@@ -76,7 +77,7 @@ export function settleShares(coHosts: Array<{ id: string; name: string }>, draft
 /** FR-FIN-06: số dư tính tại thời điểm xem, sổ quỹ lọc theo kỳ, hạng mục, từ khóa và phân trang (FR-RPT-01). */
 export function useFundPanelViewModel(fundId: string) {
   const { clubId, club } = useCurrentClub()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useQueryParams()
   const location = useLocation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()

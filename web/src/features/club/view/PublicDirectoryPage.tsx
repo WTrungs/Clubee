@@ -1,6 +1,7 @@
 import { motion } from 'motion/react'
 import { SearchX } from 'lucide-react'
-import { Link, useSearchParams } from 'react-router'
+import { Link } from 'react-router'
+import { useQueryParams } from '@/shared/hooks/useQueryParams'
 import { ClubMonogram } from '@/features/account/view/ClubMonogram'
 import { itemVariants, listVariants } from '@/shared/motion/presets'
 import { Badge } from '@/shared/ui/Badge'
@@ -21,7 +22,7 @@ const TABS = [
 
 /** FR-CLB-05: danh bạ CLB đang hoạt động, ai cũng xem được kể cả khi chưa đăng nhập (SRS 3.5). */
 export function PublicDirectoryPage() {
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useQueryParams()
   const tab = searchParams.get('tab') === 'activities' ? 'activities' : 'clubs'
   const activities = useOpenActivitiesViewModel('public', tab === 'activities')
   return (

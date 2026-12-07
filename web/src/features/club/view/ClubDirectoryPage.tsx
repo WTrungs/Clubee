@@ -1,6 +1,6 @@
 import { motion } from 'motion/react'
 import { ArrowRight, Clock, SearchX, UserPlus } from 'lucide-react'
-import { useSearchParams } from 'react-router'
+import { useQueryParams } from '@/shared/hooks/useQueryParams'
 import { ClubMonogram } from '@/features/account/view/ClubMonogram'
 import { JoinRequestDialog } from '@/features/member/view/JoinRequestDialog'
 import { MyApplicationsPanel, OpenRecruitmentsPanel } from '@/features/recruitment/view/ApplicantPanels'
@@ -113,7 +113,7 @@ const TABS = [
 
 /** Tìm CLB: danh bạ, đợt tuyển đang mở và đơn ứng tuyển của tôi (FR-MEM-02, FR-REC-02); tab giữ trên URL. */
 export function ClubDirectoryPage() {
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useQueryParams()
   const tab = TABS.find((candidate) => candidate.value === searchParams.get('tab'))?.value ?? 'directory'
   const activities = useOpenActivitiesViewModel('member', tab === 'activities')
   return (

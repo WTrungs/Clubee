@@ -100,7 +100,7 @@ export function LoanCard({ loan, focused, approving, onApprove, onReject, onRece
         </div>
       )}
       {loan.incidentCount > 0 && (
-        <Link to="?tab=incidents" className="inline-block text-sm font-semibold text-primary underline-offset-4 hover:underline">
+        <Link to="?tab=incidents" preventScrollReset className="inline-block text-sm font-semibold text-primary underline-offset-4 hover:underline">
           Xem {loan.incidentCount} sự cố của lượt này
         </Link>
       )}

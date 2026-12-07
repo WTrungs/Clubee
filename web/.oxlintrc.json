@@ -11,7 +11,20 @@
     "typescript/no-explicit-any": "error",
     "typescript/ban-ts-comment": "error",
     "no-console": ["warn", { "allow": ["warn", "error"] }],
-    "jsx-a11y/prefer-tag-over-role": "off"
+    "jsx-a11y/prefer-tag-over-role": "off",
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "react-router",
+            "importNames": ["useSearchParams"],
+            "message": "Dùng useQueryParams trong @/shared/hooks/useQueryParams để đổi query mà không cuộn về đầu trang."
+          }
+        ]
+      }
+    ]
   },
+  "overrides": [{ "files": ["src/shared/hooks/useQueryParams.ts"], "rules": { "no-restricted-imports": "off" } }],
   "ignorePatterns": ["dist", "public/mockServiceWorker.js"]
 }

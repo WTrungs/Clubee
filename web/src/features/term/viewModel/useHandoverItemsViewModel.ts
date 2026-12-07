@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useQueryParams } from '@/shared/hooks/useQueryParams'
 import { toast } from 'sonner'
 import { ApiError, getErrorMessage, isConflict, isForbidden } from '@/api/apiError'
 import { useCurrentClub } from '@/features/club/viewModel/clubContext'
@@ -42,7 +42,7 @@ function confirmErrorText(error: unknown): string {
 export function useHandoverItemsViewModel(handover: Handover) {
   const { clubId } = useCurrentClub()
   const queryClient = useQueryClient()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useQueryParams()
   const kind = parseItemKind(searchParams.get('kind'))
   const status = parseItemStatus(searchParams.get('status'))
   const [page, setPage] = useState(0)

@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useQueryParams } from '@/shared/hooks/useQueryParams'
 import { useCurrentClub } from '@/features/club/viewModel/clubContext'
 import { termRepository } from '@/features/term/model/termRepository'
 import { termQueryKeys } from '@/features/term/viewModel/termQueryKeys'
@@ -20,7 +20,7 @@ const STANDING_SCOPES: Array<PositionScopeType | ''> = ['', 'CLUB', 'DEPARTMENT'
 /** FR-ORG-06: chức vụ hiện tại hoặc của nhiệm kỳ đã đóng (tham số `term` trên URL); `fixedTermId` cố định nhiệm kỳ (FR-TERM-08). */
 export function usePositionsLookupViewModel(enabled: boolean, fixedTermId?: string) {
   const { clubId, club } = useCurrentClub()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useQueryParams()
   const termId = fixedTermId ?? searchParams.get('term') ?? ''
   const viewingPast = (value: string) => value !== '' && value !== club.currentTerm?.id
   const scopeFilters = viewingPast(termId) ? POSITION_SCOPE_FILTERS.filter((filter) => STANDING_SCOPES.includes(filter.value)) : POSITION_SCOPE_FILTERS

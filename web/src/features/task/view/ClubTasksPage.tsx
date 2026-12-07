@@ -1,6 +1,6 @@
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useQueryParams } from '@/shared/hooks/useQueryParams'
 import { useCurrentClub } from '@/features/club/viewModel/clubContext'
 import { Button } from '@/shared/ui/Button'
 import { PageHeader } from '@/shared/ui/PageHeader'
@@ -15,7 +15,7 @@ export function ClubTasksPage() {
   const { clubId, club } = useCurrentClub()
   const vm = useTaskWorkspaceViewModel({ kind: 'club', clubId })
   const [assignOpen, setAssignOpen] = useState(false)
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useQueryParams()
   const canAssign = club.allowedActions.includes('ASSIGN_TASK')
   const views = [
     { value: 'tasks', label: 'Danh sách việc' },

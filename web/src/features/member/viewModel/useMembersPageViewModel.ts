@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useQueryParams } from '@/shared/hooks/useQueryParams'
 import { useCurrentClub } from '@/features/club/viewModel/clubContext'
 import type { BacklogQuery } from '../model/backlogTypes'
 import type { LeaveRequestQuery } from '../model/memberTypes'
@@ -16,7 +16,7 @@ const PENDING_LEAVE: LeaveRequestQuery = { status: 'PENDING', size: 1 }
 /** Tab, thành viên đang mở và người cũ đang xem tồn đọng nằm trên URL để tải lại hoặc chia sẻ liên kết vẫn đúng chỗ. */
 export function useMembersPageViewModel() {
   const { clubId, club } = useCurrentClub()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useQueryParams()
   const canManage = club.allowedActions.includes('MANAGE_MEMBERS')
   const tabParam = searchParams.get('tab')
   const tab: MembersTab = canManage ? (MANAGER_TABS.find((candidate) => candidate === tabParam) ?? 'members') : 'members'

@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useQueryParams } from '@/shared/hooks/useQueryParams'
 import { formatDate, parseVnDate } from '@/shared/format/formatDate'
 import { auditLogRepository } from '../model/auditLogRepository'
 import type { AuditLogQuery, AuditObjectType } from '../model/auditLogTypes'
@@ -29,7 +29,7 @@ export function parseLogRange(fromText: string, toText: string): { ok: true; fro
 
 /** FR-RPT-06: nhật ký thao tác của CLB, lọc theo người, loại đối tượng, khoảng ngày; bộ lọc nằm trên URL. */
 export function useAuditLogViewModel(clubId: string) {
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useQueryParams()
   const [page, setPage] = useState(0)
   const [expanded, setExpanded] = useState<string | null>(null)
   const actorId = searchParams.get(PARAMS.actor) ?? ''

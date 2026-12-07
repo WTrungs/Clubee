@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useQueryParams } from '@/shared/hooks/useQueryParams'
 import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue'
 import { taskRepository } from '../model/taskRepository'
 import type { DueFilter, TaskPriority, TaskQuery, TaskStatus, TaskSummary } from '../model/taskTypes'
@@ -25,7 +25,7 @@ export function useTaskWorkspaceViewModel(source: TaskSource) {
   const [clubId, setClubId] = useState('')
   const [eventId, setEventId] = useState('')
   const [page, setPage] = useState(0)
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useQueryParams()
 
   const query: TaskQuery = {
     status: statuses,

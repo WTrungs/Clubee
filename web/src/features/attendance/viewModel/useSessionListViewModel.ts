@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useQueryParams } from '@/shared/hooks/useQueryParams'
 import { getErrorMessage } from '@/api/apiError'
 import { useCurrentClub } from '@/features/club/viewModel/clubContext'
 import { orgRepository } from '@/features/org/model/orgRepository'
@@ -20,7 +20,7 @@ export const SESSION_TABS: Array<{ value: SessionWhen; label: string }> = [
 
 export function useSessionListViewModel() {
   const { clubId, club } = useCurrentClub()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useQueryParams()
   const when: SessionWhen = searchParams.get('when') === 'past' ? 'PAST' : 'UPCOMING'
   const [keyword, setKeyword] = useState('')
   const debouncedKeyword = useDebouncedValue(keyword.trim(), 300)

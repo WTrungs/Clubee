@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useQueryParams } from '@/shared/hooks/useQueryParams'
 import { toast } from 'sonner'
 import { getErrorMessage, isConflict } from '@/api/apiError'
 import { useClampPage } from '@/shared/hooks/useClampPage'
@@ -22,7 +22,7 @@ export function useAdminAccountsViewModel() {
   const [status, setStatus] = useState<AccountStatus | ''>('')
   const [type, setType] = useState<AccountType | ''>('')
   const [page, setPage] = useState(0)
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useQueryParams()
   const openedId = searchParams.get('account')
   const setOpenedId = (next: string | null) =>
     setSearchParams(

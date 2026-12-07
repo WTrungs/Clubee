@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useLocation, useNavigate, useSearchParams } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
+import { useQueryParams } from '@/shared/hooks/useQueryParams'
 import { useCurrentClub } from '@/features/club/viewModel/clubContext'
 import { useClampPage } from '@/shared/hooks/useClampPage'
 import { duesRepository } from '../model/duesRepository'
@@ -22,7 +23,7 @@ export const DUES_CAMPAIGN_FILTERS: Array<{ key: DuesCampaignFilter; label: stri
 /** Tab Đóng quỹ (FR-FIN-09): danh sách đợt cho ban chủ nhiệm; mở một đợt qua `?dues=`. */
 export function useDuesCampaignsViewModel(enabled: boolean) {
   const { clubId, club } = useCurrentClub()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useQueryParams()
   const location = useLocation()
   const navigate = useNavigate()
   const [filter, setFilter] = useState<DuesCampaignFilter>('ALL')
@@ -41,7 +42,7 @@ export function useDuesCampaignsViewModel(enabled: boolean) {
   const openCampaign = (campaignId: string) => {
     const next = new URLSearchParams(searchParams)
     next.set(DUES_PARAM, campaignId)
-    setSearchParams(next, { state: { openedInPage: true } })
+    setSearchParams(next, { state: { openedInPage: true }, preventScrollReset: false })
   }
 
   return {

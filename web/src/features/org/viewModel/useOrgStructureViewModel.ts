@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useQueryParams } from '@/shared/hooks/useQueryParams'
 import { toast } from 'sonner'
 import { getErrorMessage, isConflict } from '@/api/apiError'
 import { useCurrentClub } from '@/features/club/viewModel/clubContext'
@@ -27,7 +27,7 @@ export function useOrgStructureViewModel(wide: boolean) {
   const { clubId, club } = useCurrentClub()
   const refresh = useRefreshMemberData(clubId)
   const now = useNow()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useQueryParams()
   const [departmentForm, setDepartmentForm] = useState<{ mode: 'create' } | { mode: 'edit'; department: Department } | null>(null)
   const [closing, setClosing] = useState<Department | null>(null)
   const [assign, setAssign] = useState<AssignPreset | null>(null)

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useParams, useSearchParams } from 'react-router'
+import { useParams } from 'react-router'
+import { useQueryParams } from '@/shared/hooks/useQueryParams'
 import { toast } from 'sonner'
 import { getErrorMessage, isConflict } from '@/api/apiError'
 import { useCurrentClub } from '@/features/club/viewModel/clubContext'
@@ -13,7 +14,7 @@ export type SessionTab = 'info' | 'registrations' | 'absences' | 'attendance'
 export function useSessionDetailViewModel() {
   const { clubId } = useCurrentClub()
   const sessionId = useParams().sessionId ?? ''
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useQueryParams()
   const session = useQuery({
     queryKey: attendanceQueryKeys.session(clubId, sessionId),
     queryFn: () => sessionRepository.get(clubId, sessionId),

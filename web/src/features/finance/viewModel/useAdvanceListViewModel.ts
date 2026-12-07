@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useLocation, useNavigate, useSearchParams } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
+import { useQueryParams } from '@/shared/hooks/useQueryParams'
 import { useCurrentClub } from '@/features/club/viewModel/clubContext'
 import { useClampPage } from '@/shared/hooks/useClampPage'
 import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue'
@@ -16,7 +17,7 @@ export const ADVANCE_PARAM = 'adv'
 /** Tab Tạm ứng của một quỹ (FR-FIN-07): lọc trạng thái, Của tôi, Quá hạn, tìm, phân trang; mở chi tiết qua `?adv=`. */
 export function useAdvanceListViewModel(fundId: string, enabled: boolean) {
   const { clubId } = useCurrentClub()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useQueryParams()
   const location = useLocation()
   const navigate = useNavigate()
   const [filter, setFilter] = useState<AdvanceFilter>('OPEN')

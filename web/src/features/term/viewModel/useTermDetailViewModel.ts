@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useParams, useSearchParams } from 'react-router'
+import { useParams } from 'react-router'
+import { useQueryParams } from '@/shared/hooks/useQueryParams'
 import { useCurrentClub } from '@/features/club/viewModel/clubContext'
 import { eventRepository } from '@/features/event/model/eventRepository'
 import type { EventQuery } from '@/features/event/model/eventTypes'
@@ -38,7 +39,7 @@ const LEDGER_PAGE_SIZE = 50
 export function useTermDetailViewModel() {
   const { clubId, club } = useCurrentClub()
   const { termId = '' } = useParams()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useQueryParams()
   const tab = parseTermDetailTab(searchParams.get('tab'))
   const [eventPage, setEventPage] = useState(0)
   const [ledgerPage, setLedgerPage] = useState(0)

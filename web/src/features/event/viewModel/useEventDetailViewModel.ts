@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useParams, useSearchParams } from 'react-router'
+import { useParams } from 'react-router'
+import { useQueryParams } from '@/shared/hooks/useQueryParams'
 import { toast } from 'sonner'
 import { ApiError, getErrorMessage, isConflict, isForbidden } from '@/api/apiError'
 import { attendanceQueryKeys } from '@/features/attendance/viewModel/attendanceQueryKeys'
@@ -23,7 +24,7 @@ export function useEventDetailViewModel() {
   const { clubId } = useCurrentClub()
   const { eventId = '' } = useParams()
   const queryClient = useQueryClient()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useQueryParams()
   const [dialog, setDialog] = useState<EventTransitionAction | null>(null)
   const [conflict, setConflict] = useState(false)
   const [justRegistered, setJustRegistered] = useState(false)

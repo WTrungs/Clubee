@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useQueryParams } from '@/shared/hooks/useQueryParams'
 import { toast } from 'sonner'
 import { getErrorMessage, isConflict } from '@/api/apiError'
 import { sessionQueryKey } from '@/api/queryClient'
@@ -31,7 +31,7 @@ export const rolesTabLabel: Record<RolesTab, string> = {
 export function useRolesViewModel() {
   const { clubId, club } = useCurrentClub()
   const queryClient = useQueryClient()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useQueryParams()
   const list = useQuery({ queryKey: roleQueryKeys.list(clubId), queryFn: () => roleRepository.roles(clubId) })
   const catalog = useQuery({ queryKey: roleQueryKeys.catalog, queryFn: () => roleRepository.catalog(), staleTime: Infinity })
   const seesAll = list.data?.seesAll ?? false

@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useQueryParams } from '@/shared/hooks/useQueryParams'
 import { useCurrentClub } from '@/features/club/viewModel/clubContext'
 import { useClampPage } from '@/shared/hooks/useClampPage'
 import { financeRepository } from '../model/financeRepository'
@@ -16,7 +16,7 @@ export type EventFundFilter = FundStatus | 'ALL'
 /** Trang Tài chính: Quỹ chung, quỹ sự kiện người gọi được xem (ban chủ nhiệm, BTC; SRS 3.5), đợt đóng quỹ (ban chủ nhiệm, FR-FIN-09), khoản đóng của tôi (FR-FIN-13). */
 export function useFinancePageViewModel() {
   const { clubId, club } = useCurrentClub()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useQueryParams()
   const [filter, setFilter] = useState<EventFundFilter>('ALL')
   const [page, setPage] = useState(0)
 

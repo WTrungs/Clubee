@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useQueryParams } from '@/shared/hooks/useQueryParams'
 import { toVnDateKey } from '@/shared/format/formatDate'
 import { calendarRepository } from '../model/calendarRepository'
 import { isMonth, itemsByDay, monthGridDays, monthLabel, monthOf, shiftMonth } from './calendarDisplay'
@@ -12,7 +12,7 @@ export const calendarQueryKeys = {
 
 /** FR-ATT-09: lịch tháng gộp buổi sinh hoạt và sự kiện của mọi CLB; tháng và CLB lọc nằm trên URL để chia sẻ, quay lại được. */
 export function useCalendarViewModel() {
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useQueryParams()
   const [today] = useState(() => toVnDateKey(new Date()))
   const requested = searchParams.get('month')
   const month = isMonth(requested) ? requested : monthOf(today)

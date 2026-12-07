@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useQueryParams } from '@/shared/hooks/useQueryParams'
 import { useCurrentClub } from '@/features/club/viewModel/clubContext'
 import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue'
 import { eventRepository } from '../model/eventRepository'
@@ -15,7 +15,7 @@ export type EventListTab = 'club' | 'shared'
 
 export function useEventListViewModel() {
   const { clubId, club } = useCurrentClub()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useQueryParams()
   const [keyword, setKeyword] = useState('')
   const debouncedKeyword = useDebouncedValue(keyword.trim(), 300)
   const [filterKey, setFilterKey] = useState<string>('all')

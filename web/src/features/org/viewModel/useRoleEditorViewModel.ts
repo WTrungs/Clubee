@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router'
+import { useNavigate, useParams } from 'react-router'
+import { useQueryParams } from '@/shared/hooks/useQueryParams'
 import { toast } from 'sonner'
 import { ApiError, getErrorMessage, isConflict } from '@/api/apiError'
 import { sessionQueryKey } from '@/api/queryClient'
@@ -86,7 +87,7 @@ interface EditorInput {
 export function useRoleEditorViewModel({ clubId, list, catalog, groups, role }: EditorInput) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const [searchParams] = useSearchParams()
+  const [searchParams] = useQueryParams()
   const editing = role !== undefined
   const grantable = useMemo(() => new Set(list.grantable), [list.grantable])
   const options = useMemo(() => startingOptions(groups), [groups])

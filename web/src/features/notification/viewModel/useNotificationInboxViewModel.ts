@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
+import { useNavigate } from 'react-router'
+import { useQueryParams } from '@/shared/hooks/useQueryParams'
 import { toast } from 'sonner'
 import { useClampPage } from '@/shared/hooks/useClampPage'
 import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue'
@@ -31,7 +32,7 @@ export function useNotificationDetail(id: string | null) {
 export function useNotificationInboxViewModel() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const [searchParams] = useSearchParams()
+  const [searchParams] = useQueryParams()
   // Gửi thông báo xong có thể mở thẳng tab Đã gửi (`?tab=sent`, FR-NOT-05).
   const [tab, setTab] = useState<InboxTab>(searchParams.get('tab') === 'sent' ? 'sent' : 'all')
   const hasSent = useHasSentAnnouncements()
