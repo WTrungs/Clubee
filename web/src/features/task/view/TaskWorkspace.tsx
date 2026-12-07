@@ -8,7 +8,6 @@ import { Spinner } from '@/shared/ui/Spinner'
 import { BOARD_LIMIT, type TaskWorkspaceViewModel } from '../viewModel/useTaskWorkspaceViewModel'
 import { TaskActionDialogs } from './TaskActionDialogs'
 import { TaskBoard } from './TaskBoard'
-import { TaskDetailSheet } from './TaskDetailSheet'
 import { TaskFiltersBar } from './TaskFiltersBar'
 import { TaskListView } from './TaskListView'
 
@@ -69,7 +68,6 @@ export function TaskWorkspace({ vm, showClub }: { vm: TaskWorkspaceViewModel; sh
       )}
       {!vm.loading && !vm.error && vm.tasks.length > 0 && (vm.view === 'board' ? <TaskBoard vm={vm} showClub={showClub} /> : <TaskListView vm={vm} showClub={showClub} />)}
 
-      <TaskDetailSheet selection={vm.selected} onClose={vm.closeTask} transition={vm.transition} onOpenTask={vm.openTask} />
       <TaskActionDialogs transition={vm.transition} />
     </div>
   )

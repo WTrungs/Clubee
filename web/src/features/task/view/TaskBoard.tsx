@@ -131,7 +131,6 @@ function MobileColumnPicker({ statuses, active, counts, onChange }: { statuses: 
 export function TaskBoard({ vm, showClub }: { vm: TaskWorkspaceViewModel; showClub: boolean }) {
   const wide = useMediaQuery('(min-width: 768px)')
   const [activeTask, setActiveTask] = useState<TaskSummary | null>(null)
-  const [mobileStatus, setMobileStatus] = useState<TaskStatus>('IN_PROGRESS')
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor))
   const statuses = vm.visibleStatuses
   const dropTargets = useMemo(() => (activeTask ? getDropTargets(activeTask) : null), [activeTask])
@@ -159,10 +158,10 @@ export function TaskBoard({ vm, showClub }: { vm: TaskWorkspaceViewModel; showCl
   }
 
   if (!wide) {
-    const shown = statuses.includes(mobileStatus) ? mobileStatus : (statuses[0] ?? 'ASSIGNED')
+    const shown = statuses.includes(vm.boardColumn) ? vm.boardColumn : (statuses[0] ?? 'ASSIGNED')
     return (
       <div>
-        <MobileColumnPicker statuses={statuses} active={shown} counts={counts} onChange={setMobileStatus} />
+        <MobileColumnPicker statuses={statuses} active={shown} counts={counts} onChange={vm.setBoardColumn} />
         <LayoutGroup>
           <div className="flex flex-col gap-2.5">
             <AnimatePresence initial={false}>

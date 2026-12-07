@@ -1,13 +1,15 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
-import { useParams } from 'react-router'
-import { useQueryParams } from '@/shared/hooks/useQueryParams'
+import { useNavigate, useParams } from 'react-router'
+import { useQueryUpdater } from '@/shared/hooks/useQueryState'
+import { useReturnState } from '@/shared/hooks/useReturnNavigation'
+import { readPage, writePage } from '@/shared/lib/queryParams'
 import { useCurrentClub } from '@/features/club/viewModel/clubContext'
 import { eventRepository } from '@/features/event/model/eventRepository'
 import type { EventQuery } from '@/features/event/model/eventTypes'
 import { eventQueryKeys } from '@/features/event/viewModel/eventQueryKeys'
 import { financeRepository } from '@/features/finance/model/financeRepository'
 import type { TransactionQuery } from '@/features/finance/model/financeTypes'
+import { transactionPath } from '@/features/finance/viewModel/financePaths'
 import { financeQueryKeys } from '@/features/finance/viewModel/financeQueryKeys'
 import { positionRoleLabel } from '@/features/org/viewModel/orgDisplay'
 import { formatDate } from '@/shared/format/formatDate'
@@ -39,11 +41,12 @@ const LEDGER_PAGE_SIZE = 50
 export function useTermDetailViewModel() {
   const { clubId, club } = useCurrentClub()
   const { termId = '' } = useParams()
-  const [searchParams, setSearchParams] = useQueryParams()
+  const [searchParams, update] = useQueryUpdater()
+  const navigate = useNavigate()
+  const returnState = useReturnState()
   const tab = parseTermDetailTab(searchParams.get('tab'))
-  const [eventPage, setEventPage] = useState(0)
-  const [ledgerPage, setLedgerPage] = useState(0)
-  const [transactionId, setTransactionId] = useState<string | null>(null)
+  const eventPage = readPage(searchParams, 'eventPage')
+  const ledgerPage = readPage(searchParams, 'ledgerPage')
 
   const overview = useQuery({ queryKey: termQueryKeys.overview(clubId, termId), queryFn: () => termRepository.overview(clubId, termId) })
   const term = overview.data?.term ?? null
@@ -71,11 +74,7 @@ export function useTermDetailViewModel() {
     termId,
     tab,
     tabs: TERM_DETAIL_TABS,
-    setTab: (value: string) => {
-      const next = new URLSearchParams(searchParams)
-      next.set('tab', parseTermDetailTab(value))
-      setSearchParams(next, { replace: true })
-    },
+    setTab: (value: string) => update((next) => next.set('tab', parseTermDetailTab(value))),
     loading: overview.isPending,
     error: overview.error,
     refetch: () => void overview.refetch(),
@@ -90,7 +89,7 @@ export function useTermDetailViewModel() {
       totalPages: events.data?.totalPages ?? 0,
       totalElements: events.data?.totalElements ?? 0,
       pageSize: EVENT_PAGE_SIZE,
-      setPage: setEventPage,
+      setPage: (value: number) => update((next) => writePage(next, 'eventPage', value)),
     },
     ledger: {
       fundId,
@@ -102,11 +101,9 @@ export function useTermDetailViewModel() {
       totalPages: ledger.data?.totalPages ?? 0,
       totalElements: ledger.data?.totalElements ?? 0,
       pageSize: LEDGER_PAGE_SIZE,
-      setPage: setLedgerPage,
+      setPage: (value: number) => update((next) => writePage(next, 'ledgerPage', value)),
     },
-    transactionId,
-    openTransaction: setTransactionId,
-    closeTransaction: () => setTransactionId(null),
+    openTransaction: (transactionId: string) => void navigate(transactionPath(clubId, transactionId, fundId), { state: returnState }),
   }
 }
 

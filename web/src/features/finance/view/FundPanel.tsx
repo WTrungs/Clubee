@@ -1,6 +1,8 @@
 import { motion } from 'motion/react'
 import { BookOpenText, ClipboardCheck, FilePlus2, HandCoins, Landmark, Plus, ReceiptText, SearchX, Wallet } from 'lucide-react'
 import { useId } from 'react'
+import { Navigate, useLocation } from 'react-router'
+import { useCurrentClub } from '@/features/club/viewModel/clubContext'
 import { formatDate } from '@/shared/format/formatDate'
 import { formatMoney } from '@/shared/format/formatMoney'
 import { duration, easeOut, itemVariants, listVariants } from '@/shared/motion/presets'
@@ -30,6 +32,7 @@ import {
 } from '../viewModel/financeDisplay'
 import { SHARE_NOTE_MAX, useFundPanelViewModel, type FundPanelViewModel } from '../viewModel/useFundPanelViewModel'
 import { useAdvanceListViewModel } from '../viewModel/useAdvanceListViewModel'
+import { legacyTransactionRedirect } from '../viewModel/financePaths'
 import { AdvanceDetailSheet } from './AdvanceDetailSheet'
 import { AdvanceList } from './AdvanceList'
 import { LedgerRow, RequestRow } from './FinanceMeta'
@@ -37,7 +40,6 @@ import { ProposeAdvanceSheet } from './ProposeAdvanceSheet'
 import { ProposeExpenseSheet } from './ProposeExpenseSheet'
 import { RecordIncomeSheet } from './RecordIncomeSheet'
 import { SettleChecklist } from './SettleChecklist'
-import { TransactionDetailSheet } from './TransactionDetailSheet'
 
 function BalanceCard({ fund, vm }: { fund: FundDetail; vm: FundPanelViewModel }) {
   return (
@@ -242,6 +244,14 @@ function Ledger({ vm }: { vm: FundPanelViewModel }) {
 
 /** Một quỹ (chung hoặc sự kiện): thẻ số dư, sổ quỹ và các thao tác máy chủ cho phép. */
 export function FundPanel({ fundId }: { fundId: string }) {
+  const { clubId } = useCurrentClub()
+  const { pathname, search } = useLocation()
+  const legacy = legacyTransactionRedirect(clubId, pathname, search, fundId)
+  if (legacy) return <Navigate to={legacy.to} replace state={{ returnTo: legacy.returnTo }} />
+  return <FundPanelContent fundId={fundId} />
+}
+
+function FundPanelContent({ fundId }: { fundId: string }) {
   const vm = useFundPanelViewModel(fundId)
   const advances = useAdvanceListViewModel(fundId, vm.tab === 'advances')
   const ledger = (
@@ -288,14 +298,6 @@ export function FundPanel({ fundId }: { fundId: string }) {
         </Tabs>
       )}
 
-      <TransactionDetailSheet
-        clubId={vm.clubId}
-        transactionId={vm.openedTransactionId}
-        fundId={fundId}
-        onOpenTransaction={vm.switchTransaction}
-        onOpenAdvance={vm.canViewAdvances ? advances.openAdvance : undefined}
-        onClose={vm.closeTransaction}
-      />
       {vm.fund && <RecordIncomeSheet open={vm.incomeOpen} fundId={vm.fund.id} fundName={vm.fund.name} onClose={vm.closeIncome} />}
       {vm.fund && <ProposeExpenseSheet open={vm.proposeOpen} fund={vm.fund} onClose={vm.closePropose} />}
       {vm.fund && <ProposeAdvanceSheet open={vm.advanceOpen} fund={vm.fund} onClose={vm.closeProposeAdvance} />}

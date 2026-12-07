@@ -1,4 +1,7 @@
 import { FileSpreadsheet, UserPlus, UsersRound } from 'lucide-react'
+import { Navigate, useLocation, useNavigate } from 'react-router'
+import { useCurrentClub } from '@/features/club/viewModel/clubContext'
+import { useReturnState } from '@/shared/hooks/useReturnNavigation'
 import { formatNumber } from '@/shared/format/formatMoney'
 import { Button } from '@/shared/ui/Button'
 import { Pagination } from '@/shared/ui/ListControls'
@@ -9,12 +12,12 @@ import { Tabs, TabsBar, TabsContent } from '@/shared/ui/Tabs'
 import { useJoinRequestsViewModel } from '../viewModel/useJoinRequestsViewModel'
 import { useLeaveRequestsViewModel } from '../viewModel/useLeaveRequestsViewModel'
 import { useMemberListViewModel, type MemberListViewModel } from '../viewModel/useMemberListViewModel'
+import { legacyMemberRedirect, memberPath } from '../viewModel/memberPaths'
 import { useMembersPageViewModel } from '../viewModel/useMembersPageViewModel'
 import { BacklogPanel } from './BacklogPanel'
 import { InvitationsSheet } from './InvitationsSheet'
 import { JoinRequestList } from './JoinRequestList'
 import { LeaveRequestList } from './LeaveRequestList'
-import { MemberDetailSheet } from './MemberDetailSheet'
 import { MemberFiltersBar } from './MemberFiltersBar'
 import { MemberTable } from './MemberTable'
 import { MyMembershipCard } from './MyMembershipCard'
@@ -52,6 +55,18 @@ function MemberListPanel({ vm, onOpen }: { vm: MemberListViewModel; onOpen: (mem
 
 /** FR-MEM-04 danh sách thành viên và tư cách của tôi (FR-MEM-07); ban chủ nhiệm thêm tab yêu cầu gia nhập (FR-MEM-03), xin tạm nghỉ, tồn đọng (FR-MEM-09). */
 export function MembersPage() {
+  const { clubId } = useCurrentClub()
+  const { search } = useLocation()
+  const legacy = legacyMemberRedirect(clubId, search)
+  if (legacy) return <Navigate to={legacy.to} replace state={{ returnTo: legacy.returnTo }} />
+  return <MembersContent />
+}
+
+function MembersContent() {
+  const { clubId } = useCurrentClub()
+  const navigate = useNavigate()
+  const returnState = useReturnState()
+  const openMember = (membershipId: string) => void navigate(memberPath(clubId, membershipId), { state: returnState })
   const page = useMembersPageViewModel()
   const list = useMemberListViewModel()
   const requests = useJoinRequestsViewModel()
@@ -95,7 +110,7 @@ export function MembersPage() {
             ]}
           />
           <TabsContent value="members" className="pt-5">
-            <MemberListPanel vm={list} onOpen={page.openMember} />
+            <MemberListPanel vm={list} onOpen={openMember} />
           </TabsContent>
           <TabsContent value="requests" className="pt-5">
             <JoinRequestList vm={requests} />
@@ -108,9 +123,8 @@ export function MembersPage() {
           </TabsContent>
         </Tabs>
       ) : (
-        <MemberListPanel vm={list} onOpen={page.openMember} />
+        <MemberListPanel vm={list} onOpen={openMember} />
       )}
-      <MemberDetailSheet membershipId={page.selectedMemberId} onClose={page.closeMember} onOpenBacklog={page.canManage ? page.openBacklogOf : undefined} />
       {page.canManage && <InvitationsSheet open={page.invitationsOpen} onClose={page.closeInvitations} />}
     </div>
   )

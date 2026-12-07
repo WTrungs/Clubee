@@ -47,6 +47,8 @@ import { EmptyState, ErrorState } from "@/shared/ui/StateViews";
 import { Tabs, TabsBar, TabsContent } from "@/shared/ui/Tabs";
 import type { Tone } from "@/shared/ui/tone";
 import { toneVariants } from "@/shared/ui/tone";
+import { taskPath } from "@/features/task/viewModel/taskPaths";
+import { useReturnState } from "@/shared/hooks/useReturnNavigation";
 import { useClubOverviewViewModel } from "../viewModel/useClubOverviewViewModel";
 import { ClubAboutPanel } from "./ClubAboutPanel";
 import { ClubProfileSheet } from "./ClubProfileSheet";
@@ -194,6 +196,7 @@ function EventRows({
 
 export function ClubOverviewPage() {
   const vm = useClubOverviewViewModel();
+  const returnState = useReturnState();
   const { club } = vm;
 
   return (
@@ -375,7 +378,8 @@ export function ClubOverviewPage() {
               {vm.nearestTasks.map((task) => (
                 <motion.li key={task.id} variants={itemVariants}>
                   <Link
-                    to={`/me/tasks?task=${encodeURIComponent(task.id)}&taskClub=${encodeURIComponent(task.clubId)}`}
+                    to={taskPath(task.clubId, task.id)}
+                    state={returnState}
                     className="flex flex-col gap-1.5 rounded-xl px-3 py-2.5 transition-colors hover:bg-muted sm:flex-row sm:items-center sm:gap-3"
                   >
                     <span className="min-w-0 flex-1">

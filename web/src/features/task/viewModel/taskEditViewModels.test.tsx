@@ -9,11 +9,12 @@ import { formatDate } from '@/shared/format/formatDate'
 import { createTestWrapper, signInAs } from '@/testUtils'
 import { taskRepository } from '../model/taskRepository'
 import type { TaskDetail } from '../model/taskTypes'
-import { TaskDetailSheet } from '../view/TaskDetailSheet'
+import { Route, Routes } from 'react-router'
+import { ClubLayout } from '@/app/layouts/ClubLayout'
+import { TaskDetailPage } from '../view/TaskDetailPage'
 import { changeDueSchema, reassignChanged, reassignDefaults } from './taskEditSchemas'
 import { taskQueryKeys } from './taskQueryKeys'
 import { useTaskEditViewModel } from './useTaskEditViewModel'
-import { useTaskTransition } from './useTaskTransition'
 import { setTemplatePermission } from '@/api/mocks/mockAccess'
 
 // Menu Radix đo kích thước bằng ResizeObserver, jsdom không có.
@@ -155,24 +156,31 @@ describe('useTaskEditViewModel (FR-TASK-05, NFR-REL-03)', () => {
   })
 })
 
-describe('TaskDetailSheet menu (FR-TASK-05)', () => {
-  function Host({ taskId }: { taskId: string }) {
-    const transition = useTaskTransition()
-    return <TaskDetailSheet selection={{ clubId: 'c-guitar', taskId }} onClose={() => {}} transition={transition} />
-  }
-
+describe('TaskDetailPage menu (FR-TASK-05)', () => {
   async function renderSheet(userId: string, taskId: string) {
     signInAs(userId)
-    const { wrapper: Base, queryClient } = createTestWrapper()
+    const { wrapper: Base, queryClient } = createTestWrapper(`/clubs/c-guitar/tasks/${taskId}`)
     queryClient.setQueryData(sessionQueryKey, await accountRepository.getMe())
     const wrapper = ({ children }: { children: ReactNode }) => <Base>{children}</Base>
-    return render(<Host taskId={taskId} />, { wrapper })
+    return render(
+      <Routes>
+        <Route path="/clubs/:clubId" element={<ClubLayout />}>
+          <Route path="tasks/:taskId" element={<TaskDetailPage />} />
+        </Route>
+      </Routes>,
+      { wrapper },
+    )
+  }
+
+  async function findPage(title: string) {
+    await screen.findByRole('heading', { level: 1, name: title })
+    return document.body
   }
 
   it('gives the assigner a menu to reassign, change the schedule or prerequisites, or cancel, kept out of the footer', async () => {
     const user = userEvent.setup()
     await renderSheet('u-linh', 't-cover')
-    const sheet = await screen.findByRole('dialog', { name: 'Cập nhật ảnh bìa fanpage' })
+    const sheet = await findPage('Cập nhật ảnh bìa fanpage')
     expect(within(sheet).getByRole('button', { name: 'Nghiệm thu đạt' })).toBeInTheDocument()
     expect(within(sheet).queryByRole('button', { name: 'Hủy việc' })).not.toBeInTheDocument()
     await user.click(within(sheet).getByRole('button', { name: 'Thao tác khác' }))
@@ -185,7 +193,7 @@ describe('TaskDetailSheet menu (FR-TASK-05)', () => {
 
   it('shows no menu to a collaborator', async () => {
     await renderSheet('u-vy', 't-poster')
-    const sheet = await screen.findByRole('dialog', { name: 'Thiết kế poster Đêm nhạc Mùa đông' })
+    const sheet = await findPage('Thiết kế poster Đêm nhạc Mùa đông')
     expect(within(sheet).queryByRole('button', { name: 'Thao tác khác' })).not.toBeInTheDocument()
   })
 
@@ -193,7 +201,7 @@ describe('TaskDetailSheet menu (FR-TASK-05)', () => {
     const { changes } = stored('t-old-banner')
     changes.push({ id: 'tc-1', at: '2026-11-01T09:00:00+07:00', actorId: 'u-linh', actorName: 'Đặng Khánh Linh', field: 'OWNER', from: ['Lê Thu Hà'], to: ['Hoàng Thảo Vy'], reason: 'Hà bận thi.' })
     await renderSheet('u-linh', 't-old-banner')
-    const sheet = await screen.findByRole('dialog', { name: 'In lại băng rôn khai giảng' })
+    const sheet = await findPage('In lại băng rôn khai giảng')
     expect(within(sheet).getByRole('heading', { name: 'Lý do hủy' })).toBeInTheDocument()
     expect(within(sheet).getAllByText('Thay đổi kế hoạch, không cần làm nữa.').length).toBeGreaterThan(0)
     expect(within(sheet).getByText('đổi người chính từ Lê Thu Hà thành Hoàng Thảo Vy', { exact: false })).toBeInTheDocument()

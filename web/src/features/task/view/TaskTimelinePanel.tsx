@@ -14,10 +14,7 @@ import type { TaskStatus } from '../model/taskTypes'
 import { taskStatusDisplay } from '../viewModel/taskDisplay'
 import { DEFAULT_TIMELINE_FILTERS, timelineArrows, timelineBarLabel, type TimelinePeriod, type TimelineStatusFilter } from '../viewModel/timelineLayout'
 import { useTaskTimelineViewModel, type TaskTimelineViewModel } from '../viewModel/useTaskTimelineViewModel'
-import { useTaskTransition } from '../viewModel/useTaskTransition'
 import { workloadScopeKey } from '../viewModel/useWorkloadViewModel'
-import { TaskActionDialogs } from './TaskActionDialogs'
-import { TaskDetailSheet } from './TaskDetailSheet'
 
 const MIN_COL_WIDTH = 40
 const ROW_HEIGHT = 48
@@ -267,7 +264,6 @@ function Chart({ vm }: { vm: TaskTimelineViewModel }) {
 
 export function TaskTimelinePanel({ clubId, active }: { clubId: string; active: boolean }) {
   const vm = useTaskTimelineViewModel(clubId, active)
-  const transition = useTaskTransition()
   return (
     <div className="space-y-4">
       {vm.loading && !vm.error ? (
@@ -293,8 +289,6 @@ export function TaskTimelinePanel({ clubId, active }: { clubId: string; active: 
           )}
         </>
       )}
-      <TaskDetailSheet selection={vm.selected} onClose={vm.closeTask} transition={transition} onOpenTask={vm.openTask} />
-      <TaskActionDialogs transition={transition} />
     </div>
   )
 }

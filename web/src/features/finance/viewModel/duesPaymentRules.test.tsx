@@ -206,6 +206,6 @@ describe('DuesCampaignPanel, confirming a payment (FR-FIN-10)', () => {
     expect(within(dialog).getByRole('textbox', { name: /Số tiền nộp/ })).toHaveValue('100.000')
     await user.click(within(dialog).getByRole('button', { name: 'Xác nhận' }))
     await waitFor(() => expect(dbItem('u-long').payments).toHaveLength(1))
-    expect((await screen.findAllByRole('link', { name: /^Xem khoản thu 100.000 đ ngày/ }))[0]).toHaveAttribute('href', expect.stringContaining('/clubs/c-guitar/finance?tx='))
+    expect((await screen.findAllByRole('link', { name: /^Xem khoản thu 100.000 đ ngày/ }))[0]).toHaveAttribute('href', expect.stringContaining('/clubs/c-guitar/finance/transactions/'))
   })
 })

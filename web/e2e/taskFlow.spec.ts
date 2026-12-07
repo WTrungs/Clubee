@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { closeFilters, loginAs, openFilters, openNavLink, settleToast, snap, switchUser, useDarkTheme } from './helpers.ts'
+import { closeFilters, detailPage, goBack, loginAs, openFilters, openNavLink, settleToast, snap, switchUser, useDarkTheme } from './helpers.ts'
 
 const column = (page: Page, label: string) => page.getByRole('region', { name: new RegExp(`^Cột ${label},`) })
 
@@ -12,17 +12,53 @@ test.describe('Công việc', () => {
     await snap(page, testInfo, 'myTasksBoard')
 
     await page.getByRole('button', { name: 'Thiết kế poster Đêm nhạc Mùa đông', exact: true }).click()
-    const detail = page.getByRole('dialog', { name: 'Thiết kế poster Đêm nhạc Mùa đông' })
-    await expect(detail).toBeVisible()
+    const detail = await detailPage(page, 'Thiết kế poster Đêm nhạc Mùa đông')
+    await expect(page).toHaveURL(/\/clubs\/c-guitar\/tasks\/t-poster$/)
     await expect(detail.getByText('Bạn là người chính')).toBeVisible()
     await snap(page, testInfo, 'taskDetail')
-    await page.keyboard.press('Escape')
+    await goBack(page)
+    await expect(page).toHaveURL(/\/me\/tasks$/)
 
     await page.getByRole('button', { name: 'Danh sách' }).click()
     await expect(page.getByRole('button', { name: 'Thiết kế poster Đêm nhạc Mùa đông', exact: true }).filter({ visible: true }).first()).toBeVisible()
     // Danh sách chỉ một trang thì không hiện thanh phân trang.
     await expect(page.getByRole('navigation', { name: 'Phân trang' })).toHaveCount(0)
     await snap(page, testInfo, 'myTasksList')
+  })
+
+  test('mở việc từ danh sách đã lọc rồi quay lại: giữ dạng xem, bộ lọc và vị trí cuộn', async ({ page }) => {
+    await loginAs(page, 'anh.nguyen@demo.test')
+    await page.goto('/clubs/c-guitar/tasks')
+    await page.getByRole('group', { name: 'Kiểu hiển thị' }).getByRole('button', { name: 'Danh sách' }).click()
+    await expect(page).toHaveURL(/\?layout=list$/)
+    const filters = await openFilters(page)
+    await filters.getByRole('combobox', { name: 'Mức ưu tiên' }).selectOption({ label: 'Cao' })
+    await closeFilters(page)
+    await expect(page).toHaveURL(/\/clubs\/c-guitar\/tasks\?layout=list&priority=HIGH$/)
+    await expect(page.getByText('Soạn hợp âm bài mở màn')).toHaveCount(0)
+
+    const target = page.getByRole('button', { name: 'Gặp đối tác tài trợ', exact: true }).filter({ visible: true }).first()
+    await target.scrollIntoViewIfNeeded()
+    await page.evaluate(() => window.scrollBy(0, 40))
+    const scrolled = await page.evaluate(() => Math.round(window.scrollY))
+    await target.click()
+    await detailPage(page, 'Gặp đối tác tài trợ')
+    await expect(page).toHaveURL(/\/clubs\/c-guitar\/tasks\/[^/?]+$/)
+    await goBack(page)
+
+    await expect(page).toHaveURL(/\/clubs\/c-guitar\/tasks\?layout=list&priority=HIGH$/)
+    await expect(page.getByRole('button', { name: 'Gặp đối tác tài trợ', exact: true }).filter({ visible: true }).first()).toBeVisible()
+    await expect(page.getByText('Soạn hợp âm bài mở màn')).toHaveCount(0)
+    await expect.poll(() => page.evaluate((y) => Math.abs(Math.round(window.scrollY) - y), scrolled)).toBeLessThanOrEqual(8)
+  })
+
+  test('link cũ dạng ?task= chuyển sang trang chi tiết việc', async ({ page }) => {
+    await loginAs(page, 'ha.le@demo.test')
+    await page.goto('/me/tasks?task=t-poster&taskClub=c-guitar&layout=list')
+    await detailPage(page, 'Thiết kế poster Đêm nhạc Mùa đông')
+    await expect(page).toHaveURL(/\/clubs\/c-guitar\/tasks\/t-poster$/)
+    await goBack(page)
+    await expect(page).toHaveURL(/\/me\/tasks\?layout=list$/)
   })
 
   test('chuyển trạng thái bằng menu thao tác (không cần kéo thả)', async ({ page }, testInfo) => {
@@ -97,7 +133,7 @@ test.describe('Công việc', () => {
     }
     await expect(page.getByText('Còn 1 việc tiền đề chưa xong').first()).toBeAttached()
     await page.getByRole('button', { name: title, exact: true }).click()
-    const detail = page.getByRole('dialog', { name: title })
+    const detail = await detailPage(page, title)
     await expect(detail.getByRole('list', { name: 'Việc tiền đề', exact: true }).getByText(poster)).toBeVisible()
     await snap(page, testInfo, 'taskPrerequisites')
     await detail.getByRole('button', { name: 'Bắt đầu làm' }).click()
@@ -108,7 +144,7 @@ test.describe('Công việc', () => {
     await settleToast(page, 'Đã chuyển việc sang Đang làm.')
 
     await detail.getByRole('list', { name: 'Việc tiền đề', exact: true }).getByRole('button', { name: poster }).click()
-    const posterDetail = page.getByRole('dialog', { name: poster })
+    const posterDetail = await detailPage(page, poster)
     await expect(posterDetail.getByRole('list', { name: 'Việc đang chờ việc này' }).getByText(title)).toBeVisible()
   })
 
@@ -136,7 +172,7 @@ test.describe('Công việc', () => {
     }
     const openTask = async (title: string) => {
       await page.getByRole('button', { name: title, exact: true }).click()
-      return page.getByRole('dialog', { name: title })
+      return detailPage(page, title)
     }
     const nextDue = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric' }).format(
       new Date(Date.now() + 10 * 24 * 60 * 60 * 1000),
@@ -155,7 +191,7 @@ test.describe('Công việc', () => {
     await due.getByRole('button', { name: 'Lưu thời gian' }).click()
     await settleToast(page, 'Đã đổi thời gian công việc.')
     await expect(detail.getByText(new RegExp(`đổi hạn từ .+ thành \\d{2}:\\d{2} ${nextDue}`))).toBeVisible()
-    await page.keyboard.press('Escape')
+    await goBack(page)
 
     detail = await openTask('Viết bài giới thiệu thành viên mới')
     await detail.getByRole('button', { name: 'Thao tác khác' }).click()
@@ -168,7 +204,7 @@ test.describe('Công việc', () => {
     await settleToast(page, 'Đã đổi người làm công việc.')
     await expect(detail.getByText('đổi người chính từ Lê Thu Hà thành Hoàng Thảo Vy', { exact: false })).toBeVisible()
     await snap(page, testInfo, 'taskChangeHistory')
-    await page.keyboard.press('Escape')
+    await goBack(page)
 
     await showColumn('Chờ nghiệm thu')
     detail = await openTask('Cập nhật ảnh bìa fanpage')
@@ -179,7 +215,7 @@ test.describe('Công việc', () => {
     await cancel.getByRole('button', { name: 'Hủy việc' }).click()
     await settleToast(page, 'Đã hủy việc.')
     await expect(detail.getByRole('heading', { name: 'Lý do hủy' })).toBeVisible()
-    await page.keyboard.press('Escape')
+    await goBack(page)
 
     await switchUser(page, 'Đặng Khánh Linh', 'vy.hoang@demo.test')
     await openNavLink(page, 'Công việc của tôi')
@@ -191,12 +227,12 @@ test.describe('Công việc', () => {
     await loginAs(page, 'ha.le@demo.test')
     await page.goto('/me/tasks')
     await page.getByRole('button', { name: 'Dịch phụ đề clip biểu diễn', exact: true }).click()
-    const detail = page.getByRole('dialog', { name: 'Dịch phụ đề clip biểu diễn' })
+    const detail = await detailPage(page, 'Dịch phụ đề clip biểu diễn')
     await expect(detail.getByText('(quá hạn)')).toBeAttached()
     await expect(detail.getByText('Từng quá hạn 1 lần; đổi hạn không xóa các mốc này.')).toBeVisible()
     await expect(detail.getByText(/^Hệ thống ghi nhận quá hạn \(hạn 21:00 \d{2}\/\d{2}\/\d{4}\)$/)).toBeVisible()
     await snap(page, testInfo, 'taskOverdueHistory')
-    await page.keyboard.press('Escape')
+    await goBack(page)
 
     // Việc hạn ngày mai nằm trong khoảng nhắc 1 ngày của CLB.
     await page.getByRole('button', { name: 'Danh sách' }).click()
@@ -260,11 +296,10 @@ test.describe('Công việc', () => {
     await snap(page, testInfo, 'taskTimeline')
 
     await poster.click()
-    const detail = page.getByRole('dialog', { name: 'Thiết kế poster Đêm nhạc Mùa đông' })
-    await expect(detail).toBeVisible()
+    const detail = await detailPage(page, 'Thiết kế poster Đêm nhạc Mùa đông')
     await expect(detail.getByText('Việc đang chờ việc này')).toBeVisible()
-    await page.keyboard.press('Escape')
-    await expect(detail).toHaveCount(0)
+    await goBack(page)
+    await expect(page.getByRole('region', { name: 'Timeline: Toàn CLB' })).toBeVisible()
 
     await page.getByRole('group', { name: 'Khoảng thời gian' }).getByRole('button', { name: 'Tháng' }).click()
     await expect(chart.getByRole('button', { name: /^Thiết kế poster Đêm nhạc Mùa đông:/ })).toBeVisible()
@@ -321,7 +356,7 @@ test.describe('Công việc', () => {
     await loginAs(page, 'ha.le@demo.test')
     await page.goto('/me/tasks')
     await page.getByRole('button', { name: 'Thiết kế poster Đêm nhạc Mùa đông', exact: true }).click()
-    const detail = page.getByRole('dialog', { name: 'Thiết kế poster Đêm nhạc Mùa đông' })
+    const detail = await detailPage(page, 'Thiết kế poster Đêm nhạc Mùa đông')
     const comments = detail.getByRole('region', { name: /^Bình luận/ })
     await comments.getByRole('button', { name: 'Gửi bình luận' }).click()
     await expect(comments.getByText('Nhập nội dung bình luận.')).toBeVisible()
@@ -331,7 +366,6 @@ test.describe('Công việc', () => {
     await expect(comments.getByRole('list', { name: 'Danh sách bình luận' }).getByText('Gửi bản phác thảo đầu tiên', { exact: false })).toBeVisible()
     await expect(comments.getByRole('heading', { name: 'Bình luận (1)' })).toBeVisible()
     await snap(page, testInfo, 'taskComments', { fullPage: false })
-    await page.keyboard.press('Escape')
     // switchUser chờ quay về /clubs sau khi đăng nhập lại.
     await goTo('/clubs')
 

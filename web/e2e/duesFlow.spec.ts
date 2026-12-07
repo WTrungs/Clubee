@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { closeFilters, expectNoHorizontalScroll, loginAs, openFilters, openNavLink, openNotification, settleToast, snap, switchUser } from './helpers.ts'
+import { closeFilters, detailPage, expectNoHorizontalScroll, goBack, loginAs, openFilters, openNavLink, openNotification, settleToast, snap, switchUser } from './helpers.ts'
 
 /** Ngày dd/mm/yyyy cách hôm nay `days` ngày theo giờ Việt Nam. */
 function vnDateText(days: number): string {
@@ -95,6 +95,8 @@ test.describe('Đóng quỹ', () => {
     await expectNoHorizontalScroll(page)
     await snap(page, testInfo, 'myDues')
     await linh.getByRole('link', { name: /^50\.000 đ ngày/ }).click()
-    await expect(page.getByRole('dialog', { name: 'Khoản thu' })).toContainText('Đóng quỹ Quỹ học kỳ 2: Đặng Khánh Linh')
+    await expect(await detailPage(page, 'Khoản thu')).toContainText('Đóng quỹ Quỹ học kỳ 2: Đặng Khánh Linh')
+    await goBack(page)
+    await expect(page.getByRole('tab', { name: 'Khoản đóng của tôi' })).toHaveAttribute('aria-selected', 'true')
   })
 })

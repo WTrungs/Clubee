@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { expectNoHorizontalScroll, loginAs, openNotification, settleToast, snap, switchUser } from './helpers.ts'
+import { expectNoHorizontalScroll, goBack, loginAs, openNotification, settleToast, snap, switchUser } from './helpers.ts'
 
 test.describe('Tạm ứng', () => {
   test('trưởng ban đề xuất tạm ứng, chủ nhiệm duyệt, thủ quỹ ghi đã ứng và sổ quỹ có khoản chi', async ({ page }, testInfo) => {
@@ -47,8 +47,10 @@ test.describe('Tạm ứng', () => {
     await settleToast(page, 'Đã ghi đã ứng 350.000 đ.')
     await expect(toDisburse.getByText('Đã ứng', { exact: true }).first()).toBeVisible()
     await toDisburse.getByRole('button', { name: 'Xem khoản chi đã ghi sổ' }).click()
-    await page.waitForURL((url) => url.searchParams.has('tx') && !url.searchParams.has('adv'))
-    await expect(page.getByRole('dialog').getByText('In băng rôn cho buổi biểu diễn').first()).toBeVisible()
+    await page.waitForURL((url) => url.pathname.startsWith('/clubs/c-guitar/finance/transactions/') && !url.searchParams.has('adv'))
+    await expect(page.locator('main').getByText('In băng rôn cho buổi biểu diễn').first()).toBeVisible()
+    await goBack(page)
+    await expect(page.getByRole('dialog', { name: 'Tạm ứng' })).toBeVisible()
     await page.keyboard.press('Escape')
 
     await expect(page.getByRole('button', { name: /Tạm ứng: In băng rôn cho buổi biểu diễn \(Đặng Khánh Linh\)/ })).toBeVisible()

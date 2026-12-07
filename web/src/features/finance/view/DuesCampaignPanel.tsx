@@ -1,6 +1,5 @@
 import { ArrowLeft, Check, Lock, Pencil, Users } from 'lucide-react'
 import { useId } from 'react'
-import { Link } from 'react-router'
 import { useCurrentClub } from '@/features/club/viewModel/clubContext'
 import { formatDate, formatDateTime } from '@/shared/format/formatDate'
 import { formatMoney } from '@/shared/format/formatMoney'
@@ -24,6 +23,8 @@ import { useConfirmPaymentViewModel, type ConfirmPaymentViewModel } from '../vie
 import { useDuesItemsViewModel, type DuesItemsViewModel } from '../viewModel/useDuesItemsViewModel'
 import { ConfirmPaymentDialog } from './ConfirmPaymentDialog'
 import { ExemptionDialog } from './ExemptionDialog'
+import { transactionPath } from '../viewModel/financePaths'
+import { ReturnLink } from '@/shared/ui/ReturnLink'
 
 function EditDuesDialog({ vm }: { vm: DuesItemsViewModel }) {
   const formId = useId()
@@ -112,12 +113,12 @@ function PaymentHistory({ item, clubId }: { item: DuesItem; clubId: string }) {
       {item.payments.map((payment) => (
         <li key={payment.id}>
           Nộp {formatMoney(payment.amount)} ngày {formatDate(payment.paidOn)} -{' '}
-          <Link
-            to={`/clubs/${encodeURIComponent(clubId)}/finance?tx=${encodeURIComponent(payment.transactionId)}`}
+          <ReturnLink
+            to={transactionPath(clubId, payment.transactionId)}
             aria-label={`Xem khoản thu ${formatMoney(payment.amount)} ngày ${formatDate(payment.paidOn)}`}
             className="font-semibold text-primary underline-offset-2 hover:underline">
             Xem khoản thu
-          </Link>
+          </ReturnLink>
         </li>
       ))}
     </ul>

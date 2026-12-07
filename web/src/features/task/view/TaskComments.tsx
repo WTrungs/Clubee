@@ -43,10 +43,10 @@ export function TaskComments({ task }: { task: TaskDetail }) {
   const vm = useTaskCommentsViewModel(task)
   return (
     <section aria-labelledby="task-comments" className="space-y-3">
-      <h3 id="task-comments" className="flex items-center gap-2 text-sm font-bold">
+      <h2 id="task-comments" className="flex items-center gap-2 text-sm font-bold">
         <MessagesSquare aria-hidden className="size-4 text-muted-foreground" />
         Bình luận ({vm.comments.length})
-      </h3>
+      </h2>
       {vm.error ? (
         <ErrorState error={vm.error} onRetry={vm.retry} />
       ) : vm.loading ? (

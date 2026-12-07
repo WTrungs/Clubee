@@ -161,10 +161,10 @@ export const resignBlockerGroups: Array<{ kind: ResignBlocker['kind']; label: st
   { kind: 'APPOINTMENT', label: 'Có tên trong kết quả bầu của nhiệm kỳ mới' },
 ]
 
-/** Việc còn tồn mở ở Công việc của tôi, tạm ứng mở ở trang Tài chính, lượt mượn ở trang Tài sản; chức vụ, kết quả bầu do ban chủ nhiệm xử lý nên không có liên kết. */
+/** Việc còn tồn mở ở trang chi tiết việc, tạm ứng mở ở trang Tài chính, lượt mượn ở trang Tài sản; chức vụ, kết quả bầu do ban chủ nhiệm xử lý nên không có liên kết. */
 export function resignBlockerLink(blocker: ResignBlocker): string | null {
   if (blocker.kind === 'TASK' || blocker.kind === 'TASK_REVIEW') {
-    return `/me/tasks?task=${encodeURIComponent(blocker.refId)}&taskClub=${encodeURIComponent(blocker.clubId)}`
+    return `/clubs/${encodeURIComponent(blocker.clubId)}/tasks/${encodeURIComponent(blocker.refId)}`
   }
   if (blocker.kind === 'ADVANCE') return `/clubs/${encodeURIComponent(blocker.clubId)}/finance?adv=${encodeURIComponent(blocker.refId)}`
   if (blocker.kind === 'ASSET_LOAN') return `/clubs/${encodeURIComponent(blocker.clubId)}/assets?tab=loans&loan=${encodeURIComponent(blocker.refId)}`

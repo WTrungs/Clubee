@@ -1,17 +1,19 @@
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
+import { Navigate, useLocation } from 'react-router'
 import { useQueryParams } from '@/shared/hooks/useQueryParams'
 import { useCurrentClub } from '@/features/club/viewModel/clubContext'
 import { Button } from '@/shared/ui/Button'
 import { PageHeader } from '@/shared/ui/PageHeader'
 import { Tabs, TabsBar, TabsContent } from '@/shared/ui/Tabs'
+import { legacyTaskRedirect } from '../viewModel/taskPaths'
 import { useTaskWorkspaceViewModel } from '../viewModel/useTaskWorkspaceViewModel'
 import { AssignTaskSheet } from './AssignTaskSheet'
 import { TaskTimelinePanel } from './TaskTimelinePanel'
 import { TaskWorkspace } from './TaskWorkspace'
 import { WorkloadPanel } from './WorkloadPanel'
 
-export function ClubTasksPage() {
+function ClubTasksContent() {
   const { clubId, club } = useCurrentClub()
   const vm = useTaskWorkspaceViewModel({ kind: 'club', clubId })
   const [assignOpen, setAssignOpen] = useState(false)
@@ -71,4 +73,12 @@ export function ClubTasksPage() {
       {canAssign && <AssignTaskSheet clubId={clubId} clubName={club.name} open={assignOpen} onOpenChange={setAssignOpen} />}
     </div>
   )
+}
+
+export function ClubTasksPage() {
+  const { clubId } = useCurrentClub()
+  const { pathname, search } = useLocation()
+  const legacy = legacyTaskRedirect(pathname, search, clubId)
+  if (legacy) return <Navigate to={legacy.to} replace state={{ returnTo: legacy.returnTo }} />
+  return <ClubTasksContent />
 }

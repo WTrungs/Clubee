@@ -13,7 +13,7 @@ const MANAGER_TABS: MembersTab[] = ['requests', 'leave', 'backlog']
 const OPEN_BACKLOG: BacklogQuery = { status: 'OPEN', size: 1 }
 const PENDING_LEAVE: LeaveRequestQuery = { status: 'PENDING', size: 1 }
 
-/** Tab, thành viên đang mở và người cũ đang xem tồn đọng nằm trên URL để tải lại hoặc chia sẻ liên kết vẫn đúng chỗ. */
+/** Tab và người cũ đang xem tồn đọng nằm trên URL để tải lại hoặc chia sẻ liên kết vẫn đúng chỗ. */
 export function useMembersPageViewModel() {
   const { clubId, club } = useCurrentClub()
   const [searchParams, setSearchParams] = useQueryParams()
@@ -49,15 +49,5 @@ export function useMembersPageViewModel() {
     leavePendingCount: leave.data?.totalElements,
     formerMemberId: tab === 'backlog' ? searchParams.get('former') : null,
     clearFormer: () => update((next) => next.delete('former'), true),
-    /** Từ hồ sơ người đã rời: mở tab Tồn đọng lọc theo người đó (FR-MEM-09). */
-    openBacklogOf: (formerMemberId: string) =>
-      update((next) => {
-        next.set('tab', 'backlog')
-        next.set('former', formerMemberId)
-        next.delete('member')
-      }),
-    selectedMemberId: searchParams.get('member'),
-    openMember: (membershipId: string) => update((next) => next.set('member', membershipId)),
-    closeMember: () => update((next) => next.delete('member'), true),
   }
 }

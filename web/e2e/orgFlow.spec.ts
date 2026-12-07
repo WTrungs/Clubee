@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { closeFilters, expectNoHorizontalScroll, loginAs, openFilters, openNavLink, snap, useDarkTheme } from './helpers.ts'
+import { closeFilters, detailPage, expectNoHorizontalScroll, loginAs, openFilters, openNavLink, snap, useDarkTheme } from './helpers.ts'
 
 // Tên nút của thẻ ban bắt đầu bằng "Ban <tên> <số> người"; không dùng \b vì không khớp sau chữ có dấu.
 const departmentCard = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^Ban ${name} \\d+ người`) })
@@ -129,8 +129,9 @@ test.describe('Cơ cấu', () => {
     await loginAs(page, 'anh.nguyen@demo.test')
     await page.goto('/clubs/c-guitar/members')
     await page.getByRole('button', { name: /Võ Ngọc Mai/ }).click()
-    const sheet = page.getByRole('dialog', { name: 'Võ Ngọc Mai' })
-    await expect(sheet.getByText('Thủ quỹ')).toBeVisible()
+    const sheet = await detailPage(page, 'Võ Ngọc Mai')
+    await expect(page).toHaveURL(/\/clubs\/c-guitar\/members\/[^/?]+$/)
+    await expect(sheet.getByText('Thủ quỹ').first()).toBeVisible()
     await sheet.getByRole('button', { name: 'Gán chức vụ' }).click()
     const assign = page.getByRole('dialog', { name: 'Gán chức vụ' })
     await expect(assign.getByRole('textbox', { name: 'Người giữ chức vụ' })).toHaveValue('Võ Ngọc Mai')

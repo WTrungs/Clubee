@@ -1,16 +1,15 @@
 import { expect, test, type Page } from '@playwright/test'
-import { expectNoHorizontalScroll, loginAs, openNavLink, snap, switchUser } from './helpers.ts'
+import { detailPage, expectNoHorizontalScroll, loginAs, openNavLink, snap, switchUser } from './helpers.ts'
 
 async function assignFromProfile(page: Page, person: RegExp, dialogName: string, roleLabel: string) {
   await openNavLink(page, 'Thành viên')
   await page.getByRole('button', { name: person }).first().click()
-  const sheet = page.getByRole('dialog', { name: dialogName })
-  await sheet.getByRole('button', { name: 'Gán chức vụ' }).click()
+  const detail = await detailPage(page, dialogName)
+  await detail.getByRole('button', { name: 'Gán chức vụ' }).click()
   const assign = page.getByRole('dialog', { name: 'Gán chức vụ' })
   await assign.getByRole('combobox', { name: 'Role', exact: true }).selectOption({ label: roleLabel })
   await assign.getByRole('button', { name: 'Gán chức vụ' }).click()
   await expect(page.getByText(new RegExp(`^Đã gán .* cho ${dialogName}\\.$`))).toBeVisible()
-  await page.keyboard.press('Escape')
 }
 
 test.describe('Phân quyền', () => {

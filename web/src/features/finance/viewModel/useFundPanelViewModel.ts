@@ -1,7 +1,9 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
-import { useLocation, useNavigate } from 'react-router'
-import { useQueryParams } from '@/shared/hooks/useQueryParams'
+import { useCallback, useState } from 'react'
+import { useNavigate } from 'react-router'
+import { useQueryUpdater, useUrlKeyword } from '@/shared/hooks/useQueryState'
+import { useReturnState } from '@/shared/hooks/useReturnNavigation'
+import { readEnum, readFlag, readOptionalEnum, readPage, writeFlag, writePage, writeText } from '@/shared/lib/queryParams'
 import { toast } from 'sonner'
 import { ApiError, getErrorMessage, isConflict } from '@/api/apiError'
 import { useCurrentClub } from '@/features/club/viewModel/clubContext'
@@ -9,17 +11,17 @@ import { eventQueryKeys } from '@/features/event/viewModel/eventQueryKeys'
 import { toVnDateKey } from '@/shared/format/formatDate'
 import { formatMoney, parseMoney } from '@/shared/format/formatMoney'
 import { useClampPage } from '@/shared/hooks/useClampPage'
-import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue'
 import { financeRepository } from '../model/financeRepository'
 import type { FinanceCategory, FundDetail, SettleShare, TransactionQuery } from '../model/financeTypes'
-import { periodRange, requestFilterDisplay, type LedgerPeriod, type RequestFilter } from './financeDisplay'
+import { LEDGER_CATEGORIES, LEDGER_PERIODS, periodRange, requestFilterDisplay, type LedgerPeriod, type RequestFilter } from './financeDisplay'
+import { transactionPath } from './financePaths'
 import { financeQueryKeys } from './financeQueryKeys'
 
 const PAGE_SIZE = 20
-/** Mã giao dịch đang mở trong sheet nằm trên URL để thông báo dẫn thẳng tới được. */
-export const TRANSACTION_PARAM = 'tx'
 
 export type FundTab = 'ledger' | 'requests' | 'advances'
+const FUND_TABS: FundTab[] = ['ledger', 'requests', 'advances']
+const REQUEST_FILTERS: RequestFilter[] = ['PENDING', 'CLOSED']
 
 /** Số khoản còn treo khi quỹ sự kiện đã đến lúc quyết toán (sự kiện kết thúc hoặc hủy); 0 khi không cần báo. */
 export function settlePendingCount(fund: Pick<FundDetail, 'kind' | 'status' | 'event' | 'pendingCount'> | undefined): number {
@@ -77,24 +79,26 @@ export function settleShares(coHosts: Array<{ id: string; name: string }>, draft
 /** FR-FIN-06: số dư tính tại thời điểm xem, sổ quỹ lọc theo kỳ, hạng mục, từ khóa và phân trang (FR-RPT-01). */
 export function useFundPanelViewModel(fundId: string) {
   const { clubId, club } = useCurrentClub()
-  const [searchParams, setSearchParams] = useQueryParams()
-  const location = useLocation()
+  const [searchParams, update] = useQueryUpdater()
   const navigate = useNavigate()
+  const returnState = useReturnState()
   const queryClient = useQueryClient()
-  const [keyword, setKeyword] = useState('')
-  const debouncedKeyword = useDebouncedValue(keyword.trim(), 300)
-  const [period, setPeriod] = useState<LedgerPeriod>('ALL')
-  const [category, setCategory] = useState<FinanceCategory | ''>('')
-  const [page, setPage] = useState(0)
+  const search = useUrlKeyword(searchParams, update, 'ledgerQ', (next) => writePage(next, 'ledgerPage', 0))
+  const debouncedKeyword = search.committed
+  const period = readEnum(searchParams, 'ledgerPeriod', LEDGER_PERIODS, 'ALL')
+  const category: FinanceCategory | '' = readOptionalEnum(searchParams, 'ledgerCategory', LEDGER_CATEGORIES)
+  const page = readPage(searchParams, 'ledgerPage')
+  const setPage = useCallback((value: number) => update((next) => writePage(next, 'ledgerPage', value)), [update])
   // Lấy ngày hôm nay một lần khi mở trang, không gọi Date trong lúc render.
   const [today] = useState(() => toVnDateKey(new Date()))
   const [incomeOpen, setIncomeOpen] = useState(false)
   const [proposeOpen, setProposeOpen] = useState(false)
   const [advanceOpen, setAdvanceOpen] = useState(false)
-  const [tab, setTab] = useState<FundTab>('ledger')
-  const [requestFilter, setRequestFilter] = useState<RequestFilter>('PENDING')
-  const [mineOnly, setMineOnly] = useState(false)
-  const [requestPage, setRequestPage] = useState(0)
+  const tab = readEnum(searchParams, 'fundTab', FUND_TABS, 'ledger')
+  const requestFilter = readEnum(searchParams, 'reqFilter', REQUEST_FILTERS, 'PENDING')
+  const mineOnly = readFlag(searchParams, 'reqMine')
+  const requestPage = readPage(searchParams, 'reqPage')
+  const setRequestPage = useCallback((value: number) => update((next) => writePage(next, 'reqPage', value)), [update])
 
   const fund = useQuery({ queryKey: financeQueryKeys.fund(clubId, fundId), queryFn: () => financeRepository.fund(clubId, fundId) })
   const allowed = fund.data?.allowedActions ?? []
@@ -175,27 +179,7 @@ export function useFundPanelViewModel(fundId: string) {
   })
   useClampPage(requestPage, requests.data?.totalPages, setRequestPage)
 
-  const openTransaction = (transactionId: string) => {
-    const next = new URLSearchParams(searchParams)
-    next.set(TRANSACTION_PARAM, transactionId)
-    setSearchParams(next, { state: { openedInPage: true } })
-  }
-  // Chuyển sang giao dịch liên quan khi sheet đang mở: thay mục lịch sử hiện tại, nên đóng sheet vẫn về đúng trang.
-  const switchTransaction = (transactionId: string) => {
-    const next = new URLSearchParams(searchParams)
-    next.set(TRANSACTION_PARAM, transactionId)
-    setSearchParams(next, { replace: true, state: location.state })
-  }
-  // Sheet mở ngay trong trang thì đóng bằng lùi lịch sử (nút Back cũng đóng sheet); mở từ liên kết thì chỉ bỏ tham số.
-  const closeTransaction = () => {
-    if ((location.state as { openedInPage?: boolean } | null)?.openedInPage) {
-      void navigate(-1)
-      return
-    }
-    const next = new URLSearchParams(searchParams)
-    next.delete(TRANSACTION_PARAM)
-    setSearchParams(next, { replace: true })
-  }
+  const openTransaction = (transactionId: string) => void navigate(transactionPath(clubId, transactionId, fundId), { state: returnState })
 
   return {
     clubId,
@@ -243,13 +227,14 @@ export function useFundPanelViewModel(fundId: string) {
     canProposeExpense: allowed.includes('PROPOSE_EXPENSE'),
     canViewRequests,
     tab: activeTab,
-    setTab: (value: string) => setTab(value === 'requests' || value === 'advances' ? value : 'ledger'),
+    setTab: (value: string) => update((next) => writeText(next, 'fundTab', FUND_TABS.find((item) => item === value) ?? 'ledger', 'ledger')),
     refundOnly: fund.data?.refundOnly ?? false,
-    showPendingRequests: () => {
-      setTab('requests')
-      setRequestFilter('PENDING')
-      setRequestPage(0)
-    },
+    showPendingRequests: () =>
+      update((next) => {
+        next.set('fundTab', 'requests')
+        next.delete('reqFilter')
+        next.delete('reqPage')
+      }),
     /** FR-FIN-07: tab Tạm ứng và nút đề xuất tạm ứng theo `allowedActions` của quỹ. */
     canViewAdvances,
     canProposeAdvance: allowed.includes('PROPOSE_ADVANCE'),
@@ -257,28 +242,26 @@ export function useFundPanelViewModel(fundId: string) {
     openProposeAdvance: () => setAdvanceOpen(true),
     closeProposeAdvance: () => setAdvanceOpen(false),
 
-    keyword,
-    setKeyword: (value: string) => {
-      setKeyword(value)
-      setPage(0)
-    },
+    keyword: search.keyword,
+    setKeyword: search.setKeyword,
     period,
-    setPeriod: (value: LedgerPeriod) => {
-      setPeriod(value)
-      setPage(0)
-    },
+    setPeriod: (value: LedgerPeriod) =>
+      update((next) => {
+        writeText(next, 'ledgerPeriod', value, 'ALL')
+        writePage(next, 'ledgerPage', 0)
+      }),
     termAvailable: club.currentTerm !== null,
     category,
-    setCategory: (value: FinanceCategory | '') => {
-      setCategory(value)
-      setPage(0)
-    },
+    setCategory: (value: FinanceCategory | '') =>
+      update((next) => {
+        writeText(next, 'ledgerCategory', value)
+        writePage(next, 'ledgerPage', 0)
+      }),
     filtered: period !== 'ALL' || category !== '' || debouncedKeyword !== '',
-    clearFilters: () => {
-      setPeriod('ALL')
-      setCategory('')
-      setPage(0)
-    },
+    clearFilters: () =>
+      update((next) => {
+        for (const name of ['ledgerPeriod', 'ledgerCategory', 'ledgerPage']) next.delete(name)
+      }),
     entries: ledger.data?.content ?? [],
     ledgerLoading: ledger.isPending,
     ledgerError: ledger.error,
@@ -289,10 +272,7 @@ export function useFundPanelViewModel(fundId: string) {
     totalElements: ledger.data?.totalElements ?? 0,
     pageSize: PAGE_SIZE,
 
-    openedTransactionId: searchParams.get(TRANSACTION_PARAM),
     openTransaction,
-    switchTransaction,
-    closeTransaction,
 
     incomeOpen,
     openIncome: () => setIncomeOpen(true),
@@ -302,15 +282,17 @@ export function useFundPanelViewModel(fundId: string) {
     closePropose: () => setProposeOpen(false),
 
     requestFilter,
-    setRequestFilter: (value: RequestFilter) => {
-      setRequestFilter(value)
-      setRequestPage(0)
-    },
+    setRequestFilter: (value: RequestFilter) =>
+      update((next) => {
+        writeText(next, 'reqFilter', value, 'PENDING')
+        writePage(next, 'reqPage', 0)
+      }),
     mineOnly,
-    toggleMineOnly: () => {
-      setMineOnly((current) => !current)
-      setRequestPage(0)
-    },
+    toggleMineOnly: () =>
+      update((next) => {
+        writeFlag(next, 'reqMine', !mineOnly)
+        writePage(next, 'reqPage', 0)
+      }),
     requests: requests.data?.content ?? [],
     requestsLoading: requests.isPending,
     requestsError: requests.error,

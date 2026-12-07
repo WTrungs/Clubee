@@ -8,10 +8,10 @@ test.describe('Nhật ký thao tác (FR-RPT-06)', () => {
     await openNavLink(page, 'Báo cáo')
     await page.getByRole('tab', { name: 'Nhật ký' }).click()
     await expect(page).toHaveURL(/tab=audit/)
-    await expect((await openFilters(page)).getByRole('combobox', { name: 'Loại kỳ' })).toHaveCount(0)
-    await closeFilters(page)
     const list = page.getByRole('list', { name: 'Nhật ký thao tác' })
     await expect(list.getByRole('listitem').first()).toBeVisible()
+    await expect((await openFilters(page)).getByRole('combobox', { name: 'Loại kỳ' })).toHaveCount(0)
+    await closeFilters(page)
 
     await (await openFilters(page)).getByRole('combobox', { name: 'Loại đối tượng' }).selectOption({ label: 'Giao dịch quỹ' })
     await closeFilters(page)

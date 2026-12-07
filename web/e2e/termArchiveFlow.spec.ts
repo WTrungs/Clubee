@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { closeFilters, expectNoHorizontalScroll, loginAs, openFilters, openNavLink, snap } from './helpers.ts'
+import { closeFilters, expectNoHorizontalScroll, goBack, loginAs, openFilters, openNavLink, snap } from './helpers.ts'
 
 test.describe('Tra cứu nhiệm kỳ đã qua', () => {
   test('thành viên xem cơ cấu, chức vụ, sự kiện và sổ quỹ của nhiệm kỳ cũ', async ({ page }, testInfo) => {
@@ -46,8 +46,12 @@ test.describe('Tra cứu nhiệm kỳ đã qua', () => {
     await page.getByRole('tab', { name: 'Sổ quỹ' }).click()
     const ledger = page.getByRole('list', { name: 'Sổ Quỹ chung trong nhiệm kỳ' })
     await ledger.getByRole('button').first().click()
-    await expect(page.getByRole('dialog')).toBeVisible()
+    await expect(page).toHaveURL(/\/clubs\/c-guitar\/finance\/transactions\/[^/?]+\?fund=/)
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await expectNoHorizontalScroll(page)
     await snap(page, testInfo, 'termArchiveCurrentLedger')
+    await goBack(page)
+    await expect(page).toHaveURL(/\/clubs\/c-guitar\/terms\/t-guitar-2026\?tab=ledger$/)
+    await expect(page.getByRole('list', { name: 'Sổ Quỹ chung trong nhiệm kỳ' })).toBeVisible()
   })
 })

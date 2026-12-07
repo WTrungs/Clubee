@@ -1,10 +1,13 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { useMemo, useState } from 'react'
-import { useQueryParams } from '@/shared/hooks/useQueryParams'
-import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue'
+import { useMemo } from 'react'
+import { useNavigate } from 'react-router'
+import { useQueryUpdater, useUrlKeyword } from '@/shared/hooks/useQueryState'
+import { useReturnState } from '@/shared/hooks/useReturnNavigation'
+import { readEnum, readList, readOptionalEnum, readPage, readText, writeList, writePage, writeText } from '@/shared/lib/queryParams'
 import { taskRepository } from '../model/taskRepository'
 import type { DueFilter, TaskPriority, TaskQuery, TaskStatus, TaskSummary } from '../model/taskTypes'
-import { BOARD_STATUSES, groupByStatus } from './taskDisplay'
+import { ALL_STATUSES, BOARD_STATUSES, groupByStatus } from './taskDisplay'
+import { taskPath } from './taskPaths'
 import { taskQueryKeys } from './taskQueryKeys'
 import { useTaskTransition } from './useTaskTransition'
 
@@ -15,17 +18,23 @@ export type TaskView = 'board' | 'list'
 export const BOARD_LIMIT = 100
 export const LIST_PAGE_SIZE = 20
 
+const LAYOUTS: TaskView[] = ['board', 'list']
+const PRIORITIES: TaskPriority[] = ['LOW', 'MEDIUM', 'HIGH', 'URGENT']
+const DUE_FILTERS: DueFilter[] = ['OVERDUE', 'THIS_WEEK', 'LATER']
+
 export function useTaskWorkspaceViewModel(source: TaskSource) {
-  const [view, setView] = useState<TaskView>('board')
-  const [keyword, setKeyword] = useState('')
-  const debouncedKeyword = useDebouncedValue(keyword.trim(), 300)
-  const [statuses, setStatuses] = useState<TaskStatus[]>(BOARD_STATUSES)
-  const [priority, setPriority] = useState<TaskPriority | ''>('')
-  const [due, setDue] = useState<DueFilter | ''>('')
-  const [clubId, setClubId] = useState('')
-  const [eventId, setEventId] = useState('')
-  const [page, setPage] = useState(0)
-  const [searchParams, setSearchParams] = useQueryParams()
+  const [searchParams, update] = useQueryUpdater()
+  const navigate = useNavigate()
+  const returnState = useReturnState()
+  const view = readEnum(searchParams, 'layout', LAYOUTS, 'board')
+  const statuses = readList(searchParams, 'status', ALL_STATUSES, BOARD_STATUSES)
+  const boardColumn = readEnum(searchParams, 'column', ALL_STATUSES, 'IN_PROGRESS')
+  const priority = readOptionalEnum(searchParams, 'priority', PRIORITIES)
+  const due = readOptionalEnum(searchParams, 'due', DUE_FILTERS)
+  const clubId = source.kind === 'mine' ? readText(searchParams, 'club') : ''
+  const eventId = readText(searchParams, 'event')
+  const page = readPage(searchParams, 'page')
+  const search = useUrlKeyword(searchParams, update, 'q', (next) => writePage(next, 'page', 0))
 
   const query: TaskQuery = {
     status: statuses,
@@ -33,7 +42,7 @@ export function useTaskWorkspaceViewModel(source: TaskSource) {
     due: due || undefined,
     clubId: source.kind === 'mine' ? clubId || undefined : undefined,
     eventId: eventId || undefined,
-    q: debouncedKeyword || undefined,
+    q: search.committed || undefined,
     page: view === 'board' ? 0 : page,
     size: view === 'board' ? BOARD_LIMIT : LIST_PAGE_SIZE,
     sort: 'dueAt,asc',
@@ -56,45 +65,42 @@ export function useTaskWorkspaceViewModel(source: TaskSource) {
   const columns = useMemo(() => groupByStatus(content), [content])
   const transition = useTaskTransition()
 
-  const resetPage = <T>(setter: (value: T) => void) => (value: T) => {
-    setter(value)
-    setPage(0)
-  }
-
-  const selectedTaskId = searchParams.get('task')
-  const selectedClubId = source.kind === 'club' ? source.clubId : searchParams.get('taskClub')
+  const setFilter = (name: string, value: string) =>
+    update((next) => {
+      writeText(next, name, value)
+      writePage(next, 'page', 0)
+    })
 
   return {
     source,
     view,
-    setView,
+    setView: (value: TaskView) => update((next) => writeText(next, 'layout', value, 'board')),
+    boardColumn,
+    setBoardColumn: (status: TaskStatus) => update((next) => writeText(next, 'column', status, 'IN_PROGRESS')),
     filters: {
-      keyword,
-      setKeyword: resetPage(setKeyword),
+      keyword: search.keyword,
+      setKeyword: search.setKeyword,
       statuses,
-      toggleStatus: (status: TaskStatus) => {
-        setStatuses((current) => (current.includes(status) ? current.filter((item) => item !== status) : [...current, status]))
-        setPage(0)
-      },
+      toggleStatus: (status: TaskStatus) =>
+        update((next) => {
+          writeList(next, 'status', statuses.includes(status) ? statuses.filter((item) => item !== status) : [...statuses, status], BOARD_STATUSES)
+          writePage(next, 'page', 0)
+        }),
       priority,
-      setPriority: resetPage(setPriority),
+      setPriority: (value: TaskPriority | '') => setFilter('priority', value),
       due,
-      setDue: resetPage(setDue),
+      setDue: (value: DueFilter | '') => setFilter('due', value),
       clubId,
-      setClubId: resetPage(setClubId),
+      setClubId: (value: string) => setFilter('club', value),
       eventId,
-      setEventId: resetPage(setEventId),
+      setEventId: (value: string) => setFilter('event', value),
       clubOptions: facets.data?.clubs ?? [],
       eventOptions: facets.data?.events ?? [],
       activeCount: [priority, due, clubId, eventId].filter(Boolean).length,
-      clear: () => {
-        setPriority('')
-        setDue('')
-        setClubId('')
-        setEventId('')
-        setStatuses(BOARD_STATUSES)
-        setPage(0)
-      },
+      clear: () =>
+        update((next) => {
+          for (const name of ['priority', 'due', 'club', 'event', 'status', 'page']) next.delete(name)
+        }),
     },
     tasks: content,
     columns,
@@ -107,22 +113,10 @@ export function useTaskWorkspaceViewModel(source: TaskSource) {
     totalPages: tasks.data?.totalPages ?? 0,
     totalElements: tasks.data?.totalElements ?? 0,
     pageSize: LIST_PAGE_SIZE,
-    setPage,
+    setPage: (value: number) => update((next) => writePage(next, 'page', value)),
     truncated: view === 'board' && (tasks.data?.totalElements ?? 0) > BOARD_LIMIT,
     transition,
-    selected: selectedTaskId && selectedClubId ? { taskId: selectedTaskId, clubId: selectedClubId } : null,
-    openTask: (task: Pick<TaskSummary, 'id' | 'clubId'>) => {
-      const next = new URLSearchParams(searchParams)
-      next.set('task', task.id)
-      if (source.kind === 'mine') next.set('taskClub', task.clubId)
-      setSearchParams(next)
-    },
-    closeTask: () => {
-      const next = new URLSearchParams(searchParams)
-      next.delete('task')
-      next.delete('taskClub')
-      setSearchParams(next)
-    },
+    openTask: (task: Pick<TaskSummary, 'id' | 'clubId'>) => void navigate(taskPath(task.clubId, task.id), { state: returnState }),
   }
 }
 

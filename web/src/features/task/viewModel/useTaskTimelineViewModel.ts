@@ -1,8 +1,14 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router'
+import { useQueryUpdater } from '@/shared/hooks/useQueryState'
+import { useReturnState } from '@/shared/hooks/useReturnNavigation'
+import { readEnum, readFlag, readText, writeFlag, writeText } from '@/shared/lib/queryParams'
 import { formatDate, parseVnDate, toVnDateKey } from '@/shared/format/formatDate'
 import { taskRepository } from '../model/taskRepository'
 import type { TimelineQuery, TimelineTask, WorkloadScope } from '../model/taskTypes'
+import { ALL_STATUSES } from './taskDisplay'
+import { taskPath } from './taskPaths'
 import { taskQueryKeys } from './taskQueryKeys'
 import {
   addDaysToKey,
@@ -19,20 +25,45 @@ import {
   type TimelineFilters,
   type TimelinePeriod,
   type TimelineRow,
+  type TimelineStatusFilter,
 } from './timelineLayout'
 import { workloadScopeKey } from './useWorkloadViewModel'
 
 const todayKey = () => toVnDateKey(new Date())
+const TIMELINE_PERIODS: TimelinePeriod[] = ['TWO_WEEKS', 'MONTH', 'CUSTOM']
+const TIMELINE_STATUSES: TimelineStatusFilter[] = ['OPEN', 'ALL', ...ALL_STATUSES]
+const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/
+
+function readRange(from: string, to: string, period: TimelinePeriod): DayRange {
+  if (DATE_KEY.test(from) && DATE_KEY.test(to) && !Number.isNaN(Date.parse(from)) && !Number.isNaN(Date.parse(to)) && from <= to && daysBetween(from, to) + 1 <= MAX_TIMELINE_DAYS) {
+    return { from, to }
+  }
+  return periodRange(period === 'CUSTOM' ? 'TWO_WEEKS' : period, todayKey())
+}
 
 export function useTaskTimelineViewModel(clubId: string, active: boolean) {
-  const [scopeKey, setScopeKey] = useState<string | null>(null)
-  const [period, setPeriodState] = useState<TimelinePeriod>('TWO_WEEKS')
-  const [range, setRange] = useState<DayRange>(() => periodRange('TWO_WEEKS', todayKey()))
-  const [filters, setFilters] = useState<TimelineFilters>(DEFAULT_TIMELINE_FILTERS)
+  const [searchParams, update] = useQueryUpdater()
+  const scopeKey = readText(searchParams, 'tlScope') || null
+  const period = readEnum(searchParams, 'tlPeriod', TIMELINE_PERIODS, 'TWO_WEEKS')
+  const rawFrom = searchParams.get('tlFrom') ?? ''
+  const rawTo = searchParams.get('tlTo') ?? ''
+  const range = useMemo(() => readRange(rawFrom, rawTo, period), [rawFrom, rawTo, period])
+  const filterStatus = readEnum(searchParams, 'tlStatus', TIMELINE_STATUSES, DEFAULT_TIMELINE_FILTERS.status)
+  const filterOwner = readText(searchParams, 'tlOwner')
+  const filterOverdue = readFlag(searchParams, 'tlOverdue')
+  const filters = useMemo<TimelineFilters>(() => ({ status: filterStatus, ownerId: filterOwner, overdueOnly: filterOverdue }), [filterStatus, filterOwner, filterOverdue])
   const [ownerName, setOwnerName] = useState('')
-  const [custom, setCustom] = useState({ from: '', to: '' })
+  const [custom, setCustom] = useState(() => (period === 'CUSTOM' ? { from: formatDate(range.from), to: formatDate(range.to) } : { from: '', to: '' }))
   const [customError, setCustomError] = useState<string | null>(null)
-  const [selected, setSelected] = useState<{ clubId: string; taskId: string } | null>(null)
+  const navigate = useNavigate()
+  const returnState = useReturnState()
+  const setRange = (next: DayRange, nextPeriod: TimelinePeriod = period) =>
+    update((params) => {
+      writeText(params, 'tlPeriod', nextPeriod, 'TWO_WEEKS')
+      params.set('tlFrom', next.from)
+      params.set('tlTo', next.to)
+    })
+  const setScopeKey = (value: string) => update((params) => writeText(params, 'tlScope', value))
 
   const [scopeType, scopeId] = scopeKey ? (scopeKey === 'CLUB' ? ['CLUB', null] : scopeKey.split(':')) : [undefined, undefined]
   const query: TimelineQuery = { scopeType: scopeType as TimelineQuery['scopeType'], scopeId, from: range.from, to: range.to }
@@ -63,10 +94,11 @@ export function useTaskTimelineViewModel(clubId: string, active: boolean) {
   }, [data, filters.ownerId, ownerName])
 
   const applyPeriod = (next: TimelinePeriod) => {
-    setPeriodState(next)
     setCustomError(null)
-    if (next === 'CUSTOM') setCustom({ from: formatDate(range.from), to: formatDate(range.to) })
-    else setRange(periodRange(next, range.from <= todayKey() && todayKey() <= range.to ? todayKey() : range.from))
+    if (next === 'CUSTOM') {
+      setCustom({ from: formatDate(range.from), to: formatDate(range.to) })
+      setRange(range, 'CUSTOM')
+    } else setRange(periodRange(next, range.from <= todayKey() && todayKey() <= range.to ? todayKey() : range.from), next)
   }
 
   return {
@@ -98,11 +130,17 @@ export function useTaskTimelineViewModel(clubId: string, active: boolean) {
     filters,
     setFilters: (changes: Partial<TimelineFilters>) => {
       if (changes.ownerId !== undefined) setOwnerName(owners.find((person) => person.id === changes.ownerId)?.fullName ?? '')
-      setFilters((current) => ({ ...current, ...changes }))
+      update((params) => {
+        if (changes.status !== undefined) writeText(params, 'tlStatus', changes.status, DEFAULT_TIMELINE_FILTERS.status)
+        if (changes.ownerId !== undefined) writeText(params, 'tlOwner', changes.ownerId)
+        if (changes.overdueOnly !== undefined) writeFlag(params, 'tlOverdue', changes.overdueOnly)
+      })
     },
     clearFilters: () => {
       setOwnerName('')
-      setFilters(DEFAULT_TIMELINE_FILTERS)
+      update((params) => {
+        for (const name of ['tlStatus', 'tlOwner', 'tlOverdue']) params.delete(name)
+      })
     },
     owners,
     rows,
@@ -111,9 +149,7 @@ export function useTaskTimelineViewModel(clubId: string, active: boolean) {
     stale: timeline.isPlaceholderData,
     error: timeline.error,
     retry: () => void timeline.refetch(),
-    selected,
-    openTask: (task: Pick<TimelineTask, 'id' | 'clubId'>) => setSelected({ clubId: task.clubId, taskId: task.id }),
-    closeTask: () => setSelected(null),
+    openTask: (task: Pick<TimelineTask, 'id' | 'clubId'>) => void navigate(taskPath(task.clubId, task.id), { state: returnState }),
   }
 }
 

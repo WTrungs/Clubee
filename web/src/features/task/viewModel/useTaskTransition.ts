@@ -42,7 +42,7 @@ export function useTaskTransition() {
       if (isConflict(error)) {
         setDialog(null)
         setConflict(true)
-        // Banner nằm sau sheet chi tiết nên báo thêm toast và tải lại chi tiết việc.
+        // Banner có thể nằm ngoài tầm nhìn nên báo thêm toast và tải lại chi tiết việc.
         toast.error(getErrorMessage(error))
         void queryClient.invalidateQueries({ queryKey: taskQueryKeys.detail(input.task.clubId, input.task.id) })
         return

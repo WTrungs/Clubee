@@ -13,6 +13,7 @@ import { clubRepository } from '@/features/club/model/clubRepository'
 import { clubQueryKeys } from '@/features/club/viewModel/useClubDetail'
 import { NotificationBell } from '@/features/notification/view/NotificationBell'
 import { cn } from '@/shared/lib/cn'
+import { ScrollToOnMount, useBackScrollRestore } from '@/shared/hooks/useBackScrollRestore'
 import { pageVariants, spring } from '@/shared/motion/presets'
 import { Button } from '@/shared/ui/Button'
 import { Logo, LogoMark } from '@/shared/ui/Logo'
@@ -103,6 +104,7 @@ function NavList({ sections, indicatorId, counts, onNavigate, collapsed = false 
 export function AppLayout() {
   const location = useLocation()
   const outlet = useOutlet()
+  const restoreY = useBackScrollRestore()
   const clubMatch = useMatch('/clubs/:clubId/*')
   const routeClubId = clubMatch?.params.clubId
   const user = useCurrentUser()
@@ -206,6 +208,7 @@ export function AppLayout() {
         <main id="main" className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div key={location.pathname} variants={pageVariants} initial="initial" animate="animate" exit="exit">
+              <ScrollToOnMount y={restoreY} />
               {outlet}
             </motion.div>
           </AnimatePresence>

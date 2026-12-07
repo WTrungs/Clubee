@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test'
-import { closeFilters, loginAs, openFilters, openNavLink, openNotification, snap, switchUser } from './helpers.ts'
+import { closeFilters, detailPage, goBack, loginAs, openFilters, openNavLink, openNotification, snap, switchUser } from './helpers.ts'
+
+const TX_URL = /\/clubs\/c-guitar\/finance\/transactions\/[^/?]+/
+const FINANCE_URL = /\/clubs\/c-guitar\/finance$/
 
 test.describe('Tài chính', () => {
   test('thủ quỹ ghi khoản thu kèm chứng từ, số dư tăng và mở được chi tiết', async ({ page }, testInfo) => {
@@ -32,15 +35,15 @@ test.describe('Tài chính', () => {
     await expect(balance.getByText('6.220.000')).toBeVisible()
 
     await page.getByRole('button', { name: /Tài trợ của tiệm sửa đàn Tơ Vàng/ }).click()
-    const detail = page.getByRole('dialog', { name: 'Khoản thu' })
-    await expect(detail.getByText('Đã ghi sổ')).toBeVisible()
+    const detail = await detailPage(page, 'Khoản thu')
+    await expect(detail.getByText('Đã ghi sổ', { exact: true })).toBeVisible()
     await expect(detail.getByText('+750.000 đ')).toBeVisible()
     await expect(detail.getByText('bien-nhan-tai-tro.pdf')).toBeVisible()
-    await expect(page).toHaveURL(/[?&]tx=/)
+    await expect(page).toHaveURL(TX_URL)
     await snap(page, testInfo, 'transactionDetail', { fullPage: false })
-    await page.keyboard.press('Escape')
-    await expect(detail).toHaveCount(0)
-    await expect(page).not.toHaveURL(/[?&]tx=/)
+    await goBack(page)
+    await expect(page).toHaveURL(FINANCE_URL)
+    await expect(page.getByRole('region', { name: 'Số dư Quỹ chung' })).toBeVisible()
   })
 
   test('trưởng ban đề xuất chi, chủ nhiệm duyệt, thủ quỹ ghi sổ, người đề xuất được báo', async ({ page }, testInfo) => {
@@ -65,17 +68,16 @@ test.describe('Tài chính', () => {
 
     await switchUser(page, 'Đặng Khánh Linh', 'anh.nguyen@demo.test')
     await openNotification(page, /Khoản chi cần duyệt: In banner cho buổi giao lưu/)
-    await page.waitForURL((url) => url.pathname === '/clubs/c-guitar/finance' && url.searchParams.has('tx'))
-    const toApprove = page.getByRole('dialog', { name: 'Khoản chi' })
+    await page.waitForURL(TX_URL)
+    const toApprove = await detailPage(page, 'Khoản chi')
     await expect(toApprove.getByText('bao-gia-banner.pdf')).toBeVisible()
     await toApprove.getByRole('button', { name: 'Duyệt' }).click()
     await expect(page.getByText('Đã duyệt khoản chi.')).toBeVisible()
     await expect(toApprove.getByText('Đã duyệt, chờ ghi sổ')).toBeVisible()
-    await page.keyboard.press('Escape')
 
     await switchUser(page, 'Nguyễn Minh Anh', 'mai.vo@demo.test')
     await openNotification(page, /Khoản chi chờ ghi sổ: In banner cho buổi giao lưu/)
-    const toPost = page.getByRole('dialog', { name: 'Khoản chi' })
+    const toPost = await detailPage(page, 'Khoản chi')
     await toPost.getByRole('button', { name: 'Ghi sổ' }).click()
     const confirm = page.getByRole('dialog', { name: 'Ghi sổ khoản chi' })
     await expect(confirm.getByRole('textbox', { name: 'Số thực chi' })).toHaveValue('350.000')
@@ -98,16 +100,21 @@ test.describe('Tài chính', () => {
     const supplement = toPost.getByRole('region', { name: 'Khoản chi bổ sung' }).getByRole('button', { name: /Chi vượt: In banner cho buổi giao lưu/ })
     await expect(supplement.getByText('Chờ duyệt')).toBeVisible()
     await snap(page, testInfo, 'postedExpense', { fullPage: false })
+    const postedUrl = page.url()
     await supplement.click()
-    const supplementDetail = page.getByRole('dialog', { name: 'Khoản chi' })
+    await expect(page).not.toHaveURL(postedUrl)
+    const supplementDetail = await detailPage(page, 'Khoản chi')
     await expect(supplementDetail.getByText('−30.000 đ')).toBeVisible()
     await expect(supplementDetail.getByRole('region', { name: 'Khoản chi gốc' }).getByText('In banner cho buổi giao lưu')).toBeVisible()
-    await page.keyboard.press('Escape')
+    await goBack(page)
+    await expect(page).toHaveURL(postedUrl)
+    await goBack(page)
+    await expect(page).toHaveURL(FINANCE_URL)
     await expect(page.getByRole('region', { name: 'Số dư Quỹ chung' }).getByText('5.120.000')).toBeVisible()
 
     await switchUser(page, 'Võ Ngọc Mai', 'linh.dang@demo.test')
     await openNotification(page, /Khoản chi đã được ghi sổ: In banner cho buổi giao lưu/)
-    const done = page.getByRole('dialog', { name: 'Khoản chi' })
+    const done = await detailPage(page, 'Khoản chi')
     await expect(done.getByText('Đã ghi sổ', { exact: true })).toBeVisible()
     await expect(done.getByText('−350.000 đ')).toBeVisible()
     await expect(done.getByRole('button', { name: 'Rút đề xuất' })).toHaveCount(0)
@@ -118,7 +125,7 @@ test.describe('Tài chính', () => {
     await page.goto('/clubs/c-guitar/finance')
     await page.getByRole('tab', { name: /Khoản chi/ }).click()
     await page.getByRole('button', { name: /Mua capo và pick dự phòng/ }).click()
-    const detail = page.getByRole('dialog', { name: 'Khoản chi' })
+    const detail = await detailPage(page, 'Khoản chi')
     await detail.getByRole('button', { name: 'Hủy khoản chi' }).click()
     const reason = page.getByRole('dialog', { name: 'Hủy khoản chi' })
     await expect(reason.getByRole('button', { name: 'Giữ khoản chi' })).toBeVisible()
@@ -131,18 +138,19 @@ test.describe('Tài chính', () => {
     await expect(detail.getByText('Không chi (đã hủy)')).toBeVisible()
     await expect(detail.getByRole('button', { name: 'Hủy khoản chi' })).toHaveCount(0)
     await snap(page, testInfo, 'cancelledExpense', { fullPage: false })
-    await page.keyboard.press('Escape')
+    await goBack(page)
+    await expect(page).toHaveURL(/\/clubs\/c-guitar\/finance\?fundTab=requests$/)
 
     await switchUser(page, 'Bùi Đức Long', 'mai.vo@demo.test')
     await openNotification(page, /Khoản chi đã bị hủy: Mua capo và pick dự phòng/)
-    await expect(page.getByRole('dialog', { name: 'Khoản chi' }).getByRole('button', { name: 'Ghi sổ' })).toHaveCount(0)
+    await expect((await detailPage(page, 'Khoản chi')).getByRole('button', { name: 'Ghi sổ' })).toHaveCount(0)
   })
 
   test('thủ quỹ điều chỉnh giảm quỹ, chủ nhiệm duyệt thì ghi sổ và số dư giảm', async ({ page }, testInfo) => {
     await loginAs(page, 'mai.vo@demo.test')
     await page.goto('/clubs/c-guitar/finance')
     await page.getByRole('button', { name: /Thuê phòng tập tháng 10/ }).click()
-    const original = page.getByRole('dialog', { name: 'Khoản chi' })
+    const original = await detailPage(page, 'Khoản chi')
     await original.getByRole('button', { name: 'Tạo điều chỉnh' }).click()
     const sheet = page.getByRole('dialog', { name: 'Tạo điều chỉnh' })
     await sheet.getByRole('radio', { name: /Giảm quỹ/ }).check()
@@ -155,12 +163,12 @@ test.describe('Tài chính', () => {
     await expect(sheet).toHaveCount(0)
     const pendingAdjustment = original.getByRole('button', { name: /Ghi thiếu tiền thuê phòng theo hóa đơn/ })
     await expect(pendingAdjustment.getByText('Chờ duyệt')).toBeVisible()
-    await page.keyboard.press('Escape')
-    await expect(original).toHaveCount(0)
+    await goBack(page)
+    await expect(page).toHaveURL(FINANCE_URL)
 
     await switchUser(page, 'Võ Ngọc Mai', 'anh.nguyen@demo.test')
     await openNotification(page, /Điều chỉnh giảm quỹ cần duyệt: Thuê phòng tập tháng 10/)
-    const toApprove = page.getByRole('dialog', { name: 'Điều chỉnh' })
+    const toApprove = await detailPage(page, 'Điều chỉnh')
     await toApprove.getByRole('button', { name: 'Duyệt' }).click()
     // Duyệt điều chỉnh giảm quỹ là ghi sổ luôn nên phải xác nhận, kèm số dư trước và sau.
     const confirm = page.getByRole('dialog', { name: 'Duyệt điều chỉnh giảm quỹ' })
@@ -171,9 +179,11 @@ test.describe('Tài chính', () => {
     // Huy hiệu đầu tiên là của chính điều chỉnh; giao dịch gốc bên dưới cũng có huy hiệu Đã ghi sổ.
     await expect(toApprove.getByText('Đã ghi sổ', { exact: true }).first()).toBeVisible()
     await toApprove.getByRole('button', { name: /Thuê phòng tập tháng 10/ }).click()
-    await expect(page.getByRole('dialog', { name: 'Khoản chi' })).toBeVisible()
-    await page.keyboard.press('Escape')
-    await expect(page).not.toHaveURL(/[?&]tx=/)
+    await detailPage(page, 'Khoản chi')
+    await goBack(page)
+    await detailPage(page, 'Điều chỉnh')
+    await goBack(page)
+    await expect(page).toHaveURL(FINANCE_URL)
     await expect(page.getByRole('region', { name: 'Số dư Quỹ chung' }).getByText('5.420.000')).toBeVisible()
   })
 
@@ -205,11 +215,11 @@ test.describe('Tài chính', () => {
     await openNavLink(page, 'Tài chính')
     await expect(page.getByRole('region', { name: 'Số dư Quỹ chung' }).getByText('6.220.000')).toBeVisible()
     await page.getByRole('button', { name: /Quyết toán Quỹ Giao lưu guitar cùng CLB bạn/ }).click()
-    const transfer = page.getByRole('dialog', { name: 'Chuyển quỹ' })
+    const transfer = await detailPage(page, 'Chuyển quỹ')
     await expect(transfer.getByText('+750.000 đ')).toBeVisible()
     await expect(transfer.getByText('Chuyển từ')).toBeVisible()
-    await page.keyboard.press('Escape')
-    await expect(transfer).toHaveCount(0)
+    await goBack(page)
+    await expect(page).toHaveURL(FINANCE_URL)
 
     await switchUser(page, 'Võ Ngọc Mai', 'anh.nguyen@demo.test')
     await openNavLink(page, 'Tài chính')
@@ -326,23 +336,19 @@ test.describe('Tài chính', () => {
 
     await switchUser(page, 'Võ Ngọc Mai', 'anh.nguyen@demo.test')
     await openNotification(page, /Khoản chi cần duyệt: Hoàn tài trợ nhà sách Trẻ/)
-    const toApprove = page.getByRole('dialog', { name: 'Khoản chi' })
+    const toApprove = await detailPage(page, 'Khoản chi')
     await expect(toApprove.getByText('Hoàn trả')).toBeVisible()
     await toApprove.getByRole('button', { name: 'Duyệt' }).click()
     await expect(page.getByText('Đã duyệt khoản chi.')).toBeVisible()
     await expect(toApprove.getByText('Đã duyệt, chờ ghi sổ')).toBeVisible()
-    await page.keyboard.press('Escape')
-    await expect(toApprove).toHaveCount(0)
 
     await switchUser(page, 'Nguyễn Minh Anh', 'mai.vo@demo.test')
     await openNotification(page, /Khoản chi đã được duyệt: Hoàn tài trợ nhà sách Trẻ/)
-    const toPost = page.getByRole('dialog', { name: 'Khoản chi' })
+    const toPost = await detailPage(page, 'Khoản chi')
     await toPost.getByRole('button', { name: 'Ghi sổ' }).click()
     await page.getByRole('dialog', { name: 'Ghi sổ khoản chi' }).getByRole('button', { name: 'Ghi sổ' }).click()
     await expect(page.getByText('Đã ghi sổ khoản chi.')).toBeVisible()
     await expect(toPost.getByText('Đã ghi sổ', { exact: true })).toBeVisible()
-    await page.keyboard.press('Escape')
-    await expect(toPost).toHaveCount(0)
 
     await openNavLink(page, 'Tài chính')
     await page.getByRole('tab', { name: /Quỹ sự kiện/ }).click()

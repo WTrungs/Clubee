@@ -3,7 +3,6 @@ import { ArrowLeft, CalendarX2, ReceiptText, Users } from 'lucide-react'
 import { Link } from 'react-router'
 import { EventCard } from '@/features/event/view/EventCard'
 import { LedgerRow } from '@/features/finance/view/FinanceMeta'
-import { TransactionDetailSheet } from '@/features/finance/view/TransactionDetailSheet'
 import { PositionsPanel } from '@/features/org/view/PositionsPanel'
 import { formatMoney } from '@/shared/format/formatMoney'
 import { listVariants } from '@/shared/motion/presets'
@@ -125,7 +124,6 @@ function LedgerTab({ vm }: { vm: TermDetailViewModel }) {
         </ul>
       )}
       <Pagination page={ledger.page} totalPages={ledger.totalPages} onPageChange={ledger.setPage} />
-      <TransactionDetailSheet clubId={vm.clubId} transactionId={vm.transactionId} fundId={ledger.fundId} onOpenTransaction={vm.openTransaction} onClose={vm.closeTransaction} />
     </div>
   )
 }

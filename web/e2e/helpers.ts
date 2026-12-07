@@ -96,3 +96,12 @@ export async function closeFilters(page: Page): Promise<void> {
   await page.getByRole('dialog', { name: 'Bộ lọc' }).getByRole('button', { name: 'Xong' }).click()
   await expect(page.getByRole('dialog', { name: 'Bộ lọc' })).toHaveCount(0)
 }
+
+export async function detailPage(page: Page, title: string | RegExp): Promise<Locator> {
+  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
+  return page.locator('main')
+}
+
+export async function goBack(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Quay lại', exact: true }).click()
+}

@@ -13,3 +13,13 @@ export function useTransactionDetail(clubId: string, transactionId: string | nul
     gcTime: 0,
   })
 }
+
+export function useCanViewAdvances(clubId: string, fundId: string | null) {
+  const fund = useQuery({
+    queryKey: financeQueryKeys.fund(clubId, fundId ?? ''),
+    queryFn: () => financeRepository.fund(clubId, fundId ?? ''),
+    enabled: fundId !== null,
+    retry: false,
+  })
+  return fund.isSuccess && fund.data.allowedActions.includes('VIEW_ADVANCES')
+}

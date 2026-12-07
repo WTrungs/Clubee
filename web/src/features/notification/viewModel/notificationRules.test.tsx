@@ -192,7 +192,7 @@ describe('useNotificationInboxViewModel (FR-NOT-03)', () => {
     expect(result.current.location.pathname).toBe('/notifications')
 
     act(() => result.current.vm.open(task))
-    expect(`${result.current.location.pathname}${result.current.location.search}`).toBe('/me/tasks?task=t-intro-post&taskClub=c-guitar')
+    expect(`${result.current.location.pathname}${result.current.location.search}`).toBe('/clubs/c-guitar/tasks/t-intro-post')
     await waitFor(() => expect(db.notificationRecipients.filter((recipient) => recipient.userId === 'u-ha' && recipient.readAt === null)).toHaveLength(0))
   })
 
