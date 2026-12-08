@@ -1,5 +1,6 @@
 import { Bell } from 'lucide-react'
 import { NavLink } from 'react-router'
+import { CountBadge } from '@/shared/ui/CountBadge'
 import { Tooltip } from '@/shared/ui/Tooltip'
 import { unreadBadge } from '../viewModel/notificationDisplay'
 import { useUnreadCount } from '../viewModel/useUnreadCount'
@@ -18,12 +19,7 @@ export function NotificationBell() {
       >
         <Bell aria-hidden className="size-5" />
         {badge && (
-          <span
-            aria-hidden
-            className="absolute top-1.5 right-1 inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-destructive px-1 text-2xs leading-none font-bold text-destructive-foreground tabular-nums ring-2 ring-card"
-          >
-            {badge}
-          </span>
+          <CountBadge label={badge} className="absolute top-1 right-1 ring-2 ring-card" />
         )}
       </NavLink>
     </Tooltip>

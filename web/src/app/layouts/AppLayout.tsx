@@ -16,6 +16,7 @@ import { cn } from '@/shared/lib/cn'
 import { ScrollToOnMount, useBackScrollRestore } from '@/shared/hooks/useBackScrollRestore'
 import { duration, easeOut, pageVariants, spring } from '@/shared/motion/presets'
 import { Button } from '@/shared/ui/Button'
+import { CountBadge } from '@/shared/ui/CountBadge'
 import { Logo, LogoMark } from '@/shared/ui/Logo'
 import { Sheet, SheetContent } from '@/shared/ui/Sheet'
 import { Tooltip } from '@/shared/ui/Tooltip'
@@ -56,7 +57,7 @@ function NavItemLink({ item, indicatorId, counts, onNavigate, collapsed }: NavIt
             (collapsed ? (
               <span aria-hidden className="absolute top-2 right-3 size-2.5 rounded-full bg-destructive ring-2 ring-card" />
             ) : (
-              <CountBadge count={count} />
+              <CountBadge label={navCountLabel(count)} className="relative" />
             ))}
         </>
       )}
@@ -77,14 +78,6 @@ function NavItemLink({ item, indicatorId, counts, onNavigate, collapsed }: NavIt
         </span>
       )}
     </li>
-  )
-}
-
-function CountBadge({ count }: { count: number }) {
-  return (
-    <span aria-hidden className="relative min-w-5 rounded-full bg-destructive px-1.5 text-center text-2xs leading-5 font-bold tracking-normal text-destructive-foreground tabular-nums">
-      {navCountLabel(count)}
-    </span>
   )
 }
 
@@ -111,7 +104,7 @@ function NavGroup({ section, open, onToggle, children, counts }: NavGroupProps) 
         className="flex h-11 w-full items-center gap-2 rounded-xl px-3 text-2xs font-bold tracking-wider text-muted-foreground uppercase transition-colors hover:bg-muted hover:text-foreground lg:h-9"
       >
         <span className="min-w-0 flex-1 truncate text-left">{section.title}</span>
-        {showTotal && <CountBadge count={total} />}
+        {showTotal && <CountBadge label={navCountLabel(total)} />}
         <ChevronDown aria-hidden className={cn('size-4 shrink-0 transition-transform', !open && '-rotate-90')} />
       </button>
       {showTotal && (
