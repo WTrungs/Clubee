@@ -68,7 +68,7 @@ function LinkedTasks({ title, icon, tasks, empty, onOpenTask }: { title: string;
       {tasks.length === 0 ? (
         <p className="text-sm text-muted-foreground">{empty}</p>
       ) : (
-        <ul className="space-y-2" aria-label={title}>
+        <ul className="grid gap-2 sm:grid-cols-2" aria-label={title}>
           {tasks.map((item) => {
             const done = item.status === 'DONE' || item.status === 'CANCELLED'
             const name = <span className="block text-sm font-semibold">{item.title}</span>
@@ -101,9 +101,9 @@ function LinkedTasks({ title, icon, tasks, empty, onOpenTask }: { title: string;
   )
 }
 
-function Card({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
+function Card({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <motion.section variants={itemVariants} aria-label={label} className={cn('space-y-4 rounded-2xl border bg-card p-4 sm:p-5', className)}>
+    <motion.section variants={itemVariants} aria-label={label} className="space-y-4 rounded-2xl border bg-card p-4 sm:p-5">
       {children}
     </motion.section>
   )
@@ -190,15 +190,34 @@ export function TaskDetailPage() {
           </div>
           <ConflictBanner show={transition.conflict} onReload={transition.reloadAfterConflict} />
 
-          <motion.div
-            variants={listVariants}
-            initial="initial"
-            animate="animate"
-            className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_1fr] lg:items-start"
-          >
-            <Card label="Thông tin công việc" className="lg:col-start-2 lg:row-start-1">
+          <motion.div variants={listVariants} initial="initial" animate="animate" className="space-y-5">
+            {task.readOnlyReason ? (
+              <motion.p variants={itemVariants} className="flex items-start gap-2 rounded-xl bg-muted p-3 text-sm font-medium text-muted-foreground">
+                <Lock aria-hidden className="mt-0.5 size-4 shrink-0" />
+                {task.readOnlyReason}
+              </motion.p>
+            ) : (
+              roleHint[vm.viewerRole] && (
+                <motion.p variants={itemVariants} className="flex items-start gap-2 rounded-xl bg-primary-soft p-3 text-sm font-medium text-on-primary-soft">
+                  <Info aria-hidden className="mt-0.5 size-4 shrink-0" />
+                  {roleHint[vm.viewerRole]}
+                </motion.p>
+              )
+            )}
+
+            {task.cancelReason && (
+              <motion.section variants={itemVariants} className="space-y-1 rounded-2xl bg-muted p-4">
+                <h2 className="flex items-center gap-2 text-sm font-bold">
+                  <Ban aria-hidden className="size-4 text-muted-foreground" />
+                  Lý do hủy
+                </h2>
+                <p className="text-sm whitespace-pre-line text-muted-foreground">{task.cancelReason}</p>
+              </motion.section>
+            )}
+
+            <Card label="Thông tin công việc">
               <h2 className="text-sm font-bold">Thông tin</h2>
-              <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-1">
+              <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <Field label="Bắt đầu">{formatDateTime(task.startAt)}</Field>
                 <Field label="Hạn">{formatDateTime(task.dueAt)}</Field>
                 <Field label="Người giao (nghiệm thu)">
@@ -221,111 +240,83 @@ export function TaskDetailPage() {
               </dl>
             </Card>
 
-            <div className="min-w-0 space-y-5 lg:col-start-1 lg:row-span-2 lg:row-start-1">
-              {task.readOnlyReason ? (
-                <motion.p variants={itemVariants} className="flex items-start gap-2 rounded-xl bg-muted p-3 text-sm font-medium text-muted-foreground">
-                  <Lock aria-hidden className="mt-0.5 size-4 shrink-0" />
-                  {task.readOnlyReason}
-                </motion.p>
+            <Card label="Mô tả">
+              <h2 className="text-sm font-bold">Mô tả</h2>
+              {task.description ? (
+                <p className="text-sm leading-relaxed whitespace-pre-line text-muted-foreground">{task.description}</p>
               ) : (
-                roleHint[vm.viewerRole] && (
-                  <motion.p variants={itemVariants} className="flex items-start gap-2 rounded-xl bg-primary-soft p-3 text-sm font-medium text-on-primary-soft">
-                    <Info aria-hidden className="mt-0.5 size-4 shrink-0" />
-                    {roleHint[vm.viewerRole]}
-                  </motion.p>
-                )
+                <p className="text-sm text-muted-foreground">Không có mô tả.</p>
               )}
+            </Card>
 
-              {task.cancelReason && (
-                <motion.section variants={itemVariants} className="space-y-1 rounded-2xl bg-muted p-4">
-                  <h2 className="flex items-center gap-2 text-sm font-bold">
-                    <Ban aria-hidden className="size-4 text-muted-foreground" />
-                    Lý do hủy
-                  </h2>
-                  <p className="text-sm whitespace-pre-line text-muted-foreground">{task.cancelReason}</p>
-                </motion.section>
-              )}
+            {task.submission && (
+              <motion.section variants={itemVariants} className="space-y-2 rounded-2xl border bg-muted/40 p-4">
+                <h2 className="flex items-center gap-2 text-sm font-bold">
+                  <Send aria-hidden className="size-4 text-primary" />
+                  Kết quả đã nộp - {formatDateTime(task.submission.submittedAt)}
+                </h2>
+                {task.submission.note && <p className="text-sm whitespace-pre-line">{task.submission.note}</p>}
+                {task.submission.attachments.length > 0 && <TaskFileList files={task.submission.attachments} clubId={task.clubId} taskId={task.id} />}
+              </motion.section>
+            )}
 
-              <Card label="Mô tả">
-                <h2 className="text-sm font-bold">Mô tả</h2>
-                {task.description ? (
-                  <p className="text-sm leading-relaxed whitespace-pre-line text-muted-foreground">{task.description}</p>
-                ) : (
-                  <p className="text-sm text-muted-foreground">Không có mô tả.</p>
-                )}
-              </Card>
+            {task.reviewComment && (
+              <motion.section variants={itemVariants} className="space-y-1.5 rounded-2xl bg-status-warning-soft p-4 text-status-warning">
+                <h2 className="flex items-center gap-2 text-sm font-bold">
+                  <MessageSquareText aria-hidden className="size-4" />
+                  Nhận xét nghiệm thu
+                </h2>
+                <p className="text-sm whitespace-pre-line">{task.reviewComment}</p>
+              </motion.section>
+            )}
 
-              {task.submission && (
-                <motion.section variants={itemVariants} className="space-y-2 rounded-2xl border bg-muted/40 p-4">
-                  <h2 className="flex items-center gap-2 text-sm font-bold">
-                    <Send aria-hidden className="size-4 text-primary" />
-                    Kết quả đã nộp - {formatDateTime(task.submission.submittedAt)}
-                  </h2>
-                  {task.submission.note && <p className="text-sm whitespace-pre-line">{task.submission.note}</p>}
-                  {task.submission.attachments.length > 0 && <TaskFileList files={task.submission.attachments} clubId={task.clubId} taskId={task.id} />}
-                </motion.section>
-              )}
-
-              {task.reviewComment && (
-                <motion.section variants={itemVariants} className="space-y-1.5 rounded-2xl bg-status-warning-soft p-4 text-status-warning">
-                  <h2 className="flex items-center gap-2 text-sm font-bold">
-                    <MessageSquareText aria-hidden className="size-4" />
-                    Nhận xét nghiệm thu
-                  </h2>
-                  <p className="text-sm whitespace-pre-line">{task.reviewComment}</p>
-                </motion.section>
-              )}
-
-              <motion.div variants={itemVariants} className="rounded-2xl border bg-card p-4 sm:p-5">
-                <TaskComments task={task} />
-              </motion.div>
-            </div>
-
-            <div className="min-w-0 space-y-5 lg:col-start-2 lg:row-start-2">
-              <Card label="Việc liên quan">
+            <Card label="Việc liên quan">
+              <LinkedTasks
+                title="Việc tiền đề"
+                icon={<Link2 aria-hidden className="size-4 text-muted-foreground" />}
+                tasks={task.prerequisites}
+                empty="Không có việc tiền đề."
+                onOpenTask={openTask}
+              />
+              {task.dependents.length > 0 && (
                 <LinkedTasks
-                  title="Việc tiền đề"
-                  icon={<Link2 aria-hidden className="size-4 text-muted-foreground" />}
-                  tasks={task.prerequisites}
-                  empty="Không có việc tiền đề."
+                  title="Việc đang chờ việc này"
+                  icon={<GitBranch aria-hidden className="size-4 text-muted-foreground" />}
+                  tasks={task.dependents}
+                  empty=""
                   onOpenTask={openTask}
                 />
-                {task.dependents.length > 0 && (
-                  <LinkedTasks
-                    title="Việc đang chờ việc này"
-                    icon={<GitBranch aria-hidden className="size-4 text-muted-foreground" />}
-                    tasks={task.dependents}
-                    empty=""
-                    onOpenTask={openTask}
-                  />
-                )}
-              </Card>
+              )}
+            </Card>
 
-              <Card label="Lịch sử">
-                <h2 className="flex items-center gap-2 text-sm font-bold">
-                  <History aria-hidden className="size-4 text-muted-foreground" />
-                  Lịch sử
-                </h2>
-                {overdueSummary(task.overdueHistory.length) && (
-                  <p className="flex items-start gap-2 rounded-xl bg-status-danger-soft px-3 py-2 text-sm font-medium text-status-danger">
-                    <AlarmClock aria-hidden className="mt-0.5 size-4 shrink-0" />
-                    {overdueSummary(task.overdueHistory.length)}
-                  </p>
-                )}
-                <ol className="relative space-y-4 border-l pl-5">
-                  {taskTimeline(task).map((entry) => (
-                    <li key={entry.id} className="relative">
-                      <span aria-hidden className={cn('absolute top-1 -left-6.5 size-2.5 rounded-full ring-4 ring-card', entry.actor ? 'bg-primary' : 'bg-status-danger')} />
-                      <p className="text-sm">
-                        <span className="font-semibold">{entry.actor?.fullName ?? 'Hệ thống'}</span> {entry.text}
-                      </p>
-                      <p className="text-xs text-muted-foreground">{formatDateTime(entry.at)}</p>
-                      {entry.note && <p className="mt-1 rounded-lg bg-muted px-2.5 py-1.5 text-sm">{entry.note}</p>}
-                    </li>
-                  ))}
-                </ol>
-              </Card>
-            </div>
+            <Card label="Lịch sử">
+              <h2 className="flex items-center gap-2 text-sm font-bold">
+                <History aria-hidden className="size-4 text-muted-foreground" />
+                Lịch sử
+              </h2>
+              {overdueSummary(task.overdueHistory.length) && (
+                <p className="flex items-start gap-2 rounded-xl bg-status-danger-soft px-3 py-2 text-sm font-medium text-status-danger">
+                  <AlarmClock aria-hidden className="mt-0.5 size-4 shrink-0" />
+                  {overdueSummary(task.overdueHistory.length)}
+                </p>
+              )}
+              <ol className="relative space-y-4 border-l pl-5">
+                {taskTimeline(task).map((entry) => (
+                  <li key={entry.id} className="relative">
+                    <span aria-hidden className={cn('absolute top-1 -left-6.5 size-2.5 rounded-full ring-4 ring-card', entry.actor ? 'bg-primary' : 'bg-status-danger')} />
+                    <p className="text-sm">
+                      <span className="font-semibold">{entry.actor?.fullName ?? 'Hệ thống'}</span> {entry.text}
+                    </p>
+                    <p className="text-xs text-muted-foreground">{formatDateTime(entry.at)}</p>
+                    {entry.note && <p className="mt-1 rounded-lg bg-muted px-2.5 py-1.5 text-sm">{entry.note}</p>}
+                  </li>
+                ))}
+              </ol>
+            </Card>
+
+            <motion.div variants={itemVariants} className="rounded-2xl border bg-card p-4 sm:p-5">
+              <TaskComments task={task} />
+            </motion.div>
           </motion.div>
         </>
       )}
