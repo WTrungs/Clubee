@@ -41,6 +41,7 @@ services:
       SPRING_PROFILES_ACTIVE: dev
       MAIL_HOST: mailpit
       MAIL_PORT: 1025
+      S3_ENDPOINT: http://seaweedfs:8333
     volumes:
       - server-m2:/root/.m2
     healthcheck:
@@ -59,6 +60,16 @@ services:
             command: ["./mvnw", "-B", "-q", "-o", "compile"]
         - action: rebuild
           path: ./server/pom.xml
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.56
+    command: ["server", "-s3", "-dir=/data"]
+    env_file: ./server/.env
+    ports:
+      - "127.0.0.1:${S3_PORT:-8333}:8333"
+    volumes:
+      - seaweedfs-data:/data
+    restart: unless-stopped
 
   mailpit:
     image: axllent/mailpit:v1.27
@@ -84,3 +95,4 @@ services:
 volumes:
   postgres-data:
   server-m2:
+  seaweedfs-data:

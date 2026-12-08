@@ -1,0 +1,36 @@
+package com.clubee.server.modules.file.service;
+
+import com.clubee.server.common.exception.BusinessException;
+import com.clubee.server.common.exception.ErrorCode;
+import com.clubee.server.modules.file.api.FileCategory;
+import com.clubee.server.modules.file.api.FileStorage;
+import com.clubee.server.modules.file.entity.StoredFile;
+import com.clubee.server.modules.file.repository.StoredFileRepository;
+import java.util.Locale;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+@Service
+@RequiredArgsConstructor
+public class FileService implements FileStorage {
+
+	private final StoredFileRepository repository;
+
+	private final ObjectStore objectStore;
+
+	@Override
+	public UUID store(FileCategory category, UUID ownerAccountId, String contentType, byte[] content) {
+		String key = category.name().toLowerCase(Locale.ROOT) + "/" + UUID.randomUUID();
+		objectStore.put(key, contentType, content);
+		return repository.save(StoredFile.of(category, ownerAccountId, contentType, content.length, key)).getId();
+	}
+
+	public FileDownload download(FileCategory category, UUID fileId) {
+		StoredFile file = repository.findById(fileId)
+			.filter(found -> found.getCategory() == category)
+			.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+		return new FileDownload(file.getContentType(), objectStore.get(file.getObjectKey()));
+	}
+
+}

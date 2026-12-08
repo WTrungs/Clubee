@@ -4,6 +4,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -15,6 +16,7 @@ import com.clubee.server.common.security.CurrentUser;
 import com.clubee.server.common.security.ProblemAccessDeniedHandler;
 import com.clubee.server.common.security.ProblemAuthenticationEntryPoint;
 import com.clubee.server.common.security.ProblemResponseWriter;
+import com.clubee.server.modules.account.service.AvatarService;
 import com.clubee.server.modules.account.service.ProfileService;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -22,6 +24,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -41,6 +44,25 @@ class ProfileControllerTest {
 
 	@MockitoBean
 	private ProfileService profileService;
+
+	@MockitoBean
+	private AvatarService avatarService;
+
+	@Test
+	void avatarNeedsSession() throws Exception {
+		mockMvc.perform(multipart("/api/v1/me/avatar").file(new MockMultipartFile("file", "a.png", "image/png", new byte[] {1}))
+				.with(csrf()))
+			.andExpect(status().isUnauthorized());
+		verifyNoInteractions(avatarService);
+	}
+
+	@Test
+	void avatarNeedsCsrfToken() throws Exception {
+		mockMvc.perform(multipart("/api/v1/me/avatar").file(new MockMultipartFile("file", "a.png", "image/png", new byte[] {1}))
+				.with(user()))
+			.andExpect(status().isForbidden());
+		verifyNoInteractions(avatarService);
+	}
 
 	@Test
 	void profileNeedsSession() throws Exception {

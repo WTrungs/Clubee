@@ -24,6 +24,10 @@ spring:
           connectiontimeout: 5000
           timeout: 5000
           writetimeout: 5000
+  servlet:
+    multipart:
+      max-file-size: 15MB
+      max-request-size: 16MB
   messages:
     basename: i18n/messages
     encoding: UTF-8
@@ -49,8 +53,18 @@ clubee:
   mail:
     from: ${MAIL_FROM:no-reply@clubee.local}
     dispatch-delay: 5s
+  storage:
+    endpoint: ${S3_ENDPOINT:http://localhost:8333}
+    region: ${S3_REGION:us-east-1}
+    bucket: ${S3_BUCKET:clubee}
+    access-key: ${AWS_ACCESS_KEY_ID:}
+    secret-key: ${AWS_SECRET_ACCESS_KEY:}
 
 management:
   health:
     mail:
       enabled: false
+
+server:
+  tomcat:
+    max-swallow-size: 20MB

@@ -452,7 +452,7 @@ paths:
       summary: Đổi ảnh đại diện (FR-ACC-05)
       description: |
         Trường `file`: chỉ JPG, PNG (đuôi tệp và kiểu khớp nhau), tối đa 15 MB (IF-05). Thay ảnh cũ, tăng `version` của hồ sơ.
-        Lỗi: 400 `VALIDATION` (thiếu tệp), `INVALID_FILE`.
+        Lỗi: 400 `VALIDATION` (thiếu tệp), `INVALID_FILE`; 409 `VERSION_CONFLICT` (hồ sơ được cập nhật đồng thời).
       security:
         - sessionCookie: []
           csrfHeader: []
@@ -476,6 +476,29 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /files/avatars/{fileId}:
+    get:
+      tags: [ACC]
+      operationId: getAvatar
+      summary: Tải ảnh đại diện (FR-ACC-05, IF-05)
+      description: |
+        Đường dẫn nằm trong `avatarUrl`. Cần đăng nhập. Lỗi: 404 `NOT_FOUND`.
+      parameters:
+        - name: fileId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Nội dung ảnh.
+          content:
+            image/jpeg:
+              schema: { type: string, contentMediaType: image/jpeg }
+            image/png:
+              schema: { type: string, contentMediaType: image/png }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /me/email-change-requests:
     post:
       tags: [ACC]

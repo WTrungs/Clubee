@@ -17,6 +17,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 @Slf4j
@@ -73,6 +74,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 			.toList();
 		ProblemDetail problem = problemFactory.withErrors(problemFactory.create(ErrorCode.VALIDATION), errors);
 		return ResponseEntity.status(ErrorCode.VALIDATION.status()).headers(headers).body(problem);
+	}
+
+	@Override
+	protected ResponseEntity<Object> handleMaxUploadSizeExceededException(
+			MaxUploadSizeExceededException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+		ProblemDetail problem = problemFactory.create(ErrorCode.INVALID_FILE);
+		return ResponseEntity.status(ErrorCode.INVALID_FILE.status()).headers(headers).body(problem);
 	}
 
 	@Override

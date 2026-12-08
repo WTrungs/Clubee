@@ -246,6 +246,13 @@ export const accountHandlers = [
     return HttpResponse.json(toProfile(user.value))
   }),
 
+  http.get(`${API}/files/avatars/:fileId`, async () => {
+    await networkDelay()
+    const user = currentUser()
+    if (!user.ok) return user.response
+    return problem(404, 'Không tìm thấy dữ liệu yêu cầu.', 'NOT_FOUND')
+  }),
+
   http.post(`${API}/me/email-change-requests`, async ({ request }) => {
     await networkDelay()
     const user = writer(request)

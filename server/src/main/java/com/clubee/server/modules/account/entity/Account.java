@@ -84,6 +84,11 @@ public class Account extends BaseEntity {
 		touchProfile();
 	}
 
+	public void changeAvatar(String newAvatarUrl) {
+		avatarUrl = newAvatarUrl;
+		touchProfile();
+	}
+
 	public void touchProfile() {
 		profileVersion++;
 	}
