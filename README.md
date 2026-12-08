@@ -21,7 +21,7 @@ Chạy ở gốc repo:
 | `make check` | Lint, kiểm tra kiểu, unit test, build |
 | `make test` | Chạy unit test |
 | `make e2e` | Chạy test Playwright (cần `npx playwright install chromium` trong `web/`) |
-| `make up` | Build và chạy web, server, PostgreSQL bằng Docker |
+| `make up` | Build và chạy web, server, PostgreSQL, Mailpit, SeaweedFS bằng Docker |
 | `make watch` | Như `make up`, tự cập nhật khi sửa code: web cập nhật ngay, server biên dịch lại và khởi động lại |
 | `make down` | Dừng và xóa container Docker |
 | `make logs` | Xem log của các container Docker |
@@ -40,6 +40,7 @@ cp server/.env.example server/.env
 
 - `web/.env`: cấu hình frontend, chỉ chứa giá trị công khai (`VITE_USE_MOCK`, `VITE_API_BASE_URL`).
 - `server/.env`: cấu hình backend và database. Đặt `POSTGRES_PASSWORD` trước khi chạy. PostgreSQL tạo user bằng giá trị này, server cũng dùng nó để kết nối.
+- Muốn web gọi server thật thì đặt `VITE_USE_MOCK=false` trong `web/.env`. Để `true` thì API do mock trong trình duyệt trả lời.
 
 Chạy ở gốc repo: `docker compose up --build`, hoặc thêm `--watch` để có hot-reload cho cả web và server.
 
@@ -49,12 +50,22 @@ Chạy ở gốc repo: `docker compose up --build`, hoặc thêm `--watch` để
 | server | http://localhost:8080, kiểm tra sức khỏe ở `/actuator/health` |
 | Swagger UI | http://localhost:8080/swagger-ui.html (spec JSON ở `/v3/api-docs`) |
 | PostgreSQL | `localhost:5432` (chỉ mở cho máy đang chạy) |
+| Mailpit (hộp thư thử) | http://localhost:8025, SMTP ở `localhost:1025` (chỉ mở cho máy đang chạy) |
+| SeaweedFS (lưu tệp qua S3 API) | `localhost:8333` (chỉ mở cho máy đang chạy) |
 
 - PostgreSQL và server khởi động song song. Web chỉ khởi động khi cả hai đã healthy (server healthy nghĩa là đã kết nối được DB). Lần chạy đầu server cần biên dịch nên web chờ khoảng 1–2 phút.
 - Web trong Docker dùng cổng 5173, trùng với `npm run dev` trên máy, nên không chạy cả hai cùng lúc.
-- Đổi cổng server và DB bằng biến `SERVER_PORT`, `DB_PORT` (đặt trong shell hoặc trong file `.env` ở gốc repo, file này không bắt buộc).
+- Đổi cổng bằng biến `SERVER_PORT`, `DB_PORT`, `MAILPIT_PORT`, `MAILPIT_SMTP_PORT`, `S3_PORT` (đặt trong shell hoặc trong file `.env` ở gốc repo, file này không bắt buộc).
 - PostgreSQL chỉ tạo user lúc khởi tạo dữ liệu lần đầu. Đổi `POSTGRES_PASSWORD` sau đó thì phải xóa dữ liệu bằng `docker compose down -v`.
-- Chạy server ngoài Docker: chạy `./mvnw spring-boot:run` trong `server/` (PostgreSQL vẫn chạy bằng Docker). Spring Boot đọc `server/.env`. Nếu đổi `DB_PORT` khác 5432 thì đặt thêm `DB_PORT` cùng giá trị trong `server/.env`.
+- Chạy server ngoài Docker: chạy `./mvnw spring-boot:run` trong `server/` (PostgreSQL, Mailpit, SeaweedFS vẫn chạy bằng Docker: `docker compose up postgres mailpit seaweedfs`). Spring Boot đọc `server/.env`. Nếu đổi `DB_PORT` khác 5432 thì đặt thêm `DB_PORT` cùng giá trị trong `server/.env`.
+
+## Gửi thư và lưu tệp
+
+- Server không gửi thư ra ngoài khi develop. Thư xác thực email, đặt lại mật khẩu, đổi email nằm ở Mailpit (http://localhost:8025); mở thư và bấm liên kết trong đó.
+- Thư được gửi sau vài giây. Gửi lỗi thì thử lại tối đa 3 lần (sau 1, 5, 15 phút).
+- Thư đặt lại mật khẩu và thư đổi email được giới hạn riêng: mỗi loại tối đa một thư trong 60 giây cho một tài khoản.
+- Ảnh đại diện lưu ở SeaweedFS, dữ liệu nằm trong volume `seaweedfs-data`. Server bỏ metadata của ảnh trước khi lưu.
+- Cấu hình SMTP và S3 khác mặc định: xem các biến trong `server/.env.example`. Để trống `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` thì SeaweedFS không yêu cầu xác thực, chỉ dùng cách này khi develop.
 
 ## Dữ liệu mẫu (seed)
 

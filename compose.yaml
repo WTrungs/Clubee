@@ -65,6 +65,11 @@ services:
     image: chrislusf/seaweedfs:4.56
     command: ["server", "-s3", "-dir=/data"]
     env_file: ./server/.env
+    environment:
+      POSTGRES_PASSWORD: ""
+      DEMO_PASSWORD: ""
+      MAIL_USERNAME: ""
+      MAIL_PASSWORD: ""
     ports:
       - "127.0.0.1:${S3_PORT:-8333}:8333"
     volumes:
