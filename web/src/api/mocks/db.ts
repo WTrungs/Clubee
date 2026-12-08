@@ -48,7 +48,7 @@ import { createNewsSeed, type DbNews } from './seed/newsSeed'
 import { createLeaveRequestSeed, createMembershipSeed, createUserSeed, type DbLeaveRequest, type DbMembership, type DbUser } from './seed/memberSeed'
 import { createNotificationSeed, type DbNotification, type DbNotificationRecipient } from './seed/notificationSeed'
 import { createDepartmentSeed, createPositionSeed, createTermSeed, type DbDepartment, type DbPosition, type DbTerm } from './seed/orgSeed'
-import { createAttachmentSeed, createTaskSeed, type DbAttachment, type DbTask } from './seed/taskSeed'
+import { createAttachmentSeed, createTaskCommentSeed, createTaskSeed, type DbAttachment, type DbTask } from './seed/taskSeed'
 import type { DbHandover, DbHandoverItem } from './seed/termSeed'
 
 /** Dữ liệu tổng hợp, không phải người thật (security.md); bản ghi ở dạng phía máy chủ, handler map sang DTO. */
@@ -200,7 +200,7 @@ export function createSeed(): MockDb {
     news: createNewsSeed(),
     guestMails: [],
     staffSignupRequests: [],
-    taskComments: [],
+    taskComments: createTaskCommentSeed(),
     attachmentFiles: [],
     assets: createAssetSeed(),
     assetLoans: createAssetLoanSeed(),

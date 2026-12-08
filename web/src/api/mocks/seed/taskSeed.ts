@@ -1,4 +1,5 @@
 import type { TaskChangeField, TaskPriority, TaskScopeType, TaskStatus } from '@/features/task/model/taskTypes'
+import type { DbTaskComment } from '../mockTaskComments'
 import { vnDayAt } from '../mockTime'
 import { defaultClubSettings } from './clubSeed'
 
@@ -83,6 +84,81 @@ interface TaskSpec {
   submissionNote?: string
   attachmentIds?: string[]
   reviewComment?: string
+  createdInDays?: number
+}
+
+interface SeedChange {
+  atDays: number
+  actorId: string
+  actorName: string
+  field: TaskChangeField
+  from: string[]
+  to: string[]
+  reason: string
+}
+
+/** Phần dữ liệu thêm cho vài việc mẫu, để trang chi tiết có đủ các khối: bị trả lại, đổi người, đổi hạn, từng quá hạn. */
+interface SeedExtras {
+  returned?: { submittedAt: string; note: string; attachmentIds: string[]; returnedAt: string; comment: string }
+  changes?: SeedChange[]
+  pastDueDays?: number[]
+}
+
+const extras: Record<string, SeedExtras> = {
+  't-chords': {
+    returned: {
+      submittedAt: vnDayAt(-2, 16),
+      note: 'Bản phối 3 guitar kèm tab cho người mới, đã thử với nhóm bè 2.',
+      attachmentIds: ['f-chords-v1'],
+      returnedAt: vnDayAt(-1, 9, 30),
+      comment: 'Đoạn điệp khúc bè 3 bị trùng bè 1, em tách lại giúp anh. Tab cho người mới nên ghi thêm thế bấm.',
+    },
+  },
+  't-lights': {
+    changes: [
+      {
+        atDays: -4,
+        actorId: 'u-bao',
+        actorName: 'Trần Quốc Bảo',
+        field: 'COLLABORATORS',
+        from: [],
+        to: ['Ngô Bảo Trâm'],
+        reason: 'Cần thêm người kiểm tra dây điện và vị trí đặt đèn ở hội trường.',
+      },
+      {
+        atDays: -2,
+        actorId: 'u-bao',
+        actorName: 'Trần Quốc Bảo',
+        field: 'DUE_AT',
+        from: [vnDayAt(4, 21)],
+        to: [vnDayAt(6, 21)],
+        reason: 'Đơn vị cho thuê hẹn báo giá trễ 2 ngày.',
+      },
+    ],
+  },
+  't-strings': {
+    changes: [
+      {
+        atDays: -7,
+        actorId: 'u-anh',
+        actorName: 'Nguyễn Minh Anh',
+        field: 'DUE_AT',
+        from: [vnDayAt(-8, 21)],
+        to: [vnDayAt(-3, 21)],
+        reason: 'Cửa hàng hết dây cỡ 0.11, chờ nhập hàng.',
+      },
+      {
+        atDays: -2,
+        actorId: 'u-anh',
+        actorName: 'Nguyễn Minh Anh',
+        field: 'DUE_AT',
+        from: [vnDayAt(-3, 21)],
+        to: [vnDayAt(6, 21)],
+        reason: 'Dời sau buổi tập tổng để kiểm tra luôn đàn mượn thêm.',
+      },
+    ],
+    pastDueDays: [-8, -3],
+  },
 }
 
 const SEED_CANCEL_REASON = 'Thay đổi kế hoạch, không cần làm nữa.'
@@ -91,13 +167,20 @@ const SEED_CANCEL_REASON = 'Thay đổi kế hoạch, không cần làm nữa.'
 function historyFor(spec: TaskSpec, createdAt: string): DbTaskHistory[] {
   const entries: DbTaskHistory[] = [{ id: `${spec.id}-h0`, at: createdAt, actorId: spec.assigner, fromStatus: null, toStatus: 'ASSIGNED', note: null }]
   const step = (index: number, actorId: string, fromStatus: TaskStatus, toStatus: TaskStatus, note: string | null = null) =>
-    entries.push({ id: `${spec.id}-h${index}`, at: vnDayAt(spec.dueInDays - 6 + index, 9 + index), actorId, fromStatus, toStatus, note })
+    entries.push({ id: `${spec.id}-h${index}`, at: vnDayAt(Math.min(spec.dueInDays - 6 + index, -1), 9 + index), actorId, fromStatus, toStatus, note })
   if (spec.status === 'CANCELLED') {
     step(1, spec.assigner, 'ASSIGNED', 'CANCELLED', SEED_CANCEL_REASON)
     return entries
   }
   if (spec.status === 'ASSIGNED') return entries
   step(1, spec.owner, 'ASSIGNED', 'IN_PROGRESS')
+  const returned = extras[spec.id]?.returned
+  if (returned) {
+    entries.push(
+      { id: `${spec.id}-h2`, at: returned.submittedAt, actorId: spec.owner, fromStatus: 'IN_PROGRESS', toStatus: 'PENDING_REVIEW', note: returned.note },
+      { id: `${spec.id}-h3`, at: returned.returnedAt, actorId: spec.assigner, fromStatus: 'PENDING_REVIEW', toStatus: 'IN_PROGRESS', note: returned.comment },
+    )
+  }
   if (spec.status === 'IN_PROGRESS') return entries
   step(2, spec.owner, 'IN_PROGRESS', 'PENDING_REVIEW', spec.submissionNote ?? null)
   if (spec.status === 'PENDING_REVIEW') return entries
@@ -220,6 +303,7 @@ const specs: TaskSpec[] = [
     dueInDays: 6,
     priority: 'LOW',
     status: 'ASSIGNED',
+    createdInDays: -12,
   },
   {
     id: 't-setlist',
@@ -328,6 +412,7 @@ const specs: TaskSpec[] = [
     prerequisites: ['t-hall'],
     priority: 'HIGH',
     status: 'IN_PROGRESS',
+    createdInDays: -6,
   },
   {
     id: 't-mc-script',
@@ -374,10 +459,12 @@ const SEED_REMINDED_UNTIL_DAY = defaultClubSettings().taskReminderDays
 export function createTaskSeed(): DbTask[] {
   return specs.map((spec) => {
     // Việc hạn xa vẫn được giao từ hôm qua trở về trước, không ghi ngày tương lai.
-    const createdAt = vnDayAt(Math.min(spec.dueInDays - 7, -1), 8, 30)
+    const createdAt = vnDayAt(spec.createdInDays ?? Math.min(spec.dueInDays - 7, -1), 8, 30)
     const submitted = spec.status === 'PENDING_REVIEW' || spec.status === 'DONE'
     const dueAt = vnDayAt(spec.dueInDays, 21)
     const open = spec.status !== 'DONE' && spec.status !== 'CANCELLED'
+    const extra = extras[spec.id] ?? {}
+    const returned = extra.returned
     return {
       id: spec.id,
       clubId: spec.clubId ?? 'c-guitar',
@@ -393,15 +480,29 @@ export function createTaskSeed(): DbTask[] {
       prerequisiteIds: spec.prerequisites ?? [],
       priority: spec.priority,
       status: spec.status,
-      submission: submitted
-        ? { note: spec.submissionNote ?? '', attachmentIds: spec.attachmentIds ?? [], submittedAt: vnDayAt(spec.dueInDays - 4, 11) }
-        : null,
-      reviewComment: spec.reviewComment ?? null,
+      submission: returned
+        ? { note: returned.note, attachmentIds: returned.attachmentIds, submittedAt: returned.submittedAt }
+        : submitted
+          ? { note: spec.submissionNote ?? '', attachmentIds: spec.attachmentIds ?? [], submittedAt: vnDayAt(spec.dueInDays - 4, 11) }
+          : null,
+      reviewComment: returned?.comment ?? spec.reviewComment ?? null,
       cancelReason: spec.status === 'CANCELLED' ? SEED_CANCEL_REASON : null,
       history: historyFor(spec, createdAt),
-      changes: [],
+      changes: (extra.changes ?? []).map((change, index) => ({
+        id: `${spec.id}-c${index}`,
+        at: vnDayAt(change.atDays, 10 + index),
+        actorId: change.actorId,
+        actorName: change.actorName,
+        field: change.field,
+        from: change.from,
+        to: change.to,
+        reason: change.reason,
+      })),
       remindedFor: open && spec.dueInDays <= SEED_REMINDED_UNTIL_DAY ? dueAt : null,
-      overdueLog: open && spec.dueInDays < 0 ? [{ dueAt, flaggedAt: dueAt }] : [],
+      overdueLog: [
+        ...(extra.pastDueDays ?? []).map((days) => ({ dueAt: vnDayAt(days, 21), flaggedAt: vnDayAt(days, 21) })),
+        ...(open && spec.dueInDays < 0 ? [{ dueAt, flaggedAt: dueAt }] : []),
+      ],
       createdAt,
       version: 1,
     }
@@ -422,5 +523,30 @@ export function createAttachmentSeed(): DbAttachment[] {
       uploadedAt: at,
     },
     { id: 'f-hall', name: 'xac-nhan-hoi-truong.pdf', size: 312_000, contentType: 'application/pdf', uploadedBy: 'u-mai', uploadedAt: at },
+    { id: 'f-chords-v1', name: 'hop-am-mo-man-ban-1.pdf', size: 186_000, contentType: 'application/pdf', uploadedBy: 'u-bao', uploadedAt: vnDayAt(-2, 16) },
+    { id: 'f-lights-quote', name: 'bao-gia-den-san-khau.pdf', size: 228_000, contentType: 'application/pdf', uploadedBy: 'u-khoa', uploadedAt: vnDayAt(-1, 15) },
+    { id: 'f-cover-draft', name: 'phac-thao-anh-bia.png', size: 640_000, contentType: 'image/png', uploadedBy: 'u-ha', uploadedAt: vnDayAt(-3, 20) },
+  ]
+}
+
+/** Bình luận mẫu (FR-TASK-07): có tệp kèm và một bình luận đã ẩn, để thấy đủ các dạng hiển thị. */
+export function createTaskCommentSeed(): DbTaskComment[] {
+  const comment = (id: string, taskId: string, authorId: string, body: string, createdAt: string, extra: Partial<DbTaskComment> = {}): DbTaskComment => ({
+    id,
+    taskId,
+    authorId,
+    body,
+    attachmentIds: [],
+    createdAt,
+    hidden: null,
+    ...extra,
+  })
+  return [
+    comment('cm-lights-1', 't-lights', 'u-bao', 'Khoa liên hệ ít nhất 2 bên cho thuê để so giá nhé, cần có người vận hành đi kèm.', vnDayAt(-3, 9, 15)),
+    comment('cm-lights-2', 't-lights', 'u-khoa', 'Em gửi báo giá bên thứ nhất, bên thứ hai hẹn mai gửi.', vnDayAt(-1, 15), { attachmentIds: ['f-lights-quote'] }),
+    comment('cm-lights-3', 't-lights', 'u-tram', 'Số điện thoại bên cho thuê em để trong nhóm chat rồi.', vnDayAt(-1, 16), { hidden: { by: 'u-bao', at: vnDayAt(-1, 17) } }),
+    comment('cm-lights-4', 't-lights', 'u-tram', 'Hội trường có sẵn 4 ổ điện 3 pha ở cánh gà, đủ cho dàn PAR.', vnDayAt(-1, 18, 30)),
+    comment('cm-cover-1', 't-cover', 'u-ha', 'Em làm 2 phương án màu, mọi người xem giúp bản phác thảo.', vnDayAt(-3, 20), { attachmentIds: ['f-cover-draft'] }),
+    comment('cm-cover-2', 't-cover', 'u-linh', 'Phương án B ổn hơn, chữ lịch diễn tăng cỡ lên chút.', vnDayAt(-2, 8, 45)),
   ]
 }
