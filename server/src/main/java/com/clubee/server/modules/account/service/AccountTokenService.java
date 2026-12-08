@@ -22,6 +22,8 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class AccountTokenService {
 
+	static final Duration MAIL_COOLDOWN = Duration.ofSeconds(60);
+
 	private static final int TOKEN_BYTES = 32;
 
 	private final AccountTokenRepository repository;
@@ -44,6 +46,14 @@ public class AccountTokenService {
 	@Transactional(readOnly = true)
 	public Optional<AccountToken> find(String raw) {
 		return repository.findByTokenHash(hash(raw));
+	}
+
+	@Transactional(readOnly = true)
+	public boolean issuedWithin(UUID accountId, TokenPurpose purpose, Duration window) {
+		Instant threshold = clock.instant().minus(window);
+		return repository.findByAccountIdAndPurposeAndUsedAtIsNullAndRevokedAtIsNull(accountId, purpose)
+			.stream()
+			.anyMatch(token -> token.getCreatedAt().isAfter(threshold));
 	}
 
 	@Transactional(readOnly = true)

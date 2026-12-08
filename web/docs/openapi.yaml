@@ -144,6 +144,7 @@ paths:
       description: |
         Trả 202 với mọi email để không lộ email nào đã đăng ký. Chỉ tài khoản Hoạt động được gửi liên kết (IF-03).
         Liên kết dùng một lần, hết hạn sau 30 phút (SRS 9.2); liên kết mới làm liên kết chưa dùng trước đó mất hiệu lực.
+        Gọi lại trong 60 giây kể từ lần gửi trước vẫn trả 202 nhưng không gửi thêm thư.
       security:
         - csrfHeader: []
       requestBody:
@@ -507,7 +508,8 @@ paths:
       description: |
         Gửi liên kết xác thực tới email mới; email cũ vẫn dùng để đăng nhập đến khi người dùng mở liên kết. Yêu cầu mới
         thay yêu cầu đang chờ. Đổi hoặc đặt lại mật khẩu hủy yêu cầu đang chờ. Cần mật khẩu hiện tại.
-        Lỗi: 400 `VALIDATION` (email sai, trùng email hiện tại), `WRONG_PASSWORD`; 409 `EMAIL_TAKEN`.
+        Lỗi: 400 `VALIDATION` (email sai, trùng email hiện tại), `WRONG_PASSWORD`; 409 `EMAIL_TAKEN`;
+        429 `TOO_MANY_REQUESTS` (yêu cầu đang chờ được tạo chưa quá 60 giây).
       security:
         - sessionCookie: []
           csrfHeader: []
@@ -526,6 +528,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /me/password:
     post:
       tags: [ACC]
@@ -8714,6 +8717,11 @@ components:
           schema: { $ref: '#/components/schemas/Problem' }
     Conflict:
       description: Trùng dữ liệu, hoặc `version` lệch do người khác vừa sửa (`VERSION_CONFLICT`, NFR-REL-03).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    TooManyRequests:
+      description: Thao tác lặp lại quá nhanh.
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }

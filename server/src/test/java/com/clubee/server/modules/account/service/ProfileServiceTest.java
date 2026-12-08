@@ -120,6 +120,17 @@ class ProfileServiceTest {
 		assertThat(account.getProfileVersion()).isEqualTo(1);
 	}
 
+	@Test
+	void emailChangeIsRefusedDuringCooldown() {
+		when(tokenService.issuedWithin(accountId, TokenPurpose.CHANGE_EMAIL, AccountTokenService.MAIL_COOLDOWN))
+			.thenReturn(true);
+
+		assertError(() -> service.requestEmailChange(accountId, new EmailChangeRequest("moi@example.com", "matkhau123")),
+			ErrorCode.TOO_MANY_REQUESTS);
+		verify(tokenService, never()).issue(any(), any(), any(), any());
+		verifyNoInteractions(mails);
+	}
+
 	private static void assertError(Runnable action, ErrorCode expected) {
 		assertThatThrownBy(action::run)
 			.isInstanceOfSatisfying(BusinessException.class, ex -> assertThat(ex.getErrorCode()).isEqualTo(expected));

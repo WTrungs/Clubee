@@ -5,15 +5,23 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.clubee.server.TestcontainersConfig;
 import com.clubee.server.modules.account.entity.Account;
 import com.clubee.server.modules.account.repository.AccountRepository;
+import com.clubee.server.modules.account.service.PasswordService;
 import java.net.CookieManager;
 import java.net.HttpCookie;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -35,6 +43,9 @@ class AccountFlowIT {
 
 	@Autowired
 	private JdbcTemplate jdbcTemplate;
+
+	@Autowired
+	private PasswordService passwordService;
 
 	@Autowired
 	private JsonMapper jsonMapper;
@@ -190,6 +201,33 @@ class AccountFlowIT {
 		assertThat(send("POST", "/auth/email-verifications/" + token + "/completion", null).statusCode()).isEqualTo(204);
 		assertThat(json(send("GET", "/me/profile", null)).path("email").asString()).isEqualTo("chi.moi@example.com");
 		assertThat(send("POST", "/auth/login", login.formatted("chi.moi@example.com")).statusCode()).isEqualTo(200);
+	}
+
+	@Test
+	void simultaneousResetRequestsSendOneMail() throws Exception {
+		send("GET", "/me", null);
+		send("POST", "/auth/register", """
+			{"fullName": "Phạm Dũng", "email": "dung@example.com", "password": "matkhau123"}
+			""");
+		send("POST", "/auth/email-verifications/" + mailedToken("dung@example.com", "verify-email") + "/completion", null);
+		CountDownLatch start = new CountDownLatch(1);
+		try (ExecutorService executor = Executors.newFixedThreadPool(5)) {
+			List<Future<?>> requests = IntStream.range(0, 5)
+				.<Future<?>>mapToObj(index -> executor.submit(() -> {
+					start.await();
+					passwordService.requestReset("dung@example.com");
+					return null;
+				}))
+				.toList();
+			start.countDown();
+			for (Future<?> request : requests) {
+				request.get(30, TimeUnit.SECONDS);
+			}
+		}
+
+		assertThat(jdbcTemplate.queryForObject(
+			"SELECT count(*) FROM mail_outbox WHERE recipient = ? AND body LIKE ?",
+			Integer.class, "dung@example.com", "%/reset-password?token=%")).isEqualTo(1);
 	}
 
 	private String mailedToken(String recipient, String page) {

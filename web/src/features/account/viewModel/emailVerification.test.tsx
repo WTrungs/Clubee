@@ -62,6 +62,16 @@ describe('xác thực email (FR-ACC-01)', () => {
     expect((await accountRepository.getProfile()).email).toBe('ha.moi@demo.test')
   })
 
+  it('yêu cầu đổi email lần nữa trong 60 giây bị từ chối', async () => {
+    signInAs('u-ha')
+    await accountRepository.requestEmailChange({ newEmail: 'ha.moi@demo.test', currentPassword: 'mat-khau-bat-ky' })
+
+    await expect(accountRepository.requestEmailChange({ newEmail: 'ha.khac@demo.test', currentPassword: 'mat-khau-bat-ky' })).rejects.toMatchObject({
+      status: 429,
+      code: 'TOO_MANY_REQUESTS',
+    })
+  })
+
   it('chọn màn hình theo token và lỗi của máy chủ', () => {
     expect(verifyEmailState({ token: '', done: false, error: null })).toBe('missing')
     expect(verifyEmailState({ token: 't', done: false, error: null })).toBe('ready')

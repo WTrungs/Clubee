@@ -13,7 +13,7 @@ import { PASSWORD_RESET_MINUTES } from '@/shared/lib/accountRules'
 import { imageContentType, validateImageFile } from '@/shared/lib/validateImageFile'
 import { db, type DbUser } from '../db'
 import { API, csrfRejected, currentUser, fileToDataUrl, networkDelay, newId, problem, writer } from '../mockHttp'
-import { cancelEmailChange, findVerificationLink, isOpenVerification, issueVerificationLink } from '../mockEmailVerifications'
+import { cancelEmailChange, findVerificationLink, isEmailChangeCoolingDown, isOpenVerification, issueVerificationLink } from '../mockEmailVerifications'
 import { departmentNameOf, memberCountOf } from '../mockMembers'
 import { completeReset, findResetLink, issueResetLink, resetLinkStatus, revokeResetLinks, toResetLink } from '../mockPasswordResets'
 import { positionTitlesOf } from '../mockPermissions'
@@ -267,6 +267,7 @@ export const accountHandlers = [
     if (db.users.some((candidate) => candidate.id !== user.value.id && candidate.email.toLowerCase() === newEmail)) {
       return problem(409, 'Email này đã thuộc một tài khoản khác.', 'EMAIL_TAKEN', [{ field: 'newEmail', message: 'Email đã thuộc một tài khoản khác.' }])
     }
+    if (isEmailChangeCoolingDown(user.value)) return problem(429, 'Bạn vừa yêu cầu đổi email. Thử lại sau 1 phút.', 'TOO_MANY_REQUESTS')
     Object.assign(user.value, { pendingEmail: newEmail, version: user.value.version + 1 })
     issueVerificationLink(user.value, newEmail)
     return HttpResponse.json({ pendingEmail: newEmail }, { status: 202 })

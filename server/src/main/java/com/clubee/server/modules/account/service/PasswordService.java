@@ -45,8 +45,10 @@ public class PasswordService {
 	@Transactional
 	public void requestReset(String email) {
 		String normalized = email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
-		accountRepository.findByEmailIgnoreCase(normalized)
+		accountRepository.findForUpdateByEmailIgnoreCase(normalized)
 			.filter(account -> account.getStatus() == AccountStatus.ACTIVE)
+			.filter(account -> !tokenService.issuedWithin(
+				account.getId(), TokenPurpose.RESET_PASSWORD, AccountTokenService.MAIL_COOLDOWN))
 			.ifPresent(account -> {
 				String token = tokenService.issue(account.getId(), TokenPurpose.RESET_PASSWORD, null, RESET_LIFETIME);
 				mails.passwordReset(account.getEmail(), account.getFullName(), token, RESET_LIFETIME);

@@ -65,6 +65,9 @@ public class ProfileService {
 				.withDetail("error.account.emailOwned")
 				.withFieldError("newEmail", "validation.email.owned");
 		}
+		if (tokenService.issuedWithin(accountId, TokenPurpose.CHANGE_EMAIL, AccountTokenService.MAIL_COOLDOWN)) {
+			throw new BusinessException(ErrorCode.TOO_MANY_REQUESTS).withDetail("error.account.emailChangeCooldown");
+		}
 		String token = tokenService.issue(accountId, TokenPurpose.CHANGE_EMAIL, newEmail, null);
 		mails.emailChange(newEmail, account.getFullName(), token);
 		account.touchProfile();

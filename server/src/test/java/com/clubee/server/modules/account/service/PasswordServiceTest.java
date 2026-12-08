@@ -3,6 +3,7 @@ package com.clubee.server.modules.account.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -63,7 +64,7 @@ class PasswordServiceTest {
 	@Test
 	void requestResetMailsActiveAccount() {
 		Account account = activeAccount();
-		when(accountRepository.findByEmailIgnoreCase("an@example.com")).thenReturn(Optional.of(account));
+		when(accountRepository.findForUpdateByEmailIgnoreCase("an@example.com")).thenReturn(Optional.of(account));
 		when(tokenService.issue(accountId, TokenPurpose.RESET_PASSWORD, null, PasswordService.RESET_LIFETIME))
 			.thenReturn("raw");
 
@@ -73,8 +74,20 @@ class PasswordServiceTest {
 	}
 
 	@Test
+	void requestResetSendsNothingDuringCooldown() {
+		when(accountRepository.findForUpdateByEmailIgnoreCase("an@example.com")).thenReturn(Optional.of(activeAccount()));
+		when(tokenService.issuedWithin(accountId, TokenPurpose.RESET_PASSWORD, AccountTokenService.MAIL_COOLDOWN))
+			.thenReturn(true);
+
+		service.requestReset("an@example.com");
+
+		verify(tokenService, never()).issue(any(), any(), any(), any());
+		verifyNoInteractions(mails);
+	}
+
+	@Test
 	void requestResetStaysSilentForPendingAccount() {
-		when(accountRepository.findByEmailIgnoreCase("an@example.com")).thenReturn(Optional.of(account()));
+		when(accountRepository.findForUpdateByEmailIgnoreCase("an@example.com")).thenReturn(Optional.of(account()));
 
 		service.requestReset("an@example.com");
 

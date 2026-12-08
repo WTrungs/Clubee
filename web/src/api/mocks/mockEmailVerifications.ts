@@ -5,6 +5,7 @@ export interface DbEmailVerification {
   token: string
   userId: string
   newEmail: string | null
+  createdAt: string
   usedAt: string | null
   revokedAt: string | null
 }
@@ -20,6 +21,7 @@ export function issueVerificationLink(user: DbUser, newEmail: string | null = nu
     token: crypto.randomUUID().replaceAll('-', ''),
     userId: user.id,
     newEmail,
+    createdAt: now,
     usedAt: null,
     revokedAt: null,
   }
@@ -34,6 +36,17 @@ export function cancelEmailChange(user: DbUser): void {
   }
   user.pendingEmail = null
 }
+
+const MAIL_COOLDOWN_MS = 60_000
+
+export const isEmailChangeCoolingDown = (user: DbUser) =>
+  db.emailVerifications.some(
+    (verification) =>
+      verification.userId === user.id &&
+      verification.newEmail !== null &&
+      isOpenVerification(verification) &&
+      Date.now() - Date.parse(verification.createdAt) < MAIL_COOLDOWN_MS,
+  )
 
 export const findVerificationLink = (token: string) => db.emailVerifications.find((verification) => verification.token === token)
 

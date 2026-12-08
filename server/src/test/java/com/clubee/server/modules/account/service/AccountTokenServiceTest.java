@@ -15,9 +15,12 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 class AccountTokenServiceTest {
@@ -26,6 +29,20 @@ class AccountTokenServiceTest {
 
 	@Mock
 	private AccountTokenRepository repository;
+
+	@ParameterizedTest
+	@CsvSource({"59, true", "60, false"})
+	void issuedWithinLooksAtTheAgeOfOpenTokens(long ageSeconds, boolean expected) {
+		UUID accountId = UUID.randomUUID();
+		AccountToken token = AccountToken.issue(accountId, TokenPurpose.RESET_PASSWORD, "hash", null, null);
+		ReflectionTestUtils.setField(token, "createdAt", NOW.minusSeconds(ageSeconds));
+		when(repository.findByAccountIdAndPurposeAndUsedAtIsNullAndRevokedAtIsNull(accountId, TokenPurpose.RESET_PASSWORD))
+			.thenReturn(List.of(token));
+		AccountTokenService service = new AccountTokenService(repository, Clock.fixed(NOW, ZoneOffset.UTC));
+
+		assertThat(service.issuedWithin(accountId, TokenPurpose.RESET_PASSWORD, AccountTokenService.MAIL_COOLDOWN))
+			.isEqualTo(expected);
+	}
 
 	@Test
 	void issueStoresOnlyTheHashAndRevokesOpenTokensOfTheSamePurpose() {
