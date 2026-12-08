@@ -104,7 +104,7 @@ export function EventDetailPage() {
           />
         )}
         <div className="relative space-y-3 p-6 sm:p-8">
-          <span className="inline-flex rounded-full bg-card shadow-sm">
+          <span className="flex w-fit rounded-full dark:bg-card">
             <EventStatusBadge status={event.status} />
           </span>
           <h1 className="text-2xl font-extrabold tracking-tight text-balance sm:text-4xl">{event.name}</h1>
