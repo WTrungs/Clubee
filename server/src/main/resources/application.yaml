@@ -63,6 +63,7 @@ clubee:
     bucket: ${S3_BUCKET:clubee}
     access-key: ${AWS_ACCESS_KEY_ID:}
     secret-key: ${AWS_SECRET_ACCESS_KEY:}
+    require-credentials: false
 
 management:
   health:

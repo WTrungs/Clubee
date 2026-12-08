@@ -76,9 +76,18 @@ class S3ObjectStore implements ObjectStore {
 		}
 	}
 
+	private static boolean isBlank(String value) {
+		return value == null || value.isBlank();
+	}
+
 	private static AwsCredentialsProvider credentials(StorageProperties properties) {
-		if (properties.accessKey() == null || properties.accessKey().isBlank()) {
-			return AnonymousCredentialsProvider.create();
+		if (isBlank(properties.accessKey()) || isBlank(properties.secretKey())) {
+			if (properties.requireCredentials()) {
+				throw new IllegalStateException("AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY are required");
+			}
+			if (isBlank(properties.accessKey())) {
+				return AnonymousCredentialsProvider.create();
+			}
 		}
 		return StaticCredentialsProvider.create(
 			AwsBasicCredentials.create(properties.accessKey(), properties.secretKey()));
