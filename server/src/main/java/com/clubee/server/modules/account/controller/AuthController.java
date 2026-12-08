@@ -3,6 +3,7 @@ package com.clubee.server.modules.account.controller;
 import com.clubee.server.common.security.CurrentUser;
 import com.clubee.server.common.security.SessionAuthenticator;
 import com.clubee.server.modules.account.dto.CurrentUserResponse;
+import com.clubee.server.modules.account.dto.EmailVerificationRequest;
 import com.clubee.server.modules.account.dto.LoginRequest;
 import com.clubee.server.modules.account.dto.RegisterRequest;
 import com.clubee.server.modules.account.dto.RegisterResponse;
@@ -39,6 +40,12 @@ public class AuthController {
 	@ResponseStatus(HttpStatus.CREATED)
 	RegisterResponse register(@Valid @RequestBody RegisterRequest request) {
 		return new RegisterResponse(accountService.register(request).getEmail());
+	}
+
+	@PostMapping("/email-verification-requests")
+	@ResponseStatus(HttpStatus.ACCEPTED)
+	void resendVerification(@RequestBody EmailVerificationRequest request) {
+		emailVerificationService.resend(request.email());
 	}
 
 	@PostMapping("/email-verifications/{token}/completion")

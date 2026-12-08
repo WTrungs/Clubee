@@ -193,6 +193,23 @@ class AuthControllerTest {
 	}
 
 	@Test
+	void resendVerificationNeedsNoSessionAndIsAccepted() throws Exception {
+		mockMvc.perform(post("/api/v1/auth/email-verification-requests").with(csrf())
+				.contentType(MediaType.APPLICATION_JSON).content("{\"email\": \"an@example.com\"}"))
+			.andExpect(status().isAccepted());
+		verify(emailVerificationService).resend("an@example.com");
+	}
+
+	@Test
+	void resendVerificationWithoutCsrfTokenIsRejected() throws Exception {
+		mockMvc.perform(post("/api/v1/auth/email-verification-requests")
+				.contentType(MediaType.APPLICATION_JSON).content("{\"email\": \"an@example.com\"}"))
+			.andExpect(status().isForbidden())
+			.andExpect(jsonPath("$.code").value("CSRF"));
+		verifyNoInteractions(emailVerificationService);
+	}
+
+	@Test
 	void emailVerificationNeedsNoSession() throws Exception {
 		mockMvc.perform(post("/api/v1/auth/email-verifications/abc/completion").with(csrf()))
 			.andExpect(status().isNoContent());

@@ -8,7 +8,9 @@ import com.clubee.server.modules.account.entity.AccountToken;
 import com.clubee.server.modules.account.entity.TokenPurpose;
 import com.clubee.server.modules.account.repository.AccountRepository;
 import java.time.Clock;
+import java.util.Locale;
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -16,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
+@EnableConfigurationProperties(VerificationProperties.class)
 public class EmailVerificationService {
 
 	private final AccountRepository accountRepository;
@@ -26,10 +29,22 @@ public class EmailVerificationService {
 
 	private final Clock clock;
 
+	private final VerificationProperties properties;
+
 	@Transactional
 	public void start(Account account) {
-		String token = tokenService.issue(account.getId(), TokenPurpose.VERIFY_EMAIL, null, null);
-		mails.emailVerification(account.getEmail(), account.getFullName(), token);
+		String token = tokenService.issue(account.getId(), TokenPurpose.VERIFY_EMAIL, null, properties.linkLifetime());
+		mails.emailVerification(account.getEmail(), account.getFullName(), token, properties.linkLifetime());
+	}
+
+	@Transactional
+	public void resend(String email) {
+		String normalized = email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
+		accountRepository.findForUpdateByEmailIgnoreCase(normalized)
+			.filter(account -> account.getStatus() == AccountStatus.PENDING_VERIFICATION)
+			.filter(account -> !tokenService.issuedWithin(
+				account.getId(), TokenPurpose.VERIFY_EMAIL, properties.resendInterval()))
+			.ifPresent(this::start);
 	}
 
 	@Transactional
@@ -39,6 +54,9 @@ public class EmailVerificationService {
 			.orElseThrow(() -> new BusinessException(ErrorCode.VERIFICATION_LINK_NOT_FOUND));
 		if (!token.isOpen()) {
 			throw new BusinessException(ErrorCode.VERIFICATION_LINK_USED);
+		}
+		if (token.isExpired(clock.instant())) {
+			throw new BusinessException(ErrorCode.VERIFICATION_LINK_EXPIRED);
 		}
 		Account account = accountRepository.findById(token.getAccountId()).orElseThrow();
 		token.use(clock.instant());

@@ -6,9 +6,15 @@ export interface DbEmailVerification {
   userId: string
   newEmail: string | null
   createdAt: string
+  expiresAt: string
   usedAt: string | null
   revokedAt: string | null
 }
+
+const LINK_LIFETIME_MS = 24 * 60 * 60_000
+const RESEND_INTERVAL_MS = 15 * 60_000
+
+export const isExpiredVerification = (verification: DbEmailVerification) => Date.parse(verification.expiresAt) <= Date.now()
 
 export const isOpenVerification = (verification: DbEmailVerification) => verification.usedAt === null && verification.revokedAt === null
 
@@ -22,6 +28,7 @@ export function issueVerificationLink(user: DbUser, newEmail: string | null = nu
     userId: user.id,
     newEmail,
     createdAt: now,
+    expiresAt: new Date(Date.parse(now) + LINK_LIFETIME_MS).toISOString(),
     usedAt: null,
     revokedAt: null,
   }
@@ -47,6 +54,25 @@ export const isEmailChangeCoolingDown = (user: DbUser) =>
       isOpenVerification(verification) &&
       Date.now() - Date.parse(verification.createdAt) < MAIL_COOLDOWN_MS,
   )
+
+export function resendVerificationLink(user: DbUser): void {
+  const recent = db.emailVerifications.some(
+    (verification) =>
+      verification.userId === user.id &&
+      verification.newEmail === null &&
+      isOpenVerification(verification) &&
+      Date.now() - Date.parse(verification.createdAt) < RESEND_INTERVAL_MS,
+  )
+  if (!recent) issueVerificationLink(user)
+}
+
+export function hideExpiredEmailChange(user: DbUser): void {
+  const expired = db.emailVerifications.some(
+    (verification) =>
+      verification.userId === user.id && verification.newEmail !== null && isOpenVerification(verification) && isExpiredVerification(verification),
+  )
+  if (expired) user.pendingEmail = null
+}
 
 export const findVerificationLink = (token: string) => db.emailVerifications.find((verification) => verification.token === token)
 

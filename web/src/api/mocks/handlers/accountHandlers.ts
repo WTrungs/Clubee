@@ -13,7 +13,7 @@ import { PASSWORD_RESET_MINUTES } from '@/shared/lib/accountRules'
 import { imageContentType, validateImageFile } from '@/shared/lib/validateImageFile'
 import { db, type DbUser } from '../db'
 import { API, csrfRejected, currentUser, fileToDataUrl, networkDelay, newId, problem, writer } from '../mockHttp'
-import { cancelEmailChange, findVerificationLink, isEmailChangeCoolingDown, isOpenVerification, issueVerificationLink } from '../mockEmailVerifications'
+import { cancelEmailChange, findVerificationLink, hideExpiredEmailChange, isEmailChangeCoolingDown, isExpiredVerification, isOpenVerification, issueVerificationLink, resendVerificationLink } from '../mockEmailVerifications'
 import { departmentNameOf, memberCountOf } from '../mockMembers'
 import { completeReset, findResetLink, issueResetLink, resetLinkStatus, revokeResetLinks, toResetLink } from '../mockPasswordResets'
 import { positionTitlesOf } from '../mockPermissions'
@@ -146,6 +146,16 @@ export const accountHandlers = [
     return HttpResponse.json({ email }, { status: 201 })
   }),
 
+  http.post(`${API}/auth/email-verification-requests`, async ({ request }) => {
+    await networkDelay()
+    if (!hasValidCsrf(request)) return csrfRejected()
+    const body = (await request.json()) as { email?: string }
+    const email = (body.email ?? '').trim().toLowerCase()
+    const user = db.users.find((candidate) => candidate.email.toLowerCase() === email && candidate.status === 'PENDING_VERIFICATION')
+    if (user) resendVerificationLink(user)
+    return new HttpResponse(null, { status: 202 })
+  }),
+
   http.post(`${API}/auth/email-verifications/:token/completion`, async ({ request, params }) => {
     await networkDelay()
     if (!hasValidCsrf(request)) return csrfRejected()
@@ -154,6 +164,9 @@ export const accountHandlers = [
     if (!verification || !user) return problem(404, 'Liên kết xác thực không đúng. Mở lại liên kết trong email.', 'VERIFICATION_LINK_NOT_FOUND')
     if (!isOpenVerification(verification)) {
       return problem(422, 'Liên kết xác thực đã được dùng hoặc đã được thay bằng liên kết mới hơn.', 'VERIFICATION_LINK_USED')
+    }
+    if (isExpiredVerification(verification)) {
+      return problem(422, 'Liên kết xác thực đã hết hạn. Yêu cầu gửi lại để nhận liên kết khác.', 'VERIFICATION_LINK_EXPIRED')
     }
     if (verification.newEmail === null) {
       if (user.status === 'PENDING_VERIFICATION') user.status = 'ACTIVE'
@@ -217,6 +230,7 @@ export const accountHandlers = [
     await networkDelay()
     const user = currentUser()
     if (!user.ok) return user.response
+    hideExpiredEmailChange(user.value)
     return HttpResponse.json(toProfile(user.value))
   }),
 

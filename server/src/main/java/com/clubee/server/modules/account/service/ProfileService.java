@@ -33,6 +33,8 @@ public class ProfileService {
 
 	private final Clock clock;
 
+	private final VerificationProperties verification;
+
 	@Transactional(readOnly = true)
 	public ProfileResponse get(UUID accountId) {
 		return describe(accountService.getCurrent(accountId));
@@ -68,8 +70,8 @@ public class ProfileService {
 		if (tokenService.issuedWithin(accountId, TokenPurpose.CHANGE_EMAIL, AccountTokenService.MAIL_COOLDOWN)) {
 			throw new BusinessException(ErrorCode.TOO_MANY_REQUESTS).withDetail("error.account.emailChangeCooldown");
 		}
-		String token = tokenService.issue(accountId, TokenPurpose.CHANGE_EMAIL, newEmail, null);
-		mails.emailChange(newEmail, account.getFullName(), token);
+		String token = tokenService.issue(accountId, TokenPurpose.CHANGE_EMAIL, newEmail, verification.linkLifetime());
+		mails.emailChange(newEmail, account.getFullName(), token, verification.linkLifetime());
 		account.touchProfile();
 		accountRepository.saveAndFlush(account);
 		return new EmailChangeReceipt(newEmail);

@@ -50,6 +50,10 @@ springdoc:
 clubee:
   web:
     base-url: ${APP_BASE_URL:http://localhost:5173}
+  account:
+    verification:
+      link-lifetime: ${VERIFICATION_LINK_LIFETIME:24h}
+      resend-interval: ${VERIFICATION_RESEND_INTERVAL:15m}
   mail:
     from: ${MAIL_FROM:no-reply@clubee.local}
     dispatch-delay: 5s

@@ -17,6 +17,7 @@ import com.clubee.server.modules.account.entity.Account;
 import com.clubee.server.modules.account.entity.TokenPurpose;
 import com.clubee.server.modules.account.repository.AccountRepository;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -35,6 +36,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 class ProfileServiceTest {
+
+	private static final Duration LIFETIME = Duration.ofHours(24);
 
 	private final UUID accountId = UUID.randomUUID();
 
@@ -60,7 +63,8 @@ class ProfileServiceTest {
 	void setUp() {
 		AccountService accountService = new AccountService(accountRepository, passwordEncoder, emailVerificationService);
 		service = new ProfileService(accountRepository, accountService, tokenService, mails,
-			Clock.fixed(Instant.parse("2026-12-08T03:00:00Z"), ZoneOffset.UTC));
+			Clock.fixed(Instant.parse("2026-12-08T03:00:00Z"), ZoneOffset.UTC),
+			new VerificationProperties(LIFETIME, Duration.ofMinutes(15)));
 		account = Account.register("an@example.com", "Nguyễn An", passwordEncoder.encode("matkhau123"));
 		account.activate();
 		ReflectionTestUtils.setField(account, "id", accountId);
@@ -111,11 +115,11 @@ class ProfileServiceTest {
 
 	@Test
 	void emailChangeMailsTheNewAddressAndKeepsTheOldOne() {
-		when(tokenService.issue(accountId, TokenPurpose.CHANGE_EMAIL, "moi@example.com", null)).thenReturn("raw");
+		when(tokenService.issue(accountId, TokenPurpose.CHANGE_EMAIL, "moi@example.com", LIFETIME)).thenReturn("raw");
 
 		service.requestEmailChange(accountId, new EmailChangeRequest(" Moi@example.com ", "matkhau123"));
 
-		verify(mails).emailChange("moi@example.com", "Nguyễn An", "raw");
+		verify(mails).emailChange("moi@example.com", "Nguyễn An", "raw", LIFETIME);
 		assertThat(account.getEmail()).isEqualTo("an@example.com");
 		assertThat(account.getProfileVersion()).isEqualTo(1);
 	}

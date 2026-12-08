@@ -2,13 +2,19 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { useLocation, useNavigate } from 'react-router'
-import { getErrorMessage } from '@/api/apiError'
+import { ApiError, getErrorMessage } from '@/api/apiError'
 import { demoAccounts } from '@/api/mocks/demoAccounts'
 import { USE_MOCK } from '@/api/mockMode'
 import { clearUserScopedQueries, sessionQueryKey } from '@/api/queryClient'
 import { accountRepository } from '../model/accountRepository'
 import { loginSchema, type LoginValues } from './accountSchemas'
 import { resolveRedirect } from './redirect'
+
+async function demoMailboxLink(email: string): Promise<string | null | undefined> {
+  if (!USE_MOCK) return undefined
+  const { latestVerificationLinkFor } = await import('@/api/mocks/mockEmailVerifications')
+  return latestVerificationLinkFor(email)
+}
 
 export function useLoginViewModel() {
   const navigate = useNavigate()
@@ -27,9 +33,30 @@ export function useLoginViewModel() {
     },
   })
 
+  const resend = useMutation({
+    mutationFn: async (email: string) => {
+      await accountRepository.requestEmailVerification(email)
+      return { demoLink: await demoMailboxLink(email) }
+    },
+    meta: { silentError: true, authRequest: true },
+  })
+  const unverified = mutation.error instanceof ApiError && mutation.error.code === 'EMAIL_NOT_VERIFIED'
+
   return {
     form,
-    submit: form.handleSubmit((values) => mutation.mutate(values)),
+    submit: form.handleSubmit((values) => {
+      resend.reset()
+      mutation.mutate(values)
+    }),
+    verification: unverified
+      ? {
+          send: () => resend.mutate(mutation.variables?.email ?? ''),
+          pending: resend.isPending,
+          sent: resend.isSuccess,
+          errorMessage: resend.error ? getErrorMessage(resend.error) : null,
+          demoLink: resend.data?.demoLink,
+        }
+      : null,
     pending: mutation.isPending,
     errorMessage: mutation.error ? getErrorMessage(mutation.error) : null,
     demoAccounts: USE_MOCK ? demoAccounts : [],

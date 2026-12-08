@@ -30,6 +30,16 @@ class AccountTokenServiceTest {
 	@Mock
 	private AccountTokenRepository repository;
 
+	@Test
+	void pendingEmailIgnoresExpiredLink() {
+		UUID accountId = UUID.randomUUID();
+		when(repository.findByAccountIdAndPurposeAndUsedAtIsNullAndRevokedAtIsNull(accountId, TokenPurpose.CHANGE_EMAIL))
+			.thenReturn(List.of(AccountToken.issue(accountId, TokenPurpose.CHANGE_EMAIL, "hash", "moi@example.com", NOW)));
+		AccountTokenService service = new AccountTokenService(repository, Clock.fixed(NOW, ZoneOffset.UTC));
+
+		assertThat(service.pendingEmail(accountId)).isEmpty();
+	}
+
 	@ParameterizedTest
 	@CsvSource({"59, true", "60, false"})
 	void issuedWithinLooksAtTheAgeOfOpenTokens(long ageSeconds, boolean expected) {

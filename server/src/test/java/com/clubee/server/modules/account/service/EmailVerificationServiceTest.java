@@ -3,6 +3,7 @@ package com.clubee.server.modules.account.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.clubee.server.common.exception.BusinessException;
@@ -13,6 +14,7 @@ import com.clubee.server.modules.account.entity.AccountToken;
 import com.clubee.server.modules.account.entity.TokenPurpose;
 import com.clubee.server.modules.account.repository.AccountRepository;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Optional;
@@ -29,6 +31,10 @@ class EmailVerificationServiceTest {
 
 	private static final Instant NOW = Instant.parse("2026-12-08T03:00:00Z");
 
+	private static final Duration LIFETIME = Duration.ofHours(24);
+
+	private static final Duration INTERVAL = Duration.ofMinutes(15);
+
 	private final UUID accountId = UUID.randomUUID();
 
 	@Mock
@@ -44,17 +50,18 @@ class EmailVerificationServiceTest {
 
 	@BeforeEach
 	void setUp() {
-		service = new EmailVerificationService(accountRepository, tokenService, mails, Clock.fixed(NOW, ZoneOffset.UTC));
+		service = new EmailVerificationService(accountRepository, tokenService, mails, Clock.fixed(NOW, ZoneOffset.UTC),
+			new VerificationProperties(LIFETIME, INTERVAL));
 	}
 
 	@Test
-	void startIssuesTokenThatNeverExpiresAndMailsIt() {
+	void startIssuesTokenWithLifetimeAndMailsIt() {
 		Account account = account();
-		when(tokenService.issue(accountId, TokenPurpose.VERIFY_EMAIL, null, null)).thenReturn("raw");
+		when(tokenService.issue(accountId, TokenPurpose.VERIFY_EMAIL, null, LIFETIME)).thenReturn("raw");
 
 		service.start(account);
 
-		verify(mails).emailVerification("an@example.com", "Nguyễn An", "raw");
+		verify(mails).emailVerification("an@example.com", "Nguyễn An", "raw", LIFETIME);
 	}
 
 	@Test
@@ -128,6 +135,45 @@ class EmailVerificationServiceTest {
 		when(tokenService.find("raw")).thenReturn(Optional.of(token));
 
 		assertError(ErrorCode.VERIFICATION_LINK_USED);
+	}
+
+	@Test
+	void completeRejectsExpiredToken() {
+		when(tokenService.find("raw")).thenReturn(Optional.of(
+			AccountToken.issue(accountId, TokenPurpose.VERIFY_EMAIL, "hash", null, NOW)));
+
+		assertError(ErrorCode.VERIFICATION_LINK_EXPIRED);
+	}
+
+	@Test
+	void resendMailsPendingAccount() {
+		when(accountRepository.findForUpdateByEmailIgnoreCase("an@example.com")).thenReturn(Optional.of(account()));
+		when(tokenService.issue(accountId, TokenPurpose.VERIFY_EMAIL, null, LIFETIME)).thenReturn("raw");
+
+		service.resend(" AN@example.com ");
+
+		verify(mails).emailVerification("an@example.com", "Nguyễn An", "raw", LIFETIME);
+	}
+
+	@Test
+	void resendStaysSilentWithinTheInterval() {
+		when(accountRepository.findForUpdateByEmailIgnoreCase("an@example.com")).thenReturn(Optional.of(account()));
+		when(tokenService.issuedWithin(accountId, TokenPurpose.VERIFY_EMAIL, INTERVAL)).thenReturn(true);
+
+		service.resend("an@example.com");
+
+		verifyNoInteractions(mails);
+	}
+
+	@Test
+	void resendStaysSilentForActiveAccount() {
+		Account account = account();
+		account.activate();
+		when(accountRepository.findForUpdateByEmailIgnoreCase("an@example.com")).thenReturn(Optional.of(account));
+
+		service.resend("an@example.com");
+
+		verifyNoInteractions(tokenService, mails);
 	}
 
 	private void assertError(ErrorCode expected) {

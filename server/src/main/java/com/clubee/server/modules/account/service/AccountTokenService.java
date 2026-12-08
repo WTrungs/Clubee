@@ -60,6 +60,7 @@ public class AccountTokenService {
 	public Optional<String> pendingEmail(UUID accountId) {
 		return repository.findByAccountIdAndPurposeAndUsedAtIsNullAndRevokedAtIsNull(accountId, TokenPurpose.CHANGE_EMAIL)
 			.stream()
+			.filter(token -> !token.isExpired(clock.instant()))
 			.map(AccountToken::getNewEmail)
 			.findFirst();
 	}

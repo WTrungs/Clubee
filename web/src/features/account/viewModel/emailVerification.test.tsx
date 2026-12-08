@@ -72,11 +72,28 @@ describe('xác thực email (FR-ACC-01)', () => {
     })
   })
 
+  it('gửi lại thư chỉ khi đã đủ 15 phút, liên kết quá 24 giờ thì hết hạn', async () => {
+    const link = await registerAndReadLink()
+    await accountRepository.requestEmailVerification(EMAIL)
+    expect(latestVerificationLinkFor(EMAIL)).toBe(link)
+
+    const first = db.emailVerifications.at(-1)
+    if (!first) throw new Error('thiếu liên kết')
+    first.createdAt = new Date(Date.now() - 16 * 60_000).toISOString()
+    first.expiresAt = new Date(Date.now() - 1000).toISOString()
+    await expect(accountRepository.completeEmailVerification(first.token)).rejects.toMatchObject({ status: 422, code: 'VERIFICATION_LINK_EXPIRED' })
+
+    await accountRepository.requestEmailVerification(EMAIL)
+    expect(latestVerificationLinkFor(EMAIL)).not.toBe(link)
+    await expect(accountRepository.completeEmailVerification(first.token)).rejects.toMatchObject({ code: 'VERIFICATION_LINK_USED' })
+  })
+
   it('chọn màn hình theo token và lỗi của máy chủ', () => {
     expect(verifyEmailState({ token: '', done: false, error: null })).toBe('missing')
     expect(verifyEmailState({ token: 't', done: false, error: null })).toBe('ready')
     expect(verifyEmailState({ token: 't', done: false, error: new ApiError(409, { code: 'EMAIL_TAKEN' }) })).toBe('emailTaken')
     expect(verifyEmailState({ token: 't', done: false, error: new ApiError(0) })).toBe('ready')
+    expect(verifyEmailState({ token: 't', done: false, error: new ApiError(422, { code: 'VERIFICATION_LINK_EXPIRED' }) })).toBe('expired')
     expect(verifyEmailState({ token: 't', done: true, error: null })).toBe('done')
   })
 })

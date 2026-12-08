@@ -10,6 +10,10 @@ const deadEnds: Partial<Record<VerifyEmailState, { title: string; text: string }
   missing: { title: 'Thiếu liên kết xác thực', text: 'Mở đúng liên kết trong email xác thực.' },
   notFound: { title: 'Liên kết không đúng', text: 'Liên kết có thể bị cắt mất một phần khi sao chép. Mở lại liên kết trong email.' },
   used: { title: 'Liên kết đã được dùng', text: 'Email có thể đã được xác thực. Hãy thử đăng nhập.' },
+  expired: {
+    title: 'Liên kết đã hết hạn',
+    text: 'Đăng nhập để gửi lại thư xác thực. Nếu bạn đang đổi email, hãy yêu cầu lại trong hồ sơ.',
+  },
   emailTaken: { title: 'Email đã thuộc tài khoản khác', text: 'Không đổi được sang email này. Hãy chọn một email khác trong hồ sơ.' },
 }
 

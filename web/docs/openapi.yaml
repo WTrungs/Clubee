@@ -112,6 +112,31 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /auth/email-verification-requests:
+    post:
+      tags: [ACC]
+      operationId: requestEmailVerification
+      summary: Gửi lại thư xác thực (FR-ACC-01)
+      description: |
+        Không cần đăng nhập. Trả 202 với mọi email để không lộ email nào đã đăng ký. Chỉ tài khoản Chờ xác thực được gửi,
+        và chỉ khi lần gửi trước đã quá khoảng cách tối thiểu (mặc định 15 phút, máy chủ cấu hình được). Khi có thư mới,
+        liên kết cũ mất hiệu lực.
+        Lỗi: 403 `CSRF`.
+      security:
+        - csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+      responses:
+        '202':
+          description: Đã nhận yêu cầu.
+        '403': { $ref: '#/components/responses/Forbidden' }
   /auth/email-verifications/{token}/completion:
     post:
       tags: [ACC]
@@ -119,8 +144,10 @@ paths:
       summary: Xác thực email qua liên kết (FR-ACC-01, FR-ACC-05)
       description: |
         Không cần đăng nhập. Liên kết đăng ký chuyển tài khoản từ Chờ xác thực sang Hoạt động; liên kết đổi email làm
-        email mới có hiệu lực và hủy liên kết đặt lại mật khẩu đang mở. Liên kết dùng một lần, không hết hạn.
-        Lỗi: 403 `CSRF`; 404 `VERIFICATION_LINK_NOT_FOUND`; 422 `VERIFICATION_LINK_USED`, `ACCOUNT_LOCKED` (đổi email);
+        email mới có hiệu lực và hủy liên kết đặt lại mật khẩu đang mở. Liên kết dùng một lần, mặc định hết hạn sau 24 giờ
+        (máy chủ cấu hình được).
+        Lỗi: 403 `CSRF`; 404 `VERIFICATION_LINK_NOT_FOUND`; 422 `VERIFICATION_LINK_USED`, `VERIFICATION_LINK_EXPIRED`,
+        `ACCOUNT_LOCKED` (đổi email);
         409 `EMAIL_TAKEN` (đổi email).
       security:
         - csrfHeader: []

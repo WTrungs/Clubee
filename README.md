@@ -63,6 +63,7 @@ Chạy ở gốc repo: `docker compose up --build`, hoặc thêm `--watch` để
 
 - Server không gửi thư ra ngoài khi develop. Thư xác thực email, đặt lại mật khẩu, đổi email nằm ở Mailpit (http://localhost:8025); mở thư và bấm liên kết trong đó.
 - Thư được gửi sau vài giây. Gửi lỗi thì thử lại tối đa 3 lần (sau 1, 5, 15 phút).
+- Liên kết xác thực email hết hạn sau 24 giờ. Chưa xác thực thì đăng nhập rồi bấm "Gửi lại thư xác thực"; mỗi tài khoản gửi lại cách lần trước ít nhất 15 phút, khi có thư mới thì liên kết cũ mất hiệu lực. Đổi hai thời gian này bằng `VERIFICATION_LINK_LIFETIME`, `VERIFICATION_RESEND_INTERVAL` trong `server/.env`.
 - Thư đặt lại mật khẩu và thư đổi email được giới hạn riêng: mỗi loại tối đa một thư trong 60 giây cho một tài khoản.
 - Ảnh đại diện lưu ở SeaweedFS, dữ liệu nằm trong volume `seaweedfs-data`. Server bỏ metadata của ảnh trước khi lưu.
 - Cấu hình SMTP và S3 khác mặc định: xem các biến trong `server/.env.example`. Để trống `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` thì SeaweedFS không yêu cầu xác thực, chỉ dùng cách này khi develop.

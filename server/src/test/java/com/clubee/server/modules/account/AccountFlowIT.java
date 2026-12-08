@@ -230,6 +230,40 @@ class AccountFlowIT {
 			Integer.class, "dung@example.com", "%/reset-password?token=%")).isEqualTo(1);
 	}
 
+	@Test
+	void expiredVerificationLinkCanBeReplaced() throws Exception {
+		send("GET", "/me", null);
+		send("POST", "/auth/register", """
+			{"fullName": "Đỗ Giang", "email": "giang@example.com", "password": "matkhau123"}
+			""");
+		String first = mailedToken("giang@example.com", "verify-email");
+		String resend = """
+			{"email": "GIANG@example.com"}
+			""";
+
+		assertThat(send("POST", "/auth/email-verification-requests", resend).statusCode()).isEqualTo(202);
+		assertThat(mailCount("giang@example.com")).isEqualTo(1);
+
+		jdbcTemplate.update("""
+			UPDATE account_token SET created_at = created_at - INTERVAL '2 days', expires_at = expires_at - INTERVAL '2 days'
+			WHERE account_id = (SELECT id FROM account WHERE email = ?)
+			""", "giang@example.com");
+		HttpResponse<String> expired = send("POST", "/auth/email-verifications/" + first + "/completion", null);
+		assertThat(expired.statusCode()).isEqualTo(422);
+		assertThat(json(expired).path("code").asString()).isEqualTo("VERIFICATION_LINK_EXPIRED");
+
+		assertThat(send("POST", "/auth/email-verification-requests", resend).statusCode()).isEqualTo(202);
+		assertThat(mailCount("giang@example.com")).isEqualTo(2);
+		assertThat(json(send("POST", "/auth/email-verifications/" + first + "/completion", null)).path("code").asString())
+			.isEqualTo("VERIFICATION_LINK_USED");
+		String second = mailedToken("giang@example.com", "verify-email");
+		assertThat(send("POST", "/auth/email-verifications/" + second + "/completion", null).statusCode()).isEqualTo(204);
+	}
+
+	private int mailCount(String recipient) {
+		return jdbcTemplate.queryForObject("SELECT count(*) FROM mail_outbox WHERE recipient = ?", Integer.class, recipient);
+	}
+
 	private String mailedToken(String recipient, String page) {
 		String body = jdbcTemplate.queryForObject(
 			"SELECT body FROM mail_outbox WHERE recipient = ? AND body LIKE ? ORDER BY created_at DESC LIMIT 1",

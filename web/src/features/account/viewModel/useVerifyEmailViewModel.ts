@@ -5,7 +5,7 @@ import { sessionQueryKey } from '@/api/queryClient'
 import { accountRepository } from '../model/accountRepository'
 import { useSession } from './useSession'
 
-export type VerifyEmailState = 'missing' | 'ready' | 'done' | 'notFound' | 'used' | 'emailTaken'
+export type VerifyEmailState = 'missing' | 'ready' | 'done' | 'notFound' | 'used' | 'expired' | 'emailTaken'
 
 export function verifyEmailState({ token, done, error }: { token: string; done: boolean; error: unknown }): VerifyEmailState {
   if (done) return 'done'
@@ -13,6 +13,7 @@ export function verifyEmailState({ token, done, error }: { token: string; done: 
   if (error instanceof ApiError) {
     if (error.code === 'VERIFICATION_LINK_NOT_FOUND') return 'notFound'
     if (error.code === 'VERIFICATION_LINK_USED') return 'used'
+    if (error.code === 'VERIFICATION_LINK_EXPIRED') return 'expired'
     if (error.code === 'EMAIL_TAKEN') return 'emailTaken'
   }
   return 'ready'

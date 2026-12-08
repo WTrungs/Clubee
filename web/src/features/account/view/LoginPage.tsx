@@ -8,6 +8,7 @@ import { FormAlert } from "@/shared/ui/FormAlert";
 import { FormField } from "@/shared/ui/FormField";
 import { Input } from "@/shared/ui/Input";
 import { useLoginViewModel } from "../viewModel/useLoginViewModel";
+import { DemoMailbox } from "./DemoMailbox";
 import { PasswordInput } from "./PasswordInput";
 
 export function LoginPage() {
@@ -55,6 +56,23 @@ export function LoginPage() {
           />
         </FormField>
         <FormAlert message={vm.errorMessage} />
+        {vm.verification && (
+          <div className="space-y-2">
+            {vm.verification.sent ? (
+              <p role="status" className="text-sm text-muted-foreground">
+                Nếu tài khoản đang chờ xác thực và lần gửi trước đã đủ lâu, thư mới sẽ tới trong ít phút. Kiểm tra cả mục thư rác.
+              </p>
+            ) : (
+              <Button type="button" variant="outline" className="w-full" loading={vm.verification.pending} onClick={vm.verification.send}>
+                Gửi lại thư xác thực
+              </Button>
+            )}
+            <FormAlert message={vm.verification.errorMessage} />
+            {vm.verification.demoLink !== undefined && (
+              <DemoMailbox link={vm.verification.demoLink} linkLabel="Mở liên kết xác thực" />
+            )}
+          </div>
+        )}
         <Button type="submit" size="lg" className="w-full" loading={vm.pending}>
           Đăng nhập
           {!vm.pending && <ArrowRight aria-hidden />}
