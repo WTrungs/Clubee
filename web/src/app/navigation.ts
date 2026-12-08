@@ -43,6 +43,7 @@ export interface NavItem {
 export interface NavSection {
   title: string
   items: NavItem[]
+  collapsible?: boolean
 }
 
 /** Admin chỉ có khu quản trị (SRS 3.4); người dùng có mục cá nhân và mục của CLB đang mở; khách của sự kiện chỉ có mục Sự kiện. */
@@ -80,27 +81,48 @@ export function buildNavigation(
   if (clubId && viewerRole === 'EVENT_GUEST') {
     sections.push({ title: clubName ?? 'CLB', items: [{ to: `/clubs/${clubId}/events`, label: 'Sự kiện', icon: CalendarDays }] })
   } else if (clubId) {
-    sections.push({
-      title: clubName ?? 'CLB',
-      items: [
-        { to: `/clubs/${clubId}`, label: 'Tổng quan', icon: LayoutDashboard, end: true },
-        { to: `/clubs/${clubId}/members`, label: 'Thành viên', icon: UsersRound, countKey: 'members' },
-        { to: `/clubs/${clubId}/structure`, label: 'Cơ cấu', icon: Network },
-        ...(clubActions.includes('VIEW_PERMISSIONS') ? [{ to: `/clubs/${clubId}/roles`, label: 'Phân quyền', icon: KeyRound }] : []),
-        { to: `/clubs/${clubId}/terms`, label: 'Nhiệm kỳ', icon: CalendarRange, countKey: 'terms' },
-        { to: `/clubs/${clubId}/events`, label: 'Sự kiện', icon: CalendarDays, countKey: 'events' },
-        { to: `/clubs/${clubId}/sessions`, label: 'Sinh hoạt', icon: CalendarCheck, countKey: 'sessions' },
-        { to: `/clubs/${clubId}/tasks`, label: 'Công việc', icon: KanbanSquare, countKey: 'tasks' },
-        { to: `/clubs/${clubId}/news`, label: 'Tin tức', icon: Newspaper },
-        { to: `/clubs/${clubId}/documents`, label: 'Tài liệu', icon: FolderOpen },
-        { to: `/clubs/${clubId}/assets`, label: 'Tài sản', icon: Boxes, countKey: 'assets' },
-        { to: `/clubs/${clubId}/contributions`, label: 'Điểm đóng góp', icon: Award },
-        { to: `/clubs/${clubId}/finance`, label: 'Tài chính', icon: Wallet, countKey: 'finance' },
-        // Mục quản lý chỉ hiện khi máy chủ cho phép; trang vẫn tự kiểm quyền.
-        ...(clubActions.some((action) => REPORT_ACTIONS.includes(action)) ? [{ to: `/clubs/${clubId}/reports`, label: 'Báo cáo', icon: ChartPie }] : []),
-        ...(clubActions.includes('MANAGE_RECRUITMENT') || clubActions.includes('VIEW_JUDGING') ? [{ to: `/clubs/${clubId}/recruitments`, label: 'Tuyển thành viên', icon: UserPlus, countKey: 'recruitments' as const }] : []),
-      ],
-    })
+    const club = `/clubs/${clubId}`
+    sections.push({ title: clubName ?? 'CLB', items: [{ to: club, label: 'Tổng quan', icon: LayoutDashboard, end: true }] })
+    // Mục quản lý chỉ hiện khi máy chủ cho phép; trang vẫn tự kiểm quyền.
+    const groups: NavSection[] = [
+      {
+        title: 'Hoạt động',
+        items: [
+          { to: `${club}/events`, label: 'Sự kiện', icon: CalendarDays, countKey: 'events' },
+          { to: `${club}/sessions`, label: 'Sinh hoạt', icon: CalendarCheck, countKey: 'sessions' },
+          { to: `${club}/tasks`, label: 'Công việc', icon: KanbanSquare, countKey: 'tasks' },
+          { to: `${club}/news`, label: 'Tin tức', icon: Newspaper },
+        ],
+      },
+      {
+        title: 'Nhân sự',
+        items: [
+          { to: `${club}/members`, label: 'Thành viên', icon: UsersRound, countKey: 'members' },
+          ...(clubActions.includes('MANAGE_RECRUITMENT') || clubActions.includes('VIEW_JUDGING')
+            ? [{ to: `${club}/recruitments`, label: 'Tuyển thành viên', icon: UserPlus, countKey: 'recruitments' as const }]
+            : []),
+          { to: `${club}/structure`, label: 'Cơ cấu', icon: Network },
+          { to: `${club}/contributions`, label: 'Điểm đóng góp', icon: Award },
+        ],
+      },
+      {
+        title: 'Nguồn lực',
+        items: [
+          { to: `${club}/finance`, label: 'Tài chính', icon: Wallet, countKey: 'finance' },
+          { to: `${club}/assets`, label: 'Tài sản', icon: Boxes, countKey: 'assets' },
+          { to: `${club}/documents`, label: 'Tài liệu', icon: FolderOpen },
+        ],
+      },
+      {
+        title: 'Quản trị',
+        items: [
+          { to: `${club}/terms`, label: 'Nhiệm kỳ', icon: CalendarRange, countKey: 'terms' },
+          ...(clubActions.includes('VIEW_PERMISSIONS') ? [{ to: `${club}/roles`, label: 'Phân quyền', icon: KeyRound }] : []),
+          ...(clubActions.some((action) => REPORT_ACTIONS.includes(action)) ? [{ to: `${club}/reports`, label: 'Báo cáo', icon: ChartPie }] : []),
+        ],
+      },
+    ]
+    sections.push(...groups.filter((group) => group.items.length > 0).map((group) => ({ ...group, collapsible: true })))
   }
   return sections
 }

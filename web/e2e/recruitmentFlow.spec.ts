@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { closeFilters, expectNoHorizontalScroll, loginAs, openFilters, openNavLink, settleToast, snap } from './helpers.ts'
+import { closeFilters, expandNavGroups, expectNoHorizontalScroll, loginAs, openFilters, openNavLink, settleToast, snap } from './helpers.ts'
 
 // Năm sau để đợt mới luôn ở Sắp mở.
 const year = new Date().getFullYear() + 1
@@ -267,6 +267,7 @@ test.describe('Tuyển thành viên', () => {
     await loginAs(page, 'vy.hoang@demo.test')
     await page.goto('/clubs/c-guitar')
     if ((page.viewportSize()?.width ?? 1440) < 1024) await page.getByRole('button', { name: 'Mở menu' }).click()
+    await expandNavGroups(page)
     const nav = page.getByRole('navigation', { name: 'Điều hướng chính' }).filter({ visible: true }).first()
     await expect(nav.getByRole('link', { name: 'Tài chính', exact: true })).toBeVisible()
     await expect(nav.getByRole('link', { name: 'Tuyển thành viên', exact: true })).toHaveCount(0)

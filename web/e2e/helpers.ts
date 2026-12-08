@@ -52,10 +52,26 @@ export async function snap(page: Page, testInfo: TestInfo, name: string, { fullP
 }
 
 /** Đi tới trang qua menu trong app (không tải lại trang, nên dữ liệu mock vừa ghi vẫn còn); màn hẹp thì mở drawer trước. */
+export async function expandNavGroups(page: Page): Promise<void> {
+  const nav = page.getByRole('navigation', { name: 'Điều hướng chính' }).filter({ visible: true }).first()
+  await expect(nav.locator('button[aria-expanded]').first()).toBeVisible()
+  const closed = nav.locator('button[aria-expanded="false"]')
+  while ((await closed.count()) > 0) await closed.first().click()
+}
+
 export async function openNavLink(page: Page, name: string): Promise<void> {
   // Menu dạng drawer chỉ có dưới 1024 px (lg).
   if ((page.viewportSize()?.width ?? 1440) < 1024) await page.getByRole('button', { name: 'Mở menu' }).click()
-  await page.getByRole('navigation', { name: 'Điều hướng chính' }).getByRole('link', { name, exact: true }).filter({ visible: true }).first().click()
+  const nav = page.getByRole('navigation', { name: 'Điều hướng chính' }).filter({ visible: true }).first()
+  const link = nav.getByRole('link', { name, exact: true }).first()
+  await expect(async () => {
+    if ((await link.count()) === 0) {
+      const closed = nav.locator('button[aria-expanded="false"]')
+      while ((await closed.count()) > 0) await closed.first().click()
+    }
+    await expect(link).toBeVisible({ timeout: 1000 })
+  }).toPass({ timeout: 15_000 })
+  await link.click()
 }
 
 /** Đổi người dùng bằng menu trong app (không tải lại trang) để dữ liệu mock vừa ghi vẫn còn. */

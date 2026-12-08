@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { loginAs, settleToast, snap } from './helpers.ts'
+import { expectNoHorizontalScroll, loginAs, settleToast, snap } from './helpers.ts'
 
 test.describe('Thanh bên', () => {
   test('thu gọn thanh bên, rê chuột vào icon thấy tên mục, tải lại vẫn thu gọn', async ({ page }, testInfo) => {
@@ -29,6 +29,36 @@ test.describe('Thanh bên', () => {
   })
 })
 
+test.describe('Nhóm mục CLB', () => {
+  test('mặc định chỉ mở nhóm của trang đang xem, đóng mở được, tải lại vẫn nhớ', async ({ page }, testInfo) => {
+    const openMenu = async () => {
+      if ((page.viewportSize()?.width ?? 1440) < 1024) await page.getByRole('button', { name: 'Mở menu' }).click()
+    }
+    await loginAs(page, 'anh.nguyen@demo.test')
+    await page.goto('/clubs/c-guitar/members')
+    await openMenu()
+    const nav = page.getByRole('navigation', { name: 'Điều hướng chính' }).filter({ visible: true }).first()
+    await expect(nav.getByRole('button', { name: 'Nhân sự', exact: true })).toHaveAttribute('aria-expanded', 'true')
+    await expect(nav.getByRole('link', { name: 'Thành viên', exact: true })).toBeVisible()
+    const resources = nav.getByRole('button', { name: 'Nguồn lực', exact: true })
+    await expect(resources).toHaveAttribute('aria-expanded', 'false')
+    await expect(nav.getByRole('link', { name: 'Tài chính', exact: true })).toHaveCount(0)
+    await resources.click()
+    await expect(nav.getByRole('link', { name: 'Tài chính', exact: true })).toBeVisible()
+    await nav.getByRole('button', { name: 'Hoạt động', exact: true }).click()
+    await expect(nav.getByRole('link', { name: 'Sự kiện', exact: true })).toBeVisible()
+    await expectNoHorizontalScroll(page)
+    await snap(page, testInfo, 'navGroups', { fullPage: false })
+
+    await page.reload()
+    await openMenu()
+    await expect(nav.getByRole('link', { name: 'Tài chính', exact: true })).toBeVisible()
+    await expect(nav.getByRole('link', { name: 'Sự kiện', exact: true })).toBeVisible()
+    await expect(nav.getByRole('button', { name: 'Quản trị', exact: true })).toHaveAttribute('aria-expanded', 'false')
+    await expect(nav.getByRole('link', { name: 'Nhiệm kỳ', exact: true })).toHaveCount(0)
+  })
+})
+
 test.describe('Số việc đang chờ', () => {
   test('menu có số việc chờ của mục, xử lý xong thì số giảm; thanh bên thu gọn còn chấm', async ({ page }, testInfo) => {
     const narrow = (page.viewportSize()?.width ?? 1440) < 1024
@@ -51,9 +81,12 @@ test.describe('Số việc đang chờ', () => {
     let link = await assetsLink()
     await expect(link).toHaveAccessibleDescription('3 việc đang chờ bạn xử lý')
     await expect(link).toContainText('3')
-    await expect(page.getByRole('navigation', { name: 'Điều hướng chính' }).getByRole('link', { name: 'Thành viên', exact: true }).filter({ visible: true })).toHaveAccessibleDescription(
-      '3 việc đang chờ bạn xử lý',
-    )
+    const nav = page.getByRole('navigation', { name: 'Điều hướng chính' }).filter({ visible: true }).first()
+    const people = nav.getByRole('button', { name: 'Nhân sự', exact: true })
+    await expect(people).toHaveAttribute('aria-expanded', 'false')
+    await expect(people).toHaveAccessibleDescription(/việc đang chờ bạn xử lý$/)
+    await people.click()
+    await expect(nav.getByRole('link', { name: 'Thành viên', exact: true })).toHaveAccessibleDescription('3 việc đang chờ bạn xử lý')
     await snap(page, testInfo, 'navCounts', { fullPage: false })
     await closeMenu()
 

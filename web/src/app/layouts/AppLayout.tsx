@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { Menu, PanelLeftClose, PanelLeftOpen, ScanLine } from 'lucide-react'
+import { ChevronDown, Menu, PanelLeftClose, PanelLeftOpen, ScanLine } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { Link, NavLink, ScrollRestoration, useLocation, useMatch, useOutlet } from 'react-router'
 import { ClubSwitcher } from '@/features/account/view/ClubSwitcher'
 import { UserMenu } from '@/features/account/view/UserMenu'
@@ -14,89 +14,173 @@ import { clubQueryKeys } from '@/features/club/viewModel/useClubDetail'
 import { NotificationBell } from '@/features/notification/view/NotificationBell'
 import { cn } from '@/shared/lib/cn'
 import { ScrollToOnMount, useBackScrollRestore } from '@/shared/hooks/useBackScrollRestore'
-import { pageVariants, spring } from '@/shared/motion/presets'
+import { duration, easeOut, pageVariants, spring } from '@/shared/motion/presets'
 import { Button } from '@/shared/ui/Button'
 import { Logo, LogoMark } from '@/shared/ui/Logo'
 import { Sheet, SheetContent } from '@/shared/ui/Sheet'
 import { Tooltip } from '@/shared/ui/Tooltip'
-import { buildNavigation, type NavSection } from '../navigation'
+import { buildNavigation, type NavItem, type NavSection } from '../navigation'
 import { ThemeToggle } from '../ThemeToggle'
+import { useNavGroups, type NavGroupsViewModel } from './navGroupState'
 import { useSidebarCollapsed } from './sidebarState'
+
+interface NavItemLinkProps {
+  item: NavItem
+  indicatorId: string
+  counts: NavCountsViewModel
+  onNavigate?: () => void
+  collapsed: boolean
+}
+
+function NavItemLink({ item, indicatorId, counts, onNavigate, collapsed }: NavItemLinkProps) {
+  const count = counts.countOf(item.countKey)
+  const descriptionId = `${indicatorId}-${item.to}-count`
+  const link = (
+    <NavLink
+      to={item.to}
+      end={item.end}
+      onClick={onNavigate}
+      aria-describedby={count > 0 ? descriptionId : undefined}
+      // Chuỗi chứ không phải hàm: Tooltip bọc link bằng Slot, Slot chỉ gộp được className dạng chuỗi.
+      className={cn(
+        'relative flex h-11 items-center gap-3 rounded-xl text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground aria-[current=page]:text-on-primary-soft aria-[current=page]:hover:bg-transparent',
+        collapsed ? 'justify-center px-0' : 'px-3',
+      )}
+    >
+      {({ isActive }) => (
+        <>
+          {isActive && <motion.span layoutId={indicatorId} transition={spring} className="pointer-events-none absolute inset-0 rounded-xl bg-primary-soft" />}
+          <item.icon aria-hidden className="relative size-5 shrink-0" />
+          <span className={collapsed ? 'sr-only' : 'relative min-w-0 flex-1 truncate'}>{item.label}</span>
+          {count > 0 &&
+            (collapsed ? (
+              <span aria-hidden className="absolute top-2 right-3 size-2.5 rounded-full bg-destructive ring-2 ring-card" />
+            ) : (
+              <CountBadge count={count} />
+            ))}
+        </>
+      )}
+    </NavLink>
+  )
+  return (
+    <li>
+      {collapsed ? (
+        <Tooltip content={count > 0 ? `${item.label} (${navCountLabel(count)})` : item.label} side="right">
+          {link}
+        </Tooltip>
+      ) : (
+        link
+      )}
+      {count > 0 && (
+        <span id={descriptionId} hidden>
+          {navCountDescription(count)}
+        </span>
+      )}
+    </li>
+  )
+}
+
+function CountBadge({ count }: { count: number }) {
+  return (
+    <span aria-hidden className="relative min-w-5 rounded-full bg-destructive px-1.5 text-center text-2xs leading-5 font-bold tracking-normal text-destructive-foreground tabular-nums">
+      {navCountLabel(count)}
+    </span>
+  )
+}
+
+interface NavGroupProps {
+  section: NavSection
+  open: boolean
+  onToggle: () => void
+  children: ReactNode
+  counts: NavCountsViewModel
+}
+
+function NavGroup({ section, open, onToggle, children, counts }: NavGroupProps) {
+  const listId = useId()
+  const total = section.items.reduce((sum, item) => sum + counts.countOf(item.countKey), 0)
+  const showTotal = !open && total > 0
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        aria-controls={open ? listId : undefined}
+        aria-describedby={showTotal ? `${listId}-count` : undefined}
+        className="flex h-11 w-full items-center gap-2 rounded-xl px-3 text-2xs font-bold tracking-wider text-muted-foreground uppercase transition-colors hover:bg-muted hover:text-foreground lg:h-9"
+      >
+        <span className="min-w-0 flex-1 truncate text-left">{section.title}</span>
+        {showTotal && <CountBadge count={total} />}
+        <ChevronDown aria-hidden className={cn('size-4 shrink-0 transition-transform', !open && '-rotate-90')} />
+      </button>
+      {showTotal && (
+        <span id={`${listId}-count`} hidden>
+          {navCountDescription(total)}
+        </span>
+      )}
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.ul
+            key="items"
+            id={listId}
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: duration.base, ease: easeOut }}
+            className="space-y-1 overflow-hidden"
+          >
+            {children}
+          </motion.ul>
+        )}
+      </AnimatePresence>
+    </div>
+  )
+}
 
 interface NavListProps {
   sections: NavSection[]
   indicatorId: string
   counts: NavCountsViewModel
+  groups: NavGroupsViewModel
   onNavigate?: () => void
   collapsed?: boolean
 }
 
-function NavList({ sections, indicatorId, counts, onNavigate, collapsed = false }: NavListProps) {
+function NavList({ sections, indicatorId, counts, groups, onNavigate, collapsed = false }: NavListProps) {
   return (
-    <nav aria-label="Điều hướng chính" className={collapsed ? 'space-y-3' : 'space-y-6'}>
-      {sections.map((section, index) => (
-        <div key={section.title}>
-          {collapsed ? (
-            <>
+    <nav aria-label="Điều hướng chính">
+      {sections.map((section, index) => {
+        const items = section.items.map((item) => <NavItemLink key={item.to} item={item} indicatorId={indicatorId} counts={counts} onNavigate={onNavigate} collapsed={collapsed} />)
+        if (collapsed) {
+          return (
+            <div key={section.title} className={index > 0 ? 'mt-3' : undefined}>
               <p className="sr-only">{section.title}</p>
               {index > 0 && <div aria-hidden className="mx-2 mb-3 border-t" />}
-            </>
-          ) : (
+              <ul className="space-y-1">{items}</ul>
+            </div>
+          )
+        }
+        if (section.collapsible) {
+          return (
+            <div key={section.title} className="mt-1">
+              {section.items.length > 1 ? (
+                <NavGroup section={section} open={groups.isOpen(section.title)} onToggle={() => groups.toggle(section.title)} counts={counts}>
+                  {items}
+                </NavGroup>
+              ) : (
+                <ul className="space-y-1">{items}</ul>
+              )}
+            </div>
+          )
+        }
+        return (
+          <div key={section.title} className={index > 0 ? 'mt-6' : undefined}>
             <p className="mb-2 truncate px-3 text-2xs font-bold tracking-wider text-muted-foreground uppercase">{section.title}</p>
-          )}
-          <ul className="space-y-1">
-            {section.items.map((item) => {
-              const count = counts.countOf(item.countKey)
-              const descriptionId = `${indicatorId}-${item.to}-count`
-              const link = (
-                <NavLink
-                  to={item.to}
-                  end={item.end}
-                  onClick={onNavigate}
-                  aria-describedby={count > 0 ? descriptionId : undefined}
-                  // Chuỗi chứ không phải hàm: Tooltip bọc link bằng Slot, Slot chỉ gộp được className dạng chuỗi.
-                  className={cn(
-                    'relative flex h-11 items-center gap-3 rounded-xl text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground aria-[current=page]:text-on-primary-soft aria-[current=page]:hover:bg-transparent',
-                    collapsed ? 'justify-center px-0' : 'px-3',
-                  )}
-                >
-                  {({ isActive }) => (
-                    <>
-                      {isActive && <motion.span layoutId={indicatorId} transition={spring} className="pointer-events-none absolute inset-0 rounded-xl bg-primary-soft" />}
-                      <item.icon aria-hidden className="relative size-5 shrink-0" />
-                      <span className={collapsed ? 'sr-only' : 'relative min-w-0 flex-1 truncate'}>{item.label}</span>
-                      {count > 0 &&
-                        (collapsed ? (
-                          <span aria-hidden className="absolute top-2 right-3 size-2.5 rounded-full bg-destructive ring-2 ring-card" />
-                        ) : (
-                          <span aria-hidden className="relative min-w-5 rounded-full bg-destructive px-1.5 text-center text-2xs leading-5 font-bold text-destructive-foreground tabular-nums">
-                            {navCountLabel(count)}
-                          </span>
-                        ))}
-                    </>
-                  )}
-                </NavLink>
-              )
-              return (
-                <li key={item.to}>
-                  {collapsed ? (
-                    <Tooltip content={count > 0 ? `${item.label} (${navCountLabel(count)})` : item.label} side="right">
-                      {link}
-                    </Tooltip>
-                  ) : (
-                    link
-                  )}
-                  {count > 0 && (
-                    <span id={descriptionId} hidden>
-                      {navCountDescription(count)}
-                    </span>
-                  )}
-                </li>
-              )
-            })}
-          </ul>
-        </div>
-      ))}
+            <ul className="space-y-1">{items}</ul>
+          </div>
+        )
+      })}
     </nav>
   )
 }
@@ -117,6 +201,7 @@ export function AppLayout() {
   const memberClub = routeClubId !== undefined && !guestClub && user.accountType !== 'ADMIN' && user.memberships.some((membership) => membership.clubId === routeClubId)
   const club = useQuery({ queryKey: clubQueryKeys.detail(routeClubId ?? ''), queryFn: () => clubRepository.getClub(routeClubId ?? ''), enabled: memberClub })
   const sections = buildNavigation(routeClubId, clubName, user.accountType, guestClub ? 'EVENT_GUEST' : 'MEMBER', memberClub ? (club.data?.allowedActions ?? []) : [])
+  const groups = useNavGroups(sections, location.pathname)
   const admin = user.accountType === 'ADMIN'
   const home = homeOf(user.accountType)
   const counts = useNavCounts(memberClub ? routeClubId : undefined, !admin)
@@ -146,7 +231,7 @@ export function AppLayout() {
           {collapsed ? <LogoMark /> : <Logo />}
         </Link>
         <div className={cn('flex-1 overflow-x-hidden overflow-y-auto py-4', collapsed ? 'px-2' : 'px-3')}>
-          <NavList key={String(collapsed)} sections={sections} indicatorId={collapsed ? 'nav-rail' : 'nav-desktop'} counts={counts} collapsed={collapsed} />
+          <NavList key={String(collapsed)} sections={sections} indicatorId={collapsed ? 'nav-rail' : 'nav-desktop'} counts={counts} groups={groups} collapsed={collapsed} />
         </div>
         <div className={cn('shrink-0 border-t p-2', collapsed && 'flex justify-center')}>
           {collapsed ? (
@@ -221,7 +306,7 @@ export function AppLayout() {
             <Logo />
           </div>
           <div className="px-3 py-4">
-            <NavList sections={sections} indicatorId="nav-mobile" counts={counts} onNavigate={() => setDrawerOpen(false)} />
+            <NavList sections={sections} indicatorId="nav-mobile" counts={counts} groups={groups} onNavigate={() => setDrawerOpen(false)} />
           </div>
         </SheetContent>
       </Sheet>
