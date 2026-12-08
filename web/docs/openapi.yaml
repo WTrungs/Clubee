@@ -10149,7 +10149,7 @@ components:
             version: { type: integer }
     JoinRequest:
       type: object
-      required: [membershipId, applicant, contact, studentId, facultyName, className, introduction, requestedAt, invitedBy, pastMemberships, allowedActions, version]
+      required: [membershipId, applicant, contact, studentId, facultyName, className, introduction, requestedAt, invitedBy, pastMemberships, allowedActions, version, actionRequired]
       properties:
         membershipId: { type: string }
         applicant: { $ref: '#/components/schemas/PersonRef' }
@@ -10172,6 +10172,7 @@ components:
           description: '`APPROVE_PROBATION` chỉ có khi CLB bật bước thử việc (SRS 9.2).'
           items: { $ref: '#/components/schemas/MemberTransitionAction' }
         version: { type: integer }
+        actionRequired: { type: boolean, description: 'Mục đang chờ chính người gọi xử lý. Máy chủ tính cùng điều kiện với số ở NavCounts nên số mục có cờ khớp số trên menu.' }
     JoinRequestPage:
       allOf:
         - $ref: '#/components/schemas/PageMeta'
@@ -10189,7 +10190,7 @@ components:
     LeaveRequest:
       type: object
       description: Yêu cầu xin tạm nghỉ (FR-MEM-07). `CLOSED` khi ban chủ nhiệm đưa người gửi ra khỏi CLB trước khi duyệt.
-      required: [id, membershipId, member, department, reason, status, createdAt, decidedBy, decidedAt, decisionNote, blockers, allowedActions, version]
+      required: [id, membershipId, member, department, reason, status, createdAt, decidedBy, decidedAt, decisionNote, blockers, allowedActions, version, actionRequired]
       properties:
         id: { type: string }
         membershipId: { type: string }
@@ -10216,6 +10217,7 @@ components:
           description: Chỉ khi đang chờ, người xem có quyền quản lý thành viên và không phải người gửi.
           items: { type: string, enum: [APPROVE, REJECT] }
         version: { type: integer }
+        actionRequired: { type: boolean, description: 'Mục đang chờ chính người gọi xử lý. Máy chủ tính cùng điều kiện với số ở NavCounts nên số mục có cờ khớp số trên menu.' }
     LeaveRequestPage:
       allOf:
         - $ref: '#/components/schemas/PageMeta'
@@ -10297,7 +10299,7 @@ components:
       enum: [REASSIGN, APPOINT, DISMISS]
     BacklogItem:
       type: object
-      required: [id, kind, formerMember, status, title, task, position, loan, resolution, resolvedNote, appointBlockedReason, createdAt, allowedActions, version]
+      required: [id, kind, formerMember, status, title, task, position, loan, resolution, resolvedNote, appointBlockedReason, createdAt, allowedActions, version, actionRequired]
       properties:
         id: { type: string }
         kind: { $ref: '#/components/schemas/BacklogKind' }
@@ -10362,6 +10364,7 @@ components:
           type: array
           items: { $ref: '#/components/schemas/BacklogAction' }
         version: { type: integer }
+        actionRequired: { type: boolean, description: 'Mục đang chờ chính người gọi xử lý. Máy chủ tính cùng điều kiện với số ở NavCounts nên số mục có cờ khớp số trên menu.' }
     BacklogItemPage:
       allOf:
         - $ref: '#/components/schemas/PageMeta'
@@ -11139,6 +11142,7 @@ components:
         - completionPreview
         - allowedActions
         - version
+        - actionCounts
       properties:
         id: { type: string }
         fromTerm: { $ref: '#/components/schemas/TermSummary' }
@@ -11181,6 +11185,22 @@ components:
         version:
           type: integer
           description: Tăng mỗi lần sửa kết quả bầu hoặc có lượt xác nhận.
+        actionCounts:
+          type: object
+          description: Số mục bàn giao đang chờ người gọi xác nhận, tổng và theo loại.
+          required: [total, byKind]
+          properties:
+            total: { type: integer, minimum: 0 }
+            byKind:
+              type: object
+              required: [FUND, ADVANCE, EVENT, TASK, DOCUMENTS, ASSETS]
+              properties:
+                FUND: { type: integer, minimum: 0 }
+                ADVANCE: { type: integer, minimum: 0 }
+                EVENT: { type: integer, minimum: 0 }
+                TASK: { type: integer, minimum: 0 }
+                DOCUMENTS: { type: integer, minimum: 0 }
+                ASSETS: { type: integer, minimum: 0 }
     HandoverCompletionPreview:
       type: object
       required:
@@ -11367,7 +11387,7 @@ components:
     HandoverItem:
       type: object
       description: Mục bàn giao kèm sẵn dữ liệu cần xem, vì người được bầu chưa có quyền mở quỹ, sự kiện, công việc.
-      required: [id, kind, status, title, fund, advance, task, event, documents, assets, eventLead, note, confirmedBy, confirmedAt, substitute, allowedActions, version]
+      required: [id, kind, status, title, fund, advance, task, event, documents, assets, eventLead, note, confirmedBy, confirmedAt, substitute, allowedActions, version, actionRequired]
       properties:
         id: { type: string }
         kind: { $ref: '#/components/schemas/HandoverItemKind' }
@@ -11442,6 +11462,7 @@ components:
             type: string
             enum: [CONFIRM, SUBSTITUTE_CONFIRM]
         version: { type: integer }
+        actionRequired: { type: boolean, description: 'Mục đang chờ chính người gọi xử lý. Máy chủ tính cùng điều kiện với số ở NavCounts nên số mục có cờ khớp số trên menu.' }
     HandoverItemPage:
       allOf:
         - $ref: '#/components/schemas/PageMeta'
@@ -11659,7 +11680,7 @@ components:
         note: { $ref: '#/components/schemas/NullableString' }
     TaskSummary:
       type: object
-      required: [id, clubId, clubName, title, scope, assigner, owner, collaborators, startAt, dueAt, priority, status, openPrerequisiteCount, overdue, dueSoon, allowedActions, version]
+      required: [id, clubId, clubName, title, scope, assigner, owner, collaborators, startAt, dueAt, priority, status, openPrerequisiteCount, overdue, dueSoon, allowedActions, version, actionRequired]
       properties:
         id: { type: string }
         clubId: { type: string }
@@ -11688,6 +11709,7 @@ components:
           type: array
           items: { $ref: '#/components/schemas/TaskAction' }
         version: { type: integer }
+        actionRequired: { type: boolean, description: 'Việc đang chờ chính người gọi xử lý. Ở /me/tasks chỉ gồm việc người gọi làm chính đang Mới giao (khớp NavCounts.items.myTasks). Ở /clubs/{clubId}/tasks gồm thêm việc người gọi đã giao đang Chờ nghiệm thu (khớp NavCounts.items.tasks).' }
     TaskDetail:
       allOf:
         - $ref: '#/components/schemas/TaskSummary'
@@ -11947,7 +11969,7 @@ components:
         count: { type: integer, minimum: 0 }
     NavCounts:
       type: object
-      required: [items, clubs]
+      required: [items, clubs, detail]
       properties:
         items:
           type: object
@@ -11970,6 +11992,19 @@ components:
             properties:
               clubId: { type: string }
               total: { type: integer, minimum: 1 }
+        detail:
+          type: object
+          description: Số theo từng nguồn con của CLB đang chọn, để đặt chấm đỏ ở tab trước khi tab đó tải dữ liệu.
+          required: [joinRequests, leaveRequests, backlog, eventApprovals, coHostInvites, loans, generalFund, eventFunds]
+          properties:
+            joinRequests: { type: integer, minimum: 0, description: 'Yêu cầu gia nhập chờ duyệt.' }
+            leaveRequests: { type: integer, minimum: 0, description: 'Đơn xin tạm nghỉ chờ duyệt.' }
+            backlog: { type: integer, minimum: 0, description: 'Mục tồn đọng chưa xử lý.' }
+            eventApprovals: { type: integer, minimum: 0, description: 'Đề xuất sự kiện chờ duyệt.' }
+            coHostInvites: { type: integer, minimum: 0, description: 'Lời mời đồng tổ chức chờ trả lời.' }
+            loans: { type: integer, minimum: 0, description: 'Lượt mượn chờ duyệt.' }
+            generalFund: { type: integer, minimum: 0, description: 'Khoản chi, tạm ứng của Quỹ chung chờ xử lý.' }
+            eventFunds: { type: integer, minimum: 0, description: 'Khoản chi, tạm ứng của các quỹ sự kiện chờ xử lý.' }
     AnnouncementAudienceRef:
       type: object
       required: [kind, scopeId]
@@ -12084,6 +12119,7 @@ components:
         - attendedCount
         - lead
         - myRegistration
+        - actionRequired
       properties:
         id: { type: string }
         clubId: { type: string }
@@ -12115,6 +12151,7 @@ components:
           oneOf:
             - $ref: '#/components/schemas/MyRegistration'
             - type: 'null'
+        actionRequired: { type: boolean, description: 'Mục đang chờ chính người gọi xử lý. Máy chủ tính cùng điều kiện với số ở NavCounts nên số mục có cờ khớp số trên menu.' }
     EventDetail:
       allOf:
         - $ref: '#/components/schemas/EventSummary'
@@ -12564,7 +12601,7 @@ components:
     SharedEvent:
       type: object
       description: Lời mời đồng tổ chức nhìn từ CLB được mời (tab Sự kiện chung).
-      required: [id, event, status, message, invitedBy, invitedAt, decidedBy, decidedAt, decisionNote, removedAt, removeReason, staffCount, allowedActions, version]
+      required: [id, event, status, message, invitedBy, invitedAt, decidedBy, decidedAt, decisionNote, removedAt, removeReason, staffCount, allowedActions, version, actionRequired]
       properties:
         id: { type: string }
         event:
@@ -12595,6 +12632,7 @@ components:
           type: array
           items: { type: string, enum: [ACCEPT, DECLINE] }
         version: { type: integer }
+        actionRequired: { type: boolean, description: 'Mục đang chờ chính người gọi xử lý. Máy chủ tính cùng điều kiện với số ở NavCounts nên số mục có cờ khớp số trên menu.' }
     InviteCoHostRequest:
       type: object
       required: [clubId, message]
@@ -12645,7 +12683,7 @@ components:
         name: { type: string }
     SessionSummary:
       type: object
-      required: [id, clubId, title, scope, startAt, endAt, location, capacity, registrationDeadline, attendanceClosed, series, cancelled]
+      required: [id, clubId, title, scope, startAt, endAt, location, capacity, registrationDeadline, attendanceClosed, series, cancelled, actionCount]
       properties:
         id: { type: string }
         clubId: { type: string }
@@ -12673,6 +12711,7 @@ components:
                 index: { type: integer, minimum: 1 }
                 count: { type: integer, minimum: 2 }
         cancelled: { type: boolean }
+        actionCount: { type: integer, minimum: 0, description: 'Số đơn xin vắng của buổi đang chờ người gọi duyệt.' }
     SessionDetail:
       allOf:
         - $ref: '#/components/schemas/SessionSummary'
@@ -12841,7 +12880,7 @@ components:
         version: { type: integer }
     AbsenceRequestRow:
       type: object
-      required: [id, requester, status, reason, createdAt, decision, allowedActions, version]
+      required: [id, requester, status, reason, createdAt, decision, allowedActions, version, actionRequired]
       properties:
         id: { type: string }
         requester: { $ref: '#/components/schemas/PersonRef' }
@@ -12853,6 +12892,7 @@ components:
           type: array
           items: { type: string, enum: [DECIDE] }
         version: { type: integer }
+        actionRequired: { type: boolean, description: 'Mục đang chờ chính người gọi xử lý. Máy chủ tính cùng điều kiện với số ở NavCounts nên số mục có cờ khớp số trên menu.' }
     DocumentVisibility:
       type: string
       description: '`CLUB` toàn CLB; `OWNER` ban hoặc BTC của nơi sở hữu (kèm ban chủ nhiệm); `BOARD` chỉ ban chủ nhiệm.'
@@ -12999,7 +13039,7 @@ components:
       enum: [UPCOMING, OPEN, REVIEWING, RESULTS, CLOSED]
     RecruitmentSummary:
       type: object
-      required: [id, name, opensAt, closesAt, status, quotaTotal, roundCount, applicationCount]
+      required: [id, name, opensAt, closesAt, status, quotaTotal, roundCount, applicationCount, actionCount]
       properties:
         id: { type: string }
         name: { type: string }
@@ -13009,6 +13049,7 @@ components:
         quotaTotal: { type: integer }
         roundCount: { type: integer }
         applicationCount: { type: integer }
+        actionCount: { type: integer, minimum: 0, description: 'Số đơn ứng tuyển của đợt đang chờ người gọi xét.' }
     RecruitmentDetail:
       allOf:
         - $ref: '#/components/schemas/RecruitmentSummary'
@@ -13337,7 +13378,7 @@ components:
               text: { type: string, maxLength: 2000 }
     ApplicationSummary:
       type: object
-      required: [id, applicant, status, choices, submittedAt, currentRoundId, roundResults, totalScore, outcome, priorHistory, interviews, version]
+      required: [id, applicant, status, choices, submittedAt, currentRoundId, roundResults, totalScore, outcome, priorHistory, interviews, version, actionRequired]
       properties:
         id: { type: string }
         applicant: { $ref: '#/components/schemas/PersonRef' }
@@ -13374,6 +13415,7 @@ components:
           description: FR-REC-05, ca phỏng vấn ứng viên đã chọn theo vòng (chỉ ca chưa hủy).
           items: { $ref: '#/components/schemas/InterviewBookingRef' }
         version: { type: integer }
+        actionRequired: { type: boolean, description: 'Mục đang chờ chính người gọi xử lý. Máy chủ tính cùng điều kiện với số ở NavCounts nên số mục có cờ khớp số trên menu.' }
     ApplicantHistory:
       type: object
       description: FR-REC-04, chỉ ban chủ nhiệm xem cùng đơn.
@@ -14122,7 +14164,7 @@ components:
       enum: [PROPOSED, APPROVED, DISBURSED, PARTIALLY_SETTLED, SETTLED, REJECTED]
     AdvanceSummary:
       type: object
-      required: [id, fundId, fundName, requester, amount, purpose, category, settleBy, status, overdue, createdAt]
+      required: [id, fundId, fundName, requester, amount, purpose, category, settleBy, status, overdue, createdAt, actionRequired]
       properties:
         id: { type: string }
         fundId: { type: string }
@@ -14135,6 +14177,7 @@ components:
         status: { $ref: '#/components/schemas/AdvanceStatus' }
         overdue: { type: boolean, description: 'Đã ứng hoặc Quyết toán một phần mà qua hạn (BR-FIN-05), tính lúc đọc.' }
         createdAt: { type: string, format: date-time }
+        actionRequired: { type: boolean, description: 'Mục đang chờ chính người gọi xử lý. Máy chủ tính cùng điều kiện với số ở NavCounts nên số mục có cờ khớp số trên menu.' }
     AdvanceDetail:
       allOf:
         - $ref: '#/components/schemas/AdvanceSummary'
@@ -14557,7 +14600,7 @@ components:
         status: { $ref: '#/components/schemas/EventStatus' }
     FundSummary:
       type: object
-      required: [id, kind, name, event, status, balance]
+      required: [id, kind, name, event, status, balance, actionCount]
       properties:
         id: { type: string }
         kind: { $ref: '#/components/schemas/FundKind' }
@@ -14570,11 +14613,12 @@ components:
         balance:
           type: integer
           description: VND, tính từ giao dịch Đã ghi sổ tại thời điểm đọc, không lưu sẵn (BR-FIN-02).
+        actionCount: { type: integer, minimum: 0, description: 'Số khoản chi, điều chỉnh và tạm ứng của quỹ đang chờ người gọi xử lý.' }
     FundDetail:
       allOf:
         - $ref: '#/components/schemas/FundSummary'
         - type: object
-          required: [receiptThreshold, refundOnly, pendingCount, settledAt, settledBy, coHosts, advanceSettleDays, openAdvanceCount, allowedActions, version]
+          required: [receiptThreshold, refundOnly, pendingCount, settledAt, settledBy, coHosts, advanceSettleDays, openAdvanceCount, allowedActions, version, actionCounts]
           properties:
             receiptThreshold:
               type: integer
@@ -14604,6 +14648,13 @@ components:
               type: array
               items: { $ref: '#/components/schemas/FundAction' }
             version: { type: integer }
+            actionCounts:
+              type: object
+              description: Số mục đang chờ người gọi xử lý ở tab Khoản chi và tab Tạm ứng của quỹ.
+              required: [requests, advances]
+              properties:
+                requests: { type: integer, minimum: 0 }
+                advances: { type: integer, minimum: 0 }
     FundPage:
       allOf:
         - $ref: '#/components/schemas/PageMeta'
@@ -14615,7 +14666,7 @@ components:
               items: { $ref: '#/components/schemas/FundSummary' }
     TransactionSummary:
       type: object
-      required: [id, fundId, fundName, type, flow, amount, category, description, occurredOn, status, proposer, originalId, createdAt]
+      required: [id, fundId, fundName, type, flow, amount, category, description, occurredOn, status, proposer, originalId, createdAt, actionRequired]
       properties:
         id: { type: string }
         fundId: { type: string }
@@ -14637,6 +14688,7 @@ components:
           $ref: '#/components/schemas/NullableString'
           description: Giao dịch gốc của một điều chỉnh (BR-FIN-01).
         createdAt: { type: string, format: date-time }
+        actionRequired: { type: boolean, description: 'Mục đang chờ chính người gọi xử lý. Máy chủ tính cùng điều kiện với số ở NavCounts nên số mục có cờ khớp số trên menu.' }
     TransactionRef:
       type: object
       required: [id, type, flow, amount, description, status]
@@ -14945,7 +14997,7 @@ components:
         lost: { type: integer, minimum: 0 }
     AssetLoan:
       type: object
-      required: [id, asset, borrower, borrowerDepartment, program, quantity, purpose, borrowOn, dueOn, status, overdue, awaitingPickup, requestedAt, decidedBy, decidedAt, rejectReason, returnedAt, returnedBy, returned, returnNote, withdrawnAt, priority, approveConflicts, incidentCount, allowedActions, version]
+      required: [id, asset, borrower, borrowerDepartment, program, quantity, purpose, borrowOn, dueOn, status, overdue, awaitingPickup, requestedAt, decidedBy, decidedAt, rejectReason, returnedAt, returnedBy, returned, returnNote, withdrawnAt, priority, approveConflicts, incidentCount, allowedActions, version, actionRequired]
       properties:
         id: { type: string }
         asset:
@@ -15001,6 +15053,7 @@ components:
             type: string
             enum: [APPROVE, REJECT, RECEIVE_RETURN, WITHDRAW]
         version: { type: integer }
+        actionRequired: { type: boolean, description: 'Mục đang chờ chính người gọi xử lý. Máy chủ tính cùng điều kiện với số ở NavCounts nên số mục có cờ khớp số trên menu.' }
     AssetLoanPage:
       allOf:
         - $ref: '#/components/schemas/PageMeta'

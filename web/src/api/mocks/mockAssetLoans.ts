@@ -4,6 +4,7 @@ import { db } from './db'
 import type { DbAssetLoan } from './seed/assetSeed'
 import { approvalConflicts, planPending } from './assetLoanSchedule'
 import { holdersOf } from './mockAccess'
+import { loanNeedsAction } from './mockAttention'
 import { heldLoansOf, isLoanOverdue, managesAssets, pendingLoansOf } from './mockAssets'
 import { personRef } from './mockMembers'
 import { assetLoanTarget, notify } from './mockNotifications'
@@ -65,6 +66,7 @@ export function toAssetLoan(loan: DbAssetLoan, viewerId: string): AssetLoan {
     priority: approver ? loanPriority(loan) : null,
     approveConflicts: approver ? loanApproveConflicts(loan) : [],
     incidentCount: manager ? db.assetIncidents.filter((incident) => incident.loanId === loan.id).length : 0,
+    actionRequired: loanNeedsAction(loanActions(loan, viewerId)),
     allowedActions: loanActions(loan, viewerId),
     version: loan.version,
   }

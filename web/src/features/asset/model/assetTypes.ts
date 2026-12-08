@@ -143,6 +143,7 @@ export interface AssetLoan {
   incidentCount: number
   allowedActions: LoanAction[]
   version: number
+  actionRequired: boolean
 }
 
 export interface LoanQuery {

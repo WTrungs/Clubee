@@ -81,6 +81,7 @@ export interface LeaveRequest {
   blockers: string[]
   allowedActions: Array<'APPROVE' | 'REJECT'>
   version: number
+  actionRequired: boolean
 }
 
 export interface LeaveRequestQuery {
@@ -188,6 +189,7 @@ export interface JoinRequest {
   /** Duyệt sang Thử việc chỉ có khi CLB bật bước thử việc (SRS 9.2). */
   allowedActions: MemberTransitionAction[]
   version: number
+  actionRequired: boolean
 }
 
 export interface MemberTransitionRequest {

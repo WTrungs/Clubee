@@ -3,6 +3,7 @@ import { outranks, templateRoleOfClub } from './mockAccess'
 import { matchesKeyword } from '@/shared/lib/searchText'
 import { db, type DbBacklogItem, type DbPosition } from './db'
 import { can } from './mockAccess'
+import { backlogNeedsAction } from './mockAttention'
 import { eligibleMembers, personRef } from './mockMembers'
 import { currentTermOf, isDepartmentPosition, isPositionOpen, positionHolderOf, positionTitleOf, STANDING_ROLES } from './mockPermissions'
 import { isTaskOverdue, lockedEventStatusOf, managesScope, resolveScope, subcommitteeMembers } from './mockScopes'
@@ -174,6 +175,7 @@ export function toBacklogItem(item: DbBacklogItem, viewerId: string): BacklogIte
     resolvedNote: state.note,
     appointBlockedReason: state.status === 'OPEN' ? (appointBlock(item, viewerId)?.message ?? null) : null,
     createdAt: item.createdAt,
+    actionRequired: backlogNeedsAction(viewerId, item),
     allowedActions: backlogActions(item, viewerId),
     version: item.version,
   }

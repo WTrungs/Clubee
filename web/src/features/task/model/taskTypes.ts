@@ -81,6 +81,7 @@ export interface TaskSummary {
   dueSoon: boolean
   allowedActions: TaskAction[]
   version: number
+  actionRequired: boolean
 }
 
 export interface TaskDetail extends TaskSummary {

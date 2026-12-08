@@ -168,7 +168,7 @@ export const advanceHandlers = [
       .filter((advance) => canViewAdvance(user.value.id, advance))
       .toSorted(newestFirst)
     const page = paginate(rows, url, 20)
-    return HttpResponse.json({ ...page, content: page.content.map(toAdvanceSummary) })
+    return HttpResponse.json({ ...page, content: page.content.map((advance) => toAdvanceSummary(advance, user.value.id)) })
   }),
 
   http.get(`${API}/clubs/:clubId/advances/:advanceId`, async ({ params }) => {

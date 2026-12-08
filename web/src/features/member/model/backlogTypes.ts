@@ -61,6 +61,7 @@ export interface BacklogItem {
   createdAt: string
   allowedActions: BacklogAction[]
   version: number
+  actionRequired: boolean
 }
 
 export interface BacklogQuery {

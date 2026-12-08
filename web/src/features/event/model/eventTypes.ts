@@ -74,6 +74,7 @@ export interface EventSummary {
   attendedCount: number | null
   lead: PersonRef | null
   myRegistration: MyRegistration | null
+  actionRequired: boolean
 }
 
 export interface EventDetail extends EventSummary {
@@ -249,6 +250,7 @@ export interface SharedEvent {
   staffCount: number
   allowedActions: Array<'ACCEPT' | 'DECLINE'>
   version: number
+  actionRequired: boolean
 }
 
 export interface InviteCoHostRequest {

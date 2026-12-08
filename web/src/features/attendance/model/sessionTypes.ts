@@ -57,6 +57,7 @@ export interface AbsenceRequestRow {
   /** Duyệt, từ chối khi đơn Chờ duyệt và chưa chốt điểm danh. */
   allowedActions: Array<'DECIDE'>
   version: number
+  actionRequired: boolean
 }
 
 export interface CreateAbsenceRequest {
@@ -121,6 +122,7 @@ export interface SessionSummary {
   attendanceClosed: boolean
   series: SessionSeriesInfo | null
   cancelled: boolean
+  actionCount: number
 }
 
 export interface SessionCancellation {

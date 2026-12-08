@@ -20,6 +20,7 @@ const task = (changes: Partial<TaskSummary>): TaskSummary => ({
   overdue: false,
   dueSoon: false,
   allowedActions: [],
+  actionRequired: false,
   version: 1,
   ...changes,
 })

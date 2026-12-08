@@ -48,6 +48,7 @@ export interface FundSummary {
   status: FundStatus
   /** Tính từ các giao dịch Đã ghi sổ tại thời điểm đọc, không lưu sẵn (BR-FIN-02). */
   balance: number
+  actionCount: number
 }
 
 export interface FundDetail extends FundSummary {
@@ -66,6 +67,7 @@ export interface FundDetail extends FundSummary {
   openAdvanceCount: number | null
   allowedActions: FundAction[]
   version: number
+  actionCounts: { requests: number; advances: number }
 }
 
 export interface TransactionSummary {
@@ -84,6 +86,7 @@ export interface TransactionSummary {
   proposer: PersonRef
   originalId: string | null
   createdAt: string
+  actionRequired: boolean
 }
 
 export interface TransactionRef {

@@ -31,6 +31,7 @@ import { canAccessClub, closeDepartmentStint, membershipOf, openDepartmentStint,
 import { endPositions, isDepartmentPosition, isPositionOpen, positionsIn, positionTitleOf, positionTitlesOf, holdsRoleAdmin, presidentsCoverTerm, STANDING_ROLES } from '../mockPermissions'
 import { endCoHostStaffOf } from '../mockCoHosts'
 import { closePendingLeaveRequest, putOnLeaveBlock } from '../mockMembership'
+import { joinRequestNeedsAction } from '../mockAttention'
 import { clubTarget, notify, structureTarget } from '../mockNotifications'
 import { isTaskActive } from '../mockScopes'
 import { canAssignStanding, lastPresidentHint, openHandoverOf } from '../mockTerms'
@@ -222,6 +223,7 @@ function toJoinRequest(membership: DbMembership, viewerId: string): JoinRequest 
     requestedAt: membership.requestedAt,
     invitedBy: invitedByOf(membership),
     pastMemberships: pastMembershipsOf(membership),
+    actionRequired: joinRequestNeedsAction(viewerId, membership),
     allowedActions: memberActions(membership, viewerId),
     version: membership.version,
   }

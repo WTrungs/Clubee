@@ -28,13 +28,13 @@ const byRank = (a: DbApplication, b: DbApplication) => totalScoreOf(b) - totalSc
  * FR-REC-07 (quyết định 20/11): xếp đơn qua mọi vòng theo điểm; mỗi đơn vào nguyện vọng đầu tiên còn chỉ tiêu (Trúng tuyển);
  * hết chỉ tiêu ở mọi nguyện vọng thì Dự bị của nguyện vọng 1, tối đa bằng chỉ tiêu ban đó; còn lại và đơn bị loại là Trượt.
  */
-export function proposeResults(recruitment: DbRecruitment): ProposalRow[] {
+export function proposeResults(recruitment: DbRecruitment, viewerId: string): ProposalRow[] {
   const remaining = new Map(recruitment.quotas.map((quota) => [quota.departmentId, quota.quota]))
   const reserves = new Map<string, number>()
   const ranked = applicationsOf(recruitment).filter((application) => passedAllRounds(application, recruitment)).toSorted(byRank)
   const rows: ProposalRow[] = ranked.map((application, index) => {
     const admitted = application.choices.find((choice) => (remaining.get(choice) ?? 0) > 0)
-    const base = { application: toApplicationSummary(application), rank: index + 1 }
+    const base = { application: toApplicationSummary(application, viewerId), rank: index + 1 }
     if (admitted) {
       remaining.set(admitted, (remaining.get(admitted) ?? 0) - 1)
       return { ...base, decision: 'ADMITTED', departmentId: admitted, reserveOrder: null }
@@ -51,15 +51,15 @@ export function proposeResults(recruitment: DbRecruitment): ProposalRow[] {
   const others = applicationsOf(recruitment)
     .filter((application) => !passedAllRounds(application, recruitment))
     .toSorted(byRank)
-    .map((application): ProposalRow => ({ application: toApplicationSummary(application), rank: null, decision: 'NOT_ADMITTED', departmentId: null, reserveOrder: null }))
+    .map((application): ProposalRow => ({ application: toApplicationSummary(application, viewerId), rank: null, decision: 'NOT_ADMITTED', departmentId: null, reserveOrder: null }))
   return [...rows, ...others]
 }
 
-export function resultProposal(recruitment: DbRecruitment): ResultProposal {
+export function resultProposal(recruitment: DbRecruitment, viewerId: string): ResultProposal {
   return {
     blockers: finalizationBlockers(recruitment),
     quotas: recruitment.quotas.map((quota) => ({ ...quota, departmentName: departmentName(quota.departmentId) })),
-    rows: proposeResults(recruitment),
+    rows: proposeResults(recruitment, viewerId),
     defaultResponseDays: RESPONSE_DAYS_DEFAULT,
     version: recruitment.version,
   }

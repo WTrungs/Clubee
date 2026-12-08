@@ -16,6 +16,7 @@ import { formatDateTime } from '@/shared/format/formatDate'
 import { REASON_MAX, REASON_MIN } from '@/shared/lib/reasonRules'
 import { validateUploadFile } from '@/shared/lib/validateUploadFile'
 import { db } from '../db'
+import { myTaskNeedsAction, taskNeedsAction } from '../mockAttention'
 import { can, forbidden, type AccessScope } from '../mockAccess'
 import { API, currentUser, matchesKeyword, networkDelay, newId, paginate, problem, writer } from '../mockHttp'
 import { canAccessClub, personRef as person } from '../mockMembers'
@@ -97,6 +98,7 @@ function toSummary(task: DbTask, userId: string): TaskSummary {
     openPrerequisiteCount: openPrerequisiteCount(task),
     overdue: isOverdue(task),
     dueSoon: isDueSoon(task),
+    actionRequired: taskNeedsAction(userId, task),
     allowedActions: allowedActionsFor(task, userId),
     version: task.version,
   }
@@ -272,7 +274,7 @@ export const taskHandlers = [
       url,
     )
     const page = paginate(mine, url)
-    return HttpResponse.json({ ...page, content: page.content.map((task) => toSummary(task, user.value.id)) })
+    return HttpResponse.json({ ...page, content: page.content.map((task) => ({ ...toSummary(task, user.value.id), actionRequired: myTaskNeedsAction(user.value.id, task) })) })
   }),
 
   http.get(`${API}/clubs/:clubId/tasks`, async ({ request, params }) => {

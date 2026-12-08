@@ -25,6 +25,7 @@ import { db, type DbRecruitment } from './db'
 import { roundStatsOf } from './mockApplications'
 import { departmentResultsOf } from './mockRecruitmentResults'
 import { can, type PermissionRef } from './mockAccess'
+import { recruitmentActionCount } from './mockAttention'
 import { newId } from './mockHttp'
 import { membershipOf, personRef } from './mockMembers'
 import { criteriaLocked, isJudgeOf } from './mockScorecards'
@@ -46,7 +47,7 @@ export const structureLocked = (recruitment: DbRecruitment, now = Date.now()) =>
 /** Ban chủ nhiệm quản lý đợt tuyển theo quyền Quản lý thành viên của role. */
 export const canManageRecruitment = (userId: string, clubId: string, code: PermissionRef = 'REC-03') => can(userId, clubId, code)
 
-export function toRecruitmentSummary(recruitment: DbRecruitment): RecruitmentSummary {
+export function toRecruitmentSummary(recruitment: DbRecruitment, viewerId: string): RecruitmentSummary {
   return {
     id: recruitment.id,
     name: recruitment.name,
@@ -56,6 +57,7 @@ export function toRecruitmentSummary(recruitment: DbRecruitment): RecruitmentSum
     quotaTotal: recruitment.quotas.reduce((total, quota) => total + quota.quota, 0),
     roundCount: recruitment.rounds.length,
     applicationCount: db.applications.filter((application) => application.recruitmentId === recruitment.id && application.status !== 'WITHDRAWN').length,
+    actionCount: recruitmentActionCount(viewerId, recruitment),
   }
 }
 
@@ -75,7 +77,7 @@ function recruitmentActions(recruitment: DbRecruitment, viewerId: string): Recru
 
 export function toRecruitmentDetail(recruitment: DbRecruitment, viewerId: string): RecruitmentDetail {
   return {
-    ...toRecruitmentSummary(recruitment),
+    ...toRecruitmentSummary(recruitment, viewerId),
     description: recruitment.description,
     quotas: recruitment.quotas.map((quota) => ({ ...quota, departmentName: db.departments.find((department) => department.id === quota.departmentId)?.name ?? 'Ban' })),
     rounds: recruitment.rounds,

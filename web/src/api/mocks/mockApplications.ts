@@ -21,6 +21,7 @@ import { applicantHistoryOf, priorFlagsOf } from './mockApplicantHistory'
 import { canRespond } from './mockRecruitmentResults'
 import { canBookInterview, currentInterviewOf, interviewsOf } from './mockInterviews'
 import { recruitmentStatusOf } from './mockRecruitments'
+import { applicationNeedsAction } from './mockAttention'
 import { nowIso } from './mockTime'
 
 const departmentName = (id: string) => db.departments.find((department) => department.id === id)?.name ?? 'Ban'
@@ -154,7 +155,7 @@ function roundResultsOf(application: DbApplication, recruitment: DbRecruitment):
   })
 }
 
-export function toApplicationSummary(application: DbApplication): ApplicationSummary {
+export function toApplicationSummary(application: DbApplication, viewerId: string): ApplicationSummary {
   const recruitment = recruitmentOf(application)
   return {
     id: application.id,
@@ -168,6 +169,7 @@ export function toApplicationSummary(application: DbApplication): ApplicationSum
     outcome: outcomeOf(application),
     priorHistory: priorFlagsOf(application),
     interviews: interviewsOf(application),
+    actionRequired: applicationNeedsAction(viewerId, application),
     version: application.version,
   }
 }
@@ -201,8 +203,8 @@ export function setRoundResult(application: DbApplication, roundId: string, inpu
   application.version += 1
 }
 
-export function toApplicationDetail(application: DbApplication): ApplicationDetail {
-  return { ...toApplicationSummary(application), history: applicantHistoryOf(application), answers: answersOf(application, recruitmentOf(application)), ...studentFieldsOf(application.clubId, application.userId), withdrawnAt: application.withdrawnAt }
+export function toApplicationDetail(application: DbApplication, viewerId: string): ApplicationDetail {
+  return { ...toApplicationSummary(application, viewerId), history: applicantHistoryOf(application), answers: answersOf(application, recruitmentOf(application)), ...studentFieldsOf(application.clubId, application.userId), withdrawnAt: application.withdrawnAt }
 }
 
 /** Kiểm đơn (400 theo ô): 1–3 nguyện vọng khác nhau trong các ban có chỉ tiêu, câu bắt buộc có trả lời. */

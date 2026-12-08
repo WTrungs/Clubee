@@ -1,6 +1,7 @@
 import type { AttendanceAbsenceNote } from '@/features/attendance/model/attendanceTypes'
 import type { AbsenceDecision, AbsenceRequestRow, MyAbsenceRequest } from '@/features/attendance/model/sessionTypes'
 import { db, type DbAbsenceRequest, type DbSession } from './db'
+import { absenceNeedsAction } from './mockAttention'
 import { personRef } from './mockMembers'
 
 /** Đơn còn hiệu lực: Chờ duyệt hoặc Đã duyệt; mỗi người mỗi buổi tối đa một đơn như vậy (FR-ATT-04). */
@@ -48,7 +49,7 @@ export function toMyAbsenceRequest(request: DbAbsenceRequest, session: DbSession
 }
 
 /** `decidable`: buổi chưa hủy và chưa chốt điểm danh; sau khi chốt thì sửa qua điểm danh (FR-ATT-08). */
-export function toAbsenceRequestRow(request: DbAbsenceRequest, decidable: boolean): AbsenceRequestRow {
+export function toAbsenceRequestRow(request: DbAbsenceRequest, decidable: boolean, viewerId: string): AbsenceRequestRow {
   return {
     id: request.id,
     requester: personRef(request.userId),
@@ -56,6 +57,7 @@ export function toAbsenceRequestRow(request: DbAbsenceRequest, decidable: boolea
     reason: request.reason,
     createdAt: request.createdAt,
     decision: decisionOf(request),
+    actionRequired: absenceNeedsAction(viewerId, request),
     allowedActions: decidable && request.status === 'PENDING' ? ['DECIDE'] : [],
     version: request.version,
   }

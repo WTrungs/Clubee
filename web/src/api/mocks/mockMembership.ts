@@ -1,6 +1,7 @@
 import type { LeaveRequest, MyMembership, MyMembershipAction, ResignBlocker } from '@/features/member/model/memberTypes'
 import { db, type DbLeaveRequest, type DbMembership, type DbPosition } from './db'
 import { can } from './mockAccess'
+import { leaveRequestNeedsAction } from './mockAttention'
 import { advanceResignBlockers } from './mockAdvances'
 import { assetLoanResignBlockers } from './mockAssetLoans'
 import { problem } from './mockHttp'
@@ -122,6 +123,7 @@ export function toLeaveRequest(request: DbLeaveRequest, viewerId: string): Leave
     decidedAt: request.decidedAt,
     decisionNote: request.decisionNote,
     blockers: pending && membership ? leaveBlockers(membership) : [],
+    actionRequired: leaveRequestNeedsAction(viewerId, request),
     allowedActions: decides ? ['APPROVE', 'REJECT'] : [],
     version: request.version,
   }

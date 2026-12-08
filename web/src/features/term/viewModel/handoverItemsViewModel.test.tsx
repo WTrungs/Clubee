@@ -53,6 +53,7 @@ const eventItem = (overrides: Partial<HandoverItem>): HandoverItem => ({
   confirmedAt: null,
   substitute: null,
   allowedActions: ['CONFIRM'],
+  actionRequired: false,
   version: 1,
   ...overrides,
 })

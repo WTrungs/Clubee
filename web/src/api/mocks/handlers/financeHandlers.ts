@@ -49,7 +49,8 @@ import {
 import { API, currentUser, matchesKeyword, networkDelay, newId, paginate, problem, writer } from '../mockHttp'
 import { personRef } from '../mockMembers'
 import { financeTarget, notify, sharedEventsTarget } from '../mockNotifications'
-import { canListAdvances, openAdvanceCountOf } from '../mockAdvances'
+import { advanceActions, canListAdvances, openAdvanceCountOf } from '../mockAdvances'
+import { advanceNeedsAction, transactionNeedsAction } from '../mockAttention'
 import { clubNameOf, coHostDeciders } from '../mockCoHosts'
 import { isRealDate, nowIso, vnToday } from '../mockTime'
 import { DEFAULT_RECEIPT_THRESHOLD, generalFundId } from '../seed/financeSeed'
@@ -214,8 +215,16 @@ function settleFund(fund: DbFund, userId: string, shares: SettleShare[]): void {
 
 const receiptThresholdOf = (clubId: string) => db.clubs.find((club) => club.id === clubId)?.expenseReceiptThreshold ?? DEFAULT_RECEIPT_THRESHOLD
 
-function toFundSummary(fund: DbFund): FundSummary {
+export function fundActionCounts(userId: string, fund: DbFund): FundDetail['actionCounts'] {
+  return {
+    requests: db.transactions.filter((transaction) => transaction.fundId === fund.id && transactionNeedsAction(transactionActions(userId, transaction))).length,
+    advances: db.advances.filter((advance) => advance.fundId === fund.id && advanceNeedsAction(advanceActions(userId, advance))).length,
+  }
+}
+
+function toFundSummary(fund: DbFund, userId: string): FundSummary {
   const event = eventOfFund(fund)
+  const counts = fundActionCounts(userId, fund)
   return {
     id: fund.id,
     kind: fund.kind,
@@ -223,12 +232,13 @@ function toFundSummary(fund: DbFund): FundSummary {
     event: event ? { id: event.id, name: event.name, status: event.status } : null,
     status: fund.status,
     balance: fundBalance(fund.id),
+    actionCount: counts.requests + counts.advances,
   }
 }
 
 function toFundDetail(fund: DbFund, userId: string): FundDetail {
   return {
-    ...toFundSummary(fund),
+    ...toFundSummary(fund, userId),
     receiptThreshold: receiptThresholdOf(fund.clubId),
     refundOnly: refundOnly(fund),
     pendingCount: canViewRequests(userId, fund) ? pendingCountOf(fund.id) : null,
@@ -237,12 +247,13 @@ function toFundDetail(fund: DbFund, userId: string): FundDetail {
     coHosts: coHostsOfFund(fund),
     advanceSettleDays: db.clubs.find((club) => club.id === fund.clubId)?.advanceSettleDays ?? 14,
     openAdvanceCount: canListAdvances(userId, fund) ? openAdvanceCountOf(fund.id) : null,
+    actionCounts: fundActionCounts(userId, fund),
     allowedActions: fundActions(userId, fund),
     version: fund.version,
   }
 }
 
-function toSummary(transaction: DbTransaction, perspectiveFundId?: string): TransactionSummary {
+function toSummary(transaction: DbTransaction, userId: string, perspectiveFundId?: string): TransactionSummary {
   return {
     id: transaction.id,
     fundId: transaction.fundId,
@@ -257,6 +268,7 @@ function toSummary(transaction: DbTransaction, perspectiveFundId?: string): Tran
     proposer: personRef(transaction.proposerId),
     originalId: transaction.originalId,
     createdAt: transaction.createdAt,
+    actionRequired: transactionNeedsAction(transactionActions(userId, transaction)),
   }
 }
 
@@ -313,7 +325,7 @@ function toDetail(transaction: DbTransaction, userId: string, perspectiveFundId?
   const original = transaction.originalId ? db.transactions.find((candidate) => candidate.id === transaction.originalId) : undefined
   const supplementOf = transaction.supplementOfId ? db.transactions.find((candidate) => candidate.id === transaction.supplementOfId) : undefined
   return {
-    ...toSummary(transaction, perspectiveFundId),
+    ...toSummary(transaction, userId, perspectiveFundId),
     approver: transaction.approverId ? personRef(transaction.approverId) : null,
     poster: transaction.posterId ? personRef(transaction.posterId) : null,
     attachments: fileRefs(transaction.attachmentIds),
@@ -686,7 +698,7 @@ export const financeHandlers = [
       .filter((fund) => (!kind || fund.kind === kind) && (!status || fund.status === status))
       .toSorted((a, b) => (a.kind === b.kind ? startOf(b).localeCompare(startOf(a)) : a.kind === 'GENERAL' ? -1 : 1))
     const page = paginate(visible, url, 20)
-    return HttpResponse.json({ ...page, content: page.content.map(toFundSummary) })
+    return HttpResponse.json({ ...page, content: page.content.map((fund) => toFundSummary(fund, user.value.id)) })
   }),
 
   http.get(`${API}/clubs/:clubId/funds/:fundId`, async ({ params }) => {
@@ -735,7 +747,7 @@ export const financeHandlers = [
       .filter((transaction) => canViewTransaction(user.value.id, transaction))
       .toSorted(byLedgerOrder)
     const page = paginate(rows, url, 20)
-    return HttpResponse.json({ ...page, content: page.content.map((transaction) => toSummary(transaction, fundId)) })
+    return HttpResponse.json({ ...page, content: page.content.map((transaction) => toSummary(transaction, user.value.id, fundId)) })
   }),
 
   http.get(`${API}/clubs/:clubId/transactions/:transactionId`, async ({ request, params }) => {

@@ -22,6 +22,7 @@ import type {
   SubcommitteeAction,
 } from '@/features/event/model/eventTypes'
 import { db } from '../db'
+import { eventApprovalNeedsAction } from '../mockAttention'
 import { mailGuest } from '../mockGuests'
 import { scheduleConflictsOf } from '../mockScheduleConflicts'
 import { auditExport, eventReportDocument, formatOf, reportFileResponse } from '../mockReportExports'
@@ -150,6 +151,7 @@ function toSummary(event: DbEvent, userId: string): EventSummary {
     attendedCount: event.status === 'ENDED' || event.status === 'CLOSED' ? attendedCountOf(event.id) : null,
     lead: leadId ? person(leadId) : null,
     myRegistration: myRegistration(userId, event),
+    actionRequired: eventApprovalNeedsAction(userId, event),
   }
 }
 

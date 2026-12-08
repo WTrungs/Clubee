@@ -27,6 +27,7 @@ import { audit } from '../mockAudit'
 import { eventOfFund, fundBalance, fundName, pendingCountOf } from '../mockFinance'
 import { API, currentUser, networkDelay, newId, paginate, problem, writer } from '../mockHttp'
 import { canAccessClub, personRef } from '../mockMembers'
+import { handoverActionCounts, handoverItemNeedsAction } from '../mockAttention'
 import { handoverTarget, notify } from '../mockNotifications'
 import { can, forbidden } from '../mockAccess'
 import { BOARD_ROLES, currentTermOf, positionHolderOf, positionTitles, STANDING_ROLES } from '../mockPermissions'
@@ -167,6 +168,7 @@ function toHandover(handover: DbHandover, viewerId: string): Handover {
     counts: handoverCounts(handover.id),
     blockers: open ? handoverBlockers(handover) : [],
     completionPreview: open ? completionPreview(handover) : null,
+    actionCounts: handoverActionCounts(viewerId, handover),
     allowedActions: handoverActions(handover, viewerId),
     version: handover.version,
   }
@@ -179,11 +181,12 @@ const needsLeadDecision = (item: DbHandoverItem) => item.snapshot.kind === 'EVEN
 const substitutable = (item: DbHandoverItem) => item.status === 'PENDING' && !(item.snapshot.kind === 'EVENT' && item.snapshot.needsLeadDecision && item.snapshot.leadId === null)
 
 interface ItemViewer {
+  userId: string | null
   canConfirm: boolean
   canSubstitute: boolean
 }
 
-const NO_ACTIONS: ItemViewer = { canConfirm: false, canSubstitute: false }
+const NO_ACTIONS: ItemViewer = { userId: null, canConfirm: false, canSubstitute: false }
 
 function handoverAssetsInfo(clubId: string): HandoverAssetsInfo {
   const assets = db.assets.filter((asset) => asset.clubId === clubId)
@@ -256,6 +259,7 @@ function toHandoverItem(item: DbHandoverItem, viewer: ItemViewer): HandoverItem 
     confirmedBy: item.confirmedBy ? personRef(item.confirmedBy) : null,
     confirmedAt: item.confirmedAt,
     substitute: item.substitute ? { by: personRef(item.substitute.by), reason: item.substitute.reason } : null,
+    actionRequired: viewer.userId !== null && handoverItemNeedsAction(viewer.userId, item),
     allowedActions: [...(viewer.canConfirm && confirmable ? (['CONFIRM'] as const) : []), ...(viewer.canSubstitute && substitutable(item) ? (['SUBSTITUTE_CONFIRM'] as const) : [])],
     version: item.version,
   }
@@ -637,7 +641,7 @@ export const termHandlers = [
       return problem(400, 'Bộ lọc danh mục không hợp lệ.', 'VALIDATION')
     }
     syncHandoverItems(handover)
-    const viewer = { canConfirm: handover.status === 'OPEN' && isEligibleBoardAppointee(user.value.id, handover), canSubstitute: canSubstitute(user.value.id, handover) }
+    const viewer = { userId: user.value.id, canConfirm: handover.status === 'OPEN' && isEligibleBoardAppointee(user.value.id, handover), canSubstitute: canSubstitute(user.value.id, handover) }
     const items = handoverItemsOf(handover.id)
       .filter((item) => (kind === null || item.kind === kind) && (status === null || item.status === status))
       .toSorted(compareHandoverItems)

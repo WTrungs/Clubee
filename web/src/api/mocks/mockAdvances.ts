@@ -1,5 +1,6 @@
 import type { FileRef } from '@/api/commonTypes'
 import { can } from './mockAccess'
+import { advanceNeedsAction } from './mockAttention'
 import type { AdvanceAction, AdvanceDetail, AdvanceLine, AdvanceSummary } from '@/features/finance/model/advanceTypes'
 import type { ResignBlocker } from '@/features/member/model/memberTypes'
 import { formatDate } from '@/shared/format/formatDate'
@@ -110,7 +111,7 @@ function toAdvanceLine(line: DbAdvanceLine): AdvanceLine {
 
 const refOrNull = (userId: string | null) => (userId ? personRef(userId) : null)
 
-export function toAdvanceSummary(advance: DbAdvance): AdvanceSummary {
+export function toAdvanceSummary(advance: DbAdvance, viewerId: string): AdvanceSummary {
   const fund = fundOfAdvance(advance)
   return {
     id: advance.id,
@@ -124,12 +125,13 @@ export function toAdvanceSummary(advance: DbAdvance): AdvanceSummary {
     status: advance.status,
     overdue: isAdvanceOverdue(advance),
     createdAt: advance.createdAt,
+    actionRequired: advanceNeedsAction(advanceActions(viewerId, advance)),
   }
 }
 
 export function toAdvanceDetail(advance: DbAdvance, userId: string): AdvanceDetail {
   return {
-    ...toAdvanceSummary(advance),
+    ...toAdvanceSummary(advance, userId),
     approver: refOrNull(advance.approverId),
     decidedAt: advance.decidedAt,
     rejectionReason: advance.rejectionReason,

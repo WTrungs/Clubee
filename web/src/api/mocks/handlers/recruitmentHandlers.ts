@@ -80,7 +80,7 @@ export const recruitmentHandlers = [
     const rows = db.recruitments
       .filter((recruitment) => recruitment.clubId === clubId && (manages || isJudgeOf(user.value.id, recruitment)))
       .toSorted((a, b) => Number(recruitmentStatusOf(a) === 'CLOSED') - Number(recruitmentStatusOf(b) === 'CLOSED') || b.opensAt.localeCompare(a.opensAt))
-      .map(toRecruitmentSummary)
+      .map((recruitment) => toRecruitmentSummary(recruitment, user.value.id))
     return HttpResponse.json(paginate(rows, new URL(request.url), 20))
   }),
 
@@ -180,7 +180,7 @@ export const recruitmentHandlers = [
       .filter((application) => matchesKeyword(personRef(application.userId).fullName, url.searchParams.get('q')))
       // Nhóm kết quả xếp theo ban rồi thứ tự dự bị; còn lại theo thời điểm nộp.
       .toSorted((a, b) => (outcome === null ? 0 : compareOutcome(a, b)) || a.submittedAt.localeCompare(b.submittedAt))
-      .map(toApplicationSummary)
+      .map((application) => toApplicationSummary(application, user.value.id))
     return HttpResponse.json(paginate(rows, url, 50))
   }),
 
@@ -193,7 +193,7 @@ export const recruitmentHandlers = [
     if (!can(user.value.id, clubId, 'REC-01')) return boardOnly(clubId)
     const application = db.applications.find((candidate) => candidate.id === params.applicationId && candidate.recruitmentId === params.recruitmentId && candidate.clubId === clubId)
     if (!application) return problem(404, 'Không tìm thấy đơn ứng tuyển.', 'APPLICATION_NOT_FOUND')
-    return HttpResponse.json(toApplicationDetail(application))
+    return HttpResponse.json(toApplicationDetail(application, user.value.id))
   }),
 
   http.put(`${API}/clubs/:clubId/recruitments/:recruitmentId/applications/:applicationId/rounds/:roundId`, async ({ request, params }) => {
@@ -229,7 +229,7 @@ export const recruitmentHandlers = [
     ]
     if (errors.length > 0) return problem(400, 'Kết quả vòng chưa hợp lệ.', 'VALIDATION', errors)
     setRoundResult(application, roundId, { result: body.result as 'PASS' | 'FAIL', score: body.result === 'PASS' ? (body.score as number) : null, note, by: user.value.id })
-    return HttpResponse.json(toApplicationDetail(application))
+    return HttpResponse.json(toApplicationDetail(application, user.value.id))
   }),
 
   http.get(`${API}/clubs/:clubId/recruitments/:recruitmentId/result-proposal`, async ({ params }) => {
@@ -241,7 +241,7 @@ export const recruitmentHandlers = [
     if (!can(user.value.id, clubId, 'REC-07')) return forbidden(clubId, 'REC-07', 'chốt kết quả tuyển')
     const recruitment = findRecruitment(clubId, params.recruitmentId)
     if (!recruitment) return problem(404, 'Không tìm thấy đợt tuyển.', 'RECRUITMENT_NOT_FOUND')
-    return HttpResponse.json(resultProposal(recruitment))
+    return HttpResponse.json(resultProposal(recruitment, user.value.id))
   }),
 
   http.post(`${API}/clubs/:clubId/recruitments/:recruitmentId/finalization`, async ({ request, params }) => {
