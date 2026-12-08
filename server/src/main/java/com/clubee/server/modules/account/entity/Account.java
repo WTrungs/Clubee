@@ -62,6 +62,10 @@ public class Account extends BaseEntity {
 		}
 	}
 
+	public void changePassword(String newPasswordHash) {
+		passwordHash = newPasswordHash;
+	}
+
 	public void grantAdmin() {
 		accountType = AccountType.ADMIN;
 	}

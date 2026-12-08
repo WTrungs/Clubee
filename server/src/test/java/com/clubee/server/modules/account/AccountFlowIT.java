@@ -111,6 +111,48 @@ class AccountFlowIT {
 		assertThat(afterLogout.statusCode()).isEqualTo(401);
 	}
 
+	@Test
+	void changingOrResettingPasswordRevokesSessions() throws Exception {
+		send("GET", "/me", null);
+		send("POST", "/auth/register", """
+			{"fullName": "Trần Bình", "email": "binh@example.com", "password": "matkhau123"}
+			""");
+		send("POST", "/auth/email-verifications/" + mailedToken("binh@example.com", "verify-email") + "/completion", null);
+		String login = """
+			{"email": "binh@example.com", "password": "%s"}
+			""";
+		assertThat(send("POST", "/auth/login", login.formatted("matkhau123")).statusCode()).isEqualTo(200);
+
+		AccountFlowIT otherDevice = new AccountFlowIT();
+		otherDevice.port = port;
+		otherDevice.jsonMapper = jsonMapper;
+		otherDevice.send("GET", "/me", null);
+		assertThat(otherDevice.send("POST", "/auth/login", login.formatted("matkhau123")).statusCode()).isEqualTo(200);
+
+		assertThat(send("POST", "/me/password", """
+			{"currentPassword": "matkhau123", "newPassword": "matkhau456"}
+			""").statusCode()).isEqualTo(204);
+		assertThat(send("GET", "/me", null).statusCode()).isEqualTo(200);
+		assertThat(otherDevice.send("GET", "/me", null).statusCode()).isEqualTo(401);
+
+		assertThat(send("POST", "/auth/password-reset-requests", """
+			{"email": "BINH@example.com"}
+			""").statusCode()).isEqualTo(202);
+		String reset = "/auth/password-resets/" + mailedToken("binh@example.com", "reset-password");
+		HttpResponse<String> link = send("GET", reset, null);
+		assertThat(json(link).path("status").asString()).isEqualTo("VALID");
+		assertThat(json(link).path("emailHint").asString()).isEqualTo("bi***@example.com");
+
+		send("POST", "/auth/logout", null);
+		assertThat(send("POST", reset + "/completion", """
+			{"newPassword": "matkhau789"}
+			""").statusCode()).isEqualTo(204);
+		assertThat(send("GET", "/me", null).statusCode()).isEqualTo(401);
+		assertThat(json(send("GET", reset, null)).path("status").asString()).isEqualTo("USED");
+		assertThat(send("POST", "/auth/login", login.formatted("matkhau456")).statusCode()).isEqualTo(401);
+		assertThat(send("POST", "/auth/login", login.formatted("matkhau789")).statusCode()).isEqualTo(200);
+	}
+
 	private String mailedToken(String recipient, String page) {
 		String body = jdbcTemplate.queryForObject(
 			"SELECT body FROM mail_outbox WHERE recipient = ? AND body LIKE ? ORDER BY created_at DESC LIMIT 1",

@@ -2,6 +2,7 @@ package com.clubee.server.common.exception;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.springframework.http.HttpStatus;
 
 public class BusinessException extends RuntimeException {
 
@@ -12,6 +13,8 @@ public class BusinessException extends RuntimeException {
 	private final Map<String, String> fieldErrorKeys = new LinkedHashMap<>();
 
 	private String detailKey;
+
+	private HttpStatus status;
 
 	public BusinessException(ErrorCode errorCode, Object... args) {
 		super(errorCode.name());
@@ -27,6 +30,15 @@ public class BusinessException extends RuntimeException {
 	public BusinessException withDetail(String messageKey) {
 		detailKey = messageKey;
 		return this;
+	}
+
+	public BusinessException withStatus(HttpStatus override) {
+		status = override;
+		return this;
+	}
+
+	public HttpStatus getStatus() {
+		return status == null ? errorCode.status() : status;
 	}
 
 	public String getDetailKey() {

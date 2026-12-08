@@ -62,9 +62,7 @@ public class AccountService {
 	@Transactional
 	public Account authenticate(String email, String password) {
 		Optional<Account> found = accountRepository.findByEmailIgnoreCase(normalizeEmail(email));
-		String rawPassword = password == null ? "" : password;
-		boolean passwordMatches = rawPassword.getBytes(StandardCharsets.UTF_8).length <= BCRYPT_MAX_BYTES
-			&& passwordEncoder.matches(rawPassword, found.map(Account::getPasswordHash).orElse(unknownAccountHash));
+		boolean passwordMatches = matches(password, found.map(Account::getPasswordHash).orElse(unknownAccountHash));
 		if (found.isEmpty() || !passwordMatches) {
 			throw new BusinessException(ErrorCode.BAD_CREDENTIALS);
 		}
@@ -84,6 +82,16 @@ public class AccountService {
 		return accountRepository.findById(accountId)
 			.filter(account -> account.getStatus() == AccountStatus.ACTIVE)
 			.orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHENTICATED));
+	}
+
+	boolean passwordMatches(Account account, String password) {
+		return matches(password, account.getPasswordHash());
+	}
+
+	private boolean matches(String password, String passwordHash) {
+		String rawPassword = password == null ? "" : password;
+		return rawPassword.getBytes(StandardCharsets.UTF_8).length <= BCRYPT_MAX_BYTES
+			&& passwordEncoder.matches(rawPassword, passwordHash);
 	}
 
 	private static String normalizeEmail(String email) {

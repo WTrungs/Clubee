@@ -31,11 +31,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 		List<FieldErrorDetail> errors = ex.getFieldErrorKeys().entrySet().stream()
 			.map(entry -> new FieldErrorDetail(entry.getKey(), problemFactory.message(entry.getValue())))
 			.toList();
-		ProblemDetail problem = problemFactory.withErrors(problemFactory.create(ex.getErrorCode(), ex.getArgs()), errors);
+		ProblemDetail problem = problemFactory.withErrors(problemFactory.create(ex.getErrorCode(), ex.getStatus(), ex.getArgs()), errors);
 		if (ex.getDetailKey() != null) {
 			problem.setDetail(problemFactory.message(ex.getDetailKey()));
 		}
-		return ResponseEntity.status(ex.getErrorCode().status()).body(problem);
+		return ResponseEntity.status(ex.getStatus()).body(problem);
 	}
 
 	@ExceptionHandler(ConstraintViolationException.class)
