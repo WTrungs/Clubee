@@ -164,13 +164,9 @@ function NavList({ sections, indicatorId, counts, groups, onNavigate, collapsed 
         if (section.collapsible) {
           return (
             <div key={section.title} className="mt-1">
-              {section.items.length > 1 ? (
-                <NavGroup section={section} open={groups.isOpen(section.title)} onToggle={() => groups.toggle(section.title)} counts={counts}>
-                  {items}
-                </NavGroup>
-              ) : (
-                <ul className="space-y-1">{items}</ul>
-              )}
+              <NavGroup section={section} open={groups.isOpen(section.title)} onToggle={() => groups.toggle(section.title)} counts={counts}>
+                {items}
+              </NavGroup>
             </div>
           )
         }
