@@ -9,6 +9,21 @@ spring:
     password: ${POSTGRES_PASSWORD}
   jpa:
     open-in-view: false
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: ${MAIL_SMTP_AUTH:false}
+          starttls:
+            enable: ${MAIL_SMTP_STARTTLS:false}
+            required: ${MAIL_SMTP_STARTTLS_REQUIRED:false}
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
   messages:
     basename: i18n/messages
     encoding: UTF-8
@@ -27,3 +42,15 @@ springdoc:
     path: /v3/api-docs
   swagger-ui:
     path: /swagger-ui.html
+
+clubee:
+  web:
+    base-url: ${APP_BASE_URL:http://localhost:5173}
+  mail:
+    from: ${MAIL_FROM:no-reply@clubee.local}
+    dispatch-delay: 5s
+
+management:
+  health:
+    mail:
+      enabled: false
