@@ -49,7 +49,6 @@ export function TaskCard({ task, showClub, pending = false, ghost = false, overl
       {...(drag?.canDrag ? drag.pointerListeners : {})}
       className={cn(
         'group relative rounded-xl border bg-card p-3 shadow-sm transition-[box-shadow,border-color] duration-200 hover:border-input/50 hover:shadow-md',
-        task.overdue && !done && 'border-l-4 border-l-status-danger',
         overlay && 'cursor-grabbing shadow-xl',
         drag?.canDrag && !overlay && 'cursor-grab active:cursor-grabbing',
       )}

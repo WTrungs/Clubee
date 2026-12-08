@@ -18,7 +18,6 @@ import { useMemo, useState } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
 import { spring } from '@/shared/motion/presets'
-import { toneDotClass } from '@/shared/ui/tone'
 import type { TaskStatus, TaskSummary, TaskTransitionAction } from '../model/taskTypes'
 import { getDropTargets, taskStatusDisplay } from '../viewModel/taskDisplay'
 import type { TaskWorkspaceViewModel } from '../viewModel/useTaskWorkspaceViewModel'
@@ -83,7 +82,6 @@ function TaskColumn({ status, tasks, dropState, vm, showClub }: ColumnProps) {
       )}
     >
       <header className="flex items-center gap-2 px-3 pt-3 pb-2">
-        <span aria-hidden className={cn('size-2 rounded-full', toneDotClass[display.tone])} />
         <h2 className="text-sm font-bold">{display.label}</h2>
         <span className="rounded-full bg-card px-2 py-0.5 text-xs font-semibold text-muted-foreground tabular-nums shadow-sm">{tasks.length}</span>
       </header>
