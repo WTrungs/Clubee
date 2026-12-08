@@ -453,6 +453,7 @@ paths:
       summary: Đổi ảnh đại diện (FR-ACC-05)
       description: |
         Trường `file`: chỉ JPG, PNG (đuôi tệp và kiểu khớp nhau), tối đa 15 MB (IF-05). Thay ảnh cũ, tăng `version` của hồ sơ.
+        Máy chủ bỏ metadata của ảnh (EXIF, vị trí chụp, chú thích), chỉ giữ hướng xoay; ảnh hỏng trả `INVALID_FILE`.
         Lỗi: 400 `VALIDATION` (thiếu tệp), `INVALID_FILE`; 409 `VERSION_CONFLICT` (hồ sơ được cập nhật đồng thời).
       security:
         - sessionCookie: []

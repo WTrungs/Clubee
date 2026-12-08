@@ -21,9 +21,10 @@ public class FileService implements FileStorage {
 
 	@Override
 	public UUID store(FileCategory category, UUID ownerAccountId, String contentType, byte[] content) {
+		byte[] stored = ImageMetadataStripper.strip(contentType, content);
 		String key = category.name().toLowerCase(Locale.ROOT) + "/" + UUID.randomUUID();
-		objectStore.put(key, contentType, content);
-		return repository.save(StoredFile.of(category, ownerAccountId, contentType, content.length, key)).getId();
+		objectStore.put(key, contentType, stored);
+		return repository.save(StoredFile.of(category, ownerAccountId, contentType, stored.length, key)).getId();
 	}
 
 	public FileDownload download(FileCategory category, UUID fileId) {

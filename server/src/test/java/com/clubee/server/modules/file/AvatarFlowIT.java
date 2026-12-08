@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.clubee.server.TestcontainersConfig;
 import com.clubee.server.modules.account.api.AccountProvisioning;
 import com.clubee.server.modules.account.api.NewAccount;
+import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.net.CookieManager;
 import java.net.HttpCookie;
@@ -13,7 +14,10 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.Random;
 import java.util.UUID;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -72,10 +76,9 @@ class AvatarFlowIT {
 		send(request("/api/v1/me").GET());
 		send(request("/api/v1/auth/login").header("Content-Type", "application/json")
 			.POST(HttpRequest.BodyPublishers.ofString("{\"email\": \"avatar@example.com\", \"password\": \"matkhau123\"}")));
-		byte[] image = new byte[2 * 1024 * 1024];
-		System.arraycopy(new byte[] {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'}, 0, image, 0, 8);
+		byte[] image = noisePng(800);
 
-		HttpResponse<byte[]> uploaded = upload("anh.png", image);
+		HttpResponse<byte[]> uploaded = upload("anh.png", withTrailingData(image));
 
 		assertThat(uploaded.statusCode()).isEqualTo(200);
 		String avatarUrl = jsonMapper.readTree(uploaded.body()).path("avatarUrl").asString();
@@ -93,6 +96,26 @@ class AvatarFlowIT {
 		HttpResponse<byte[]> tooLarge = upload("to.png", new byte[15 * 1024 * 1024 + 1]);
 		assertThat(tooLarge.statusCode()).isEqualTo(400);
 		assertThat(jsonMapper.readTree(tooLarge.body()).path("code").asString()).isEqualTo("INVALID_FILE");
+	}
+
+	private static byte[] noisePng(int side) throws Exception {
+		BufferedImage picture = new BufferedImage(side, side, BufferedImage.TYPE_INT_RGB);
+		Random random = new Random(1);
+		for (int x = 0; x < side; x++) {
+			for (int y = 0; y < side; y++) {
+				picture.setRGB(x, y, random.nextInt());
+			}
+		}
+		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+		ImageIO.write(picture, "png", bytes);
+		return bytes.toByteArray();
+	}
+
+	private static byte[] withTrailingData(byte[] image) {
+		byte[] extra = "vi-tri-chup-anh".getBytes(StandardCharsets.UTF_8);
+		byte[] result = Arrays.copyOf(image, image.length + extra.length);
+		System.arraycopy(extra, 0, result, image.length, extra.length);
+		return result;
 	}
 
 	private HttpResponse<byte[]> upload(String fileName, byte[] content) throws Exception {
