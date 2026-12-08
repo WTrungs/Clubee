@@ -64,7 +64,7 @@ export function EventOverviewTab({ event }: { event: EventDetail }) {
         </p>
       )}
 
-      {event.description && <p className="max-w-3xl leading-relaxed whitespace-pre-line text-muted-foreground">{event.description}</p>}
+      {event.description && <p className="leading-relaxed whitespace-pre-line text-muted-foreground">{event.description}</p>}
 
       <motion.dl variants={listVariants} initial="initial" animate="animate" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <Fact label="Thời gian">{formatEventTime(event)}</Fact>

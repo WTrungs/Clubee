@@ -104,19 +104,23 @@ export function EventDetailPage() {
           />
         )}
         <div className="relative space-y-3 p-6 sm:p-8">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="rounded-full bg-card px-1 py-0.5">
-              <EventStatusBadge status={event.status} />
-            </span>
-            {event.allowedActions.includes('CHANGE_COVER') && <ChangeEventCoverButton pending={cover.pending} onPick={cover.upload} />}
-          </div>
+          <span className="inline-flex rounded-full bg-card shadow-sm">
+            <EventStatusBadge status={event.status} />
+          </span>
           <h1 className="text-2xl font-extrabold tracking-tight text-balance sm:text-4xl">{event.name}</h1>
-          <div className="flex flex-col gap-1.5 text-sm font-medium sm:flex-row sm:flex-wrap sm:gap-x-5">
-            <span className="inline-flex items-center gap-1.5">
-              <CalendarClock aria-hidden className="size-4 shrink-0" />
-              {formatEventTime(event)}
-            </span>
-            <EventPlace event={event} />
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div className="flex min-w-0 flex-col gap-1.5 text-sm font-medium sm:flex-row sm:flex-wrap sm:gap-x-5">
+              <span className="inline-flex items-center gap-1.5">
+                <CalendarClock aria-hidden className="size-4 shrink-0" />
+                {formatEventTime(event)}
+              </span>
+              <EventPlace event={event} />
+            </div>
+            {event.allowedActions.includes('CHANGE_COVER') && (
+              <div className="ml-auto shrink-0">
+                <ChangeEventCoverButton pending={cover.pending} onPick={cover.upload} />
+              </div>
+            )}
           </div>
         </div>
       </motion.header>
