@@ -21,7 +21,7 @@ public class AccountService {
 
 	private static final int BCRYPT_MAX_BYTES = 72;
 
-	private static final String EMAIL_UNIQUE_INDEX = "account_email_ux";
+	static final String EMAIL_UNIQUE_INDEX = "account_email_ux";
 
 	private final AccountRepository accountRepository;
 

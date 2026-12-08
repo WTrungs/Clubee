@@ -103,6 +103,7 @@ class PasswordServiceTest {
 		assertThat(passwordEncoder.matches("matkhau456", account.getPasswordHash())).isTrue();
 		assertThat(token.getUsedAt()).isEqualTo(NOW);
 		verify(tokenService).revokeOpen(accountId, TokenPurpose.RESET_PASSWORD);
+		verify(tokenService).revokeOpen(accountId, TokenPurpose.CHANGE_EMAIL);
 	}
 
 	@Test
@@ -179,6 +180,7 @@ class PasswordServiceTest {
 
 		assertThat(passwordEncoder.matches("matkhau456", account.getPasswordHash())).isTrue();
 		verify(tokenService).revokeOpen(accountId, TokenPurpose.RESET_PASSWORD);
+		verify(tokenService).revokeOpen(accountId, TokenPurpose.CHANGE_EMAIL);
 	}
 
 	private AccountToken givenToken(Instant expiresAt) {

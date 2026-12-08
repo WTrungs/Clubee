@@ -153,6 +153,45 @@ class AccountFlowIT {
 		assertThat(send("POST", "/auth/login", login.formatted("matkhau789")).statusCode()).isEqualTo(200);
 	}
 
+	@Test
+	void profileAndEmailChange() throws Exception {
+		send("GET", "/me", null);
+		send("POST", "/auth/register", """
+			{"fullName": "Lê Chi", "email": "chi@example.com", "password": "matkhau123"}
+			""");
+		send("POST", "/auth/email-verifications/" + mailedToken("chi@example.com", "verify-email") + "/completion", null);
+		String login = """
+			{"email": "%s", "password": "matkhau123"}
+			""";
+		send("POST", "/auth/login", login.formatted("chi@example.com"));
+		long version = json(send("GET", "/me/profile", null)).path("version").asLong();
+		send("POST", "/auth/login", login.formatted("chi@example.com"));
+
+		HttpResponse<String> updated = send("PATCH", "/me/profile", """
+			{"fullName": "Lê Mai Chi", "phone": "0912 345 678", "birthDate": "2004-05-20", "version": %d}
+			""".formatted(version));
+		assertThat(updated.statusCode()).isEqualTo(200);
+		assertThat(json(updated).path("phone").asString()).isEqualTo("0912345678");
+		assertThat(json(updated).path("birthDate").asString()).isEqualTo("2004-05-20");
+		assertThat(json(updated).has("pendingEmail")).isTrue();
+
+		HttpResponse<String> stale = send("PATCH", "/me/profile", """
+			{"fullName": "Lê Chi", "phone": null, "birthDate": null, "version": %d}
+			""".formatted(version));
+		assertThat(stale.statusCode()).isEqualTo(409);
+		assertThat(json(stale).path("code").asString()).isEqualTo("VERSION_CONFLICT");
+
+		assertThat(send("POST", "/me/email-change-requests", """
+			{"newEmail": "Chi.Moi@example.com", "currentPassword": "matkhau123"}
+			""").statusCode()).isEqualTo(202);
+		assertThat(json(send("GET", "/me/profile", null)).path("pendingEmail").asString()).isEqualTo("chi.moi@example.com");
+
+		String token = mailedToken("chi.moi@example.com", "verify-email");
+		assertThat(send("POST", "/auth/email-verifications/" + token + "/completion", null).statusCode()).isEqualTo(204);
+		assertThat(json(send("GET", "/me/profile", null)).path("email").asString()).isEqualTo("chi.moi@example.com");
+		assertThat(send("POST", "/auth/login", login.formatted("chi.moi@example.com")).statusCode()).isEqualTo(200);
+	}
+
 	private String mailedToken(String recipient, String page) {
 		String body = jdbcTemplate.queryForObject(
 			"SELECT body FROM mail_outbox WHERE recipient = ? AND body LIKE ? ORDER BY created_at DESC LIMIT 1",

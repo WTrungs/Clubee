@@ -71,6 +71,43 @@ class EmailVerificationServiceTest {
 	}
 
 	@Test
+	void completeChangesEmailAndRevokesResetLinks() {
+		Account account = account();
+		account.activate();
+		when(tokenService.find("raw")).thenReturn(Optional.of(changeToken()));
+		when(accountRepository.findById(accountId)).thenReturn(Optional.of(account));
+
+		service.complete("raw");
+
+		assertThat(account.getEmail()).isEqualTo("moi@example.com");
+		assertThat(account.getProfileVersion()).isEqualTo(1);
+		verify(tokenService).revokeOpen(accountId, TokenPurpose.RESET_PASSWORD);
+	}
+
+	@Test
+	void completeRejectsEmailTakenMeanwhile() {
+		Account account = account();
+		account.activate();
+		when(tokenService.find("raw")).thenReturn(Optional.of(changeToken()));
+		when(accountRepository.findById(accountId)).thenReturn(Optional.of(account));
+		when(accountRepository.existsByEmailIgnoreCase("moi@example.com")).thenReturn(true);
+
+		assertError(ErrorCode.EMAIL_TAKEN);
+		assertThat(account.getEmail()).isEqualTo("an@example.com");
+	}
+
+	@Test
+	void completeRejectsEmailChangeOfLockedAccount() {
+		Account account = account();
+		account.activate();
+		account.lock();
+		when(tokenService.find("raw")).thenReturn(Optional.of(changeToken()));
+		when(accountRepository.findById(accountId)).thenReturn(Optional.of(account));
+
+		assertError(ErrorCode.ACCOUNT_LOCKED);
+	}
+
+	@Test
 	void completeRejectsUnknownToken() {
 		when(tokenService.find("raw")).thenReturn(Optional.empty());
 
@@ -96,6 +133,10 @@ class EmailVerificationServiceTest {
 	private void assertError(ErrorCode expected) {
 		assertThatThrownBy(() -> service.complete("raw"))
 			.isInstanceOfSatisfying(BusinessException.class, ex -> assertThat(ex.getErrorCode()).isEqualTo(expected));
+	}
+
+	private AccountToken changeToken() {
+		return AccountToken.issue(accountId, TokenPurpose.CHANGE_EMAIL, "hash", "moi@example.com", null);
 	}
 
 	private AccountToken token(TokenPurpose purpose) {

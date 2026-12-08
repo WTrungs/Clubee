@@ -79,6 +79,7 @@ public class PasswordService {
 		account.changePassword(passwordEncoder.encode(newPassword));
 		token.use(clock.instant());
 		tokenService.revokeOpen(account.getId(), TokenPurpose.RESET_PASSWORD);
+		tokenService.revokeOpen(account.getId(), TokenPurpose.CHANGE_EMAIL);
 		return account.getId();
 	}
 
@@ -95,6 +96,7 @@ public class PasswordService {
 		}
 		account.changePassword(passwordEncoder.encode(request.newPassword()));
 		tokenService.revokeOpen(accountId, TokenPurpose.RESET_PASSWORD);
+		tokenService.revokeOpen(accountId, TokenPurpose.CHANGE_EMAIL);
 		accountRepository.saveAndFlush(account);
 	}
 
