@@ -1,6 +1,6 @@
 import { Boxes, Plus } from 'lucide-react'
 import { useState } from 'react'
-import { useNavAttention, useNavCount } from '@/features/account/viewModel/useNavCounts'
+import { useNavActionCount } from '@/features/account/viewModel/useNavCounts'
 import { useCurrentClub } from '@/features/club/viewModel/clubContext'
 import { Button } from '@/shared/ui/Button'
 import { PageHeader } from '@/shared/ui/PageHeader'
@@ -25,8 +25,7 @@ export function AssetsPage() {
   const catalog = useAssetCatalogViewModel()
   const tab: AssetTab = tabParam === 'loans' ? 'loans' : tabParam === 'incidents' && catalog.canManage ? 'incidents' : 'catalog'
   const loans = useAssetLoansViewModel(tab === 'loans')
-  const pendingLoans = useNavCount(club.id, 'assets', catalog.canManage)
-  const needsAction = useNavAttention(club.id)
+  const actionCount = useNavActionCount(club.id)
   const [borrowing, setBorrowing] = useState<AssetDetail | null>(null)
   const [incidentFor, setIncidentFor] = useState<AssetDetail | null>(null)
   const incidents = useAssetIncidentsViewModel(null, catalog.canManage && tab === 'incidents')
@@ -52,7 +51,7 @@ export function AssetsPage() {
           className="mb-5"
           items={[
             { value: 'catalog', label: 'Danh mục' },
-            { value: 'loans', label: catalog.canManage ? 'Lượt mượn' : 'Lượt mượn của tôi', count: catalog.canManage ? pendingLoans : undefined, attention: needsAction('loans') },
+            { value: 'loans', label: catalog.canManage ? 'Lượt mượn' : 'Lượt mượn của tôi', count: actionCount('loans') },
             ...(catalog.canManage ? [{ value: 'incidents', label: 'Sự cố' }] : []),
           ]}
         />

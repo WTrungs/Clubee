@@ -5,7 +5,6 @@ import { taskStatusDisplay } from '@/features/task/viewModel/taskDisplay'
 import { formatDate, formatDateTime } from '@/shared/format/formatDate'
 import { formatMoney } from '@/shared/format/formatMoney'
 import { cn } from '@/shared/lib/cn'
-import { AttentionDot } from '@/shared/ui/AttentionDot'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog'
@@ -162,7 +161,6 @@ function ItemRow({ item, vm }: { item: HandoverItem; vm: HandoverItemsViewModel 
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <p className="text-sm font-semibold break-words">{item.title}</p>
-            {item.actionRequired && <AttentionDot />}
             <Badge tone={status.tone}>
               {status.label}
             </Badge>

@@ -2,7 +2,6 @@ import { motion } from 'motion/react'
 import { CircleAlert, Check, Inbox, X } from 'lucide-react'
 import { formatDateTime } from '@/shared/format/formatDate'
 import { itemVariants, listVariants } from '@/shared/motion/presets'
-import { AttentionDot } from '@/shared/ui/AttentionDot'
 import { Avatar } from '@/shared/ui/Avatar'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
@@ -59,10 +58,7 @@ export function LeaveRequestList({ vm }: { vm: LeaveRequestsViewModel }) {
                 <div className="flex items-start gap-3">
                   <Avatar name={request.member.fullName} size="md" />
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <h3 className="font-bold">{request.member.fullName}</h3>
-                      {request.actionRequired && <AttentionDot />}
-                    </div>
+                    <h3 className="font-bold">{request.member.fullName}</h3>
                     <p className="text-xs text-muted-foreground">
                       {request.department ? `Ban ${request.department.name}` : 'Chưa có ban'} - Gửi lúc {formatDateTime(request.createdAt)}
                     </p>

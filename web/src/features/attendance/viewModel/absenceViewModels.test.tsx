@@ -6,21 +6,12 @@ import { toVnIso } from '@/api/mocks/mockTime'
 import { createTestWrapper, signInAs } from '@/testUtils'
 import type { SessionDetail } from '../model/sessionTypes'
 import { attendanceQueryKeys } from './attendanceQueryKeys'
-import { absenceTabLabel } from './sessionDisplay'
 import { useAbsenceRequestsViewModel, useAbsenceViewModel } from './useAbsenceViewModel'
 
 const REHEARSAL = 's-music-rehearsal'
 const SHEET = { type: 'SESSION' as const, clubId: 'c-guitar', id: REHEARSAL }
 
 afterEach(() => vi.restoreAllMocks())
-
-describe('absence display', () => {
-  it('counts pending requests on the tab label only when there are some', () => {
-    expect(absenceTabLabel(2)).toBe('Xin phép (2)')
-    expect(absenceTabLabel(0)).toBe('Xin phép')
-    expect(absenceTabLabel(null)).toBe('Xin phép')
-  })
-})
 
 describe('useAbsenceViewModel (FR-ATT-04)', () => {
   it('sends a request, closes the dialog and puts the new request in the cached session', async () => {

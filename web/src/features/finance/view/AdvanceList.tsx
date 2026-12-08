@@ -3,7 +3,6 @@ import { HandCoins } from 'lucide-react'
 import { useId } from 'react'
 import { formatMoney } from '@/shared/format/formatMoney'
 import { itemVariants, listVariants } from '@/shared/motion/presets'
-import { AttentionDot } from '@/shared/ui/AttentionDot'
 import { Badge } from '@/shared/ui/Badge'
 import { FilterBar, FilterSection } from '@/shared/ui/FilterMenu'
 import { FilterChip, Pagination, SearchInput } from '@/shared/ui/ListControls'
@@ -21,13 +20,10 @@ function AdvanceRow({ advance, onOpen }: { advance: AdvanceSummary; onOpen: (id:
       type="button"
       onClick={() => onOpen(advance.id)}
       className="flex w-full items-start gap-3 rounded-xl p-3 text-left transition-colors hover:bg-muted"
-      aria-label={`Tạm ứng ${advance.purpose}, ${advance.requester.fullName}, ${formatMoney(advance.amount)}, ${status.label}${advance.overdue ? ', quá hạn' : ''}${advance.actionRequired ? ', cần bạn xử lý' : ''}`}
+      aria-label={`Tạm ứng ${advance.purpose}, ${advance.requester.fullName}, ${formatMoney(advance.amount)}, ${status.label}${advance.overdue ? ', quá hạn' : ''}`}
     >
       <span className="min-w-0 flex-1 space-y-1">
-        <span className="flex items-center gap-1.5">
-          <span className="block min-w-0 truncate text-sm font-semibold">{advance.purpose}</span>
-          {advance.actionRequired && <AttentionDot />}
-        </span>
+        <span className="block truncate text-sm font-semibold">{advance.purpose}</span>
         <span className="block text-xs text-muted-foreground">
           {advance.requester.fullName}
           {settle ? ` - ${settle}` : ''}

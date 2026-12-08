@@ -71,6 +71,3 @@ export const absenceStatusDisplay: Record<AbsenceRequestStatus, { label: string;
   REJECTED: { label: 'Bị từ chối', tone: 'danger' },
   WITHDRAWN: { label: 'Đã rút', tone: 'neutral' },
 }
-
-/** Nhãn tab Xin phép kèm số đơn chờ duyệt (FR-ATT-04). */
-export const absenceTabLabel = (pending: number | null) => (pending ? `Xin phép (${pending})` : 'Xin phép')

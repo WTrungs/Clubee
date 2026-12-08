@@ -45,19 +45,4 @@ describe('TaskCard due flags (FR-TASK-06)', () => {
     expect(screen.queryByText(/Quá hạn/)).not.toBeInTheDocument()
     expect(screen.queryByText('(quá hạn)')).not.toBeInTheDocument()
   })
-
-  it('keeps the attention dot outside the clamped title so a long title cannot hide it', () => {
-    const title = 'Chuẩn bị '.repeat(20).trim()
-    render(<TaskCard task={task({ title, actionRequired: true })} showClub={false} onOpen={() => {}} onAction={() => {}} />)
-    const button = screen.getByRole('button', { name: new RegExp(`^${title}.*Cần bạn xử lý$`) })
-    const clamped = screen.getByText(title)
-    expect(clamped).toHaveClass('line-clamp-2')
-    expect(clamped).not.toContainElement(screen.getByText('Cần bạn xử lý'))
-    expect(button).toContainElement(screen.getByText('Cần bạn xử lý'))
-  })
-
-  it('has no attention dot when the server does not flag the task', () => {
-    render(<TaskCard task={task({ actionRequired: false })} showClub={false} onOpen={() => {}} onAction={() => {}} />)
-    expect(screen.queryByText('Cần bạn xử lý')).not.toBeInTheDocument()
-  })
 })

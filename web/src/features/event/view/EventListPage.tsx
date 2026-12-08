@@ -64,7 +64,6 @@ function ClubEvents({ vm }: { vm: EventListViewModel }) {
 export function EventListPage() {
   const vm = useEventListViewModel()
   const shared = useCoHostInvitationsViewModel(vm.clubId, vm.canViewShared)
-  const pendingCount = shared.loading ? undefined : shared.pending.filter((item) => item.actionRequired).length
 
   return (
     <div>
@@ -88,8 +87,8 @@ export function EventListPage() {
             active={vm.tab}
             className="mb-5"
             items={[
-              { value: 'club', label: 'Sự kiện của CLB', attention: vm.attention.club },
-              { value: 'shared', label: 'Sự kiện chung', count: pendingCount || undefined, attention: vm.attention.shared },
+              { value: 'club', label: 'Sự kiện của CLB', count: vm.tabCounts.club },
+              { value: 'shared', label: 'Sự kiện chung', count: vm.tabCounts.shared },
             ]}
           />
           <TabsContent value="club">

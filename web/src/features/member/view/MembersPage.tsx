@@ -104,9 +104,9 @@ function MembersContent() {
             active={page.tab}
             items={[
               { value: 'members', label: 'Thành viên' },
-              { value: 'requests', label: 'Yêu cầu gia nhập', count: requests.loading ? undefined : requests.totalElements, attention: page.attention.requests },
-              { value: 'leave', label: 'Xin tạm nghỉ', count: page.leavePendingCount, attention: page.attention.leave },
-              { value: 'backlog', label: 'Tồn đọng', count: page.backlogOpenCount, attention: page.attention.backlog },
+              { value: 'requests', label: 'Yêu cầu gia nhập', count: page.tabCounts.requests },
+              { value: 'leave', label: 'Xin tạm nghỉ', count: page.tabCounts.leave },
+              { value: 'backlog', label: 'Tồn đọng', count: page.tabCounts.backlog },
             ]}
           />
           <TabsContent value="members" className="pt-5">

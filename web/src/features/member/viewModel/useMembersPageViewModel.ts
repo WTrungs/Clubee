@@ -1,18 +1,11 @@
-import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useQueryParams } from '@/shared/hooks/useQueryParams'
-import { useNavAttention } from '@/features/account/viewModel/useNavCounts'
+import { useNavActionCount } from '@/features/account/viewModel/useNavCounts'
 import { useCurrentClub } from '@/features/club/viewModel/clubContext'
-import type { BacklogQuery } from '../model/backlogTypes'
-import type { LeaveRequestQuery } from '../model/memberTypes'
-import { memberRepository } from '../model/memberRepository'
-import { memberQueryKeys } from './memberQueryKeys'
 
 export type MembersTab = 'members' | 'requests' | 'leave' | 'backlog'
 
 const MANAGER_TABS: MembersTab[] = ['requests', 'leave', 'backlog']
-const OPEN_BACKLOG: BacklogQuery = { status: 'OPEN', size: 1 }
-const PENDING_LEAVE: LeaveRequestQuery = { status: 'PENDING', size: 1 }
 
 /** Tab và người cũ đang xem tồn đọng nằm trên URL để tải lại hoặc chia sẻ liên kết vẫn đúng chỗ. */
 export function useMembersPageViewModel() {
@@ -21,10 +14,7 @@ export function useMembersPageViewModel() {
   const canManage = club.allowedActions.includes('MANAGE_MEMBERS')
   const tabParam = searchParams.get('tab')
   const tab: MembersTab = canManage ? (MANAGER_TABS.find((candidate) => candidate === tabParam) ?? 'members') : 'members'
-  // Chỉ cần số mục chưa xử lý cho nhãn tab, nên lấy trang 1 phần tử.
-  const backlog = useQuery({ queryKey: memberQueryKeys.backlog(clubId, OPEN_BACKLOG), queryFn: () => memberRepository.backlog(clubId, OPEN_BACKLOG), enabled: canManage })
-  const leave = useQuery({ queryKey: memberQueryKeys.leaveRequests(clubId, PENDING_LEAVE), queryFn: () => memberRepository.leaveRequests(clubId, PENDING_LEAVE), enabled: canManage })
-  const needsAction = useNavAttention(clubId, canManage)
+  const actionCount = useNavActionCount(clubId, canManage)
   const [invitationsOpen, setInvitationsOpen] = useState(false)
 
   const update = (change: (next: URLSearchParams) => void, replace = false) => {
@@ -47,9 +37,7 @@ export function useMembersPageViewModel() {
         else next.delete('tab')
         next.delete('former')
       }, true),
-    backlogOpenCount: backlog.data?.totalElements,
-    attention: { requests: needsAction('joinRequests'), leave: needsAction('leaveRequests'), backlog: needsAction('backlog') },
-    leavePendingCount: leave.data?.totalElements,
+    tabCounts: { requests: actionCount('joinRequests'), leave: actionCount('leaveRequests'), backlog: actionCount('backlog') },
     formerMemberId: tab === 'backlog' ? searchParams.get('former') : null,
     clearFormer: () => update((next) => next.delete('former'), true),
   }

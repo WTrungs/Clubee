@@ -2,7 +2,6 @@ import { ArrowRight, CalendarClock, Check, Handshake, X } from 'lucide-react'
 import { useId, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { formatDateTime, formatTimeRange } from '@/shared/format/formatDate'
-import { AttentionDot } from '@/shared/ui/AttentionDot'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
 import { ReasonDialog } from '@/shared/ui/ReasonDialog'
@@ -44,7 +43,6 @@ function SharedEventCard({ item, actions }: { item: SharedEvent; actions?: React
       <div className="space-y-1">
         <p className="flex flex-wrap items-center gap-2">
           <span className="text-base font-bold">{item.event.name}</span>
-          {item.actionRequired && <AttentionDot />}
           <Badge tone={status.tone}>{status.invitationLabel}</Badge>
         </p>
         <p className="text-sm text-muted-foreground">Chủ trì: {item.event.clubName}</p>

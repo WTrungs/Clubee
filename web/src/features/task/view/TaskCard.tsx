@@ -4,7 +4,6 @@ import { ArrowRightLeft, Eye, GripVertical, MoreHorizontal } from 'lucide-react'
 import type { Ref } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { spring } from '@/shared/motion/presets'
-import { AttentionDot } from '@/shared/ui/AttentionDot'
 import { Avatar, AvatarStack } from '@/shared/ui/Avatar'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/shared/ui/DropdownMenu'
 import { Spinner } from '@/shared/ui/Spinner'
@@ -81,10 +80,9 @@ export function TaskCard({ task, showClub, pending = false, ghost = false, overl
           <button
             type="button"
             onClick={() => onOpen(task)}
-            className="flex w-full items-start gap-1.5 text-left text-sm leading-snug font-semibold text-foreground hover:text-primary focus-visible:text-primary"
+            className="block w-full text-left text-sm leading-snug font-semibold text-foreground hover:text-primary focus-visible:text-primary"
           >
-            <span className="line-clamp-2 min-w-0">{task.title}</span>
-            {task.actionRequired && <AttentionDot className="mt-1.5" />}
+            <span className="line-clamp-2">{task.title}</span>
           </button>
           <div className="flex items-center justify-between gap-2">
             <DueLabel dueAt={task.dueAt} overdue={task.overdue} dueSoon={task.dueSoon} done={done} />

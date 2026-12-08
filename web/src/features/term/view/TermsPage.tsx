@@ -4,7 +4,6 @@ import { Link } from 'react-router'
 import { formatDate, formatDateTime } from '@/shared/format/formatDate'
 import { useNow } from '@/shared/hooks/useNow'
 import { fadeVariants, itemVariants, listVariants } from '@/shared/motion/presets'
-import { AttentionDot } from '@/shared/ui/AttentionDot'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog'
@@ -31,14 +30,19 @@ function StatusBadge({ term }: { term: Term }) {
   )
 }
 
-function HandoverLink({ path, attention }: { path: string | null; attention: boolean }) {
+function HandoverLink({ path, pendingCount }: { path: string | null; pendingCount: number | undefined }) {
   if (!path) return null
   return (
     <Button asChild>
       <Link to={path}>
         <ArrowRightLeft aria-hidden />
         Mở phiên bàn giao
-        {attention && <AttentionDot className="ring-2 ring-primary-foreground" />}
+        {pendingCount !== undefined && (
+          <span className="rounded-full bg-primary-foreground/20 px-1.5 py-0.5 text-2xs leading-none font-semibold tabular-nums">
+            {pendingCount}
+            <span className="sr-only"> chờ bạn xử lý</span>
+          </span>
+        )}
       </Link>
     </Button>
   )
@@ -74,12 +78,12 @@ interface CurrentTermCardProps {
   term: Term
   overdueHint: string | null
   handoverPath: string | null
-  handoverNeedsAction: boolean
+  handoverPendingCount: number | undefined
   canExtend: boolean
   onExtend: () => void
 }
 
-function CurrentTermCard({ term, overdueHint, handoverPath, handoverNeedsAction, canExtend, onExtend }: CurrentTermCardProps) {
+function CurrentTermCard({ term, overdueHint, handoverPath, handoverPendingCount, canExtend, onExtend }: CurrentTermCardProps) {
   const now = useNow()
   const overdue = isTermOverdue(term, new Date(now))
   const handingOver = term.status === 'HANDING_OVER'
@@ -122,7 +126,7 @@ function CurrentTermCard({ term, overdueHint, handoverPath, handoverNeedsAction,
         </div>
       )}
       <ExtensionHistory term={term} />
-      {handingOver && <HandoverLink path={handoverPath} attention={handoverNeedsAction} />}
+      {handingOver && <HandoverLink path={handoverPath} pendingCount={handoverPendingCount} />}
       {canExtend && (
         <Button variant="outline" onClick={onExtend} className="w-full sm:w-auto">
           <CalendarClock aria-hidden />
@@ -288,7 +292,7 @@ export function TermsPage() {
               term={vm.current}
               overdueHint={vm.overdueHint}
               handoverPath={vm.handoverPath(vm.current)}
-              handoverNeedsAction={vm.handoverNeedsAction}
+              handoverPendingCount={vm.handoverPendingCount}
               canExtend={vm.canExtend}
               onExtend={vm.openExtend}
             />

@@ -2,7 +2,6 @@ import { motion } from 'motion/react'
 import { Check, History, Inbox, Link2, X } from 'lucide-react'
 import { formatDateTime } from '@/shared/format/formatDate'
 import { itemVariants, listVariants } from '@/shared/motion/presets'
-import { AttentionDot } from '@/shared/ui/AttentionDot'
 import { Avatar } from '@/shared/ui/Avatar'
 import { Button } from '@/shared/ui/Button'
 import { ConflictBanner } from '@/shared/ui/ConflictBanner'
@@ -43,10 +42,7 @@ export function JoinRequestList({ vm }: { vm: JoinRequestsViewModel }) {
                 <div className="flex items-start gap-3">
                   <Avatar name={request.applicant.fullName} size="md" />
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <h3 className="font-bold">{request.applicant.fullName}</h3>
-                      {request.actionRequired && <AttentionDot />}
-                    </div>
+                    <h3 className="font-bold">{request.applicant.fullName}</h3>
                     <p className="truncate text-xs text-muted-foreground">{request.contact.email}</p>
                     {request.studentId && (
                       <p className="text-xs text-muted-foreground">

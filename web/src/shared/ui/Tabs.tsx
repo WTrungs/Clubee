@@ -3,7 +3,6 @@ import { motion } from 'motion/react'
 import { useEffect, useId, useRef, type ComponentProps, type ReactNode } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { spring } from '@/shared/motion/presets'
-import { AttentionDot } from './AttentionDot'
 
 export const Tabs = TabsPrimitive.Root
 export const TabsContent = TabsPrimitive.Content
@@ -12,7 +11,6 @@ interface TabItem {
   value: string
   label: ReactNode
   count?: number
-  attention?: boolean
 }
 
 interface TabsBarProps extends Omit<ComponentProps<typeof TabsPrimitive.List>, 'children'> {
@@ -48,7 +46,6 @@ export function TabsBar({ items, active, className, ...props }: TabsBarProps) {
           {item.count !== undefined && (
             <span className="rounded-full bg-muted px-1.5 py-0.5 text-2xs leading-none font-semibold tabular-nums">{item.count}</span>
           )}
-          {item.attention && <AttentionDot />}
           {active === item.value && (
             <motion.span layoutId={indicatorId} transition={spring} className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-primary" />
           )}

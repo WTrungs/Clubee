@@ -4,10 +4,10 @@ import { Link } from 'react-router'
 import { EventStatusBadge } from '@/features/event/view/EventMeta'
 import { formatMoney } from '@/shared/format/formatMoney'
 import { itemVariants, listVariants } from '@/shared/motion/presets'
-import { AttentionText } from '@/shared/ui/AttentionDot'
 import { Badge } from '@/shared/ui/Badge'
 import { FilterBar, FilterSection } from '@/shared/ui/FilterMenu'
 import { FilterChip, Pagination } from '@/shared/ui/ListControls'
+import { PendingBadge } from '@/shared/ui/PendingBadge'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/StateViews'
 import { fundStatusDisplay } from '../viewModel/financeDisplay'
@@ -52,12 +52,11 @@ export function EventFundList({ vm }: { vm: FinancePageViewModel }) {
                     className="flex items-center gap-3 rounded-xl px-3 py-3 transition-colors duration-200 hover:bg-muted"
                   >
                     <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-semibold break-words">
-                        <AttentionText text={fund.event.name} attention={fund.actionCount > 0} />
-                      </span>
+                      <span className="block text-sm font-semibold break-words">{fund.event.name}</span>
                       <span className="mt-1.5 flex flex-wrap gap-1.5">
                         <EventStatusBadge status={fund.event.status} />
                         <Badge tone={fundStatusDisplay[fund.status].tone}>{fundStatusDisplay[fund.status].label}</Badge>
+                        <PendingBadge count={fund.actionCount} />
                       </span>
                     </span>
                     <span className="shrink-0 text-right">

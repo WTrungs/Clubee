@@ -46,10 +46,10 @@ export function useNavCount(clubId: string, key: NavCountKey, enabled = true): n
   return count ? count : undefined
 }
 
-export function useNavAttention(clubId: string, enabled = true): (key: NavCountDetailKey) => boolean {
+export function useNavActionCount(clubId: string, enabled = true): (key: NavCountDetailKey) => number | undefined {
   const query = useQuery({ ...navCountQuery(clubId), enabled, refetchInterval: false })
   const detail = query.data?.detail
-  return (key) => (detail?.[key] ?? 0) > 0
+  return (key) => detail?.[key] || undefined
 }
 
 export type NavCountsViewModel = ReturnType<typeof useNavCounts>

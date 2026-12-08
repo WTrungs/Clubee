@@ -220,7 +220,7 @@ test.describe('Thành viên', () => {
     await expect(page.getByText('Đã ghi nhận chức vụ không cần người thay.')).toBeVisible()
 
     await expect(page.getByText('Không còn tồn đọng chờ xử lý')).toBeVisible()
-    await expect(page.getByRole('tab', { name: /Tồn đọng/ })).toContainText('0')
+    await expect(page.getByRole('tab', { name: /Tồn đọng/ })).toHaveText(/^Tồn đọng$/)
     await (await openFilters(page)).getByRole('button', { name: 'Đã xử lý', exact: true }).click()
     await closeFilters(page)
     await expect(group.getByRole('listitem')).toHaveCount(4)

@@ -1,8 +1,8 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useQueryParams } from '@/shared/hooks/useQueryParams'
+import { useNavActionCount } from '@/features/account/viewModel/useNavCounts'
 import { useCurrentClub } from '@/features/club/viewModel/clubContext'
-import { useNavAttention } from '@/features/account/viewModel/useNavCounts'
 import { useClampPage } from '@/shared/hooks/useClampPage'
 import { financeRepository } from '../model/financeRepository'
 import type { FundQuery, FundStatus } from '../model/financeTypes'
@@ -36,7 +36,7 @@ export function useFinancePageViewModel() {
   useClampPage(page, list.data?.totalPages, setPage)
 
   const canViewDues = club.allowedActions.includes('VIEW_DUES')
-  const needsAction = useNavAttention(clubId)
+  const actionCount = useNavActionCount(clubId)
   const canViewReport = club.allowedActions.includes('VIEW_FINANCE_REPORT')
   const requested = searchParams.get(VIEW_PARAM)
   // Thành viên mở thông báo đóng quỹ (`view=dues`) mà không xem được tab Đóng quỹ thì vào khoản đóng của mình (FR-FIN-13).
@@ -58,10 +58,9 @@ export function useFinancePageViewModel() {
     clubName: club.name,
     generalFundId: club.generalFundId,
     hasEventFunds,
-    attention: { general: needsAction('generalFund'), events: needsAction('eventFunds') },
     canViewDues,
     canViewReport,
-    eventFundCount: probe.data?.totalElements ?? 0,
+    tabCounts: { general: actionCount('generalFund'), events: actionCount('eventFunds') },
     eventFundsError: probe.error,
     retryEventFunds: () => void probe.refetch(),
     view,

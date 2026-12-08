@@ -166,7 +166,7 @@ export function useHandoverItemsViewModel(handover: Handover) {
     kind,
     setKind: (value: string) => setParam('kind', parseItemKind(value)),
     kindLabel: handoverItemKindLabel[kind],
-    kindTabs: HANDOVER_ITEM_KINDS.map((value) => ({ value, label: handoverItemKindLabel[value], count: handover.counts.byKind[value].pending, attention: handover.actionCounts.byKind[value] > 0 })),
+    kindTabs: HANDOVER_ITEM_KINDS.map((value) => ({ value, label: handoverItemKindLabel[value], count: handover.actionCounts.byKind[value] || undefined })),
     status,
     setStatus: (value: HandoverItemStatus | '') => setParam('status', value),
     statusFilters: HANDOVER_STATUS_FILTERS.map((value) => ({ value, label: statusFilterLabel(value), count: statusFilterCount(kindCounts, value) })),

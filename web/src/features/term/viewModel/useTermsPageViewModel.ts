@@ -3,8 +3,8 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { getErrorMessage } from '@/api/apiError'
-import { useCurrentClub } from '@/features/club/viewModel/clubContext'
 import { useNavCount } from '@/features/account/viewModel/useNavCounts'
+import { useCurrentClub } from '@/features/club/viewModel/clubContext'
 import { useRefreshMemberData } from '@/features/member/viewModel/useRefreshMemberData'
 import { termRepository } from '../model/termRepository'
 import type { Term } from '../model/termTypes'
@@ -20,7 +20,7 @@ export function useTermsPageViewModel() {
   // Bắt đầu bàn giao đổi cả quyền gán chức vụ ở Cơ cấu, Thành viên và hồ sơ CLB.
   const refresh = useRefreshMemberData(clubId)
   const query = useQuery({ queryKey: termQueryKeys.list(clubId), queryFn: () => termRepository.list(clubId) })
-  const handoverItemsWaiting = useNavCount(clubId, 'terms')
+  const handoverPendingCount = useNavCount(clubId, 'terms')
   const groups = useMemo(() => groupTerms(query.data ?? []), [query.data])
   const [termForm, setTermForm] = useState<TermFormState>(null)
   // Nhớ theo mã nhiệm kỳ, để nhiệm kỳ Chuẩn bị biến mất rồi có nhiệm kỳ khác thì sheet không tự mở lại.
@@ -51,7 +51,7 @@ export function useTermsPageViewModel() {
   const canExtend = current?.allowedActions.includes('EXTEND') ?? false
   return {
     clubId,
-    handoverNeedsAction: handoverItemsWaiting !== undefined,
+    handoverPendingCount,
     clubName: club.name,
     loading: query.isPending,
     error: query.error,
