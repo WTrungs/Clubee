@@ -60,7 +60,7 @@ export function useRecruitmentDetailViewModel() {
   const detail = useQuery({ queryKey: recruitmentQueryKeys.detail(clubId, recruitmentId), queryFn: () => recruitmentRepository.get(clubId, recruitmentId) })
   const canViewApplications = detail.data?.allowedActions.includes('VIEW_APPLICATIONS') ?? false
   const boardTabs = [
-    { value: 'applications', label: 'Đơn ứng tuyển' },
+    { value: 'applications', label: 'Đơn ứng tuyển', attention: (detail.data?.actionCount ?? 0) > 0 },
     { value: 'rounds', label: 'Lọc theo vòng' },
     { value: 'interviews', label: 'Ca phỏng vấn' },
     { value: 'results', label: 'Kết quả' },

@@ -1,5 +1,6 @@
 import { ArrowRight, Plus, UserPlus } from 'lucide-react'
 import { Link } from 'react-router'
+import { AttentionText } from '@/shared/ui/AttentionDot'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
 import { Pagination } from '@/shared/ui/ListControls'
@@ -47,7 +48,9 @@ export function RecruitmentsPage() {
                     className="flex h-full flex-col gap-3 rounded-2xl border bg-card p-4 shadow-sm transition-colors duration-200 hover:border-primary/40"
                   >
                     <span className="flex flex-wrap items-start justify-between gap-2">
-                      <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">{row.name}</span>
+                      <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">
+                        <AttentionText text={row.name} attention={row.actionCount > 0} />
+                      </span>
                       <Badge tone={status.tone}>
                         {status.label}
                       </Badge>

@@ -72,6 +72,7 @@ export function useAbsenceRequestsViewModel(clubId: string, sessionId: string) {
       // Số đơn chờ ở nhãn tab và dấu "Có đơn" trên bảng điểm danh.
       queryClient.invalidateQueries({ queryKey: attendanceQueryKeys.session(clubId, sessionId) }),
       queryClient.invalidateQueries({ queryKey: attendanceQueryKeys.sheets({ type: 'SESSION', clubId, id: sessionId }) }),
+      queryClient.invalidateQueries({ queryKey: attendanceQueryKeys.sessionLists }),
     ])
 
   const decide = useMutation({

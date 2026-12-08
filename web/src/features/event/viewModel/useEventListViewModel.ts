@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useQueryParams } from '@/shared/hooks/useQueryParams'
 import { useCurrentClub } from '@/features/club/viewModel/clubContext'
+import { useNavAttention } from '@/features/account/viewModel/useNavCounts'
 import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue'
 import { eventRepository } from '../model/eventRepository'
 import type { EventQuery } from '../model/eventTypes'
@@ -39,11 +40,13 @@ export function useEventListViewModel() {
   // FR-EVT-08: tab Sự kiện chung chỉ ban chủ nhiệm thấy; liên kết từ thông báo mời mở thẳng tab này (`?tab=shared`).
   const canViewShared = club.allowedActions.includes('VIEW_SHARED_EVENTS')
   const tab: EventListTab = canViewShared && searchParams.get(TAB_PARAM) === 'shared' ? 'shared' : 'club'
+  const needsAction = useNavAttention(clubId)
 
   return {
     clubId,
     clubName: club.name,
     canViewShared,
+    attention: { club: needsAction('eventApprovals'), shared: needsAction('coHostInvites') },
     tab,
     setTab: (value: string) => {
       const next = new URLSearchParams(searchParams)

@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { useCurrentClub } from '@/features/club/viewModel/clubContext'
 import { taskStatusDisplay } from '@/features/task/viewModel/taskDisplay'
 import { formatDate, formatDateTime } from '@/shared/format/formatDate'
+import { AttentionDot } from '@/shared/ui/AttentionDot'
 import { Avatar } from '@/shared/ui/Avatar'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
@@ -63,6 +64,7 @@ function ItemRow({ item, vm }: { item: BacklogItem; vm: BacklogViewModel }) {
       <div className="min-w-0 flex-1 space-y-1.5">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <p className="text-sm font-semibold break-words">{item.title}</p>
+          {item.actionRequired && <AttentionDot />}
           <Badge tone={backlogKindDisplay[item.kind].tone}>{backlogKindDisplay[item.kind].label}</Badge>
           <Badge tone={status.tone}>
             {status.label}

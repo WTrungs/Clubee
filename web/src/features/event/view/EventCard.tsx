@@ -3,6 +3,7 @@ import { CalendarClock, UserRound } from 'lucide-react'
 import { Link } from 'react-router'
 import { formatNumber } from '@/shared/format/formatMoney'
 import { itemVariants } from '@/shared/motion/presets'
+import { AttentionText } from '@/shared/ui/AttentionDot'
 import { ProgressBar } from '@/shared/ui/ProgressBar'
 import type { EventSummary } from '../model/eventTypes'
 import { formatEventTime, seatInfo } from '../viewModel/eventDisplay'
@@ -27,7 +28,9 @@ export function EventCard({ event }: { event: EventSummary }) {
           </span>
         </span>
         <span className="flex flex-1 flex-col gap-3 p-4">
-          <span className="block text-base leading-snug font-bold group-hover:text-primary">{event.name}</span>
+          <span className="block text-base leading-snug font-bold group-hover:text-primary">
+            <AttentionText text={event.name} attention={event.actionRequired} />
+          </span>
           <span className="flex flex-col gap-1.5 text-sm text-muted-foreground">
             <span className="inline-flex items-center gap-1.5">
               <CalendarClock aria-hidden className="size-4 shrink-0" />

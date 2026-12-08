@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { formatDate, formatDateTime } from '@/shared/format/formatDate'
 import { useNow } from '@/shared/hooks/useNow'
 import { fadeVariants, itemVariants, listVariants } from '@/shared/motion/presets'
+import { AttentionDot } from '@/shared/ui/AttentionDot'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog'
@@ -30,13 +31,14 @@ function StatusBadge({ term }: { term: Term }) {
   )
 }
 
-function HandoverLink({ path }: { path: string | null }) {
+function HandoverLink({ path, attention }: { path: string | null; attention: boolean }) {
   if (!path) return null
   return (
     <Button asChild>
       <Link to={path}>
         <ArrowRightLeft aria-hidden />
         Mở phiên bàn giao
+        {attention && <AttentionDot className="ring-2 ring-primary-foreground" />}
       </Link>
     </Button>
   )
@@ -72,11 +74,12 @@ interface CurrentTermCardProps {
   term: Term
   overdueHint: string | null
   handoverPath: string | null
+  handoverNeedsAction: boolean
   canExtend: boolean
   onExtend: () => void
 }
 
-function CurrentTermCard({ term, overdueHint, handoverPath, canExtend, onExtend }: CurrentTermCardProps) {
+function CurrentTermCard({ term, overdueHint, handoverPath, handoverNeedsAction, canExtend, onExtend }: CurrentTermCardProps) {
   const now = useNow()
   const overdue = isTermOverdue(term, new Date(now))
   const handingOver = term.status === 'HANDING_OVER'
@@ -119,7 +122,7 @@ function CurrentTermCard({ term, overdueHint, handoverPath, canExtend, onExtend 
         </div>
       )}
       <ExtensionHistory term={term} />
-      {handingOver && <HandoverLink path={handoverPath} />}
+      {handingOver && <HandoverLink path={handoverPath} attention={handoverNeedsAction} />}
       {canExtend && (
         <Button variant="outline" onClick={onExtend} className="w-full sm:w-auto">
           <CalendarClock aria-hidden />
@@ -285,6 +288,7 @@ export function TermsPage() {
               term={vm.current}
               overdueHint={vm.overdueHint}
               handoverPath={vm.handoverPath(vm.current)}
+              handoverNeedsAction={vm.handoverNeedsAction}
               canExtend={vm.canExtend}
               onExtend={vm.openExtend}
             />

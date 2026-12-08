@@ -3,6 +3,7 @@ import { Clock, MapPin, Repeat, UsersRound } from 'lucide-react'
 import { Link } from 'react-router'
 import { formatTimeRange } from '@/shared/format/formatDate'
 import { cn } from '@/shared/lib/cn'
+import { AttentionText } from '@/shared/ui/AttentionDot'
 import { itemVariants } from '@/shared/motion/presets'
 import type { SessionSummary } from '../model/sessionTypes'
 import { sessionScopeLabel, seriesLabel } from '../viewModel/sessionDisplay'
@@ -30,7 +31,9 @@ export function SessionCard({ session }: { session: SessionSummary }) {
               </span>
             )}
           </span>
-          <span className={cn('block leading-snug font-bold group-hover:text-primary', session.cancelled && 'text-muted-foreground line-through decoration-1')}>{session.title}</span>
+          <span className={cn('block leading-snug font-bold group-hover:text-primary', session.cancelled && 'text-muted-foreground line-through decoration-1')}>
+            <AttentionText text={session.title} attention={session.actionCount > 0} />
+          </span>
           <span className="flex flex-col gap-1 text-sm text-muted-foreground">
             <span className="inline-flex items-center gap-1.5">
               <Clock aria-hidden className="size-4 shrink-0" />

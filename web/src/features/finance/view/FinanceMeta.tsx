@@ -1,6 +1,7 @@
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Scale, type LucideIcon } from 'lucide-react'
 import { formatDate } from '@/shared/format/formatDate'
 import { cn } from '@/shared/lib/cn'
+import { AttentionText } from '@/shared/ui/AttentionDot'
 import { Badge } from '@/shared/ui/Badge'
 import { toneVariants } from '@/shared/ui/tone'
 import type { TransactionFlow, TransactionStatus, TransactionSummary, TransactionType } from '../model/financeTypes'
@@ -51,7 +52,9 @@ export function RequestRow({ entry, onOpen }: { entry: TransactionSummary; onOpe
     >
       <TransactionIcon type={entry.type} flow={entry.flow} />
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold break-words">{entry.description}</span>
+        <span className="block text-sm font-semibold break-words">
+          <AttentionText text={entry.description} attention={entry.actionRequired} />
+        </span>
         <span className="mt-0.5 block text-xs text-muted-foreground">
           {entry.proposer.fullName} - {formatDate(entry.createdAt)} - {entry.type === 'ADJUSTMENT' ? transactionTypeLabel.ADJUSTMENT : financeCategoryLabel[entry.category]}
         </span>

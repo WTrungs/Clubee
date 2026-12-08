@@ -3,6 +3,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { formatDate, formatDateTime } from '@/shared/format/formatDate'
 import { cn } from '@/shared/lib/cn'
+import { AttentionDot } from '@/shared/ui/AttentionDot'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
 import type { AssetLoan } from '../model/assetTypes'
@@ -43,9 +44,12 @@ export function LoanCard({ loan, focused, approving, onApprove, onReject, onRece
       className={cn('space-y-3 rounded-2xl border bg-card p-4 shadow-sm transition-shadow duration-200', focused && 'ring-2 ring-primary')}
     >
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
-        <h3 className="min-w-0 flex-1 font-semibold [overflow-wrap:anywhere]">
-          {loan.quantity} {loan.asset.name}
-        </h3>
+        <div className="flex min-w-0 flex-1 items-start gap-1.5">
+          <h3 className="min-w-0 font-semibold [overflow-wrap:anywhere]">
+            {loan.quantity} {loan.asset.name}
+          </h3>
+          {loan.actionRequired && <AttentionDot className="mt-2" />}
+        </div>
         <div className="flex flex-wrap gap-1.5">
           {loan.priority && (
             <Badge tone="neutral">

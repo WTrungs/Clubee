@@ -113,4 +113,27 @@ test.describe('Số việc đang chờ', () => {
     await expect(page.getByRole('tooltip', { name: 'Tài sản (2)' })).toBeVisible()
     await snap(page, testInfo, 'navCountsCollapsed', { fullPage: false })
   })
+  test('chấm đỏ ở tab và ở từng mục cần xử lý, cộng lại bằng số trên menu', async ({ page }, testInfo) => {
+    const narrow = (page.viewportSize()?.width ?? 1440) < 1024
+    await loginAs(page, 'anh.nguyen@demo.test')
+    await page.goto('/clubs/c-guitar/members')
+    if (narrow) await page.getByRole('button', { name: 'Mở menu' }).click()
+    const nav = page.getByRole('navigation', { name: 'Điều hướng chính' }).filter({ visible: true }).first()
+    await expect(nav.getByRole('link', { name: 'Thành viên', exact: true })).toHaveAccessibleDescription('3 việc đang chờ bạn xử lý')
+    if (narrow) {
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog', { name: 'Menu' })).toHaveCount(0)
+    }
+
+    const tabs = page.getByRole('tablist', { name: 'Thành viên và các yêu cầu' })
+    await expect(tabs.getByRole('tab', { name: /Cần bạn xử lý/ })).toHaveCount(2)
+    await expect(tabs.getByRole('tab', { name: /^Tồn đọng/ })).not.toContainText('Cần bạn xử lý')
+
+    await tabs.getByRole('tab', { name: /^Yêu cầu gia nhập/ }).click()
+    await expect(page.getByRole('tabpanel').getByText('Cần bạn xử lý')).toHaveCount(2)
+    await snap(page, testInfo, 'attentionDots', { fullPage: false })
+    await tabs.getByRole('tab', { name: /^Xin tạm nghỉ/ }).click()
+    await expect(page.getByRole('tabpanel').getByText('Cần bạn xử lý')).toHaveCount(1)
+    await expectNoHorizontalScroll(page)
+  })
 })

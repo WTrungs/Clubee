@@ -64,8 +64,7 @@ function ClubEvents({ vm }: { vm: EventListViewModel }) {
 export function EventListPage() {
   const vm = useEventListViewModel()
   const shared = useCoHostInvitationsViewModel(vm.clubId, vm.canViewShared)
-  // Chỉ đếm lời mời còn trả lời được; sự kiện đã hủy, đóng thì lời mời không còn việc gì để làm.
-  const pendingCount = shared.loading ? undefined : shared.pending.filter((item) => item.allowedActions.length > 0).length
+  const pendingCount = shared.loading ? undefined : shared.pending.filter((item) => item.actionRequired).length
 
   return (
     <div>
@@ -89,8 +88,8 @@ export function EventListPage() {
             active={vm.tab}
             className="mb-5"
             items={[
-              { value: 'club', label: 'Sự kiện của CLB' },
-              { value: 'shared', label: 'Sự kiện chung', count: pendingCount || undefined },
+              { value: 'club', label: 'Sự kiện của CLB', attention: vm.attention.club },
+              { value: 'shared', label: 'Sự kiện chung', count: pendingCount || undefined, attention: vm.attention.shared },
             ]}
           />
           <TabsContent value="club">

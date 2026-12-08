@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react'
 import { useLocation } from 'react-router'
 import { navCountsQueryRoot } from '@/api/queryClient'
 import { navCountRepository } from '../model/navCountRepository'
-import type { NavCountKey, NavCounts } from '../model/navCountTypes'
+import type { NavCountDetailKey, NavCountKey, NavCounts } from '../model/navCountTypes'
 
 const REFRESH_MS = 60_000
 
@@ -44,6 +44,12 @@ export function useNavCount(clubId: string, key: NavCountKey, enabled = true): n
   const query = useQuery({ ...navCountQuery(clubId), enabled, refetchInterval: false })
   const count = query.data?.items[key]
   return count ? count : undefined
+}
+
+export function useNavAttention(clubId: string, enabled = true): (key: NavCountDetailKey) => boolean {
+  const query = useQuery({ ...navCountQuery(clubId), enabled, refetchInterval: false })
+  const detail = query.data?.detail
+  return (key) => (detail?.[key] ?? 0) > 0
 }
 
 export type NavCountsViewModel = ReturnType<typeof useNavCounts>

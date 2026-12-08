@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useQueryParams } from '@/shared/hooks/useQueryParams'
+import { useNavAttention } from '@/features/account/viewModel/useNavCounts'
 import { useCurrentClub } from '@/features/club/viewModel/clubContext'
 import type { BacklogQuery } from '../model/backlogTypes'
 import type { LeaveRequestQuery } from '../model/memberTypes'
@@ -23,6 +24,7 @@ export function useMembersPageViewModel() {
   // Chỉ cần số mục chưa xử lý cho nhãn tab, nên lấy trang 1 phần tử.
   const backlog = useQuery({ queryKey: memberQueryKeys.backlog(clubId, OPEN_BACKLOG), queryFn: () => memberRepository.backlog(clubId, OPEN_BACKLOG), enabled: canManage })
   const leave = useQuery({ queryKey: memberQueryKeys.leaveRequests(clubId, PENDING_LEAVE), queryFn: () => memberRepository.leaveRequests(clubId, PENDING_LEAVE), enabled: canManage })
+  const needsAction = useNavAttention(clubId, canManage)
   const [invitationsOpen, setInvitationsOpen] = useState(false)
 
   const update = (change: (next: URLSearchParams) => void, replace = false) => {
@@ -46,6 +48,7 @@ export function useMembersPageViewModel() {
         next.delete('former')
       }, true),
     backlogOpenCount: backlog.data?.totalElements,
+    attention: { requests: needsAction('joinRequests'), leave: needsAction('leaveRequests'), backlog: needsAction('backlog') },
     leavePendingCount: leave.data?.totalElements,
     formerMemberId: tab === 'backlog' ? searchParams.get('former') : null,
     clearFormer: () => update((next) => next.delete('former'), true),

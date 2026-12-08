@@ -2,6 +2,7 @@ import { motion } from 'motion/react'
 import { Check, MailQuestion, X } from 'lucide-react'
 import { formatDateTime } from '@/shared/format/formatDate'
 import { itemVariants, listVariants } from '@/shared/motion/presets'
+import { AttentionDot } from '@/shared/ui/AttentionDot'
 import { Avatar } from '@/shared/ui/Avatar'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
@@ -35,6 +36,7 @@ export function AbsenceRequestList({ clubId, sessionId }: { clubId: string; sess
                   <div className="min-w-0 flex-1 space-y-1">
                     <p className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold">{row.requester.fullName}</span>
+                      {row.actionRequired && <AttentionDot />}
                       <Badge tone={display.tone}>
                         {display.label}
                       </Badge>

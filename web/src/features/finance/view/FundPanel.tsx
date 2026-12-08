@@ -277,8 +277,8 @@ function FundPanelContent({ fundId }: { fundId: string }) {
             active={vm.tab}
             items={[
               { value: 'ledger', label: 'Sổ quỹ' },
-              ...(vm.canViewRequests ? [{ value: 'requests', label: 'Khoản chi', count: vm.fund?.pendingCount ?? undefined }] : []),
-              ...(vm.canViewAdvances ? [{ value: 'advances', label: 'Tạm ứng', count: vm.fund?.openAdvanceCount || undefined }] : []),
+              ...(vm.canViewRequests ? [{ value: 'requests', label: 'Khoản chi', count: vm.fund?.pendingCount ?? undefined, attention: (vm.fund?.actionCounts.requests ?? 0) > 0 }] : []),
+              ...(vm.canViewAdvances ? [{ value: 'advances', label: 'Tạm ứng', count: vm.fund?.openAdvanceCount || undefined, attention: (vm.fund?.actionCounts.advances ?? 0) > 0 }] : []),
             ]}
           />
           <TabsContent value="ledger" className="space-y-5 pt-5">

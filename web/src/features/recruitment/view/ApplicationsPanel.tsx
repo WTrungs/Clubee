@@ -1,5 +1,6 @@
 import { History, Inbox } from 'lucide-react'
 import { formatDate, formatDateTime } from '@/shared/format/formatDate'
+import { AttentionDot } from '@/shared/ui/AttentionDot'
 import { Badge } from '@/shared/ui/Badge'
 import { FilterBar, FilterSelect } from '@/shared/ui/FilterMenu'
 import { Pagination, SearchInput } from '@/shared/ui/ListControls'
@@ -166,6 +167,7 @@ export function ApplicationsPanel({ clubId, recruitment, active }: { clubId: str
                   <span className="min-w-0">
                     <span className="flex flex-wrap items-center gap-1.5 font-semibold">
                       {row.applicant.fullName}
+                      {row.actionRequired && <AttentionDot />}
                       {row.priorHistory && (
                         <Badge tone="warning" title={priorHistoryText(row.priorHistory)}>
                           Ứng viên cũ

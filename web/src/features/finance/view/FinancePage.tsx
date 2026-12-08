@@ -53,8 +53,8 @@ export function FinancePage() {
           active={vm.view}
           className="mb-5"
           items={[
-            { value: 'general', label: 'Quỹ chung' },
-            ...(vm.hasEventFunds ? [{ value: 'events', label: 'Quỹ sự kiện', count: vm.eventFundCount }] : []),
+            { value: 'general', label: 'Quỹ chung', attention: vm.attention.general },
+            ...(vm.hasEventFunds ? [{ value: 'events', label: 'Quỹ sự kiện', count: vm.eventFundCount, attention: vm.attention.events }] : []),
             ...(vm.canViewDues ? [{ value: 'dues', label: 'Đóng quỹ' }] : []),
             ...(vm.canViewReport ? [{ value: 'report', label: 'Báo cáo' }] : []),
             { value: 'mine', label: 'Khoản đóng của tôi' },
