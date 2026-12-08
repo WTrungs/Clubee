@@ -1,5 +1,5 @@
 import { motion } from 'motion/react'
-import { ArrowLeft, FlaskConical, Send } from 'lucide-react'
+import { ArrowLeft, Send } from 'lucide-react'
 import { Link } from 'react-router'
 import { PASSWORD_RESET_MINUTES } from '@/shared/lib/accountRules'
 import { spring } from '@/shared/motion/presets'
@@ -8,28 +8,7 @@ import { FormAlert } from '@/shared/ui/FormAlert'
 import { FormField } from '@/shared/ui/FormField'
 import { Input } from '@/shared/ui/Input'
 import { useForgotPasswordViewModel } from '../viewModel/useForgotPasswordViewModel'
-
-/** Chỉ hiện ở chế độ mock, thay cho hộp thư thật (IF-03 thuộc máy chủ). */
-function DemoMailbox({ link }: { link: string | null }) {
-  return (
-    <section aria-labelledby="demo-mailbox-heading" className="rounded-2xl border border-dashed bg-card/70 p-3">
-      <h2 id="demo-mailbox-heading" className="flex items-center gap-2 text-sm font-bold">
-        <FlaskConical aria-hidden className="size-4 text-primary" />
-        Hộp thư demo (chế độ mock)
-      </h2>
-      {link ? (
-        <>
-          <p className="mt-0.5 text-xs text-muted-foreground">Bản demo không gửi email thật. Thư vừa gửi có liên kết sau:</p>
-          <Button asChild variant="outline" size="sm" className="mt-2.5 w-full">
-            <Link to={link}>Mở liên kết đặt lại mật khẩu</Link>
-          </Button>
-        </>
-      ) : (
-        <p className="mt-0.5 text-xs text-muted-foreground">Không có thư nào được gửi: email này chưa đăng ký hoặc tài khoản chưa hoạt động.</p>
-      )}
-    </section>
-  )
-}
+import { DemoMailbox } from './DemoMailbox'
 
 export function ForgotPasswordPage() {
   const vm = useForgotPasswordViewModel()
@@ -61,7 +40,13 @@ export function ForgotPasswordPage() {
               </p>
             </div>
           </div>
-          {vm.demoResetLink !== undefined && <DemoMailbox link={vm.demoResetLink} />}
+          {vm.demoResetLink !== undefined && (
+            <DemoMailbox
+              link={vm.demoResetLink}
+              linkLabel="Mở liên kết đặt lại mật khẩu"
+              emptyText="Không có thư nào được gửi: email này chưa đăng ký hoặc tài khoản chưa hoạt động."
+            />
+          )}
           <Button variant="outline" className="w-full" onClick={vm.reset}>
             Gửi lại tới email khác
           </Button>

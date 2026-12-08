@@ -31,13 +31,16 @@ class AccountServiceTest {
 	@Mock
 	private AccountRepository accountRepository;
 
+	@Mock
+	private EmailVerificationService emailVerificationService;
+
 	private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(4);
 
 	private AccountService accountService;
 
 	@BeforeEach
 	void setUp() {
-		accountService = new AccountService(accountRepository, passwordEncoder);
+		accountService = new AccountService(accountRepository, passwordEncoder, emailVerificationService);
 	}
 
 	@Test
@@ -51,6 +54,7 @@ class AccountServiceTest {
 		assertThat(account.getFullName()).isEqualTo("Nguyễn An");
 		assertThat(account.getStatus()).isEqualTo(AccountStatus.PENDING_VERIFICATION);
 		assertThat(passwordEncoder.matches(PASSWORD, account.getPasswordHash())).isTrue();
+		verify(emailVerificationService).start(account);
 	}
 
 	@Test

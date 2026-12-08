@@ -7,6 +7,7 @@ import { FormAlert } from "@/shared/ui/FormAlert";
 import { FormField } from "@/shared/ui/FormField";
 import { Input } from "@/shared/ui/Input";
 import { useRegisterViewModel } from "../viewModel/useRegisterViewModel";
+import { DemoMailbox } from "./DemoMailbox";
 import { PasswordInput } from "./PasswordInput";
 
 export function RegisterPage() {
@@ -36,6 +37,9 @@ export function RegisterPage() {
             . Tài khoản sẽ hoạt động sau khi bạn mở liên kết đó.
           </p>
         </div>
+        {vm.demoVerificationLink !== undefined && (
+          <DemoMailbox link={vm.demoVerificationLink} linkLabel="Mở liên kết xác thực" />
+        )}
         <Button asChild size="lg" className="w-full">
           <Link to="/login">Về trang đăng nhập</Link>
         </Button>

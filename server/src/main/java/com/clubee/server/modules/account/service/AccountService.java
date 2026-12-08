@@ -27,9 +27,13 @@ public class AccountService {
 
 	private final PasswordEncoder passwordEncoder;
 
+	private final EmailVerificationService emailVerificationService;
+
 	private final String unknownAccountHash;
 
-	public AccountService(AccountRepository accountRepository, PasswordEncoder passwordEncoder) {
+	public AccountService(AccountRepository accountRepository, PasswordEncoder passwordEncoder,
+			EmailVerificationService emailVerificationService) {
+		this.emailVerificationService = emailVerificationService;
 		this.accountRepository = accountRepository;
 		this.passwordEncoder = passwordEncoder;
 		this.unknownAccountHash = passwordEncoder.encode(UUID.randomUUID().toString());
@@ -43,7 +47,7 @@ public class AccountService {
 		}
 		Account account = Account.register(email, request.fullName().trim(), passwordEncoder.encode(request.password()));
 		try {
-			return accountRepository.saveAndFlush(account);
+			account = accountRepository.saveAndFlush(account);
 		}
 		catch (DataIntegrityViolationException ex) {
 			if (ex.getMessage() != null && ex.getMessage().contains(EMAIL_UNIQUE_INDEX)) {
@@ -51,6 +55,8 @@ public class AccountService {
 			}
 			throw ex;
 		}
+		emailVerificationService.start(account);
+		return account;
 	}
 
 	@Transactional

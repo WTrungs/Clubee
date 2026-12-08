@@ -12,6 +12,8 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -60,9 +62,13 @@ class AccountFlowIT {
 		assertThat(pending.statusCode()).isEqualTo(403);
 		assertThat(json(pending).path("code").asString()).isEqualTo("EMAIL_NOT_VERIFIED");
 
+		String verification = "/auth/email-verifications/" + mailedToken("an@example.com", "verify-email") + "/completion";
+		assertThat(send("POST", verification, null).statusCode()).isEqualTo(204);
+		HttpResponse<String> reused = send("POST", verification, null);
+		assertThat(reused.statusCode()).isEqualTo(422);
+		assertThat(json(reused).path("code").asString()).isEqualTo("VERIFICATION_LINK_USED");
+
 		Account account = accountRepository.findByEmailIgnoreCase("an@example.com").orElseThrow();
-		account.activate();
-		accountRepository.saveAndFlush(account);
 
 		String tokenBeforeLogin = cookie("XSRF-TOKEN").orElseThrow().getValue();
 
@@ -103,6 +109,15 @@ class AccountFlowIT {
 
 		HttpResponse<String> afterLogout = send("GET", "/me", null);
 		assertThat(afterLogout.statusCode()).isEqualTo(401);
+	}
+
+	private String mailedToken(String recipient, String page) {
+		String body = jdbcTemplate.queryForObject(
+			"SELECT body FROM mail_outbox WHERE recipient = ? AND body LIKE ? ORDER BY created_at DESC LIMIT 1",
+			String.class, recipient, "%/" + page + "?token=%");
+		Matcher matcher = Pattern.compile("token=([A-Za-z0-9_-]+)").matcher(body);
+		assertThat(matcher.find()).isTrue();
+		return matcher.group(1);
 	}
 
 	private HttpResponse<String> send(String method, String path, String body) throws Exception {

@@ -3,6 +3,9 @@ package com.clubee.server.modules.account.controller;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -25,6 +28,7 @@ import com.clubee.server.modules.account.entity.Account;
 import com.clubee.server.modules.account.entity.AccountStatus;
 import com.clubee.server.modules.account.service.AccountService;
 import com.clubee.server.modules.account.service.CurrentUserService;
+import com.clubee.server.modules.account.service.EmailVerificationService;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -56,6 +60,9 @@ class AuthControllerTest {
 
 	@MockitoBean
 	private AccountService accountService;
+
+	@MockitoBean
+	private EmailVerificationService emailVerificationService;
 
 	@Test
 	void registerReturnsCreatedEmail() throws Exception {
@@ -183,6 +190,30 @@ class AuthControllerTest {
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.id").value(account.getId().toString()))
 			.andExpect(jsonPath("$.staffEvents").isEmpty());
+	}
+
+	@Test
+	void emailVerificationNeedsNoSession() throws Exception {
+		mockMvc.perform(post("/api/v1/auth/email-verifications/abc/completion").with(csrf()))
+			.andExpect(status().isNoContent());
+		verify(emailVerificationService).complete("abc");
+	}
+
+	@Test
+	void emailVerificationWithoutCsrfTokenIsRejected() throws Exception {
+		mockMvc.perform(post("/api/v1/auth/email-verifications/abc/completion"))
+			.andExpect(status().isForbidden())
+			.andExpect(jsonPath("$.code").value("CSRF"));
+		verifyNoInteractions(emailVerificationService);
+	}
+
+	@Test
+	void emailVerificationReportsUsedLink() throws Exception {
+		doThrow(new BusinessException(ErrorCode.VERIFICATION_LINK_USED)).when(emailVerificationService).complete("abc");
+
+		mockMvc.perform(post("/api/v1/auth/email-verifications/abc/completion").with(csrf()))
+			.andExpect(status().isUnprocessableContent())
+			.andExpect(jsonPath("$.code").value("VERIFICATION_LINK_USED"));
 	}
 
 	@Test

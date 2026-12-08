@@ -3,11 +3,18 @@ import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { getErrorMessage } from '@/api/apiError'
+import { USE_MOCK } from '@/api/mockMode'
 import { applyServerFieldErrors } from '@/shared/form/applyServerFieldErrors'
 import { accountRepository } from '../model/accountRepository'
 import { registerSchema, type RegisterValues } from './accountSchemas'
 
 const SERVER_FIELDS = ['fullName', 'email', 'password'] as const
+
+async function demoMailboxLink(email: string): Promise<string | null | undefined> {
+  if (!USE_MOCK) return undefined
+  const { latestVerificationLinkFor } = await import('@/api/mocks/mockEmailVerifications')
+  return latestVerificationLinkFor(email)
+}
 
 export function useRegisterViewModel() {
   const form = useForm<RegisterValues>({
@@ -17,8 +24,10 @@ export function useRegisterViewModel() {
   const [fieldErrorsApplied, setFieldErrorsApplied] = useState(false)
 
   const mutation = useMutation({
-    mutationFn: (values: RegisterValues) =>
-      accountRepository.register({ fullName: values.fullName, email: values.email, password: values.password }),
+    mutationFn: async (values: RegisterValues) => {
+      const receipt = await accountRepository.register({ fullName: values.fullName, email: values.email, password: values.password })
+      return { ...receipt, demoLink: await demoMailboxLink(receipt.email) }
+    },
     meta: { silentError: true, authRequest: true },
     onMutate: () => setFieldErrorsApplied(false),
     onError: (error) => {
@@ -34,5 +43,6 @@ export function useRegisterViewModel() {
     errorMessage: mutation.error && !fieldErrorsApplied ? getErrorMessage(mutation.error) : null,
     /** FR-ACC-01: tài khoản ở Chờ xác thực cho đến khi bấm liên kết trong email. */
     registeredEmail: mutation.data?.email ?? null,
+    demoVerificationLink: mutation.data?.demoLink,
   }
 }

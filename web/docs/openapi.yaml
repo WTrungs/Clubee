@@ -112,6 +112,30 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /auth/email-verifications/{token}/completion:
+    post:
+      tags: [ACC]
+      operationId: completeEmailVerification
+      summary: Xác thực email qua liên kết (FR-ACC-01, FR-ACC-05)
+      description: |
+        Không cần đăng nhập. Liên kết đăng ký chuyển tài khoản từ Chờ xác thực sang Hoạt động; liên kết đổi email làm
+        email mới có hiệu lực và hủy liên kết đặt lại mật khẩu đang mở. Liên kết dùng một lần, không hết hạn.
+        Lỗi: 403 `CSRF`; 404 `VERIFICATION_LINK_NOT_FOUND`; 422 `VERIFICATION_LINK_USED`, `ACCOUNT_LOCKED` (đổi email);
+        409 `EMAIL_TAKEN` (đổi email).
+      security:
+        - csrfHeader: []
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '204':
+          description: Đã xác thực email.
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
   /auth/password-reset-requests:
     post:
       tags: [ACC]
@@ -459,7 +483,7 @@ paths:
       summary: Đổi email, xác thực lại (FR-ACC-05)
       description: |
         Gửi liên kết xác thực tới email mới; email cũ vẫn dùng để đăng nhập đến khi người dùng mở liên kết. Yêu cầu mới
-        thay yêu cầu đang chờ. Cần mật khẩu hiện tại.
+        thay yêu cầu đang chờ. Đổi hoặc đặt lại mật khẩu hủy yêu cầu đang chờ. Cần mật khẩu hiện tại.
         Lỗi: 400 `VALIDATION` (email sai, trùng email hiện tại), `WRONG_PASSWORD`; 409 `EMAIL_TAKEN`.
       security:
         - sessionCookie: []
