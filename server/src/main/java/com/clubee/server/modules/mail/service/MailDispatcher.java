@@ -10,10 +10,13 @@ import org.springframework.mail.MailException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionOperations;
 
 @Slf4j
 @Service
 public class MailDispatcher {
+
+	private static final int BATCH_SIZE = 20;
 
 	private final OutboxMailRepository repository;
 
@@ -21,10 +24,13 @@ public class MailDispatcher {
 
 	private final Clock clock;
 
+	private final TransactionOperations transactions;
+
 	private final String from;
 
 	public MailDispatcher(OutboxMailRepository repository, JavaMailSender mailSender, Clock clock,
-			@Value("${clubee.mail.from}") String from) {
+			TransactionOperations transactions, @Value("${clubee.mail.from}") String from) {
+		this.transactions = transactions;
 		this.repository = repository;
 		this.mailSender = mailSender;
 		this.clock = clock;
@@ -32,8 +38,21 @@ public class MailDispatcher {
 	}
 
 	public void dispatchDue() {
-		repository.findTop20ByStatusAndNextAttemptAtLessThanEqualOrderByNextAttemptAt(MailStatus.PENDING, clock.instant())
-			.forEach(this::send);
+		for (int sent = 0; sent < BATCH_SIZE; sent++) {
+			if (!Boolean.TRUE.equals(transactions.execute(status -> sendNextDue()))) {
+				return;
+			}
+		}
+	}
+
+	private boolean sendNextDue() {
+		return repository
+			.findFirstByStatusAndNextAttemptAtLessThanEqualOrderByNextAttemptAt(MailStatus.PENDING, clock.instant())
+			.map(mail -> {
+				send(mail);
+				return true;
+			})
+			.orElse(false);
 	}
 
 	private void send(OutboxMail mail) {

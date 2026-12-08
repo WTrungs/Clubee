@@ -14,6 +14,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -22,6 +23,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.transaction.support.TransactionOperations;
 
 @ExtendWith(MockitoExtension.class)
 class MailDispatcherTest {
@@ -33,6 +35,8 @@ class MailDispatcherTest {
 
 	@Mock
 	private JavaMailSender mailSender;
+
+	private Instant dueAt = NOW;
 
 	@Test
 	void sendsDueMailAndErasesBody() {
@@ -57,6 +61,7 @@ class MailDispatcherTest {
 
 		for (Duration delay : List.of(Duration.ofMinutes(1), Duration.ofMinutes(5), Duration.ofMinutes(15))) {
 			dispatcher().dispatchDue();
+			dueAt = mail.getNextAttemptAt();
 			assertThat(mail.getStatus()).isEqualTo(MailStatus.PENDING);
 			assertThat(mail.getNextAttemptAt()).isEqualTo(NOW.plus(delay));
 			assertThat(mail.getBody()).isNotNull();
@@ -71,13 +76,15 @@ class MailDispatcherTest {
 
 	private OutboxMail due() {
 		OutboxMail mail = OutboxMail.pending("an@example.com", "Tiêu đề", "Nội dung", NOW);
-		when(repository.findTop20ByStatusAndNextAttemptAtLessThanEqualOrderByNextAttemptAt(MailStatus.PENDING, NOW))
-			.thenReturn(List.of(mail));
+		when(repository.findFirstByStatusAndNextAttemptAtLessThanEqualOrderByNextAttemptAt(MailStatus.PENDING, NOW))
+			.thenAnswer(invocation -> Optional.of(mail)
+				.filter(found -> found.getStatus() == MailStatus.PENDING && found.getNextAttemptAt().equals(dueAt)));
 		return mail;
 	}
 
 	private MailDispatcher dispatcher() {
-		return new MailDispatcher(repository, mailSender, Clock.fixed(NOW, ZoneOffset.UTC), "no-reply@clubee.local");
+		return new MailDispatcher(repository, mailSender, Clock.fixed(NOW, ZoneOffset.UTC),
+			TransactionOperations.withoutTransaction(), "no-reply@clubee.local");
 	}
 
 }
