@@ -112,7 +112,6 @@ function ProfileInfoCard({
               <FormField
                 label="Số điện thoại"
                 error={errors.phone?.message}
-                hint="10 chữ số, bắt đầu bằng 0. Để trống nếu không muốn cung cấp."
               >
                 <Input
                   type="tel"
@@ -125,7 +124,6 @@ function ProfileInfoCard({
               <FormField
                 label="Ngày sinh"
                 error={errors.birthDate?.message}
-                hint="Dạng dd/mm/yyyy."
               >
                 <Input
                   autoComplete="bday"

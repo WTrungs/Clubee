@@ -40,7 +40,7 @@ export function EffectivePermissionsPanel({ data, loading, error, onRetry, modul
               <li key={`${role.id}-${index}`} className="flex flex-wrap items-center gap-1.5 text-sm">
                 <RoleBadge color={role.color}>{role.name}</RoleBadge>
                 <span className="text-muted-foreground">
-                  cấp {role.level} · {role.scopeName}
+                  cấp {role.level} - {role.scopeName}
                 </span>
               </li>
             ))}
@@ -52,9 +52,6 @@ export function EffectivePermissionsPanel({ data, loading, error, onRetry, modul
         <EmptyState icon={KeyRound} title="Không có quyền nhỏ nào từ role." />
       ) : (
         <section aria-label="Quyền hiệu lực" className="space-y-3">
-          <p className="text-sm text-muted-foreground">
-            {data.permissions.length} quyền, là hợp quyền của các role đang giữ. Mỗi quyền ghi role nào cho quyền đó.
-          </p>
           {modules
             .filter((module) => grouped.has(module.key))
             .map((module) => (

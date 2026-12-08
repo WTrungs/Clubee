@@ -24,12 +24,6 @@ function RolesTab({ vm }: { vm: RolesViewModel }) {
   if (!list) return null
   return (
     <div className="space-y-4">
-      {list.seesAll && (
-        <p className="text-sm text-muted-foreground">
-          Cấp 1 là cao nhất. Bạn chỉ tạo, sửa, xóa được role có cấp thấp hơn thẩm quyền của mình
-          {list.authority.edit !== null ? ` (thẩm quyền sửa role: cấp ${list.authority.edit})` : ''} (BR-ACL-04).
-        </p>
-      )}
       {vm.missingTemplates.length > 0 && (
         <div className="flex flex-col gap-3 rounded-2xl border border-dashed bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm">
@@ -50,7 +44,7 @@ function RolesTab({ vm }: { vm: RolesViewModel }) {
             return (
               <li key={role.id} className="flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-sm">
                 <div className="flex flex-wrap items-center gap-2">
-                  <RoleBadge color={role.color} className="h-7 text-sm">
+                  <RoleBadge color={role.color}>
                     {role.name}
                   </RoleBadge>
                   {role.templateKey && <Badge>Role mẫu</Badge>}
@@ -168,8 +162,7 @@ function CatalogTab({ vm }: { vm: RolesViewModel }) {
   if (vm.catalogError) return <ErrorState error={vm.catalogError} onRetry={vm.retryCatalog} />
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm text-muted-foreground">{vm.catalogCount} quyền nhỏ cố định của hệ thống, chia theo module.</p>
+      <div className="flex flex-col sm:flex-row sm:justify-end">
         <SearchInput value={vm.catalogQuery} onValueChange={vm.setCatalogQuery} label="Tìm quyền" placeholder="Tìm theo mã hoặc tên" className="sm:w-72" />
       </div>
       {vm.catalogModules.length === 0 ? (

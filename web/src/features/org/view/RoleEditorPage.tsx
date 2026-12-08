@@ -55,7 +55,7 @@ function ModuleSection({ vm, module, expanded, onExpand }: { vm: RoleEditorViewM
           <span className="min-w-0">
             <span className="block font-semibold">{module.label}</span>
             <span className="text-xs text-muted-foreground">
-              {moduleStateLabel[module.state]} · {module.enabledCount}/{module.total} quyền
+              {moduleStateLabel[module.state]} - {module.enabledCount}/{module.total} quyền
             </span>
           </span>
           <ChevronDown aria-hidden className={cn('size-5 shrink-0 text-muted-foreground transition-transform', expanded && 'rotate-180')} />
@@ -157,12 +157,15 @@ function Editor({ vm, clubId }: { vm: RoleEditorViewModel; clubId: string }) {
                   title={roleColorLabel[color]}
                   disabled={vm.readOnly}
                   onClick={() => vm.setColor(color)}
-                  className={cn(
-                    'inline-flex size-9 items-center justify-center rounded-full border-2 transition-shadow disabled:cursor-not-allowed',
-                    vm.color === color ? 'border-foreground' : 'border-transparent',
-                  )}
+                  className="inline-flex size-9 items-center justify-center rounded-full disabled:cursor-not-allowed"
                 >
-                  <span className={cn('size-6 rounded-full', roleDotClass[color])} />
+                  <span
+                    className={cn(
+                      'size-6 rounded-full ring-offset-2 ring-offset-card transition-shadow',
+                      roleDotClass[color],
+                      vm.color === color && 'ring-2 ring-foreground',
+                    )}
+                  />
                 </button>
               ))}
               <RoleBadge color={vm.color} className="ml-1">

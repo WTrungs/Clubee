@@ -163,7 +163,6 @@ export function useRolesViewModel() {
     catalogQuery,
     setCatalogQuery,
     catalogModules,
-    catalogCount: catalog.data?.permissions.length ?? 0,
     permissionLabel,
     groups: groups.data ?? [],
     groupsLoading: groups.isPending && groups.fetchStatus !== 'idle',

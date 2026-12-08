@@ -44,7 +44,7 @@ function MemberInfoForm({ member, onClose, onPendingChange }: { member: MemberDe
             <Input maxLength={DISPLAY_TITLE_MAX} {...register('displayTitle')} />
           </FormField>
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-            <FormField label="Ngày gia nhập" required error={errors.joinedOn?.message} hint="Dạng dd/mm/yyyy.">
+            <FormField label="Ngày gia nhập" required error={errors.joinedOn?.message}>
               <Input placeholder="dd/mm/yyyy" inputMode="numeric" maxLength={10} autoComplete="off" {...register('joinedOn')} />
             </FormField>
           </div>
