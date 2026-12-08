@@ -9,6 +9,7 @@ import type { DbGuestMail } from './mockGuests'
 import type { DbStaffSignupRequest } from './mockStaffSignup'
 import type { DbAttachmentFile, DbTaskComment } from './mockTaskComments'
 import type { DbNotificationPreference } from './mockNotificationPreferences'
+import type { DbEmailVerification } from './mockEmailVerifications'
 import type { DbPasswordReset } from './mockPasswordResets'
 import type { DbPermissionMatrixMeta } from './mockPermissionMatrix'
 import type { DbTransferRequest } from './mockTransfers'
@@ -141,6 +142,7 @@ export interface MockDb {
   auditLogs: DbAuditLog[]
   transferRequests: DbTransferRequest[]
   passwordResets: DbPasswordReset[]
+  emailVerifications: DbEmailVerification[]
   notificationPreferences: DbNotificationPreference[]
   news: DbNews[]
   guestMails: DbGuestMail[]
@@ -205,6 +207,7 @@ export function createSeed(): MockDb {
     auditLogs: [],
     transferRequests: [],
     passwordResets: [],
+    emailVerifications: [],
     notificationPreferences: [],
     news: createNewsSeed(),
     guestMails: [],

@@ -13,8 +13,9 @@ import { PASSWORD_RESET_MINUTES } from '@/shared/lib/accountRules'
 import { imageContentType, validateImageFile } from '@/shared/lib/validateImageFile'
 import { db, type DbUser } from '../db'
 import { API, csrfRejected, currentUser, fileToDataUrl, networkDelay, newId, problem, writer } from '../mockHttp'
+import { cancelEmailChange, findVerificationLink, hideExpiredEmailChange, isEmailChangeCoolingDown, isExpiredVerification, isOpenVerification, issueVerificationLink, resendVerificationLink } from '../mockEmailVerifications'
 import { departmentNameOf, memberCountOf } from '../mockMembers'
-import { completeReset, findResetLink, issueResetLink, resetLinkStatus, toResetLink } from '../mockPasswordResets'
+import { completeReset, findResetLink, issueResetLink, resetLinkStatus, revokeResetLinks, toResetLink } from '../mockPasswordResets'
 import { positionTitlesOf } from '../mockPermissions'
 import { endSession, getSessionUserId, hasValidCsrf, startSession } from '../mockSession'
 import { isRealDate, nowIso, vnToday } from '../mockTime'
@@ -139,8 +140,46 @@ export const accountHandlers = [
         { field: 'email', message: 'Email đã được đăng ký. Hãy đăng nhập hoặc dùng Quên mật khẩu.' },
       ])
     }
-    db.users.push(newUser({ id: newId('u'), fullName, email, phone: null, status: 'PENDING_VERIFICATION' }))
+    const created = newUser({ id: newId('u'), fullName, email, phone: null, status: 'PENDING_VERIFICATION' })
+    db.users.push(created)
+    issueVerificationLink(created)
     return HttpResponse.json({ email }, { status: 201 })
+  }),
+
+  http.post(`${API}/auth/email-verification-requests`, async ({ request }) => {
+    await networkDelay()
+    if (!hasValidCsrf(request)) return csrfRejected()
+    const body = (await request.json()) as { email?: string }
+    const email = (body.email ?? '').trim().toLowerCase()
+    const user = db.users.find((candidate) => candidate.email.toLowerCase() === email && candidate.status === 'PENDING_VERIFICATION')
+    if (user) resendVerificationLink(user)
+    return new HttpResponse(null, { status: 202 })
+  }),
+
+  http.post(`${API}/auth/email-verifications/:token/completion`, async ({ request, params }) => {
+    await networkDelay()
+    if (!hasValidCsrf(request)) return csrfRejected()
+    const verification = findVerificationLink(String(params.token))
+    const user = verification ? db.users.find((candidate) => candidate.id === verification.userId) : undefined
+    if (!verification || !user) return problem(404, 'Liên kết xác thực không đúng. Mở lại liên kết trong email.', 'VERIFICATION_LINK_NOT_FOUND')
+    if (!isOpenVerification(verification)) {
+      return problem(422, 'Liên kết xác thực đã được dùng hoặc đã được thay bằng liên kết mới hơn.', 'VERIFICATION_LINK_USED')
+    }
+    if (isExpiredVerification(verification)) {
+      return problem(422, 'Liên kết xác thực đã hết hạn. Yêu cầu gửi lại để nhận liên kết khác.', 'VERIFICATION_LINK_EXPIRED')
+    }
+    if (verification.newEmail === null) {
+      if (user.status === 'PENDING_VERIFICATION') user.status = 'ACTIVE'
+    } else {
+      if (user.status === 'LOCKED') return problem(422, 'Tài khoản đang bị khóa. Liên hệ quản trị hệ thống.', 'ACCOUNT_LOCKED')
+      if (db.users.some((candidate) => candidate.id !== user.id && candidate.email.toLowerCase() === verification.newEmail)) {
+        return problem(409, 'Email này đã thuộc một tài khoản khác.', 'EMAIL_TAKEN')
+      }
+      Object.assign(user, { email: verification.newEmail, pendingEmail: null, version: user.version + 1 })
+      revokeResetLinks(user)
+    }
+    verification.usedAt = nowIso()
+    return new HttpResponse(null, { status: 204 })
   }),
 
   http.post(`${API}/auth/password-reset-requests`, async ({ request }) => {
@@ -181,6 +220,7 @@ export const accountHandlers = [
       return problem(400, 'Mật khẩu mới chưa hợp lệ.', 'VALIDATION', [{ field: 'newPassword', message: 'Mật khẩu cần từ 8 đến 72 ký tự.' }])
     }
     completeReset(reset, user, next)
+    cancelEmailChange(user)
     // NFR-SEC-01: đặt lại mật khẩu thu hồi mọi phiên của tài khoản đó.
     if (getSessionUserId() === user.id) endSession()
     return new HttpResponse(null, { status: 204 })
@@ -190,6 +230,7 @@ export const accountHandlers = [
     await networkDelay()
     const user = currentUser()
     if (!user.ok) return user.response
+    hideExpiredEmailChange(user.value)
     return HttpResponse.json(toProfile(user.value))
   }),
 
@@ -198,6 +239,7 @@ export const accountHandlers = [
     const user = writer(request)
     if (!user.ok) return user.response
     const body = (await request.json()) as Partial<UpdateProfileRequest>
+    if (['fullName', 'phone', 'birthDate', 'version'].some((field) => !(field in body))) return problem(400, 'Yêu cầu không hợp lệ, vui lòng kiểm tra lại dữ liệu gửi lên.', 'BAD_REQUEST')
     if (body.version !== user.value.version) {
       return problem(409, 'Hồ sơ vừa được cập nhật ở nơi khác. Tải lại để xem bản mới nhất.', 'VERSION_CONFLICT')
     }
@@ -219,6 +261,13 @@ export const accountHandlers = [
     return HttpResponse.json(toProfile(user.value))
   }),
 
+  http.get(`${API}/files/avatars/:fileId`, async () => {
+    await networkDelay()
+    const user = currentUser()
+    if (!user.ok) return user.response
+    return problem(404, 'Không tìm thấy dữ liệu yêu cầu.', 'NOT_FOUND')
+  }),
+
   http.post(`${API}/me/email-change-requests`, async ({ request }) => {
     await networkDelay()
     const user = writer(request)
@@ -233,7 +282,9 @@ export const accountHandlers = [
     if (db.users.some((candidate) => candidate.id !== user.value.id && candidate.email.toLowerCase() === newEmail)) {
       return problem(409, 'Email này đã thuộc một tài khoản khác.', 'EMAIL_TAKEN', [{ field: 'newEmail', message: 'Email đã thuộc một tài khoản khác.' }])
     }
+    if (isEmailChangeCoolingDown(user.value)) return problem(429, 'Bạn vừa yêu cầu đổi email. Thử lại sau 1 phút.', 'TOO_MANY_REQUESTS')
     Object.assign(user.value, { pendingEmail: newEmail, version: user.value.version + 1 })
+    issueVerificationLink(user.value, newEmail)
     return HttpResponse.json({ pendingEmail: newEmail }, { status: 202 })
   }),
 
@@ -251,6 +302,7 @@ export const accountHandlers = [
       return problem(400, 'Mật khẩu mới phải khác mật khẩu hiện tại.', 'VALIDATION', [{ field: 'newPassword', message: 'Mật khẩu mới phải khác mật khẩu hiện tại.' }])
     }
     user.value.password = next
+    cancelEmailChange(user.value)
     return new HttpResponse(null, { status: 204 })
   }),
 ]

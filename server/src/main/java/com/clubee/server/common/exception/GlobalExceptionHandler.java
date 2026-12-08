@@ -17,6 +17,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 @Slf4j
@@ -31,11 +32,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 		List<FieldErrorDetail> errors = ex.getFieldErrorKeys().entrySet().stream()
 			.map(entry -> new FieldErrorDetail(entry.getKey(), problemFactory.message(entry.getValue())))
 			.toList();
-		ProblemDetail problem = problemFactory.withErrors(problemFactory.create(ex.getErrorCode(), ex.getArgs()), errors);
+		ProblemDetail problem = problemFactory.withErrors(problemFactory.create(ex.getErrorCode(), ex.getStatus(), ex.getArgs()), errors);
 		if (ex.getDetailKey() != null) {
 			problem.setDetail(problemFactory.message(ex.getDetailKey()));
 		}
-		return ResponseEntity.status(ex.getErrorCode().status()).body(problem);
+		return ResponseEntity.status(ex.getStatus()).body(problem);
 	}
 
 	@ExceptionHandler(ConstraintViolationException.class)
@@ -73,6 +74,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 			.toList();
 		ProblemDetail problem = problemFactory.withErrors(problemFactory.create(ErrorCode.VALIDATION), errors);
 		return ResponseEntity.status(ErrorCode.VALIDATION.status()).headers(headers).body(problem);
+	}
+
+	@Override
+	protected ResponseEntity<Object> handleMaxUploadSizeExceededException(
+			MaxUploadSizeExceededException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+		ProblemDetail problem = problemFactory.create(ErrorCode.INVALID_FILE);
+		return ResponseEntity.status(ErrorCode.INVALID_FILE.status()).headers(headers).body(problem);
 	}
 
 	@Override

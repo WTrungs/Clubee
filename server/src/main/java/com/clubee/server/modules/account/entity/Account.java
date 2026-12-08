@@ -7,6 +7,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.time.LocalDate;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -40,6 +41,15 @@ public class Account extends BaseEntity {
 	@Column(name = "last_login_at")
 	private Instant lastLoginAt;
 
+	@Column(length = 10)
+	private String phone;
+
+	@Column(name = "birth_date")
+	private LocalDate birthDate;
+
+	@Column(name = "profile_version", nullable = false)
+	private long profileVersion;
+
 	public static Account register(String email, String fullName, String passwordHash) {
 		Account account = new Account();
 		account.email = email;
@@ -60,6 +70,31 @@ public class Account extends BaseEntity {
 		if (status == AccountStatus.ACTIVE) {
 			status = AccountStatus.LOCKED;
 		}
+	}
+
+	public void updateProfile(String newFullName, String newPhone, LocalDate newBirthDate) {
+		fullName = newFullName;
+		phone = newPhone;
+		birthDate = newBirthDate;
+		touchProfile();
+	}
+
+	public void changeEmail(String newEmail) {
+		email = newEmail;
+		touchProfile();
+	}
+
+	public void changeAvatar(String newAvatarUrl) {
+		avatarUrl = newAvatarUrl;
+		touchProfile();
+	}
+
+	public void touchProfile() {
+		profileVersion++;
+	}
+
+	public void changePassword(String newPasswordHash) {
+		passwordHash = newPasswordHash;
 	}
 
 	public void grantAdmin() {

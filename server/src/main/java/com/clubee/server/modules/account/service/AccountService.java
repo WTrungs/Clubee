@@ -21,15 +21,19 @@ public class AccountService {
 
 	private static final int BCRYPT_MAX_BYTES = 72;
 
-	private static final String EMAIL_UNIQUE_INDEX = "account_email_ux";
+	static final String EMAIL_UNIQUE_INDEX = "account_email_ux";
 
 	private final AccountRepository accountRepository;
 
 	private final PasswordEncoder passwordEncoder;
 
+	private final EmailVerificationService emailVerificationService;
+
 	private final String unknownAccountHash;
 
-	public AccountService(AccountRepository accountRepository, PasswordEncoder passwordEncoder) {
+	public AccountService(AccountRepository accountRepository, PasswordEncoder passwordEncoder,
+			EmailVerificationService emailVerificationService) {
+		this.emailVerificationService = emailVerificationService;
 		this.accountRepository = accountRepository;
 		this.passwordEncoder = passwordEncoder;
 		this.unknownAccountHash = passwordEncoder.encode(UUID.randomUUID().toString());
@@ -43,7 +47,7 @@ public class AccountService {
 		}
 		Account account = Account.register(email, request.fullName().trim(), passwordEncoder.encode(request.password()));
 		try {
-			return accountRepository.saveAndFlush(account);
+			account = accountRepository.saveAndFlush(account);
 		}
 		catch (DataIntegrityViolationException ex) {
 			if (ex.getMessage() != null && ex.getMessage().contains(EMAIL_UNIQUE_INDEX)) {
@@ -51,14 +55,14 @@ public class AccountService {
 			}
 			throw ex;
 		}
+		emailVerificationService.start(account);
+		return account;
 	}
 
 	@Transactional
 	public Account authenticate(String email, String password) {
 		Optional<Account> found = accountRepository.findByEmailIgnoreCase(normalizeEmail(email));
-		String rawPassword = password == null ? "" : password;
-		boolean passwordMatches = rawPassword.getBytes(StandardCharsets.UTF_8).length <= BCRYPT_MAX_BYTES
-			&& passwordEncoder.matches(rawPassword, found.map(Account::getPasswordHash).orElse(unknownAccountHash));
+		boolean passwordMatches = matches(password, found.map(Account::getPasswordHash).orElse(unknownAccountHash));
 		if (found.isEmpty() || !passwordMatches) {
 			throw new BusinessException(ErrorCode.BAD_CREDENTIALS);
 		}
@@ -78,6 +82,16 @@ public class AccountService {
 		return accountRepository.findById(accountId)
 			.filter(account -> account.getStatus() == AccountStatus.ACTIVE)
 			.orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHENTICATED));
+	}
+
+	boolean passwordMatches(Account account, String password) {
+		return matches(password, account.getPasswordHash());
+	}
+
+	private boolean matches(String password, String passwordHash) {
+		String rawPassword = password == null ? "" : password;
+		return rawPassword.getBytes(StandardCharsets.UTF_8).length <= BCRYPT_MAX_BYTES
+			&& passwordEncoder.matches(rawPassword, passwordHash);
 	}
 
 	private static String normalizeEmail(String email) {
