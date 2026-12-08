@@ -1,7 +1,10 @@
 package com.clubee.server.common.config;
 
+import com.clubee.server.common.security.AccountGate;
+import com.clubee.server.common.security.ActiveAccountFilter;
 import com.clubee.server.common.security.ProblemAccessDeniedHandler;
 import com.clubee.server.common.security.ProblemAuthenticationEntryPoint;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -11,6 +14,7 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
 import org.springframework.security.web.authentication.logout.LogoutSuccessHandler;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
@@ -42,7 +46,8 @@ public class SecurityConfig {
 			SecurityContextRepository securityContextRepository,
 			CsrfTokenRepository csrfTokenRepository,
 			ProblemAuthenticationEntryPoint authenticationEntryPoint,
-			ProblemAccessDeniedHandler accessDeniedHandler) throws Exception {
+			ProblemAccessDeniedHandler accessDeniedHandler,
+			ObjectProvider<AccountGate> accountGate) throws Exception {
 		http
 			.securityContext(context -> context.securityContextRepository(securityContextRepository))
 			.csrf(csrf -> csrf.spa().csrfTokenRepository(csrfTokenRepository))
@@ -78,6 +83,8 @@ public class SecurityConfig {
 			.requestCache(AbstractHttpConfigurer::disable)
 			.formLogin(AbstractHttpConfigurer::disable)
 			.httpBasic(AbstractHttpConfigurer::disable);
+		accountGate.ifAvailable(
+			gate -> http.addFilterBefore(new ActiveAccountFilter(gate), AnonymousAuthenticationFilter.class));
 		return http.build();
 	}
 

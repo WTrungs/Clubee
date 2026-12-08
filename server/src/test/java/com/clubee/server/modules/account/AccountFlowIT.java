@@ -260,6 +260,25 @@ class AccountFlowIT {
 		assertThat(send("POST", "/auth/email-verifications/" + second + "/completion", null).statusCode()).isEqualTo(204);
 	}
 
+	@Test
+	void lockingAnAccountEndsItsSession() throws Exception {
+		send("GET", "/me", null);
+		send("POST", "/auth/register", """
+			{"fullName": "Vũ Khoa", "email": "khoa@example.com", "password": "matkhau123"}
+			""");
+		send("POST", "/auth/email-verifications/" + mailedToken("khoa@example.com", "verify-email") + "/completion", null);
+		send("POST", "/auth/login", """
+			{"email": "khoa@example.com", "password": "matkhau123"}
+			""");
+		assertThat(send("GET", "/clubs", null).statusCode()).isEqualTo(200);
+
+		jdbcTemplate.update("UPDATE account SET status = 'LOCKED' WHERE email = ?", "khoa@example.com");
+
+		assertThat(send("GET", "/clubs", null).statusCode()).isEqualTo(401);
+		jdbcTemplate.update("UPDATE account SET status = 'ACTIVE' WHERE email = ?", "khoa@example.com");
+		assertThat(send("GET", "/clubs", null).statusCode()).isEqualTo(401);
+	}
+
 	private int mailCount(String recipient) {
 		return jdbcTemplate.queryForObject("SELECT count(*) FROM mail_outbox WHERE recipient = ?", Integer.class, recipient);
 	}

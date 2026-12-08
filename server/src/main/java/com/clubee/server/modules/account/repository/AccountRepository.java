@@ -1,6 +1,7 @@
 package com.clubee.server.modules.account.repository;
 
 import com.clubee.server.modules.account.entity.Account;
+import com.clubee.server.modules.account.entity.AccountStatus;
 import jakarta.persistence.LockModeType;
 import java.util.Collection;
 import java.util.List;
@@ -20,6 +21,8 @@ public interface AccountRepository extends Repository<Account, UUID> {
 	Optional<Account> findByEmailIgnoreCase(String email);
 
 	boolean existsByEmailIgnoreCase(String email);
+
+	boolean existsByIdAndStatus(UUID id, AccountStatus status);
 
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	Optional<Account> findForUpdateByEmailIgnoreCase(String email);
