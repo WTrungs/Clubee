@@ -454,7 +454,8 @@ paths:
       description: |
         Họ tên 2–100 ký tự; SĐT `null` hoặc 10 chữ số bắt đầu bằng 0, đã bỏ dấu cách, dấu chấm, gạch ngang;
         ngày sinh `null` hoặc từ 1900-01-01 đến trước hôm nay. Email đổi qua `email-change-requests`.
-        Lỗi: 400 `VALIDATION`; 409 `VERSION_CONFLICT`.
+        Lỗi: 400 `VALIDATION`, `BAD_REQUEST` (thiếu một trong bốn trường bắt buộc; gửi `null` thì được);
+        409 `VERSION_CONFLICT`.
       security:
         - sessionCookie: []
           csrfHeader: []

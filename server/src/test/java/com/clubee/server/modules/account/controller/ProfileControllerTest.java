@@ -1,5 +1,7 @@
 package com.clubee.server.modules.account.controller;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -18,8 +20,13 @@ import com.clubee.server.common.security.ProblemAuthenticationEntryPoint;
 import com.clubee.server.common.security.ProblemResponseWriter;
 import com.clubee.server.modules.account.service.AvatarService;
 import com.clubee.server.modules.account.service.ProfileService;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -93,6 +100,31 @@ class ProfileControllerTest {
 			.andExpect(status().isForbidden())
 			.andExpect(jsonPath("$.code").value("CSRF"));
 		verifyNoInteractions(profileService);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"fullName", "phone", "birthDate", "version"})
+	void updateRejectsBodyWithoutRequiredField(String missing) throws Exception {
+		Map<String, String> fields = new LinkedHashMap<>(Map.of(
+			"fullName", "\"Nguyễn An\"", "phone", "null", "birthDate", "null", "version", "0"));
+		fields.remove(missing);
+		String body = fields.entrySet().stream()
+			.map(field -> "\"" + field.getKey() + "\": " + field.getValue())
+			.collect(Collectors.joining(", ", "{", "}"));
+
+		mockMvc.perform(patch("/api/v1/me/profile").with(user()).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+				.content(body))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+		verifyNoInteractions(profileService);
+	}
+
+	@Test
+	void updateAcceptsExplicitNulls() throws Exception {
+		mockMvc.perform(patch("/api/v1/me/profile").with(user()).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"fullName\": \"Nguyễn An\", \"phone\": null, \"birthDate\": null, \"version\": 0}"))
+			.andExpect(status().isOk());
+		verify(profileService).update(any(), any());
 	}
 
 	@Test

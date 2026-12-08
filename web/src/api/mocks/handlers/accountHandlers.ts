@@ -239,6 +239,7 @@ export const accountHandlers = [
     const user = writer(request)
     if (!user.ok) return user.response
     const body = (await request.json()) as Partial<UpdateProfileRequest>
+    if (['fullName', 'phone', 'birthDate', 'version'].some((field) => !(field in body))) return problem(400, 'Yêu cầu không hợp lệ, vui lòng kiểm tra lại dữ liệu gửi lên.', 'BAD_REQUEST')
     if (body.version !== user.value.version) {
       return problem(409, 'Hồ sơ vừa được cập nhật ở nơi khác. Tải lại để xem bản mới nhất.', 'VERSION_CONFLICT')
     }
