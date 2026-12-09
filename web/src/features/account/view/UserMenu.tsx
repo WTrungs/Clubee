@@ -12,7 +12,7 @@ export function UserMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        className="inline-flex size-11 items-center justify-center rounded-full transition-transform hover:scale-105"
+        className="inline-flex size-11 items-center justify-center rounded-full transition-colors hover:bg-muted"
         aria-label={`Tài khoản: ${user.fullName}`}
       >
         <Avatar name={user.fullName} imageUrl={user.avatarUrl} size="sm" />

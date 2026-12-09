@@ -103,7 +103,7 @@ export function LoginPage() {
                   type="button"
                   title={account.description}
                   onClick={() => vm.pickDemoAccount(account.email)}
-                  className="flex min-h-11 w-full min-w-0 flex-col justify-center rounded-xl border bg-card px-2 py-1.5 text-left transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md"
+                  className="flex min-h-11 w-full min-w-0 flex-col justify-center rounded-xl border bg-card px-2 py-1.5 text-left transition-[border-color,box-shadow] duration-200 hover:border-primary/50 hover:shadow-md"
                 >
                   <span className="block w-full truncate text-[13px] leading-tight font-semibold">
                     {account.roleLabel}

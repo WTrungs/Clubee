@@ -85,7 +85,7 @@ function ClubsPanel() {
               <motion.li key={club.id} variants={itemVariants} className="min-w-0">
                 <Link
                   to={`/explore/${encodeURIComponent(club.id)}`}
-                  className="flex h-full flex-col gap-3 overflow-hidden rounded-2xl border bg-card p-5 shadow-sm transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg"
+                  className="flex h-full flex-col gap-3 overflow-hidden rounded-2xl border bg-card p-5 shadow-sm transition-[border-color,box-shadow] duration-200 hover:border-primary/40 hover:shadow-md"
                 >
                   <div className="-mx-5 -mt-5 mb-1">
                     <ClubCover coverUrl={club.coverUrl} className="h-24 w-full" />
