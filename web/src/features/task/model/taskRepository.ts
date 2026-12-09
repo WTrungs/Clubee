@@ -2,6 +2,7 @@ import { httpClient, type QueryParams } from '@/api/httpClient'
 import type { Page } from '@/api/pagination'
 import type {
   AssignableScope,
+  ClubTaskFacets,
   CreateTaskCommentRequest,
   CreateTaskRequest,
   FileRef,
@@ -29,6 +30,8 @@ function toParams(query: TaskQuery): QueryParams {
     due: query.due,
     clubId: query.clubId,
     eventId: query.eventId,
+    departmentId: query.departmentId,
+    assigneeId: query.assigneeId,
     q: query.q,
     page: query.page,
     size: query.size,
@@ -48,6 +51,7 @@ export const taskRepository = {
   /** FR-TASK-02: việc của tôi từ mọi ban, tiểu ban và CLB. */
   listMine: (query: TaskQuery) => httpClient.get<Page<TaskSummary>>('/me/tasks', { query: toParams(query) }),
   myFacets: () => httpClient.get<TaskFacets>('/me/tasks/facets'),
+  clubFacets: (clubId: string) => httpClient.get<ClubTaskFacets>(`${club(clubId)}/task-facets`),
   listInClub: (clubId: string, query: TaskQuery) => httpClient.get<Page<TaskSummary>>(`${club(clubId)}/tasks`, { query: toParams(query) }),
   get: (clubId: string, taskId: string) => httpClient.get<TaskDetail>(task(clubId, taskId)),
   create: (clubId: string, request: CreateTaskRequest) => httpClient.post<TaskDetail>(`${club(clubId)}/tasks`, request),

@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw'
 import type {
+  ClubTaskFacets,
   CreateTaskRequest,
   FileRef,
   TaskAction,
@@ -136,6 +137,8 @@ function applyFilters(tasks: DbTask[], url: URL): DbTask[] {
   const due = url.searchParams.get('due')
   const clubId = url.searchParams.get('clubId')
   const eventId = url.searchParams.get('eventId')
+  const departmentId = url.searchParams.get('departmentId')
+  const assigneeId = url.searchParams.get('assigneeId')
   const keyword = url.searchParams.get('q')
   const now = Date.now()
   return tasks
@@ -143,6 +146,8 @@ function applyFilters(tasks: DbTask[], url: URL): DbTask[] {
     .filter((task) => priorities.length === 0 || priorities.includes(task.priority))
     .filter((task) => !clubId || task.clubId === clubId)
     .filter((task) => !eventId || resolveScope(task.scopeType, task.scopeId).eventId === eventId)
+    .filter((task) => !departmentId || (task.scopeType === 'DEPARTMENT' && task.scopeId === departmentId))
+    .filter((task) => !assigneeId || task.ownerId === assigneeId || task.collaboratorIds.includes(assigneeId))
     .filter((task) => matchesKeyword(`${task.title} ${task.description}`, keyword))
     .filter((task) => {
       if (!due) return true
@@ -152,6 +157,29 @@ function applyFilters(tasks: DbTask[], url: URL): DbTask[] {
       return dueAt - now > WEEK_MS
     })
     .sort((a, b) => Number(isOverdue(b)) - Number(isOverdue(a)) || Date.parse(a.dueAt) - Date.parse(b.dueAt))
+}
+
+const visibleInClub = (userId: string, clubId: string) =>
+  db.tasks.filter((task) => task.clubId === clubId && (can(userId, clubId, 'TASK-05') || canViewTask(task, userId)))
+
+const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, 'vi')
+
+/** FR-TASK-02: ban, người thực hiện và sự kiện có trong các việc người gọi được xem ở CLB. */
+export function clubTaskFacets(userId: string, clubId: string): ClubTaskFacets {
+  const departments = new Map<string, { id: string; name: string }>()
+  const people = new Set<string>()
+  const events = new Map<string, { id: string; name: string }>()
+  for (const task of visibleInClub(userId, clubId)) {
+    const scope = resolveScope(task.scopeType, task.scopeId)
+    if (task.scopeType === 'DEPARTMENT') departments.set(task.scopeId, { id: task.scopeId, name: scope.name })
+    if (scope.eventId && scope.eventName) events.set(scope.eventId, { id: scope.eventId, name: scope.eventName })
+    for (const id of [task.ownerId, ...task.collaboratorIds]) people.add(id)
+  }
+  return {
+    departments: [...departments.values()].sort(byName),
+    people: [...people].map(person).sort((a, b) => a.fullName.localeCompare(b.fullName, 'vi')),
+    events: [...events.values()].sort(byName),
+  }
 }
 
 const isMine = (task: DbTask, userId: string) => (task.ownerId === userId || task.collaboratorIds.includes(userId)) && hasTaskAccess(task, userId)
@@ -284,9 +312,17 @@ export const taskHandlers = [
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return problem(403, 'Bạn không phải thành viên của CLB này.', 'NOT_A_MEMBER')
     const url = new URL(request.url)
-    const visible = db.tasks.filter((task) => task.clubId === clubId && (can(user.value.id, clubId, 'TASK-05') || canViewTask(task, user.value.id)))
-    const page = paginate(applyFilters(visible, url), url)
+    const page = paginate(applyFilters(visibleInClub(user.value.id, clubId), url), url)
     return HttpResponse.json({ ...page, content: page.content.map((task) => toSummary(task, user.value.id)) })
+  }),
+
+  http.get(`${API}/clubs/:clubId/task-facets`, async ({ params }) => {
+    await networkDelay()
+    const user = currentUser()
+    if (!user.ok) return user.response
+    const clubId = String(params.clubId)
+    if (!canAccessClub(user.value.id, clubId)) return problem(403, 'Bạn không phải thành viên của CLB này.', 'NOT_A_MEMBER')
+    return HttpResponse.json(clubTaskFacets(user.value.id, clubId))
   }),
 
   http.get(`${API}/clubs/:clubId/task-scopes`, async ({ params }) => {

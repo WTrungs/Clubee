@@ -78,6 +78,7 @@ export function useTaskEditViewModel(task: TaskDetail | null) {
       void queryClient.invalidateQueries({ queryKey: taskQueryKeys.details, refetchType: 'none' })
       await queryClient.invalidateQueries({ queryKey: taskQueryKeys.lists })
       void queryClient.invalidateQueries({ queryKey: taskQueryKeys.scopes(saved.clubId) })
+      void queryClient.invalidateQueries({ queryKey: taskQueryKeys.facets })
       toast.success(savedMessage[mode ?? 'reassign'])
       close()
     },

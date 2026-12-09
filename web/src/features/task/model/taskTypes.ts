@@ -178,6 +178,8 @@ export interface TaskQuery {
   due?: DueFilter
   clubId?: string
   eventId?: string
+  departmentId?: string
+  assigneeId?: string
   q?: string
   page?: number
   size?: number
@@ -187,6 +189,13 @@ export interface TaskQuery {
 export interface TaskFacets {
   clubs: Array<{ id: string; name: string }>
   events: Array<{ id: string; name: string; clubName: string }>
+}
+
+/** FR-TASK-02: giá trị lọc Công việc của CLB, lấy từ các việc người gọi được xem. */
+export interface ClubTaskFacets {
+  departments: Array<{ id: string; name: string }>
+  people: PersonRef[]
+  events: Array<{ id: string; name: string }>
 }
 
 /** FR-TASK-08: phạm vi xem khối lượng việc: toàn CLB (ban chủ nhiệm), một ban, một sự kiện. */

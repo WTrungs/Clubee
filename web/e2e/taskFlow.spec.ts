@@ -52,6 +52,34 @@ test.describe('Công việc', () => {
     await expect.poll(() => page.evaluate((y) => Math.abs(Math.round(window.scrollY) - y), scrolled)).toBeLessThanOrEqual(8)
   })
 
+  test('lọc việc của CLB theo ban và theo người thực hiện, gỡ từng chip (FR-TASK-02)', async ({ page }, testInfo) => {
+    await loginAs(page, 'anh.nguyen@demo.test')
+    await page.goto('/clubs/c-guitar/tasks?layout=list')
+    const row = (title: string) => page.getByRole('button', { name: title, exact: true }).filter({ visible: true })
+    await expect(row('Soạn hợp âm bài mở màn').first()).toBeVisible()
+
+    let filters = await openFilters(page)
+    await filters.getByRole('combobox', { name: 'Ban', exact: true }).selectOption({ label: 'Ban Truyền thông' })
+    await closeFilters(page)
+    await expect(page).toHaveURL(/department=d-media/)
+    await expect(row('Viết bài giới thiệu thành viên mới').first()).toBeVisible()
+    await expect(row('Soạn hợp âm bài mở màn')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Bỏ lọc Ban Truyền thông' }).click()
+    await expect(page).not.toHaveURL(/department=/)
+
+    filters = await openFilters(page)
+    await filters.getByRole('combobox', { name: 'Người thực hiện' }).selectOption({ label: 'Lý Tuấn Kiệt' })
+    await closeFilters(page)
+    await expect(page).toHaveURL(/assignee=u-kiet/)
+    await expect(row('Gặp đối tác tài trợ').first()).toBeVisible()
+    await expect(row('Viết kịch bản dẫn chương trình').first()).toBeVisible()
+    await expect(row('Soạn hợp âm bài mở màn')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Bộ lọc, 1 đang bật' })).toBeVisible()
+    await snap(page, testInfo, 'clubTasksByAssignee')
+    await page.getByRole('button', { name: 'Bỏ lọc Người thực hiện: Lý Tuấn Kiệt' }).click()
+    await expect(row('Soạn hợp âm bài mở màn').first()).toBeVisible()
+  })
+
   test('link cũ dạng ?task= chuyển sang trang chi tiết việc', async ({ page }) => {
     await loginAs(page, 'ha.le@demo.test')
     await page.goto('/me/tasks?task=t-poster&taskClub=c-guitar&layout=list')

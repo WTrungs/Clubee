@@ -44,6 +44,8 @@ export function TaskFiltersBar({ vm, hideStatusChips }: { vm: TaskWorkspaceViewM
   const statusesChanged = filters.statuses.length !== BOARD_STATUSES.length || BOARD_STATUSES.some((status) => !filters.statuses.includes(status))
   const club = filters.clubOptions.find((item) => item.id === filters.clubId)
   const event = filters.eventOptions.find((item) => item.id === filters.eventId)
+  const department = filters.departmentOptions.find((item) => item.id === filters.departmentId)
+  const assignee = filters.peopleOptions.find((item) => item.id === filters.assigneeId)
   const active: ActiveFilter[] = [
     ...(statusesChanged
       ? filters.statuses.map((status) => ({ key: `status-${status}`, label: taskStatusDisplay[status].label, onRemove: () => filters.toggleStatus(status) }))
@@ -52,6 +54,8 @@ export function TaskFiltersBar({ vm, hideStatusChips }: { vm: TaskWorkspaceViewM
     ...(filters.due ? [{ key: 'due', label: dueOptions.find((option) => option.value === filters.due)?.label ?? '', onRemove: () => filters.setDue('') }] : []),
     ...(filters.clubId ? [{ key: 'club', label: club?.name ?? '', onRemove: () => filters.setClubId('') }] : []),
     ...(filters.eventId ? [{ key: 'event', label: event?.name ?? '', onRemove: () => filters.setEventId('') }] : []),
+    ...(filters.departmentId ? [{ key: 'department', label: department?.name ?? 'Ban', onRemove: () => filters.setDepartmentId('') }] : []),
+    ...(filters.assigneeId ? [{ key: 'assignee', label: assignee ? `Người thực hiện: ${assignee.fullName}` : 'Người thực hiện', onRemove: () => filters.setAssigneeId('') }] : []),
   ]
   return (
     <FilterBar
@@ -89,6 +93,26 @@ export function TaskFiltersBar({ vm, hideStatusChips }: { vm: TaskWorkspaceViewM
           {filters.clubOptions.map((item) => (
             <option key={item.id} value={item.id}>
               {item.name}
+            </option>
+          ))}
+        </FilterSelect>
+      )}
+      {filters.departmentOptions.length > 0 && (
+        <FilterSelect label="Ban" value={filters.departmentId} onValueChange={filters.setDepartmentId}>
+          <option value="">Mọi ban</option>
+          {filters.departmentOptions.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.name}
+            </option>
+          ))}
+        </FilterSelect>
+      )}
+      {filters.peopleOptions.length > 0 && (
+        <FilterSelect label="Người thực hiện" value={filters.assigneeId} onValueChange={filters.setAssigneeId}>
+          <option value="">Mọi người</option>
+          {filters.peopleOptions.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.fullName}
             </option>
           ))}
         </FilterSelect>

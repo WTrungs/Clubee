@@ -3119,6 +3119,8 @@ paths:
         - $ref: '#/components/parameters/TaskPriorityFilter'
         - $ref: '#/components/parameters/TaskDueFilter'
         - $ref: '#/components/parameters/TaskEventFilter'
+        - $ref: '#/components/parameters/TaskDepartmentFilter'
+        - $ref: '#/components/parameters/TaskAssigneeFilter'
         - $ref: '#/components/parameters/Q'
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Size'
@@ -3175,6 +3177,24 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/AssignableScope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /clubs/{clubId}/task-facets:
+    get:
+      tags: [TASK]
+      operationId: getClubTaskFacets
+      summary: Giá trị lọc Công việc của CLB (FR-TASK-02)
+      description: |
+        Ban, người thực hiện (người chính và người phối hợp) và sự kiện có trong các việc người gọi được xem ở CLB,
+        cùng phạm vi xem với `GET /clubs/{clubId}/tasks`. Lỗi 403 `NOT_A_MEMBER`.
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+      responses:
+        '200':
+          description: Giá trị lọc.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClubTaskFacets' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
   /clubs/{clubId}/tasks/{taskId}:
@@ -9132,6 +9152,16 @@ components:
       name: eventId
       in: query
       schema: { type: string }
+    TaskDepartmentFilter:
+      name: departmentId
+      in: query
+      description: Chỉ việc giao cho ban này; việc của tiểu ban thuộc sự kiện, lọc qua `eventId`.
+      schema: { type: string }
+    TaskAssigneeFilter:
+      name: assigneeId
+      in: query
+      description: Chỉ việc người này là người chính hoặc người phối hợp.
+      schema: { type: string }
   responses:
     BadRequest:
       description: Dữ liệu sai định dạng hoặc thiếu; `errors` gắn lỗi vào từng ô (`code` thường là `VALIDATION`).
@@ -11837,6 +11867,30 @@ components:
           type: array
           items: { $ref: '#/components/schemas/AssignableMember' }
         overloadThreshold: { type: integer, description: 'Tham số CLB `taskOverloadThreshold`: web cảnh báo khi `openTaskCount + 1` vượt số này.' }
+    ClubTaskFacets:
+      type: object
+      required: [departments, people, events]
+      properties:
+        departments:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id: { type: string }
+              name: { type: string }
+        people:
+          type: array
+          description: Người chính và người phối hợp, xếp theo họ tên.
+          items: { $ref: '#/components/schemas/PersonRef' }
+        events:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id: { type: string }
+              name: { type: string }
     TaskFacets:
       type: object
       required: [clubs, events]

@@ -64,6 +64,7 @@ export function useAssignTaskViewModel(clubId: string, onDone: () => void) {
       await queryClient.invalidateQueries({ queryKey: taskQueryKeys.lists })
       // Số việc đang làm của người nhận đổi theo, để cảnh báo quá tải lần giao sau đúng (FR-TASK-09).
       void queryClient.invalidateQueries({ queryKey: taskQueryKeys.scopes(task.clubId) })
+      void queryClient.invalidateQueries({ queryKey: taskQueryKeys.facets })
       toast.success(`Đã giao “${task.title}” cho ${task.owner.fullName}.`)
       form.reset(defaultValues())
       setPrerequisites([])

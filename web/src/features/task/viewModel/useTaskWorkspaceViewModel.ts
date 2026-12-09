@@ -33,6 +33,8 @@ export function useTaskWorkspaceViewModel(source: TaskSource) {
   const due = readOptionalEnum(searchParams, 'due', DUE_FILTERS)
   const clubId = source.kind === 'mine' ? readText(searchParams, 'club') : ''
   const eventId = readText(searchParams, 'event')
+  const departmentId = source.kind === 'club' ? readText(searchParams, 'department') : ''
+  const assigneeId = source.kind === 'club' ? readText(searchParams, 'assignee') : ''
   const page = readPage(searchParams, 'page')
   const search = useUrlKeyword(searchParams, update, 'q', (next) => writePage(next, 'page', 0))
 
@@ -42,6 +44,8 @@ export function useTaskWorkspaceViewModel(source: TaskSource) {
     due: due || undefined,
     clubId: source.kind === 'mine' ? clubId || undefined : undefined,
     eventId: eventId || undefined,
+    departmentId: departmentId || undefined,
+    assigneeId: assigneeId || undefined,
     q: search.committed || undefined,
     page: view === 'board' ? 0 : page,
     size: view === 'board' ? BOARD_LIMIT : LIST_PAGE_SIZE,
@@ -59,6 +63,12 @@ export function useTaskWorkspaceViewModel(source: TaskSource) {
     queryKey: taskQueryKeys.facets,
     queryFn: taskRepository.myFacets,
     enabled: source.kind === 'mine',
+  })
+
+  const clubFacets = useQuery({
+    queryKey: taskQueryKeys.clubFacets(source.kind === 'club' ? source.clubId : ''),
+    queryFn: () => taskRepository.clubFacets(source.kind === 'club' ? source.clubId : ''),
+    enabled: source.kind === 'club',
   })
 
   const content = useMemo(() => tasks.data?.content ?? [], [tasks.data])
@@ -94,12 +104,18 @@ export function useTaskWorkspaceViewModel(source: TaskSource) {
       setClubId: (value: string) => setFilter('club', value),
       eventId,
       setEventId: (value: string) => setFilter('event', value),
+      departmentId,
+      setDepartmentId: (value: string) => setFilter('department', value),
+      assigneeId,
+      setAssigneeId: (value: string) => setFilter('assignee', value),
       clubOptions: facets.data?.clubs ?? [],
-      eventOptions: facets.data?.events ?? [],
-      activeCount: [priority, due, clubId, eventId].filter(Boolean).length,
+      eventOptions: (source.kind === 'mine' ? facets.data?.events : clubFacets.data?.events) ?? [],
+      departmentOptions: clubFacets.data?.departments ?? [],
+      peopleOptions: clubFacets.data?.people ?? [],
+      activeCount: [priority, due, clubId, eventId, departmentId, assigneeId].filter(Boolean).length,
       clear: () =>
         update((next) => {
-          for (const name of ['priority', 'due', 'club', 'event', 'status', 'page']) next.delete(name)
+          for (const name of ['priority', 'due', 'club', 'event', 'department', 'assignee', 'status', 'page']) next.delete(name)
         }),
     },
     tasks: content,
