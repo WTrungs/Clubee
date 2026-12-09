@@ -1,6 +1,6 @@
 import { motion } from 'motion/react'
 import { Link } from 'react-router'
-import { Building2, Plus, UserPlus } from 'lucide-react'
+import { ArrowLeft, Building2, Plus, UserPlus } from 'lucide-react'
 import { TransferMembersSheet } from '@/features/member/view/TransferMembersSheet'
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
 import { cn } from '@/shared/lib/cn'
@@ -22,6 +22,7 @@ import { OrgBanner } from './OrgBanner'
 import { DepartmentNode } from './DepartmentNode'
 import { DepartmentDetail } from './DepartmentDetail'
 import { DepartmentFormSheet } from './DepartmentFormSheet'
+import { MembersByDepartment } from './MembersByDepartment'
 import { OrgChart } from './OrgChart'
 import { PersonnelHistoryPanel } from './PersonnelHistoryPanel'
 import { PositionsPanel } from './PositionsPanel'
@@ -52,7 +53,19 @@ function SelectedDetail({ vm }: { vm: OrgStructureViewModel }) {
 }
 
 function ChartTab({ vm, treeMode, wide }: { vm: OrgStructureViewModel; treeMode: boolean; wide: boolean }) {
-  const hasAside = wide && (vm.loading || vm.shown !== null)
+  const hasAside = wide && (vm.shown !== null || vm.showRoster)
+  const roster = (
+    <MembersByDepartment
+      clubId={vm.clubId}
+      groups={vm.rosterGroups}
+      loading={vm.rosterLoading || vm.loading}
+      error={vm.rosterError}
+      onRetry={vm.refetchRoster}
+      shown={vm.rosterShown}
+      total={vm.rosterTotal}
+      membersPath={vm.membersPath}
+    />
+  )
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -109,12 +122,28 @@ function ChartTab({ vm, treeMode, wide }: { vm: OrgStructureViewModel; treeMode:
                 ))}
               </motion.ul>
             )}
+            {!wide && vm.showRoster && !vm.error && <div className="mt-8">{roster}</div>}
           </div>
         </div>
 
         {hasAside && (
-          <aside aria-label="Chi tiết ban" className="sticky top-20 mt-5 max-h-[calc(100dvh-6rem)] self-start overflow-y-auto rounded-2xl border bg-card p-5 shadow-sm">
-            {vm.shown ? <SelectedDetail vm={vm} /> : <Skeleton className="h-48 rounded-xl" role="status" aria-label="Đang tải chi tiết ban" />}
+          <aside
+            aria-label={vm.shown ? 'Chi tiết ban' : 'Thành viên theo ban'}
+            className="sticky top-20 mt-5 max-h-[calc(100dvh-6rem)] self-start overflow-y-auto rounded-2xl border bg-card p-5 shadow-sm"
+          >
+            {vm.shown ? (
+              <div className="space-y-3">
+                {vm.status === 'ACTIVE' && (
+                  <Button variant="ghost" size="sm" className="-ml-2" onClick={() => vm.select(null)}>
+                    <ArrowLeft aria-hidden />
+                    Thành viên theo ban
+                  </Button>
+                )}
+                <SelectedDetail vm={vm} />
+              </div>
+            ) : (
+              roster
+            )}
           </aside>
         )}
       </div>
@@ -125,7 +154,7 @@ function ChartTab({ vm, treeMode, wide }: { vm: OrgStructureViewModel; treeMode:
 /** Màn Cơ cấu: sơ đồ ban chủ nhiệm, ban chuyên môn, người phụ trách (FR-ORG-01, 02, 03) và tra cứu chức vụ (FR-ORG-06). */
 export function OrgStructurePage() {
   const wide = useMediaQuery('(min-width: 1024px)')
-  const vm = useOrgStructureViewModel(wide)
+  const vm = useOrgStructureViewModel()
   const roomy = useMediaQuery('(min-width: 1280px)')
   const treeMode = roomy && vm.status === 'ACTIVE'
 

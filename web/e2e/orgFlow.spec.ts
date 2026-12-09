@@ -6,7 +6,7 @@ const departmentCard = (page: Page, name: string) => page.getByRole('button', { 
 
 async function openDepartment(page: Page, name: string) {
   await departmentCard(page, name).click()
-  await expect(page.getByRole('heading', { name: `Ban ${name}`, exact: true }).first()).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: `Ban ${name}`, exact: true }).first()).toBeVisible()
 }
 
 test.describe('Cơ cấu', () => {
@@ -176,25 +176,36 @@ test.describe('Cơ cấu', () => {
     await page.goto('/clubs/c-guitar/structure')
     await expect(departmentCard(page, 'Truyền thông')).toBeVisible()
     await expectNoHorizontalScroll(page)
-    const aside = await page.getByRole('complementary', { name: 'Chi tiết ban' }).boundingBox()
+    const aside = await page.getByRole('complementary', { name: 'Thành viên theo ban' }).boundingBox()
     for (const card of await page.getByRole('button', { name: /^Ban .+ \d+ người/ }).all()) {
       const box = await card.boundingBox()
       expect(box && aside && box.x + box.width <= aside.x, 'thẻ ban tràn sang cột chi tiết').toBe(true)
     }
   })
 
-  test('banner ban chủ nhiệm, cột phải có sẵn ban đầu tiên, lịch sử thay đổi và chức vụ đã kết thúc sau khi thu hồi', async ({ page }, testInfo) => {
+  test('banner ban chủ nhiệm, chưa chọn ban thì hiện thành viên theo ban, lịch sử thay đổi và chức vụ đã kết thúc sau khi thu hồi', async ({ page }, testInfo) => {
     await loginAs(page, 'anh.nguyen@demo.test')
     await page.goto('/clubs/c-guitar/structure')
     const board = page.getByRole('region', { name: 'Ban chủ nhiệm' })
     await expect(page.getByRole('region', { name: 'Nhiệm kỳ hiện tại' }).getByText('Nhiệm kỳ 2026–2027')).toBeVisible()
     await expect(board.getByRole('listitem').filter({ hasText: 'Nguyễn Minh Anh' }).getByText('Chủ nhiệm', { exact: true })).toBeVisible()
-    if (testInfo.project.name === 'desktop1440') {
-      await expect(page.getByRole('complementary', { name: 'Chi tiết ban' }).getByRole('heading', { name: /^Ban / })).toBeVisible()
-      await expect(page).not.toHaveURL(/department=/)
-    }
+    await expect(page).not.toHaveURL(/department=/)
+    await expect(page.getByRole('complementary', { name: 'Chi tiết ban' })).toHaveCount(0)
+    const roster = page.getByRole('region', { name: 'Thành viên theo ban' })
+    const mediaGroup = roster.getByRole('region', { name: 'Ban Truyền thông' })
+    await expect(mediaGroup.getByRole('link', { name: /Lê Thu Hà/ })).toBeVisible()
+    await expect(mediaGroup.getByRole('heading', { name: /Ban Truyền thông \d+ người/ })).toBeVisible()
     await snap(page, testInfo, 'orgBanner', { fullPage: testInfo.project.name !== 'mobile360' })
     await expectNoHorizontalScroll(page)
+    await page.goto('/clubs/c-guitar/structure?department=d-khong-ton-tai')
+    await expect(page.getByRole('region', { name: 'Thành viên theo ban' }).getByRole('region', { name: 'Ban Truyền thông' }).getByRole('link', { name: /Lê Thu Hà/ })).toBeVisible()
+    if (testInfo.project.name === 'desktop1440') {
+      await openDepartment(page, 'Chuyên môn')
+      await expect(page.getByRole('complementary', { name: 'Chi tiết ban' })).toBeVisible()
+      await page.getByRole('button', { name: 'Thành viên theo ban' }).click()
+      await expect(page).not.toHaveURL(/department=/)
+      await expect(page.getByRole('complementary', { name: 'Thành viên theo ban' })).toBeVisible()
+    }
 
     await openDepartment(page, 'Truyền thông')
     await page.getByRole('button', { name: 'Thu hồi Trưởng ban Truyền thông của Đặng Khánh Linh' }).click()
