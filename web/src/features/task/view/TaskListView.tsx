@@ -17,7 +17,7 @@ export function TaskListView({ vm, showClub }: { vm: TaskWorkspaceViewModel; sho
       {wide ? (
         <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
           <table className="w-full text-sm">
-            <thead className="bg-muted/60 text-left text-xs font-bold tracking-wide text-muted-foreground uppercase">
+            <thead className="bg-muted/60 text-left text-xs font-semibold text-muted-foreground">
               <tr>
                 <th scope="col" className="px-4 py-3">
                   Việc

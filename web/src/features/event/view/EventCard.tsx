@@ -17,7 +17,7 @@ export function EventCard({ event }: { event: EventSummary }) {
     <motion.li variants={itemVariants} layout>
       <Link
         to={`/clubs/${event.clubId}/events/${event.id}`}
-        className="group flex h-full flex-col overflow-hidden rounded-2xl border bg-card shadow-sm transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-1 hover:border-primary/40 hover:shadow-lg"
+        className="group flex h-full flex-col overflow-hidden rounded-2xl border bg-card shadow-sm transition-[box-shadow,border-color] duration-200 hover:border-primary/40 hover:shadow-md"
       >
         <span className="relative block h-28 overflow-hidden">
           <EventCover seed={event.id} coverUrl={event.coverUrl} muted={inactive} className="absolute inset-0" />
