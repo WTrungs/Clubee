@@ -29,6 +29,28 @@ test.describe('Thanh bên', () => {
   })
 })
 
+test.describe('Giao diện', () => {
+  test('menu Giao diện đổi sang Nhiều màu: thanh trên mang màu nhấn, tải lại vẫn giữ, đổi sang Tối', async ({ page }, testInfo) => {
+    await loginAs(page, 'anh.nguyen@demo.test')
+    const root = page.locator('html')
+    const banner = page.getByRole('banner')
+    await expect(banner).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+
+    await page.getByRole('button', { name: 'Giao diện: Sáng' }).click()
+    await page.getByRole('menuitemradio', { name: 'Nhiều màu' }).click()
+    await expect(root).toHaveAttribute('data-shell', 'tinted')
+    await expect(banner).toHaveCSS('background-color', 'rgb(18, 63, 120)')
+    await snap(page, testInfo, 'themeColorful', { fullPage: false })
+
+    await page.reload()
+    await expect(root).toHaveAttribute('data-shell', 'tinted')
+    await page.getByRole('button', { name: 'Giao diện: Nhiều màu' }).click()
+    await page.getByRole('menuitemradio', { name: 'Tối' }).click()
+    await expect(root).toHaveClass(/\bdark\b/)
+    await expect(root).not.toHaveAttribute('data-shell', 'tinted')
+  })
+})
+
 test.describe('Nhóm mục CLB', () => {
   test('mặc định chỉ mở nhóm của trang đang xem, đóng mở được, tải lại vẫn nhớ', async ({ page }, testInfo) => {
     const openMenu = async () => {

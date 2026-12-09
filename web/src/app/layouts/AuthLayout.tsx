@@ -10,7 +10,7 @@ import {
 } from "@/shared/motion/presets";
 import { Badge } from "@/shared/ui/Badge";
 import { Logo } from "@/shared/ui/Logo";
-import { ThemeToggle } from "../ThemeToggle";
+import { ThemeMenu } from "../ThemeMenu";
 
 const highlights = [
   {
@@ -131,7 +131,7 @@ export function AuthLayout() {
             >
               Danh sách CLB
             </Link>
-            <ThemeToggle />
+            <ThemeMenu />
           </div>
         </div>
         <div className="flex flex-1 items-center justify-center py-8 sm:pb-[max(2rem,14vh)]">

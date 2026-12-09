@@ -21,7 +21,7 @@ import { Logo, LogoMark } from '@/shared/ui/Logo'
 import { Sheet, SheetContent } from '@/shared/ui/Sheet'
 import { Tooltip } from '@/shared/ui/Tooltip'
 import { buildNavigation, type NavItem, type NavSection } from '../navigation'
-import { ThemeToggle } from '../ThemeToggle'
+import { ThemeMenu } from '../ThemeMenu'
 import { useNavGroups, type NavGroupsViewModel } from './navGroupState'
 import { useSidebarCollapsed } from './sidebarState'
 
@@ -208,7 +208,7 @@ export function AppLayout() {
       <aside
         aria-label="Thanh bên"
         className={cn(
-          'fixed inset-y-0 left-0 z-30 hidden flex-col border-r bg-card transition-[width] duration-200 motion-reduce:transition-none lg:flex',
+          'shell-surface fixed inset-y-0 left-0 z-30 hidden flex-col border-r bg-card transition-[width] duration-200 motion-reduce:transition-none lg:flex',
           collapsed ? 'w-[4.5rem]' : 'w-64',
         )}
       >
@@ -239,7 +239,7 @@ export function AppLayout() {
       </aside>
 
       <div className={cn('relative transition-[padding] duration-200 motion-reduce:transition-none', collapsed ? 'lg:pl-[4.5rem]' : 'lg:pl-64')}>
-        <header className="sticky top-0 z-20 border-b bg-card">
+        <header className="shell-surface sticky top-0 z-20 border-b bg-card">
           <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:gap-3 sm:px-6 lg:px-8">
             <Button
               variant="ghost"
@@ -273,7 +273,7 @@ export function AppLayout() {
                 </Tooltip>
               )}
               <NotificationBell />
-              <ThemeToggle />
+              <ThemeMenu />
               <UserMenu />
             </div>
           </div>
@@ -290,7 +290,7 @@ export function AppLayout() {
       </div>
 
       <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
-        <SheetContent side="left" title="Menu" hideHeader>
+        <SheetContent side="left" title="Menu" hideHeader className="shell-surface">
           <div className="flex h-16 items-center border-b px-5">
             <Logo />
           </div>
