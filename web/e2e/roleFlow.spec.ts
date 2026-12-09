@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { detailPage, expectNoHorizontalScroll, loginAs, openNavLink, snap, switchUser } from './helpers.ts'
+import { detailPage, expectNoHorizontalScroll, loginAs, openClubSettings, openNavLink, snap, switchUser } from './helpers.ts'
 
 async function assignFromProfile(page: Page, person: RegExp, dialogName: string, roleLabel: string) {
   await openNavLink(page, 'Thành viên')
@@ -39,7 +39,7 @@ test.describe('Phân quyền', () => {
     await assignFromProfile(page, /Bùi Đức Long/, 'Bùi Đức Long', 'Cố vấn - cấp 4')
 
     await switchUser(page, 'Nguyễn Minh Anh', 'long.bui@demo.test')
-    await openNavLink(page, 'Thành viên')
+    await openClubSettings(page, 'Bùi Đức Long')
     await page.getByRole('link', { name: 'Xem quyền của tôi' }).click()
     await expect(page.getByRole('tab', { name: 'Quyền của tôi' })).toHaveAttribute('aria-selected', 'true')
     const held = page.getByRole('region', { name: 'Role đang giữ' })

@@ -85,6 +85,15 @@ export async function switchUser(page: Page, currentName: string, email: string)
   await page.waitForURL((url) => url.pathname.startsWith('/clubs'))
 }
 
+export async function openClubSettings(page: Page, fullName: string, clubId = 'c-guitar'): Promise<void> {
+  await page.getByRole('button', { name: `Tài khoản: ${fullName}` }).click()
+  await page.getByRole('menuitem', { name: 'Cài đặt' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Cài đặt' })).toBeVisible()
+  const picker = page.getByRole('combobox', { name: 'CLB' })
+  if (await picker.isVisible()) await picker.selectOption(clubId)
+  await expect(page.getByRole('tab', { name: 'Câu lạc bộ' })).toHaveAttribute('aria-selected', 'true')
+}
+
 /** Dưới 640 px toast nằm ở đáy và che nút; chuột còn trên toast thì toast không tự tắt, nên đưa chuột ra ngoài rồi chờ tắt (Task R). */
 export async function settleToast(page: Page, toast: string): Promise<void> {
   await expect(page.getByText(toast)).toBeVisible()

@@ -1,7 +1,6 @@
 import { formatDateTime } from '@/shared/format/formatDate'
 import { Button } from '@/shared/ui/Button'
 import { ConflictBanner } from '@/shared/ui/ConflictBanner'
-import { PageHeader } from '@/shared/ui/PageHeader'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { ErrorState } from '@/shared/ui/StateViews'
 import { Switch } from '@/shared/ui/Switch'
@@ -14,11 +13,11 @@ const CHANNELS: Array<{ key: Channel; label: string }> = [
 ]
 
 /** FR-ACC-07: bật, tắt email và push theo loại thông báo; thông báo trong hệ thống luôn bật. */
-export function NotificationSettingsPage() {
+export function NotificationPreferences() {
   const vm = useNotificationSettingsViewModel()
   return (
-    <div>
-      <PageHeader eyebrow="Tài khoản" title="Tùy chọn thông báo" />
+    <div className="space-y-4">
+      <p className="text-sm text-muted-foreground">Thông báo trong hệ thống luôn bật. Chọn thêm kênh email và push cho từng loại.</p>
       {vm.error ? (
         <ErrorState error={vm.error} onRetry={vm.retry} />
       ) : vm.loading || !vm.values ? (

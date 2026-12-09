@@ -273,7 +273,7 @@ export function AppLayout() {
                 </Tooltip>
               )}
               <NotificationBell />
-              <ThemeMenu />
+              <ThemeMenu settingsPath="/settings?tab=appearance" />
               <UserMenu />
             </div>
           </div>

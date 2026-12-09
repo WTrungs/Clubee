@@ -20,7 +20,6 @@ import { JoinRequestList } from './JoinRequestList'
 import { LeaveRequestList } from './LeaveRequestList'
 import { MemberFiltersBar } from './MemberFiltersBar'
 import { MemberTable } from './MemberTable'
-import { MyMembershipCard } from './MyMembershipCard'
 
 function MemberListPanel({ vm, onOpen }: { vm: MemberListViewModel; onOpen: (membershipId: string) => void }) {
   return (
@@ -96,7 +95,6 @@ function MembersContent() {
           )
         }
       />
-      <MyMembershipCard />
       {page.canManage ? (
         <Tabs value={page.tab} onValueChange={page.setTab}>
           <TabsBar

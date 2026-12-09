@@ -96,8 +96,9 @@ test.describe('Thông báo', () => {
   test('tắt email loại Công việc, lưu, mở lại vẫn giữ (FR-ACC-07)', async ({ page }, testInfo) => {
     await loginAs(page, 'ha.le@demo.test')
     await page.getByRole('button', { name: 'Tài khoản: Lê Thu Hà' }).click()
-    await page.getByRole('menuitem', { name: 'Tùy chọn thông báo' }).click()
-    await expect(page.getByRole('heading', { name: 'Tùy chọn thông báo', level: 1 })).toBeVisible()
+    await page.getByRole('menuitem', { name: 'Cài đặt' }).click()
+    await expect(page.getByRole('heading', { name: 'Cài đặt', level: 1 })).toBeVisible()
+    await page.getByRole('tab', { name: 'Thông báo' }).click()
     const taskEmail = page.getByRole('switch', { name: 'Email: Công việc' })
     await expect(taskEmail).toBeChecked()
     await taskEmail.click()

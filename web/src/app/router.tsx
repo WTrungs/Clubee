@@ -59,10 +59,8 @@ export const router = createBrowserRouter([
             children: [
               // Trang dùng chung cho mọi loại tài khoản.
               { path: '/me/profile', lazy: () => import('@/features/account/view/ProfilePage').then((module) => ({ Component: module.ProfilePage })) },
-              {
-                path: '/me/notification-settings',
-                lazy: () => import('@/features/notification/view/NotificationSettingsPage').then((module) => ({ Component: module.NotificationSettingsPage })),
-              },
+              { path: '/settings', lazy: () => import('@/features/account/view/SettingsPage').then((module) => ({ Component: module.SettingsPage })) },
+              { path: '/me/notification-settings', element: <Navigate to="/settings?tab=notifications" replace /> },
               {
                 path: '/notifications',
                 lazy: () => import('@/features/notification/view/NotificationsPage').then((module) => ({ Component: module.NotificationsPage })),

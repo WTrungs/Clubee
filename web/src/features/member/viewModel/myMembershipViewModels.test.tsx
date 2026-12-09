@@ -49,7 +49,7 @@ describe('leave and resign display (FR-MEM-07, BR-MEM-03)', () => {
 describe('useMyMembershipViewModel (FR-MEM-07)', () => {
   const render = async (userId: string) => {
     const wrapper = await clubWrapper(userId)
-    const hook = renderHook(() => ({ vm: useMyMembershipViewModel(), location: useLocation() }), { wrapper })
+    const hook = renderHook(() => ({ vm: useMyMembershipViewModel('c-guitar', 'CLB Guitar Sinh viên'), location: useLocation() }), { wrapper })
     await waitFor(() => expect(hook.result.current.vm.membership).not.toBeNull())
     return hook
   }
