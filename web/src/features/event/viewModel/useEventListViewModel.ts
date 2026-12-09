@@ -11,8 +11,10 @@ import { eventQueryKeys } from './eventQueryKeys'
 
 const PAGE_SIZE = 12
 const TAB_PARAM = 'tab'
+const LAYOUT_PARAM = 'layout'
 
 export type EventListTab = 'club' | 'shared'
+export type EventListLayout = 'cards' | 'list'
 
 export function useEventListViewModel() {
   const { clubId, club } = useCurrentClub()
@@ -41,6 +43,7 @@ export function useEventListViewModel() {
   const canViewShared = club.allowedActions.includes('VIEW_SHARED_EVENTS')
   const tab: EventListTab = canViewShared && searchParams.get(TAB_PARAM) === 'shared' ? 'shared' : 'club'
   const actionCount = useNavActionCount(clubId)
+  const layout: EventListLayout = searchParams.get(LAYOUT_PARAM) === 'list' ? 'list' : 'cards'
 
   return {
     clubId,
@@ -52,6 +55,13 @@ export function useEventListViewModel() {
       const next = new URLSearchParams(searchParams)
       if (value === 'shared') next.set(TAB_PARAM, 'shared')
       else next.delete(TAB_PARAM)
+      setSearchParams(next, { replace: true })
+    },
+    layout,
+    setLayout: (value: EventListLayout) => {
+      const next = new URLSearchParams(searchParams)
+      if (value === 'list') next.set(LAYOUT_PARAM, 'list')
+      else next.delete(LAYOUT_PARAM)
       setSearchParams(next, { replace: true })
     },
     keyword,

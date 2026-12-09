@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { closeFilters, loginAs, openFilters, openNavLink, openNotification, settleToast, snap, switchUser, useDarkTheme } from './helpers.ts'
+import { closeFilters, expectNoHorizontalScroll, loginAs, openFilters, openNavLink, openNotification, settleToast, snap, switchUser, useDarkTheme } from './helpers.ts'
 
 test.describe('Sự kiện', () => {
   test('danh sách và tổng quan CLB', async ({ page }, testInfo) => {
@@ -12,6 +12,26 @@ test.describe('Sự kiện', () => {
     await expect(page.getByRole('heading', { name: 'Sự kiện', exact: true })).toBeVisible()
     await expect(page.getByText('Đêm nhạc Mùa đông')).toBeVisible()
     await snap(page, testInfo, 'eventList')
+  })
+
+  test('xem sự kiện dạng danh sách và mở từ một dòng', async ({ page }, testInfo) => {
+    await loginAs(page, 'anh.nguyen@demo.test')
+    await page.goto('/clubs/c-guitar/events')
+    const toggle = page.getByRole('group', { name: 'Kiểu hiển thị' })
+    await toggle.getByRole('button', { name: 'Danh sách' }).click()
+    await expect(toggle.getByRole('button', { name: 'Danh sách' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page).toHaveURL(/layout=list/)
+    if (testInfo.project.name === 'desktop1440') {
+      const table = page.getByRole('table')
+      await expect(table.getByRole('columnheader', { name: 'Trưởng BTC' })).toBeVisible()
+      await expect(table.getByRole('row', { name: /Đêm nhạc Mùa đông/ })).toBeVisible()
+    }
+    await expectNoHorizontalScroll(page)
+    await snap(page, testInfo, 'eventListRows')
+    await page.getByRole('link', { name: /Đêm nhạc Mùa đông/ }).click()
+    await expect(page.getByRole('heading', { name: 'Đêm nhạc Mùa đông' })).toBeVisible()
+    await page.goBack()
+    await expect(page.getByRole('group', { name: 'Kiểu hiển thị' }).getByRole('button', { name: 'Danh sách' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   test('ban chủ nhiệm duyệt đề xuất, người đề xuất thành Trưởng BTC', async ({ page }, testInfo) => {

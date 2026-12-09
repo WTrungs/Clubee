@@ -1,9 +1,7 @@
-import { motion } from 'motion/react'
 import { KanbanSquare, List } from 'lucide-react'
-import { cn } from '@/shared/lib/cn'
-import { spring } from '@/shared/motion/presets'
 import { FilterBar, FilterSection, FilterSelect, type ActiveFilter } from '@/shared/ui/FilterMenu'
 import { FilterChip, SearchInput } from '@/shared/ui/ListControls'
+import { ViewToggle, type ViewToggleOption } from '@/shared/ui/ViewToggle'
 import type { DueFilter, TaskPriority } from '../model/taskTypes'
 import { ALL_STATUSES, BOARD_STATUSES, PRIORITIES, taskPriorityDisplay, taskStatusDisplay } from '../viewModel/taskDisplay'
 import type { TaskView, TaskWorkspaceViewModel } from '../viewModel/useTaskWorkspaceViewModel'
@@ -15,29 +13,10 @@ const dueOptions: Array<{ value: DueFilter | ''; label: string }> = [
   { value: 'LATER', label: 'Sau 7 ngày' },
 ]
 
-function ViewToggle({ view, onChange }: { view: TaskView; onChange: (view: TaskView) => void }) {
-  const options: Array<{ value: TaskView; label: string; icon: typeof List }> = [
-    { value: 'board', label: 'Bảng', icon: KanbanSquare },
-    { value: 'list', label: 'Danh sách', icon: List },
-  ]
-  return (
-    <div role="group" aria-label="Kiểu hiển thị" className="inline-flex shrink-0 rounded-xl border bg-card p-1 shadow-sm">
-      {options.map(({ value, label, icon: Icon }) => (
-        <button
-          key={value}
-          type="button"
-          aria-pressed={view === value}
-          onClick={() => onChange(value)}
-          className={cn('relative inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition-colors', view === value ? 'text-on-primary-soft' : 'text-muted-foreground hover:text-foreground')}
-        >
-          {view === value && <motion.span layoutId="task-view-toggle" transition={spring} className="absolute inset-0 rounded-lg bg-primary-soft" />}
-          <Icon aria-hidden className="relative size-4" />
-          <span className="relative">{label}</span>
-        </button>
-      ))}
-    </div>
-  )
-}
+const viewOptions: ReadonlyArray<ViewToggleOption<TaskView>> = [
+  { value: 'board', label: 'Bảng', icon: KanbanSquare },
+  { value: 'list', label: 'Danh sách', icon: List },
+]
 
 export function TaskFiltersBar({ vm, hideStatusChips }: { vm: TaskWorkspaceViewModel; hideStatusChips: boolean }) {
   const { filters } = vm
@@ -61,7 +40,7 @@ export function TaskFiltersBar({ vm, hideStatusChips }: { vm: TaskWorkspaceViewM
     <FilterBar
       className="mb-5"
       search={<SearchInput label="Tìm công việc" placeholder="Tìm theo tên, mô tả…" value={filters.keyword} onValueChange={filters.setKeyword} />}
-      extra={<ViewToggle view={vm.view} onChange={vm.setView} />}
+      extra={<ViewToggle options={viewOptions} value={vm.view} onChange={vm.setView} layoutId="task-view-toggle" />}
       active={active}
       onClear={filters.clear}
     >

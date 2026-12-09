@@ -1,5 +1,5 @@
 import { motion } from 'motion/react'
-import { CalendarPlus, CalendarX2, Lightbulb } from 'lucide-react'
+import { CalendarPlus, CalendarX2, LayoutGrid, Lightbulb, List } from 'lucide-react'
 import { listVariants } from '@/shared/motion/presets'
 import { Button } from '@/shared/ui/Button'
 import { FilterBar, FilterSection, type ActiveFilter } from '@/shared/ui/FilterMenu'
@@ -8,11 +8,18 @@ import { PageHeader } from '@/shared/ui/PageHeader'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/StateViews'
 import { Tabs, TabsBar, TabsContent } from '@/shared/ui/Tabs'
+import { ViewToggle, type ViewToggleOption } from '@/shared/ui/ViewToggle'
 import { useCoHostInvitationsViewModel } from '../viewModel/useCoHostInvitationsViewModel'
-import { useEventListViewModel, type EventListViewModel } from '../viewModel/useEventListViewModel'
+import { useEventListViewModel, type EventListLayout, type EventListViewModel } from '../viewModel/useEventListViewModel'
 import { EventCard } from './EventCard'
+import { EventListView } from './EventListView'
 import { EventFormSheet } from './EventFormSheet'
 import { SharedEventsPanel } from './SharedEventsPanel'
+
+const layoutOptions: ReadonlyArray<ViewToggleOption<EventListLayout>> = [
+  { value: 'cards', label: 'Thẻ', icon: LayoutGrid },
+  { value: 'list', label: 'Danh sách', icon: List },
+]
 
 function ClubEvents({ vm }: { vm: EventListViewModel }) {
   const selected = vm.filters.find((filter) => filter.key === vm.filterKey)
@@ -22,6 +29,7 @@ function ClubEvents({ vm }: { vm: EventListViewModel }) {
       <FilterBar
         className="mb-5"
         search={<SearchInput label="Tìm sự kiện" placeholder="Tìm theo tên, địa điểm…" value={vm.keyword} onValueChange={vm.setKeyword} />}
+        extra={<ViewToggle options={layoutOptions} value={vm.layout} onChange={vm.setLayout} layoutId="event-layout-toggle" />}
         active={active}
         onClear={() => vm.setFilterKey('all')}
       >
@@ -43,7 +51,8 @@ function ClubEvents({ vm }: { vm: EventListViewModel }) {
       {!vm.loading && !vm.error && vm.events.length === 0 && (
         <EmptyState icon={CalendarX2} title="Chưa có sự kiện phù hợp" />
       )}
-      {!vm.loading && vm.events.length > 0 && (
+      {!vm.loading && vm.events.length > 0 && vm.layout === 'list' && <EventListView events={vm.events} animationKey={`${vm.filterKey}-${vm.page}`} />}
+      {!vm.loading && vm.events.length > 0 && vm.layout === 'cards' && (
         <motion.ul
           key={`${vm.filterKey}-${vm.page}`}
           variants={listVariants}
