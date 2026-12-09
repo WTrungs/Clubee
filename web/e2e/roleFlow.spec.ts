@@ -19,6 +19,12 @@ test.describe('Phân quyền', () => {
     await openNavLink(page, 'Phân quyền')
     await expect(page.getByRole('heading', { name: 'Phân quyền', exact: true })).toBeVisible()
     await expect(page.getByText('Phó chủ nhiệm', { exact: true }).first()).toBeVisible()
+    const tiers = page.getByRole('list', { name: 'Role theo cấp' })
+    const second = tiers.getByRole('listitem', { name: 'Cấp 2' })
+    await expect(second.getByText('Phó chủ nhiệm', { exact: true })).toBeVisible()
+    await expect(second.getByText('Thủ quỹ', { exact: true })).toBeVisible()
+    await expect(tiers.getByRole('listitem', { name: 'Cấp 1' }).getByText('Chủ nhiệm', { exact: true })).toBeVisible()
+    await expect(page.getByText('Bạn sửa được role từ cấp 2 trở xuống')).toBeVisible()
     await snap(page, testInfo, 'rolesList')
     await expectNoHorizontalScroll(page)
 
@@ -52,6 +58,7 @@ test.describe('Phân quyền', () => {
   test('Phó chủ nhiệm chỉ xem được role cấp 2, không sửa', async ({ page }) => {
     await loginAs(page, 'huy.pham@demo.test')
     await page.goto('/clubs/c-guitar/roles')
+    await expect(page.getByText('Bạn sửa được role từ cấp 3 trở xuống')).toBeVisible()
     await expect(page.getByRole('link', { name: 'Sửa role Thủ quỹ' })).toHaveCount(0)
     await page.getByRole('link', { name: 'Xem role Thủ quỹ' }).click()
     await expect(page.getByRole('heading', { name: 'Xem role Thủ quỹ' })).toBeVisible()

@@ -13,6 +13,7 @@ import { Skeleton } from '@/shared/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/StateViews'
 import { Tabs, TabsBar, TabsContent } from '@/shared/ui/Tabs'
 import { scopeTypeLabel } from '../viewModel/roleEditorRules'
+import { editBoundaryIndex, groupRolesByLevel } from '../viewModel/roleTiers'
 import { rolesTabLabel, useRolesViewModel, type RolesViewModel } from '../viewModel/useRolesViewModel'
 import { EffectivePermissionsPanel } from './EffectivePermissionsPanel'
 import { PermissionGroupSheet } from './PermissionGroupSheet'
@@ -38,52 +39,74 @@ function RolesTab({ vm }: { vm: RolesViewModel }) {
       {vm.roles.length === 0 ? (
         <EmptyState icon={KeyRound} title="Chưa có role nào." />
       ) : (
-        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          {vm.roles.map((role) => {
-            const editable = role.allowedActions.includes('EDIT')
-            return (
-              <li key={role.id} className="flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-sm">
-                <div className="flex flex-wrap items-center gap-2">
-                  <RoleBadge color={role.color}>
-                    {role.name}
-                  </RoleBadge>
-                  {role.templateKey && <Badge>Role mẫu</Badge>}
-                  {role.heldByMe && <Badge tone="info">Bạn đang giữ</Badge>}
-                </div>
-                <dl className="grid grid-cols-3 gap-2 text-sm">
-                  <div>
-                    <dt className="text-xs text-muted-foreground">Cấp</dt>
-                    <dd className="font-semibold tabular-nums">{role.level}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-muted-foreground">Phạm vi</dt>
-                    <dd className="font-semibold">{scopeTypeLabel[role.scopeType]}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-muted-foreground">Người giữ</dt>
-                    <dd className="font-semibold tabular-nums">{role.holderCount}</dd>
-                  </div>
-                </dl>
-                <p className="text-sm text-muted-foreground">{role.permissions.length} quyền nhỏ</p>
-                <div className="mt-auto flex flex-wrap gap-2">
-                  <Button asChild size="sm" variant={editable ? 'primary' : 'outline'}>
-                    <Link to={`/clubs/${vm.clubId}/roles/${role.id}`} aria-label={`${editable ? 'Sửa' : 'Xem'} role ${role.name}`}>
-                      {editable ? <Pencil aria-hidden /> : <Search aria-hidden />}
-                      {editable ? 'Sửa' : 'Xem'}
-                    </Link>
-                  </Button>
-                  {role.allowedActions.includes('DELETE') && (
-                    <Button size="sm" variant="ghost" onClick={() => vm.requestArchiveRole(role)} aria-label={`Xóa role ${role.name}`}>
-                      <Trash2 aria-hidden />
-                      Xóa
-                    </Button>
-                  )}
-                </div>
-              </li>
-            )
-          })}
-        </ul>
+        <RoleTiers vm={vm} authority={list.authority.edit} />
       )}
+    </div>
+  )
+}
+
+function RoleCard({ vm, role }: { vm: RolesViewModel; role: RolesViewModel['roles'][number] }) {
+  const editable = role.allowedActions.includes('EDIT')
+  return (
+    <li className="flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <RoleBadge color={role.color}>{role.name}</RoleBadge>
+        {role.templateKey && <Badge>Role mẫu</Badge>}
+        {role.heldByMe && <Badge tone="info">Bạn đang giữ</Badge>}
+      </div>
+      <p className="text-sm text-muted-foreground">
+        Phạm vi {scopeTypeLabel[role.scopeType]}, <span className="tabular-nums">{role.holderCount}</span> người giữ, <span className="tabular-nums">{role.permissions.length}</span> quyền nhỏ
+      </p>
+      <div className="mt-auto flex flex-wrap gap-2">
+        <Button asChild size="sm" variant={editable ? 'primary' : 'outline'}>
+          <Link to={`/clubs/${vm.clubId}/roles/${role.id}`} aria-label={`${editable ? 'Sửa' : 'Xem'} role ${role.name}`}>
+            {editable ? <Pencil aria-hidden /> : <Search aria-hidden />}
+            {editable ? 'Sửa' : 'Xem'}
+          </Link>
+        </Button>
+        {role.allowedActions.includes('DELETE') && (
+          <Button size="sm" variant="ghost" onClick={() => vm.requestArchiveRole(role)} aria-label={`Xóa role ${role.name}`}>
+            <Trash2 aria-hidden />
+            Xóa
+          </Button>
+        )}
+      </div>
+    </li>
+  )
+}
+
+function RoleTiers({ vm, authority }: { vm: RolesViewModel; authority: number | null }) {
+  const tiers = groupRolesByLevel(vm.roles)
+  const boundary = editBoundaryIndex(tiers, authority)
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-muted-foreground">Cấp 1 cao nhất; role cùng hàng là cùng cấp.</p>
+      <div className="relative">
+        <span aria-hidden className="absolute top-4 bottom-4 left-8 hidden w-px bg-border sm:block" />
+        <ol aria-label="Role theo cấp" className="space-y-5">
+          {tiers.map((tier, index) => (
+            <li key={tier.level} aria-labelledby={`role-tier-${tier.level}`} className="relative space-y-5">
+              {boundary === index && authority !== null && (
+                <p className="flex items-center gap-3 bg-background text-xs font-semibold text-muted-foreground">
+                  <span aria-hidden className="h-px flex-1 border-t border-dashed border-primary/50" />
+                  Bạn sửa được role từ cấp {authority + 1} trở xuống
+                  <span aria-hidden className="h-px flex-1 border-t border-dashed border-primary/50" />
+                </p>
+              )}
+              <div className="flex flex-col gap-2 sm:grid sm:grid-cols-[4rem_minmax(0,1fr)] sm:gap-4">
+                <h3 id={`role-tier-${tier.level}`} className="relative inline-flex h-8 w-fit items-center rounded-full border bg-background px-3 text-sm font-bold whitespace-nowrap tabular-nums sm:mt-3 sm:justify-self-center">
+                  Cấp {tier.level}
+                </h3>
+                <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                  {tier.roles.map((role) => (
+                    <RoleCard key={role.id} vm={vm} role={role} />
+                  ))}
+                </ul>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </div>
     </div>
   )
 }
