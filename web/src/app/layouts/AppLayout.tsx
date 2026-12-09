@@ -101,7 +101,7 @@ function NavGroup({ section, open, onToggle, children, counts }: NavGroupProps) 
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
         aria-describedby={showTotal ? `${listId}-count` : undefined}
-        className="flex h-11 w-full items-center gap-2 rounded-xl px-3 text-2xs font-bold tracking-wider text-muted-foreground uppercase transition-colors hover:bg-muted hover:text-foreground lg:h-9"
+        className="flex h-11 w-full items-center gap-2 rounded-xl px-3 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground lg:h-9"
       >
         <span className="min-w-0 flex-1 truncate text-left">{section.title}</span>
         {showTotal && <CountBadge label={navCountLabel(total)} />}
@@ -165,7 +165,7 @@ function NavList({ sections, indicatorId, counts, groups, onNavigate, collapsed 
         }
         return (
           <div key={section.title} className={index > 0 ? 'mt-6' : undefined}>
-            <p className="mb-2 truncate px-3 text-2xs font-bold tracking-wider text-muted-foreground uppercase">{section.title}</p>
+            <p className="mb-2 truncate px-3 text-xs font-semibold text-muted-foreground">{section.title}</p>
             <ul className="space-y-1">{items}</ul>
           </div>
         )

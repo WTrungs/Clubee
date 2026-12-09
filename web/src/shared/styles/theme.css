@@ -420,6 +420,19 @@
 
   html {
     -webkit-text-size-adjust: 100%;
+    accent-color: var(--primary);
+    scrollbar-color: color-mix(in oklab, var(--muted-foreground) 40%, transparent) transparent;
+  }
+
+  ::selection {
+    background-color: color-mix(in oklab, var(--primary) 24%, transparent);
+    color: inherit;
+  }
+
+  input,
+  textarea,
+  [contenteditable='true'] {
+    caret-color: var(--primary);
   }
 
   body {

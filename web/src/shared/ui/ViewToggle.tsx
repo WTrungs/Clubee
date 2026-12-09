@@ -27,15 +27,13 @@ export function ViewToggle<V extends string>({ options, value, onChange, layoutI
           aria-pressed={value === option}
           onClick={() => onChange(option)}
           className={cn(
-            'relative inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold transition-colors sm:px-3',
+            'relative inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition-colors',
             value === option ? 'text-on-primary-soft' : 'text-muted-foreground hover:text-foreground',
           )}
         >
           {value === option && <motion.span layoutId={layoutId} transition={spring} className="absolute inset-0 rounded-lg bg-primary-soft" />}
           <Icon aria-hidden className="relative size-4" />
-          <span className="relative">
-            <span className="sr-only sm:not-sr-only">{text}</span>
-          </span>
+          <span className="relative">{text}</span>
         </button>
       ))}
     </div>

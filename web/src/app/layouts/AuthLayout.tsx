@@ -44,7 +44,7 @@ function FloatingPreview() {
         animate={{ opacity: 1, y: 0, rotate: -4 }}
         transition={{ duration: duration.slow, delay: 0.1, ease: easeOut }}
       >
-        <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+        <p className="text-xs font-semibold text-muted-foreground">
           Sự kiện
         </p>
         <p className="mt-1 font-bold">Đêm nhạc Mùa đông</p>
@@ -61,7 +61,7 @@ function FloatingPreview() {
         animate={{ opacity: 1, y: 0, rotate: 3 }}
         transition={{ duration: duration.slow, delay: 0.18, ease: easeOut }}
       >
-        <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+        <p className="text-xs font-semibold text-muted-foreground">
           Công việc
         </p>
         <p className="mt-1 font-bold">Thiết kế poster</p>
