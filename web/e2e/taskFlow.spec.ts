@@ -343,6 +343,66 @@ test.describe('Công việc', () => {
     await expect(page.getByRole('tab', { name: 'Timeline' })).toHaveCount(0)
   })
 
+  test('người giao kéo đầu cuối thanh timeline để lùi hạn, nhập lý do rồi lưu (FR-TASK-05, FR-TASK-10)', async ({ page }, testInfo) => {
+    await loginAs(page, 'anh.nguyen@demo.test')
+    await page.goto('/clubs/c-guitar/tasks')
+    await page.getByRole('tab', { name: 'Timeline' }).click()
+    const chart = page.getByRole('region', { name: 'Timeline: Toàn CLB' })
+    const bar = chart.getByRole('button', { name: /^Soạn hợp âm bài mở màn:/ })
+    await expect(bar).toBeVisible()
+    const handle = chart.locator('[data-drag-handle="t-chords:end"]')
+    if (testInfo.project.name === 'mobile360') {
+      await expect(chart.locator('[data-drag-handle]')).toHaveCount(0)
+      return
+    }
+    await expect(chart.locator('[data-drag-handle^="t-sponsor:"]')).toHaveCount(0)
+
+    const label = (await bar.getAttribute('aria-label')) ?? ''
+    const [, time, day, month, year] = /hạn (\d{2}:\d{2}) (\d{2})\/(\d{2})\/(\d{4})/.exec(label) ?? []
+    const shifted = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day) + 2))
+    const expected = `hạn ${time} ${String(shifted.getUTCDate()).padStart(2, '0')}/${String(shifted.getUTCMonth() + 1).padStart(2, '0')}/${shifted.getUTCFullYear()}`
+
+    const column = await chart.locator('[data-day]').first().boundingBox()
+    const box = await handle.boundingBox()
+    if (!column || !box) throw new Error('Không đo được timeline')
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width / 2 + column.width, box.y + box.height / 2, { steps: 4 })
+    await page.mouse.move(box.x + box.width / 2 + column.width * 2, box.y + box.height / 2, { steps: 4 })
+    await page.mouse.up()
+
+    const dialog = page.getByRole('dialog', { name: 'Đổi thời gian' })
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByText('Soạn hợp âm bài mở màn')).toBeVisible()
+    await dialog.getByRole('button', { name: 'Lưu thời gian' }).click()
+    await expect(dialog.getByText(/Vui lòng nhập ít nhất/)).toBeVisible()
+    await dialog.getByRole('textbox', { name: /Lý do/ }).fill('Chờ bản phối của trưởng ban nên lùi 2 ngày.')
+    await snap(page, testInfo, 'timelineReschedule', { fullPage: false })
+    await dialog.getByRole('button', { name: 'Lưu thời gian' }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(page.getByText('Đã đổi thời gian công việc.')).toBeVisible()
+    await expect(chart.getByRole('button', { name: new RegExp(`^Soạn hợp âm bài mở màn:.*${expected}`) })).toBeVisible()
+
+    await page.mouse.move(1, 1)
+    await expect(page.getByText('Đã đổi thời gian công việc.')).toBeHidden({ timeout: 10_000 })
+    await handle.scrollIntoViewIfNeeded()
+    const moved = await handle.boundingBox()
+    if (!moved) throw new Error('Không thấy tay nắm')
+    await page.mouse.move(moved.x + moved.width / 2, moved.y + moved.height / 2)
+    await page.mouse.down()
+    const lastDay = await chart.locator('[data-day]').last().boundingBox()
+    if (!lastDay) throw new Error('Không đo được ngày cuối')
+    await page.mouse.move(lastDay.x + lastDay.width * 1.5, moved.y + moved.height / 2, { steps: 8 })
+    await expect(handle).toHaveCount(1)
+    await page.mouse.up()
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByText(/Hạn/)).toBeVisible()
+    await dialog.getByRole('button', { name: 'Hủy bỏ' }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(chart.getByRole('button', { name: new RegExp(`^Soạn hợp âm bài mở màn:.*${expected}`) })).toBeVisible()
+    await expect(handle).toBeVisible()
+  })
+
   test('hạ ngưỡng quá tải rồi giao thêm việc: thấy cảnh báo, vẫn giao được (FR-TASK-09)', async ({ page }, testInfo) => {
     await loginAs(page, 'anh.nguyen@demo.test')
     await page.goto('/clubs/c-guitar')

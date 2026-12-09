@@ -235,6 +235,8 @@ export interface TimelineTask {
   dueAt: string
   overdue: boolean
   prerequisiteIds: string[]
+  version: number
+  allowedActions: TaskAction[]
 }
 
 export interface TaskTimeline {

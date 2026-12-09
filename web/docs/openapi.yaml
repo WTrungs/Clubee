@@ -13042,7 +13042,7 @@ components:
               collaborating: { type: integer, minimum: 0 }
     TimelineTask:
       type: object
-      required: [id, clubId, title, scopeName, status, owner, startAt, dueAt, overdue, prerequisiteIds]
+      required: [id, clubId, title, scopeName, status, owner, startAt, dueAt, overdue, prerequisiteIds, version, allowedActions]
       properties:
         id: { type: string }
         clubId: { type: string }
@@ -13054,6 +13054,11 @@ components:
         dueAt: { type: string, format: date-time }
         overdue: { type: boolean }
         prerequisiteIds: { type: array, items: { type: string } }
+        version: { type: integer, description: Gửi kèm khi đổi thời gian ngay từ timeline (NFR-REL-03). }
+        allowedActions:
+          type: array
+          description: Có `CHANGE_DUE` thì kéo được đầu, cuối thanh để đổi thời gian (FR-TASK-05).
+          items: { $ref: '#/components/schemas/TaskAction' }
     TaskTimeline:
       type: object
       required: [scopes, scope, from, to, tasks]

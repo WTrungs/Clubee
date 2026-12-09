@@ -1,6 +1,7 @@
 import type { TaskTimeline, WorkloadScope } from '@/features/task/model/taskTypes'
 import { toVnDateKey } from '@/shared/format/formatDate'
 import { db } from './db'
+import { allowedActionsFor } from './handlers/taskHandlers'
 import { personRef } from './mockMembers'
 import { isTaskOverdue, lockedEventStatusOf, resolveScope } from './mockScopes'
 import { canSeeTask } from './mockTaskPrerequisites'
@@ -45,6 +46,8 @@ export function timelineOf(clubId: string, scopes: WorkloadScope[], scope: Workl
       dueAt: task.dueAt,
       overdue: isTaskOverdue(task),
       prerequisiteIds: task.prerequisiteIds.filter((id) => shown.has(id)),
+      version: task.version,
+      allowedActions: allowedActionsFor(task, viewerId),
     })),
   }
 }

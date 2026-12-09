@@ -65,7 +65,7 @@ const accessScopeOf = (task: DbTask): AccessScope => ({ type: task.scopeType, id
 const reassignScopeOf = (task: DbTask, userId: string) =>
   assignableScopes(userId, task.clubId).find((scope) => scope.type === task.scopeType && scope.id === task.scopeId) ?? null
 
-function allowedActionsFor(task: DbTask, userId: string): TaskAction[] {
+export function allowedActionsFor(task: DbTask, userId: string): TaskAction[] {
   if (!hasTaskAccess(task, userId) || eventLockReason(task) !== null) return []
   const transitions = (Object.keys(TRANSITIONS) as TaskTransitionAction[]).filter((action) => {
     const rule = TRANSITIONS[action]

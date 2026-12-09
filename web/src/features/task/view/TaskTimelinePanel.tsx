@@ -1,19 +1,23 @@
-import { AlarmClock, CalendarRange, ChevronLeft, ChevronRight } from 'lucide-react'
-import { useEffect, useId, useRef } from 'react'
-import { formatDate } from '@/shared/format/formatDate'
+import { AlarmClock, ArrowRight, CalendarRange, ChevronLeft, ChevronRight } from 'lucide-react'
+import { useEffect, useId, useRef, useState, type PointerEvent } from 'react'
+import { formatDate, formatDateTime } from '@/shared/format/formatDate'
 import { useElementWidth } from '@/shared/hooks/useElementWidth'
+import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { FilterBar, FilterSelect, type ActiveFilter } from '@/shared/ui/FilterMenu'
 import { FilterChip } from '@/shared/ui/ListControls'
 import { Input } from '@/shared/ui/Input'
+import { ReasonDialog } from '@/shared/ui/ReasonDialog'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/StateViews'
 import { toneVariants } from '@/shared/ui/tone'
-import type { TaskStatus } from '../model/taskTypes'
+import type { TaskStatus, TimelineTask } from '../model/taskTypes'
 import { taskStatusDisplay } from '../viewModel/taskDisplay'
-import { DEFAULT_TIMELINE_FILTERS, timelineArrows, timelineBarLabel, type TimelinePeriod, type TimelineStatusFilter } from '../viewModel/timelineLayout'
+import { daysFromPixels, dragDraft, type DragEdge, type ScheduleDraft } from '../viewModel/timelineDrag'
+import { barOf, DEFAULT_TIMELINE_FILTERS, timelineArrows, timelineBarLabel, type TimelinePeriod, type TimelineRow, type TimelineStatusFilter } from '../viewModel/timelineLayout'
 import { useTaskTimelineViewModel, type TaskTimelineViewModel } from '../viewModel/useTaskTimelineViewModel'
+import { useTimelineRescheduleViewModel, type TimelineRescheduleViewModel } from '../viewModel/useTimelineRescheduleViewModel'
 import { workloadScopeKey } from '../viewModel/useWorkloadViewModel'
 
 const MIN_COL_WIDTH = 40
@@ -159,16 +163,53 @@ function Legend() {
   )
 }
 
-function Chart({ vm }: { vm: TaskTimelineViewModel }) {
+interface DragState {
+  taskId: string
+  edge: DragEdge
+  originX: number
+  days: number
+  now: number
+}
+
+const canReschedule = (task: TimelineTask) => task.allowedActions.includes('CHANGE_DUE')
+
+function Chart({ vm, reschedule, draggable }: { vm: TaskTimelineViewModel; reschedule: TimelineRescheduleViewModel; draggable: boolean }) {
   const markerId = useId()
   const scrollRef = useRef<HTMLDivElement>(null)
   const nameRef = useRef<HTMLDivElement>(null)
+  const [drag, setDrag] = useState<DragState | null>(null)
   const available = useElementWidth(scrollRef) - useElementWidth(nameRef)
   const colWidth = Math.max(MIN_COL_WIDTH, Math.floor(available / Math.max(vm.days.length, 1)))
   const rowHeight = ROW_HEIGHT
   const width = vm.days.length * colWidth
   const height = vm.rows.length * rowHeight
-  const arrows = timelineArrows(vm.rows, { colWidth, rowHeight })
+  const previewOf = (task: TimelineTask): ScheduleDraft | null => {
+    if (drag?.taskId === task.id) return dragDraft(task, drag.edge, drag.days, drag.now)
+    if (reschedule.pending?.task.id === task.id) return reschedule.pending.draft
+    return null
+  }
+  const shownRows: Array<TimelineRow & { original: TimelineRow['bar'] }> = vm.rows.map((row) => {
+    const preview = previewOf(row.task)
+    return { task: row.task, bar: (preview && barOf(preview, vm.range)) ?? row.bar, original: row.bar }
+  })
+  const arrows = timelineArrows(shownRows, { colWidth, rowHeight })
+  const startDrag = (task: TimelineTask, edge: DragEdge) => (event: PointerEvent<HTMLSpanElement>) => {
+    if (event.button !== 0 || reschedule.saving) return
+    event.preventDefault()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    setDrag({ taskId: task.id, edge, originX: event.clientX, days: 0, now: Date.now() })
+  }
+  const moveDrag = (event: PointerEvent<HTMLSpanElement>) => {
+    if (!drag) return
+    const days = daysFromPixels(event.clientX - drag.originX, colWidth)
+    if (days !== drag.days) setDrag({ ...drag, days })
+  }
+  const endDrag = (task: TimelineTask) => () => {
+    if (!drag) return
+    const draft = dragDraft(task, drag.edge, drag.days, drag.now)
+    setDrag(null)
+    reschedule.request(task, draft)
+  }
   const todayIndex = vm.todayIndex
   useEffect(() => {
     if (scrollRef.current && todayIndex !== null) scrollRef.current.scrollLeft = Math.max(0, (todayIndex - 1) * colWidth)
@@ -196,6 +237,7 @@ function Chart({ vm }: { vm: TaskTimelineViewModel }) {
               {vm.days.map((day, index) => (
                 <div
                   key={day}
+                  data-day={day}
                   className={cn(
                     'flex shrink-0 flex-col items-center justify-end pb-1.5 text-2xs text-muted-foreground',
                     (weekday(day) === 0 || weekday(day) === 6) && 'bg-muted/50',
@@ -233,27 +275,54 @@ function Chart({ vm }: { vm: TaskTimelineViewModel }) {
                 ))}
               </svg>
 
-              {vm.rows.map(({ task, bar }, index) => (
-                <button
-                  key={task.id}
-                  type="button"
-                  onClick={() => vm.openTask(task)}
-                  aria-label={timelineBarLabel(task)}
-                  className={cn(
-                    'absolute z-[5] flex items-center gap-1 overflow-hidden border border-current/25 px-2 text-left text-xs font-semibold shadow-sm transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-                    toneVariants({ tone: taskStatusDisplay[task.status].tone }),
-                    bar.clippedStart ? 'rounded-l-none border-l-0' : 'rounded-l-md',
-                    bar.clippedEnd ? 'rounded-r-none border-r-0' : 'rounded-r-md',
-                    task.overdue && 'ring-2 ring-status-danger',
-                  )}
-                  style={{ left: bar.start * colWidth + 2, width: bar.span * colWidth - 4, top: index * rowHeight + 10, height: rowHeight - 20 }}
-                >
-                  {task.overdue && <AlarmClock aria-hidden className="size-3.5 shrink-0 text-status-danger" />}
-                  <span aria-hidden className="truncate">
-                    {task.title}
-                  </span>
-                </button>
-              ))}
+              {shownRows.map(({ task, bar, original }, index) => {
+                const movable = draggable && canReschedule(task)
+                const moving = drag?.taskId === task.id || reschedule.pending?.task.id === task.id
+                const handle = (edge: DragEdge) => (
+                  <span
+                    aria-hidden
+                    data-drag-handle={`${task.id}:${edge}`}
+                    onPointerDown={startDrag(task, edge)}
+                    onPointerMove={moveDrag}
+                    onPointerUp={endDrag(task)}
+                    onPointerCancel={() => setDrag(null)}
+                    className={cn(
+                      'absolute inset-y-0 z-[6] flex w-3 cursor-ew-resize touch-none items-center justify-center',
+                      edge === 'start' ? '-left-1' : '-right-1',
+                      'after:h-3.5 after:w-1 after:rounded-full after:bg-current/40 after:opacity-0 after:transition-opacity group-hover:after:opacity-100',
+                      moving && 'after:opacity-100',
+                    )}
+                  />
+                )
+                return (
+                  <div
+                    key={task.id}
+                    className="group absolute z-[5]"
+                    style={{ left: bar.start * colWidth + 2, width: bar.span * colWidth - 4, top: index * rowHeight + 10, height: rowHeight - 20 }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => vm.openTask(task)}
+                      aria-label={timelineBarLabel(task)}
+                      className={cn(
+                        'flex size-full items-center gap-1 overflow-hidden border border-current/25 px-2 text-left text-xs font-semibold shadow-sm transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                        toneVariants({ tone: taskStatusDisplay[task.status].tone }),
+                        bar.clippedStart ? 'rounded-l-none border-l-0' : 'rounded-l-md',
+                        bar.clippedEnd ? 'rounded-r-none border-r-0' : 'rounded-r-md',
+                        task.overdue && 'ring-2 ring-status-danger',
+                        moving && 'shadow-md ring-2 ring-ring',
+                      )}
+                    >
+                      {task.overdue && <AlarmClock aria-hidden className="size-3.5 shrink-0 text-status-danger" />}
+                      <span aria-hidden className="truncate">
+                        {task.title}
+                      </span>
+                    </button>
+                    {movable && !original.clippedStart && handle('start')}
+                    {movable && !original.clippedEnd && handle('end')}
+                  </div>
+                )
+              })}
             </div>
           </div>
         </div>
@@ -262,8 +331,57 @@ function Chart({ vm }: { vm: TaskTimelineViewModel }) {
   )
 }
 
+function ScheduleLine({ label, before, after }: { label: string; before: string; after: string }) {
+  const changed = Date.parse(before) !== Date.parse(after)
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+      <span className="w-16 shrink-0 text-muted-foreground">{label}</span>
+      {changed ? (
+        <>
+          <span className="tabular-nums text-muted-foreground line-through">{formatDateTime(before)}</span>
+          <ArrowRight aria-label="thành" className="size-3.5 text-muted-foreground" />
+          <span className="font-semibold tabular-nums">{formatDateTime(after)}</span>
+        </>
+      ) : (
+        <span className="tabular-nums">{formatDateTime(before)}</span>
+      )}
+    </div>
+  )
+}
+
+function RescheduleDialog({ reschedule }: { reschedule: TimelineRescheduleViewModel }) {
+  const pending = reschedule.pending
+  return (
+    <ReasonDialog
+      open={pending !== null}
+      onOpenChange={(open) => !open && reschedule.cancel()}
+      title="Đổi thời gian"
+      description={pending?.task.title}
+      placeholder="Ví dụ: chờ đối tác gửi lại file nên lùi hạn 2 ngày"
+      confirmLabel="Lưu thời gian"
+      pending={reschedule.saving}
+      onConfirm={reschedule.confirm}
+    >
+      {pending && (
+        <div className="space-y-2 rounded-xl bg-muted/50 p-3">
+          <ScheduleLine label="Bắt đầu" before={pending.task.startAt} after={pending.draft.startAt} />
+          <ScheduleLine label="Hạn" before={pending.task.dueAt} after={pending.draft.dueAt} />
+        </div>
+      )}
+      {reschedule.error && (
+        <p role="alert" className="text-sm font-medium text-destructive">
+          {reschedule.error}
+        </p>
+      )}
+    </ReasonDialog>
+  )
+}
+
 export function TaskTimelinePanel({ clubId, active }: { clubId: string; active: boolean }) {
   const vm = useTaskTimelineViewModel(clubId, active)
+  const reschedule = useTimelineRescheduleViewModel()
+  const wide = useMediaQuery('(min-width: 768px)')
+  const draggable = wide && vm.rows.some(({ task }) => canReschedule(task))
   return (
     <div className="space-y-4">
       {vm.loading && !vm.error ? (
@@ -282,9 +400,11 @@ export function TaskTimelinePanel({ clubId, active }: { clubId: string; active: 
             <>
               <p className="text-xs text-muted-foreground">
                 {vm.rows.length} việc. Thanh đi từ ngày bắt đầu tới hạn; bấm vào thanh để xem chi tiết.
+                {draggable && ' Việc bạn giao thì kéo hai đầu thanh để đổi thời gian.'}
               </p>
-              <Chart vm={vm} />
+              <Chart vm={vm} reschedule={reschedule} draggable={wide} />
               <Legend />
+              <RescheduleDialog reschedule={reschedule} />
             </>
           )}
         </>

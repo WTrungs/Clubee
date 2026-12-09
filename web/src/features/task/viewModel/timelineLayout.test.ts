@@ -26,6 +26,8 @@ const timelineTask = (changes: Partial<TimelineTask>): TimelineTask => ({
   dueAt: at('2026-12-09', 17),
   overdue: false,
   prerequisiteIds: [],
+  version: 1,
+  allowedActions: [],
   ...changes,
 })
 
