@@ -254,6 +254,12 @@ export interface TimelineQuery {
   to: string
 }
 
+export interface TimelineExportQuery extends TimelineQuery {
+  status: 'OPEN' | 'ALL' | TaskStatus
+  ownerId?: string
+  overdue?: boolean
+}
+
 /** FR-TASK-07: người viết hoặc người giao ẩn được bình luận, không xóa. */
 export type TaskCommentAction = 'HIDE'
 

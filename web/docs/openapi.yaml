@@ -5650,6 +5650,42 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /clubs/{clubId}/task-timeline/export:
+    get:
+      tags: [TASK]
+      operationId: exportTaskTimeline
+      summary: Xuất timeline ra Excel (FR-TASK-10, FR-RPT-07)
+      description: |
+        Cùng quyền, phạm vi, khoảng ngày với `GET /clubs/{clubId}/task-timeline`, thêm bộ lọc đang xem. Sheet có cột Việc, Phạm vi,
+        Người chính, Trạng thái, Bắt đầu, Hạn, Việc tiền đề, rồi mỗi ngày một cột; ô của ngày nằm trong khoảng thực hiện được tô màu
+        theo trạng thái, việc quá hạn tô đỏ. Có họ tên thành viên nên ghi nhật ký xuất (BR-DATA-03).
+        Lỗi như timeline; 400 `VALIDATION` khi `format` khác `xlsx` hoặc `status` sai.
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - name: format
+          in: query
+          required: true
+          schema: { type: string, enum: [xlsx] }
+        - { name: scopeType, in: query, schema: { type: string, enum: [CLUB, DEPARTMENT, EVENT] } }
+        - { name: scopeId, in: query, schema: { type: string } }
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - name: status
+          in: query
+          description: OPEN (mặc định, việc còn làm), ALL, hoặc một trạng thái việc.
+          schema: { type: string, enum: [OPEN, ALL, ASSIGNED, IN_PROGRESS, PENDING_REVIEW, DONE, CANCELLED] }
+        - { name: ownerId, in: query, description: Chỉ việc người này là người chính., schema: { type: string } }
+        - { name: overdue, in: query, description: true thì chỉ việc quá hạn., schema: { type: boolean } }
+      responses:
+        '200':
+          description: Tệp Excel; tên tệp ở `Content-Disposition`.
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /me/notification-preferences:
     get:
       tags: [ACC]

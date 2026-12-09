@@ -6,10 +6,17 @@ export type ExportFormat = 'xlsx' | 'pdf'
 
 export type ExportCell = string | number | null
 
+export interface ExportFill {
+  row: number
+  column: number
+  argb: string
+}
+
 export interface ExportSheet {
   name: string
   columns: Array<{ label: string; width?: number }>
   rows: ExportCell[][]
+  fills?: ExportFill[]
 }
 
 export interface ExportDocument {
@@ -58,7 +65,14 @@ async function toXlsx(document: ExportDocument): Promise<Blob> {
     header.eachCell((cell) => {
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE8EEF7' } }
     })
-    for (const row of sheet.rows) worksheet.addRow(row.map((cell) => cell ?? ''))
+    const fillsByRow = new Map<number, ExportFill[]>()
+    for (const fill of sheet.fills ?? []) fillsByRow.set(fill.row, [...(fillsByRow.get(fill.row) ?? []), fill])
+    sheet.rows.forEach((row, rowIndex) => {
+      const added = worksheet.addRow(row.map((cell) => cell ?? ''))
+      for (const fill of fillsByRow.get(rowIndex) ?? []) {
+        added.getCell(fill.column + 1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fill.argb } }
+      }
+    })
     sheet.columns.forEach((column, columnIndex) => {
       const longest = Math.max(column.label.length, ...sheet.rows.map((row) => String(row[columnIndex] ?? '').length))
       worksheet.getColumn(columnIndex + 1).width = column.width ?? Math.min(Math.max(longest + 2, 10), 50)

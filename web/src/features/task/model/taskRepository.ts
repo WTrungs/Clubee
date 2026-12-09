@@ -14,6 +14,7 @@ import type {
   TaskSummary,
   TaskTimeline,
   TaskTransitionRequest,
+  TimelineExportQuery,
   TimelineQuery,
   UpdateTaskRequest,
   Workload,
@@ -47,6 +48,19 @@ export const taskRepository = {
   timeline: (clubId: string, query: TimelineQuery) =>
     httpClient.get<TaskTimeline>(`${club(clubId)}/task-timeline`, {
       query: { scopeType: query.scopeType, scopeId: query.scopeId ?? undefined, from: query.from, to: query.to },
+    }),
+  exportTimeline: (clubId: string, query: TimelineExportQuery) =>
+    httpClient.download(`${club(clubId)}/task-timeline/export`, {
+      query: {
+        format: 'xlsx',
+        scopeType: query.scopeType,
+        scopeId: query.scopeId ?? undefined,
+        from: query.from,
+        to: query.to,
+        status: query.status,
+        ownerId: query.ownerId || undefined,
+        overdue: query.overdue ? 'true' : undefined,
+      },
     }),
   /** FR-TASK-02: việc của tôi từ mọi ban, tiểu ban và CLB. */
   listMine: (query: TaskQuery) => httpClient.get<Page<TaskSummary>>('/me/tasks', { query: toParams(query) }),

@@ -1,3 +1,4 @@
+import { statSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { closeFilters, detailPage, goBack, loginAs, openFilters, openNavLink, settleToast, snap, switchUser, useDarkTheme } from './helpers.ts'
 
@@ -341,6 +342,25 @@ test.describe('Công việc', () => {
     await openNavLink(page, 'Công việc')
     await expect(page.getByRole('heading', { name: 'Công việc', level: 1 })).toBeVisible()
     await expect(page.getByRole('tab', { name: 'Timeline' })).toHaveCount(0)
+  })
+
+  test('xuất timeline ra Excel và ảnh PNG theo khoảng, bộ lọc đang xem (FR-TASK-10, FR-RPT-07)', async ({ page }) => {
+    await loginAs(page, 'anh.nguyen@demo.test')
+    await page.goto('/clubs/c-guitar/tasks')
+    await page.getByRole('tab', { name: 'Timeline' }).click()
+    await expect(page.getByRole('region', { name: 'Timeline: Toàn CLB' })).toBeVisible()
+
+    await page.getByRole('button', { name: 'Xuất' }).click()
+    const excel = page.waitForEvent('download')
+    await page.getByRole('menuitem', { name: 'Excel (.xlsx)' }).click()
+    expect((await excel).suggestedFilename()).toMatch(/^timeline-cong-viec-.*\.xlsx$/)
+
+    await page.getByRole('button', { name: 'Xuất' }).click()
+    const image = page.waitForEvent('download')
+    await page.getByRole('menuitem', { name: 'Ảnh (.png)' }).click()
+    const png = await image
+    expect(png.suggestedFilename()).toMatch(/^timeline-cong-viec-\d{4}-\d{2}-\d{2}-\d{4}-\d{2}-\d{2}\.png$/)
+    expect(statSync(await png.path()).size).toBeGreaterThan(10_000)
   })
 
   test('người giao kéo đầu cuối thanh timeline để lùi hạn, nhập lý do rồi lưu (FR-TASK-05, FR-TASK-10)', async ({ page }, testInfo) => {

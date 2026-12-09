@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
+import { useFileDownload } from '@/shared/hooks/useFileDownload'
 import { useQueryUpdater } from '@/shared/hooks/useQueryState'
 import { useReturnState } from '@/shared/hooks/useReturnNavigation'
 import { readEnum, readFlag, readText, writeFlag, writeText } from '@/shared/lib/queryParams'
@@ -57,6 +58,7 @@ export function useTaskTimelineViewModel(clubId: string, active: boolean) {
   const [customError, setCustomError] = useState<string | null>(null)
   const navigate = useNavigate()
   const returnState = useReturnState()
+  const file = useFileDownload('timeline-cong-viec.xlsx')
   const setRange = (next: DayRange, nextPeriod: TimelinePeriod = period) =>
     update((params) => {
       writeText(params, 'tlPeriod', nextPeriod, 'TWO_WEEKS')
@@ -150,6 +152,10 @@ export function useTaskTimelineViewModel(clubId: string, active: boolean) {
     error: timeline.error,
     retry: () => void timeline.refetch(),
     openTask: (task: Pick<TimelineTask, 'id' | 'clubId'>) => void navigate(taskPath(task.clubId, task.id), { state: returnState }),
+    exportExcel: () =>
+      file.download(() => taskRepository.exportTimeline(clubId, { ...query, status: filters.status, ownerId: filters.ownerId, overdue: filters.overdueOnly })),
+    exporting: file.pending,
+    imageFileName: `timeline-cong-viec-${range.from}-${range.to}.png`,
   }
 }
 

@@ -1,10 +1,12 @@
 import { AlarmClock, ArrowRight, CalendarRange, ChevronLeft, ChevronRight } from 'lucide-react'
-import { useEffect, useId, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useId, useRef, useState, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import { formatDate, formatDateTime } from '@/shared/format/formatDate'
+import { useElementImageExport } from '@/shared/hooks/useElementImageExport'
 import { useElementWidth } from '@/shared/hooks/useElementWidth'
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
+import { ExportMenu } from '@/shared/ui/ExportMenu'
 import { FilterBar, FilterSelect, type ActiveFilter } from '@/shared/ui/FilterMenu'
 import { FilterChip } from '@/shared/ui/ListControls'
 import { Input } from '@/shared/ui/Input'
@@ -36,6 +38,12 @@ const STATUS_LABELS: Record<TimelineStatusFilter, string> = {
   ...Object.fromEntries(STATUSES.map((status) => [status, taskStatusDisplay[status].label])),
 } as Record<TimelineStatusFilter, string>
 
+type TimelineExportFormat = 'xlsx' | 'png'
+const EXPORT_FORMATS: ReadonlyArray<{ value: TimelineExportFormat; label: string }> = [
+  { value: 'xlsx', label: 'Excel (.xlsx)' },
+  { value: 'png', label: 'Ảnh (.png)' },
+]
+
 const weekday = (key: string) => new Date(`${key}T00:00:00Z`).getUTCDay()
 
 function activeFilters(vm: TaskTimelineViewModel): ActiveFilter[] {
@@ -48,11 +56,11 @@ function activeFilters(vm: TaskTimelineViewModel): ActiveFilter[] {
   return active
 }
 
-function Toolbar({ vm }: { vm: TaskTimelineViewModel }) {
+function Toolbar({ vm, exportMenu }: { vm: TaskTimelineViewModel; exportMenu: ReactNode }) {
   const customId = useId()
   return (
     <div className="space-y-3">
-      <FilterBar active={activeFilters(vm)} onClear={vm.clearFilters}>
+      <FilterBar active={activeFilters(vm)} onClear={vm.clearFilters} extra={exportMenu}>
         {vm.scopes.length > 1 && (
           <FilterSelect label="Phạm vi" value={vm.scopeKey} onValueChange={vm.setScopeKey}>
             {vm.scopes.map((scope) => (
@@ -173,7 +181,7 @@ interface DragState {
 
 const canReschedule = (task: TimelineTask) => task.allowedActions.includes('CHANGE_DUE')
 
-function Chart({ vm, reschedule, draggable }: { vm: TaskTimelineViewModel; reschedule: TimelineRescheduleViewModel; draggable: boolean }) {
+function Chart({ vm, reschedule, draggable, captureRef }: { vm: TaskTimelineViewModel; reschedule: TimelineRescheduleViewModel; draggable: boolean; captureRef: RefObject<HTMLDivElement | null> }) {
   const markerId = useId()
   const scrollRef = useRef<HTMLDivElement>(null)
   const nameRef = useRef<HTMLDivElement>(null)
@@ -217,7 +225,7 @@ function Chart({ vm, reschedule, draggable }: { vm: TaskTimelineViewModel; resch
   return (
     <section aria-label={`Timeline: ${vm.scopeName}`} className={cn('overflow-hidden rounded-2xl border bg-card shadow-sm transition-opacity', vm.stale && 'opacity-60')}>
       <div ref={scrollRef} className="overflow-x-auto">
-        <div className="flex min-w-max">
+        <div ref={captureRef} className="flex min-w-max bg-card">
           <div ref={nameRef} className="sticky left-0 z-20 w-36 shrink-0 border-r bg-card sm:w-56">
             <div className="flex items-end border-b px-3 pb-2 text-xs font-semibold text-muted-foreground" style={{ height: HEADER_HEIGHT }}>
               Việc
@@ -382,13 +390,23 @@ export function TaskTimelinePanel({ clubId, active }: { clubId: string; active: 
   const reschedule = useTimelineRescheduleViewModel()
   const wide = useMediaQuery('(min-width: 768px)')
   const draggable = wide && vm.rows.some(({ task }) => canReschedule(task))
+  const captureRef = useRef<HTMLDivElement>(null)
+  const image = useElementImageExport()
+  const exportMenu =
+    vm.rows.length > 0 && !vm.error ? (
+      <ExportMenu
+        formats={EXPORT_FORMATS}
+        pending={vm.exporting || image.pending}
+        onExport={(format) => (format === 'xlsx' ? vm.exportExcel() : image.exportImage(captureRef.current, vm.imageFileName))}
+      />
+    ) : null
   return (
     <div className="space-y-4">
       {vm.loading && !vm.error ? (
         <Skeleton role="status" aria-label="Đang tải timeline" className="h-72 rounded-2xl" />
       ) : (
         <>
-          <Toolbar vm={vm} />
+          <Toolbar vm={vm} exportMenu={exportMenu} />
           {vm.error ? (
             <ErrorState error={vm.error} onRetry={vm.retry} />
           ) : vm.rows.length === 0 ? (
@@ -402,7 +420,7 @@ export function TaskTimelinePanel({ clubId, active }: { clubId: string; active: 
                 {vm.rows.length} việc. Thanh đi từ ngày bắt đầu tới hạn; bấm vào thanh để xem chi tiết.
                 {draggable && ' Việc bạn giao thì kéo hai đầu thanh để đổi thời gian.'}
               </p>
-              <Chart vm={vm} reschedule={reschedule} draggable={wide} />
+              <Chart vm={vm} reschedule={reschedule} draggable={wide} captureRef={captureRef} />
               <Legend />
               <RescheduleDialog reschedule={reschedule} />
             </>
