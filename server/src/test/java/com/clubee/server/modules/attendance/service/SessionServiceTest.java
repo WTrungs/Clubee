@@ -1,0 +1,171 @@
+package com.clubee.server.modules.attendance.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.when;
+
+import com.clubee.server.common.exception.BusinessException;
+import com.clubee.server.common.exception.ErrorCode;
+import com.clubee.server.modules.account.api.AccountDirectory;
+import com.clubee.server.modules.account.api.PersonName;
+import com.clubee.server.modules.attendance.dto.CancelSessionRequest;
+import com.clubee.server.modules.attendance.dto.CreateSessionRequest;
+import com.clubee.server.modules.attendance.dto.CreateSessionSeriesRequest;
+import com.clubee.server.modules.attendance.dto.CreateSessionSeriesResponse;
+import com.clubee.server.modules.attendance.dto.RecurrenceInput;
+import com.clubee.server.modules.attendance.dto.SessionDetailResponse;
+import com.clubee.server.modules.attendance.entity.RecurrenceFrequency;
+import com.clubee.server.modules.attendance.entity.Session;
+import com.clubee.server.modules.attendance.entity.SessionScopeType;
+import com.clubee.server.modules.attendance.repository.AbsenceRequestRepository;
+import com.clubee.server.modules.attendance.repository.SessionRegistrationRepository;
+import com.clubee.server.modules.attendance.repository.SessionRepository;
+import com.clubee.server.modules.member.api.MemberStatus;
+import com.clubee.server.modules.member.api.MembershipQuery;
+import com.clubee.server.modules.member.api.MembershipView;
+import com.clubee.server.modules.org.api.AccessView;
+import com.clubee.server.modules.org.api.ClubAccess;
+import com.clubee.server.modules.org.api.PermissionKey;
+import com.clubee.server.modules.org.api.PositionRole;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
+
+@ExtendWith(MockitoExtension.class)
+class SessionServiceTest {
+
+	private static final UUID CLUB_ID = UUID.randomUUID();
+
+	private static final UUID MANAGER_ID = UUID.randomUUID();
+
+	private static final Instant NOW = Instant.parse("2026-11-10T03:00:00Z");
+
+	@Mock
+	private SessionRepository sessionRepository;
+
+	@Mock
+	private SessionRegistrationRepository registrationRepository;
+
+	@Mock
+	private AbsenceRequestRepository absenceRepository;
+
+	@Mock
+	private MembershipQuery membershipQuery;
+
+	@Mock
+	private ClubAccess clubAccess;
+
+	@Mock
+	private AccountDirectory accountDirectory;
+
+	private SessionService sessionService;
+
+	@BeforeEach
+	void setUp() {
+		Clock clock = Clock.fixed(NOW, ZoneId.of("Asia/Ho_Chi_Minh"));
+		SessionGuard guard = new SessionGuard(membershipQuery, clubAccess, accountDirectory);
+		SessionViewAssembler assembler = new SessionViewAssembler(
+			sessionRepository, registrationRepository, absenceRepository, guard, clock);
+		sessionService = new SessionService(sessionRepository, registrationRepository, guard, assembler, clock);
+	}
+
+	@Test
+	void createSingleSessionAndReturnsAllowedActions() {
+		mockManager();
+		when(accountDirectory.namesOf(any()))
+			.thenReturn(Map.of(MANAGER_ID, new PersonName(MANAGER_ID, "Nguyễn Anh")));
+		when(sessionRepository.save(any(Session.class))).thenAnswer(inv -> {
+			Session s = inv.getArgument(0);
+			ReflectionTestUtils.setField(s, "id", UUID.randomUUID());
+			return s;
+		});
+		when(registrationRepository.findActive(any(), eq(MANAGER_ID))).thenReturn(Optional.empty());
+		when(absenceRepository.findNonWithdrawnByAccount(any(), eq(MANAGER_ID))).thenReturn(List.of());
+		when(absenceRepository.countBySessionIdAndStatus(any(), any())).thenReturn(0L);
+
+		SessionDetailResponse detail = sessionService.create(CLUB_ID, MANAGER_ID, new CreateSessionRequest(
+			"CLUB", null, "Sinh hoạt tuần 12", "Tập đệm hát",
+			NOW.plusSeconds(7200), NOW.plusSeconds(14400), "Phòng A203", null, null));
+
+		assertThat(detail.title()).isEqualTo("Sinh hoạt tuần 12");
+		assertThat(detail.allowedActions()).contains("VIEW_ATTENDANCE", "VIEW_ABSENCE_REQUESTS", "EDIT", "CANCEL", "REQUEST_ABSENCE");
+	}
+
+	@Test
+	void createWeeklySeriesGeneratesExpectedSessions() {
+		mockManager();
+		when(sessionRepository.saveAll(anyList())).thenAnswer(inv -> {
+			List<Session> items = inv.getArgument(0);
+			items.forEach(s -> ReflectionTestUtils.setField(s, "id", UUID.randomUUID()));
+			return items;
+		});
+
+		CreateSessionSeriesResponse response = sessionService.createSeries(CLUB_ID, MANAGER_ID, new CreateSessionSeriesRequest(
+			"CLUB", null, "Sinh hoạt định kỳ", "Luyện tập hằng tuần",
+			Instant.parse("2026-11-14T11:00:00Z"), Instant.parse("2026-11-14T13:00:00Z"),
+			"Sân B", 20, Instant.parse("2026-11-13T11:00:00Z"),
+			new RecurrenceInput("WEEKLY", LocalDate.of(2026, 11, 28))));
+
+		assertThat(response.seriesId()).isNotNull();
+		assertThat(response.sessions()).hasSize(3);
+		assertThat(response.sessions().get(0).series().index()).isEqualTo(1);
+		assertThat(response.sessions().get(2).series().index()).isEqualTo(3);
+	}
+
+	@Test
+	void monthlyRecurrenceSkipsMonthsWithoutDay31() {
+		List<LocalDate> days = SessionRecurrence.generateDays(
+			LocalDate.of(2026, 1, 31), RecurrenceFrequency.MONTHLY, LocalDate.of(2026, 5, 31));
+		assertThat(days).containsExactly(
+			LocalDate.of(2026, 1, 31),
+			LocalDate.of(2026, 3, 31),
+			LocalDate.of(2026, 5, 31));
+	}
+
+	@Test
+	void cancelRequiresReasonAndChecksVersion() {
+		mockManager();
+		Session session = Session.create(
+			CLUB_ID, SessionScopeType.CLUB, null, null, "Buổi họp", "",
+			NOW.plusSeconds(7200), NOW.plusSeconds(14400), "Phòng B", null, null, MANAGER_ID);
+		UUID sessionId = UUID.randomUUID();
+		ReflectionTestUtils.setField(session, "id", sessionId);
+		ReflectionTestUtils.setField(session, "version", 2L);
+		when(sessionRepository.findByIdAndClubIdForUpdate(sessionId, CLUB_ID)).thenReturn(Optional.of(session));
+
+		assertThatThrownBy(() -> sessionService.cancel(CLUB_ID, sessionId, MANAGER_ID, new CancelSessionRequest("Mưa lớn không họp được", 1L)))
+			.isInstanceOf(BusinessException.class)
+			.extracting(ex -> ((BusinessException) ex).getErrorCode())
+			.isEqualTo(ErrorCode.VERSION_CONFLICT);
+
+		assertThatThrownBy(() -> sessionService.cancel(CLUB_ID, sessionId, MANAGER_ID, new CancelSessionRequest("ngắn", 2L)))
+			.isInstanceOf(BusinessException.class)
+			.extracting(ex -> ((BusinessException) ex).getErrorCode())
+			.isEqualTo(ErrorCode.VALIDATION);
+	}
+
+	private void mockManager() {
+		when(membershipQuery.findCurrent(CLUB_ID, MANAGER_ID))
+			.thenReturn(Optional.of(new MembershipView(
+				UUID.randomUUID(), CLUB_ID, MANAGER_ID, MemberStatus.ACTIVE, LocalDate.of(2026, 1, 1))));
+		lenient().when(clubAccess.accessOf(CLUB_ID, MANAGER_ID))
+			.thenReturn(new AccessView(Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"), Set.of(PermissionKey.MANAGE_SESSIONS)));
+	}
+
+}
