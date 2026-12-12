@@ -1,0 +1,135 @@
+package com.clubee.server.modules.asset.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
+
+import com.clubee.server.common.exception.BusinessException;
+import com.clubee.server.common.exception.ErrorCode;
+import com.clubee.server.modules.account.api.AccountDirectory;
+import com.clubee.server.modules.account.api.PersonName;
+import com.clubee.server.modules.asset.dto.AssetIncidentResponse;
+import com.clubee.server.modules.asset.dto.CreateIncidentRequest;
+import com.clubee.server.modules.asset.entity.Asset;
+import com.clubee.server.modules.asset.entity.AssetCategory;
+import com.clubee.server.modules.asset.entity.AssetIncident;
+import com.clubee.server.modules.asset.repository.AssetHistoryRepository;
+import com.clubee.server.modules.asset.repository.AssetIncidentRepository;
+import com.clubee.server.modules.asset.repository.AssetLoanRepository;
+import com.clubee.server.modules.asset.repository.AssetRepository;
+import com.clubee.server.modules.member.api.MemberStatus;
+import com.clubee.server.modules.member.api.MembershipQuery;
+import com.clubee.server.modules.member.api.MembershipView;
+import com.clubee.server.modules.org.api.AccessView;
+import com.clubee.server.modules.org.api.ClubAccess;
+import com.clubee.server.modules.org.api.PermissionKey;
+import com.clubee.server.modules.org.api.PositionRole;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
+
+@ExtendWith(MockitoExtension.class)
+class AssetIncidentServiceTest {
+
+	private static final UUID CLUB_ID = UUID.randomUUID();
+
+	private static final UUID MANAGER_ID = UUID.randomUUID();
+
+	private static final Instant NOW = Instant.parse("2026-11-10T03:00:00Z");
+
+	@Mock
+	private AssetRepository assetRepository;
+
+	@Mock
+	private AssetLoanRepository loanRepository;
+
+	@Mock
+	private AssetHistoryRepository historyRepository;
+
+	@Mock
+	private AssetIncidentRepository incidentRepository;
+
+	@Mock
+	private MembershipQuery membershipQuery;
+
+	@Mock
+	private ClubAccess clubAccess;
+
+	@Mock
+	private AccountDirectory accountDirectory;
+
+	private AssetIncidentService incidentService;
+
+	@BeforeEach
+	void setUp() {
+		Clock clock = Clock.fixed(NOW, ZoneId.of("Asia/Ho_Chi_Minh"));
+		AssetGuard guard = new AssetGuard(membershipQuery, clubAccess, accountDirectory);
+		incidentService = new AssetIncidentService(
+			assetRepository, loanRepository, historyRepository, incidentRepository, guard, clock);
+	}
+
+	@Test
+	void createUpdatesAssetQuantitiesAndRecordsIncident() {
+		mockManager();
+		Asset asset = Asset.create(
+			CLUB_ID, "Loa thùng", AssetCategory.AUDIO_LIGHTING, 2_000_000L, "Kho", null, "", 2, 0, 0, 0, MANAGER_ID);
+		UUID assetId = UUID.randomUUID();
+		ReflectionTestUtils.setField(asset, "id", assetId);
+		when(assetRepository.findByIdAndClubIdForUpdate(assetId, CLUB_ID)).thenReturn(Optional.of(asset));
+		when(loanRepository.sumOnLoanByAssetId(assetId)).thenReturn(0);
+		when(accountDirectory.namesOf(Set.of(MANAGER_ID)))
+			.thenReturn(Map.of(MANAGER_ID, new PersonName(MANAGER_ID, "Nguyễn Anh")));
+		when(incidentRepository.save(any(AssetIncident.class))).thenAnswer(inv -> {
+			AssetIncident saved = inv.getArgument(0);
+			ReflectionTestUtils.setField(saved, "id", UUID.randomUUID());
+			return saved;
+		});
+
+		AssetIncidentResponse response = incidentService.create(CLUB_ID, assetId, MANAGER_ID, new CreateIncidentRequest(
+			"LOST", 1, "Thất lạc sau sự kiện hội trại", "RECORD", "Đang rà soát kho", List.of()));
+
+		assertThat(response.kind()).isEqualTo("LOST");
+		assertThat(response.quantity()).isEqualTo(1);
+		assertThat(asset.getGoodQty()).isEqualTo(1);
+		assertThat(asset.getLostQty()).isEqualTo(1);
+	}
+
+	@Test
+	void createRejectsExceedingFreeQuantity() {
+		mockManager();
+		Asset asset = Asset.create(
+			CLUB_ID, "Loa thùng", AssetCategory.AUDIO_LIGHTING, null, "Kho", null, "", 2, 0, 0, 0, MANAGER_ID);
+		UUID assetId = UUID.randomUUID();
+		ReflectionTestUtils.setField(asset, "id", assetId);
+		when(assetRepository.findByIdAndClubIdForUpdate(assetId, CLUB_ID)).thenReturn(Optional.of(asset));
+		when(loanRepository.sumOnLoanByAssetId(assetId)).thenReturn(2);
+
+		assertThatThrownBy(() -> incidentService.create(CLUB_ID, assetId, MANAGER_ID, new CreateIncidentRequest(
+			"DAMAGED", 1, "Hỏng màng loa trong kho", "REPAIR", null, List.of())))
+			.isInstanceOf(BusinessException.class)
+			.extracting(ex -> ((BusinessException) ex).getErrorCode())
+			.isEqualTo(ErrorCode.NOT_ENOUGH_AVAILABLE);
+	}
+
+	private void mockManager() {
+		when(membershipQuery.findCurrent(CLUB_ID, MANAGER_ID))
+			.thenReturn(Optional.of(new MembershipView(
+				UUID.randomUUID(), CLUB_ID, MANAGER_ID, MemberStatus.ACTIVE, LocalDate.of(2026, 1, 1))));
+		when(clubAccess.accessOf(CLUB_ID, MANAGER_ID))
+			.thenReturn(new AccessView(Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"), Set.of(PermissionKey.MANAGE_ASSETS)));
+	}
+
+}
