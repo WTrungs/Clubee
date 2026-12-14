@@ -11,7 +11,7 @@ export function useQueryUpdater() {
   const latest = useRef({ searchParams, state, setQueryParams })
   useLayoutEffect(() => {
     latest.current = { searchParams, state, setQueryParams }
-  })
+  }, [searchParams, state, setQueryParams])
   const update = useCallback((change: QueryChange) => {
     const current = latest.current
     const next = new URLSearchParams(current.searchParams)
