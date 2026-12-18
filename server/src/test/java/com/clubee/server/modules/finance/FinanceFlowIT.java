@@ -226,6 +226,11 @@ class FinanceFlowIT {
 		assertThat(json(president.send("GET", base + "/dues-campaigns?status=CLOSED", null)).path("totalElements")
 			.asInt()).isEqualTo(1);
 		assertThat(president.send("GET", base + "/dues-campaigns?status=NOPE", null).statusCode()).isEqualTo(400);
+		JsonNode unpaid = json(president.send("GET", base + "/finance-report/unpaid-dues", null));
+		assertThat(unpaid.path("totalElements").asInt()).isEqualTo(2);
+		assertThat(unpaid.path("content").get(0).path("owed").asLong()).isEqualTo(50_000);
+		assertThat(json(president.send("GET", base + "/finance-report?period=MONTH&key=" + today.toString()
+			.substring(0, 7), null)).path("unpaidDuesCount").asInt()).isEqualTo(2);
 	}
 
 	@Test
@@ -307,6 +312,21 @@ class FinanceFlowIT {
 			.isEqualTo(150_000);
 		assertThat(json(lead.send("GET", base + "/advances?mine=true", null)).path("totalElements").asInt())
 			.isEqualTo(2);
+
+		assertThat(json(lead.send("POST", base + "/transactions", expense(fundId, 40_000))).path("status")
+			.asString()).isEqualTo("PROPOSED");
+		assertThat(json(member.send("GET", base + "/finance-report/periods", null)).path("code").asString())
+			.isEqualTo("FORBIDDEN");
+		JsonNode periods = json(president.send("GET", base + "/finance-report/periods", null));
+		assertThat(periods.path("months").size()).isEqualTo(12);
+		JsonNode report = json(president.send("GET", base + "/finance-report?period=CUSTOM&from=%s&to=%s"
+			.formatted(today.minusDays(1), today), null));
+		assertThat(report.path("totalIncome").asLong()).isEqualTo(350_000);
+		assertThat(report.path("totalExpense").asLong()).isEqualTo(200_000);
+		assertThat(report.path("net").asLong()).isEqualTo(150_000);
+		assertThat(report.path("flagged").size()).isZero();
+		assertThat(president.send("GET", base + "/finance-report?period=CUSTOM&from=%s&to=%s&eventId=x"
+			.formatted(today, today), null).statusCode()).isEqualTo(400);
 	}
 
 	private static JsonNode itemOf(JsonNode page, String accountId) {

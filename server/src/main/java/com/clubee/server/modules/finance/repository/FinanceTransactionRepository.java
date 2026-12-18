@@ -3,6 +3,8 @@ package com.clubee.server.modules.finance.repository;
 import com.clubee.server.modules.finance.entity.FinanceTransaction;
 import com.clubee.server.modules.finance.entity.Flow;
 import com.clubee.server.modules.finance.entity.TransactionStatus;
+import com.clubee.server.modules.finance.entity.TransactionType;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -28,6 +30,18 @@ public interface FinanceTransactionRepository
 	List<FinanceTransaction> findByFundIdAndStatusIn(UUID fundId, Collection<TransactionStatus> statuses);
 
 	long countByFundIdAndStatusIn(UUID fundId, Collection<TransactionStatus> statuses);
+
+	@Query("""
+		select t from FinanceTransaction t
+		where t.clubId = :clubId and t.status = :posted and t.type <> :transfer
+			and t.occurredOn >= :from and t.occurredOn <= :to
+		""")
+	List<FinanceTransaction> findReportable(@Param("clubId") UUID clubId, @Param("posted") TransactionStatus posted,
+		@Param("transfer") TransactionType transfer, @Param("from") LocalDate from, @Param("to") LocalDate to);
+
+	default List<FinanceTransaction> findReportable(UUID clubId, LocalDate from, LocalDate to) {
+		return findReportable(clubId, TransactionStatus.POSTED, TransactionType.TRANSFER, from, to);
+	}
 
 	@Query("select distinct t.proposerId from FinanceTransaction t where t.clubId = :clubId")
 	List<UUID> findProposerIdsByClubId(@Param("clubId") UUID clubId);

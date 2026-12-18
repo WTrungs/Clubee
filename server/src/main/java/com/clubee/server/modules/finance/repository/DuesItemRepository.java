@@ -26,6 +26,21 @@ public interface DuesItemRepository extends Repository<DuesItem, UUID> {
 
 	List<DuesItem> findByAccountIdAndClubId(UUID accountId, UUID clubId);
 
+	@Query("select i from DuesItem i where i.campaignId in :campaignIds and i.paidAmount < i.amountDue")
+	List<DuesItem> findOwingIn(@Param("campaignIds") Collection<UUID> campaignIds);
+
+	@Query("select count(distinct i.accountId) from DuesItem i where i.campaignId in :campaignIds"
+		+ " and i.paidAmount < i.amountDue")
+	long countOwingMembersIn(@Param("campaignIds") Collection<UUID> campaignIds);
+
+	default List<DuesItem> findOwing(Collection<UUID> campaignIds) {
+		return campaignIds.isEmpty() ? List.of() : findOwingIn(campaignIds);
+	}
+
+	default long countOwingMembers(Collection<UUID> campaignIds) {
+		return campaignIds.isEmpty() ? 0 : countOwingMembersIn(campaignIds);
+	}
+
 	@Query("""
 		select new com.clubee.server.modules.finance.repository.DuesCampaignTotals(i.campaignId, count(i),
 			sum(case when i.exemptionKind = :exempt or i.paidAmount >= i.amountDue then 1 else 0 end),
