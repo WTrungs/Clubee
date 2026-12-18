@@ -71,5 +71,5 @@ export function recordLink(record: Pick<ContributionRecord, 'ref'>, clubId: stri
   const id = encodeURIComponent(record.ref.id)
   if (record.ref.type === 'SESSION') return `/clubs/${club}/sessions/${id}`
   if (record.ref.type === 'EVENT') return `/clubs/${club}/events/${id}`
-  return `/me/tasks?task=${id}&taskClub=${club}`
+  return `/clubs/${club}/tasks/${id}`
 }

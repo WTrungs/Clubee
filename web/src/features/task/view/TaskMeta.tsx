@@ -1,10 +1,10 @@
-import { AlarmClock, CalendarClock } from 'lucide-react'
+import { AlarmClock, CalendarClock, Link2 } from 'lucide-react'
 import { describeDueDate, formatDateTime } from '@/shared/format/formatDate'
 import { useNow } from '@/shared/hooks/useNow'
 import { cn } from '@/shared/lib/cn'
 import { Badge } from '@/shared/ui/Badge'
 import type { TaskPriority, TaskStatus } from '../model/taskTypes'
-import { taskPriorityDisplay, taskStatusDisplay } from '../viewModel/taskDisplay'
+import { openPrerequisiteLabel, taskPriorityDisplay, taskStatusDisplay } from '../viewModel/taskDisplay'
 
 export function TaskStatusBadge({ status }: { status: TaskStatus }) {
   const display = taskStatusDisplay[status]
@@ -63,5 +63,16 @@ export function DueSoonBadge() {
     <Badge tone="warning">
       Sắp đến hạn
     </Badge>
+  )
+}
+
+export function OpenPrerequisitesBadge({ count }: { count: number }) {
+  if (count === 0) return null
+  return (
+    <span title={openPrerequisiteLabel(count)} className="inline-flex items-center gap-1 rounded-md bg-status-warning-soft px-1.5 py-0.5 text-2xs font-semibold text-status-warning">
+      <Link2 aria-hidden className="size-3" />
+      <span aria-hidden>{count}</span>
+      <span className="sr-only">{openPrerequisiteLabel(count)}</span>
+    </span>
   )
 }

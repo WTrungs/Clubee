@@ -80,6 +80,24 @@ export function createAuditSeed(source: AuditSeedSource): DbAuditLog[] {
       ),
     ),
     ...source.transactions.flatMap((transaction) => transactionTrail(source, transaction)),
+    ...source.users.flatMap((user): SeedEntry[] =>
+      user.status === 'LOCKED' && user.lockedAt && user.lockedBy
+        ? [
+            {
+              at: user.lockedAt,
+              actorId: user.lockedBy,
+              clubId: null,
+              action: 'LOCK_ACCOUNT',
+              objectType: 'ACCOUNT',
+              objectId: user.id,
+              objectLabel: `Tài khoản của ${user.fullName}`,
+              before: { status: 'ACTIVE', lockReason: null },
+              after: { status: 'LOCKED', lockReason: user.lockReason },
+              reason: user.lockReason,
+            },
+          ]
+        : [],
+    ),
   ]
   return entries
     .toSorted((a, b) => a.at.localeCompare(b.at))

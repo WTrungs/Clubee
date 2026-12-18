@@ -1,10 +1,10 @@
 import { http, HttpResponse } from 'msw'
+import { can } from '../mockAccess'
 import type { ConflictDeclarationRequest, ScorecardRequest } from '@/features/recruitment/model/recruitmentTypes'
 import { db, type DbScorecard } from '../db'
 import { currentRoundOf } from '../mockApplications'
 import { API, currentUser, networkDelay, newId, problem, writer } from '../mockHttp'
 import { canAccessClub } from '../mockMembers'
-import { isBoardMember } from '../mockPermissions'
 import { cardOf, isFinalizedRecruitment, isJudgeOf, judgingBoardOf, parseScorecard, relationNoteError, scorecardsOf, toScorecard } from '../mockScorecards'
 import { nowIso } from '../mockTime'
 
@@ -107,7 +107,7 @@ export const scorecardHandlers = [
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
     const recruitment = findRecruitment(clubId, params.recruitmentId)
-    const board = isBoardMember(user.value.id, clubId)
+    const board = can(user.value.id, clubId, 'REC-01')
     if (!board && !(recruitment && isJudgeOf(user.value.id, recruitment))) return problem(403, 'Chỉ ban chủ nhiệm và giám khảo của đợt xem phiếu chấm.', 'FORBIDDEN')
     const application = recruitment && db.applications.find((candidate) => candidate.id === params.applicationId && candidate.recruitmentId === recruitment.id)
     if (!recruitment || !application) return problem(404, 'Không tìm thấy đơn ứng tuyển.', 'APPLICATION_NOT_FOUND')

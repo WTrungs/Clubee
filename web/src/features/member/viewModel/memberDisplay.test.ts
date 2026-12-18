@@ -31,14 +31,9 @@ describe('member display rules', () => {
 describe('join request form (FR-MEM-02)', () => {
   const introduction = 'Mình muốn tập đệm hát cùng mọi người.'
 
-  it('requires the student id only when the club collects it', () => {
-    expect(joinRequestSchema(true).safeParse({ introduction, studentId: '' }).success).toBe(false)
-    expect(joinRequestSchema(true).safeParse({ introduction, studentId: '26001003' }).success).toBe(true)
-    expect(joinRequestSchema(false).safeParse({ introduction, studentId: '' }).success).toBe(true)
-  })
-
-  it('needs a short introduction', () => {
-    const result = joinRequestSchema(false).safeParse({ introduction: 'Chào', studentId: '' })
+  it('needs a short introduction and no student id, which comes from the profile', () => {
+    expect(joinRequestSchema.safeParse({ introduction }).success).toBe(true)
+    const result = joinRequestSchema.safeParse({ introduction: 'Chào' })
     expect(result.success).toBe(false)
     expect(result.error?.issues[0]?.message).toContain('ít nhất 10 ký tự')
   })

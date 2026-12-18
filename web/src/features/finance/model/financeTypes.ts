@@ -23,7 +23,8 @@ export type TransactionTransitionAction = 'WITHDRAW' | 'APPROVE' | 'REJECT' | 'P
 export type TransactionAction = TransactionTransitionAction | 'ADJUST'
 
 export const INCOME_CATEGORIES = ['MEMBER_DUES', 'SPONSORSHIP', 'EVENT_REVENUE', 'OTHER_INCOME'] as const
-export const EXPENSE_CATEGORIES = ['EQUIPMENT', 'VENUE', 'PRINTING', 'FOOD', 'TRAVEL', 'OTHER_EXPENSE'] as const
+export const ADVANCE_CATEGORIES = ['EQUIPMENT', 'VENUE', 'PRINTING', 'FOOD', 'TRAVEL', 'OTHER_EXPENSE'] as const
+export const EXPENSE_CATEGORIES = [...ADVANCE_CATEGORIES, 'REFUND'] as const
 
 export type IncomeCategory = (typeof INCOME_CATEGORIES)[number]
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number]
@@ -47,11 +48,13 @@ export interface FundSummary {
   status: FundStatus
   /** Tính từ các giao dịch Đã ghi sổ tại thời điểm đọc, không lưu sẵn (BR-FIN-02). */
   balance: number
+  actionCount: number
 }
 
 export interface FundDetail extends FundSummary {
-  /** Khoản chi trên mức này phải có chứng từ (BR-FIN-03, SRS 9.2). */
+  /** Ghi sổ khoản chi có số thực chi trên mức này phải có hóa đơn (BR-FIN-03, SRS 9.2). */
   receiptThreshold: number
+  refundOnly: boolean
   /** Số khoản chi, điều chỉnh còn chờ duyệt hoặc chờ ghi sổ; null với người không được xem các khoản này. */
   pendingCount: number | null
   settledAt: string | null
@@ -64,6 +67,7 @@ export interface FundDetail extends FundSummary {
   openAdvanceCount: number | null
   allowedActions: FundAction[]
   version: number
+  actionCounts: { requests: number; advances: number }
 }
 
 export interface TransactionSummary {
@@ -82,6 +86,7 @@ export interface TransactionSummary {
   proposer: PersonRef
   originalId: string | null
   createdAt: string
+  actionRequired: boolean
 }
 
 export interface TransactionRef {
@@ -97,6 +102,12 @@ export interface TransactionDetail extends TransactionSummary {
   approver: PersonRef | null
   poster: PersonRef | null
   attachments: FileRef[]
+  receipts: FileRef[]
+  approvedAmount: number | null
+  actualAmount: number | null
+  postNote: string | null
+  supplementOf: TransactionRef | null
+  supplements: TransactionRef[]
   original: TransactionRef | null
   adjustments: TransactionRef[]
   /** Quỹ ở đầu bên kia của giao dịch chuyển quỹ. */
@@ -133,6 +144,10 @@ export interface TransactionTransitionRequest {
   action: TransactionTransitionAction
   version: number
   reason?: string
+  actualAmount?: number
+  spentOn?: string
+  receiptIds?: string[]
+  note?: string | null
 }
 
 /** Khoản chia cho một CLB đồng tổ chức khi quyết toán (FR-FIN-11, BR-FIN-07): số nguyên dương, ghi chú tối đa 200 ký tự. */

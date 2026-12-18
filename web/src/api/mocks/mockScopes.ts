@@ -3,7 +3,7 @@ import { db } from './db'
 import type { DbTask } from './seed/taskSeed'
 import { can } from './mockAccess'
 import { canAccessClub, departmentNameOf, eligibleMembers, isActiveMember, personRef } from './mockMembers'
-import { EVENT_STAFF_ACTIVE, hasPosition, isBoardMember } from './mockPermissions'
+import { EVENT_STAFF_ACTIVE, hasPosition } from './mockPermissions'
 
 /** Việc của tiểu ban thuộc sự kiện Đã đóng, Đã hủy chỉ còn để tra cứu (FR-EVT-16); null là việc không bị khóa. */
 export function lockedEventStatusOf(task: Pick<DbTask, 'scopeType' | 'scopeId'>): 'CLOSED' | 'CANCELLED' | null {
@@ -73,7 +73,7 @@ const overloadThresholdOf = (clubId: string) => db.clubs.find((club) => club.id 
 export function assignableScopes(userId: string, clubId: string): AssignableScope[] {
   const departments: AssignableScope[] = db.departments
     .filter((department) => department.clubId === clubId && department.status === 'ACTIVE')
-    .filter((department) => can(userId, clubId, 'ASSIGN_TASK', { type: 'DEPARTMENT', id: department.id }))
+    .filter((department) => can(userId, clubId, 'TASK-01', { type: 'DEPARTMENT', id: department.id }))
     .map((department) => ({
       type: 'DEPARTMENT',
       id: department.id,
@@ -86,7 +86,7 @@ export function assignableScopes(userId: string, clubId: string): AssignableScop
   const subcommittees: AssignableScope[] = db.subcommittees.flatMap((subcommittee) => {
     const event = db.events.find((candidate) => candidate.id === subcommittee.eventId)
     if (!event || event.clubId !== clubId || !EVENT_STAFF_ACTIVE.includes(event.status)) return []
-    if (!can(userId, clubId, 'ASSIGN_TASK', { type: 'SUBCOMMITTEE', id: subcommittee.id })) return []
+    if (!can(userId, clubId, 'TASK-01', { type: 'SUBCOMMITTEE', id: subcommittee.id })) return []
     return [
       {
         type: 'SUBCOMMITTEE' as const,
@@ -103,7 +103,7 @@ export function assignableScopes(userId: string, clubId: string): AssignableScop
 
 /** Ai xem được mọi việc trong một phạm vi; không xét ban còn mở hay sự kiện còn chạy để tra cứu lịch sử (BR-TERM-04, SRS 3.5). */
 export function managesScope(userId: string, clubId: string, type: TaskScopeType, scopeId: string): boolean {
-  if (isBoardMember(userId, clubId)) return true
+  if (can(userId, clubId, 'TASK-05')) return true
   if (type === 'DEPARTMENT') return hasPosition(userId, 'DEPARTMENT_HEAD', scopeId) || hasPosition(userId, 'DEPARTMENT_VICE_HEAD', scopeId)
   const subcommittee = db.subcommittees.find((candidate) => candidate.id === scopeId)
   return subcommittee !== undefined && (hasPosition(userId, 'EVENT_LEAD', subcommittee.eventId) || hasPosition(userId, 'SUBCOMMITTEE_LEAD', scopeId))

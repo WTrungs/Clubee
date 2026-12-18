@@ -2,13 +2,14 @@ import { Dialog as SheetPrimitive } from 'radix-ui'
 import { X } from 'lucide-react'
 import type { ComponentProps, ReactNode } from 'react'
 import { cn } from '@/shared/lib/cn'
+import { popupFrameClass } from './Dialog'
 
 export const Sheet = SheetPrimitive.Root
 export const SheetTrigger = SheetPrimitive.Trigger
 export const SheetClose = SheetPrimitive.Close
 
 interface SheetContentProps extends Omit<ComponentProps<typeof SheetPrimitive.Content>, 'title'> {
-  side?: 'left' | 'right'
+  side?: 'center' | 'left'
   title: ReactNode
   description?: ReactNode
   hideHeader?: boolean
@@ -17,7 +18,7 @@ interface SheetContentProps extends Omit<ComponentProps<typeof SheetPrimitive.Co
 }
 
 export function SheetContent({
-  side = 'right',
+  side = 'center',
   title,
   description,
   hideHeader,
@@ -32,10 +33,9 @@ export function SheetContent({
       <SheetPrimitive.Overlay className="fixed inset-0 z-50 bg-overlay data-[state=closed]:animate-overlay-out data-[state=open]:animate-overlay-in" />
       <SheetPrimitive.Content
         className={cn(
-          'fixed inset-y-0 z-50 flex w-full flex-col bg-popover text-popover-foreground shadow-xl focus:outline-none',
-          side === 'right'
-            ? 'right-0 border-l data-[state=closed]:animate-sheet-out-right data-[state=open]:animate-sheet-in-right sm:max-w-lg'
-            : 'left-0 max-w-72 border-r data-[state=closed]:animate-sheet-out-left data-[state=open]:animate-sheet-in-left',
+          side === 'center'
+            ? popupFrameClass
+            : 'fixed inset-y-0 left-0 z-50 flex w-full max-w-72 flex-col border-r bg-popover text-popover-foreground shadow-xl focus:outline-none data-[state=closed]:animate-sheet-out-left data-[state=open]:animate-sheet-in-left',
           className,
         )}
         {...(description ? {} : { 'aria-describedby': undefined })}

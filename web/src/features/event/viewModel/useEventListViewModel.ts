@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useQueryParams } from '@/shared/hooks/useQueryParams'
+import { useNavActionCount } from '@/features/account/viewModel/useNavCounts'
 import { useCurrentClub } from '@/features/club/viewModel/clubContext'
 import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue'
 import { eventRepository } from '../model/eventRepository'
@@ -10,12 +11,14 @@ import { eventQueryKeys } from './eventQueryKeys'
 
 const PAGE_SIZE = 12
 const TAB_PARAM = 'tab'
+const LAYOUT_PARAM = 'layout'
 
 export type EventListTab = 'club' | 'shared'
+export type EventListLayout = 'cards' | 'list'
 
 export function useEventListViewModel() {
   const { clubId, club } = useCurrentClub()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useQueryParams()
   const [keyword, setKeyword] = useState('')
   const debouncedKeyword = useDebouncedValue(keyword.trim(), 300)
   const [filterKey, setFilterKey] = useState<string>('all')
@@ -39,16 +42,26 @@ export function useEventListViewModel() {
   // FR-EVT-08: tab Sự kiện chung chỉ ban chủ nhiệm thấy; liên kết từ thông báo mời mở thẳng tab này (`?tab=shared`).
   const canViewShared = club.allowedActions.includes('VIEW_SHARED_EVENTS')
   const tab: EventListTab = canViewShared && searchParams.get(TAB_PARAM) === 'shared' ? 'shared' : 'club'
+  const actionCount = useNavActionCount(clubId)
+  const layout: EventListLayout = searchParams.get(LAYOUT_PARAM) === 'list' ? 'list' : 'cards'
 
   return {
     clubId,
     clubName: club.name,
     canViewShared,
+    tabCounts: { club: actionCount('eventApprovals'), shared: actionCount('coHostInvites') },
     tab,
     setTab: (value: string) => {
       const next = new URLSearchParams(searchParams)
       if (value === 'shared') next.set(TAB_PARAM, 'shared')
       else next.delete(TAB_PARAM)
+      setSearchParams(next, { replace: true })
+    },
+    layout,
+    setLayout: (value: EventListLayout) => {
+      const next = new URLSearchParams(searchParams)
+      if (value === 'list') next.set(LAYOUT_PARAM, 'list')
+      else next.delete(LAYOUT_PARAM)
       setSearchParams(next, { replace: true })
     },
     keyword,

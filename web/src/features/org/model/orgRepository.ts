@@ -9,11 +9,13 @@ import type {
   Position,
   PositionCandidate,
   PositionQuery,
+  PersonnelChangeList,
+  PersonnelChangeQuery,
+  AssignableRole,
+  AssignableRoleOption,
   RevokePositionRequest,
-  StandingRole,
   UpdateDepartmentRequest,
 } from './orgTypes'
-import type { PermissionMatrix, PermissionMatrixChangeLog, UpdatePermissionMatrixRequest } from './permissionTypes'
 
 const club = (clubId: string) => `/clubs/${encodeURIComponent(clubId)}`
 const department = (clubId: string, departmentId: string) => `${club(clubId)}/departments/${encodeURIComponent(departmentId)}`
@@ -29,19 +31,18 @@ export const orgRepository = {
   /** FR-ORG-06: ai đang giữ chức gì, hoặc chức vụ của một nhiệm kỳ đã đóng; mặc định 50 dòng một trang. */
   positions: (clubId: string, query: PositionQuery) =>
     httpClient.get<Page<Position>>(`${club(clubId)}/positions`, {
-      query: { termId: query.termId, scopeType: query.scopeType, scopeId: query.scopeId, userId: query.userId, q: query.q, page: query.page, size: query.size },
+      query: { termId: query.termId, holding: query.holding, scopeType: query.scopeType, scopeId: query.scopeId, userId: query.userId, q: query.q, page: query.page, size: query.size },
     }),
   /** FR-ORG-02: người đủ điều kiện giữ chức vụ ở phạm vi đã chọn (BR-ORG-01). */
-  candidates: (clubId: string, role: StandingRole, scopeId: string) =>
-    httpClient.get<PositionCandidate[]>(`${club(clubId)}/position-candidates`, { query: { role, scopeId } }),
+  candidates: (clubId: string, role: AssignableRole, scopeId: string, roleId?: string) =>
+    httpClient.get<PositionCandidate[]>(`${club(clubId)}/position-candidates`, { query: { role, scopeId, roleId } }),
+  personnelChanges: (clubId: string, query: PersonnelChangeQuery) =>
+    httpClient.get<PersonnelChangeList>(`${club(clubId)}/personnel-changes`, {
+      query: { termId: query.termId, kind: query.kind, userId: query.userId, from: query.from, to: query.to, page: query.page, size: query.size },
+    }),
+  assignableRoles: (clubId: string) => httpClient.get<AssignableRoleOption[]>(`${club(clubId)}/assignable-roles`),
   assign: (clubId: string, request: CreatePositionRequest) => httpClient.post<Position>(`${club(clubId)}/positions`, request),
   /** FR-ORG-03. */
   revoke: (clubId: string, positionId: string, request: RevokePositionRequest) =>
     httpClient.post<Position>(`${club(clubId)}/positions/${encodeURIComponent(positionId)}/revocation`, request),
-  /** FR-ORG-05: bảng phân quyền, sửa theo lô, khôi phục mặc định, lịch sử. */
-  permissionMatrix: (clubId: string) => httpClient.get<PermissionMatrix>(`${club(clubId)}/permission-matrix`),
-  updatePermissionMatrix: (clubId: string, request: UpdatePermissionMatrixRequest) => httpClient.put<PermissionMatrix>(`${club(clubId)}/permission-matrix`, request),
-  resetPermissionMatrix: (clubId: string, version: number) => httpClient.post<PermissionMatrix>(`${club(clubId)}/permission-matrix/reset`, { version }),
-  permissionChanges: (clubId: string, query: { page?: number; size?: number }) =>
-    httpClient.get<Page<PermissionMatrixChangeLog>>(`${club(clubId)}/permission-matrix/changes`, { query }),
 }

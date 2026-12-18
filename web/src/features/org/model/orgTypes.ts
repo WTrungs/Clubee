@@ -1,4 +1,6 @@
 import type { PersonRef } from '@/api/commonTypes'
+import type { Page } from '@/api/pagination'
+import type { RoleColor, RoleTemplateKey } from '@/shared/lib/roleTemplates'
 
 export type PositionRole =
   | 'PRESIDENT'
@@ -8,9 +10,21 @@ export type PositionRole =
   | 'DEPARTMENT_VICE_HEAD'
   | 'EVENT_LEAD'
   | 'SUBCOMMITTEE_LEAD'
+  | 'CUSTOM'
 
 /** Chức vụ thường trực theo nhiệm kỳ, gán ở màn Cơ cấu; chức vụ sự kiện gán ở module Sự kiện. */
-export type StandingRole = Exclude<PositionRole, 'EVENT_LEAD' | 'SUBCOMMITTEE_LEAD'>
+export type StandingRole = Exclude<PositionRole, 'EVENT_LEAD' | 'SUBCOMMITTEE_LEAD' | 'CUSTOM'>
+
+export type AssignableRole = StandingRole | 'CUSTOM'
+
+export interface AssignableRoleOption {
+  roleId: string
+  kind: AssignableRole
+  name: string
+  color: RoleColor
+  level: number
+  scopeType: 'CLUB' | 'DEPARTMENT'
+}
 
 export type DepartmentStatus = 'ACTIVE' | 'CLOSED'
 
@@ -26,9 +40,18 @@ export interface PositionScope {
 /** Trạng thái: `UPCOMING` là đã gán nhưng chưa tới ngày bắt đầu (FR-ORG-02), `ENDED` là đã qua ngày hiệu lực cuối. */
 export type PositionStatus = 'UPCOMING' | 'ACTIVE' | 'ENDED'
 
+export interface RoleRef {
+  id: string
+  name: string
+  color: RoleColor
+  level: number
+  templateKey: RoleTemplateKey | null
+}
+
 export interface Position {
   id: string
   role: PositionRole
+  roleRef: RoleRef
   scope: PositionScope
   holder: PersonRef
   startOn: string
@@ -82,7 +105,8 @@ export interface CloseDepartmentRequest {
 
 export interface CreatePositionRequest {
   userId: string
-  role: StandingRole
+  role: AssignableRole
+  roleId?: string
   scopeId: string
   startOn: string
   endOn: string
@@ -100,12 +124,44 @@ export interface PositionCandidate extends PersonRef {
 }
 
 /** FR-ORG-06: thiếu nhiệm kỳ là chức vụ đang hoặc sắp hiệu lực, nhiệm kỳ đã đóng là chức vụ thường trực của nhiệm kỳ đó. */
+export type PositionHolding = 'CURRENT' | 'ENDED' | 'ALL'
+
 export interface PositionQuery {
   termId?: string
+  holding?: PositionHolding
   scopeType?: PositionScopeType
   scopeId?: string
   userId?: string
   q?: string
   page?: number
   size?: number
+}
+
+export type PersonnelChangeKind = 'GRANT_ROLE' | 'REVOKE_ROLE' | 'ROLE_EXPIRED' | 'JOIN' | 'CONFIRM' | 'ON_LEAVE' | 'RETURN' | 'RESIGN' | 'REMOVED' | 'TRANSFER'
+
+export interface PersonnelChange {
+  id: string
+  at: string
+  effectiveOn: string
+  kind: PersonnelChangeKind
+  person: PersonRef
+  before: string | null
+  after: string | null
+  actor: PersonRef | null
+  reason: string | null
+}
+
+export interface PersonnelChangeQuery {
+  termId?: string
+  kind?: PersonnelChangeKind
+  userId?: string
+  from?: string
+  to?: string
+  page?: number
+  size?: number
+}
+
+export interface PersonnelChangeList extends Page<PersonnelChange> {
+  term: { id: string; name: string; startOn: string; endOn: string; closed: boolean } | null
+  people: PersonRef[]
 }

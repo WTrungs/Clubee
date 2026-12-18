@@ -6,6 +6,7 @@ import { REASON_MAX, REASON_MIN } from '@/shared/lib/reasonRules'
 import { matchesKeyword } from '@/shared/lib/searchText'
 import { db } from '../db'
 import { addContribution, canViewLeaderboard, leaderboardOf, recordsInRange, contributionRowsOf, contributionRulesView, contributionSummaryOf, managesContributions, ruleSetsOf, toContributionRecord } from '../mockContributions'
+import { forbidden } from '../mockAccess'
 import { audit } from '../mockAudit'
 import { contributionTarget, notify } from '../mockNotifications'
 import { resolveReportRange } from '../mockReportPeriods'
@@ -17,7 +18,7 @@ import { canAccessClub, personRef } from '../mockMembers'
 import { nowIso } from '../mockTime'
 
 export const notMember = () => problem(403, 'Bạn không phải thành viên của CLB này.', 'NOT_A_MEMBER')
-export const notBoard = () => problem(403, 'Chỉ ban chủ nhiệm quản lý điểm đóng góp.', 'FORBIDDEN')
+export const notBoard = (clubId: string) => forbidden(clubId, 'KPI-03', 'quản lý điểm đóng góp')
 
 const ATTENDANCE_KEYS = ['PRESENT', 'LATE', 'EXCUSED', 'ABSENT'] as const
 const ROLE_KEYS = ['EVENT_LEAD', 'SUBCOMMITTEE_LEAD', 'MEMBER', 'COLLABORATOR'] as const
@@ -48,7 +49,7 @@ export const contributionHandlers = [
     if (!user.ok) return user.response
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
-    if (!managesContributions(user.value.id, clubId)) return notBoard()
+    if (!managesContributions(user.value.id, clubId)) return notBoard(clubId)
     const body = (await request.json()) as Partial<UpdateContributionRulesRequest>
     if (body.version !== ruleSetsOf(clubId).length) return problem(409, 'Quy tắc điểm vừa được người khác lưu. Tải lại để xem bản mới nhất.', 'VERSION_CONFLICT')
     const errors = rulesErrors(body.rules)
@@ -76,7 +77,7 @@ export const contributionHandlers = [
     if (!user.ok) return user.response
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
-    if (!managesContributions(user.value.id, clubId)) return notBoard()
+    if (!managesContributions(user.value.id, clubId)) return notBoard(clubId)
     const body = (await request.json()) as Partial<ContributionAdjustmentRequest>
     const reason = (body.reason ?? '').trim()
     const target = typeof body.userId === 'string' ? body.userId : ''
@@ -114,7 +115,7 @@ export const contributionHandlers = [
     const clubId = String(params.clubId)
     const club = db.clubs.find((candidate) => candidate.id === clubId)
     if (!club || !canAccessClub(user.value.id, clubId)) return notMember()
-    if (!managesContributions(user.value.id, clubId)) return notBoard()
+    if (!managesContributions(user.value.id, clubId)) return notBoard(clubId)
     const url = new URL(request.url)
     const resolved = resolveReportRange(url, club)
     if (!resolved.ok) return problem(400, 'Kỳ chưa hợp lệ.', 'VALIDATION', resolved.errors)
@@ -129,7 +130,7 @@ export const contributionHandlers = [
     const clubId = String(params.clubId)
     const club = db.clubs.find((candidate) => candidate.id === clubId)
     if (!club || !canAccessClub(user.value.id, clubId)) return notMember()
-    if (!managesContributions(user.value.id, clubId)) return notBoard()
+    if (!managesContributions(user.value.id, clubId)) return notBoard(clubId)
     const userId = String(params.userId)
     if (!db.memberships.some((membership) => membership.userId === userId && membership.clubId === clubId && membership.joinedOn !== null)) {
       return problem(404, 'Không tìm thấy thành viên.', 'MEMBER_NOT_FOUND')
@@ -160,7 +161,7 @@ export const contributionHandlers = [
     const clubId = String(params.clubId)
     const club = db.clubs.find((candidate) => candidate.id === clubId)
     if (!club || !canAccessClub(user.value.id, clubId)) return notMember()
-    if (!managesContributions(user.value.id, clubId)) return notBoard()
+    if (!managesContributions(user.value.id, clubId)) return notBoard(clubId)
     const url = new URL(request.url)
     const format = formatOf(url)
     if (format instanceof Response) return format

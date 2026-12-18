@@ -1,4 +1,5 @@
 import type { AttendanceStatus } from '@/features/attendance/model/attendanceTypes'
+import { can } from './mockAccess'
 import type {
   ContributionEventRole,
   ContributionRecord,
@@ -20,11 +21,11 @@ import type { DbEvent } from './seed/eventSeed'
 import type { DbTask } from './seed/taskSeed'
 import { newId } from './mockHttp'
 import { canAccessClub, personRef, ROSTER_STATUSES } from './mockMembers'
-import { isBoardMember, positionHolderOf } from './mockPermissions'
+import { positionHolderOf } from './mockPermissions'
 import { nowIso } from './mockTime'
 
 /** Ban chủ nhiệm sửa quy tắc, điều chỉnh điểm, xem điểm mọi người (FR-KPI-01, 03, 04). */
-export const managesContributions = (userId: string, clubId: string) => isBoardMember(userId, clubId)
+export const managesContributions = (userId: string, clubId: string) => can(userId, clubId, 'KPI-03')
 
 export const ruleSetsOf = (clubId: string) => db.contributionRuleSets.filter((set) => set.clubId === clubId).toSorted((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom))
 

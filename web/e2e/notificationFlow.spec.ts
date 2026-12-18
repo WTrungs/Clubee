@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { loginAs, snap, switchUser } from './helpers.ts'
+import { detailPage, loginAs, snap, switchUser } from './helpers.ts'
 
 test.describe('Thông báo', () => {
   test('mở thông báo CLB trong sheet, mở việc được giao tới đúng việc', async ({ page }, testInfo) => {
@@ -17,12 +17,8 @@ test.describe('Thông báo', () => {
     await expect(page.getByRole('link', { name: 'Thông báo, 1 chưa đọc' })).toBeVisible()
 
     await page.getByRole('button', { name: /Bạn được giao việc: Viết bài giới thiệu thành viên mới/ }).click()
-    await page.waitForURL((url) => url.pathname === '/me/tasks' && url.searchParams.get('task') === 't-intro-post' && url.searchParams.get('taskClub') === 'c-guitar')
-    const task = page.getByRole('dialog', { name: 'Viết bài giới thiệu thành viên mới' })
-    await expect(task).toBeVisible()
-    // Hộp thoại modal ẩn phần còn lại của trang khỏi cây accessibility, nên đóng rồi mới xem chuông.
-    await page.keyboard.press('Escape')
-    await expect(task).toHaveCount(0)
+    await page.waitForURL((url) => url.pathname === '/clubs/c-guitar/tasks/t-intro-post')
+    await detailPage(page, 'Viết bài giới thiệu thành viên mới')
     await expect(page.getByRole('link', { name: 'Thông báo', exact: true })).toBeVisible()
   })
 
@@ -100,8 +96,9 @@ test.describe('Thông báo', () => {
   test('tắt email loại Công việc, lưu, mở lại vẫn giữ (FR-ACC-07)', async ({ page }, testInfo) => {
     await loginAs(page, 'ha.le@demo.test')
     await page.getByRole('button', { name: 'Tài khoản: Lê Thu Hà' }).click()
-    await page.getByRole('menuitem', { name: 'Tùy chọn thông báo' }).click()
-    await expect(page.getByRole('heading', { name: 'Tùy chọn thông báo', level: 1 })).toBeVisible()
+    await page.getByRole('menuitem', { name: 'Cài đặt' }).click()
+    await expect(page.getByRole('heading', { name: 'Cài đặt', level: 1 })).toBeVisible()
+    await page.getByRole('tab', { name: 'Thông báo' }).click()
     const taskEmail = page.getByRole('switch', { name: 'Email: Công việc' })
     await expect(taskEmail).toBeChecked()
     await taskEmail.click()

@@ -4,7 +4,7 @@ import { isValidCount } from '@/shared/lib/assetRules'
 import { REASON_MAX, REASON_MIN } from '@/shared/lib/reasonRules'
 import { imageContentType, validateImageFile } from '@/shared/lib/validateImageFile'
 import { db } from '../db'
-import { availableOf, managesAssets } from '../mockAssets'
+import { incidentRoomOf, managesAssets } from '../mockAssets'
 import { descriptionOk, incidentExtrasErrors, recordIncident, toAssetIncident } from '../mockAssetIncidents'
 import { API, currentUser, fileToDataUrl, networkDelay, newId, paginate, problem, writer } from '../mockHttp'
 import { canAccessClub } from '../mockMembers'
@@ -21,7 +21,7 @@ export const assetIncidentHandlers = [
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
     // Kiểm quyền trước khi đọc tệp.
-    if (!managesAssets(user.value.id, clubId)) return notAssetManager(clubId)
+    if (!managesAssets(user.value.id, clubId, 'AST-04')) return notAssetManager(clubId, 'AST-04')
     const file = (await request.formData()).get('file')
     if (!(file instanceof File)) return problem(400, 'Thiếu tệp ảnh.', 'VALIDATION')
     const invalid = validateImageFile(file, 'Ảnh sự cố')
@@ -39,7 +39,7 @@ export const assetIncidentHandlers = [
     if (!canAccessClub(user.value.id, clubId)) return notMember()
     const asset = assetOf(clubId, params.assetId)
     if (!asset) return assetNotFound()
-    if (!managesAssets(user.value.id, clubId)) return notAssetManager(clubId)
+    if (!managesAssets(user.value.id, clubId, 'AST-04')) return notAssetManager(clubId, 'AST-04')
     const body = (await request.json()) as Partial<IncidentRequest>
     const description = (body.description ?? '').trim()
     const errors = [
@@ -48,9 +48,13 @@ export const assetIncidentHandlers = [
       ...(!descriptionOk(description) ? [{ field: 'description', message: `Mô tả từ ${REASON_MIN} đến ${REASON_MAX} ký tự.` }] : []),
       ...incidentExtrasErrors(clubId, user.value.id, body),
     ]
-    const free = availableOf(asset)
+    const free = incidentRoomOf(asset)
     if (!errors.some((error) => error.field === 'quantity') && (body.quantity ?? 0) > free) {
-      return problem(422, free === 0 ? 'Không còn chiếc Tốt nào chưa cho mượn.' : `Chỉ còn ${free} chiếc Tốt chưa cho mượn; chiếc đang cho mượn ghi sự cố lúc nhận trả.`, 'NOT_ENOUGH_AVAILABLE')
+      return problem(
+        422,
+        free === 0 ? 'Không còn chiếc Tốt nào ngoài số đang cho mượn hoặc đã giữ cho lượt đã duyệt.' : `Chỉ còn ${free} chiếc Tốt ngoài số đang cho mượn hoặc đã giữ cho lượt đã duyệt; chiếc đang cho mượn ghi sự cố lúc nhận trả.`,
+        'NOT_ENOUGH_AVAILABLE',
+      )
     }
     if (errors.length > 0) return problem(400, 'Sự cố chưa hợp lệ.', 'VALIDATION', errors)
     const kind = body.kind as IncidentKind
@@ -68,7 +72,7 @@ export const assetIncidentHandlers = [
     if (!user.ok) return user.response
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
-    if (!managesAssets(user.value.id, clubId)) return notAssetManager(clubId)
+    if (!managesAssets(user.value.id, clubId, 'AST-04')) return notAssetManager(clubId, 'AST-04')
     const url = new URL(request.url)
     const assetId = url.searchParams.get('assetId')
     const rows = db.assetIncidents

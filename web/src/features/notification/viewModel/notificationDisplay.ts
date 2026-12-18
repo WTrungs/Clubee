@@ -37,9 +37,9 @@ export function notificationPath(target: NotificationTarget | null): string | nu
     case 'SESSION':
       return club && id ? `/clubs/${club}/sessions/${id}` : null
     case 'TASK':
-      return club && id ? `/me/tasks?task=${id}&taskClub=${club}` : null
+      return club && id ? `/clubs/${club}/tasks/${id}` : null
     case 'FINANCE':
-      return club && id ? `/clubs/${club}/finance?tx=${id}` : null
+      return club && id ? `/clubs/${club}/finance/transactions/${id}` : null
     case 'DUES':
       // Ban chủ nhiệm mở thẳng đợt; thành viên không có tab Đóng quỹ thì trang mở Khoản đóng của tôi (FR-FIN-13).
       return club && id ? `/clubs/${club}/finance?view=dues&dues=${id}` : null
@@ -60,6 +60,8 @@ export function notificationPath(target: NotificationTarget | null): string | nu
       return club ? `/clubs/${club}/contributions?tab=mine` : null
     case 'ASSET_LOAN':
       return club && id ? `/clubs/${club}/assets?tab=loans&loan=${id}` : null
+    case 'ROLES':
+      return club ? `/clubs/${club}/roles` : null
   }
 }
 

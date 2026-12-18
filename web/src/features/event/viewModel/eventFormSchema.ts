@@ -19,6 +19,7 @@ export const eventFormSchema = z
     deadlineDate: z.string().trim(),
     deadlineTime: z.string().trim(),
     openToGuests: z.boolean(),
+    publicActivity: z.boolean(),
     leadUserId: z.string(),
   })
   .superRefine((values, context) => {

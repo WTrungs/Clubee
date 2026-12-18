@@ -77,7 +77,7 @@ export function MyClubsPage() {
                   {...(enterable ? { type: 'button' as const, onClick: () => vm.openClub(membership.clubId) } : {})}
                   className={cn(
                     'group relative flex h-full w-full flex-col overflow-hidden rounded-2xl border bg-card text-left shadow-sm',
-                    enterable && 'transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-1 hover:border-primary/40 hover:shadow-lg',
+                    enterable && 'transition-[box-shadow,border-color] duration-200 hover:border-primary/40 hover:shadow-md',
                   )}
                 >
                   <ClubCover coverUrl={membership.coverUrl} className={cn('h-20 w-full transition-opacity', enterable ? 'opacity-90 group-hover:opacity-100' : 'opacity-40')} />

@@ -1,4 +1,4 @@
-import { useSearchParams } from 'react-router'
+import { useQueryParams } from '@/shared/hooks/useQueryParams'
 import { useCurrentClub } from '@/features/club/viewModel/clubContext'
 import { PageHeader } from '@/shared/ui/PageHeader'
 import { Tabs, TabsBar, TabsContent } from '@/shared/ui/Tabs'
@@ -12,7 +12,7 @@ type ContributionTab = 'mine' | 'club' | 'board' | 'rules'
 /** FR-KPI-01..05: điểm đóng góp của CLB; `?tab=` mở thẳng từ thông báo, báo cáo cá nhân. */
 export function ContributionsPage() {
   const { club } = useCurrentClub()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useQueryParams()
   const manages = club.allowedActions.includes('MANAGE_CONTRIBUTIONS')
   const showsBoard = club.allowedActions.includes('VIEW_CONTRIBUTION_LEADERBOARD')
   const tabs: Array<{ value: ContributionTab; label: string }> = [

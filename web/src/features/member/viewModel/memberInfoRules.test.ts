@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest'
 import type { ApiError } from '@/api/apiError'
 import { db } from '@/api/mocks/db'
 import { grantPosition } from '@/api/mocks/mockPermissions'
-import { nowIso, vnDate } from '@/api/mocks/mockTime'
+import { vnDate } from '@/api/mocks/mockTime'
 import { signInAs } from '@/testUtils'
 import { memberRepository } from '../model/memberRepository'
 import type { UpdateMemberInfoRequest } from '../model/memberTypes'
+import { setTemplatePermission } from '@/api/mocks/mockAccess'
 
 const fail = (promise: Promise<unknown>) => promise.then(() => null).catch((caught: unknown) => caught as ApiError)
 const membershipOf = (membershipId: string) => {
@@ -20,7 +21,6 @@ function request(membershipId: string, changes: Partial<UpdateMemberInfoRequest>
   return {
     displayTitle: membership.displayTitle,
     internalNote: membership.internalNote,
-    studentId: membership.studentId,
     joinedOn: membership.joinedOn ?? '',
     version: membership.version,
     ...changes,
@@ -69,22 +69,30 @@ describe('member info in the club (FR-MEM-05)', () => {
   })
 
   it('follows the permission matrix (FR-ORG-05)', async () => {
-    db.permissionOverrides.push({ clubId: 'c-guitar', role: 'TREASURER', permission: 'MANAGE_MEMBERS', enabled: false, updatedBy: 'u-anh', updatedAt: nowIso() })
+    setTemplatePermission('c-guitar', 'TREASURER', ['MEM-02', 'MEM-03', 'MEM-05', 'MEM-06', 'MEM-07', 'MEM-08', 'MEM-09', 'MEM-10'], false)
     signInAs('u-mai')
     expect((await memberRepository.get('c-guitar', 'm-guitar-vy')).allowedActions).not.toContain('EDIT_INFO')
     expect((await fail(memberRepository.updateInfo('c-guitar', 'm-guitar-vy', request('m-guitar-vy', { displayTitle: 'Mới' }))))?.status).toBe(403)
   })
 
-  it('checks lengths, student ids and the join date against today, the club, the positions and the last exit', async () => {
+  it('lets the editor change only people of a lower level, or the own profile (BR-ACL-04, 06)', async () => {
+    signInAs('u-huy')
+    const president = db.memberships.find((membership) => membership.userId === 'u-anh' && membership.clubId === 'c-guitar')
+    if (!president) throw new Error('Thiếu tư cách Chủ nhiệm')
+    const detail = await memberRepository.get('c-guitar', president.id)
+    expect(detail.allowedActions).not.toContain('EDIT_INFO')
+    expect(await fail(memberRepository.updateInfo('c-guitar', president.id, request(president.id, { displayTitle: 'Đổi thử' })))).toMatchObject({ status: 403, code: 'LEVEL_TOO_HIGH' })
+    const own = db.memberships.find((membership) => membership.userId === 'u-huy' && membership.clubId === 'c-guitar')
+    if (!own) throw new Error('Thiếu tư cách Phó chủ nhiệm')
+    expect(await memberRepository.updateInfo('c-guitar', own.id, request(own.id, { displayTitle: 'Phó chủ nhiệm phụ trách đối ngoại' }))).toMatchObject({ displayTitle: 'Phó chủ nhiệm phụ trách đối ngoại' })
+  })
+
+  it('checks lengths and the join date against today, the club, the positions and the last exit', async () => {
     signInAs('u-anh')
     const errors = async (membershipId: string, changes: Partial<UpdateMemberInfoRequest>) =>
       (await fail(memberRepository.updateInfo('c-guitar', membershipId, request(membershipId, changes))))?.fieldErrors.map((error) => error.field)
 
-    expect(await errors('m-guitar-vy', { displayTitle: 'x'.repeat(61), internalNote: 'y'.repeat(1001), studentId: 'ab' })).toEqual([
-      'displayTitle',
-      'internalNote',
-      'studentId',
-    ])
+    expect(await errors('m-guitar-vy', { displayTitle: 'x'.repeat(61), internalNote: 'y'.repeat(1001) })).toEqual(['displayTitle', 'internalNote'])
     expect(await errors('m-guitar-vy', { joinedOn: vnDate(1) })).toEqual(['joinedOn'])
     expect(await errors('m-guitar-vy', { joinedOn: '2026-02-30' })).toEqual(['joinedOn'])
     expect(await errors('m-guitar-vy', { joinedOn: '2015-01-01' })).toEqual(['joinedOn'])
@@ -121,11 +129,10 @@ describe('member info in the club (FR-MEM-05)', () => {
     expect(month13).toMatchObject({ status: 400, fieldErrors: [{ field: 'joinedOn', message: 'Ngày gia nhập không hợp lệ.' }] })
   })
 
-  it('ignores the student id when the club does not collect it', async () => {
+  it('hides the student id from the account when the club does not use it', async () => {
     signInAs('u-tu')
-    const saved = await memberRepository.updateInfo('c-english', 'm-english-tam', request('m-english-tam', { studentId: '26001234', displayTitle: 'Phụ trách CLB nói' }))
+    const saved = await memberRepository.updateInfo('c-english', 'm-english-tam', request('m-english-tam', { displayTitle: 'Phụ trách CLB nói' }))
     expect(saved.studentId).toBeNull()
-    expect(membershipOf('m-english-tam').studentId).toBeNull()
     expect(saved.infoHistory?.map((change) => change.field)).toEqual(['displayTitle'])
   })
 })

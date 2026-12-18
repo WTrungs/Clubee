@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { formatDate, parseVnDate } from '@/shared/format/formatDate'
 import type { Profile, UpdateProfileRequest } from '../model/accountTypes'
-import { email, newPassword } from './accountSchemas'
+import { email, newPassword, studentIdField } from './accountSchemas'
 
 const DATE_TEXT = /^\d{2}\/\d{2}\/\d{4}$/
 const PHONE_PATTERN = /^0\d{9}$/
@@ -12,10 +12,13 @@ export function normalizePhone(value: string): string {
   return value.replace(/[\s.-]/g, '')
 }
 
-/** FR-ACC-05: họ tên, SĐT (10 số, bắt đầu bằng 0), ngày sinh trước hôm nay; SĐT và ngày sinh được để trống. */
-export function profileSchema(today: string) {
+/** FR-ACC-05: họ tên, SĐT (10 số, bắt đầu bằng 0), ngày sinh trước hôm nay; SĐT và ngày sinh được để trống. Tài khoản người dùng phải có MSSV, khoa, lớp. */
+export function profileSchema(today: string, student = false) {
   return z
     .object({
+      studentId: student ? studentIdField : z.string(),
+      facultyId: student ? z.string().min(1, 'Chọn khoa.') : z.string(),
+      className: student ? z.string().min(1, 'Chọn lớp.') : z.string(),
       fullName: z.string().trim().min(2, 'Họ tên cần ít nhất 2 ký tự.').max(100, 'Họ tên tối đa 100 ký tự.'),
       phone: z
         .string()
@@ -38,15 +41,23 @@ export function profileSchema(today: string) {
 export type ProfileValues = z.infer<ReturnType<typeof profileSchema>>
 
 export function toProfileValues(profile: Profile): ProfileValues {
-  return { fullName: profile.fullName, phone: profile.phone ?? '', birthDate: profile.birthDate ? formatDate(profile.birthDate) : '' }
+  return {
+    fullName: profile.fullName,
+    phone: profile.phone ?? '',
+    birthDate: profile.birthDate ? formatDate(profile.birthDate) : '',
+    studentId: profile.studentInfo?.studentId ?? '',
+    facultyId: profile.studentInfo?.facultyId ?? '',
+    className: profile.studentInfo?.className ?? '',
+  }
 }
 
-export function toUpdateProfileRequest(values: ProfileValues, version: number): UpdateProfileRequest {
+export function toUpdateProfileRequest(values: ProfileValues, version: number, student = false): UpdateProfileRequest {
   const phone = values.phone.trim()
   return {
     fullName: values.fullName.trim(),
     phone: phone === '' ? null : normalizePhone(phone),
     birthDate: values.birthDate.trim() === '' ? null : parseVnDate(values.birthDate),
+    ...(student ? { studentId: values.studentId.trim(), facultyId: values.facultyId, className: values.className } : {}),
     version,
   }
 }

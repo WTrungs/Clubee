@@ -1,11 +1,11 @@
 import { http, HttpResponse } from 'msw'
+import { can, forbidden } from '../mockAccess'
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, type FinanceCategory } from '@/features/finance/model/financeTypes'
 import { db } from '../db'
 import { canReachClubFinance } from '../mockFinance'
 import { buildFinanceReport, clubEventWithFund, unpaidDuesOf } from '../mockFinanceReport'
 import { reportPeriods, resolveReportRange } from '../mockReportPeriods'
 import { API, currentUser, networkDelay, paginate, problem } from '../mockHttp'
-import { isBoardMember } from '../mockPermissions'
 import { auditExport, financeReportDocument, formatOf, reportFileResponse } from '../mockReportExports'
 
 // FR-FIN-12: báo cáo thu chi chỉ ban chủ nhiệm xem (SRS 3.5). Bộ lọc hạng mục, sự kiện dùng kèm kỳ.
@@ -17,7 +17,7 @@ type FieldError = { field: string; message: string }
 function gate(userId: string, clubId: string): Response | null {
   if (!db.clubs.some((club) => club.id === clubId)) return problem(404, 'Không tìm thấy CLB.', 'CLUB_NOT_FOUND')
   if (!canReachClubFinance(userId, clubId)) return problem(403, 'Bạn không phải thành viên của CLB này.', 'NOT_A_MEMBER')
-  if (!isBoardMember(userId, clubId)) return problem(403, 'Báo cáo thu chi chỉ ban chủ nhiệm xem được.', 'FORBIDDEN')
+  if (!can(userId, clubId, 'FIN-13')) return forbidden(clubId, 'FIN-13', 'xem báo cáo thu chi')
   return null
 }
 

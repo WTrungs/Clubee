@@ -14,7 +14,7 @@ import { isRealDate, nowIso, vnToday } from '../mockTime'
 import { DUES_MEMBER_STATUSES, type DbDuesCampaign, type DbDuesItem } from '../seed/duesSeed'
 import { generalFundId } from '../seed/financeSeed'
 
-// FR-FIN-09: ban chủ nhiệm xem đợt đóng quỹ; mở, sửa, miễn giảm, đóng đợt cần `RECORD_LEDGER` (mặc định Thủ quỹ).
+// FR-FIN-09: ban chủ nhiệm xem đợt đóng quỹ; mở, sửa, đóng đợt cần FIN-10, miễn giảm và xác nhận cần FIN-11 (mặc định Thủ quỹ).
 // FR-FIN-10: xác nhận đã nộp sinh khoản thu Đã ghi sổ ở Quỹ chung, hạng mục `MEMBER_DUES`.
 // Danh sách người phải đóng chụp lúc mở đợt: Thử việc, Chính thức; họ tên, ban, mức đóng không đổi theo hồ sơ sau đó (BR-DATA-02).
 
@@ -29,7 +29,7 @@ type FieldError = { field: string; message: string }
 function clubGate(userId: string, clubId: string): Response | null {
   if (!db.clubs.some((club) => club.id === clubId)) return problem(404, 'Không tìm thấy CLB.', 'CLUB_NOT_FOUND')
   if (!canReachClubFinance(userId, clubId)) return problem(403, 'Bạn không phải thành viên của CLB này.', 'NOT_A_MEMBER')
-  if (!canViewDues(userId, clubId)) return problem(403, 'Đợt đóng quỹ chỉ ban chủ nhiệm xem được.', 'FORBIDDEN')
+  if (!canViewDues(userId, clubId)) return forbidden(clubId, 'FIN-14', 'xem đợt đóng quỹ')
   return null
 }
 
@@ -158,7 +158,7 @@ export const duesHandlers = [
     const denied = clubGate(user.value.id, clubId)
     if (denied) return denied
     const userId = user.value.id
-    if (!keepsLedger(userId, clubId)) return forbidden(clubId, 'RECORD_LEDGER', 'mở đợt đóng quỹ')
+    if (!keepsLedger(userId, clubId, 'FIN-10')) return forbidden(clubId, 'FIN-10', 'mở đợt đóng quỹ')
     const body = (await request.json()) as Partial<OpenDuesRequest>
     const errors = openErrors(body, clubId)
     if (errors.length > 0) return problem(400, 'Thông tin đợt đóng quỹ chưa hợp lệ.', 'VALIDATION', errors)
@@ -233,7 +233,7 @@ export const duesHandlers = [
     if (denied) return denied
     const campaign = findCampaign(clubId, params.campaignId)
     if (!campaign) return problem(404, 'Không tìm thấy đợt đóng quỹ.', 'CAMPAIGN_NOT_FOUND')
-    if (!keepsLedger(user.value.id, clubId)) return forbidden(clubId, 'RECORD_LEDGER', 'sửa đợt đóng quỹ')
+    if (!keepsLedger(user.value.id, clubId, 'FIN-10')) return forbidden(clubId, 'FIN-10', 'sửa đợt đóng quỹ')
     const body = (await request.json()) as Partial<UpdateDuesCampaignRequest>
     if (body.version !== campaign.version) return conflictProblem('Đợt đóng quỹ')
     if (campaign.status !== 'OPEN') return closedProblem()
@@ -298,7 +298,7 @@ export const duesHandlers = [
     const item = campaign ? itemsOf(campaign.id).find((candidate) => candidate.id === params.itemId) : undefined
     if (!campaign || !item) return problem(404, 'Không tìm thấy người này trong đợt đóng quỹ.', 'ITEM_NOT_FOUND')
     const userId = user.value.id
-    if (!keepsLedger(userId, clubId)) return forbidden(clubId, 'RECORD_LEDGER', 'miễn giảm đóng quỹ')
+    if (!keepsLedger(userId, clubId, 'FIN-11')) return forbidden(clubId, 'FIN-11', 'miễn giảm đóng quỹ')
     const body = (await request.json()) as Partial<SetExemptionRequest>
     if (body.version !== item.version) return conflictProblem('Khoản đóng quỹ của người này')
     if (campaign.status !== 'OPEN') return closedProblem()
@@ -327,7 +327,7 @@ export const duesHandlers = [
     if (denied) return denied
     const campaign = findCampaign(clubId, params.campaignId)
     if (!campaign) return problem(404, 'Không tìm thấy đợt đóng quỹ.', 'CAMPAIGN_NOT_FOUND')
-    if (!keepsLedger(user.value.id, clubId)) return forbidden(clubId, 'RECORD_LEDGER', 'đóng đợt đóng quỹ')
+    if (!keepsLedger(user.value.id, clubId, 'FIN-10')) return forbidden(clubId, 'FIN-10', 'đóng đợt đóng quỹ')
     const body = (await request.json()) as { version?: number }
     if (body.version !== campaign.version) return conflictProblem('Đợt đóng quỹ')
     if (campaign.status !== 'OPEN') return closedProblem()
@@ -346,7 +346,7 @@ export const duesHandlers = [
     const item = campaign ? itemsOf(campaign.id).find((candidate) => candidate.id === params.itemId) : undefined
     if (!campaign || !item) return problem(404, 'Không tìm thấy người này trong đợt đóng quỹ.', 'ITEM_NOT_FOUND')
     const userId = user.value.id
-    if (!keepsLedger(userId, clubId)) return forbidden(clubId, 'RECORD_LEDGER', 'xác nhận đã nộp quỹ')
+    if (!keepsLedger(userId, clubId, 'FIN-11')) return forbidden(clubId, 'FIN-11', 'xác nhận đã nộp quỹ')
     const body = (await request.json()) as Partial<RecordDuesPaymentRequest>
     // Lệch phiên bản: lần bấm thứ hai không sinh thêm khoản thu (NFR-REL-01).
     if (body.version !== item.version) return conflictProblem('Khoản đóng quỹ của người này')

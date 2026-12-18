@@ -6,15 +6,23 @@ export type ExportFormat = 'xlsx' | 'pdf'
 
 export type ExportCell = string | number | null
 
+export interface ExportFill {
+  row: number
+  column: number
+  argb: string
+}
+
 export interface ExportSheet {
   name: string
   columns: Array<{ label: string; width?: number }>
   rows: ExportCell[][]
+  fills?: ExportFill[]
 }
 
 export interface ExportDocument {
   title: string
   subtitle?: string
+  details?: string[]
   /** Tên tệp không đuôi, ví dụ `thanh-vien-gsv`; thêm ngày xuất và đuôi theo định dạng. */
   fileBase: string
   sheets: ExportSheet[]
@@ -50,13 +58,21 @@ async function toXlsx(document: ExportDocument): Promise<Blob> {
     const worksheet = workbook.addWorksheet(sheetName(sheet.name, index))
     worksheet.addRow([document.title]).font = { bold: true, size: 14 }
     if (document.subtitle) worksheet.addRow([document.subtitle]).font = { italic: true, color: { argb: 'FF555555' } }
+    for (const detail of document.details ?? []) worksheet.addRow([detail])
     worksheet.addRow([])
     const header = worksheet.addRow(sheet.columns.map((column) => column.label))
     header.font = { bold: true }
     header.eachCell((cell) => {
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE8EEF7' } }
     })
-    for (const row of sheet.rows) worksheet.addRow(row.map((cell) => cell ?? ''))
+    const fillsByRow = new Map<number, ExportFill[]>()
+    for (const fill of sheet.fills ?? []) fillsByRow.set(fill.row, [...(fillsByRow.get(fill.row) ?? []), fill])
+    sheet.rows.forEach((row, rowIndex) => {
+      const added = worksheet.addRow(row.map((cell) => cell ?? ''))
+      for (const fill of fillsByRow.get(rowIndex) ?? []) {
+        added.getCell(fill.column + 1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fill.argb } }
+      }
+    })
     sheet.columns.forEach((column, columnIndex) => {
       const longest = Math.max(column.label.length, ...sheet.rows.map((row) => String(row[columnIndex] ?? '').length))
       worksheet.getColumn(columnIndex + 1).width = column.width ?? Math.min(Math.max(longest + 2, 10), 50)
@@ -115,6 +131,10 @@ async function toPdf(document: ExportDocument): Promise<Blob> {
     if (document.subtitle) {
       page.drawText(document.subtitle, { x: margin, y: y - 10, size: 9.5, font: regular, color: rgb(0.35, 0.35, 0.35) })
       y -= 16
+    }
+    for (const detail of document.details ?? []) {
+      page.drawText(fit(detail, usable), { x: margin, y: y - 10, size: fontSize, font: regular })
+      y -= 14
     }
     page.drawText(sheet.name, { x: margin, y: y - 14, size: 11, font: bold })
     y -= 22

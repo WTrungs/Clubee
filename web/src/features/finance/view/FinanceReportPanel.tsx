@@ -1,6 +1,5 @@
 import { AlertTriangle, BarChart3, FilterX, HandCoins, ShieldAlert, WalletCards } from 'lucide-react'
 import { useId, type ReactNode } from 'react'
-import { Link } from 'react-router'
 import { useCurrentClub } from '@/features/club/viewModel/clubContext'
 import { ReportPeriodPicker } from '@/features/report/view/ReportPeriodPicker'
 import { formatDate } from '@/shared/format/formatDate'
@@ -17,6 +16,7 @@ import { financeCategoryLabel } from '../viewModel/financeDisplay'
 import { netText, reportMonthLabel, reportShare } from '../viewModel/financeReportDisplay'
 import { useFinanceReportViewModel, type FinanceReportViewModel } from '../viewModel/useFinanceReportViewModel'
 import { ExportMenu } from '@/shared/ui/ExportMenu'
+import { ReturnLink } from '@/shared/ui/ReturnLink'
 
 function Stat({ label, value, tone }: { label: string; value: string; tone?: 'success' | 'danger' | 'warning' }) {
   return (
@@ -166,13 +166,13 @@ function AttentionList({
 function linkRow(to: string, primary: string, secondary: string, amount: string) {
   return (
     <li key={to}>
-      <Link to={to} className="flex items-start justify-between gap-3 rounded-lg px-2 py-2.5 hover:bg-muted">
+      <ReturnLink to={to} className="flex items-start justify-between gap-3 rounded-lg px-2 py-2.5 hover:bg-muted">
         <span className="min-w-0">
           <span className="block text-sm font-medium break-words">{primary}</span>
           <span className="block text-xs text-muted-foreground">{secondary}</span>
         </span>
         <span className="shrink-0 text-sm font-semibold tabular-nums">{amount}</span>
-      </Link>
+      </ReturnLink>
     </li>
   )
 }
@@ -245,7 +245,7 @@ function AttentionLists({ vm, report, clubId }: { vm: FinanceReportViewModel; re
         empty="Không có khoản nào trong kỳ."
       >
         {report.flagged.map((row) =>
-          linkRow(`${finance}?tx=${encodeURIComponent(row.transactionId)}`, row.description, `${row.person.fullName} - ${formatDate(row.occurredOn)} - ${row.fundName}`, formatMoney(row.amount)),
+          linkRow(`${finance}/transactions/${encodeURIComponent(row.transactionId)}`, row.description, `${row.person.fullName} - ${formatDate(row.occurredOn)} - ${row.fundName}`, formatMoney(row.amount)),
         )}
       </AttentionList>
     </div>

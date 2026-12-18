@@ -1,5 +1,7 @@
+import { Controller } from 'react-hook-form'
 import { useId } from 'react'
 import { ASSET_CONDITION_KEYS, ASSET_CONDITION_LABELS, ASSET_LOCATION_MAX, ASSET_NAME_MAX, ASSET_NOTE_MAX } from '@/shared/lib/assetRules'
+import { LocationInput } from '@/features/account/view/LocationInput'
 import { REASON_MAX } from '@/shared/lib/reasonRules'
 import { Button } from '@/shared/ui/Button'
 import { ConflictBanner } from '@/shared/ui/ConflictBanner'
@@ -75,9 +77,15 @@ export function AssetFormSheet({ open, editing, onClose, onSaved }: AssetFormShe
               <Textarea rows={2} maxLength={REASON_MAX} {...register('changeNote')} />
             </FormField>
           )}
-          <FormField label="Vị trí lưu trữ" required error={formState.errors.location?.message}>
-            <Input maxLength={ASSET_LOCATION_MAX} placeholder="Ví dụ: Tủ nhạc cụ, phòng B4.12" {...register('location')} />
-          </FormField>
+          <Controller
+            control={vm.form.control}
+            name="location"
+            render={({ field }) => (
+              <FormField label="Vị trí lưu trữ" required error={formState.errors.location?.message}>
+                <LocationInput value={field.value} onChange={field.onChange} onBlur={field.onBlur} maxLength={ASSET_LOCATION_MAX} />
+              </FormField>
+            )}
+          />
           <FormField label="Người đang giữ" error={formState.errors.custodianId?.message} hint="Thành viên giữ tài sản thay CLB; để trống nếu cất ở kho.">
             <NativeSelect {...register('custodianId')}>
               <option value="">Cất ở kho</option>

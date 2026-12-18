@@ -18,7 +18,6 @@ import { useMemo, useState } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
 import { spring } from '@/shared/motion/presets'
-import { toneDotClass } from '@/shared/ui/tone'
 import type { TaskStatus, TaskSummary, TaskTransitionAction } from '../model/taskTypes'
 import { getDropTargets, taskStatusDisplay } from '../viewModel/taskDisplay'
 import type { TaskWorkspaceViewModel } from '../viewModel/useTaskWorkspaceViewModel'
@@ -83,7 +82,6 @@ function TaskColumn({ status, tasks, dropState, vm, showClub }: ColumnProps) {
       )}
     >
       <header className="flex items-center gap-2 px-3 pt-3 pb-2">
-        <span aria-hidden className={cn('size-2 rounded-full', toneDotClass[display.tone])} />
         <h2 className="text-sm font-bold">{display.label}</h2>
         <span className="rounded-full bg-card px-2 py-0.5 text-xs font-semibold text-muted-foreground tabular-nums shadow-sm">{tasks.length}</span>
       </header>
@@ -131,7 +129,6 @@ function MobileColumnPicker({ statuses, active, counts, onChange }: { statuses: 
 export function TaskBoard({ vm, showClub }: { vm: TaskWorkspaceViewModel; showClub: boolean }) {
   const wide = useMediaQuery('(min-width: 768px)')
   const [activeTask, setActiveTask] = useState<TaskSummary | null>(null)
-  const [mobileStatus, setMobileStatus] = useState<TaskStatus>('IN_PROGRESS')
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor))
   const statuses = vm.visibleStatuses
   const dropTargets = useMemo(() => (activeTask ? getDropTargets(activeTask) : null), [activeTask])
@@ -159,10 +156,10 @@ export function TaskBoard({ vm, showClub }: { vm: TaskWorkspaceViewModel; showCl
   }
 
   if (!wide) {
-    const shown = statuses.includes(mobileStatus) ? mobileStatus : (statuses[0] ?? 'ASSIGNED')
+    const shown = statuses.includes(vm.boardColumn) ? vm.boardColumn : (statuses[0] ?? 'ASSIGNED')
     return (
       <div>
-        <MobileColumnPicker statuses={statuses} active={shown} counts={counts} onChange={setMobileStatus} />
+        <MobileColumnPicker statuses={statuses} active={shown} counts={counts} onChange={vm.setBoardColumn} />
         <LayoutGroup>
           <div className="flex flex-col gap-2.5">
             <AnimatePresence initial={false}>

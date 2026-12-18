@@ -16,6 +16,7 @@ import { formatDate, formatDateTime, formatTime, formatTimeRange } from '@/share
 import { REASON_MAX, REASON_MIN } from '@/shared/lib/reasonRules'
 import { recurrenceDays, recurrenceError, seriesTimes, vnDayOf, type RecurrenceFrequency } from '@/shared/lib/sessionRecurrence'
 import { db, type DbAbsenceRequest, type DbSession, type DbSessionRegistration } from '../db'
+import { sessionActionCount } from '../mockAttention'
 import { acceptsNewActivities, newActivityBlocked } from '../mockClubStatus'
 import {
   activeAbsenceRequest,
@@ -52,7 +53,7 @@ const seriesOf = (seriesId: string) =>
 const attendanceClosed = (sessionId: string) =>
   db.attendanceSheets.some((sheet) => sheet.activityType === 'SESSION' && sheet.activityId === sessionId && sheet.closedAt !== null)
 
-function toSummary(session: DbSession): SessionSummary {
+function toSummary(session: DbSession, userId: string): SessionSummary {
   const department = db.departments.find((candidate) => candidate.id === session.departmentId)
   const series = session.seriesId ? seriesOf(session.seriesId) : []
   return {
@@ -72,6 +73,7 @@ function toSummary(session: DbSession): SessionSummary {
     attendanceClosed: attendanceClosed(session.id),
     series: session.seriesId ? { id: session.seriesId, index: series.findIndex((item) => item.id === session.id) + 1, count: series.length } : null,
     cancelled: session.cancelledAt !== null,
+    actionCount: sessionActionCount(userId, session),
   }
 }
 
@@ -106,7 +108,7 @@ function toDetail(session: DbSession, userId: string): SessionDetail {
   const mine = mySessionRegistration(userId, session.id)
   const absence = latestAbsenceRequest(userId, session.id)
   return {
-    ...toSummary(session),
+    ...toSummary(session, userId),
     description: session.description,
     creator: personRef(session.createdBy),
     createdAt: session.createdAt,
@@ -226,7 +228,7 @@ export const sessionHandlers = [
       .filter((session) => matchesKeyword(`${session.title} ${session.location}`, keyword))
       .toSorted((a, b) => (past ? -1 : 1) * (Date.parse(a.startAt) - Date.parse(b.startAt)) || a.id.localeCompare(b.id))
     const page = paginate(sessions, url, 12)
-    return HttpResponse.json({ ...page, content: page.content.map(toSummary) })
+    return HttpResponse.json({ ...page, content: page.content.map((session) => toSummary(session, user.value.id)) })
   }),
 
   http.get(`${API}/clubs/:clubId/session-scopes`, async ({ params }) => {
@@ -326,7 +328,7 @@ export const sessionHandlers = [
       target: sessionTarget(clubId, first.id),
       actorId: user.value.id,
     })
-    return HttpResponse.json({ seriesId, sessions: sessions.map(toSummary) }, { status: 201 })
+    return HttpResponse.json({ seriesId, sessions: sessions.map((session) => toSummary(session, user.value.id)) }, { status: 201 })
   }),
 
   http.patch(`${API}/clubs/:clubId/sessions/:sessionId`, async ({ request, params }) => {
@@ -557,7 +559,7 @@ export const sessionHandlers = [
     const rows = db.absenceRequests
       .filter((item) => item.sessionId === session.id)
       .toSorted((a, b) => order(a) - order(b) || Date.parse(a.createdAt) - Date.parse(b.createdAt))
-      .map((item) => toAbsenceRequestRow(item, decidable))
+      .map((item) => toAbsenceRequestRow(item, decidable, user.value.id))
     return HttpResponse.json(rows)
   }),
 
@@ -601,6 +603,6 @@ export const sessionHandlers = [
       target: sessionTarget(clubId, session.id),
       actorId: user.value.id,
     })
-    return HttpResponse.json(toAbsenceRequestRow(found, true))
+    return HttpResponse.json(toAbsenceRequestRow(found, true, user.value.id))
   }),
 ]

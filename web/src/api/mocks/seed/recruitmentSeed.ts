@@ -108,7 +108,6 @@ export interface DbApplication {
   userId: string;
   choices: string[];
   answers: Array<{ questionId: string; text: string }>;
-  studentId: string | null;
   status: ApplicationStatus;
   submittedAt: string;
   withdrawnAt: string | null;
@@ -137,7 +136,6 @@ export function createApplicationSeed(): DbApplication[] {
     choices: string[],
     answers: string[],
     daysAgo: number,
-    studentId: string | null,
   ): DbApplication => ({
     id,
     recruitmentId: "rec-guitar-k1",
@@ -148,7 +146,6 @@ export function createApplicationSeed(): DbApplication[] {
       questionId: ["rq-k1-why", "rq-k1-instrument", "rq-k1-time"][index] ?? "",
       text,
     })),
-    studentId,
     status: "SUBMITTED",
     submittedAt: vnDayAt(-daysAgo, 20),
     withdrawnAt: null,
@@ -168,7 +165,6 @@ export function createApplicationSeed(): DbApplication[] {
           "2 buổi",
         ],
         4,
-        "22520001",
       ),
       roundResults: [
         {
@@ -188,7 +184,6 @@ export function createApplicationSeed(): DbApplication[] {
       ["d-logistics", "d-music"],
       ["Muốn quay lại CLB sau một năm nghỉ.", "Guitar 3 năm.", "3 buổi"],
       2,
-      "21520099",
     ),
     {
       ...application(
@@ -197,7 +192,6 @@ export function createApplicationSeed(): DbApplication[] {
         ["d-logistics"],
         ["Thích làm hậu cần cho các đêm nhạc."],
         415,
-        "21520099",
       ),
       recruitmentId: "rec-guitar-k0",
       answers: [

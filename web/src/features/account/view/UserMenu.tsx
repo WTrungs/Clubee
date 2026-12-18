@@ -1,4 +1,4 @@
-import { BellRing, LogOut, UserRound } from 'lucide-react'
+import { LogOut, Settings, UserRound } from 'lucide-react'
 import { Link } from 'react-router'
 import { Avatar } from '@/shared/ui/Avatar'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/shared/ui/DropdownMenu'
@@ -12,7 +12,7 @@ export function UserMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        className="inline-flex size-11 items-center justify-center rounded-full transition-transform hover:scale-105"
+        className="inline-flex size-11 items-center justify-center rounded-full transition-colors hover:bg-muted"
         aria-label={`Tài khoản: ${user.fullName}`}
       >
         <Avatar name={user.fullName} imageUrl={user.avatarUrl} size="sm" />
@@ -33,9 +33,9 @@ export function UserMenu() {
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
-          <Link to="/me/notification-settings">
-            <BellRing aria-hidden />
-            Tùy chọn thông báo
+          <Link to="/settings">
+            <Settings aria-hidden />
+            Cài đặt
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem
