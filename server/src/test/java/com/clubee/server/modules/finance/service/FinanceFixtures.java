@@ -1,6 +1,7 @@
 package com.clubee.server.modules.finance.service;
 
 import com.clubee.server.modules.club.api.ClubSnapshot;
+import com.clubee.server.modules.finance.entity.Advance;
 import com.clubee.server.modules.finance.entity.FinanceCategory;
 import com.clubee.server.modules.finance.entity.FinanceTransaction;
 import com.clubee.server.modules.finance.entity.Flow;
@@ -76,6 +77,15 @@ final class FinanceFixtures {
 	static FinanceTransaction decrease(Fund fund, FinanceTransaction original, UUID actorId, long amount) {
 		return persisted(FinanceTransaction.adjustment(fund, original, Flow.OUT, amount, "Ghi nhầm số", actorId,
 			TODAY, NOW));
+	}
+
+	static Advance advance(Fund fund, UUID requesterId, long amount) {
+		Advance advance = Advance.propose(fund, requesterId, amount, "Mua dây đàn cho buổi tập",
+			FinanceCategory.EQUIPMENT, TODAY.plusDays(14));
+		ReflectionTestUtils.setField(advance, "id", UUID.randomUUID());
+		ReflectionTestUtils.setField(advance, "createdAt", NOW);
+		ReflectionTestUtils.setField(advance, "version", 3L);
+		return advance;
 	}
 
 	static FinanceTransaction persisted(FinanceTransaction transaction) {

@@ -135,6 +135,33 @@ public class FinanceTransaction extends BaseEntity {
 		return transaction;
 	}
 
+	public static FinanceTransaction advanceDisbursement(Fund fund, Advance advance, String description,
+		UUID posterId, LocalDate disbursedOn, Instant now) {
+		FinanceTransaction transaction = base(fund, TransactionType.EXPENSE, Flow.OUT, advance.getAmount(),
+			advance.getCategory(), truncate(description), advance.getRequesterId(), disbursedOn, now);
+		transaction.advanceId = advance.getId();
+		transaction.approverId = advance.getApproverId();
+		transaction.decidedAt = advance.getDecidedAt();
+		transaction.markPosted(posterId, disbursedOn, now);
+		return transaction;
+	}
+
+	public static FinanceTransaction advanceRefund(Fund fund, Advance advance, FinanceTransaction disbursement,
+		long amount, String description, UUID actorId, LocalDate refundOn, Instant now) {
+		FinanceTransaction transaction = adjustment(fund, disbursement, Flow.IN, amount, truncate(description),
+			actorId, refundOn, now);
+		transaction.advanceId = advance.getId();
+		return transaction;
+	}
+
+	public static FinanceTransaction advanceTopUp(Fund fund, Advance advance, long amount, String description,
+		LocalDate today, Instant now) {
+		FinanceTransaction transaction = expenseProposal(fund, amount, advance.getCategory(), truncate(description),
+			advance.getRequesterId(), today, now);
+		transaction.advanceId = advance.getId();
+		return transaction;
+	}
+
 	public static FinanceTransaction supplementOf(FinanceTransaction original, long excess, LocalDate today,
 		Instant now) {
 		FinanceTransaction transaction = new FinanceTransaction();
@@ -243,7 +270,10 @@ public class FinanceTransaction extends BaseEntity {
 	}
 
 	private static String truncate(String value) {
-		return value.length() <= DESCRIPTION_MAX ? value : value.substring(0, DESCRIPTION_MAX);
+		if (value.codePointCount(0, value.length()) <= DESCRIPTION_MAX) {
+			return value;
+		}
+		return value.substring(0, value.offsetByCodePoints(0, DESCRIPTION_MAX));
 	}
 
 }

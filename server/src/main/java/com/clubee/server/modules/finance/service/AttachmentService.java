@@ -5,7 +5,9 @@ import com.clubee.server.common.exception.ErrorCode;
 import com.clubee.server.modules.file.api.FileCategory;
 import com.clubee.server.modules.file.api.FileStorage;
 import com.clubee.server.modules.finance.dto.FileRefResponse;
+import com.clubee.server.modules.finance.entity.AdvanceStatus;
 import com.clubee.server.modules.finance.entity.FinanceAttachment;
+import com.clubee.server.modules.finance.repository.AdvanceRepository;
 import com.clubee.server.modules.finance.repository.FinanceAttachmentRepository;
 import com.clubee.server.modules.org.api.Permission;
 import java.io.IOException;
@@ -51,6 +53,8 @@ public class AttachmentService {
 
 	private final FinanceAttachmentRepository attachmentRepository;
 
+	private final AdvanceRepository advanceRepository;
+
 	@Transactional
 	public FileRefResponse upload(UUID clubId, UUID accountId, MultipartFile file) {
 		FinanceViewer viewer = gate.enterForWrite(clubId, accountId);
@@ -91,7 +95,9 @@ public class AttachmentService {
 			return true;
 		}
 		Set<Permission> anywhere = gate.permissionsAnywhere(viewer.clubId(), viewer.accountId());
-		return anywhere.contains(Permission.FIN_01) || anywhere.contains(Permission.FIN_07);
+		return anywhere.contains(Permission.FIN_01) || anywhere.contains(Permission.FIN_07)
+			|| advanceRepository.existsByClubIdAndRequesterIdAndStatusIn(viewer.clubId(), viewer.accountId(),
+				AdvanceStatus.HELD);
 	}
 
 	private static String nameOf(MultipartFile file) {

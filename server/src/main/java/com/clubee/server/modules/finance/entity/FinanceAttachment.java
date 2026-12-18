@@ -48,6 +48,15 @@ public class FinanceAttachment extends BaseEntity {
 		return purpose != null;
 	}
 
+	public void attachToLine(UUID advanceLineId) {
+		this.advanceLineId = advanceLineId;
+		this.purpose = AttachmentPurpose.SETTLEMENT;
+	}
+
+	public void backTransaction(UUID transactionId) {
+		this.transactionId = transactionId;
+	}
+
 	public void attachToTransaction(UUID transactionId, AttachmentPurpose purpose) {
 		this.transactionId = transactionId;
 		this.purpose = purpose;

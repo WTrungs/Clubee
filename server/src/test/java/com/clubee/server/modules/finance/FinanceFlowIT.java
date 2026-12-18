@@ -228,6 +228,87 @@ class FinanceFlowIT {
 		assertThat(president.send("GET", base + "/dues-campaigns?status=NOPE", null).statusCode()).isEqualTo(400);
 	}
 
+	@Test
+	void advanceIsDisbursedSettledAndRefunded() throws Exception {
+		String marker = UUID.randomUUID().toString().substring(0, 8);
+		Session president = signUp("adv-president-" + marker + "@example.com");
+		Session treasurer = signUp("adv-treasurer-" + marker + "@example.com");
+		Session lead = signUp("adv-lead-" + marker + "@example.com");
+		Session member = signUp("adv-member-" + marker + "@example.com");
+		HttpResponse<String> created = president.send("POST", "/clubs", """
+			{"name": "CLB Tạm Ứng %s", "shortName": "TU", "field": "Học thuật", "description": "Câu lạc bộ thử tạm ứng."}
+			""".formatted(marker));
+		assertThat(created.statusCode()).isEqualTo(201);
+		String clubId = json(created).path("id").asString();
+		UUID club = UUID.fromString(clubId);
+		join(club, treasurer, PositionRole.TREASURER, ScopeType.CLUB, club);
+		join(club, lead, PositionRole.DEPARTMENT_HEAD, ScopeType.DEPARTMENT, UUID.randomUUID());
+		join(club, member, null, null, null);
+		String base = "/clubs/" + clubId;
+		LocalDate today = LocalDate.now(ClockConfig.ZONE);
+		String fundId = json(member.send("GET", base + "/funds", null)).path("content").get(0).path("id").asString();
+		assertThat(json(treasurer.send("POST", base + "/transactions", income(fundId, 300_000))).path("status")
+			.asString()).isEqualTo("POSTED");
+		String propose = """
+			{"fundId": "%s", "amount": %d, "purpose": "Mua loa cho đêm nhạc", "category": "EQUIPMENT", "settleBy": "%s"}
+			""";
+
+		assertThat(member.send("POST", base + "/advances", propose.formatted(fundId, 200_000, today.plusDays(14)))
+			.statusCode()).isEqualTo(403);
+		HttpResponse<String> proposed = lead.send("POST", base + "/advances",
+			propose.formatted(fundId, 200_000, today.plusDays(14)));
+		assertThat(proposed.statusCode()).isEqualTo(201);
+		String advance = base + "/advances/" + json(proposed).path("id").asString();
+		assertThat(member.send("GET", advance, null).statusCode()).isEqualTo(403);
+		assertThat(json(member.send("GET", base + "/advances", null)).path("totalElements").asInt()).isZero();
+		JsonNode presidentFund = json(president.send("GET", base + "/funds/" + fundId, null));
+		assertThat(presidentFund.path("actionCounts").path("advances").asInt()).isEqualTo(1);
+		assertThat(presidentFund.path("openAdvanceCount").asLong()).isEqualTo(1);
+
+		assertThat(json(lead.send("POST", advance + "/transitions", transition("APPROVE", 0))).path("code").asString())
+			.isEqualTo("FORBIDDEN");
+		JsonNode approved = json(president.send("POST", advance + "/transitions", transition("APPROVE", 0)));
+		assertThat(approved.path("status").asString()).isEqualTo("APPROVED");
+		JsonNode disbursed = json(treasurer.send("POST", advance + "/transitions",
+			transition("DISBURSE", approved.path("version").asLong())));
+		assertThat(disbursed.path("status").asString()).isEqualTo("DISBURSED");
+		assertThat(disbursed.path("disbursementTxId").asString()).isNotBlank();
+
+		HttpResponse<String> second = lead.send("POST", base + "/advances",
+			propose.formatted(fundId, 150_000, today.plusDays(7)));
+		String secondPath = base + "/advances/" + json(second).path("id").asString();
+		JsonNode secondApproved = json(president.send("POST", secondPath + "/transitions", transition("APPROVE", 0)));
+		JsonNode shortfall = json(treasurer.send("POST", secondPath + "/transitions",
+			transition("DISBURSE", secondApproved.path("version").asLong())));
+		assertThat(shortfall.path("code").asString()).isEqualTo("INSUFFICIENT_BALANCE");
+		assertThat(shortfall.path("detail").asString()).contains("100.000");
+
+		HttpResponse<String> uploaded = lead.upload(base + "/transaction-attachments", "hoa-don-loa.pdf",
+			"%PDF-1.7 hoa don loa".getBytes(StandardCharsets.UTF_8));
+		assertThat(uploaded.statusCode()).isEqualTo(201);
+		HttpResponse<String> submitted = lead.send("POST", advance + "/settlement-lines", """
+			{"amount": 150000, "description": "Mua loa", "spentOn": "%s", "attachmentIds": ["%s"], "version": %d}
+			""".formatted(today, json(uploaded).path("id").asString(), disbursed.path("version").asLong()));
+		assertThat(submitted.statusCode()).isEqualTo(201);
+		JsonNode withLine = json(submitted);
+		assertThat(withLine.path("lines").get(0).path("attachments").size()).isEqualTo(1);
+		assertThat(withLine.path("allowedActions").toString()).contains("SUBMIT_SETTLEMENT");
+		JsonNode confirmed = json(treasurer.send("POST", advance + "/settlement-lines/"
+			+ withLine.path("lines").get(0).path("id").asString() + "/decision",
+			"{\"action\": \"CONFIRM\", \"version\": %d}".formatted(withLine.path("version").asLong())));
+		assertThat(confirmed.path("status").asString()).isEqualTo("PARTIALLY_SETTLED");
+		assertThat(confirmed.path("confirmedAmount").asLong()).isEqualTo(150_000);
+		JsonNode closed = json(treasurer.send("POST", advance + "/closure",
+			"{\"version\": %d}".formatted(confirmed.path("version").asLong())));
+		assertThat(closed.path("status").asString()).isEqualTo("SETTLED");
+		assertThat(closed.path("closure").path("kind").asString()).isEqualTo("REFUND");
+		assertThat(closed.path("closure").path("amount").asLong()).isEqualTo(50_000);
+		assertThat(json(treasurer.send("GET", base + "/funds/" + fundId, null)).path("balance").asLong())
+			.isEqualTo(150_000);
+		assertThat(json(lead.send("GET", base + "/advances?mine=true", null)).path("totalElements").asInt())
+			.isEqualTo(2);
+	}
+
 	private static JsonNode itemOf(JsonNode page, String accountId) {
 		for (JsonNode item : page.path("content")) {
 			if (item.path("member").path("id").asString().equals(accountId)) {

@@ -16,6 +16,8 @@ import com.clubee.server.modules.file.api.FileCategory;
 import com.clubee.server.modules.file.api.FileStorage;
 import com.clubee.server.modules.file.api.StoredFileView;
 import com.clubee.server.modules.finance.dto.FileRefResponse;
+import com.clubee.server.modules.finance.entity.AdvanceStatus;
+import com.clubee.server.modules.finance.repository.AdvanceRepository;
 import com.clubee.server.modules.finance.repository.FinanceAttachmentRepository;
 import com.clubee.server.modules.org.api.Permission;
 import java.util.List;
@@ -45,11 +47,14 @@ class AttachmentServiceTest {
 	@Mock
 	private FinanceAttachmentRepository attachmentRepository;
 
+	@Mock
+	private AdvanceRepository advanceRepository;
+
 	private AttachmentService service;
 
 	@BeforeEach
 	void setUp() {
-		service = new AttachmentService(gate, fileStorage, attachmentRepository);
+		service = new AttachmentService(gate, fileStorage, attachmentRepository, advanceRepository);
 	}
 
 	@Test
@@ -78,6 +83,24 @@ class AttachmentServiceTest {
 		assertThat(ref.id()).isEqualTo(fileId);
 		assertThat(ref.name()).isEqualTo("bao-gia.pdf");
 		verify(attachmentRepository).saveAndFlush(any());
+	}
+
+	@Test
+	void memberHoldingAdvanceMayUploadSettlementVoucher() {
+		when(gate.enterForWrite(CLUB_ID, accountId)).thenReturn(FinanceFixtures.viewer(accountId, Set.of()));
+		when(gate.permissionsAnywhere(CLUB_ID, accountId)).thenReturn(Set.of());
+		when(advanceRepository.existsByClubIdAndRequesterIdAndStatusIn(CLUB_ID, accountId, AdvanceStatus.HELD))
+			.thenReturn(true);
+		UUID fileId = UUID.randomUUID();
+		when(fileStorage.store(eq(FileCategory.FINANCE_ATTACHMENT), eq(accountId), eq("application/pdf"),
+			eq("hoa-don.pdf"), any())).thenReturn(fileId);
+		when(fileStorage.describe(List.of(fileId))).thenReturn(List.of(new StoredFileView(fileId,
+			FileCategory.FINANCE_ATTACHMENT, accountId, "hoa-don.pdf", PDF.length, "application/pdf")));
+
+		FileRefResponse ref = service.upload(CLUB_ID, accountId,
+			new MockMultipartFile("file", "hoa-don.pdf", "application/pdf", PDF));
+
+		assertThat(ref.id()).isEqualTo(fileId);
 	}
 
 	@Test

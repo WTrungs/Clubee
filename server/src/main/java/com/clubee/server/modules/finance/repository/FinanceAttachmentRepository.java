@@ -14,4 +14,6 @@ public interface FinanceAttachmentRepository extends Repository<FinanceAttachmen
 
 	List<FinanceAttachment> findByTransactionIdIn(Collection<UUID> transactionIds);
 
+	List<FinanceAttachment> findByAdvanceLineIdIn(Collection<UUID> advanceLineIds);
+
 }

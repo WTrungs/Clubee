@@ -13,16 +13,18 @@ import com.clubee.server.modules.finance.dto.PersonRefResponse;
 import com.clubee.server.modules.finance.dto.TransactionDetailResponse;
 import com.clubee.server.modules.finance.dto.TransactionRefResponse;
 import com.clubee.server.modules.finance.dto.TransactionSummaryResponse;
+import com.clubee.server.modules.finance.entity.Advance;
 import com.clubee.server.modules.finance.entity.AttachmentPurpose;
 import com.clubee.server.modules.finance.entity.FinanceAttachment;
 import com.clubee.server.modules.finance.entity.FinanceTransaction;
 import com.clubee.server.modules.finance.entity.Fund;
 import com.clubee.server.modules.finance.entity.TransactionStatus;
+import com.clubee.server.modules.finance.repository.AdvanceRepository;
 import com.clubee.server.modules.finance.repository.FinanceAttachmentRepository;
 import com.clubee.server.modules.finance.repository.FinanceTransactionRepository;
 import com.clubee.server.modules.finance.repository.FundRepository;
-import com.clubee.server.modules.org.api.Permission;
 import java.util.Collection;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -47,6 +49,11 @@ class FinanceViews {
 
 	private static final String MISSING_FILE = "Tệp đính kèm";
 
+	private static final Set<AttachmentPurpose> CREATION_PURPOSES = EnumSet.of(AttachmentPurpose.CREATION,
+		AttachmentPurpose.SETTLEMENT);
+
+	private static final Set<AttachmentPurpose> RECEIPT_PURPOSES = EnumSet.of(AttachmentPurpose.RECEIPT);
+
 	private final FundRepository fundRepository;
 
 	private final FinanceTransactionRepository transactionRepository;
@@ -58,6 +65,8 @@ class FinanceViews {
 	private final FileStorage fileStorage;
 
 	private final ClubQuery clubQuery;
+
+	private final AdvanceRepository advanceRepository;
 
 	static String fundName(Fund fund) {
 		return fund.isGeneral() ? GENERAL_FUND_NAME : EVENT_FUND_NAME;
@@ -78,20 +87,24 @@ class FinanceViews {
 
 	FundSummaryResponse fundSummary(FinanceViewer viewer, Fund fund) {
 		return new FundSummaryResponse(fund.getId(), fund.getKind(), fundName(fund), null, fund.getStatus(),
-			transactionRepository.balanceOf(fund.getId()), requestActionCount(viewer, fund));
+			transactionRepository.balanceOf(fund.getId()), requestActionCount(viewer, fund)
+				+ advanceActionCount(viewer, fund, advanceRepository.findByFundId(fund.getId())));
 	}
 
 	FundDetailResponse fundDetail(FinanceViewer viewer, Fund fund) {
 		ClubFinanceSettings settings = clubQuery.financeSettingsOf(fund.getClubId());
 		int requests = requestActionCount(viewer, fund);
-		int advances = 0;
-		boolean listsAdvances = viewer.has(Permission.FIN_15) || viewer.canPropose(fund, Permission.FIN_07);
+		List<Advance> fundAdvances = advanceRepository.findByFundId(fund.getId());
+		int advances = advanceActionCount(viewer, fund, fundAdvances);
+		boolean listsAdvances = viewer.canListAdvances(fund,
+			fundAdvances.stream().anyMatch(advance -> viewer.accountId().equals(advance.getRequesterId())));
+		Long openAdvances = listsAdvances ? fundAdvances.stream().filter(Advance::isOpen).count() : null;
 		Long pendingCount = viewer.canViewRequests(fund)
 			? transactionRepository.countByFundIdAndStatusIn(fund.getId(), TransactionStatus.PENDING) : null;
 		return new FundDetailResponse(fund.getId(), fund.getKind(), fundName(fund), null, fund.getStatus(),
 			transactionRepository.balanceOf(fund.getId()), requests + advances, settings.expenseReceiptThreshold(),
 			false, pendingCount, fund.getSettledAt(), person(fund.getSettledBy()), List.of(),
-			settings.advanceSettleDays(), listsAdvances ? 0L : null,
+			settings.advanceSettleDays(), openAdvances,
 			FinanceActions.fundActions(viewer, fund, listsAdvances), fund.getVersion(),
 			new FundDetailResponse.ActionCounts(requests, advances));
 	}
@@ -129,7 +142,7 @@ class FinanceViews {
 			transaction.getStatus(), people.get(transaction.getProposerId()), transaction.getOriginalId(),
 			transaction.getCreatedAt(), FinanceActions.needsAction(actions), transaction.getAdvanceId(),
 			people.get(transaction.getApproverId()), people.get(transaction.getPosterId()),
-			fileRefs(attachments, files, AttachmentPurpose.CREATION), fileRefs(attachments, files, AttachmentPurpose.RECEIPT),
+			fileRefs(attachments, files, CREATION_PURPOSES), fileRefs(attachments, files, RECEIPT_PURPOSES),
 			transaction.getApprovedAmount(), transaction.getActualAmount(), transaction.getPostNote(), supplementOf,
 			visibleRefs(viewer, fund, transactionRepository.findBySupplementOfIdOrderBySortAtAsc(transaction.getId())),
 			original,
@@ -147,6 +160,12 @@ class FinanceViews {
 			transaction.getCategory(), transaction.getDescription(), transaction.getOccurredOn(),
 			transaction.getStatus(), proposer, transaction.getOriginalId(), transaction.getCreatedAt(),
 			FinanceActions.needsAction(actions));
+	}
+
+	private static int advanceActionCount(FinanceViewer viewer, Fund fund, List<Advance> advances) {
+		return (int) advances.stream()
+			.filter(advance -> AdvanceActions.needsAction(AdvanceActions.of(viewer, advance, fund)))
+			.count();
 	}
 
 	private int requestActionCount(FinanceViewer viewer, Fund fund) {
@@ -174,7 +193,7 @@ class FinanceViews {
 		return fundRepository.findByIdIn(ids).stream().collect(Collectors.toMap(Fund::getId, Function.identity()));
 	}
 
-	private Map<UUID, StoredFileView> filesOf(List<FinanceAttachment> attachments) {
+	Map<UUID, StoredFileView> filesOf(List<FinanceAttachment> attachments) {
 		if (attachments.isEmpty()) {
 			return Map.of();
 		}
@@ -183,9 +202,9 @@ class FinanceViews {
 	}
 
 	static List<FileRefResponse> fileRefs(List<FinanceAttachment> attachments, Map<UUID, StoredFileView> files,
-		AttachmentPurpose purpose) {
+		Set<AttachmentPurpose> purposes) {
 		return attachments.stream()
-			.filter(attachment -> attachment.getPurpose() == purpose)
+			.filter(attachment -> purposes.contains(attachment.getPurpose()))
 			.map(attachment -> fileRef(attachment.getFileId(), files.get(attachment.getFileId())))
 			.toList();
 	}
