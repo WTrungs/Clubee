@@ -14,4 +14,8 @@ public interface ClubAccess {
 
 	boolean canAnywhere(UUID clubId, UUID accountId, Permission permission, Set<PositionRole> roles);
 
+	Set<Permission> permissionsAt(UUID clubId, UUID accountId, AccessScope scope);
+
+	Set<Permission> permissionsAnywhere(UUID clubId, UUID accountId, Set<PositionRole> roles);
+
 }

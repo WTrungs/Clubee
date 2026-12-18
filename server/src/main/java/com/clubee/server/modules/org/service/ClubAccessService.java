@@ -90,9 +90,37 @@ class ClubAccessService implements ClubAccess {
 			.anyMatch(position -> roles.contains(position.getRole()) && grants(position, permission));
 	}
 
+	@Override
+	@Transactional(readOnly = true)
+	public Set<Permission> permissionsAt(UUID clubId, UUID accountId, AccessScope scope) {
+		Objects.requireNonNull(scope, "scope");
+		Set<Permission> permissions = EnumSet.noneOf(Permission.class);
+		for (PositionAssignment position : effectivePositions(clubId, accountId)) {
+			if (matchesTemplateScope(position) && covers(position, scope)) {
+				permissions.addAll(RoleTemplates.of(position.getRole()).permissions());
+			}
+		}
+		return permissions;
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public Set<Permission> permissionsAnywhere(UUID clubId, UUID accountId, Set<PositionRole> roles) {
+		Set<Permission> permissions = EnumSet.noneOf(Permission.class);
+		for (PositionAssignment position : effectivePositions(clubId, accountId)) {
+			if (roles.contains(position.getRole()) && matchesTemplateScope(position)) {
+				permissions.addAll(RoleTemplates.of(position.getRole()).permissions());
+			}
+		}
+		return permissions;
+	}
+
+	private static boolean matchesTemplateScope(PositionAssignment position) {
+		return position.getScopeType().name().equals(RoleTemplates.of(position.getRole()).scopeKind().name());
+	}
+
 	private static boolean grants(PositionAssignment position, Permission permission) {
-		RoleTemplates.Template template = RoleTemplates.of(position.getRole());
-		return position.getScopeType().name().equals(template.scopeKind().name()) && template.grants(permission);
+		return matchesTemplateScope(position) && RoleTemplates.of(position.getRole()).grants(permission);
 	}
 
 	private List<PositionAssignment> effectivePositions(UUID clubId, UUID accountId) {

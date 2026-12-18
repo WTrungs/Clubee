@@ -323,6 +323,32 @@ class ClubAccessServiceTest {
 	}
 
 	@Test
+	void permissionSetsFollowScopeAndRoles() {
+		UUID departmentId = UUID.randomUUID();
+		givenPositions(position(PositionRole.TREASURER, TERM_START, TERM_END),
+			scoped(PositionRole.DEPARTMENT_HEAD, ScopeType.DEPARTMENT, departmentId));
+		givenMember(MemberStatus.ACTIVE);
+		givenCurrentTerm();
+		ClubAccessService service = serviceOn(TERM_START);
+
+		assertThat(service.permissionsAt(CLUB_ID, ACCOUNT_ID, AccessScope.club()))
+			.containsAll(RoleTemplates.of(PositionRole.TREASURER).permissions())
+			.doesNotContain(Permission.ORG_05);
+		assertThat(service.permissionsAt(CLUB_ID, ACCOUNT_ID, AccessScope.department(departmentId)))
+			.contains(Permission.RPT_02, Permission.FIN_02);
+		assertThat(service.permissionsAnywhere(CLUB_ID, ACCOUNT_ID,
+			EnumSet.of(PositionRole.DEPARTMENT_HEAD, PositionRole.DEPARTMENT_VICE_HEAD)))
+			.containsExactlyInAnyOrderElementsOf(RoleTemplates.of(PositionRole.DEPARTMENT_HEAD).permissions());
+	}
+
+	@Test
+	void permissionSetsAreEmptyWithoutEffectivePosition() {
+		givenPositions();
+
+		assertThat(serviceOn(TERM_START).permissionsAt(CLUB_ID, ACCOUNT_ID, AccessScope.club())).isEmpty();
+	}
+
+	@Test
 	void expiredPositionGrantsNothing() {
 		givenPositions(position(PositionRole.TREASURER, TERM_START.minusMonths(2), TERM_START.minusDays(1)));
 		givenMember(MemberStatus.ACTIVE);
