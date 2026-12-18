@@ -9,11 +9,14 @@ import com.clubee.server.common.config.ClockConfig;
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipQuery;
 import com.clubee.server.modules.member.api.MembershipView;
+import com.clubee.server.modules.org.api.AccessScope;
 import com.clubee.server.modules.org.api.AccessView;
+import com.clubee.server.modules.org.api.Permission;
 import com.clubee.server.modules.org.api.PermissionKey;
 import com.clubee.server.modules.org.api.PositionRole;
 import com.clubee.server.modules.org.api.PositionView;
 import com.clubee.server.modules.org.entity.PositionAssignment;
+import com.clubee.server.modules.org.entity.ScopeType;
 import com.clubee.server.modules.org.repository.PositionAssignmentRepository;
 import com.clubee.server.modules.term.api.TermApi;
 import com.clubee.server.modules.term.api.TermStatus;
@@ -212,6 +215,131 @@ class ClubAccessServiceTest {
 		assertThat(serviceOn(TERM_END.plusDays(1)).accessOf(CLUB_ID, ACCOUNT_ID)).isEqualTo(AccessView.NONE);
 	}
 
+	@Test
+	void treasurerCanRecordIncome() {
+		givenPositions(position(PositionRole.TREASURER, TERM_START, TERM_END));
+		givenMember(MemberStatus.ACTIVE);
+		givenCurrentTerm();
+
+		assertThat(serviceOn(TERM_START).can(CLUB_ID, ACCOUNT_ID, Permission.FIN_02, AccessScope.club())).isTrue();
+	}
+
+	@Test
+	void presidentApprovesExpensesButDoesNotKeepLedger() {
+		givenPositions(president(TERM_START, TERM_END));
+		givenMember(MemberStatus.ACTIVE);
+		givenCurrentTerm();
+		ClubAccessService service = serviceOn(TERM_START);
+
+		assertThat(service.can(CLUB_ID, ACCOUNT_ID, Permission.FIN_04, AccessScope.club())).isTrue();
+		assertThat(service.can(CLUB_ID, ACCOUNT_ID, Permission.FIN_04, AccessScope.event(UUID.randomUUID())))
+			.isTrue();
+		assertThat(service.can(CLUB_ID, ACCOUNT_ID, Permission.FIN_03, AccessScope.club())).isFalse();
+	}
+
+	@Test
+	void departmentHeadActsOnlyInsideOwnDepartment() {
+		UUID departmentId = UUID.randomUUID();
+		givenPositions(scoped(PositionRole.DEPARTMENT_HEAD, ScopeType.DEPARTMENT, departmentId));
+		givenMember(MemberStatus.ACTIVE);
+		givenCurrentTerm();
+		ClubAccessService service = serviceOn(TERM_START);
+
+		assertThat(service.can(CLUB_ID, ACCOUNT_ID, Permission.FIN_01, AccessScope.department(departmentId))).isTrue();
+		assertThat(service.can(CLUB_ID, ACCOUNT_ID, Permission.FIN_01, AccessScope.department(UUID.randomUUID())))
+			.isFalse();
+		assertThat(service.can(CLUB_ID, ACCOUNT_ID, Permission.FIN_01, AccessScope.club())).isFalse();
+		assertThat(service.canAnywhere(CLUB_ID, ACCOUNT_ID, Permission.FIN_01,
+			EnumSet.of(PositionRole.DEPARTMENT_HEAD, PositionRole.DEPARTMENT_VICE_HEAD))).isTrue();
+		assertThat(service.canAnywhere(CLUB_ID, ACCOUNT_ID, Permission.FIN_01, EnumSet.of(PositionRole.EVENT_LEAD)))
+			.isFalse();
+		assertThat(service.canAnywhere(CLUB_ID, ACCOUNT_ID, Permission.FIN_04,
+			EnumSet.of(PositionRole.DEPARTMENT_HEAD))).isFalse();
+	}
+
+	@Test
+	void eventLeadCoversEventAndItsSubcommitteesOnly() {
+		UUID eventId = UUID.randomUUID();
+		givenPositions(scoped(PositionRole.EVENT_LEAD, ScopeType.EVENT, eventId));
+		givenMember(MemberStatus.PROBATION);
+		givenCurrentTerm();
+		ClubAccessService service = serviceOn(TERM_START);
+
+		assertThat(service.can(CLUB_ID, ACCOUNT_ID, Permission.FIN_15, AccessScope.event(eventId))).isTrue();
+		assertThat(service.can(CLUB_ID, ACCOUNT_ID, Permission.TASK_01,
+			AccessScope.subcommittee(UUID.randomUUID(), eventId))).isTrue();
+		assertThat(service.can(CLUB_ID, ACCOUNT_ID, Permission.FIN_15, AccessScope.event(UUID.randomUUID())))
+			.isFalse();
+		assertThat(service.can(CLUB_ID, ACCOUNT_ID, Permission.FIN_15, AccessScope.club())).isFalse();
+	}
+
+	@Test
+	void subcommitteeLeadDoesNotReachParentEvent() {
+		UUID eventId = UUID.randomUUID();
+		UUID subcommitteeId = UUID.randomUUID();
+		givenPositions(scoped(PositionRole.SUBCOMMITTEE_LEAD, ScopeType.SUBCOMMITTEE, subcommitteeId));
+		givenMember(MemberStatus.ACTIVE);
+		givenCurrentTerm();
+		ClubAccessService service = serviceOn(TERM_START);
+
+		assertThat(service.can(CLUB_ID, ACCOUNT_ID, Permission.TASK_01,
+			AccessScope.subcommittee(subcommitteeId, eventId))).isTrue();
+		assertThat(service.can(CLUB_ID, ACCOUNT_ID, Permission.TASK_01, AccessScope.event(eventId))).isFalse();
+	}
+
+	@Test
+	void leadRecordedWithClubScopeGetsNothingFromFinePermissions() {
+		givenPositions(position(PositionRole.DEPARTMENT_HEAD, TERM_START, TERM_END),
+			position(PositionRole.EVENT_LEAD, TERM_START, TERM_END));
+		givenMember(MemberStatus.ACTIVE);
+		givenCurrentTerm();
+		ClubAccessService service = serviceOn(TERM_START);
+
+		assertThat(service.can(CLUB_ID, ACCOUNT_ID, Permission.FIN_01, AccessScope.club())).isFalse();
+		assertThat(service.can(CLUB_ID, ACCOUNT_ID, Permission.TASK_01, AccessScope.department(UUID.randomUUID())))
+			.isFalse();
+		assertThat(service.canAnywhere(CLUB_ID, ACCOUNT_ID, Permission.FIN_01,
+			EnumSet.of(PositionRole.DEPARTMENT_HEAD, PositionRole.EVENT_LEAD))).isFalse();
+	}
+
+	@Test
+	void scopesDoNotCrossBetweenDepartmentsAndEvents() {
+		UUID departmentId = UUID.randomUUID();
+		UUID eventId = UUID.randomUUID();
+		givenPositions(scoped(PositionRole.DEPARTMENT_HEAD, ScopeType.DEPARTMENT, departmentId),
+			scoped(PositionRole.EVENT_LEAD, ScopeType.EVENT, eventId));
+		givenMember(MemberStatus.ACTIVE);
+		givenCurrentTerm();
+		ClubAccessService service = serviceOn(TERM_START);
+
+		assertThat(service.can(CLUB_ID, ACCOUNT_ID, Permission.FIN_15, AccessScope.event(eventId))).isTrue();
+		assertThat(service.can(CLUB_ID, ACCOUNT_ID, Permission.FIN_15, AccessScope.department(departmentId)))
+			.isFalse();
+		assertThat(service.can(CLUB_ID, ACCOUNT_ID, Permission.RPT_02, AccessScope.department(departmentId)))
+			.isTrue();
+		assertThat(service.can(CLUB_ID, ACCOUNT_ID, Permission.RPT_02, AccessScope.event(eventId))).isFalse();
+		assertThat(service.can(CLUB_ID, ACCOUNT_ID, Permission.TASK_01, AccessScope.event(UUID.randomUUID())))
+			.isFalse();
+	}
+
+	@Test
+	void expiredPositionGrantsNothing() {
+		givenPositions(position(PositionRole.TREASURER, TERM_START.minusMonths(2), TERM_START.minusDays(1)));
+		givenMember(MemberStatus.ACTIVE);
+		givenCurrentTerm();
+
+		assertThat(serviceOn(TERM_START).can(CLUB_ID, ACCOUNT_ID, Permission.FIN_02, AccessScope.club())).isFalse();
+	}
+
+	@Test
+	void standingRoleOnLeaveGrantsNothing() {
+		givenPositions(position(PositionRole.TREASURER, TERM_START, TERM_END));
+		givenMember(MemberStatus.ON_LEAVE);
+		givenCurrentTerm();
+
+		assertThat(serviceOn(TERM_START).can(CLUB_ID, ACCOUNT_ID, Permission.FIN_02, AccessScope.club())).isFalse();
+	}
+
 	private ClubAccessService serviceOn(LocalDate today) {
 		Clock clock = Clock.fixed(today.atStartOfDay(ClockConfig.ZONE).plusHours(9).toInstant(), ClockConfig.ZONE);
 		return new ClubAccessService(positionRepository, membershipQuery, termApi, clock);
@@ -238,6 +366,11 @@ class ClubAccessServiceTest {
 
 	private static PositionAssignment position(PositionRole role, LocalDate startOn, LocalDate endOn) {
 		return withId(PositionAssignment.clubPosition(CLUB_ID, ACCOUNT_ID, role, startOn, endOn, ACCOUNT_ID));
+	}
+
+	private static PositionAssignment scoped(PositionRole role, ScopeType scopeType, UUID scopeId) {
+		return withId(PositionAssignment.scopedPosition(CLUB_ID, ACCOUNT_ID, role, scopeType, scopeId, TERM_START,
+			null, ACCOUNT_ID));
 	}
 
 	private static PositionAssignment withId(PositionAssignment position) {

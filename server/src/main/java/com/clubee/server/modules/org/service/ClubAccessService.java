@@ -3,8 +3,10 @@ package com.clubee.server.modules.org.service;
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipQuery;
 import com.clubee.server.modules.member.api.MembershipView;
+import com.clubee.server.modules.org.api.AccessScope;
 import com.clubee.server.modules.org.api.AccessView;
 import com.clubee.server.modules.org.api.ClubAccess;
+import com.clubee.server.modules.org.api.Permission;
 import com.clubee.server.modules.org.api.PermissionKey;
 import com.clubee.server.modules.org.api.PositionRole;
 import com.clubee.server.modules.org.api.PositionView;
@@ -16,6 +18,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -53,25 +56,8 @@ class ClubAccessService implements ClubAccess {
 	@Override
 	@Transactional(readOnly = true)
 	public AccessView accessOf(UUID clubId, UUID accountId) {
-		List<PositionAssignment> positions = positionRepository.findByClubIdAndAccountIdAndRevokedAtIsNull(clubId,
-			accountId);
-		if (positions.isEmpty()) {
-			return AccessView.NONE;
-		}
-		MemberStatus status = membershipQuery.findCurrent(clubId, accountId)
-			.map(MembershipView::status)
-			.orElse(null);
-		if (status == null) {
-			return AccessView.NONE;
-		}
-		LocalDate today = LocalDate.now(clock);
-		Optional<LocalDate> currentTermEnd = termApi.findCurrent(clubId).map(TermView::endOn);
 		Set<PositionRole> roles = EnumSet.noneOf(PositionRole.class);
-		for (PositionAssignment position : positions) {
-			if (eligible(position.getRole(), status) && inEffect(position, today, currentTermEnd)) {
-				roles.add(position.getRole());
-			}
-		}
+		effectivePositions(clubId, accountId).forEach(position -> roles.add(position.getRole()));
 		if (roles.isEmpty()) {
 			return AccessView.NONE;
 		}
@@ -87,6 +73,56 @@ class ClubAccessService implements ClubAccess {
 			}
 		}
 		return new AccessView(roles, titles, permissions);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public boolean can(UUID clubId, UUID accountId, Permission permission, AccessScope scope) {
+		Objects.requireNonNull(scope, "scope");
+		return effectivePositions(clubId, accountId).stream()
+			.anyMatch(position -> grants(position, permission) && covers(position, scope));
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public boolean canAnywhere(UUID clubId, UUID accountId, Permission permission, Set<PositionRole> roles) {
+		return effectivePositions(clubId, accountId).stream()
+			.anyMatch(position -> roles.contains(position.getRole()) && grants(position, permission));
+	}
+
+	private static boolean grants(PositionAssignment position, Permission permission) {
+		RoleTemplates.Template template = RoleTemplates.of(position.getRole());
+		return position.getScopeType().name().equals(template.scopeKind().name()) && template.grants(permission);
+	}
+
+	private List<PositionAssignment> effectivePositions(UUID clubId, UUID accountId) {
+		List<PositionAssignment> positions = positionRepository.findByClubIdAndAccountIdAndRevokedAtIsNull(clubId,
+			accountId);
+		if (positions.isEmpty()) {
+			return List.of();
+		}
+		MemberStatus status = membershipQuery.findCurrent(clubId, accountId)
+			.map(MembershipView::status)
+			.orElse(null);
+		if (status == null) {
+			return List.of();
+		}
+		LocalDate today = LocalDate.now(clock);
+		Optional<LocalDate> currentTermEnd = termApi.findCurrent(clubId).map(TermView::endOn);
+		return positions.stream()
+			.filter(position -> eligible(position.getRole(), status) && inEffect(position, today, currentTermEnd))
+			.toList();
+	}
+
+	private static boolean covers(PositionAssignment position, AccessScope scope) {
+		UUID heldScope = position.getScopeId();
+		return switch (position.getScopeType()) {
+			case CLUB -> true;
+			case DEPARTMENT -> scope.kind() == AccessScope.Kind.DEPARTMENT && heldScope.equals(scope.id());
+			case EVENT -> (scope.kind() == AccessScope.Kind.EVENT || scope.kind() == AccessScope.Kind.SUBCOMMITTEE)
+				&& heldScope.equals(scope.eventId());
+			case SUBCOMMITTEE -> scope.kind() == AccessScope.Kind.SUBCOMMITTEE && heldScope.equals(scope.id());
+		};
 	}
 
 	private static boolean eligible(PositionRole role, MemberStatus status) {
