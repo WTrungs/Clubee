@@ -77,6 +77,7 @@ export default function ScanQrScreen() {
         onSuccess: (result) => {
           setPhase({ kind: 'done', result })
           void queryClient.invalidateQueries({ queryKey: ['attendance'] })
+          void queryClient.invalidateQueries({ queryKey: ['member', 'report'] })
         },
         onError: (err) => setPhase({ kind: 'failed', message: getErrorMessage(err) }),
       })

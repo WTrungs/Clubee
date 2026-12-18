@@ -1,0 +1,4 @@
+ALTER TABLE account
+	ADD COLUMN phone VARCHAR(10),
+	ADD COLUMN birth_date DATE,
+	ADD COLUMN profile_version BIGINT NOT NULL DEFAULT 0;

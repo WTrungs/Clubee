@@ -18,6 +18,8 @@ export const accountRepository = {
   login: (request: LoginRequest) => httpClient.post<CurrentUser>('/auth/login', request),
   logout: () => httpClient.post<void>('/auth/logout'),
   register: (request: RegisterRequest) => httpClient.post<RegisterResponse>('/auth/register', request),
+  requestEmailVerification: (email: string) => httpClient.post<void>('/auth/email-verification-requests', { email }),
+  completeEmailVerification: (token: string) => httpClient.post<void>(`/auth/email-verifications/${encodeURIComponent(token)}/completion`),
   requestPasswordReset: (email: string) => httpClient.post<void>('/auth/password-reset-requests', { email }),
   /** FR-ACC-03: kiểm liên kết trong email trước khi cho nhập mật khẩu mới. */
   getPasswordResetLink: (token: string) => httpClient.get<PasswordResetLink>(`/auth/password-resets/${encodeURIComponent(token)}`),

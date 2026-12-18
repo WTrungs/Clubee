@@ -49,6 +49,7 @@ export const router = createBrowserRouter([
             path: '/reset-password',
             lazy: () => import('@/features/account/view/ResetPasswordPage').then((module) => ({ Component: module.ResetPasswordPage })),
           },
+          { path: '/verify-email', lazy: () => import('@/features/account/view/VerifyEmailPage').then((module) => ({ Component: module.VerifyEmailPage })) },
         ],
       },
       {

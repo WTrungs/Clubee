@@ -2,7 +2,7 @@ import * as DocumentPicker from 'expo-document-picker'
 import { Paperclip, X } from 'lucide-react-native'
 import { Pressable, Text, View } from 'react-native'
 import type { PickedFile } from '@/api/commonTypes'
-import { formatFileSize, UPLOAD_HINT, validateUploadFile } from '@/shared/lib/validateUploadFile'
+import { formatFileSize, resolveAllowedMimeType, UPLOAD_HINT, validateUploadFile } from '@/shared/lib/validateUploadFile'
 import { useAppTheme } from '@/shared/theme/ThemeProvider'
 import { Button } from './Button'
 import { useToast } from './ToastProvider'
@@ -38,6 +38,7 @@ export function FilePickerButton({
           'image/jpeg',
           'image/png',
           'application/pdf',
+          'application/octet-stream',
           'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
           'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
           'application/vnd.openxmlformats-officedocument.presentationml.presentation',
@@ -46,7 +47,11 @@ export function FilePickerButton({
       if (result.canceled) return
       const valid: PickedFile[] = []
       for (const asset of result.assets) {
-        const check = validateUploadFile({ name: asset.name, size: asset.size, mimeType: asset.mimeType })
+        const reportedMime = asset.mimeType?.trim().toLowerCase()
+        const mimeType = !reportedMime || reportedMime === 'application/octet-stream'
+          ? resolveAllowedMimeType(asset.name)
+          : reportedMime
+        const check = validateUploadFile({ name: asset.name, size: asset.size, mimeType })
         if (!check.ok) {
           toast.error(check.message)
           continue
@@ -55,7 +60,7 @@ export function FilePickerButton({
           uri: asset.uri,
           name: asset.name,
           size: asset.size ?? 0,
-          mimeType: asset.mimeType ?? 'application/octet-stream',
+          mimeType: mimeType ?? 'application/octet-stream',
         })
       }
       const next = [...files, ...valid].slice(0, maxFiles)
@@ -95,11 +100,12 @@ export function FilePickerButton({
                   {file.name}
                 </Text>
                 <Text className="font-sans text-[11px]" style={{ color: colors.mutedForeground }}>
-                  {formatFileSize(file.size)}
+                  {file.size > 0 ? formatFileSize(file.size) : 'Chưa rõ dung lượng'}
                 </Text>
               </View>
               <Pressable
                 onPress={() => onChange(files.filter((_, i) => i !== idx))}
+                disabled={disabled}
                 hitSlop={8}
                 accessibilityLabel={`Gỡ tệp ${file.name}`}
               >

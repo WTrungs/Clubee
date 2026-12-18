@@ -1,12 +1,16 @@
-FROM node:24-alpine AS build
+FROM node:24-alpine AS deps
 WORKDIR /app
 
 COPY package.json package-lock.json ./
 RUN npm ci
 
+FROM deps AS dev
 COPY . .
-ARG VITE_USE_MOCK=true
-ENV VITE_USE_MOCK=$VITE_USE_MOCK
+EXPOSE 5173
+CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
+
+FROM deps AS build
+COPY . .
 RUN npm run build
 
 FROM nginx:1.28-alpine AS runtime

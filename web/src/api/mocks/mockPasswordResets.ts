@@ -39,6 +39,11 @@ export function issueResetLink(user: DbUser): DbPasswordReset {
   return reset
 }
 
+export function revokeResetLinks(user: DbUser): void {
+  const now = nowIso()
+  for (const reset of db.passwordResets) if (reset.userId === user.id && isOpen(reset)) reset.revokedAt = now
+}
+
 export const findResetLink = (token: string) => db.passwordResets.find((reset) => reset.token === token)
 
 /** Che phần tên của email, ví dụ `anh.nguyen@demo.test` thành `an***@demo.test`. */

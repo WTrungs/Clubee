@@ -19,7 +19,7 @@ export default defineConfig({
   server: {
     // Same origin as the Spring Boot API so the session cookie and CSRF token work without CORS.
     proxy: {
-      '/api': 'http://localhost:8080',
+      '/api': process.env.API_PROXY_TARGET ?? 'http://localhost:8080',
     },
   },
   build: {

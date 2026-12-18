@@ -1,0 +1,40 @@
+package com.clubee.server.modules.term.service;
+
+import com.clubee.server.modules.term.api.TermApi;
+import com.clubee.server.modules.term.api.TermStatus;
+import com.clubee.server.modules.term.api.TermView;
+import com.clubee.server.modules.term.entity.Term;
+import com.clubee.server.modules.term.repository.TermRepository;
+import java.time.LocalDate;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+class TermService implements TermApi {
+
+	private final TermRepository termRepository;
+
+	TermService(TermRepository termRepository) {
+		this.termRepository = termRepository;
+	}
+
+	@Override
+	@Transactional
+	public TermView startFirstTerm(UUID clubId, LocalDate startOn, UUID createdBy) {
+		return toView(termRepository.saveAndFlush(Term.firstTerm(clubId, startOn, createdBy)));
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public Optional<TermView> findCurrent(UUID clubId) {
+		return termRepository.findByClubIdAndStatusIn(clubId, TermStatus.CURRENT).map(TermService::toView);
+	}
+
+	private static TermView toView(Term term) {
+		return new TermView(term.getId(), term.getClubId(), term.getName(), term.getStartOn(), term.getEndOn(),
+			term.getStatus());
+	}
+
+}
