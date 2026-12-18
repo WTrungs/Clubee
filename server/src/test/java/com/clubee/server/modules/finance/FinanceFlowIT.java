@@ -3,6 +3,7 @@ package com.clubee.server.modules.finance;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.clubee.server.TestcontainersConfig;
+import com.clubee.server.common.config.ClockConfig;
 import com.clubee.server.modules.account.entity.Account;
 import com.clubee.server.modules.account.repository.AccountRepository;
 import com.clubee.server.modules.file.service.InMemoryObjectStoreConfig;
@@ -148,6 +149,92 @@ class FinanceFlowIT {
 			"{\"action\": \"SETTLE\", \"version\": 0}")).path("code").asString()).isEqualTo("INVALID_TRANSITION");
 		assertThat(json(member.send("POST", base + "/funds/" + fundId + "/transitions",
 			"{\"action\": \"SETTLE\", \"version\": 0}")).path("code").asString()).isEqualTo("FORBIDDEN");
+	}
+
+	@Test
+	void duesCampaignCollectsIntoGeneralFund() throws Exception {
+		String marker = UUID.randomUUID().toString().substring(0, 8);
+		Session president = signUp("dues-president-" + marker + "@example.com");
+		Session treasurer = signUp("dues-treasurer-" + marker + "@example.com");
+		Session member = signUp("dues-member-" + marker + "@example.com");
+		HttpResponse<String> created = president.send("POST", "/clubs", """
+			{"name": "CLB Đóng Quỹ %s", "shortName": "DQ", "field": "Học thuật", "description": "Câu lạc bộ thử đóng quỹ."}
+			""".formatted(marker));
+		assertThat(created.statusCode()).isEqualTo(201);
+		String clubId = json(created).path("id").asString();
+		UUID club = UUID.fromString(clubId);
+		join(club, treasurer, PositionRole.TREASURER, ScopeType.CLUB, club);
+		join(club, member, null, null, null);
+		String base = "/clubs/" + clubId;
+		LocalDate today = LocalDate.now(ClockConfig.ZONE);
+		String memberId = accountRepository.findByEmailIgnoreCase(member.email).orElseThrow().getId().toString();
+		String presidentId = accountRepository.findByEmailIgnoreCase(president.email).orElseThrow().getId().toString();
+		String open = """
+			{"name": "Học kỳ 1", "amount": 50000, "dueOn": "%s",
+			 "exemptions": [{"userId": "%s", "kind": "REDUCED", "amount": 30000, "reason": "Hoàn cảnh khó khăn"}]}
+			""".formatted(today.plusDays(7), memberId);
+
+		assertThat(json(member.send("GET", base + "/dues-campaigns", null)).path("code").asString())
+			.isEqualTo("FORBIDDEN");
+		assertThat(president.send("POST", base + "/dues-campaigns", open).statusCode()).isEqualTo(403);
+		assertThat(json(treasurer.send("GET", base + "/dues-candidates?q=tran", null)).size()).isEqualTo(3);
+		HttpResponse<String> opened = treasurer.send("POST", base + "/dues-campaigns", open);
+		assertThat(opened.statusCode()).isEqualTo(201);
+		JsonNode campaign = json(opened);
+		assertThat(campaign.path("memberCount").asInt()).isEqualTo(3);
+		assertThat(campaign.path("expectedAmount").asLong()).isEqualTo(130_000);
+		assertThat(campaign.path("allowedActions").toString()).contains("EDIT_AMOUNT");
+		String items = base + "/dues-campaigns/" + campaign.path("id").asString() + "/items";
+
+		JsonNode memberItem = itemOf(json(treasurer.send("GET", items, null)), memberId);
+		assertThat(memberItem.path("exemption").path("kind").asString()).isEqualTo("REDUCED");
+		String payment = "{\"amount\": 30000, \"paidOn\": \"%s\", \"version\": %d}".formatted(today,
+			memberItem.path("version").asLong());
+		HttpResponse<String> paid = treasurer.send("POST", items + "/" + memberItem.path("id").asString() + "/payments",
+			payment);
+		assertThat(paid.statusCode()).isEqualTo(201);
+		assertThat(json(paid).path("status").asString()).isEqualTo("PAID");
+		assertThat(json(treasurer.send("POST", items + "/" + memberItem.path("id").asString() + "/payments", payment))
+			.path("code").asString()).isEqualTo("VERSION_CONFLICT");
+
+		String campaignPath = base + "/dues-campaigns/" + campaign.path("id").asString();
+		JsonNode detail = json(treasurer.send("GET", campaignPath, null));
+		assertThat(detail.path("hasPayments").asBoolean()).isTrue();
+		assertThat(detail.path("collectedAmount").asLong()).isEqualTo(30_000);
+		assertThat(json(treasurer.send("PATCH", campaignPath,
+			"{\"amount\": 60000, \"version\": %d}".formatted(detail.path("version").asLong())))
+			.path("code").asString()).isEqualTo("HAS_PAYMENTS");
+		assertThat(json(treasurer.send("GET", base + "/funds", null)).path("content").get(0).path("balance").asLong())
+			.isEqualTo(30_000);
+		assertThat(json(member.send("GET", base + "/transactions?category=MEMBER_DUES", null))
+			.path("totalElements").asInt()).isEqualTo(1);
+
+		JsonNode mine = json(member.send("GET", "/me/dues", null));
+		assertThat(mine.size()).isEqualTo(1);
+		assertThat(mine.get(0).path("status").asString()).isEqualTo("PAID");
+		assertThat(mine.get(0).path("campaign").path("clubName").asString()).startsWith("CLB Đóng Quỹ");
+		assertThat(mine.get(0).path("payments").get(0).path("amount").asLong()).isEqualTo(30_000);
+
+		JsonNode closed = json(treasurer.send("POST", campaignPath + "/closure",
+			"{\"version\": %d}".formatted(detail.path("version").asLong())));
+		assertThat(closed.path("status").asString()).isEqualTo("CLOSED");
+		assertThat(closed.path("allowedActions").size()).isZero();
+		JsonNode presidentItem = itemOf(json(treasurer.send("GET", items + "?status=UNPAID", null)), presidentId);
+		assertThat(json(treasurer.send("POST", items + "/" + presidentItem.path("id").asString() + "/payments",
+			"{\"amount\": 1000, \"paidOn\": \"%s\", \"version\": %d}".formatted(today,
+				presidentItem.path("version").asLong()))).path("code").asString()).isEqualTo("CAMPAIGN_CLOSED");
+		assertThat(json(president.send("GET", base + "/dues-campaigns?status=CLOSED", null)).path("totalElements")
+			.asInt()).isEqualTo(1);
+		assertThat(president.send("GET", base + "/dues-campaigns?status=NOPE", null).statusCode()).isEqualTo(400);
+	}
+
+	private static JsonNode itemOf(JsonNode page, String accountId) {
+		for (JsonNode item : page.path("content")) {
+			if (item.path("member").path("id").asString().equals(accountId)) {
+				return item;
+			}
+		}
+		throw new AssertionError("Không thấy dòng của người này trong đợt đóng quỹ");
 	}
 
 	private void join(UUID clubId, Session session, PositionRole role, ScopeType scopeType, UUID scopeId) {

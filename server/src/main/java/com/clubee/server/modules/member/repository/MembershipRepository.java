@@ -21,4 +21,6 @@ public interface MembershipRepository extends Repository<Membership, UUID> {
 
 	long countByClubIdAndStatusIn(UUID clubId, Collection<MemberStatus> statuses);
 
+	List<Membership> findByClubIdAndStatusIn(UUID clubId, Collection<MemberStatus> statuses);
+
 }
