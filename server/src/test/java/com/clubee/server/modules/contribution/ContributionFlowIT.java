@@ -12,18 +12,21 @@ import com.clubee.server.modules.club.repository.ClubSettingsRepository;
 import com.clubee.server.modules.file.service.InMemoryObjectStoreConfig;
 import com.clubee.server.modules.member.entity.Membership;
 import com.clubee.server.modules.member.repository.MembershipRepository;
+import java.io.ByteArrayInputStream;
 import java.net.CookieManager;
 import java.net.HttpCookie;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -139,6 +142,22 @@ class ContributionFlowIT {
 		assertThat(ranks).containsExactly(1, 1, 3);
 		assertThat(board.path("me").path("isMe").asBoolean()).isTrue();
 		assertThat(board.path("me").path("rank").asInt()).isEqualTo(1);
+
+		String export = base + "/contribution-report/export?" + month + "&format=";
+		assertThat(json(an.send("GET", export + "xlsx", null)).path("code").asString()).isEqualTo("FORBIDDEN");
+		HttpResponse<String> badFormat = president.send("GET", export + "csv", null);
+		assertThat(badFormat.statusCode()).isEqualTo(400);
+		assertThat(json(badFormat).path("errors").toString()).contains("format");
+		HttpResponse<byte[]> xlsx = president.download(export + "xlsx");
+		assertThat(xlsx.statusCode()).isEqualTo(200);
+		assertThat(xlsx.headers().firstValue("Content-Disposition").orElseThrow()).contains("diem-dong-gop-clb-diem-");
+		try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(xlsx.body()))) {
+			assertThat(workbook.getSheet("Tổng hợp").getRow(4).getCell(0).getNumericCellValue()).isEqualTo(1);
+			assertThat(workbook.getSheet("Chi tiết").getLastRowNum()).isEqualTo(5);
+		}
+		HttpResponse<byte[]> pdf = president.download(export + "pdf");
+		assertThat(pdf.headers().firstValue("Content-Type").orElseThrow()).isEqualTo("application/pdf");
+		assertThat(new String(pdf.body(), 0, 5, StandardCharsets.US_ASCII)).isEqualTo("%PDF-");
 	}
 
 	private void enableLeaderboard(UUID clubId) {
@@ -209,6 +228,10 @@ class ContributionFlowIT {
 					? HttpRequest.BodyPublishers.noBody()
 					: HttpRequest.BodyPublishers.ofString(body));
 			return client.send(request.build(), HttpResponse.BodyHandlers.ofString());
+		}
+
+		HttpResponse<byte[]> download(String path) throws Exception {
+			return client.send(request(path).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
 		}
 
 		HttpRequest.Builder request(String path) {

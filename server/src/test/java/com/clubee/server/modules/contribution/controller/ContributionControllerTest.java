@@ -9,6 +9,8 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -16,6 +18,7 @@ import com.clubee.server.common.config.SecurityConfig;
 import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.common.exception.ErrorCode;
 import com.clubee.server.common.exception.ProblemFactory;
+import com.clubee.server.common.export.ExportedFile;
 import com.clubee.server.common.security.CurrentUser;
 import com.clubee.server.common.security.ProblemAccessDeniedHandler;
 import com.clubee.server.common.security.ProblemAuthenticationEntryPoint;
@@ -28,6 +31,7 @@ import com.clubee.server.modules.contribution.dto.LeaderboardRowResponse;
 import com.clubee.server.modules.contribution.dto.PersonRefResponse;
 import com.clubee.server.modules.contribution.dto.UpdateContributionRulesRequest;
 import com.clubee.server.modules.contribution.entity.ContributionSource;
+import com.clubee.server.modules.contribution.service.ContributionExportService;
 import com.clubee.server.modules.contribution.service.ContributionRulesService;
 import com.clubee.server.modules.contribution.service.ContributionService;
 import com.clubee.server.modules.report.api.ReportPeriodQuery;
@@ -72,6 +76,9 @@ class ContributionControllerTest {
 
 	@MockitoBean
 	private ContributionService contributionService;
+
+	@MockitoBean
+	private ContributionExportService exportService;
 
 	@Test
 	void rulesNeedSession() throws Exception {
@@ -170,6 +177,23 @@ class ContributionControllerTest {
 			.andExpect(status().isOk());
 		verify(contributionService).mine(USER.id(), CLUB_ID.toString(), new ReportPeriodQuery("TERM", "t1", null,
 			null));
+	}
+
+	@Test
+	void exportDownloadsFileWithoutCaching() throws Exception {
+		byte[] bytes = { 1, 2, 3 };
+		when(exportService.export(CLUB_ID, USER.id(), "pdf", new ReportPeriodQuery("MONTH", "2026-12", null, null)))
+			.thenReturn(new ExportedFile(bytes, "diem-dong-gop-clb-guitar-2026-12-18.pdf", "application/pdf"));
+
+		mockMvc.perform(get("/api/v1/clubs/{clubId}/contribution-report/export", CLUB_ID).with(user())
+			.param("format", "pdf").param("period", "MONTH").param("key", "2026-12"))
+			.andExpect(status().isOk())
+			.andExpect(header().string("Content-Type", "application/pdf"))
+			.andExpect(header().string("Content-Disposition",
+				"attachment; filename=\"diem-dong-gop-clb-guitar-2026-12-18.pdf\"; "
+					+ "filename*=UTF-8''diem-dong-gop-clb-guitar-2026-12-18.pdf"))
+			.andExpect(header().string("Cache-Control", "no-store"))
+			.andExpect(content().bytes(bytes));
 	}
 
 	private static RequestPostProcessor user() {
