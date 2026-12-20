@@ -1,11 +1,10 @@
 package com.clubee.server.modules.finance.service;
 
+import com.clubee.server.common.exception.FieldErrors;
 import com.clubee.server.common.response.PageResponse;
-import com.clubee.server.modules.club.api.ClubQuery;
+import com.clubee.server.common.response.Pages;
 import com.clubee.server.modules.finance.dto.FinanceReportResponse;
 import com.clubee.server.modules.finance.dto.PersonRefResponse;
-import com.clubee.server.modules.finance.dto.ReportPeriodOptionResponse;
-import com.clubee.server.modules.finance.dto.ReportPeriodsResponse;
 import com.clubee.server.modules.finance.dto.UnpaidDuesRowResponse;
 import com.clubee.server.modules.finance.entity.AdvanceStatus;
 import com.clubee.server.modules.finance.entity.DuesCampaign;
@@ -20,7 +19,10 @@ import com.clubee.server.modules.finance.repository.DuesItemRepository;
 import com.clubee.server.modules.finance.repository.FinanceTransactionRepository;
 import com.clubee.server.modules.finance.repository.FundRepository;
 import com.clubee.server.modules.org.api.Permission;
-import com.clubee.server.modules.term.api.TermApi;
+import com.clubee.server.modules.report.api.ReportPeriodApi;
+import com.clubee.server.modules.report.api.ReportPeriodQuery;
+import com.clubee.server.modules.report.api.ReportPeriods;
+import com.clubee.server.modules.report.api.ReportRange;
 import java.text.Collator;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -43,20 +45,14 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class FinanceReportService {
 
-	static final int CUSTOM_MAX_YEARS = 5;
-
 	static final int UNPAID_PAGE_SIZE = 20;
-
-	static final String CUSTOM = "CUSTOM";
 
 	private static final Set<FinanceCategory> REPORT_CATEGORIES = EnumSet.complementOf(
 		EnumSet.of(FinanceCategory.FUND_TRANSFER));
 
 	private final FinanceGate gate;
 
-	private final ClubQuery clubQuery;
-
-	private final TermApi termApi;
+	private final ReportPeriodApi periodApi;
 
 	private final FinanceTransactionRepository transactionRepository;
 
@@ -73,23 +69,25 @@ public class FinanceReportService {
 	private final Clock clock;
 
 	@Transactional(readOnly = true)
-	public ReportPeriodsResponse periods(UUID clubId, UUID accountId) {
-		return periodsOf(enter(clubId, accountId), LocalDate.now(clock));
+	public ReportPeriods periods(UUID clubId, UUID accountId) {
+		enter(clubId, accountId);
+		return periodApi.periods(clubId);
 	}
 
 	@Transactional(readOnly = true)
 	public FinanceReportResponse report(UUID clubId, UUID accountId, ReportQuery query) {
-		FinanceViewer viewer = enter(clubId, accountId);
+		enter(clubId, accountId);
 		LocalDate today = LocalDate.now(clock);
 		FieldErrors errors = new FieldErrors();
-		Optional<Range> range = rangeOf(viewer, query, today, errors);
+		Optional<ReportRange> range = periodApi.resolve(clubId,
+			new ReportPeriodQuery(query.period(), query.key(), query.from(), query.to()), errors);
 		Optional<FinanceCategory> category = Inputs.enumOf(FinanceCategory.class, query.category())
 			.filter(REPORT_CATEGORIES::contains);
 		errors.addIf(present(query.category()) && category.isEmpty(), "category",
 			"validation.finance.report.category");
 		errors.addIf(present(query.eventId()), "eventId", "validation.finance.report.eventId");
 		errors.throwIfAny();
-		Range period = range.orElseThrow();
+		ReportRange period = range.orElseThrow();
 		List<FinanceTransaction> rows = transactionRepository.findReportable(clubId, period.from(), period.to())
 			.stream()
 			.filter(row -> category.isEmpty() || row.getCategory() == category.get())
@@ -145,50 +143,6 @@ public class FinanceReportService {
 		return viewer;
 	}
 
-	private ReportPeriodsResponse periodsOf(FinanceViewer viewer, LocalDate today) {
-		return new ReportPeriodsResponse(ReportPeriods.months(today),
-			ReportPeriods.semesters(clubQuery.financeSettingsOf(viewer.clubId()), viewer.club().foundedOn(), today),
-			ReportPeriods.terms(termApi.listByClub(viewer.clubId()), today));
-	}
-
-	private Optional<Range> rangeOf(FinanceViewer viewer, ReportQuery query, LocalDate today, FieldErrors errors) {
-		String period = query.period() == null ? "" : query.period();
-		if (CUSTOM.equals(period)) {
-			Optional<LocalDate> from = Inputs.date(query.from());
-			Optional<LocalDate> to = Inputs.date(query.to());
-			errors.addIf(from.isEmpty(), "from", "validation.finance.report.from");
-			if (to.isEmpty()) {
-				errors.add("to", "validation.finance.report.to");
-			}
-			else if (from.isPresent() && from.get().isAfter(to.get())) {
-				errors.add("to", "validation.finance.report.toBeforeFrom");
-			}
-			else if (from.isPresent() && to.get().isAfter(from.get().plusYears(CUSTOM_MAX_YEARS))) {
-				errors.add("to", "validation.finance.report.tooLong");
-			}
-			if (!errors.isEmpty()) {
-				return Optional.empty();
-			}
-			return Optional.of(new Range(from.orElseThrow(), to.orElseThrow(), "Khoảng ngày tự chọn"));
-		}
-		if (!List.of(ReportPeriods.MONTH, ReportPeriods.SEMESTER, ReportPeriods.TERM).contains(period)) {
-			errors.add("period", "validation.finance.report.period");
-			return Optional.empty();
-		}
-		ReportPeriodsResponse periods = periodsOf(viewer, today);
-		List<ReportPeriodOptionResponse> options = switch (period) {
-			case ReportPeriods.MONTH -> periods.months();
-			case ReportPeriods.SEMESTER -> periods.semesters();
-			default -> periods.terms();
-		};
-		Optional<Range> range = options.stream()
-			.filter(option -> option.key().equals(query.key()))
-			.findFirst()
-			.map(option -> new Range(option.from(), option.to(), option.label()));
-		errors.addIf(range.isEmpty(), "key", "validation.finance.report.key");
-		return range;
-	}
-
 	private static List<FinanceReportResponse.CategoryRow> byCategory(List<FinanceTransaction> rows) {
 		return rows.stream()
 			.collect(Collectors.groupingBy(FinanceTransaction::getCategory))
@@ -218,7 +172,7 @@ public class FinanceReportService {
 			.toList();
 	}
 
-	private static List<FinanceReportResponse.MonthRow> byMonth(List<FinanceTransaction> rows, Range period) {
+	private static List<FinanceReportResponse.MonthRow> byMonth(List<FinanceTransaction> rows, ReportRange period) {
 		Map<YearMonth, List<FinanceTransaction>> grouped = rows.stream()
 			.collect(Collectors.groupingBy(row -> YearMonth.from(row.getOccurredOn())));
 		List<FinanceReportResponse.MonthRow> months = new ArrayList<>();
@@ -263,9 +217,6 @@ public class FinanceReportService {
 
 	private static boolean present(String value) {
 		return value != null && !value.isBlank();
-	}
-
-	private record Range(LocalDate from, LocalDate to, String label) {
 	}
 
 }

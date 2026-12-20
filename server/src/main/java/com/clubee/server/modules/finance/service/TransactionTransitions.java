@@ -3,6 +3,7 @@ package com.clubee.server.modules.finance.service;
 import com.clubee.server.common.config.ClockConfig;
 import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.common.exception.ErrorCode;
+import com.clubee.server.common.exception.FieldErrors;
 import com.clubee.server.modules.club.api.ClubQuery;
 import com.clubee.server.modules.finance.dto.TransactionDetailResponse;
 import com.clubee.server.modules.finance.dto.TransactionTransitionRequest;

@@ -69,6 +69,12 @@ class MembershipService implements MembershipQuery, MembershipProvisioning {
 	}
 
 	@Override
+	@Transactional(readOnly = true)
+	public boolean hasJoined(UUID clubId, UUID accountId) {
+		return membershipRepository.existsByClubIdAndAccountIdAndJoinedOnIsNotNull(clubId, accountId);
+	}
+
+	@Override
 	@Transactional
 	public MembershipView addFounder(UUID clubId, UUID accountId, LocalDate joinedOn) {
 		return toView(membershipRepository.saveAndFlush(Membership.founder(clubId, accountId, joinedOn)));

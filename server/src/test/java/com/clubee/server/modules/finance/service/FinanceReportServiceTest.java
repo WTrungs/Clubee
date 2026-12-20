@@ -16,6 +16,7 @@ import com.clubee.server.common.exception.ErrorCode;
 import com.clubee.server.common.response.PageResponse;
 import com.clubee.server.modules.club.api.ClubFinanceSettings;
 import com.clubee.server.modules.club.api.ClubQuery;
+import com.clubee.server.modules.club.api.ClubSnapshot;
 import com.clubee.server.modules.finance.dto.FinanceReportResponse;
 import com.clubee.server.modules.finance.dto.PersonRefResponse;
 import com.clubee.server.modules.finance.dto.UnpaidDuesRowResponse;
@@ -31,7 +32,9 @@ import com.clubee.server.modules.finance.repository.DuesCampaignRepository;
 import com.clubee.server.modules.finance.repository.DuesItemRepository;
 import com.clubee.server.modules.finance.repository.FinanceTransactionRepository;
 import com.clubee.server.modules.finance.repository.FundRepository;
+import com.clubee.server.modules.member.api.MembershipQuery;
 import com.clubee.server.modules.org.api.Permission;
+import com.clubee.server.modules.report.service.ReportPeriodService;
 import com.clubee.server.modules.term.api.TermApi;
 import com.clubee.server.modules.term.api.TermStatus;
 import com.clubee.server.modules.term.api.TermView;
@@ -39,6 +42,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -72,6 +76,9 @@ class FinanceReportServiceTest {
 	private TermApi termApi;
 
 	@Mock
+	private MembershipQuery membershipQuery;
+
+	@Mock
 	private FinanceTransactionRepository transactionRepository;
 
 	@Mock
@@ -93,8 +100,11 @@ class FinanceReportServiceTest {
 
 	@BeforeEach
 	void setUp() {
-		service = new FinanceReportService(gate, clubQuery, termApi, transactionRepository, fundRepository,
-			advanceRepository, campaignRepository, itemRepository, views, Clock.fixed(NOW, ClockConfig.ZONE));
+		Clock clock = Clock.fixed(NOW, ClockConfig.ZONE);
+		service = new FinanceReportService(gate, new ReportPeriodService(clubQuery, termApi, membershipQuery, clock),
+			transactionRepository, fundRepository, advanceRepository, campaignRepository, itemRepository, views, clock);
+		when(clubQuery.find(CLUB_ID)).thenReturn(Optional.of(new ClubSnapshot(CLUB_ID, "CLB Guitar",
+			LocalDate.of(2020, 9, 1), false)));
 		givenViewer(presidentId, FinanceFixtures.president());
 		givenViewer(treasurerId, FinanceFixtures.treasurer());
 		when(clubQuery.financeSettingsOf(CLUB_ID)).thenReturn(new ClubFinanceSettings(200_000, 14, "09-01", "02-01",
@@ -126,10 +136,10 @@ class FinanceReportServiceTest {
 				.containsOnlyKeys("period", "category", "eventId"));
 		assertThatThrownBy(() -> service.report(CLUB_ID, presidentId, custom("2026-12-31", "2026-01-01")))
 			.isInstanceOfSatisfying(BusinessException.class, error -> assertThat(error.getFieldErrorKeys())
-				.containsEntry("to", "validation.finance.report.toBeforeFrom"));
+				.containsEntry("to", "validation.report.toBeforeFrom"));
 		assertThatThrownBy(() -> service.report(CLUB_ID, presidentId, custom("2020-01-01", "2025-01-02")))
 			.isInstanceOfSatisfying(BusinessException.class, error -> assertThat(error.getFieldErrorKeys())
-				.containsEntry("to", "validation.finance.report.tooLong"));
+				.containsEntry("to", "validation.report.tooLong"));
 		assertThatThrownBy(() -> service.report(CLUB_ID, presidentId,
 			new ReportQuery("MONTH", "2024-01", null, null, null, null)))
 			.isInstanceOfSatisfying(BusinessException.class,

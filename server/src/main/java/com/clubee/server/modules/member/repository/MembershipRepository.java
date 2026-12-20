@@ -23,4 +23,6 @@ public interface MembershipRepository extends Repository<Membership, UUID> {
 
 	List<Membership> findByClubIdAndStatusIn(UUID clubId, Collection<MemberStatus> statuses);
 
+	boolean existsByClubIdAndAccountIdAndJoinedOnIsNotNull(UUID clubId, UUID accountId);
+
 }

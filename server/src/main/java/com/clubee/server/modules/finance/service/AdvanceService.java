@@ -2,7 +2,10 @@ package com.clubee.server.modules.finance.service;
 
 import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.common.exception.ErrorCode;
+import com.clubee.server.common.exception.FieldErrors;
 import com.clubee.server.common.response.PageResponse;
+import com.clubee.server.common.response.Pages;
+import com.clubee.server.common.text.SearchText;
 import com.clubee.server.modules.finance.dto.AdvanceDetailResponse;
 import com.clubee.server.modules.finance.dto.AdvanceSummaryResponse;
 import com.clubee.server.modules.finance.dto.PersonRefResponse;
@@ -11,7 +14,6 @@ import com.clubee.server.modules.finance.entity.Advance;
 import com.clubee.server.modules.finance.entity.AdvanceStatus;
 import com.clubee.server.modules.finance.entity.FinanceCategory;
 import com.clubee.server.modules.finance.entity.Fund;
-import com.clubee.server.modules.finance.entity.SearchText;
 import com.clubee.server.modules.finance.repository.AdvanceRepository;
 import com.clubee.server.modules.finance.repository.FundRepository;
 import com.clubee.server.modules.org.api.Permission;

@@ -71,6 +71,10 @@ class FinanceFlowIT {
 
 		assertThat(json(outsider.send("GET", base + "/funds", null)).path("code").asString())
 			.isEqualTo("NOT_A_MEMBER");
+		assertThat(json(outsider.send("GET", "/me/report-periods?clubId=" + clubId, null)).path("code").asString())
+			.isEqualTo("NOT_A_MEMBER");
+		assertThat(json(member.send("GET", "/me/report-periods?clubId=" + clubId, null)).path("months").size())
+			.isEqualTo(12);
 		JsonNode funds = json(member.send("GET", base + "/funds", null));
 		assertThat(funds.path("totalElements").asInt()).isEqualTo(1);
 		String fundId = funds.path("content").get(0).path("id").asString();

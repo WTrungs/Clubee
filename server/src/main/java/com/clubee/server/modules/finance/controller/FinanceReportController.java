@@ -3,10 +3,10 @@ package com.clubee.server.modules.finance.controller;
 import com.clubee.server.common.response.PageResponse;
 import com.clubee.server.common.security.CurrentUser;
 import com.clubee.server.modules.finance.dto.FinanceReportResponse;
-import com.clubee.server.modules.finance.dto.ReportPeriodsResponse;
 import com.clubee.server.modules.finance.dto.UnpaidDuesRowResponse;
 import com.clubee.server.modules.finance.service.FinanceReportService;
 import com.clubee.server.modules.finance.service.ReportQuery;
+import com.clubee.server.modules.report.api.ReportPeriods;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -24,7 +24,7 @@ public class FinanceReportController {
 	private final FinanceReportService reportService;
 
 	@GetMapping("/periods")
-	ReportPeriodsResponse periods(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID clubId) {
+	ReportPeriods periods(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID clubId) {
 		return reportService.periods(clubId, user.id());
 	}
 

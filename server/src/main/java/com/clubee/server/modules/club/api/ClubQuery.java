@@ -13,4 +13,6 @@ public interface ClubQuery {
 
 	Map<UUID, String> namesOf(Collection<UUID> clubIds);
 
+	boolean contributionLeaderboardEnabled(UUID clubId);
+
 }
