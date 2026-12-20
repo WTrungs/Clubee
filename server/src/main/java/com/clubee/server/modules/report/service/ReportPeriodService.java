@@ -3,6 +3,7 @@ package com.clubee.server.modules.report.service;
 import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.common.exception.ErrorCode;
 import com.clubee.server.common.exception.FieldErrors;
+import com.clubee.server.common.text.QueryParams;
 import com.clubee.server.modules.club.api.ClubQuery;
 import com.clubee.server.modules.club.api.ClubSnapshot;
 import com.clubee.server.modules.member.api.MembershipQuery;
@@ -14,7 +15,6 @@ import com.clubee.server.modules.report.api.ReportRange;
 import com.clubee.server.modules.term.api.TermApi;
 import java.time.Clock;
 import java.time.LocalDate;
-import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -48,7 +48,7 @@ public class ReportPeriodService implements ReportPeriodApi {
 
 	@Transactional(readOnly = true)
 	public ReportPeriods myPeriods(String clubId, UUID accountId) {
-		Optional<ClubSnapshot> club = uuid(clubId).flatMap(clubQuery::find)
+		Optional<ClubSnapshot> club = QueryParams.uuid(clubId).flatMap(clubQuery::find)
 			.filter(found -> membershipQuery.hasJoined(found.id(), accountId));
 		return periodsOf(club.orElseThrow(() -> new BusinessException(ErrorCode.NOT_A_MEMBER)));
 	}
@@ -79,8 +79,8 @@ public class ReportPeriodService implements ReportPeriodApi {
 	}
 
 	private static Optional<ReportRange> custom(ReportPeriodQuery query, FieldErrors errors) {
-		Optional<LocalDate> from = date(query.from());
-		Optional<LocalDate> to = date(query.to());
+		Optional<LocalDate> from = QueryParams.date(query.from());
+		Optional<LocalDate> to = QueryParams.date(query.to());
 		boolean valid = true;
 		if (from.isEmpty()) {
 			errors.add("from", "validation.report.from");
@@ -107,30 +107,6 @@ public class ReportPeriodService implements ReportPeriodApi {
 		return new ReportPeriods(PeriodCalendar.months(today),
 			PeriodCalendar.semesters(clubQuery.financeSettingsOf(club.id()), club.foundedOn(), today),
 			PeriodCalendar.terms(termApi.listByClub(club.id()), today));
-	}
-
-	private static Optional<UUID> uuid(String value) {
-		if (value == null || value.isBlank()) {
-			return Optional.empty();
-		}
-		try {
-			return Optional.of(UUID.fromString(value.strip()));
-		}
-		catch (IllegalArgumentException ex) {
-			return Optional.empty();
-		}
-	}
-
-	private static Optional<LocalDate> date(String value) {
-		if (value == null || value.isBlank()) {
-			return Optional.empty();
-		}
-		try {
-			return Optional.of(LocalDate.parse(value.strip()));
-		}
-		catch (DateTimeParseException ex) {
-			return Optional.empty();
-		}
 	}
 
 }
