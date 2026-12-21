@@ -64,6 +64,8 @@ public class TransactionService {
 
 	private final AccountDirectory accountDirectory;
 
+	private final FinanceAudit financeAudit;
+
 	private final Clock clock;
 
 	@Transactional(readOnly = true)
@@ -119,6 +121,7 @@ public class TransactionService {
 			case EXPENSE -> proposeExpense(viewer, fund, request);
 			default -> createAdjustment(viewer, fund, request);
 		};
+		financeAudit.created(created, fund, accountId);
 		return views.detail(viewer, created, null);
 	}
 

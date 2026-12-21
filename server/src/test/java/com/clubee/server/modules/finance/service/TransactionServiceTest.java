@@ -74,10 +74,13 @@ class TransactionServiceTest {
 
 	private TransactionService service;
 
+	@Mock
+	private FinanceAudit financeAudit;
+
 	@BeforeEach
 	void setUp() {
 		service = new TransactionService(gate, generalFunds, fundRepository, transactionRepository, vouchers, views,
-			accountDirectory, Clock.fixed(NOW, ClockConfig.ZONE));
+			accountDirectory, financeAudit, Clock.fixed(NOW, ClockConfig.ZONE));
 		when(generalFunds.ensure(CLUB_ID)).thenReturn(fund);
 		when(fundRepository.findByIdAndClubId(fund.getId(), CLUB_ID)).thenReturn(Optional.of(fund));
 		when(vouchers.resolve(any(), any(), anyInt(), anyString(), any())).thenReturn(List.of());
@@ -95,6 +98,7 @@ class TransactionServiceTest {
 		assertThat(saved.getValue().getStatus()).isEqualTo(TransactionStatus.POSTED);
 		assertThat(saved.getValue().getPosterId()).isEqualTo(treasurerId);
 		assertThat(saved.getValue().getCategory()).isEqualTo(FinanceCategory.SPONSORSHIP);
+		verify(financeAudit).created(saved.getValue(), fund, treasurerId);
 	}
 
 	@Test

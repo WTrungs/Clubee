@@ -98,10 +98,13 @@ class AdvanceTransitionsTest {
 
 	private Advance advance;
 
+	@Mock
+	private FinanceAudit financeAudit;
+
 	@BeforeEach
 	void setUp() {
 		transitions = new AdvanceTransitions(gate, advanceService, advanceRepository, lineRepository, fundRepository,
-			transactionRepository, attachmentRepository, vouchers, advanceViews, views,
+			transactionRepository, attachmentRepository, vouchers, advanceViews, views, financeAudit,
 			Clock.fixed(NOW, ClockConfig.ZONE));
 		advance = FinanceFixtures.advance(fund, requesterId, 200_000);
 		givenViewer(requesterId, FinanceFixtures.departmentLead());

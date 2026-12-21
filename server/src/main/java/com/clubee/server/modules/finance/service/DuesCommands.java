@@ -69,6 +69,8 @@ public class DuesCommands {
 
 	private final MembershipQuery membershipQuery;
 
+	private final FinanceAudit financeAudit;
+
 	private final Clock clock;
 
 	@Transactional
@@ -226,6 +228,7 @@ public class DuesCommands {
 		FinanceTransaction income = transactionRepository.saveAndFlush(FinanceTransaction.income(fund,
 			request.amount(), FinanceCategory.MEMBER_DUES, describe(campaign, item), paidOn.orElseThrow(), accountId,
 			now));
+		financeAudit.created(income, fund, accountId);
 		item.recordPayment(request.amount());
 		DuesItem saved = itemRepository.saveAndFlush(item);
 		paymentRepository.saveAndFlush(

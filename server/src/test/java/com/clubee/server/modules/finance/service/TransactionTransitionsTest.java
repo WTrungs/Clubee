@@ -75,10 +75,13 @@ class TransactionTransitionsTest {
 
 	private TransactionTransitions transitions;
 
+	@Mock
+	private FinanceAudit financeAudit;
+
 	@BeforeEach
 	void setUp() {
 		transitions = new TransactionTransitions(gate, transactionService, fundRepository, transactionRepository,
-			vouchers, views, clubQuery, Clock.fixed(NOW, ClockConfig.ZONE));
+			vouchers, views, clubQuery, financeAudit, Clock.fixed(NOW, ClockConfig.ZONE));
 		when(fundRepository.findByIdAndClubId(fund.getId(), CLUB_ID)).thenReturn(Optional.of(fund));
 		when(transactionRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
 		when(vouchers.resolve(any(), any(), anyInt(), anyString(), any())).thenReturn(List.of());
@@ -162,6 +165,8 @@ class TransactionTransitionsTest {
 		assertThat(supplement.getStatus()).isEqualTo(TransactionStatus.PROPOSED);
 		assertThat(supplement.getProposerId()).isEqualTo(proposerId);
 		assertThat(supplement.getSupplementOfId()).isEqualTo(expense.getId());
+		verify(financeAudit).created(supplement, fund, treasurerId);
+		verify(financeAudit).statusChanged(expense, fund, TransactionStatus.APPROVED, treasurerId, null);
 	}
 
 	@Test
@@ -176,6 +181,18 @@ class TransactionTransitionsTest {
 		assertThat(decrease.getStatus()).isEqualTo(TransactionStatus.POSTED);
 		assertThat(decrease.getApproverId()).isEqualTo(presidentId);
 		assertThat(decrease.getPosterId()).isEqualTo(treasurerId);
+		verify(financeAudit).statusChanged(decrease, fund, TransactionStatus.PROPOSED, presidentId, null);
+	}
+
+	@Test
+	void rejectionIsLoggedWithItsReason() {
+		FinanceTransaction proposal = given(FinanceFixtures.proposal(fund, proposerId, 50_000), presidentId,
+			FinanceFixtures.president());
+
+		transitions.transition(CLUB_ID, proposal.getId(), presidentId,
+			new TransactionTransitionRequest("REJECT", 3L, "  Thiếu báo giá  ", null, null, null, null));
+
+		verify(financeAudit).statusChanged(proposal, fund, TransactionStatus.PROPOSED, presidentId, "Thiếu báo giá");
 	}
 
 	@Test
@@ -186,6 +203,7 @@ class TransactionTransitionsTest {
 		assertError(() -> transitions.transition(CLUB_ID, proposal.getId(), presidentId, request("WITHDRAW", 3)),
 			ErrorCode.FORBIDDEN);
 		verify(transactionRepository, never()).saveAndFlush(any());
+		verify(financeAudit, never()).statusChanged(any(), any(), any(), any(), any());
 	}
 
 	private FinanceTransaction approvedExpense(long amount) {

@@ -98,10 +98,13 @@ class DuesCommandsTest {
 
 	private DuesCommands commands;
 
+	@Mock
+	private FinanceAudit financeAudit;
+
 	@BeforeEach
 	void setUp() {
 		commands = new DuesCommands(gate, campaignRepository, itemRepository, paymentRepository,
-			transactionRepository, generalFunds, duesViews, views, membershipQuery,
+			transactionRepository, generalFunds, duesViews, views, membershipQuery, financeAudit,
 			Clock.fixed(NOW, ClockConfig.ZONE));
 		givenViewer(treasurerId, FinanceFixtures.treasurer());
 		when(generalFunds.ensure(CLUB_ID)).thenReturn(fund);
