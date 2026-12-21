@@ -16,6 +16,9 @@ public interface AccountRepository extends Repository<Account, UUID> {
 
 	Optional<Account> findById(UUID id);
 
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	Optional<Account> findForUpdateById(UUID id);
+
 	List<Account> findByIdIn(Collection<UUID> ids);
 
 	Optional<Account> findByEmailIgnoreCase(String email);

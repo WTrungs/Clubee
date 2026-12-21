@@ -50,6 +50,15 @@ public class Account extends BaseEntity {
 	@Column(name = "profile_version", nullable = false)
 	private long profileVersion;
 
+	@Column(name = "notification_channels", length = 20)
+	private String notificationChannels;
+
+	@Column(name = "notification_version", nullable = false)
+	private long notificationVersion;
+
+	@Column(name = "notification_updated_at")
+	private Instant notificationUpdatedAt;
+
 	public static Account register(String email, String fullName, String passwordHash) {
 		Account account = new Account();
 		account.email = email;
@@ -103,6 +112,12 @@ public class Account extends BaseEntity {
 
 	public void recordLogin(Instant at) {
 		lastLoginAt = at;
+	}
+
+	public void updateNotificationPreferences(String channels, Instant at) {
+		notificationChannels = channels;
+		notificationVersion++;
+		notificationUpdatedAt = at;
 	}
 
 }

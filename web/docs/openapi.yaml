@@ -5890,7 +5890,7 @@ paths:
       operationId: getNotificationPreferences
       summary: Tùy chọn thông báo (FR-ACC-07)
       description: |
-        Email và push theo từng loại thông báo (9 loại của hộp thông báo). Chưa lưu lần nào thì bật hết, `version` 0.
+        Email và push theo từng loại thông báo (10 loại của hộp thông báo). Chưa lưu lần nào thì bật hết, `version` 0.
         Thông báo trong hệ thống luôn bật, không có trong tùy chọn. Push chỉ gửi tới ứng dụng Android (FR-NOT-04).
       responses:
         '200':
@@ -5904,7 +5904,7 @@ paths:
       operationId: updateNotificationPreferences
       summary: Lưu tùy chọn thông báo (FR-ACC-07)
       description: |
-        Gửi đủ 9 loại, mỗi loại một lần. Từ đó mỗi thông báo mới ghi kênh sẽ gửi cho từng người nhận theo tùy chọn của họ;
+        Gửi đủ 10 loại, mỗi loại một lần. Khi module thông báo tích hợp, mỗi thông báo mới ghi kênh sẽ gửi cho từng người nhận theo tùy chọn của họ;
         thông báo gửi tay chỉ có email khi người gửi chọn gửi kèm email và người nhận bật email.
         Lỗi theo thứ tự: 403 `CSRF`; 409 `VERSION_CONFLICT`; 400 `VALIDATION` (`categories`).
       security:

@@ -3,6 +3,7 @@ package com.clubee.server.modules.account;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.clubee.server.TestcontainersConfig;
+import com.clubee.server.modules.account.dto.NotificationCategory;
 import com.clubee.server.modules.account.entity.Account;
 import com.clubee.server.modules.account.repository.AccountRepository;
 import com.clubee.server.modules.account.service.PasswordService;
@@ -19,6 +20,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.Arrays;
+import java.util.stream.Collectors;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.IntStream;
@@ -53,6 +56,35 @@ class AccountFlowIT {
 	private final CookieManager cookies = new CookieManager();
 
 	private final HttpClient client = HttpClient.newBuilder().cookieHandler(cookies).build();
+
+	@Test
+	void notificationPreferencesPersistAndRejectStaleWrites() throws Exception {
+		assertThat(send("GET", "/me/notification-preferences", null).statusCode()).isEqualTo(401);
+		assertThat(send("POST", "/auth/register", """
+			{"fullName":"Nguyễn Tâm","email":"notification-flow@example.com","password":"matkhau123"}
+			""").statusCode()).isEqualTo(201);
+		assertThat(send("POST", "/auth/email-verifications/" + mailedToken("notification-flow@example.com", "verify-email")
+			+ "/completion", null).statusCode()).isEqualTo(204);
+		assertThat(send("POST", "/auth/login", """
+			{"email":"notification-flow@example.com","password":"matkhau123"}
+			""").statusCode()).isEqualTo(200);
+		var initial = json(send("GET", "/me/notification-preferences", null));
+		assertThat(initial.path("version").asInt()).isZero();
+		assertThat(initial.path("categories").size()).isEqualTo(10);
+		String categories = Arrays.stream(NotificationCategory.values())
+			.map(category -> "{\"category\":\"" + category + "\",\"email\":"
+				+ (category != NotificationCategory.TASK) + ",\"push\":true}")
+			.collect(Collectors.joining(",", "[", "]"));
+		String body = "{\"categories\":" + categories + ",\"version\":0}";
+		assertThat(send("PUT", "/me/notification-preferences", body, null).statusCode()).isEqualTo(403);
+		var updated = send("PUT", "/me/notification-preferences", body);
+		assertThat(updated.statusCode()).isEqualTo(200);
+		assertThat(json(updated).path("version").asInt()).isEqualTo(1);
+		assertThat(send("PUT", "/me/notification-preferences", body).statusCode()).isEqualTo(409);
+		var persisted = json(send("GET", "/me/notification-preferences", null));
+		assertThat(persisted.path("version").asInt()).isEqualTo(1);
+		assertThat(persisted.path("categories").get(1).path("email").asBoolean()).isFalse();
+	}
 
 	@Test
 	void registerLoginMeLogout() throws Exception {
