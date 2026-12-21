@@ -4,11 +4,11 @@ info:
   version: 0.1.0-draft
   summary: Bản nháp hợp đồng REST giữa web và backend Spring Boot.
   description: |
-    Viết theo mock MSW ở `src/api/mocks/handlers/`. Test `src/api/mocks/openapiSync.test.ts` kiểm tra mọi route mock
-    đều có ở đây và ngược lại.
+    Test `src/api/mocks/openapiSync.test.ts` kiểm tra route mock khớp các operation đã triển khai trong hợp đồng.
+    Operation đánh dấu `x-planned: true` là hợp đồng dự kiến, chưa có mock hoặc backend.
 
     Quy ước chung (phân trang, Problem Details, CSRF, `version` + 409, `allowedActions`): `docs/apiConventions.md`.
-    Khi backend có spec do springdoc sinh thì spec đó là nguồn chuẩn; chỗ nào khác thì sửa mock và client trong `src/api/`.
+    Tài liệu yêu cầu dự án là nguồn chuẩn; OpenAPI, backend, mock và client cần được đối chiếu với tài liệu đó.
 
     - Ngày giờ ISO 8601 có offset (`2026-11-02T18:30:00+07:00`); ngày không có giờ dạng `2026-11-02`.
     - Không có `DELETE` cho dữ liệu nghiệp vụ (BR-DATA-01): ẩn, đóng, hủy là chuyển trạng thái.
@@ -278,6 +278,125 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/SchoolLocation' }
+  /clubs/{clubId}/presidency-transfer-requests:
+    post:
+      x-planned: true
+      tags: [ACC]
+      operationId: requestPresidencyTransfer
+      summary: Yêu cầu chuyển quyền chủ nhiệm cưỡng chế (FR-ACC-08)
+      description: |
+        Thành viên Chính thức của CLB gửi yêu cầu kèm lý do. Chỉ đủ điều kiện khi mọi người đang giữ role có cả quyền
+        Sửa role và Gán chức vụ không đăng nhập quá 30 ngày; người chưa từng đăng nhập được tính từ lúc tạo tài khoản.
+        Không xác định được người giữ quyền thì chặn và yêu cầu kiểm tra dữ liệu. Phần thực thi chờ MEM, ORG và NOT.
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - name: clubId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 1 }
+      responses:
+        '201':
+          description: Yêu cầu đã được ghi nhận và chờ admin xử lý.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PresidencyTransferRequest' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+  /admin/presidency-transfer-requests:
+    get:
+      x-planned: true
+      tags: [ACC]
+      operationId: listPresidencyTransferRequests
+      summary: Yêu cầu chuyển quyền chủ nhiệm chờ xử lý (FR-ACC-08)
+      description: Chỉ admin; không trả dữ liệu nội bộ CLB ngoài thông tin của yêu cầu.
+      responses:
+        '200':
+          description: Các yêu cầu chờ xử lý.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/PresidencyTransferRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/presidency-transfer-requests/{requestId}/candidates:
+    get:
+      x-planned: true
+      tags: [ACC]
+      operationId: listPresidencyTransferCandidates
+      summary: Thành viên chính thức được chọn làm Chủ nhiệm (FR-ACC-08)
+      description: Chỉ admin đang xử lý yêu cầu; chỉ trả thành viên Chính thức của CLB thuộc yêu cầu đó.
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Danh sách ứng viên, chỉ gồm mã tài khoản và họ tên.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [accountId, fullName]
+                  properties:
+                    accountId: { type: string, format: uuid }
+                    fullName: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/presidency-transfer-requests/{requestId}/completion:
+    post:
+      x-planned: true
+      tags: [ACC]
+      operationId: completePresidencyTransfer
+      summary: Chuyển quyền chủ nhiệm cưỡng chế (FR-ACC-08)
+      description: |
+        Chỉ admin xử lý yêu cầu đang chờ. Kiểm tra lại điều kiện 30 ngày và tư cách Chính thức của người được chọn
+        ngay trước khi gán Chủ nhiệm. Ghi nhật ký trước, sau và lý do; thông báo trong hệ thống cho toàn CLB.
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [accountId]
+              properties:
+                accountId: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Yêu cầu đã xử lý.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PresidencyTransferRequest' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
   /admin/metrics:
     get:
       tags: [ACC]
@@ -2481,13 +2600,13 @@ paths:
           schema: { type: string }
       requestBody:
         required: true
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [version]
-                properties:
-                  version: { type: integer }
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties:
+                version: { type: integer }
       responses:
         '204': { description: Đã lưu trữ. }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -2601,13 +2720,13 @@ paths:
           schema: { type: string }
       requestBody:
         required: true
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [version]
-                properties:
-                  version: { type: integer }
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties:
+                version: { type: integer }
       responses:
         '204': { description: Đã lưu trữ. }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -9314,6 +9433,19 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    PresidencyTransferRequest:
+      type: object
+      required: [id, clubId, requestedBy, reason, status, createdAt, resolvedBy, successorId, resolvedAt]
+      properties:
+        id: { type: string, format: uuid }
+        clubId: { type: string, format: uuid }
+        requestedBy: { type: string, format: uuid }
+        reason: { type: string }
+        status: { type: string, enum: [PENDING, COMPLETED] }
+        createdAt: { type: string, format: date-time }
+        resolvedBy: { type: [string, 'null'], format: uuid }
+        successorId: { type: [string, 'null'], format: uuid }
+        resolvedAt: { type: [string, 'null'], format: date-time }
     Problem:
       type: object
       description: RFC 9457 Problem Details. `detail` là câu tiếng Việt hiện thẳng cho người dùng.
@@ -10529,7 +10661,7 @@ components:
       required: [action, version]
       properties:
         action: { $ref: '#/components/schemas/BacklogAction' }
-        userId: { type: string, description: Bắt buộc với `REASSIGN`, `APPOINT`. }
+        userId: { type: string, description: 'Bắt buộc với `REASSIGN`, `APPOINT`.' }
         reason: { type: string, description: 'Bắt buộc với `DISMISS`, 5–500 ký tự.' }
         version: { type: integer }
     MemberTransitionRequest:
@@ -10582,7 +10714,7 @@ components:
       properties:
         id: { type: string }
         kind: { $ref: '#/components/schemas/InvitationKind' }
-        token: { type: string, description: Chỉ người quản lý lời mời nhận; web ghép thành `/invite/{token}`. }
+        token: { type: string, description: 'Chỉ người quản lý lời mời nhận; web ghép thành `/invite/{token}`.' }
         email: { $ref: '#/components/schemas/NullableString' }
         status: { $ref: '#/components/schemas/InvitationStatus' }
         createdBy: { $ref: '#/components/schemas/PersonRef' }
@@ -14643,7 +14775,7 @@ components:
       properties:
         kind: { type: string, enum: [EXEMPT, REDUCED, NONE] }
         amount: { type: integer, description: Mức sau giảm khi `REDUCED`. }
-        reason: { type: string, description: Bắt buộc 5–500 ký tự khi `EXEMPT`, `REDUCED`. }
+        reason: { type: string, description: 'Bắt buộc 5–500 ký tự khi `EXEMPT`, `REDUCED`.' }
         version: { type: integer, description: Phiên bản của dòng. }
     ReportPeriodOption:
       type: object
