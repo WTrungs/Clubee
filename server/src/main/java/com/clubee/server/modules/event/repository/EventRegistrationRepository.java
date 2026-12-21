@@ -2,6 +2,7 @@ package com.clubee.server.modules.event.repository;
 
 import com.clubee.server.modules.event.entity.EventRegistration;
 import com.clubee.server.modules.event.entity.EventRegistrationStatus;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -39,5 +40,29 @@ public interface EventRegistrationRepository extends Repository<EventRegistratio
 
 	List<EventRegistration> findByEventIdAndStatusOrderByRegisteredAtAscIdAsc(
 		UUID eventId, EventRegistrationStatus status);
+
+	@Query("""
+		SELECT DISTINCT r.eventId FROM EventRegistration r
+		WHERE r.status = 'RECONFIRM_PENDING'
+		  AND r.reconfirmDeadline IS NOT NULL
+		  AND r.reconfirmDeadline <= :now
+		""")
+	List<UUID> findExpiredReconfirmEventIds(@Param("now") Instant now);
+
+	@Query("""
+		SELECT r FROM EventRegistration r
+		WHERE r.eventId = :eventId
+		  AND r.status = 'RECONFIRM_PENDING'
+		  AND r.reconfirmDeadline IS NOT NULL
+		  AND r.reconfirmDeadline <= :now
+		ORDER BY r.registeredAt ASC, r.id ASC
+		""")
+	List<EventRegistration> findExpiredReconfirmByEventId(@Param("eventId") UUID eventId, @Param("now") Instant now);
+
+	@Query("""
+		SELECT r FROM EventRegistration r
+		WHERE r.accountId = :accountId AND r.status <> 'CANCELLED'
+		""")
+	List<EventRegistration> findActiveByAccountId(@Param("accountId") UUID accountId);
 
 }

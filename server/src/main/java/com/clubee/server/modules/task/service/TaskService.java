@@ -14,6 +14,7 @@ import com.clubee.server.modules.task.dto.TaskFacetsResponse;
 import com.clubee.server.modules.task.dto.TaskFileRef;
 import com.clubee.server.modules.task.dto.TaskHistoryEntryResponse;
 import com.clubee.server.modules.task.dto.TaskLinkResponse;
+import com.clubee.server.modules.task.dto.TaskOverdueEntryResponse;
 import com.clubee.server.modules.task.dto.TaskPersonRef;
 import com.clubee.server.modules.task.dto.TaskScopeOptionResponse;
 import com.clubee.server.modules.task.dto.TaskScopeRef;
@@ -28,6 +29,7 @@ import com.clubee.server.modules.task.entity.TaskChange;
 import com.clubee.server.modules.task.entity.TaskChangeField;
 import com.clubee.server.modules.task.entity.TaskCollaborator;
 import com.clubee.server.modules.task.entity.TaskHistory;
+import com.clubee.server.modules.task.entity.TaskOverdueRecord;
 import com.clubee.server.modules.task.entity.TaskPrerequisite;
 import com.clubee.server.modules.task.entity.TaskPriority;
 import com.clubee.server.modules.task.entity.TaskScopeType;
@@ -37,6 +39,7 @@ import com.clubee.server.modules.task.repository.TaskAttachmentRepository;
 import com.clubee.server.modules.task.repository.TaskChangeRepository;
 import com.clubee.server.modules.task.repository.TaskCollaboratorRepository;
 import com.clubee.server.modules.task.repository.TaskHistoryRepository;
+import com.clubee.server.modules.task.repository.TaskOverdueRecordRepository;
 import com.clubee.server.modules.task.repository.TaskPrerequisiteRepository;
 import com.clubee.server.modules.task.repository.TaskRepository;
 import java.time.Clock;
@@ -80,6 +83,8 @@ public class TaskService {
 	private final TaskHistoryRepository historyRepository;
 
 	private final TaskChangeRepository changeRepository;
+
+	private final TaskOverdueRecordRepository overdueRecordRepository;
 
 	private final TaskAttachmentRepository attachmentRepository;
 
@@ -140,33 +145,43 @@ public class TaskService {
 			String q,
 			int page,
 			int size) {
-		guard.requireRosterMember(clubId, viewerId);
+		boolean rosterMember = guard.isRosterMember(clubId, viewerId);
 		List<Task> all = taskRepository.findByClubId(clubId);
 		Map<UUID, Set<UUID>> collabsByTask = activeCollaboratorsMap(all);
 		List<Task> visible = all.stream()
-			.filter(t -> guard.canViewTask(t, viewerId, collabsByTask.getOrDefault(t.getId(), Set.of())))
+			.filter(t -> (rosterMember || guard.isEventParticipantForTask(t, viewerId))
+				&& guard.canViewTask(t, viewerId, collabsByTask.getOrDefault(t.getId(), Set.of())))
 			.toList();
+		if (!rosterMember && visible.isEmpty()) {
+			throw new BusinessException(ErrorCode.NOT_A_MEMBER);
+		}
 		return filterAndPage(visible, viewerId, statuses, priorities, due, null, eventId, assigneeId, q, page, size);
 	}
 
 	@Transactional(readOnly = true)
 	public ClubTaskFacetsResponse clubTaskFacets(UUID clubId, UUID viewerId) {
-		guard.requireRosterMember(clubId, viewerId);
+		boolean rosterMember = guard.isRosterMember(clubId, viewerId);
 		List<Task> all = taskRepository.findByClubId(clubId);
 		Map<UUID, Set<UUID>> collabsByTask = activeCollaboratorsMap(all);
 		Map<UUID, String> events = new LinkedHashMap<>();
 		Set<UUID> assigneeIds = new LinkedHashSet<>();
+		int visibleCount = 0;
 		for (Task task : all) {
 			Set<UUID> collabs = collabsByTask.getOrDefault(task.getId(), Set.of());
-			if (!guard.canViewTask(task, viewerId, collabs)) {
+			if ((!rosterMember && !guard.isEventParticipantForTask(task, viewerId))
+					|| !guard.canViewTask(task, viewerId, collabs)) {
 				continue;
 			}
+			visibleCount++;
 			assigneeIds.add(task.getOwnerId());
 			assigneeIds.addAll(collabs);
 			TaskScopeRef scope = guard.resolveScopeRef(task);
 			if (scope.eventId() != null && scope.eventName() != null) {
 				events.putIfAbsent(scope.eventId(), scope.eventName());
 			}
+		}
+		if (!rosterMember && visibleCount == 0) {
+			throw new BusinessException(ErrorCode.NOT_A_MEMBER);
 		}
 		Map<UUID, TaskPersonRef> people = guard.personRefsOf(assigneeIds);
 		return new ClubTaskFacetsResponse(
@@ -215,9 +230,14 @@ public class TaskService {
 
 	@Transactional(readOnly = true)
 	public TaskDetailResponse get(UUID clubId, UUID taskId, UUID viewerId) {
-		guard.requireRosterMember(clubId, viewerId);
 		Task task = taskRepository.findByIdAndClubId(taskId, clubId)
-			.orElseThrow(() -> new BusinessException(ErrorCode.TASK_NOT_FOUND));
+			.orElseThrow(() -> {
+				guard.requireRosterMember(clubId, viewerId);
+				return new BusinessException(ErrorCode.TASK_NOT_FOUND);
+			});
+		if (!guard.canAccessTaskClub(task, viewerId)) {
+			throw new BusinessException(ErrorCode.NOT_A_MEMBER);
+		}
 		Set<UUID> collabs = activeCollaboratorsOf(taskId);
 		if (!guard.canViewTask(task, viewerId, collabs)) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.task.forbidden.view");
@@ -384,6 +404,7 @@ public class TaskService {
 				taskId, actorId, TaskChangeField.START_AT, task.getStartAt().toString(), newStart.toString(), request.reason(), now));
 		}
 		if (changesDue) {
+			recordOverdueIfNeeded(task, now);
 			changeRepository.save(TaskChange.of(
 				taskId, actorId, TaskChangeField.DUE_AT, task.getDueAt().toString(), newDue.toString(), request.reason(), now));
 		}
@@ -400,9 +421,14 @@ public class TaskService {
 
 	@Transactional
 	public TaskDetailResponse transition(UUID clubId, UUID taskId, UUID actorId, TaskTransitionRequest request) {
-		guard.requireRosterMember(clubId, actorId);
 		Task task = taskRepository.findByIdAndClubIdForUpdate(taskId, clubId)
-			.orElseThrow(() -> new BusinessException(ErrorCode.TASK_NOT_FOUND));
+			.orElseThrow(() -> {
+				guard.requireRosterMember(clubId, actorId);
+				return new BusinessException(ErrorCode.TASK_NOT_FOUND);
+			});
+		if (!guard.canAccessTaskClub(task, actorId)) {
+			throw new BusinessException(ErrorCode.NOT_A_MEMBER);
+		}
 
 		String action = request.action();
 		switch (action) {
@@ -459,6 +485,7 @@ public class TaskService {
 					}
 				}
 				String normalizedNote = hasNote ? request.note() : null;
+				recordOverdueIfNeeded(task, now);
 				task.submit(normalizedNote, now);
 				historyRepository.save(TaskHistory.of(taskId, actorId, from, TaskStatus.PENDING_REVIEW, normalizedNote, now));
 			}
@@ -468,6 +495,7 @@ public class TaskService {
 				}
 				String raw = !request.reason().isEmpty() ? request.reason() : request.comment();
 				String comment = raw.isEmpty() ? null : raw;
+				recordOverdueIfNeeded(task, now);
 				task.approve(comment);
 				historyRepository.save(TaskHistory.of(taskId, actorId, from, TaskStatus.DONE, comment, now));
 			}
@@ -493,6 +521,7 @@ public class TaskService {
 						.withDetail("error.task.validation")
 						.withFieldError("reason", "Nhập lý do hủy từ 5 đến 500 ký tự.");
 				}
+				recordOverdueIfNeeded(task, now);
 				task.cancel(request.reason());
 				historyRepository.save(TaskHistory.of(taskId, actorId, from, TaskStatus.CANCELLED, request.reason(), now));
 			}
@@ -505,7 +534,7 @@ public class TaskService {
 	private List<Task> loadMyTasks(UUID accountId) {
 		Map<UUID, Task> byId = new LinkedHashMap<>();
 		for (Task t : taskRepository.findByOwnerId(accountId)) {
-			if (guard.isRosterMember(t.getClubId(), accountId)) {
+			if (guard.canAccessTaskClub(t, accountId)) {
 				byId.put(t.getId(), t);
 			}
 		}
@@ -516,7 +545,7 @@ public class TaskService {
 			.toList();
 		if (!collabTaskIds.isEmpty()) {
 			for (Task t : taskRepository.findByIdIn(collabTaskIds)) {
-				if (guard.isRosterMember(t.getClubId(), accountId)) {
+				if (guard.canAccessTaskClub(t, accountId)) {
 					byId.put(t.getId(), t);
 				}
 			}
@@ -652,6 +681,20 @@ public class TaskService {
 				submissionFiles.stream().map(f -> new TaskFileRef(f.getId(), f.getFileName(), f.getSizeBytes(), f.getContentType())).toList(),
 				task.getSubmittedAt());
 
+		List<TaskOverdueRecord> overdueRecords = overdueRecordRepository
+			.findByTaskIdOrderByRecordedAtDescIdDesc(task.getId());
+		List<TaskOverdueEntryResponse> overdueHistory = new ArrayList<>();
+		boolean currentDueRecorded = false;
+		for (TaskOverdueRecord rec : overdueRecords) {
+			if (rec.getDueAt().equals(task.getDueAt())) {
+				currentDueRecorded = true;
+			}
+			overdueHistory.add(new TaskOverdueEntryResponse(rec.getDueAt(), rec.getRecordedAt()));
+		}
+		if (summary.overdue() && !currentDueRecorded) {
+			overdueHistory.addFirst(new TaskOverdueEntryResponse(task.getDueAt(), now));
+		}
+
 		return new TaskDetailResponse(
 			summary.id(), summary.clubId(), summary.clubName(), summary.title(), summary.scope(),
 			summary.assigner(), summary.owner(), summary.collaborators(),
@@ -668,8 +711,14 @@ public class TaskService {
 			changes.stream().map(c -> new TaskChangeEntryResponse(
 				c.getId(), c.getAt(), personOf(people, c.getActorId()),
 				c.getField().name(), c.getFromValue(), c.getToValue(), c.getReason())).toList(),
-			List.of(),
+			List.copyOf(overdueHistory),
 			task.getCreatedAt());
+	}
+
+	private void recordOverdueIfNeeded(Task task, Instant now) {
+		if (task.isOverdue(now) && !overdueRecordRepository.existsByTaskIdAndDueAt(task.getId(), task.getDueAt())) {
+			overdueRecordRepository.save(TaskOverdueRecord.of(task.getId(), task.getDueAt(), now));
+		}
 	}
 
 	private TaskSummaryResponse toSummary(

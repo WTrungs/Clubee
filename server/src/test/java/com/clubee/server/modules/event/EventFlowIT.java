@@ -113,6 +113,43 @@ class EventFlowIT {
 		HttpResponse<String> cancelledPass = guest.send("POST", "/public/guest-passes/" + code + "/cancellation", null);
 		assertThat(cancelledPass.statusCode()).isEqualTo(200);
 		assertThat(json(cancelledPass).path("status").asString()).isEqualTo("CANCELLED");
+
+		HttpResponse<String> sub2 = founder.send("POST", "/clubs/" + clubId + "/events/" + eventId + "/subcommittees", """
+			{"name": "Tiểu ban Hậu cần", "description": "Chuẩn bị thiết bị", "quota": 5}
+			""");
+		assertThat(sub2.statusCode()).isEqualTo(201);
+		String sub2Id = json(sub2).path("id").asString();
+
+		HttpResponse<String> secondJoin = founder.send("POST", "/clubs/" + clubId + "/events/" + eventId + "/staff-signups", """
+			{"subcommitteeId": "%s", "note": ""}
+			""".formatted(sub2Id));
+		assertThat(secondJoin.statusCode()).isEqualTo(201);
+
+		String ctvEmail = "ctv-" + marker + "@example.com";
+		Session ctv = signUp(ctvEmail);
+		HttpResponse<String> addedCtv = founder.send(
+			"POST", "/clubs/" + clubId + "/events/" + eventId + "/subcommittees/" + sub2Id + "/collaborators", """
+			{"email": "%s"}
+			""".formatted(ctvEmail));
+		assertThat(addedCtv.statusCode()).isEqualTo(200);
+
+		HttpResponse<String> ctvViewEvent = ctv.send("GET", "/clubs/" + clubId + "/events/" + eventId, null);
+		assertThat(ctvViewEvent.statusCode()).isEqualTo(200);
+		HttpResponse<String> ctvCalendar = ctv.send(
+			"GET", "/me/calendar?from=" + java.time.LocalDate.now().toString()
+				+ "&to=" + java.time.LocalDate.now().plusDays(14).toString(), null);
+		assertThat(ctvCalendar.statusCode()).isEqualTo(200);
+		assertThat(json(ctvCalendar).path("items").toString()).contains(eventId);
+
+		HttpResponse<String> detailBeforeCancel = founder.send("GET", "/clubs/" + clubId + "/events/" + eventId, null);
+		long versionBeforeCancel = json(detailBeforeCancel).path("version").asLong();
+		HttpResponse<String> cancelledEvent = founder.send("POST", "/clubs/" + clubId + "/events/" + eventId + "/transitions", """
+			{"action": "CANCEL", "version": %d, "reason": "Hủy sự kiện do thời tiết xấu"}
+			""".formatted(versionBeforeCancel));
+		assertThat(cancelledEvent.statusCode()).isEqualTo(200);
+		HttpResponse<String> regsAfterCancel = founder.send("GET", "/clubs/" + clubId + "/events/" + eventId + "/registrations", null);
+		assertThat(regsAfterCancel.statusCode()).isEqualTo(200);
+		assertThat(json(regsAfterCancel).path("totalElements").asInt()).isGreaterThanOrEqualTo(1);
 	}
 
 	private Session signUp(String email) throws Exception {

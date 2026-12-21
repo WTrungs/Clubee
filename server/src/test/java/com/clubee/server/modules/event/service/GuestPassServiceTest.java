@@ -3,11 +3,13 @@ package com.clubee.server.modules.event.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.common.exception.ErrorCode;
+import com.clubee.server.modules.club.api.ClubActivitySettings;
 import com.clubee.server.modules.event.dto.GuestPassResponse;
 import com.clubee.server.modules.event.dto.GuestRegistrationRequest;
 import com.clubee.server.modules.event.entity.Event;
@@ -49,6 +51,9 @@ class GuestPassServiceTest {
 	private EventRegistrationService registrationService;
 
 	@Mock
+	private EventGuard guard;
+
+	@Mock
 	private MailOutbox mailOutbox;
 
 	private GuestPassService guestPassService;
@@ -56,8 +61,9 @@ class GuestPassServiceTest {
 	@BeforeEach
 	void setUp() {
 		Clock clock = Clock.fixed(NOW, ZoneId.of("Asia/Ho_Chi_Minh"));
+		lenient().when(guard.activitySettingsOf(CLUB_ID)).thenReturn(ClubActivitySettings.DEFAULTS);
 		guestPassService = new GuestPassService(
-			eventRepository, registrationRepository, registrationService, mailOutbox, clock);
+			eventRepository, registrationRepository, registrationService, guard, mailOutbox, clock);
 	}
 
 	@Test
@@ -101,6 +107,27 @@ class GuestPassServiceTest {
 			.isInstanceOf(BusinessException.class)
 			.extracting(ex -> ((BusinessException) ex).getErrorCode())
 			.isEqualTo(ErrorCode.REGISTRATION_CANCELLED);
+	}
+
+	@Test
+	void cancelPassBlockedWithin24hCutoff() {
+		Event soonEvent = Event.create(
+			CLUB_ID, "CLB Guitar", "Đêm nhạc sắp diễn ra", "Mở cho khách",
+			NOW.plus(Duration.ofHours(12)), NOW.plus(Duration.ofHours(14)),
+			EventFormat.OFFLINE, "Hội trường B", null, 10, null, true, false,
+			EventStatus.REGISTRATION_OPEN, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
+		UUID eventId = UUID.randomUUID();
+		ReflectionTestUtils.setField(soonEvent, "id", eventId);
+		EventRegistration reg = EventRegistration.forGuest(
+			eventId, CLUB_ID, "Khách", "k@example.com", "0912345678",
+			"GP-SOON01", EventRegistrationStatus.CONFIRMED, NOW.minus(Duration.ofDays(1)));
+		when(registrationRepository.findByGuestCode("GP-SOON01")).thenReturn(Optional.of(reg));
+		when(eventRepository.findByIdForUpdate(eventId)).thenReturn(Optional.of(soonEvent));
+
+		assertThatThrownBy(() -> guestPassService.cancelPass("GP-SOON01"))
+			.isInstanceOf(BusinessException.class)
+			.extracting(ex -> ((BusinessException) ex).getErrorCode())
+			.isEqualTo(ErrorCode.REGISTRATION_LOCKED);
 	}
 
 }

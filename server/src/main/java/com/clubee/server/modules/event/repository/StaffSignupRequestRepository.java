@@ -13,7 +13,10 @@ public interface StaffSignupRequestRepository extends Repository<StaffSignupRequ
 
 	Optional<StaffSignupRequest> findByIdAndEventId(UUID id, UUID eventId);
 
-	Optional<StaffSignupRequest> findByEventIdAndAccountIdAndStatus(
+	Optional<StaffSignupRequest> findBySubcommitteeIdAndAccountIdAndStatus(
+		UUID subcommitteeId, UUID accountId, StaffSignupStatus status);
+
+	List<StaffSignupRequest> findByEventIdAndAccountIdAndStatus(
 		UUID eventId, UUID accountId, StaffSignupStatus status);
 
 	List<StaffSignupRequest> findByEventIdAndStatusOrderByCreatedAtAscIdAsc(UUID eventId, StaffSignupStatus status);

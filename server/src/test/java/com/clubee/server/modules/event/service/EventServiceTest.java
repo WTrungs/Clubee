@@ -100,7 +100,7 @@ class EventServiceTest {
 	void setUp() {
 		Clock clock = Clock.fixed(NOW, ZoneId.of("Asia/Ho_Chi_Minh"));
 		lenient().when(clubSettingsQuery.activitySettingsOf(CLUB_ID)).thenReturn(ClubActivitySettings.DEFAULTS);
-		lenient().when(staffRepository.findByEventIdAndAccountIdAndLeftAtIsNull(any(), any())).thenReturn(Optional.empty());
+		lenient().when(staffRepository.existsByEventIdAndAccountIdAndLeftAtIsNull(any(), any())).thenReturn(false);
 		EventGuard guard = new EventGuard(
 			membershipQuery, clubAccess, accountDirectory, clubSettingsQuery, clubSummaryProvider, staffRepository);
 		eventService = new EventService(
@@ -180,6 +180,24 @@ class EventServiceTest {
 			.isInstanceOf(BusinessException.class)
 			.extracting(ex -> ((BusinessException) ex).getErrorCode())
 			.isEqualTo(ErrorCode.VERSION_CONFLICT);
+	}
+
+	@Test
+	void downloadCoverRejectsAnonymousForInternalEvent() {
+		Event internal = Event.create(
+			CLUB_ID, "CLB Guitar", "Họp nội bộ", "Không mở cho khách",
+			NOW.plus(Duration.ofDays(2)), NOW.plus(Duration.ofDays(2)).plus(Duration.ofHours(2)),
+			EventFormat.OFFLINE, "Phòng B1", null, 30, null, false, false,
+			EventStatus.APPROVED, BOARD_ID, BOARD_ID, BOARD_ID);
+		UUID eventId = UUID.randomUUID();
+		ReflectionTestUtils.setField(internal, "id", eventId);
+		internal.changeCover(UUID.randomUUID());
+		when(eventRepository.findById(eventId)).thenReturn(Optional.of(internal));
+
+		assertThatThrownBy(() -> eventService.downloadCover(eventId, null))
+			.isInstanceOf(BusinessException.class)
+			.extracting(ex -> ((BusinessException) ex).getErrorCode())
+			.isEqualTo(ErrorCode.EVENT_NOT_FOUND);
 	}
 
 	private void mockMember(UUID accountId, AccessView access) {

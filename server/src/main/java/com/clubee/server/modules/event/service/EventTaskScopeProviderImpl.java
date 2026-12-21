@@ -4,6 +4,7 @@ import com.clubee.server.modules.event.api.EventScopeInfo;
 import com.clubee.server.modules.event.api.EventTaskScopeProvider;
 import com.clubee.server.modules.event.entity.Event;
 import com.clubee.server.modules.event.entity.EventStaff;
+import com.clubee.server.modules.event.entity.EventStaffKind;
 import com.clubee.server.modules.event.entity.EventStatus;
 import com.clubee.server.modules.event.entity.EventSubcommittee;
 import com.clubee.server.modules.event.repository.EventRepository;
@@ -31,6 +32,8 @@ class EventTaskScopeProviderImpl implements EventTaskScopeProvider {
 	private final EventSubcommitteeRepository subcommitteeRepository;
 
 	private final EventStaffRepository staffRepository;
+
+	private final EventGuard guard;
 
 	private final Clock clock;
 
@@ -114,17 +117,20 @@ class EventTaskScopeProviderImpl implements EventTaskScopeProvider {
 				.map(e -> Objects.equals(e.getLeadAccountId(), accountId)).orElse(false)) {
 			return true;
 		}
-		return staffRepository.findByEventIdAndAccountIdAndLeftAtIsNull(eventId, accountId).isPresent();
+		return staffRepository.existsByEventIdAndAccountIdAndLeftAtIsNull(eventId, accountId);
 	}
 
 	private EventScopeInfo toEventScope(Event event, Instant now) {
 		EventStatus eff = event.effectiveStatus(now);
 		Set<UUID> members = new LinkedHashSet<>();
-		if (event.getLeadAccountId() != null) {
+		if (event.getLeadAccountId() != null && guard.isActiveMember(event.getClubId(), event.getLeadAccountId())) {
 			members.add(event.getLeadAccountId());
 		}
 		for (EventStaff staff : staffRepository.findByEventIdAndLeftAtIsNull(event.getId())) {
-			members.add(staff.getAccountId());
+			if (staff.getKind() == EventStaffKind.COLLABORATOR
+					|| guard.isActiveMember(event.getClubId(), staff.getAccountId())) {
+				members.add(staff.getAccountId());
+			}
 		}
 		return new EventScopeInfo(
 			"EVENT", event.getId(), event.getName(), event.getId(), event.getName(),
@@ -134,11 +140,14 @@ class EventTaskScopeProviderImpl implements EventTaskScopeProvider {
 	private EventScopeInfo toSubcommitteeScope(Event event, EventSubcommittee sub, Instant now) {
 		EventStatus eff = event.effectiveStatus(now);
 		Set<UUID> members = new LinkedHashSet<>();
-		if (sub.getLeadAccountId() != null) {
+		if (sub.getLeadAccountId() != null && guard.isActiveMember(event.getClubId(), sub.getLeadAccountId())) {
 			members.add(sub.getLeadAccountId());
 		}
 		for (EventStaff staff : staffRepository.findBySubcommitteeIdAndLeftAtIsNull(sub.getId())) {
-			members.add(staff.getAccountId());
+			if (staff.getKind() == EventStaffKind.COLLABORATOR
+					|| guard.isActiveMember(event.getClubId(), staff.getAccountId())) {
+				members.add(staff.getAccountId());
+			}
 		}
 		return new EventScopeInfo(
 			"SUBCOMMITTEE", sub.getId(), sub.getName(), event.getId(), event.getName(),

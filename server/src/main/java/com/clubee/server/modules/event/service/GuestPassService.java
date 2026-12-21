@@ -2,6 +2,7 @@ package com.clubee.server.modules.event.service;
 
 import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.common.exception.ErrorCode;
+import com.clubee.server.modules.club.api.ClubActivitySettings;
 import com.clubee.server.modules.event.dto.GuestPassResponse;
 import com.clubee.server.modules.event.dto.GuestRegistrationRequest;
 import com.clubee.server.modules.event.dto.PublicEventDetailResponse;
@@ -42,6 +43,8 @@ public class GuestPassService {
 	private final EventRegistrationRepository registrationRepository;
 
 	private final EventRegistrationService registrationService;
+
+	private final EventGuard guard;
 
 	private final MailOutbox mailOutbox;
 
@@ -150,7 +153,9 @@ public class GuestPassService {
 			throw new BusinessException(ErrorCode.REGISTRATION_CANCELLED);
 		}
 		Instant now = Instant.now(clock);
-		if (event.effectiveStatus(now).isLocked() || !now.isBefore(event.getStartAt())) {
+		ClubActivitySettings settings = guard.activitySettingsOf(event.getClubId());
+		Instant cancelDeadline = EventService.cancelDeadlineOf(event, reg, settings);
+		if (event.effectiveStatus(now).isLocked() || !now.isBefore(cancelDeadline)) {
 			throw new BusinessException(ErrorCode.REGISTRATION_LOCKED);
 		}
 		boolean heldSeat = reg.getStatus().holdsSeat();
@@ -174,9 +179,11 @@ public class GuestPassService {
 				}
 			}
 		}
+		ClubActivitySettings settings = guard.activitySettingsOf(event.getClubId());
+		Instant cancelDeadline = EventService.cancelDeadlineOf(event, reg, settings);
 		boolean canCancel = reg.getStatus() != EventRegistrationStatus.CANCELLED
 			&& !event.effectiveStatus(now).isLocked()
-			&& now.isBefore(event.getStartAt());
+			&& now.isBefore(cancelDeadline);
 		GuestPassResponse.GuestPassEventRef eventRef = new GuestPassResponse.GuestPassEventRef(
 			event.getId(), event.getName(), event.getClubName(),
 			event.getStartAt(), event.getEndAt(), event.getFormat().name(), event.getLocation());

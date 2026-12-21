@@ -108,6 +108,19 @@ class TaskGuard {
 			.orElse(null);
 	}
 
+	boolean isEventParticipantForTask(Task task, UUID accountId) {
+		if (task.getScopeType() == TaskScopeType.CLUB) {
+			return false;
+		}
+		return eventScopeOf(task.getClubId(), task.getScopeType(), task.getScopeId())
+			.map(info -> eventScopeProvider.isEventParticipant(info.eventId(), accountId))
+			.orElse(false);
+	}
+
+	boolean canAccessTaskClub(Task task, UUID accountId) {
+		return isRosterMember(task.getClubId(), accountId) || isEventParticipantForTask(task, accountId);
+	}
+
 	boolean canViewTask(Task task, UUID viewerId, Set<UUID> collaboratorIds) {
 		if (task.getOwnerId().equals(viewerId)
 				|| task.getAssignerId().equals(viewerId)

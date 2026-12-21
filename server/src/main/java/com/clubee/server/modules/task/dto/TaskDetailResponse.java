@@ -33,7 +33,7 @@ public record TaskDetailResponse(
 		List<TaskLinkResponse> dependents,
 		List<TaskHistoryEntryResponse> history,
 		List<TaskChangeEntryResponse> changes,
-		List<String> overdueHistory,
+		List<TaskOverdueEntryResponse> overdueHistory,
 		Instant createdAt) {
 
 }

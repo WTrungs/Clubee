@@ -55,9 +55,14 @@ public class EventSubcommitteeService {
 
 	@Transactional(readOnly = true)
 	public List<SubcommitteeResponse> list(UUID clubId, UUID eventId, UUID viewerId) {
-		guard.requireRosterMember(clubId, viewerId);
 		Event event = eventRepository.findByIdAndClubId(eventId, clubId)
-			.orElseThrow(() -> new BusinessException(ErrorCode.EVENT_NOT_FOUND));
+			.orElseThrow(() -> {
+				guard.requireRosterMember(clubId, viewerId);
+				return new BusinessException(ErrorCode.EVENT_NOT_FOUND);
+			});
+		if (!guard.isRosterMember(clubId, viewerId) && !guard.isEventStaff(eventId, viewerId)) {
+			throw new BusinessException(ErrorCode.NOT_A_MEMBER);
+		}
 		if (!guard.isOrganizer(event, viewerId)) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.event.forbidden.staff");
 		}
@@ -124,7 +129,7 @@ public class EventSubcommitteeService {
 		List<EventStaff> members = List.of();
 		Map<UUID, EventPersonRef> people = Map.of();
 		if (leadId != null) {
-			if (staffRepository.findByEventIdAndAccountIdAndLeftAtIsNull(eventId, leadId).isEmpty()) {
+			if (staffRepository.findBySubcommitteeIdAndAccountIdAndLeftAtIsNull(saved.getId(), leadId).isEmpty()) {
 				staffRepository.save(EventStaff.join(eventId, saved.getId(), leadId, EventStaffKind.MEMBER, false, now));
 			}
 			members = staffRepository.findBySubcommitteeIdAndLeftAtIsNull(saved.getId());
@@ -143,12 +148,7 @@ public class EventSubcommitteeService {
 		if (!guard.canManageEventStaff(event, viewerId) && !leadsAnySub) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.event.forbidden.staff");
 		}
-		Set<UUID> existingStaff = staffRepository.findByEventIdAndLeftAtIsNull(eventId).stream()
-			.map(EventStaff::getAccountId)
-			.collect(Collectors.toSet());
-		return eventService.searchWorkingMembers(clubId, q).stream()
-			.filter(c -> !existingStaff.contains(c.id()))
-			.toList();
+		return eventService.searchWorkingMembers(clubId, q);
 	}
 
 	@Transactional
@@ -258,7 +258,7 @@ public class EventSubcommitteeService {
 
 	private SubcommitteeResponse saveStaffAndBuildResponse(
 			Event event, EventSubcommittee sub, UUID targetId, EventStaffKind kind, UUID actorId, Instant now) {
-		if (staffRepository.findByEventIdAndAccountIdAndLeftAtIsNull(event.getId(), targetId).isPresent()) {
+		if (staffRepository.findBySubcommitteeIdAndAccountIdAndLeftAtIsNull(sub.getId(), targetId).isPresent()) {
 			throw new BusinessException(ErrorCode.ALREADY_STAFF);
 		}
 		long currentCount = staffRepository.countBySubcommitteeIdAndLeftAtIsNull(sub.getId());

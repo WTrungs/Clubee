@@ -1,5 +1,6 @@
 package com.clubee.server.modules.event.controller;
 
+import com.clubee.server.common.security.CurrentUser;
 import com.clubee.server.modules.event.dto.GuestPassResponse;
 import com.clubee.server.modules.event.dto.GuestRegistrationRequest;
 import com.clubee.server.modules.event.dto.PublicEventDetailResponse;
@@ -13,6 +14,7 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -36,11 +38,12 @@ public class PublicEventController {
 	}
 
 	@GetMapping("/events/{eventId}/cover")
-	ResponseEntity<byte[]> cover(@PathVariable UUID eventId) {
-		StoredFileContent content = eventService.downloadCover(eventId);
+	ResponseEntity<byte[]> cover(@PathVariable UUID eventId, @AuthenticationPrincipal CurrentUser user) {
+		UUID viewerId = user == null ? null : user.id();
+		StoredFileContent content = eventService.downloadCover(eventId, viewerId);
 		return ResponseEntity.ok()
 			.header(HttpHeaders.CONTENT_TYPE, content.contentType())
-			.cacheControl(CacheControl.maxAge(Duration.ofDays(30)).cachePublic())
+			.cacheControl(CacheControl.maxAge(Duration.ofDays(30)).cachePrivate())
 			.body(content.content());
 	}
 

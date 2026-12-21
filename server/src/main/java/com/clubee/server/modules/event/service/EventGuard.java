@@ -47,6 +47,12 @@ class EventGuard {
 		return clubSettingsQuery.activitySettingsOf(clubId);
 	}
 
+	boolean isRosterMember(UUID clubId, UUID accountId) {
+		return membershipQuery.findCurrent(clubId, accountId)
+			.map(MembershipView::canAccessClub)
+			.orElse(false);
+	}
+
 	MembershipView requireRosterMember(UUID clubId, UUID accountId) {
 		return membershipQuery.findCurrent(clubId, accountId)
 			.filter(MembershipView::canAccessClub)
@@ -110,7 +116,7 @@ class EventGuard {
 	}
 
 	boolean isEventStaff(UUID eventId, UUID accountId) {
-		return staffRepository.findByEventIdAndAccountIdAndLeftAtIsNull(eventId, accountId).isPresent();
+		return staffRepository.existsByEventIdAndAccountIdAndLeftAtIsNull(eventId, accountId);
 	}
 
 	boolean isOrganizer(Event event, UUID accountId) {

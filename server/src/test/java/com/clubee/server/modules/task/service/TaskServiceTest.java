@@ -25,12 +25,14 @@ import com.clubee.server.modules.task.dto.CreateTaskRequest;
 import com.clubee.server.modules.task.dto.TaskDetailResponse;
 import com.clubee.server.modules.task.dto.TaskTransitionRequest;
 import com.clubee.server.modules.task.entity.Task;
+import com.clubee.server.modules.task.entity.TaskOverdueRecord;
 import com.clubee.server.modules.task.entity.TaskPriority;
 import com.clubee.server.modules.task.entity.TaskScopeType;
 import com.clubee.server.modules.task.repository.TaskAttachmentRepository;
 import com.clubee.server.modules.task.repository.TaskChangeRepository;
 import com.clubee.server.modules.task.repository.TaskCollaboratorRepository;
 import com.clubee.server.modules.task.repository.TaskHistoryRepository;
+import com.clubee.server.modules.task.repository.TaskOverdueRecordRepository;
 import com.clubee.server.modules.task.repository.TaskPrerequisiteRepository;
 import com.clubee.server.modules.task.repository.TaskRepository;
 import java.time.Clock;
@@ -78,6 +80,9 @@ class TaskServiceTest {
 	private TaskChangeRepository changeRepository;
 
 	@Mock
+	private TaskOverdueRecordRepository overdueRecordRepository;
+
+	@Mock
 	private TaskAttachmentRepository attachmentRepository;
 
 	@Mock
@@ -104,11 +109,12 @@ class TaskServiceTest {
 	void setUp() {
 		Clock clock = Clock.fixed(NOW, ZoneId.of("Asia/Ho_Chi_Minh"));
 		lenient().when(clubSettingsQuery.activitySettingsOf(CLUB_ID)).thenReturn(ClubActivitySettings.DEFAULTS);
+		lenient().when(overdueRecordRepository.findByTaskIdOrderByRecordedAtDescIdDesc(any())).thenReturn(List.of());
 		TaskGuard guard = new TaskGuard(
 			membershipQuery, clubAccess, accountDirectory, clubSettingsQuery, eventScopeProvider, clubSummaryProvider);
 		taskService = new TaskService(
 			taskRepository, collaboratorRepository, prerequisiteRepository, historyRepository,
-			changeRepository, attachmentRepository, eventScopeProvider, guard, clock);
+			changeRepository, overdueRecordRepository, attachmentRepository, eventScopeProvider, guard, clock);
 	}
 
 	@Test

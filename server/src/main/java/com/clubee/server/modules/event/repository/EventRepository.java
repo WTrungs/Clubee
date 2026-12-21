@@ -2,6 +2,8 @@ package com.clubee.server.modules.event.repository;
 
 import com.clubee.server.modules.event.entity.Event;
 import jakarta.persistence.LockModeType;
+import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -29,5 +31,19 @@ public interface EventRepository extends Repository<Event, UUID> {
 	Optional<Event> findByIdForUpdate(@Param("id") UUID id);
 
 	List<Event> findByClubIdOrderByStartAtDescIdDesc(UUID clubId);
+
+	List<Event> findByIdIn(Collection<UUID> ids);
+
+	@Query("""
+		SELECT e FROM Event e
+		WHERE e.clubId IN :clubIds
+		  AND e.startAt < :to
+		  AND e.endAt > :from
+		ORDER BY e.startAt ASC, e.id ASC
+		""")
+	List<Event> findOverlappingByClubIds(
+		@Param("clubIds") Collection<UUID> clubIds,
+		@Param("from") Instant from,
+		@Param("to") Instant to);
 
 }

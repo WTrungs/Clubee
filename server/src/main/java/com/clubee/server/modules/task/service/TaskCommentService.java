@@ -72,9 +72,14 @@ public class TaskCommentService {
 
 	@Transactional(readOnly = true)
 	public TaskCommentListResponse listComments(UUID clubId, UUID taskId, UUID viewerId) {
-		guard.requireRosterMember(clubId, viewerId);
 		Task task = taskRepository.findByIdAndClubId(taskId, clubId)
-			.orElseThrow(() -> new BusinessException(ErrorCode.TASK_NOT_FOUND));
+			.orElseThrow(() -> {
+				guard.requireRosterMember(clubId, viewerId);
+				return new BusinessException(ErrorCode.TASK_NOT_FOUND);
+			});
+		if (!guard.canAccessTaskClub(task, viewerId)) {
+			throw new BusinessException(ErrorCode.NOT_A_MEMBER);
+		}
 		Set<UUID> collabs = taskService.activeCollaboratorsOf(taskId);
 		if (!guard.canViewTask(task, viewerId, collabs)) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.task.forbidden.view");
@@ -106,9 +111,14 @@ public class TaskCommentService {
 
 	@Transactional
 	public TaskCommentResponse createComment(UUID clubId, UUID taskId, UUID actorId, CreateTaskCommentRequest request) {
-		guard.requireRosterMember(clubId, actorId);
 		Task task = taskRepository.findByIdAndClubId(taskId, clubId)
-			.orElseThrow(() -> new BusinessException(ErrorCode.TASK_NOT_FOUND));
+			.orElseThrow(() -> {
+				guard.requireRosterMember(clubId, actorId);
+				return new BusinessException(ErrorCode.TASK_NOT_FOUND);
+			});
+		if (!guard.canAccessTaskClub(task, actorId)) {
+			throw new BusinessException(ErrorCode.NOT_A_MEMBER);
+		}
 		Set<UUID> collabs = taskService.activeCollaboratorsOf(taskId);
 		if (!guard.canViewTask(task, actorId, collabs) || !isParticipant(task, actorId, collabs)) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.task.forbidden.comment");
@@ -152,9 +162,14 @@ public class TaskCommentService {
 
 	@Transactional
 	public TaskCommentResponse hideComment(UUID clubId, UUID taskId, UUID commentId, UUID actorId) {
-		guard.requireRosterMember(clubId, actorId);
 		Task task = taskRepository.findByIdAndClubId(taskId, clubId)
-			.orElseThrow(() -> new BusinessException(ErrorCode.TASK_NOT_FOUND));
+			.orElseThrow(() -> {
+				guard.requireRosterMember(clubId, actorId);
+				return new BusinessException(ErrorCode.TASK_NOT_FOUND);
+			});
+		if (!guard.canAccessTaskClub(task, actorId)) {
+			throw new BusinessException(ErrorCode.NOT_A_MEMBER);
+		}
 		TaskComment comment = commentRepository.findByIdAndTaskId(commentId, taskId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.COMMENT_NOT_FOUND));
 		Set<UUID> collabs = taskService.activeCollaboratorsOf(taskId);
@@ -176,9 +191,14 @@ public class TaskCommentService {
 
 	@Transactional
 	public TaskFileRef uploadAttachment(UUID clubId, UUID taskId, UUID actorId, MultipartFile file) {
-		guard.requireRosterMember(clubId, actorId);
 		Task task = taskRepository.findByIdAndClubId(taskId, clubId)
-			.orElseThrow(() -> new BusinessException(ErrorCode.TASK_NOT_FOUND));
+			.orElseThrow(() -> {
+				guard.requireRosterMember(clubId, actorId);
+				return new BusinessException(ErrorCode.TASK_NOT_FOUND);
+			});
+		if (!guard.canAccessTaskClub(task, actorId)) {
+			throw new BusinessException(ErrorCode.NOT_A_MEMBER);
+		}
 		Set<UUID> collabs = taskService.activeCollaboratorsOf(taskId);
 		if (!isParticipant(task, actorId, collabs)) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.task.forbidden.comment");
@@ -206,9 +226,14 @@ public class TaskCommentService {
 
 	@Transactional(readOnly = true)
 	public DownloadedTaskAttachment downloadAttachment(UUID clubId, UUID taskId, UUID attachmentId, UUID viewerId) {
-		guard.requireRosterMember(clubId, viewerId);
 		Task task = taskRepository.findByIdAndClubId(taskId, clubId)
-			.orElseThrow(() -> new BusinessException(ErrorCode.TASK_NOT_FOUND));
+			.orElseThrow(() -> {
+				guard.requireRosterMember(clubId, viewerId);
+				return new BusinessException(ErrorCode.TASK_NOT_FOUND);
+			});
+		if (!guard.canAccessTaskClub(task, viewerId)) {
+			throw new BusinessException(ErrorCode.NOT_A_MEMBER);
+		}
 		Set<UUID> collabs = taskService.activeCollaboratorsOf(taskId);
 		if (!guard.canViewTask(task, viewerId, collabs)) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.task.forbidden.view");

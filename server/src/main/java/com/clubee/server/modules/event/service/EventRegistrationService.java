@@ -43,9 +43,14 @@ public class EventRegistrationService {
 	@Transactional(readOnly = true)
 	public PageResponse<EventRegistrationRowResponse> list(
 			UUID clubId, UUID eventId, UUID viewerId, String q, String statusFilter, int page, int size) {
-		guard.requireRosterMember(clubId, viewerId);
 		Event event = eventRepository.findByIdAndClubId(eventId, clubId)
-			.orElseThrow(() -> new BusinessException(ErrorCode.EVENT_NOT_FOUND));
+			.orElseThrow(() -> {
+				guard.requireRosterMember(clubId, viewerId);
+				return new BusinessException(ErrorCode.EVENT_NOT_FOUND);
+			});
+		if (!guard.isRosterMember(clubId, viewerId) && !guard.isEventStaff(eventId, viewerId)) {
+			throw new BusinessException(ErrorCode.NOT_A_MEMBER);
+		}
 		if (!guard.isOrganizer(event, viewerId)) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.event.forbidden.staff");
 		}
@@ -165,6 +170,9 @@ public class EventRegistrationService {
 			throw new BusinessException(ErrorCode.RECONFIRM_NOT_REQUIRED);
 		}
 		Instant now = Instant.now(clock);
+		if (event.effectiveStatus(now).isLocked() || !now.isBefore(event.getStartAt())) {
+			throw new BusinessException(ErrorCode.REGISTRATION_LOCKED);
+		}
 		if (reg.getReconfirmDeadline() != null && !now.isBefore(reg.getReconfirmDeadline())) {
 			reg.cancel(CancelKind.RECONFIRM_EXPIRED, now);
 			registrationRepository.save(reg);

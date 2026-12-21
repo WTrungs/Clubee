@@ -93,12 +93,6 @@ public class EventStaffSignupService {
 		if (!guard.isActiveMember(clubId, actorId)) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.event.forbidden.register");
 		}
-		if (guard.isEventStaff(eventId, actorId)) {
-			throw new BusinessException(ErrorCode.ALREADY_STAFF);
-		}
-		if (requestRepository.findByEventIdAndAccountIdAndStatus(eventId, actorId, StaffSignupStatus.PENDING).isPresent()) {
-			throw new BusinessException(ErrorCode.REQUEST_PENDING);
-		}
 		Instant now = Instant.now(clock);
 		if (!event.isStaffSignupOpen() || !event.effectiveStatus(now).isStaffActive()) {
 			throw new BusinessException(ErrorCode.SIGNUP_CLOSED);
@@ -110,6 +104,12 @@ public class EventStaffSignupService {
 			throw new BusinessException(ErrorCode.VALIDATION)
 				.withDetail("error.event.validation")
 				.withFieldError("subcommitteeId", "Chọn tiểu ban.");
+		}
+		if (staffRepository.findBySubcommitteeIdAndAccountIdAndLeftAtIsNull(sub.getId(), actorId).isPresent()) {
+			throw new BusinessException(ErrorCode.ALREADY_STAFF);
+		}
+		if (requestRepository.findBySubcommitteeIdAndAccountIdAndStatus(sub.getId(), actorId, StaffSignupStatus.PENDING).isPresent()) {
+			throw new BusinessException(ErrorCode.REQUEST_PENDING);
 		}
 
 		long count = staffRepository.countBySubcommitteeIdAndLeftAtIsNull(sub.getId());
@@ -162,7 +162,7 @@ public class EventStaffSignupService {
 		if (req.getStatus() != StaffSignupStatus.PENDING) {
 			throw new BusinessException(ErrorCode.REQUEST_DECIDED);
 		}
-		if (guard.isEventStaff(eventId, req.getAccountId())) {
+		if (staffRepository.findBySubcommitteeIdAndAccountIdAndLeftAtIsNull(req.getSubcommitteeId(), req.getAccountId()).isPresent()) {
 			throw new BusinessException(ErrorCode.ALREADY_STAFF);
 		}
 		if (!guard.isActiveMember(clubId, req.getAccountId())) {
@@ -186,6 +186,10 @@ public class EventStaffSignupService {
 		if (!guard.isEventLead(event, actorId)) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.event.forbidden.lead");
 		}
+		Instant now = Instant.now(clock);
+		if (!event.effectiveStatus(now).isStaffActive()) {
+			throw new BusinessException(ErrorCode.EVENT_READ_ONLY);
+		}
 		if (req.getStatus() != StaffSignupStatus.PENDING) {
 			throw new BusinessException(ErrorCode.REQUEST_DECIDED);
 		}
@@ -195,7 +199,7 @@ public class EventStaffSignupService {
 				.withDetail("error.event.validation")
 				.withFieldError("reason", "Nhập lý do từ 5 đến 500 ký tự.");
 		}
-		req.reject(actorId, Instant.now(clock), reason);
+		req.reject(actorId, now, reason);
 		requestRepository.save(req);
 		return toRow(req, subMapOf(eventId), countBySubOf(eventId), peopleOf(List.of(req)));
 	}
@@ -208,14 +212,17 @@ public class EventStaffSignupService {
 		}
 		List<EventStaff> activeStaff = staffRepository.findByEventIdAndLeftAtIsNull(event.getId());
 		Map<UUID, Integer> countBySub = new HashMap<>();
-		String mySubName = null;
+		List<String> mySubNames = new java.util.ArrayList<>();
 		for (EventStaff staff : activeStaff) {
 			countBySub.merge(staff.getSubcommitteeId(), 1, Integer::sum);
 			if (staff.getAccountId().equals(viewerId)) {
 				EventSubcommittee sub = subById.get(staff.getSubcommitteeId());
-				mySubName = sub == null ? "" : sub.getName();
+				if (sub != null) {
+					mySubNames.add(sub.getName());
+				}
 			}
 		}
+		String mySubName = mySubNames.isEmpty() ? null : String.join(", ", mySubNames);
 		List<StaffSignupOptionResponse> options = subs.stream()
 			.map(s -> {
 				int count = countBySub.getOrDefault(s.getId(), 0);
@@ -223,12 +230,24 @@ public class EventStaffSignupService {
 				return new StaffSignupOptionResponse(s.getId(), s.getName(), s.getDescription(), s.getQuota(), count, full);
 			})
 			.toList();
-		StaffSignupRequestRowResponse myPending = requestRepository
-			.findByEventIdAndAccountIdAndStatus(event.getId(), viewerId, StaffSignupStatus.PENDING)
+		List<StaffSignupRequest> myPendingList = requestRepository
+			.findByEventIdAndAccountIdAndStatus(event.getId(), viewerId, StaffSignupStatus.PENDING);
+		StaffSignupRequestRowResponse myPending = myPendingList.stream()
+			.findFirst()
 			.map(r -> toRow(r, subById, countBySub, peopleOf(List.of(r))))
 			.orElse(null);
+		Set<UUID> blockedSubIds = new HashSet<>();
+		for (EventStaff staff : activeStaff) {
+			if (staff.getAccountId().equals(viewerId)) {
+				blockedSubIds.add(staff.getSubcommitteeId());
+			}
+		}
+		for (StaffSignupRequest req : myPendingList) {
+			blockedSubIds.add(req.getSubcommitteeId());
+		}
 		boolean accepting = event.isStaffSignupOpen() && event.effectiveStatus(now).isStaffActive();
-		boolean canSignUp = accepting && mySubName == null && myPending == null && guard.isActiveMember(event.getClubId(), viewerId);
+		boolean hasOpenSub = subs.stream().anyMatch(s -> !blockedSubIds.contains(s.getId()));
+		boolean canSignUp = accepting && hasOpenSub && guard.isActiveMember(event.getClubId(), viewerId);
 		return new StaffSignupInfoResponse(event.isStaffSignupOpen(), mySubName, myPending, canSignUp, List.of(), options);
 	}
 

@@ -79,14 +79,23 @@ public class EventService {
 	@Transactional(readOnly = true)
 	public PageResponse<EventSummaryResponse> list(
 			UUID clubId, UUID viewerId, List<String> statuses, String q, int page, int size) {
-		guard.requireRosterMember(clubId, viewerId);
+		boolean rosterMember = guard.isRosterMember(clubId, viewerId);
 		Instant now = Instant.now(clock);
 		List<Event> all = eventRepository.findByClubIdOrderByStartAtDescIdDesc(clubId);
+		if (!rosterMember) {
+			boolean staffInClub = all.stream().anyMatch(e -> guard.isEventStaff(e.getId(), viewerId));
+			if (!staffInClub) {
+				throw new BusinessException(ErrorCode.NOT_A_MEMBER);
+			}
+		}
 		String keyword = q == null ? "" : EventSearchText.normalize(q);
 		Set<String> statusSet = statuses == null ? Set.of() : new HashSet<>(statuses);
 
 		List<Event> visible = new ArrayList<>();
 		for (Event event : all) {
+			if (!rosterMember && !guard.isEventStaff(event.getId(), viewerId)) {
+				continue;
+			}
 			if (!canViewEvent(event, viewerId, now)) {
 				continue;
 			}
@@ -133,11 +142,18 @@ public class EventService {
 
 	@Transactional(readOnly = true)
 	public EventDetailResponse get(UUID clubId, UUID eventId, UUID viewerId) {
-		guard.requireRosterMember(clubId, viewerId);
 		Instant now = Instant.now(clock);
 		Event event = eventRepository.findByIdAndClubId(eventId, clubId)
-			.filter(e -> canViewEvent(e, viewerId, now))
-			.orElseThrow(() -> new BusinessException(ErrorCode.EVENT_NOT_FOUND));
+			.orElseThrow(() -> {
+				guard.requireRosterMember(clubId, viewerId);
+				return new BusinessException(ErrorCode.EVENT_NOT_FOUND);
+			});
+		if (!guard.isRosterMember(clubId, viewerId) && !guard.isEventStaff(eventId, viewerId)) {
+			throw new BusinessException(ErrorCode.NOT_A_MEMBER);
+		}
+		if (!canViewEvent(event, viewerId, now)) {
+			throw new BusinessException(ErrorCode.EVENT_NOT_FOUND);
+		}
 		return toDetail(event, viewerId, now);
 	}
 
@@ -292,10 +308,6 @@ public class EventService {
 				}
 				requireReason(request.reason());
 				event.cancel(request.reason());
-				for (EventRegistration reg : registrationRepository.findActiveByEventId(eventId)) {
-					reg.cancel(CancelKind.EVENT_CANCELLED, now);
-					registrationRepository.save(reg);
-				}
 			}
 			case "CLOSE" -> {
 				if (!guard.canRunEvent(event, actorId)) {
@@ -360,7 +372,7 @@ public class EventService {
 		List<EventRegistration> active = registrationRepository.findActiveByEventId(eventId);
 		boolean hasConfirmed = false;
 		for (EventRegistration reg : active) {
-			if (reg.getStatus() == EventRegistrationStatus.CONFIRMED && !reg.isGuest() && !actorId.equals(reg.getAccountId())) {
+			if (reg.getStatus().holdsSeat() && !reg.isGuest()) {
 				reg.requireReconfirmation(reconfirmDeadline);
 				registrationRepository.save(reg);
 				hasConfirmed = true;
@@ -401,9 +413,20 @@ public class EventService {
 	}
 
 	@Transactional(readOnly = true)
-	public StoredFileContent downloadCover(UUID eventId) {
+	public StoredFileContent downloadCover(UUID eventId, UUID viewerId) {
+		Instant now = Instant.now(clock);
 		Event event = eventRepository.findById(eventId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.EVENT_NOT_FOUND));
+		EventStatus eff = event.effectiveStatus(now);
+		boolean publiclyAccessible = event.isOpenToGuests()
+			&& (eff == EventStatus.REGISTRATION_OPEN || eff == EventStatus.ONGOING);
+		if (!publiclyAccessible) {
+			if (viewerId == null
+					|| (!guard.isRosterMember(event.getClubId(), viewerId) && !guard.isEventStaff(eventId, viewerId))
+					|| !canViewEvent(event, viewerId, now)) {
+				throw new BusinessException(ErrorCode.EVENT_NOT_FOUND);
+			}
+		}
 		if (event.getCoverFileId() == null) {
 			throw new BusinessException(ErrorCode.NOT_FOUND);
 		}
@@ -482,7 +505,8 @@ public class EventService {
 		if (!eff.isLocked() && now.isBefore(cancelDeadline)) {
 			regActions.add("CANCEL");
 		}
-		if (reg.getStatus() == EventRegistrationStatus.RECONFIRM_PENDING
+		if (!eff.isLocked() && now.isBefore(event.getStartAt())
+				&& reg.getStatus() == EventRegistrationStatus.RECONFIRM_PENDING
 				&& reg.getReconfirmDeadline() != null && now.isBefore(reg.getReconfirmDeadline())) {
 			regActions.add("RECONFIRM");
 		}
@@ -584,7 +608,7 @@ public class EventService {
 		if (!eff.isLocked() && (runs || guard.canCreateEvent(event.getClubId(), viewerId))) {
 			actions.add("CHANGE_COVER");
 		}
-		if (lead) {
+		if (eff.isStaffActive() && lead) {
 			actions.add("DECIDE_STAFF_REQUESTS");
 		}
 		if (event.isRegistrationOpen(now) && guard.isActiveMember(event.getClubId(), viewerId) && myReg == null) {
