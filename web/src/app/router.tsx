@@ -17,6 +17,7 @@ export const router = createBrowserRouter([
       {
         element: <GuestOnly />,
         children: [
+          { path: '/', lazy: () => import('./landing/LandingPage').then((module) => ({ Component: module.LandingPage })) },
           {
             element: <AuthLayout />,
             children: [
@@ -83,7 +84,6 @@ export const router = createBrowserRouter([
               {
                 element: <UserOnly />,
                 children: [
-                  { path: '/', element: <Navigate to="/clubs" replace /> },
                   { path: '/clubs', lazy: () => import('@/features/account/view/MyClubsPage').then((module) => ({ Component: module.MyClubsPage })) },
                   {
                     path: '/directory',

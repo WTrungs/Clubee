@@ -51,6 +51,8 @@ export default defineConfig({
             { name: 'forms', test: fromPackages('react-hook-form', '@hookform/', 'zod') },
             { name: 'ui', test: fromPackages('sonner', 'tailwind-merge', 'clsx', 'class-variance-authority', 'lucide-react') },
             { name: 'dnd', test: fromPackages('@dnd-kit/') },
+            { name: 'three-core', test: /[\\/]node_modules[\\/]three[\\/]build[\\/]three\.core\.js$/ },
+            { name: 'three', test: /[\\/]node_modules[\\/]three[\\/]build[\\/]three\.module\.js$/ },
             {
               name: 'msw',
               test: fromPackages('msw', '@mswjs/', '@msw/', '@open-draft/', 'tldts', 'tldts-core', 'tough-cookie', 'rettime', 'outvariant', 'until-async'),
