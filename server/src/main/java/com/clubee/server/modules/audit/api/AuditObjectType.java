@@ -1,0 +1,8 @@
+package com.clubee.server.modules.audit.api;
+
+public enum AuditObjectType {
+
+	ACCOUNT, CLUB, POSITION, PERMISSION, ROLE, PERMISSION_GROUP, MEMBERSHIP, TRANSACTION, ATTENDANCE, TERM,
+	HANDOVER_ITEM, CONTRIBUTION
+
+}

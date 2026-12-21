@@ -1,0 +1,79 @@
+package com.clubee.server.modules.audit.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.clubee.server.modules.audit.api.AuditObjectType;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+
+class AuditLabelsTest {
+
+	@Test
+	void statusUsesLabelOfObjectTypeAndAmountIsMoney() {
+		Map<String, Object> after = new LinkedHashMap<>();
+		after.put("status", "PROPOSED");
+		after.put("amount", 1_500_000);
+
+		assertThat(AuditLabels.changes(AuditObjectType.TRANSACTION, Map.of(), null, after))
+			.isEqualTo("Trạng thái: — → Chờ duyệt; Số tiền: — → 1.500.000 đ");
+		assertThat(AuditLabels.changes(AuditObjectType.MEMBERSHIP, Map.of(), Map.of("status", "ACTIVE"),
+			Map.of("status", "LEFT"))).isEqualTo("Trạng thái: Chính thức → Đã rời");
+		assertThat(AuditLabels.changes(AuditObjectType.CONTRIBUTION, Map.of(), null, Map.of("status", "X")))
+			.isEqualTo("Trạng thái: — → X");
+	}
+
+	@Test
+	void exportFieldsKeepOrderOfAppearance() {
+		Map<String, Object> after = new LinkedHashMap<>();
+		after.put("report", "Báo cáo thu chi");
+		after.put("format", "XLSX");
+		after.put("rows", 12);
+
+		assertThat(AuditLabels.changes(AuditObjectType.CLUB, Map.of(), null, after))
+			.isEqualTo("Báo cáo: — → Báo cáo thu chi; Định dạng: — → XLSX; Số dòng: — → 12");
+	}
+
+	@Test
+	void datesBooleansListsPeopleAndHiddenFields() {
+		String leadId = UUID.randomUUID().toString();
+		Map<String, Object> before = new LinkedHashMap<>();
+		before.put("endOn", "2026-12-31");
+		before.put("enabled", true);
+		before.put("positionIds", List.of("p1"));
+		Map<String, Object> after = new LinkedHashMap<>();
+		after.put("endOn", "9999-12-31");
+		after.put("enabled", false);
+		after.put("eventLead", List.of(leadId));
+		after.put("note", List.of());
+		after.put("weight", 5.0);
+
+		assertThat(AuditLabels.changes(AuditObjectType.TERM, Map.of(leadId, "Lê Trưởng"), before, after))
+			.isEqualTo("Đến ngày: 31/12/2026 → Không thời hạn; Được phép: Có → Không; "
+				+ "Trưởng BTC giữ lại: — → Lê Trưởng; note: — → —; weight: — → 5");
+	}
+
+	@Test
+	void unknownActionKeepsCodeAndEmptyChangesAreNull() {
+		assertThat(AuditLabels.action("EXPORT_REPORT")).isEqualTo("Xuất báo cáo");
+		assertThat(AuditLabels.action("SOMETHING_NEW")).isEqualTo("SOMETHING_NEW");
+		assertThat(AuditLabels.objectType(AuditObjectType.TRANSACTION)).isEqualTo("Giao dịch quỹ");
+		assertThat(AuditLabels.changes(AuditObjectType.CLUB, Map.of(), null, null)).isNull();
+		assertThat(AuditLabels.value(AuditObjectType.CLUB, Map.of(), "filters", Map.of("q", "an")))
+			.isEqualTo("{\"q\":\"an\"}");
+	}
+
+	@Test
+	void personIdsComeOnlyFromPersonFields() {
+		UUID first = UUID.randomUUID();
+		UUID second = UUID.randomUUID();
+
+		assertThat(AuditLabels.personIds(Map.of("eventLead", first.toString(), "userId", UUID.randomUUID().toString()),
+			Map.of("eventLead", List.of(first.toString(), second.toString(), "khong-phai-ma")))).containsExactly(first,
+				second);
+		assertThat(AuditLabels.personIds(null, null)).isEmpty();
+	}
+
+}
