@@ -70,12 +70,15 @@ class AdvanceServiceTest {
 	@Mock
 	private FinanceViews views;
 
+	@Mock
+	private FinanceNotices notices;
+
 	private AdvanceService service;
 
 	@BeforeEach
 	void setUp() {
 		service = new AdvanceService(gate, generalFunds, fundRepository, advanceRepository, advanceViews, views,
-			Clock.fixed(NOW, ClockConfig.ZONE));
+			notices, Clock.fixed(NOW, ClockConfig.ZONE));
 		givenViewer(FinanceFixtures.viewer(leadId, Set.of(), FinanceFixtures.departmentLead()));
 		givenViewer(FinanceFixtures.viewer(memberId, Set.of()));
 		givenViewer(FinanceFixtures.viewer(presidentId, FinanceFixtures.president()));

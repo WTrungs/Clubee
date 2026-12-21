@@ -52,6 +52,8 @@ public class AdvanceService {
 
 	private final FinanceViews views;
 
+	private final FinanceNotices notices;
+
 	private final Clock clock;
 
 	@Transactional(readOnly = true)
@@ -144,6 +146,7 @@ public class AdvanceService {
 			.throwIfAny();
 		Advance advance = advanceRepository.saveAndFlush(Advance.propose(fund, accountId, request.amount(), purpose,
 			category.orElseThrow(), settleBy.orElseThrow()));
+		notices.advanceProposed(advance, fund, accountId);
 		return advanceViews.detail(viewer, advance);
 	}
 

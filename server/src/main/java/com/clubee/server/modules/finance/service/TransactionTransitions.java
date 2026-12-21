@@ -51,6 +51,8 @@ public class TransactionTransitions {
 
 	private final FinanceAudit financeAudit;
 
+	private final FinanceNotices notices;
+
 	private final Clock clock;
 
 	@Transactional
@@ -98,10 +100,12 @@ public class TransactionTransitions {
 		if ("REJECT".equals(request.action())) {
 			String reason = requireReason(request.reason());
 			transaction.reject(viewer.accountId(), reason, now);
+			notices.rejected(transaction, viewer.accountId(), reason);
 			return;
 		}
 		if (transaction.getType() != TransactionType.ADJUSTMENT) {
 			transaction.approve(viewer.accountId(), now);
+			notices.expenseApproved(transaction, viewer.accountId());
 			return;
 		}
 		if (!fund.isOpen()) {
@@ -109,6 +113,7 @@ public class TransactionTransitions {
 		}
 		requireBalance(fund, transaction.getAmount());
 		transaction.approveAndPostDecrease(viewer.accountId(), LocalDate.now(clock), now);
+		notices.decreaseApproved(transaction, viewer.accountId());
 	}
 
 	private void post(FinanceViewer viewer, FinanceTransaction transaction, Fund fund,
@@ -146,10 +151,12 @@ public class TransactionTransitions {
 		transaction.post(viewer.accountId(), recorded, actual, spentOn.orElseThrow(), note.isEmpty() ? null : note,
 			now);
 		vouchers.attachToTransaction(receipts, transaction.getId(), AttachmentPurpose.RECEIPT);
+		notices.posted(transaction, viewer.accountId());
 		if (actual > approved) {
 			FinanceTransaction supplement = transactionRepository.saveAndFlush(FinanceTransaction.supplementOf(
 				transaction, actual - approved, today, now));
 			financeAudit.created(supplement, fund, viewer.accountId());
+			notices.supplementProposed(transaction, supplement, actual - approved, viewer.accountId());
 		}
 	}
 
@@ -161,6 +168,7 @@ public class TransactionTransitions {
 		requireStatus(transaction.isApprovedExpense());
 		String reason = requireReason(request.reason());
 		transaction.cancel(viewer.accountId(), reason, Instant.now(clock));
+		notices.cancelled(transaction, viewer.accountId(), reason);
 	}
 
 	private long receiptsOnChain(FinanceTransaction transaction) {

@@ -71,6 +71,8 @@ public class DuesCommands {
 
 	private final FinanceAudit financeAudit;
 
+	private final FinanceNotices notices;
+
 	private final Clock clock;
 
 	@Transactional
@@ -124,6 +126,7 @@ public class DuesCommands {
 		}).toList();
 		itemRepository.saveAll(items);
 		itemRepository.flush();
+		notices.duesOpened(campaign, items, accountId);
 		return duesViews.detail(viewer, campaign);
 	}
 
@@ -231,6 +234,7 @@ public class DuesCommands {
 		financeAudit.created(income, fund, accountId);
 		item.recordPayment(request.amount());
 		DuesItem saved = itemRepository.saveAndFlush(item);
+		notices.duesPaid(campaign, saved, request.amount(), accountId);
 		paymentRepository.saveAndFlush(
 			DuesPayment.of(saved, request.amount(), paidOn.orElseThrow(), accountId, now, income.getId()));
 		return duesViews.item(saved);

@@ -29,6 +29,10 @@ import com.clubee.server.modules.contribution.repository.SourceTotalRow;
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipQuery;
 import com.clubee.server.modules.member.api.MembershipView;
+import com.clubee.server.modules.notification.api.Notice;
+import com.clubee.server.modules.notification.api.NotificationCategory;
+import com.clubee.server.modules.notification.api.NotificationTarget;
+import com.clubee.server.modules.notification.api.Notifier;
 import com.clubee.server.modules.org.api.Permission;
 import com.clubee.server.modules.report.api.ReportPeriodApi;
 import com.clubee.server.modules.report.api.ReportPeriodQuery;
@@ -77,6 +81,8 @@ public class ContributionService {
 
 	private final AuditTrail auditTrail;
 
+	private final Notifier notifier;
+
 	private final Clock clock;
 
 	@Transactional
@@ -102,6 +108,10 @@ public class ContributionService {
 		after.put("points", record.getPoints());
 		auditTrail.record(new AuditRecord(clubId, accountId, ADJUST_CONTRIBUTION, AuditObjectType.CONTRIBUTION,
 			record.getId().toString(), names.get(record.getAccountId()).fullName(), null, after, reason));
+		int adjusted = record.getPoints();
+		notifier.notify(List.of(record.getAccountId()), new Notice(clubId, NotificationCategory.MEMBERSHIP,
+			"Bạn được " + (adjusted > 0 ? "cộng" : "trừ") + " " + Math.abs(adjusted) + " điểm đóng góp",
+			"Lý do: " + reason, NotificationTarget.contribution(clubId), accountId));
 		return toResponse(record, names);
 	}
 

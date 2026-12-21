@@ -34,6 +34,9 @@ import com.clubee.server.modules.contribution.repository.ContributionRecordRepos
 import com.clubee.server.modules.contribution.repository.SourceTotalRow;
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipQuery;
+import com.clubee.server.modules.notification.api.Notice;
+import com.clubee.server.modules.notification.api.NotificationCategory;
+import com.clubee.server.modules.notification.api.Notifier;
 import com.clubee.server.modules.report.api.ReportPeriodApi;
 import com.clubee.server.modules.report.api.ReportPeriodQuery;
 import com.clubee.server.modules.report.api.ReportRange;
@@ -100,10 +103,13 @@ class ContributionServiceTest {
 	@Mock
 	private AuditTrail auditTrail;
 
+	@Mock
+	private Notifier notifier;
+
 	@BeforeEach
 	void setUp() {
 		service = new ContributionService(gate, recordRepository, membershipQuery, clubQuery, periodApi, people,
-			auditTrail, Clock.fixed(NOW, ClockConfig.ZONE));
+			auditTrail, notifier, Clock.fixed(NOW, ClockConfig.ZONE));
 		names.put(presidentId, "Lê Chủ Nhiệm");
 		names.put(anId, "Nguyễn Văn An");
 		names.put(binhId, "Đỗ Thị Bình");
@@ -181,6 +187,12 @@ class ContributionServiceTest {
 		assertThat(logged.getValue().objectLabel()).isEqualTo("Nguyễn Văn An");
 		assertThat(logged.getValue().after()).containsExactly(entry("userId", anId.toString()), entry("points", -3));
 		assertThat(logged.getValue().reason()).isEqualTo("Vắng họp không báo");
+		ArgumentCaptor<Notice> notice = ArgumentCaptor.forClass(Notice.class);
+		verify(notifier).notify(eq(List.of(anId)), notice.capture());
+		assertThat(notice.getValue().category()).isEqualTo(NotificationCategory.MEMBERSHIP);
+		assertThat(notice.getValue().title()).isEqualTo("Bạn được trừ 3 điểm đóng góp");
+		assertThat(notice.getValue().body()).isEqualTo("Lý do: Vắng họp không báo");
+		assertThat(notice.getValue().actorId()).isEqualTo(presidentId);
 	}
 
 	@Test

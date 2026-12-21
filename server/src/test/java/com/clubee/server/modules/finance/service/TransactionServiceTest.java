@@ -77,10 +77,13 @@ class TransactionServiceTest {
 	@Mock
 	private FinanceAudit financeAudit;
 
+	@Mock
+	private FinanceNotices notices;
+
 	@BeforeEach
 	void setUp() {
 		service = new TransactionService(gate, generalFunds, fundRepository, transactionRepository, vouchers, views,
-			accountDirectory, financeAudit, Clock.fixed(NOW, ClockConfig.ZONE));
+			accountDirectory, financeAudit, notices, Clock.fixed(NOW, ClockConfig.ZONE));
 		when(generalFunds.ensure(CLUB_ID)).thenReturn(fund);
 		when(fundRepository.findByIdAndClubId(fund.getId(), CLUB_ID)).thenReturn(Optional.of(fund));
 		when(vouchers.resolve(any(), any(), anyInt(), anyString(), any())).thenReturn(List.of());
@@ -136,6 +139,7 @@ class TransactionServiceTest {
 		verify(transactionRepository).saveAndFlush(saved.capture());
 		assertThat(saved.getValue().getStatus()).isEqualTo(TransactionStatus.PROPOSED);
 		assertThat(saved.getValue().getProposerId()).isEqualTo(leadId);
+		verify(notices).expenseProposed(saved.getValue(), fund, leadId);
 	}
 
 	@Test

@@ -12,6 +12,7 @@ import com.clubee.server.modules.org.api.Permission;
 import com.clubee.server.modules.org.api.PositionRole;
 import java.util.EnumSet;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -35,8 +36,14 @@ class FinanceGate {
 		membershipQuery.findCurrent(clubId, accountId)
 			.filter(MembershipView::canAccessClub)
 			.orElseThrow(() -> new BusinessException(ErrorCode.NOT_A_MEMBER));
-		return new FinanceViewer(club, accountId, clubAccess.permissionsAt(clubId, accountId, AccessScope.club()),
-			clubAccess.permissionsAnywhere(clubId, accountId, DEPARTMENT_LEADS));
+		return viewerOf(club, accountId);
+	}
+
+	Optional<FinanceViewer> tryEnter(UUID clubId, UUID accountId) {
+		return clubQuery.find(clubId)
+			.filter(club -> membershipQuery.findCurrent(clubId, accountId).filter(MembershipView::canAccessClub)
+				.isPresent())
+			.map(club -> viewerOf(club, accountId));
 	}
 
 	FinanceViewer enterForWrite(UUID clubId, UUID accountId) {
@@ -49,6 +56,11 @@ class FinanceGate {
 
 	Set<Permission> permissionsAnywhere(UUID clubId, UUID accountId) {
 		return clubAccess.permissionsAnywhere(clubId, accountId, EnumSet.allOf(PositionRole.class));
+	}
+
+	private FinanceViewer viewerOf(ClubSnapshot club, UUID accountId) {
+		return new FinanceViewer(club, accountId, clubAccess.permissionsAt(club.id(), accountId, AccessScope.club()),
+			clubAccess.permissionsAnywhere(club.id(), accountId, DEPARTMENT_LEADS));
 	}
 
 	static void forbid(String detailKey) {
