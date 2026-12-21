@@ -4,6 +4,7 @@ import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipProvisioning;
 import com.clubee.server.modules.member.api.MembershipQuery;
 import com.clubee.server.modules.member.api.MembershipView;
+import com.clubee.server.modules.member.api.MembershipHistoryView;
 import com.clubee.server.modules.member.entity.Membership;
 import com.clubee.server.modules.member.repository.MembershipRepository;
 import java.time.LocalDate;
@@ -28,6 +29,14 @@ class MembershipService implements MembershipQuery, MembershipProvisioning {
 	public Optional<MembershipView> findCurrent(UUID clubId, UUID accountId) {
 		return membershipRepository.findByClubIdAndAccountIdAndStatusNot(clubId, accountId, MemberStatus.LEFT)
 			.map(MembershipService::toView);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public List<MembershipHistoryView> findHistoryByAccount(UUID accountId) {
+		return membershipRepository.findByAccountId(accountId).stream()
+			.map(item -> new MembershipHistoryView(item.getClubId(), item.getStatus(), item.getJoinedOn(), item.getLeftOn()))
+			.toList();
 	}
 
 	@Override

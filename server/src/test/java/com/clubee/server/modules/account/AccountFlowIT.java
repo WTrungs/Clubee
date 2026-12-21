@@ -58,6 +58,65 @@ class AccountFlowIT {
 	private final HttpClient client = HttpClient.newBuilder().cookieHandler(cookies).build();
 
 	@Test
+	void administratorManagesAccountsAndLockedSessionStopsWorking() throws Exception {
+		send("GET", "/me", null);
+		assertThat(send("POST", "/auth/register", """
+			{"fullName":"Quản trị","email":"acc-admin@example.com","password":"matkhau123"}
+			""").statusCode()).isEqualTo(201);
+		assertThat(send("POST", "/auth/email-verifications/" + mailedToken("acc-admin@example.com", "verify-email")
+			+ "/completion", null).statusCode()).isEqualTo(204);
+		Account administrator = accountRepository.findByEmailIgnoreCase("acc-admin@example.com").orElseThrow();
+		administrator.grantAdmin();
+		accountRepository.saveAndFlush(administrator);
+		assertThat(send("POST", "/auth/login", """
+			{"email":"acc-admin@example.com","password":"matkhau123"}
+			""").statusCode()).isEqualTo(200);
+
+		AccountFlowIT member = new AccountFlowIT();
+		member.port = port;
+		member.jsonMapper = jsonMapper;
+		member.send("GET", "/me", null);
+		assertThat(member.send("POST", "/auth/register", """
+			{"fullName":"Trần Quân","email":"acc-target@example.com","password":"matkhau123"}
+			""").statusCode()).isEqualTo(201);
+		assertThat(member.send("POST", "/auth/email-verifications/" + mailedToken("acc-target@example.com", "verify-email")
+			+ "/completion", null).statusCode()).isEqualTo(204);
+		assertThat(member.send("POST", "/auth/login", """
+			{"email":"acc-target@example.com","password":"matkhau123"}
+			""").statusCode()).isEqualTo(200);
+		assertThat(member.send("GET", "/admin/accounts", null).statusCode()).isEqualTo(403);
+		var list = json(send("GET", "/admin/accounts?q=acc-target", null));
+		assertThat(list.path("totalElements").asInt()).isEqualTo(1);
+		var item = list.path("content").get(0);
+		String id = item.path("id").asString();
+		long version = item.path("version").asLong();
+		var detail = json(send("GET", "/admin/accounts/" + id, null));
+		assertThat(detail.path("id").asString()).isEqualTo(id);
+		assertThat(detail.path("email").asString()).isEqualTo("acc-target@example.com");
+		String lock = "{\"action\":\"LOCK\",\"reason\":\"Vi phạm nội quy\",\"version\":" + version + "}";
+		var locked = send("POST", "/admin/accounts/" + id + "/transitions", lock);
+		assertThat(locked.statusCode()).isEqualTo(200);
+		assertThat(json(locked).path("status").asString()).isEqualTo("LOCKED");
+		assertThat(send("POST", "/admin/accounts/" + id + "/transitions", lock).statusCode()).isEqualTo(409);
+		long nextVersion = json(locked).path("version").asLong();
+		var unlocked = send("POST", "/admin/accounts/" + id + "/transitions",
+			"{\"action\":\"UNLOCK\",\"reason\":\"Đã xác minh\",\"version\":" + nextVersion + "}");
+		assertThat(unlocked.statusCode()).isEqualTo(200);
+		assertThat(member.send("GET", "/me", null).statusCode()).isEqualTo(401);
+		assertThat(send("POST", "/admin/accounts/" + id + "/password-reset-links", null).statusCode()).isEqualTo(202);
+		assertThat(json(send("GET", "/admin/accounts/" + id, null)).path("lockHistory").size()).isEqualTo(2);
+		assertThat(json(send("GET", "/admin/metrics", null)).path("systemErrorsLast24h").isNull()).isTrue();
+		jdbcTemplate.update("UPDATE system_error_observation_start SET started_at = CURRENT_TIMESTAMP - INTERVAL '25 hours' WHERE id = 1");
+		try {
+			org.slf4j.LoggerFactory.getLogger(AccountFlowIT.class).error("Synthetic system error for metric verification");
+			assertThat(json(send("GET", "/admin/metrics", null)).path("systemErrorsLast24h").asLong()).isGreaterThanOrEqualTo(1);
+		}
+		finally {
+			jdbcTemplate.update("UPDATE system_error_observation_start SET started_at = CURRENT_TIMESTAMP WHERE id = 1");
+		}
+	}
+
+	@Test
 	void notificationPreferencesPersistAndRejectStaleWrites() throws Exception {
 		assertThat(send("GET", "/me/notification-preferences", null).statusCode()).isEqualTo(401);
 		assertThat(send("POST", "/auth/register", """

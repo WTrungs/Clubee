@@ -10,6 +10,8 @@ import org.springframework.data.repository.Repository;
 
 public interface MembershipRepository extends Repository<Membership, UUID> {
 
+	List<Membership> findByAccountId(UUID accountId);
+
 	Membership saveAndFlush(Membership membership);
 
 	Optional<Membership> findByClubIdAndAccountIdAndStatusNot(UUID clubId, UUID accountId, MemberStatus status);

@@ -86,6 +86,7 @@ export interface AdminMetrics {
   clubCount: number
   accounts: Record<AccountStatus, number>
   activeLast30Days: number
-  systemErrorsLast24h: number
+  systemErrorsLast24h: number | null
+  errorObservationStartedAt?: string | null
   generatedAt: string
 }

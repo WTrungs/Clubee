@@ -53,7 +53,14 @@ export function AdminMetricsPage() {
           <MetricCard icon={Clock} label="Đăng nhập trong 30 ngày" value={metrics.activeLast30Days} tone="progress" />
           <MetricCard icon={Lock} label="Tài khoản bị khóa" value={metrics.accounts.LOCKED} tone={metrics.accounts.LOCKED > 0 ? 'danger' : 'neutral'} />
           <MetricCard icon={MailQuestion} label="Chờ xác thực email" value={metrics.accounts.PENDING_VERIFICATION} tone="warning" />
-          <MetricCard icon={ServerCrash} label="Lỗi hệ thống 24 giờ qua" value={metrics.systemErrorsLast24h} tone={metrics.systemErrorsLast24h > 0 ? 'danger' : 'success'} note="Lấy từ nhật ký lỗi của máy chủ." />
+          {metrics.systemErrorsLast24h === null ? (
+            <li className="flex items-start gap-4 rounded-2xl border bg-card p-5 shadow-sm">
+              <ServerCrash aria-hidden className="size-6" />
+              <span><span className="block text-sm text-muted-foreground">Lỗi hệ thống 24 giờ qua</span><span className="block text-sm">Chưa đủ dữ liệu cho 24 giờ.</span></span>
+            </li>
+          ) : (
+            <MetricCard icon={ServerCrash} label="Lỗi hệ thống 24 giờ qua" value={metrics.systemErrorsLast24h} tone={metrics.systemErrorsLast24h > 0 ? 'danger' : 'success'} note="Lấy từ nhật ký lỗi của máy chủ." />
+          )}
         </motion.ul>
       )}
     </div>

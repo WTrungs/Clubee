@@ -20,6 +20,8 @@ public interface ClubRepository extends Repository<Club, UUID> {
 
 	List<Club> findByIdIn(Collection<UUID> ids);
 
+	List<Club> findAll();
+
 	boolean existsByName(String name);
 
 	@Query("""

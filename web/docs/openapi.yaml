@@ -404,7 +404,8 @@ paths:
       summary: Số liệu vận hành cho quản trị hệ thống (FR-ACC-09)
       description: |
         Chỉ tài khoản Admin. Số CLB, số tài khoản người dùng theo trạng thái, số người đăng nhập trong 30 ngày,
-        số lỗi hệ thống 24 giờ qua. Không có dữ liệu nội bộ của CLB (SRS 3.4).
+        số log mức lỗi của máy chủ trong 24 giờ qua; khi chưa có đủ 24 giờ ghi nhận thì trả `null`.
+        Không có dữ liệu nội bộ của CLB (SRS 3.4).
         Lỗi: 403 `ADMIN_ONLY`.
       responses:
         '200':
@@ -9683,7 +9684,8 @@ components:
             ACTIVE: { type: integer }
             LOCKED: { type: integer }
         activeLast30Days: { type: integer }
-        systemErrorsLast24h: { type: integer }
+        systemErrorsLast24h: { type: [integer, 'null'], description: 'null nếu chưa thu thập đủ 24 giờ.' }
+        errorObservationStartedAt: { type: string, format: date-time, description: Thời điểm bắt đầu ghi nhận lỗi. }
         generatedAt: { type: string, format: date-time }
     LoginRequest:
       type: object

@@ -81,6 +81,12 @@ public class Account extends BaseEntity {
 		}
 	}
 
+	public void unlock() {
+		if (status == AccountStatus.LOCKED) {
+			status = AccountStatus.ACTIVE;
+		}
+	}
+
 	public void updateProfile(String newFullName, String newPhone, LocalDate newBirthDate) {
 		fullName = newFullName;
 		phone = newPhone;

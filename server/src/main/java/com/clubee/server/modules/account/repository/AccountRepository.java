@@ -21,6 +21,8 @@ public interface AccountRepository extends Repository<Account, UUID> {
 
 	List<Account> findByIdIn(Collection<UUID> ids);
 
+	List<Account> findAll();
+
 	Optional<Account> findByEmailIgnoreCase(String email);
 
 	boolean existsByEmailIgnoreCase(String email);
