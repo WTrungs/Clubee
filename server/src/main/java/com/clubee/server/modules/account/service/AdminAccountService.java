@@ -60,11 +60,9 @@ public class AdminAccountService {
 	public AdminAccountDetail detail(CurrentUser user, UUID id) {
 		requireAdmin(user);
 		Account account = find(id);
-		List<AdminMembership> memberships = clubs.membershipsOf(id).stream()
-			.filter(membership -> !"PENDING".equals(membership.status())).toList();
 		event(user.id(), id, "VIEW_ACCOUNT", null);
 		return new AdminAccountDetail(view(account), tokens.pendingEmail(id).orElse(null), account.getPhone(),
-			account.getBirthDate(), account.getAvatarUrl(), null, memberships, history(id));
+			account.getBirthDate(), account.getAvatarUrl(), null, history(id));
 	}
 
 	@Transactional

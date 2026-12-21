@@ -93,6 +93,7 @@ class AccountFlowIT {
 		var detail = json(send("GET", "/admin/accounts/" + id, null));
 		assertThat(detail.path("id").asString()).isEqualTo(id);
 		assertThat(detail.path("email").asString()).isEqualTo("acc-target@example.com");
+		assertThat(detail.has("memberships")).isFalse();
 		String lock = "{\"action\":\"LOCK\",\"reason\":\"Vi phạm nội quy\",\"version\":" + version + "}";
 		var locked = send("POST", "/admin/accounts/" + id + "/transitions", lock);
 		assertThat(locked.statusCode()).isEqualTo(200);

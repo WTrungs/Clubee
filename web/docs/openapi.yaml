@@ -452,8 +452,8 @@ paths:
       operationId: getAdminAccount
       summary: Mọi thông tin của một tài khoản trừ mật khẩu (FR-ACC-09)
       description: |
-        Chỉ tài khoản Admin. Gồm hồ sơ, các CLB đã và đang tham gia (tên CLB, trạng thái tư cách, ngày vào, ngày rời) và
-        lịch sử khóa, mở khóa. Mỗi lần xem ghi nhật ký `VIEW_ACCOUNT`.
+        Chỉ tài khoản Admin. Gồm hồ sơ và lịch sử khóa, mở khóa; không trả danh sách CLB đã tham gia.
+        Mỗi lần xem ghi nhật ký `VIEW_ACCOUNT`.
         Lỗi: 403 `ADMIN_ONLY`; 404 `ACCOUNT_NOT_FOUND`.
       parameters:
         - name: userId
@@ -9584,7 +9584,7 @@ components:
       allOf:
         - $ref: '#/components/schemas/AdminAccount'
         - type: object
-          required: [pendingEmail, phone, birthDate, avatarUrl, studentInfo, memberships, lockHistory]
+          required: [pendingEmail, phone, birthDate, avatarUrl, studentInfo, lockHistory]
           properties:
             studentInfo:
               oneOf:
@@ -9596,21 +9596,6 @@ components:
               type: [string, 'null']
               format: date
             avatarUrl: { $ref: '#/components/schemas/NullableString' }
-            memberships:
-              type: array
-              items:
-                type: object
-                required: [clubId, clubName, status, joinedOn, leftOn]
-                properties:
-                  clubId: { type: string }
-                  clubName: { type: string }
-                  status: { $ref: '#/components/schemas/MemberStatus' }
-                  joinedOn:
-                    type: [string, 'null']
-                    format: date
-                  leftOn:
-                    type: [string, 'null']
-                    format: date
             lockHistory:
               type: array
               items:

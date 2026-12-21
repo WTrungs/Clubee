@@ -1,6 +1,6 @@
 import type { PersonRef } from '@/api/commonTypes'
 import type { ClubStatus } from '@/features/club/model/clubTypes'
-import type { AccountType, MemberStatus } from './accountTypes'
+import type { AccountType } from './accountTypes'
 import type { StudentInfo } from './schoolTypes'
 
 /** ST-ACC: Chờ xác thực, Hoạt động, Bị khóa. */
@@ -32,14 +32,6 @@ export interface AdminAccountQuery {
   size?: number
 }
 
-export interface AdminAccountMembership {
-  clubId: string
-  clubName: string
-  status: MemberStatus
-  joinedOn: string | null
-  leftOn: string | null
-}
-
 export interface AdminLockEvent {
   action: 'LOCK' | 'UNLOCK'
   at: string
@@ -53,7 +45,6 @@ export interface AdminAccountDetail extends AdminAccount {
   birthDate: string | null
   avatarUrl: string | null
   studentInfo: StudentInfo | null
-  memberships: AdminAccountMembership[]
   lockHistory: AdminLockEvent[]
 }
 
