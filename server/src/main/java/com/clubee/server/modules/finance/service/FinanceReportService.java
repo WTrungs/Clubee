@@ -1,8 +1,12 @@
 package com.clubee.server.modules.finance.service;
 
 import com.clubee.server.common.exception.FieldErrors;
+import com.clubee.server.common.export.ExportFormat;
+import com.clubee.server.common.export.ExportedFile;
+import com.clubee.server.common.export.ReportExporter;
 import com.clubee.server.common.response.PageResponse;
 import com.clubee.server.common.response.Pages;
+import com.clubee.server.modules.audit.api.AuditTrail;
 import com.clubee.server.modules.finance.dto.FinanceReportResponse;
 import com.clubee.server.modules.finance.dto.PersonRefResponse;
 import com.clubee.server.modules.finance.dto.UnpaidDuesRowResponse;
@@ -66,6 +70,10 @@ public class FinanceReportService {
 
 	private final FinanceViews views;
 
+	private final ReportExporter exporter;
+
+	private final AuditTrail auditTrail;
+
 	private final Clock clock;
 
 	@Transactional(readOnly = true)
@@ -77,6 +85,24 @@ public class FinanceReportService {
 	@Transactional(readOnly = true)
 	public FinanceReportResponse report(UUID clubId, UUID accountId, ReportQuery query) {
 		enter(clubId, accountId);
+		return build(clubId, query);
+	}
+
+	@Transactional
+	public ExportedFile export(UUID clubId, UUID accountId, String format, ReportQuery query) {
+		FinanceViewer viewer = enter(clubId, accountId);
+		Optional<ExportFormat> exportFormat = ExportFormat.parse(format);
+		new FieldErrors().addIf(exportFormat.isEmpty(), "format", "validation.export.format").throwIfAny();
+		FinanceReportResponse report = build(clubId, query);
+		List<UnpaidDuesRowResponse> unpaid = unpaidRows(campaignsOf(clubId), null);
+		ExportedFile file = exporter.export(FinanceReportDocument.of(report, viewer.club().name(), unpaid),
+			exportFormat.orElseThrow(), LocalDate.now(clock));
+		auditTrail.recordExport(accountId, clubId, FinanceReportDocument.REPORT_NAME, exportFormat.orElseThrow(),
+			unpaid.size() + report.flagged().size());
+		return file;
+	}
+
+	private FinanceReportResponse build(UUID clubId, ReportQuery query) {
 		LocalDate today = LocalDate.now(clock);
 		FieldErrors errors = new FieldErrors();
 		Optional<ReportRange> range = periodApi.resolve(clubId,
@@ -109,17 +135,25 @@ public class FinanceReportService {
 	public PageResponse<UnpaidDuesRowResponse> unpaidDues(UUID clubId, UUID accountId, String campaignId, int page,
 		int size) {
 		enter(clubId, accountId);
-		Map<UUID, DuesCampaign> campaigns = campaignRepository.findByClubId(clubId).stream()
-			.collect(Collectors.toMap(DuesCampaign::getId, Function.identity()));
+		Map<UUID, DuesCampaign> campaigns = campaignsOf(clubId);
 		Optional<UUID> only = Optional.empty();
 		if (present(campaignId)) {
 			only = Inputs.uuid(campaignId).filter(campaigns::containsKey);
 			new FieldErrors().addIf(only.isEmpty(), "campaignId", "validation.finance.report.campaignId").throwIfAny();
 		}
-		UUID onlyCampaign = only.orElse(null);
+		List<UnpaidDuesRowResponse> rows = unpaidRows(campaigns, only.orElse(null));
+		return Pages.slice(rows, page, size, UNPAID_PAGE_SIZE, Function.identity());
+	}
+
+	private Map<UUID, DuesCampaign> campaignsOf(UUID clubId) {
+		return campaignRepository.findByClubId(clubId).stream()
+			.collect(Collectors.toMap(DuesCampaign::getId, Function.identity()));
+	}
+
+	private List<UnpaidDuesRowResponse> unpaidRows(Map<UUID, DuesCampaign> campaigns, UUID onlyCampaign) {
 		LocalDate today = LocalDate.now(clock);
 		Collator collator = DuesService.nameOrder();
-		List<UnpaidDuesRowResponse> rows = itemRepository
+		return itemRepository
 			.findOwing(onlyCampaign == null ? campaigns.keySet() : List.of(onlyCampaign)).stream()
 			.map(item -> {
 				DuesCampaign campaign = campaigns.get(item.getCampaignId());
@@ -132,7 +166,6 @@ public class FinanceReportService {
 				.thenComparing(UnpaidDuesRowResponse::campaignName, collator)
 				.thenComparing(UnpaidDuesRowResponse::itemId))
 			.toList();
-		return Pages.slice(rows, page, size, UNPAID_PAGE_SIZE, Function.identity());
 	}
 
 	private FinanceViewer enter(UUID clubId, UUID accountId) {

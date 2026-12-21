@@ -7,13 +7,20 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.clubee.server.common.config.ClockConfig;
 import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.common.exception.ErrorCode;
+import com.clubee.server.common.export.ExportFormat;
+import com.clubee.server.common.export.ExportedFile;
+import com.clubee.server.common.export.ReportExporter;
 import com.clubee.server.common.response.PageResponse;
+import com.clubee.server.modules.audit.api.AuditTrail;
 import com.clubee.server.modules.club.api.ClubFinanceSettings;
 import com.clubee.server.modules.club.api.ClubQuery;
 import com.clubee.server.modules.club.api.ClubSnapshot;
@@ -38,6 +45,7 @@ import com.clubee.server.modules.report.service.ReportPeriodService;
 import com.clubee.server.modules.term.api.TermApi;
 import com.clubee.server.modules.term.api.TermStatus;
 import com.clubee.server.modules.term.api.TermView;
+import java.io.ByteArrayInputStream;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Collection;
@@ -47,6 +55,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.apache.poi.xssf.usermodel.XSSFSheet;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -96,13 +106,17 @@ class FinanceReportServiceTest {
 	@Mock
 	private FinanceViews views;
 
+	@Mock
+	private AuditTrail auditTrail;
+
 	private FinanceReportService service;
 
 	@BeforeEach
 	void setUp() {
 		Clock clock = Clock.fixed(NOW, ClockConfig.ZONE);
 		service = new FinanceReportService(gate, new ReportPeriodService(clubQuery, termApi, membershipQuery, clock),
-			transactionRepository, fundRepository, advanceRepository, campaignRepository, itemRepository, views, clock);
+			transactionRepository, fundRepository, advanceRepository, campaignRepository, itemRepository, views,
+			new ReportExporter(), auditTrail, clock);
 		when(clubQuery.find(CLUB_ID)).thenReturn(Optional.of(new ClubSnapshot(CLUB_ID, "CLB Guitar",
 			LocalDate.of(2020, 9, 1), false)));
 		givenViewer(presidentId, FinanceFixtures.president());
@@ -248,6 +262,74 @@ class FinanceReportServiceTest {
 		assertThatThrownBy(() -> service.unpaidDues(CLUB_ID, presidentId, UUID.randomUUID().toString(), 0, 20))
 			.extracting(error -> ((BusinessException) error).getErrorCode())
 			.isEqualTo(ErrorCode.VALIDATION);
+	}
+
+	@Test
+	void exportChecksPermissionThenFormatThenConditions() {
+		UUID memberId = UUID.randomUUID();
+		givenViewer(memberId, Set.of(Permission.FIN_01));
+		ReportQuery missing = new ReportQuery(null, null, null, null, null, null);
+
+		assertThatThrownBy(() -> service.export(CLUB_ID, memberId, "xlsx", missing))
+			.isInstanceOfSatisfying(BusinessException.class,
+				error -> assertThat(error.getDetailKey()).isEqualTo("error.finance.forbidden.viewReport"));
+		assertThatThrownBy(() -> service.export(CLUB_ID, presidentId, "csv", missing))
+			.isInstanceOfSatisfying(BusinessException.class,
+				error -> assertThat(error.getFieldErrorKeys()).containsOnlyKeys("format"));
+		assertThatThrownBy(() -> service.export(CLUB_ID, presidentId, "pdf",
+			new ReportQuery(null, null, null, null, "FUND_TRANSFER", "e1")))
+			.isInstanceOfSatisfying(BusinessException.class, error -> assertThat(error.getFieldErrorKeys())
+				.containsOnlyKeys("period", "category", "eventId"));
+		verify(auditTrail, never()).recordExport(any(), any(), any(), any(), anyLong());
+	}
+
+	@Test
+	void exportFollowsReportLayoutAndIsLoggedWithPersonalRows() throws Exception {
+		FinanceTransaction income = posted(FinanceTransaction.income(fund, 500_000, FinanceCategory.SPONSORSHIP,
+			"Tài trợ áo", LocalDate.of(2026, 12, 2), treasurerId, NOW));
+		FinanceTransaction expense = FinanceFixtures.proposal(fund, UUID.randomUUID(), 200_000);
+		expense.approve(treasurerId, NOW);
+		expense.post(treasurerId, 200_000, 200_000, LocalDate.of(2026, 12, 5), null, NOW);
+		when(transactionRepository.findReportable(CLUB_ID, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31)))
+			.thenReturn(List.of(income, expense));
+		DuesCampaign early = campaign("Học kỳ 1", TODAY.minusDays(5));
+		when(campaignRepository.findByClubId(CLUB_ID)).thenReturn(List.of(early));
+		when(itemRepository.findOwing(anyCollection())).thenReturn(List.of(item(early, "Nguyễn An")));
+
+		ExportedFile file = service.export(CLUB_ID, presidentId, "xlsx",
+			new ReportQuery("MONTH", "2026-12", null, null, null, null));
+
+		assertThat(file.fileName()).isEqualTo("bao-cao-thu-chi-clb-guitar-2026-12-18.xlsx");
+		try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(file.content()))) {
+			assertThat(List.of(workbook.getSheetName(0), workbook.getSheetName(1), workbook.getSheetName(2),
+				workbook.getSheetName(3), workbook.getSheetName(4), workbook.getSheetName(5))).containsExactly(
+					"Tổng quan", "Theo hạng mục", "Theo quỹ", "Theo tháng", "Cùng người duyệt và ghi sổ",
+					"Chưa nộp quỹ");
+			XSSFSheet overview = workbook.getSheet("Tổng quan");
+			assertThat(overview.getRow(0).getCell(0).getStringCellValue()).isEqualTo("Báo cáo thu chi CLB Guitar");
+			assertThat(overview.getRow(1).getCell(0).getStringCellValue())
+				.isEqualTo("Kỳ Tháng 12/2026 (01/12/2026 – 31/12/2026)");
+			assertThat(overview.getRow(4).getCell(0).getStringCellValue()).isEqualTo("Tổng thu");
+			assertThat(overview.getRow(6).getCell(1).getNumericCellValue()).isEqualTo(300_000);
+			assertThat(workbook.getSheet("Theo hạng mục").getRow(4).getCell(0).getStringCellValue())
+				.isEqualTo("Tài trợ");
+			assertThat(workbook.getSheet("Theo tháng").getRow(4).getCell(0).getStringCellValue()).isEqualTo("2026-12");
+			XSSFSheet flagged = workbook.getSheet("Cùng người duyệt và ghi sổ");
+			assertThat(flagged.getRow(4).getCell(0).getStringCellValue()).isEqualTo("05/12/2026");
+			assertThat(flagged.getRow(4).getCell(4).getStringCellValue()).isEqualTo("Trần Quỹ");
+			XSSFSheet unpaid = workbook.getSheet("Chưa nộp quỹ");
+			assertThat(unpaid.getRow(4).getCell(1).getStringCellValue()).isEqualTo("Nguyễn An");
+			assertThat(unpaid.getRow(4).getCell(2).getNumericCellValue()).isEqualTo(50_000);
+			assertThat(unpaid.getRow(4).getCell(4).getStringCellValue()).isEqualTo("Có");
+		}
+		verify(auditTrail).recordExport(presidentId, CLUB_ID, "Báo cáo thu chi", ExportFormat.XLSX, 2);
+
+		ExportedFile equipment = service.export(CLUB_ID, presidentId, "pdf",
+			new ReportQuery("MONTH", "2026-12", null, null, "EQUIPMENT", null));
+		assertThat(equipment.contentType()).isEqualTo("application/pdf");
+		assertThat(FinanceReportDocument.of(service.report(CLUB_ID, presidentId,
+			new ReportQuery("MONTH", "2026-12", null, null, "EQUIPMENT", null)), "CLB Guitar", List.of()).subtitle())
+			.isEqualTo("Kỳ Tháng 12/2026 (01/12/2026 – 31/12/2026) - hạng mục Thiết bị, nhạc cụ");
 	}
 
 	private DuesCampaign campaign(String name, LocalDate dueOn) {

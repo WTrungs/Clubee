@@ -1,12 +1,16 @@
 package com.clubee.server.modules.finance.controller;
 
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.clubee.server.common.config.SecurityConfig;
 import com.clubee.server.common.exception.ProblemFactory;
+import com.clubee.server.common.export.ExportedFile;
 import com.clubee.server.common.security.CurrentUser;
 import com.clubee.server.common.security.ProblemAccessDeniedHandler;
 import com.clubee.server.common.security.ProblemAuthenticationEntryPoint;
@@ -58,6 +62,23 @@ class FinanceReportControllerTest {
 			.andExpect(status().isOk());
 		verify(reportService).report(CLUB_ID, USER.id(),
 			new ReportQuery("CUSTOM", null, "2026-01-01", "2026-12-31", "EQUIPMENT", null));
+	}
+
+	@Test
+	void exportPassesFormatAndQuery() throws Exception {
+		byte[] bytes = { 7, 8 };
+		when(reportService.export(CLUB_ID, USER.id(), "xlsx", new ReportQuery("MONTH", "2026-12", null, null,
+			"FOOD", null))).thenReturn(new ExportedFile(bytes, "bao-cao-thu-chi-clb-2026-12-18.xlsx",
+				"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
+
+		mockMvc.perform(get("/api/v1/clubs/{clubId}/finance-report/export", CLUB_ID).with(user())
+			.param("format", "xlsx").param("period", "MONTH").param("key", "2026-12").param("category", "FOOD"))
+			.andExpect(status().isOk())
+			.andExpect(header().string("Cache-Control", "no-store"))
+			.andExpect(header().string("Content-Disposition",
+				"attachment; filename=\"bao-cao-thu-chi-clb-2026-12-18.xlsx\"; "
+				+ "filename*=UTF-8''bao-cao-thu-chi-clb-2026-12-18.xlsx"))
+			.andExpect(content().bytes(bytes));
 	}
 
 	@Test
