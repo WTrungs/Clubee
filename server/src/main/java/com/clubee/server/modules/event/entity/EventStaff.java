@@ -1,0 +1,64 @@
+package com.clubee.server.modules.event.entity;
+
+import com.clubee.server.common.entity.BaseEntity;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Table;
+import java.time.Instant;
+import java.util.UUID;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+@Entity
+@Table(name = "event_staff")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class EventStaff extends BaseEntity {
+
+	@Column(name = "event_id", nullable = false, updatable = false)
+	private UUID eventId;
+
+	@Column(name = "subcommittee_id", nullable = false, updatable = false)
+	private UUID subcommitteeId;
+
+	@Column(name = "account_id", nullable = false, updatable = false)
+	private UUID accountId;
+
+	@Enumerated(EnumType.STRING)
+	@Column(name = "kind", nullable = false, length = 20, updatable = false)
+	private EventStaffKind kind;
+
+	@Column(name = "over_quota", nullable = false, updatable = false)
+	private boolean overQuota;
+
+	@Column(name = "joined_at", nullable = false, updatable = false)
+	private Instant joinedAt;
+
+	@Column(name = "left_at")
+	private Instant leftAt;
+
+	public static EventStaff join(
+			UUID eventId,
+			UUID subcommitteeId,
+			UUID accountId,
+			EventStaffKind kind,
+			boolean overQuota,
+			Instant joinedAt) {
+		EventStaff staff = new EventStaff();
+		staff.eventId = eventId;
+		staff.subcommitteeId = subcommitteeId;
+		staff.accountId = accountId;
+		staff.kind = kind;
+		staff.overQuota = overQuota;
+		staff.joinedAt = joinedAt;
+		return staff;
+	}
+
+	public boolean isActive() {
+		return leftAt == null;
+	}
+
+}

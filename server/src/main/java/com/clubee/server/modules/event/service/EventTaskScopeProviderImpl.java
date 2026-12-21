@@ -1,0 +1,158 @@
+package com.clubee.server.modules.event.service;
+
+import com.clubee.server.modules.event.api.EventScopeInfo;
+import com.clubee.server.modules.event.api.EventTaskScopeProvider;
+import com.clubee.server.modules.event.entity.Event;
+import com.clubee.server.modules.event.entity.EventStaff;
+import com.clubee.server.modules.event.entity.EventStatus;
+import com.clubee.server.modules.event.entity.EventSubcommittee;
+import com.clubee.server.modules.event.repository.EventRepository;
+import com.clubee.server.modules.event.repository.EventStaffRepository;
+import com.clubee.server.modules.event.repository.EventSubcommitteeRepository;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+class EventTaskScopeProviderImpl implements EventTaskScopeProvider {
+
+	private final EventRepository eventRepository;
+
+	private final EventSubcommitteeRepository subcommitteeRepository;
+
+	private final EventStaffRepository staffRepository;
+
+	private final Clock clock;
+
+	@Override
+	@Transactional(readOnly = true)
+	public Optional<EventScopeInfo> findScope(UUID clubId, String scopeType, UUID scopeId) {
+		if (scopeId == null) {
+			return Optional.empty();
+		}
+		Instant now = Instant.now(clock);
+		if ("EVENT".equals(scopeType)) {
+			return eventRepository.findByIdAndClubId(scopeId, clubId)
+				.map(e -> toEventScope(e, now));
+		}
+		if ("SUBCOMMITTEE".equals(scopeType)) {
+			return subcommitteeRepository.findByIdAndClubId(scopeId, clubId)
+				.flatMap(sub -> eventRepository.findByIdAndClubId(sub.getEventId(), clubId)
+					.map(e -> toSubcommitteeScope(e, sub, now)));
+		}
+		return Optional.empty();
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public List<EventScopeInfo> listAssignableEventScopes(UUID clubId, UUID accountId, boolean clubWideAssign) {
+		Instant now = Instant.now(clock);
+		List<Event> events = eventRepository.findByClubIdOrderByStartAtDescIdDesc(clubId);
+		List<EventScopeInfo> scopes = new ArrayList<>();
+		for (Event event : events) {
+			EventStatus eff = event.effectiveStatus(now);
+			if (!eff.isStaffActive()) {
+				continue;
+			}
+			boolean managesEvent = clubWideAssign || Objects.equals(event.getLeadAccountId(), accountId);
+			if (managesEvent) {
+				scopes.add(toEventScope(event, now));
+			}
+			for (EventSubcommittee sub : subcommitteeRepository.findByEventIdOrderByCreatedAtAscIdAsc(event.getId())) {
+				if (managesEvent || Objects.equals(sub.getLeadAccountId(), accountId)) {
+					scopes.add(toSubcommitteeScope(event, sub, now));
+				}
+			}
+		}
+		return scopes;
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public List<EventScopeInfo> listManagedEvents(UUID clubId, UUID accountId, boolean isBoard) {
+		Instant now = Instant.now(clock);
+		List<EventScopeInfo> result = new ArrayList<>();
+		for (Event event : eventRepository.findByClubIdOrderByStartAtDescIdDesc(clubId)) {
+			EventStatus eff = event.effectiveStatus(now);
+			if (eff == EventStatus.DRAFT || eff == EventStatus.PENDING_APPROVAL) {
+				continue;
+			}
+			if (isBoard || Objects.equals(event.getLeadAccountId(), accountId)) {
+				result.add(toEventScope(event, now));
+			}
+		}
+		return result;
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public boolean canManageEventScope(UUID clubId, String scopeType, UUID scopeId, UUID accountId, boolean clubWide) {
+		if (clubWide) {
+			return true;
+		}
+		return findScope(clubId, scopeType, scopeId)
+			.map(info -> Objects.equals(info.leadAccountId(), accountId)
+				|| ("SUBCOMMITTEE".equals(scopeType) && eventRepository.findByIdAndClubId(info.eventId(), clubId)
+					.map(e -> Objects.equals(e.getLeadAccountId(), accountId)).orElse(false)))
+			.orElse(false);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public boolean isEventParticipant(UUID eventId, UUID accountId) {
+		if (eventRepository.findById(eventId)
+				.map(e -> Objects.equals(e.getLeadAccountId(), accountId)).orElse(false)) {
+			return true;
+		}
+		return staffRepository.findByEventIdAndAccountIdAndLeftAtIsNull(eventId, accountId).isPresent();
+	}
+
+	private EventScopeInfo toEventScope(Event event, Instant now) {
+		EventStatus eff = event.effectiveStatus(now);
+		Set<UUID> members = new LinkedHashSet<>();
+		if (event.getLeadAccountId() != null) {
+			members.add(event.getLeadAccountId());
+		}
+		for (EventStaff staff : staffRepository.findByEventIdAndLeftAtIsNull(event.getId())) {
+			members.add(staff.getAccountId());
+		}
+		return new EventScopeInfo(
+			"EVENT", event.getId(), event.getName(), event.getId(), event.getName(),
+			eff.name(), eff.isLocked(), lockReason(eff), event.getLeadAccountId(), List.copyOf(members));
+	}
+
+	private EventScopeInfo toSubcommitteeScope(Event event, EventSubcommittee sub, Instant now) {
+		EventStatus eff = event.effectiveStatus(now);
+		Set<UUID> members = new LinkedHashSet<>();
+		if (sub.getLeadAccountId() != null) {
+			members.add(sub.getLeadAccountId());
+		}
+		for (EventStaff staff : staffRepository.findBySubcommitteeIdAndLeftAtIsNull(sub.getId())) {
+			members.add(staff.getAccountId());
+		}
+		return new EventScopeInfo(
+			"SUBCOMMITTEE", sub.getId(), sub.getName(), event.getId(), event.getName(),
+			eff.name(), eff.isLocked(), lockReason(eff), sub.getLeadAccountId(), List.copyOf(members));
+	}
+
+	private static String lockReason(EventStatus status) {
+		if (status == EventStatus.CLOSED) {
+			return "Sự kiện đã đóng nên công việc chỉ xem được.";
+		}
+		if (status == EventStatus.CANCELLED) {
+			return "Sự kiện đã hủy nên công việc chỉ xem được.";
+		}
+		return null;
+	}
+
+}

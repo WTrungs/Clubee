@@ -1,0 +1,175 @@
+package com.clubee.server.modules.task.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.when;
+
+import com.clubee.server.common.exception.BusinessException;
+import com.clubee.server.common.exception.ErrorCode;
+import com.clubee.server.modules.account.api.AccountDirectory;
+import com.clubee.server.modules.account.api.ClubMembershipSummaryProvider;
+import com.clubee.server.modules.account.api.PersonName;
+import com.clubee.server.modules.club.api.ClubActivitySettings;
+import com.clubee.server.modules.club.api.ClubSettingsQuery;
+import com.clubee.server.modules.event.api.EventTaskScopeProvider;
+import com.clubee.server.modules.member.api.MemberStatus;
+import com.clubee.server.modules.member.api.MembershipQuery;
+import com.clubee.server.modules.member.api.MembershipView;
+import com.clubee.server.modules.org.api.AccessView;
+import com.clubee.server.modules.org.api.ClubAccess;
+import com.clubee.server.modules.org.api.PermissionKey;
+import com.clubee.server.modules.org.api.PositionRole;
+import com.clubee.server.modules.task.dto.CreateTaskRequest;
+import com.clubee.server.modules.task.dto.TaskDetailResponse;
+import com.clubee.server.modules.task.dto.TaskTransitionRequest;
+import com.clubee.server.modules.task.entity.Task;
+import com.clubee.server.modules.task.entity.TaskPriority;
+import com.clubee.server.modules.task.entity.TaskScopeType;
+import com.clubee.server.modules.task.repository.TaskAttachmentRepository;
+import com.clubee.server.modules.task.repository.TaskChangeRepository;
+import com.clubee.server.modules.task.repository.TaskCollaboratorRepository;
+import com.clubee.server.modules.task.repository.TaskHistoryRepository;
+import com.clubee.server.modules.task.repository.TaskPrerequisiteRepository;
+import com.clubee.server.modules.task.repository.TaskRepository;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.test.util.ReflectionTestUtils;
+
+@ExtendWith(MockitoExtension.class)
+class TaskServiceTest {
+
+	private static final UUID CLUB_ID = UUID.randomUUID();
+
+	private static final UUID ASSIGNER_ID = UUID.randomUUID();
+
+	private static final UUID OWNER_ID = UUID.randomUUID();
+
+	private static final Instant NOW = Instant.parse("2026-11-10T03:00:00Z");
+
+	@Mock
+	private TaskRepository taskRepository;
+
+	@Mock
+	private TaskCollaboratorRepository collaboratorRepository;
+
+	@Mock
+	private TaskPrerequisiteRepository prerequisiteRepository;
+
+	@Mock
+	private TaskHistoryRepository historyRepository;
+
+	@Mock
+	private TaskChangeRepository changeRepository;
+
+	@Mock
+	private TaskAttachmentRepository attachmentRepository;
+
+	@Mock
+	private EventTaskScopeProvider eventScopeProvider;
+
+	@Mock
+	private MembershipQuery membershipQuery;
+
+	@Mock
+	private ClubAccess clubAccess;
+
+	@Mock
+	private AccountDirectory accountDirectory;
+
+	@Mock
+	private ClubSettingsQuery clubSettingsQuery;
+
+	@Mock
+	private ObjectProvider<ClubMembershipSummaryProvider> clubSummaryProvider;
+
+	private TaskService taskService;
+
+	@BeforeEach
+	void setUp() {
+		Clock clock = Clock.fixed(NOW, ZoneId.of("Asia/Ho_Chi_Minh"));
+		lenient().when(clubSettingsQuery.activitySettingsOf(CLUB_ID)).thenReturn(ClubActivitySettings.DEFAULTS);
+		TaskGuard guard = new TaskGuard(
+			membershipQuery, clubAccess, accountDirectory, clubSettingsQuery, eventScopeProvider, clubSummaryProvider);
+		taskService = new TaskService(
+			taskRepository, collaboratorRepository, prerequisiteRepository, historyRepository,
+			changeRepository, attachmentRepository, eventScopeProvider, guard, clock);
+	}
+
+	@Test
+	void createAndRunFullLifecycleTransitions() {
+		mockMember(ASSIGNER_ID, new AccessView(
+			Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"), Set.of(PermissionKey.ASSIGN_TASK)));
+		mockMember(OWNER_ID, AccessView.NONE);
+		when(membershipQuery.findWorkingByClub(CLUB_ID)).thenReturn(List.of(
+			new MembershipView(UUID.randomUUID(), CLUB_ID, ASSIGNER_ID, MemberStatus.ACTIVE, LocalDate.of(2026, 1, 1)),
+			new MembershipView(UUID.randomUUID(), CLUB_ID, OWNER_ID, MemberStatus.ACTIVE, LocalDate.of(2026, 1, 1))));
+		when(accountDirectory.namesOf(any())).thenReturn(Map.of(
+			ASSIGNER_ID, new PersonName(ASSIGNER_ID, "Chủ nhiệm"),
+			OWNER_ID, new PersonName(OWNER_ID, "Minh")));
+		UUID taskId = UUID.randomUUID();
+		when(taskRepository.save(any(Task.class))).thenAnswer(inv -> {
+			Task t = inv.getArgument(0);
+			if (t.getId() == null) {
+				ReflectionTestUtils.setField(t, "id", taskId);
+			}
+			return t;
+		});
+		when(collaboratorRepository.findByTaskIdAndActiveTrue(any())).thenReturn(List.of());
+		when(prerequisiteRepository.findByTaskIdAndActiveTrue(any())).thenReturn(List.of());
+		when(historyRepository.findByTaskIdOrderByAtDescIdDesc(any())).thenReturn(List.of());
+		when(changeRepository.findByTaskIdOrderByAtDescIdDesc(any())).thenReturn(List.of());
+		when(attachmentRepository.findByTaskIdAndKindOrderByCreatedAtAscIdAsc(any(), any())).thenReturn(List.of());
+
+		TaskDetailResponse created = taskService.create(CLUB_ID, ASSIGNER_ID, new CreateTaskRequest(
+			"CLUB", null, "Thiết kế poster", "Poster chương trình tháng 11",
+			OWNER_ID, List.of(), NOW, NOW.plus(Duration.ofDays(3)), List.of(), "HIGH"));
+		assertThat(created.status()).isEqualTo("ASSIGNED");
+
+		Task entity = Task.create(CLUB_ID, "CLB", TaskScopeType.CLUB, null, "Thiết kế poster",
+			"Poster chương trình tháng 11", ASSIGNER_ID, OWNER_ID, NOW, NOW.plus(Duration.ofDays(3)), TaskPriority.HIGH);
+		ReflectionTestUtils.setField(entity, "id", taskId);
+		when(taskRepository.findByIdAndClubIdForUpdate(taskId, CLUB_ID)).thenReturn(Optional.of(entity));
+
+		TaskDetailResponse started = taskService.transition(
+			CLUB_ID, taskId, OWNER_ID, new TaskTransitionRequest("START", 0L, null, null, null, List.of()));
+		assertThat(started.status()).isEqualTo("IN_PROGRESS");
+
+		TaskDetailResponse submitted = taskService.transition(
+			CLUB_ID, taskId, OWNER_ID, new TaskTransitionRequest("SUBMIT", 0L, "Đã hoàn thành bản thiết kế cuối", null, null, List.of()));
+		assertThat(submitted.status()).isEqualTo("PENDING_REVIEW");
+
+		TaskDetailResponse approved = taskService.transition(
+			CLUB_ID, taskId, ASSIGNER_ID, new TaskTransitionRequest("APPROVE", 0L, null, "Tốt lắm", null, List.of()));
+		assertThat(approved.status()).isEqualTo("DONE");
+
+		assertThatThrownBy(() -> taskService.transition(
+			CLUB_ID, taskId, ASSIGNER_ID, new TaskTransitionRequest("CANCEL", 0L, null, null, "Hủy sau khi xong", List.of())))
+			.isInstanceOf(BusinessException.class)
+			.extracting(ex -> ((BusinessException) ex).getErrorCode())
+			.isEqualTo(ErrorCode.INVALID_TRANSITION);
+	}
+
+	private void mockMember(UUID accountId, AccessView access) {
+		lenient().when(membershipQuery.findCurrent(CLUB_ID, accountId))
+			.thenReturn(Optional.of(new MembershipView(
+				UUID.randomUUID(), CLUB_ID, accountId, MemberStatus.ACTIVE, LocalDate.of(2026, 1, 1))));
+		lenient().when(clubAccess.accessOf(CLUB_ID, accountId)).thenReturn(access);
+	}
+
+}
