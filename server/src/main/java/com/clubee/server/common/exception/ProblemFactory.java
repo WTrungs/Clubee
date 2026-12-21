@@ -37,6 +37,10 @@ public class ProblemFactory {
 		return messageSource.getMessage(key, null, key, LocaleContextHolder.getLocale());
 	}
 
+	public String message(String key, Object[] args) {
+		return messageSource.getMessage(key, args.length == 0 ? null : args, key, LocaleContextHolder.getLocale());
+	}
+
 	public String message(MessageSourceResolvable resolvable) {
 		return messageSource.getMessage(resolvable, LocaleContextHolder.getLocale());
 	}

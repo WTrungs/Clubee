@@ -1,0 +1,8 @@
+package com.clubee.server.modules.notification.api;
+
+public enum NotificationTargetType {
+
+	CLUB, STRUCTURE, MEMBERS, TASK, EVENT, EVENT_SHARED, SESSION, FINANCE, ADVANCE, DUES, TERM, HANDOVER, DIRECTORY,
+	INVITATION, APPLICATION, RECRUITMENT, ASSET_LOAN, CONTRIBUTION, ROLES
+
+}

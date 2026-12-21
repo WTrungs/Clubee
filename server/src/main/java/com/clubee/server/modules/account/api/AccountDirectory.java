@@ -8,4 +8,6 @@ public interface AccountDirectory {
 
 	Map<UUID, PersonName> namesOf(Collection<UUID> accountIds);
 
+	Map<UUID, AccountContact> activeContactsOf(Collection<UUID> accountIds);
+
 }

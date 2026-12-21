@@ -1,8 +1,10 @@
 package com.clubee.server.modules.account.service;
 
+import com.clubee.server.modules.account.api.AccountContact;
 import com.clubee.server.modules.account.api.AccountDirectory;
 import com.clubee.server.modules.account.api.PersonName;
 import com.clubee.server.modules.account.entity.Account;
+import com.clubee.server.modules.account.entity.AccountStatus;
 import com.clubee.server.modules.account.repository.AccountRepository;
 import java.util.Collection;
 import java.util.HashMap;
@@ -31,6 +33,21 @@ class AccountDirectoryService implements AccountDirectory {
 			names.put(account.getId(), new PersonName(account.getId(), account.getFullName()));
 		}
 		return Map.copyOf(names);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public Map<UUID, AccountContact> activeContactsOf(Collection<UUID> accountIds) {
+		if (accountIds.isEmpty()) {
+			return Map.of();
+		}
+		Map<UUID, AccountContact> contacts = new HashMap<>();
+		for (Account account : accountRepository.findByIdIn(accountIds)) {
+			if (account.getStatus() == AccountStatus.ACTIVE) {
+				contacts.put(account.getId(), new AccountContact(account.getId(), account.getFullName(), account.getEmail()));
+			}
+		}
+		return Map.copyOf(contacts);
 	}
 
 }

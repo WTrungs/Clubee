@@ -18,10 +18,12 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -113,6 +115,29 @@ class ClubAccessService implements ClubAccess {
 			}
 		}
 		return permissions;
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public Set<UUID> holdersOf(UUID clubId, Permission permission, AccessScope scope) {
+		Objects.requireNonNull(scope, "scope");
+		List<PositionAssignment> granting = positionRepository.findByClubIdAndRevokedAtIsNull(clubId).stream()
+			.filter(position -> grants(position, permission) && covers(position, scope))
+			.toList();
+		if (granting.isEmpty()) {
+			return Set.of();
+		}
+		Map<UUID, MemberStatus> statuses = membershipQuery.findByStatuses(clubId, EnumSet.of(MemberStatus.ACTIVE,
+			MemberStatus.PROBATION)).stream()
+			.collect(Collectors.toMap(MembershipView::accountId, MembershipView::status, (first, second) -> first));
+		LocalDate today = LocalDate.now(clock);
+		Optional<LocalDate> currentTermEnd = termApi.findCurrent(clubId).map(TermView::endOn);
+		return granting.stream()
+			.filter(position -> statuses.containsKey(position.getAccountId())
+				&& eligible(position.getRole(), statuses.get(position.getAccountId()))
+				&& inEffect(position, today, currentTermEnd))
+			.map(PositionAssignment::getAccountId)
+			.collect(Collectors.toUnmodifiableSet());
 	}
 
 	private static boolean matchesTemplateScope(PositionAssignment position) {
