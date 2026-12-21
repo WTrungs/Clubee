@@ -111,7 +111,6 @@ describe('InvitationPage (FR-MEM-01, FR-MEM-02)', () => {
     expect(screen.getByText('Nguyễn Minh Anh')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Xin gia nhập' }))
     await user.type(screen.getByRole('textbox', { name: 'Lời giới thiệu' }), 'Mình chơi guitar được một năm, muốn tham gia các đêm nhạc.')
-    await user.type(screen.getByRole('textbox', { name: 'MSSV' }), 'SV26001')
     await user.click(screen.getByRole('button', { name: 'Gửi yêu cầu' }))
     expect(await screen.findByText('Yêu cầu của bạn đang chờ duyệt')).toBeInTheDocument()
     expect(db.memberships.find((membership) => membership.userId === 'u-tu' && membership.clubId === 'c-guitar')).toMatchObject({

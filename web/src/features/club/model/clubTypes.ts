@@ -2,7 +2,7 @@ import type { PersonRef } from '@/api/commonTypes'
 import type { MemberStatus } from '@/features/account/model/accountTypes'
 import type { MembershipExit } from '@/features/member/model/memberTypes'
 import type { TermStatus } from '@/features/term/model/termTypes'
-import type { PublicEventSummary } from '@/features/event/model/eventTypes'
+import type { EventFormat, PublicEventSummary } from '@/features/event/model/eventTypes'
 import type { PublicNewsSummary } from '@/features/news/model/newsTypes'
 
 /** Hành động cấp CLB máy chủ cho phép người đang xem (quyền tính ở máy chủ, SRS 2.4). */
@@ -17,10 +17,9 @@ export type ClubAction =
   | 'SEND_ANNOUNCEMENT'
   | 'CREATE_TERM'
   | 'ASSIGN_POSITION'
-  /** FR-ACC-08: thành viên Chính thức yêu cầu Admin chuyển quyền khi ban chủ nhiệm không hoạt động. */
-  | 'REQUEST_PRESIDENCY_TRANSFER'
-  /** FR-ORG-05: ban chủ nhiệm xem bảng phân quyền; sửa được hay không nằm ở `allowedActions` của bảng phân quyền. */
+  /** FR-ORG-11: ban chủ nhiệm xem role và nhóm quyền của CLB. */
   | 'VIEW_PERMISSIONS'
+  | 'VIEW_PERSONNEL_HISTORY'
   /** FR-EVT-08: ban chủ nhiệm xem và trả lời lời mời đồng tổ chức ở tab Sự kiện chung. */
   | 'VIEW_SHARED_EVENTS'
   /** FR-FIN-09: ban chủ nhiệm xem tab Đóng quỹ. */
@@ -41,6 +40,7 @@ export type ClubAction =
   | 'VIEW_HIDDEN_DOCUMENTS'
   /** FR-TASK-08: ban chủ nhiệm, Trưởng ban, Phó ban, Trưởng BTC xem khối lượng việc theo người. */
   | 'VIEW_WORKLOAD'
+  | 'VIEW_TIMELINE'
   /** FR-CLB-04: ban chủ nhiệm tạm ngừng, cho hoạt động lại, giải thể CLB. */
   | 'CHANGE_CLUB_STATUS'
   /** FR-REC-01: mở đợt tuyển mới; CLB tạm ngừng thì không có (ST-CLB). */
@@ -153,7 +153,7 @@ export interface ClubSettingsValues {
   attendanceQrRotateSeconds: number
   /** Người chốt sửa được điểm danh trong số giờ này sau khi chốt; quá hạn chỉ ban chủ nhiệm (FR-ATT-08). */
   attendanceEditHours: number
-  /** Khoản chi trên ngưỡng này phải có chứng từ (BR-FIN-03). */
+  /** Ghi sổ khoản chi có số thực chi trên ngưỡng này phải có hóa đơn (BR-FIN-03). */
   expenseReceiptThreshold: number
   /** Người đã nhận chỗ hủy được tới trước giờ bắt đầu số giờ này. */
   registrationCancelHours: number
@@ -242,4 +242,52 @@ export interface PublicClubProfile extends PublicClubCard {
   news: PublicNewsSummary[]
   /** FR-CLB-07: sự kiện mở cho khách đang nhận đăng ký. */
   guestEvents: PublicEventSummary[]
+  ongoingActivities: PublicActivitySummary[]
+}
+
+export interface PublicActivitySummary {
+  id: string
+  name: string
+  startAt: string
+  endAt: string
+  format: EventFormat
+  location: string | null
+  excerpt: string
+}
+
+export const OPEN_ACTIVITY_TYPES = ['EVENT', 'RECRUITMENT'] as const
+export type OpenActivityType = (typeof OPEN_ACTIVITY_TYPES)[number]
+
+interface OpenActivityBase {
+  id: string
+  clubId: string
+  clubName: string
+  clubField: string
+  name: string
+}
+
+export interface OpenEventActivity extends OpenActivityBase {
+  type: 'EVENT'
+  startAt: string
+  endAt: string
+  format: EventFormat
+  location: string | null
+  seatsLeft: number | null
+  registrationDeadline: string | null
+}
+
+export interface OpenRecruitmentActivity extends OpenActivityBase {
+  type: 'RECRUITMENT'
+  closesAt: string
+  departments: string[]
+}
+
+export type OpenActivity = OpenEventActivity | OpenRecruitmentActivity
+
+export interface OpenActivityQuery {
+  type?: OpenActivityType
+  field?: string
+  q?: string
+  page?: number
+  size?: number
 }

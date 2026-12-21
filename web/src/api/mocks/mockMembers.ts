@@ -1,11 +1,15 @@
 import type { PersonRef } from '@/api/commonTypes'
 import type { MemberStatus } from '@/features/account/model/accountTypes'
+import type { StudentInfo } from '@/features/account/model/schoolTypes'
 import type { MyClubMembership } from '@/features/club/model/clubTypes'
 import { matchesKeyword } from '@/shared/lib/searchText'
 import { membershipAuditLabel } from './auditLabels'
 import { db, type DbDepartment, type DbMembership } from './db'
 import { audit } from './mockAudit'
+import { recordDepartmentTransfer, recordMembershipPersonnelChange } from './mockPersonnel'
+import { departmentNameOf as departmentNameIn } from './personnelRules'
 import { nowIso, shiftDate } from './mockTime'
+import { facultyOf } from './seed/schoolSeed'
 
 /** Nguồn chung về tư cách thành viên cho mọi handler (Công việc, Sự kiện, Thành viên, Cơ cấu). */
 export const ROSTER_STATUSES: MemberStatus[] = ['PROBATION', 'ACTIVE', 'ON_LEAVE']
@@ -63,7 +67,9 @@ export interface MembershipChangeInput {
 
 /** Ghi một lần chuyển trạng thái tư cách vào lịch sử của tư cách và vào nhật ký thao tác (BR-MEM-02, BR-DATA-03). */
 export function recordMembershipChange(membership: DbMembership, { actorId, fromStatus, toStatus, reason, at = nowIso() }: MembershipChangeInput): void {
-  membership.history.push({ at, actorId, fromStatus, toStatus, reason })
+  const change = { at, actorId, fromStatus, toStatus, reason }
+  membership.history.push(change)
+  recordMembershipPersonnelChange(membership, change)
   audit({
     at,
     actorId,
@@ -92,8 +98,21 @@ export function openDepartmentStint(membership: DbMembership, departmentId: stri
 
 /** FR-MEM-10: ban cũ kết thúc hôm qua, ban mới bắt đầu hôm nay; công việc ở ban cũ giữ nguyên. */
 export function transferDepartment(membership: DbMembership, toDepartmentId: string, actorId: string, today: string): void {
+  const fromDepartmentId = membership.departmentId
   closeDepartmentStint(membership, shiftDate(today, -1))
   openDepartmentStint(membership, toDepartmentId, today, actorId)
+  recordDepartmentTransfer(membership, fromDepartmentId, toDepartmentId, actorId, today)
+  audit({
+    actorId,
+    clubId: membership.clubId,
+    action: 'TRANSFER_DEPARTMENT',
+    objectType: 'MEMBERSHIP',
+    objectId: membership.id,
+    objectLabel: membershipAuditLabel(db, membership),
+    before: { department: departmentNameIn(db, fromDepartmentId) },
+    after: { department: departmentNameIn(db, toDepartmentId) },
+    reason: null,
+  })
 }
 
 /** Ban chính của người này vào một ngày, để báo cáo kỳ cũ hiện đúng ban lúc phát sinh (BR-MEM-06, BR-DATA-02). */
@@ -115,6 +134,18 @@ export function departmentNameOf(userId: string, clubId: string): string | null 
 /** Họ tên giữ nguyên trong lịch sử kể cả khi người đó đã rời CLB (BR-DATA-02). */
 export function personRef(userId: string): PersonRef {
   return { id: userId, fullName: db.users.find((user) => user.id === userId)?.fullName ?? 'Người dùng không còn tồn tại' }
+}
+
+export function studentInfoOf(userId: string): StudentInfo | null {
+  const user = db.users.find((candidate) => candidate.id === userId)
+  const faculty = facultyOf(user?.facultyId ?? null)
+  if (!user?.studentId || !faculty || !user.className) return null
+  return { studentId: user.studentId, facultyId: faculty.id, facultyName: faculty.name, className: user.className }
+}
+
+export function studentFieldsOf(clubId: string, userId: string): { studentId: string | null; facultyName: string | null; className: string | null } {
+  const info = db.clubs.find((club) => club.id === clubId)?.collectsStudentId ? studentInfoOf(userId) : null
+  return { studentId: info?.studentId ?? null, facultyName: info?.facultyName ?? null, className: info?.className ?? null }
 }
 
 /** Thành viên theo trạng thái và ban chính, sắp theo tên; chỉ tên và ban (SRS 3.5). */

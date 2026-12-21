@@ -1,19 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useParams, useSearchParams } from 'react-router'
+import { useParams } from 'react-router'
+import { useQueryParams } from '@/shared/hooks/useQueryParams'
 import { toast } from 'sonner'
 import { getErrorMessage, isConflict } from '@/api/apiError'
 import { useCurrentClub } from '@/features/club/viewModel/clubContext'
 import { sessionRepository } from '../model/sessionRepository'
 import { attendanceQueryKeys } from './attendanceQueryKeys'
-import { absenceTabLabel } from './sessionDisplay'
 
 export type SessionTab = 'info' | 'registrations' | 'absences' | 'attendance'
 
 export function useSessionDetailViewModel() {
   const { clubId } = useCurrentClub()
   const sessionId = useParams().sessionId ?? ''
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useQueryParams()
   const session = useQuery({
     queryKey: attendanceQueryKeys.session(clubId, sessionId),
     queryFn: () => sessionRepository.get(clubId, sessionId),
@@ -43,10 +43,10 @@ export function useSessionDetailViewModel() {
   })
   const canViewRegistrations = actions.includes('VIEW_REGISTRATIONS')
   const canViewAbsences = actions.includes('VIEW_ABSENCE_REQUESTS')
-  const tabs: Array<{ value: SessionTab; label: string }> = [
+  const tabs: Array<{ value: SessionTab; label: string; count?: number }> = [
     { value: 'info', label: 'Thông tin' },
     ...(canViewRegistrations ? [{ value: 'registrations' as const, label: 'Đăng ký' }] : []),
-    ...(canViewAbsences ? [{ value: 'absences' as const, label: absenceTabLabel(session.data?.pendingAbsenceCount ?? null) }] : []),
+    ...(canViewAbsences ? [{ value: 'absences' as const, label: 'Xin phép', count: session.data?.actionCount || undefined }] : []),
     ...(canViewAttendance ? [{ value: 'attendance' as const, label: 'Điểm danh' }] : []),
   ]
   const requested = searchParams.get('tab')

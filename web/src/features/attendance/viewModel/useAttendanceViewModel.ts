@@ -189,6 +189,7 @@ export function useAttendanceViewModel(activity: AttendanceActivityRef) {
     canShowQr: allowed.includes('SHOW_QR'),
     canClose: allowed.includes('CLOSE'),
     canEdit: allowed.includes('EDIT'),
+    canExport: allowed.includes('EXPORT'),
     editTarget,
     openEdit: (target: EditTarget) => {
       editRecord.reset()

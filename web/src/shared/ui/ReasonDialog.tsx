@@ -19,6 +19,8 @@ interface ReasonDialogProps {
   /** Chuyển trạng thái bắt buộc lý do thì form bắt buộc nhập (SRS 4.2). */
   minLength?: number
   maxLength?: number
+  initialReason?: string
+  children?: ReactNode
   pending?: boolean
   onConfirm: (reason: string) => void
 }
@@ -35,18 +37,20 @@ export function ReasonDialog({
   confirmVariant = 'primary',
   minLength = REASON_MIN,
   maxLength = REASON_MAX,
+  initialReason = '',
+  children,
   pending = false,
   onConfirm,
 }: ReasonDialogProps) {
   const formId = useId()
   const textareaRef = useRef<HTMLTextAreaElement>(null)
-  const [reason, setReason] = useState('')
+  const [reason, setReason] = useState(initialReason)
   const [touched, setTouched] = useState(false)
   const [wasOpen, setWasOpen] = useState(open)
   if (open !== wasOpen) {
     setWasOpen(open)
     if (open) {
-      setReason('')
+      setReason(initialReason)
       setTouched(false)
     }
   }
@@ -86,7 +90,9 @@ export function ReasonDialog({
             setTouched(true)
             if (trimmed.length >= minLength) onConfirm(trimmed)
           }}
+          className="space-y-4"
         >
+          {children}
           <FormField label={label} required error={error}>
             <Textarea
               ref={textareaRef}

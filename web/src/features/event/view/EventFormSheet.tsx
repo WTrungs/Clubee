@@ -1,5 +1,7 @@
+import { Controller } from 'react-hook-form'
 import { Globe2, MapPin } from 'lucide-react'
 import { useId } from 'react'
+import { LocationInput } from '@/features/account/view/LocationInput'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { DateTimeRow } from '@/shared/ui/DateTimeRow'
@@ -21,6 +23,7 @@ interface EventFormSheetProps {
 export function EventFormSheet({ clubId, clubName, mode, open, onOpenChange }: EventFormSheetProps) {
   const formId = useId()
   const guestSwitchId = useId()
+  const publicSwitchId = useId()
   const vm = useEventFormViewModel(clubId, mode, () => onOpenChange(false))
   const { register, formState } = vm.form
   const errors = formState.errors
@@ -97,9 +100,15 @@ export function EventFormSheet({ clubId, clubName, mode, open, onOpenChange }: E
             </div>
           </fieldset>
           {vm.format === 'OFFLINE' ? (
-            <FormField label="Địa điểm" required error={errors.location?.message}>
-              <Input placeholder="Ví dụ: Hội trường A" maxLength={200} {...register('location')} />
-            </FormField>
+            <Controller
+              control={vm.form.control}
+              name="location"
+              render={({ field }) => (
+                <FormField label="Địa điểm" required error={errors.location?.message}>
+                  <LocationInput value={field.value} onChange={field.onChange} onBlur={field.onBlur} maxLength={200} />
+                </FormField>
+              )}
+            />
           ) : (
             <FormField label="Liên kết tham gia" required error={errors.onlineUrl?.message}>
               <Input type="url" inputMode="url" placeholder="https://…" {...register('onlineUrl')} />
@@ -117,6 +126,13 @@ export function EventFormSheet({ clubId, clubName, mode, open, onOpenChange }: E
               <span className="block text-xs text-muted-foreground">Người ngoài CLB đăng ký trên trang công khai.</span>
             </label>
             <Switch id={guestSwitchId} checked={vm.openToGuests} onCheckedChange={vm.setOpenToGuests} />
+          </div>
+          <div className="flex items-center justify-between gap-4 rounded-xl border bg-card p-3">
+            <label htmlFor={publicSwitchId}>
+              <span className="block text-sm font-semibold">Hiện trong hoạt động công khai</span>
+              <span className="block text-xs text-muted-foreground">Tên, thời gian, địa điểm và mô tả hiện trên trang công khai của CLB khi đang diễn ra và sau khi kết thúc.</span>
+            </label>
+            <Switch id={publicSwitchId} checked={vm.publicActivity} onCheckedChange={vm.setPublicActivity} />
           </div>
 
           {create && (

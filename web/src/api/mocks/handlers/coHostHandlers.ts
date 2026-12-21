@@ -7,17 +7,17 @@ import { clubNameOf, coHostDeciders, endCoHostClubStaff, openCoHostOf, toCoHost,
 import { API, currentUser, networkDelay, newId, problem, writer } from '../mockHttp'
 import { canAccessClub } from '../mockMembers'
 import { eventTarget, notify, sharedEventsTarget } from '../mockNotifications'
-import { EVENT_STAFF_ACTIVE, isBoardMember, positionHolderOf } from '../mockPermissions'
+import { EVENT_STAFF_ACTIVE, positionHolderOf } from '../mockPermissions'
 import { canViewEvent, canViewStaff } from '../mockStaffEvents'
 import { nowIso } from '../mockTime'
 import type { DbEvent, DbEventCoHost } from '../seed/eventSeed'
 
-// FR-EVT-08, ST-COH: mời, trả lời, gỡ CLB đồng tổ chức. Quyền theo bảng ở kế hoạch đợt 7: mời và gỡ cần MANAGE_EVENT_STAFF ở
-// phạm vi sự kiện (Trưởng tiểu ban không với tới), trả lời cần APPROVE_EVENT ở CLB được mời.
+// FR-EVT-08, ST-COH: mời, trả lời, gỡ CLB đồng tổ chức. Mời và gỡ cần EVT-12 ở phạm vi sự kiện (Trưởng tiểu ban
+// không với tới), trả lời cần EVT-13 ở CLB được mời.
 
 const MESSAGE_MAX = 500
 const eventScope = (event: DbEvent) => ({ type: 'EVENT', id: event.id }) as const
-const managesEvent = (userId: string, event: DbEvent) => can(userId, event.clubId, 'MANAGE_EVENT_STAFF', eventScope(event))
+const managesEvent = (userId: string, event: DbEvent) => can(userId, event.clubId, 'EVT-12', eventScope(event))
 const reasonOk = (reason: string) => reason.length >= REASON_MIN && reason.length <= REASON_MAX
 const readOnly = () => problem(422, 'Sự kiện không còn hoạt động nên không đổi ban tổ chức được.', 'EVENT_READ_ONLY')
 const versionConflict = () => problem(409, 'Lời mời vừa được người khác cập nhật. Tải lại để xem trạng thái mới nhất.', 'VERSION_CONFLICT')
@@ -47,7 +47,7 @@ export const coHostHandlers = [
     if (!user.ok) return user.response
     const event = findEvent(params)
     if (!event || !canViewEvent(user.value.id, event)) return problem(404, 'Không tìm thấy sự kiện.', 'EVENT_NOT_FOUND')
-    if (!managesEvent(user.value.id, event)) return forbidden(event.clubId, 'MANAGE_EVENT_STAFF', 'mời CLB đồng tổ chức', eventScope(event))
+    if (!managesEvent(user.value.id, event)) return forbidden(event.clubId, 'EVT-12', 'mời CLB đồng tổ chức', eventScope(event))
     if (!EVENT_STAFF_ACTIVE.includes(event.status)) return readOnly()
     const body = (await request.json()) as Partial<InviteCoHostRequest>
     const club = db.clubs.find((candidate) => candidate.id === body.clubId)
@@ -99,7 +99,7 @@ export const coHostHandlers = [
     const event = findEvent(params)
     const coHost = db.eventCoHosts.find((candidate) => candidate.id === params.coHostId && candidate.eventId === params.eventId)
     if (!event || !coHost || !canViewEvent(user.value.id, event)) return problem(404, 'Không tìm thấy CLB đồng tổ chức.', 'CO_HOST_NOT_FOUND')
-    if (!managesEvent(user.value.id, event)) return forbidden(event.clubId, 'MANAGE_EVENT_STAFF', 'gỡ CLB đồng tổ chức', eventScope(event))
+    if (!managesEvent(user.value.id, event)) return forbidden(event.clubId, 'EVT-12', 'gỡ CLB đồng tổ chức', eventScope(event))
     const body = (await request.json()) as Partial<RemoveCoHostRequest>
     if (body.version !== coHost.version) return versionConflict()
     if (!EVENT_STAFF_ACTIVE.includes(event.status)) return readOnly()
@@ -135,7 +135,7 @@ export const coHostHandlers = [
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return problem(403, 'Bạn không phải thành viên của CLB này.', 'NOT_A_MEMBER')
     // Sự kiện chung là việc của ban chủ nhiệm CLB được mời (SRS 3.5).
-    if (!isBoardMember(user.value.id, clubId)) return problem(403, 'Chỉ ban chủ nhiệm xem được lời mời đồng tổ chức.', 'FORBIDDEN')
+    if (!can(user.value.id, clubId, 'EVT-13')) return forbidden(clubId, 'EVT-13', 'xem lời mời đồng tổ chức')
     const rows = db.eventCoHosts.filter((coHost) => coHost.clubId === clubId).toSorted(newestFirst)
     return HttpResponse.json(rows.map((coHost) => toSharedEvent(coHost, user.value.id)))
   }),
@@ -146,8 +146,8 @@ export const coHostHandlers = [
     if (!user.ok) return user.response
     const clubId = String(params.clubId)
     const coHost = db.eventCoHosts.find((candidate) => candidate.id === params.invitationId && candidate.clubId === clubId)
-    if (!coHost || !isBoardMember(user.value.id, clubId)) return problem(404, 'Không tìm thấy lời mời.', 'CO_HOST_NOT_FOUND')
-    if (!can(user.value.id, clubId, 'APPROVE_EVENT')) return forbidden(clubId, 'APPROVE_EVENT', 'trả lời lời mời đồng tổ chức')
+    if (!coHost || !can(user.value.id, clubId, 'EVT-13')) return problem(404, 'Không tìm thấy lời mời.', 'CO_HOST_NOT_FOUND')
+    if (!can(user.value.id, clubId, 'EVT-13')) return forbidden(clubId, 'EVT-13', 'trả lời lời mời đồng tổ chức')
     const body = (await request.json()) as Partial<CoHostDecisionRequest>
     if (body.version !== coHost.version) return versionConflict()
     // ST-COH: chỉ trả lời lời mời Đã gửi; lời mời đã từ chối không chấp nhận lại được, CLB chủ trì phải mời lần mới.

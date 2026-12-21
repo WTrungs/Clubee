@@ -1,15 +1,13 @@
 import { z } from 'zod'
-import { STUDENT_ID_MESSAGE, STUDENT_ID_PATTERN } from '@/shared/lib/memberInfoRules'
 import { APPLICATION_ANSWER_MAX, APPLICATION_CHOICES_MAX } from '@/shared/lib/recruitmentRules'
 import type { PublicRecruitment, SubmitApplicationRequest } from '../model/recruitmentTypes'
 
-/** FR-REC-02: nguyện vọng 1 bắt buộc, 2 và 3 tùy chọn, không trùng ban; câu bắt buộc phải trả lời; MSSV khi CLB thu thập. */
-export function applicationFormSchema(recruitment: Pick<PublicRecruitment, 'questions' | 'collectsStudentId'>) {
+/** FR-REC-02: nguyện vọng 1 bắt buộc, 2 và 3 tùy chọn, không trùng ban; câu bắt buộc phải trả lời. */
+export function applicationFormSchema(recruitment: Pick<PublicRecruitment, 'questions'>) {
   return z
     .object({
       choices: z.array(z.string()).length(APPLICATION_CHOICES_MAX),
       answers: z.array(z.string().trim().max(APPLICATION_ANSWER_MAX, `Tối đa ${APPLICATION_ANSWER_MAX} ký tự.`)),
-      studentId: z.string().trim(),
     })
     .superRefine((values, context) => {
       if (!values.choices[0]) context.addIssue({ code: 'custom', path: ['choices', 0], message: 'Chọn nguyện vọng 1.' })
@@ -24,21 +22,19 @@ export function applicationFormSchema(recruitment: Pick<PublicRecruitment, 'ques
       recruitment.questions.forEach((question, index) => {
         if (question.required && !values.answers[index]?.trim()) context.addIssue({ code: 'custom', path: ['answers', index], message: 'Câu này bắt buộc trả lời.' })
       })
-      if (recruitment.collectsStudentId && !STUDENT_ID_PATTERN.test(values.studentId)) context.addIssue({ code: 'custom', path: ['studentId'], message: STUDENT_ID_MESSAGE })
     })
 }
 
 export type ApplicationFormValues = z.infer<ReturnType<typeof applicationFormSchema>>
 
 export function emptyApplication(recruitment: Pick<PublicRecruitment, 'questions'>): ApplicationFormValues {
-  return { choices: Array.from({ length: APPLICATION_CHOICES_MAX }, () => ''), answers: recruitment.questions.map(() => ''), studentId: '' }
+  return { choices: Array.from({ length: APPLICATION_CHOICES_MAX }, () => ''), answers: recruitment.questions.map(() => '') }
 }
 
-export function toSubmitRequest(recruitment: Pick<PublicRecruitment, 'questions' | 'collectsStudentId'>, values: ApplicationFormValues): SubmitApplicationRequest {
+export function toSubmitRequest(recruitment: Pick<PublicRecruitment, 'questions'>, values: ApplicationFormValues): SubmitApplicationRequest {
   return {
     choices: values.choices.filter((choice) => choice !== ''),
     answers: recruitment.questions.map((question, index) => ({ questionId: question.id, text: values.answers[index]?.trim() ?? '' })),
-    studentId: recruitment.collectsStudentId ? values.studentId.trim() : null,
   }
 }
 

@@ -1,4 +1,4 @@
-import type { AssetCategory, AssetHistoryKind, AssetLoanStatus, AssetQuantities, IncidentKind, IncidentResolution } from '@/features/asset/model/assetTypes'
+import type { AssetCategory, AssetHistoryKind, AssetLoanStatus, AssetQuantities, IncidentKind, IncidentResolution, LoanProgramType } from '@/features/asset/model/assetTypes'
 import { vnDate, vnDayAt } from '../mockTime'
 
 export interface DbAssetHistory {
@@ -34,6 +34,10 @@ export interface DbAssetLoan {
   assetName: string
   borrowerId: string
   borrowerName: string
+  borrowerDepartment: string | null
+  programType: LoanProgramType | null
+  programId: string | null
+  programName: string | null
   quantity: number
   purpose: string
   /** Ngày mượn, hạn trả dạng yyyy-mm-dd; quá hạn khi hôm nay đã qua `dueOn` mà chưa trả. */
@@ -48,6 +52,7 @@ export interface DbAssetLoan {
   returnedBy: string | null
   returned: { good: number; damaged: number; lost: number } | null
   returnNote: string | null
+  withdrawnAt: string | null
   overdueNotifiedAt: string | null
   version: number
 }
@@ -80,7 +85,14 @@ export function createAssetSeed(): DbAsset[] {
   ]
 }
 
-function loan(spec: Pick<DbAssetLoan, 'id' | 'assetId' | 'assetName' | 'borrowerId' | 'borrowerName' | 'quantity' | 'purpose' | 'status'> & { fromDaysAgo: number; dueInDays: number }): DbAssetLoan {
+type LoanSpec = Pick<DbAssetLoan, 'id' | 'assetId' | 'assetName' | 'borrowerId' | 'borrowerName' | 'borrowerDepartment' | 'quantity' | 'purpose' | 'status'> & {
+  fromDaysAgo: number
+  dueInDays: number
+  requestedDaysAgo?: number
+  program?: { type: LoanProgramType; id: string; name: string }
+}
+
+function loan(spec: LoanSpec): DbAssetLoan {
   const decided = spec.status !== 'PENDING'
   return {
     id: spec.id,
@@ -89,12 +101,16 @@ function loan(spec: Pick<DbAssetLoan, 'id' | 'assetId' | 'assetName' | 'borrower
     assetName: spec.assetName,
     borrowerId: spec.borrowerId,
     borrowerName: spec.borrowerName,
+    borrowerDepartment: spec.borrowerDepartment,
+    programType: spec.program?.type ?? null,
+    programId: spec.program?.id ?? null,
+    programName: spec.program?.name ?? null,
     quantity: spec.quantity,
     purpose: spec.purpose,
     borrowOn: vnDate(-spec.fromDaysAgo),
     dueOn: vnDate(spec.dueInDays),
     status: spec.status,
-    requestedAt: vnDayAt(-spec.fromDaysAgo - 1, 19),
+    requestedAt: vnDayAt(spec.requestedDaysAgo === undefined ? -spec.fromDaysAgo - 1 : -spec.requestedDaysAgo, 19),
     decidedBy: decided ? 'u-anh' : null,
     decidedAt: decided ? vnDayAt(-spec.fromDaysAgo, 8) : null,
     rejectReason: null,
@@ -102,19 +118,24 @@ function loan(spec: Pick<DbAssetLoan, 'id' | 'assetId' | 'assetName' | 'borrower
     returnedBy: spec.status === 'RETURNED' ? 'u-anh' : null,
     returned: spec.status === 'RETURNED' ? { good: spec.quantity, damaged: 0, lost: 0 } : null,
     returnNote: null,
+    withdrawnAt: null,
     // Lượt quá hạn mẫu coi như đã nhắc, để việc nhắc chạy ngầm không thêm thông báo vào dữ liệu mẫu.
     overdueNotifiedAt: spec.status === 'ON_LOAN' && spec.dueInDays < 0 ? vnDayAt(spec.dueInDays + 1, 7) : null,
     version: 1,
   }
 }
 
-/** Lượt mượn mẫu: một lượt đang mượn, một lượt đã quá hạn, một yêu cầu chờ duyệt, một lượt đã trả. */
+const winter = { type: 'EVENT' as const, id: 'e-winter', name: 'Đêm nhạc Mùa đông' }
+
+/** Lượt mượn mẫu: đang mượn, quá hạn, đã trả, và ba yêu cầu chờ duyệt; hai lượt xin loa giành nhau cùng khoảng ngày. */
 export function createAssetLoanSeed(): DbAssetLoan[] {
   return [
-    loan({ id: 'loan-huy-guitar', assetId: 'ast-guitar', assetName: 'Đàn guitar classic', borrowerId: 'u-huy', borrowerName: 'Phạm Gia Huy', quantity: 2, purpose: 'Tập bài song tấu cho Đêm nhạc Mùa đông.', status: 'ON_LOAN', fromDaysAgo: 3, dueInDays: 5 }),
-    loan({ id: 'loan-nam-mic', assetId: 'ast-mic', assetName: 'Micro không dây', borrowerId: 'u-nam', borrowerName: 'Đỗ Nhật Nam', quantity: 1, purpose: 'Thu âm bản phối cho nhóm bè.', status: 'ON_LOAN', fromDaysAgo: 12, dueInDays: -2 }),
-    loan({ id: 'loan-ha-cajon', assetId: 'ast-cajon', assetName: 'Trống cajon', borrowerId: 'u-ha', borrowerName: 'Lê Thu Hà', quantity: 1, purpose: 'Tập nhịp cho tiết mục mở màn.', status: 'PENDING', fromDaysAgo: -1, dueInDays: 4 }),
-    loan({ id: 'loan-linh-speaker', assetId: 'ast-speaker', assetName: 'Loa kéo di động', borrowerId: 'u-linh', borrowerName: 'Đặng Khánh Linh', quantity: 1, purpose: 'Buổi giao lưu với CLB Tiếng Anh.', status: 'RETURNED', fromDaysAgo: 25, dueInDays: -20 }),
+    loan({ id: 'loan-huy-guitar', assetId: 'ast-guitar', assetName: 'Đàn guitar classic', borrowerId: 'u-huy', borrowerName: 'Phạm Gia Huy', borrowerDepartment: 'Chuyên môn', program: winter, quantity: 2, purpose: 'Tập bài song tấu cho Đêm nhạc Mùa đông.', status: 'ON_LOAN', fromDaysAgo: 3, dueInDays: 5 }),
+    loan({ id: 'loan-nam-mic', assetId: 'ast-mic', assetName: 'Micro không dây', borrowerId: 'u-nam', borrowerName: 'Đỗ Nhật Nam', borrowerDepartment: 'Chuyên môn', quantity: 1, purpose: 'Thu âm bản phối cho nhóm bè.', status: 'ON_LOAN', fromDaysAgo: 12, dueInDays: -2 }),
+    loan({ id: 'loan-ha-cajon', assetId: 'ast-cajon', assetName: 'Trống cajon', borrowerId: 'u-ha', borrowerName: 'Lê Thu Hà', borrowerDepartment: 'Truyền thông', quantity: 1, purpose: 'Tập nhịp cho tiết mục mở màn.', status: 'PENDING', fromDaysAgo: -1, dueInDays: 4 }),
+    loan({ id: 'loan-linh-speaker', assetId: 'ast-speaker', assetName: 'Loa kéo di động', borrowerId: 'u-linh', borrowerName: 'Đặng Khánh Linh', borrowerDepartment: 'Truyền thông', quantity: 1, purpose: 'Buổi giao lưu với CLB Tiếng Anh.', status: 'RETURNED', fromDaysAgo: 25, dueInDays: -20 }),
+    loan({ id: 'loan-vy-speaker', assetId: 'ast-speaker', assetName: 'Loa kéo di động', borrowerId: 'u-vy', borrowerName: 'Hoàng Thảo Vy', borrowerDepartment: 'Truyền thông', quantity: 1, purpose: 'Phát nhạc cho buổi chụp ảnh kỷ yếu của lớp.', status: 'PENDING', fromDaysAgo: -11, dueInDays: 13, requestedDaysAgo: 3 }),
+    loan({ id: 'loan-kiet-speaker', assetId: 'ast-speaker', assetName: 'Loa kéo di động', borrowerId: 'u-kiet', borrowerName: 'Lý Tuấn Kiệt', borrowerDepartment: 'Chuyên môn', program: winter, quantity: 2, purpose: 'Âm thanh sân khấu cho Đêm nhạc Mùa đông.', status: 'PENDING', fromDaysAgo: -12, dueInDays: 12, requestedDaysAgo: 1 }),
   ]
 }
 

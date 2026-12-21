@@ -6,7 +6,7 @@ import { useSession } from '@/features/account/viewModel/useSession'
 import { pageVariants } from '@/shared/motion/presets'
 import { Button } from '@/shared/ui/Button'
 import { LogoMark } from '@/shared/ui/Logo'
-import { ThemeToggle } from '../ThemeToggle'
+import { ThemeMenu } from '../ThemeMenu'
 
 /** Khung trang công khai (FR-CLB-05): không cần đăng nhập; người đã đăng nhập có lối quay về ứng dụng. */
 export function PublicLayout() {
@@ -17,7 +17,7 @@ export function PublicLayout() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-30 border-b bg-background">
+      <header className="shell-surface sticky top-0 z-30 border-b bg-background">
         <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-2 px-4 sm:px-6">
           <Link to="/explore" className="inline-flex min-w-0 items-center gap-2.5" aria-label="Clubee: danh sách CLB">
             <LogoMark />
@@ -26,7 +26,7 @@ export function PublicLayout() {
             </span>
           </Link>
           <div className="flex shrink-0 items-center gap-1.5">
-            <ThemeToggle />
+            <ThemeMenu />
             {session.isPending ? null : user ? (
               <Button asChild size="sm">
                 <Link to={homeOf(user.accountType)}>

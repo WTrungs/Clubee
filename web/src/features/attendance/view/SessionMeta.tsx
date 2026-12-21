@@ -20,7 +20,7 @@ export function SessionDateBlock({ startAt, className }: { startAt: string; clas
   const [day, month] = formatDate(startAt).split('/')
   return (
     <span aria-hidden className={cn('inline-flex w-14 shrink-0 flex-col items-center self-start rounded-xl bg-primary-soft py-1.5 text-on-primary-soft', className)}>
-      <span className="text-2xs font-bold tracking-wide uppercase">Th {Number(month)}</span>
+      <span className="text-2xs font-semibold">Th {Number(month)}</span>
       <span className="text-xl leading-none font-extrabold tabular-nums">{day}</span>
     </span>
   )

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useSearchParams } from 'react-router'
+import { useQueryParams } from '@/shared/hooks/useQueryParams'
 import { ApiError, getErrorMessage } from '@/api/apiError'
 import { sessionQueryKey } from '@/api/queryClient'
 import { accountRepository } from '../model/accountRepository'
@@ -20,7 +20,7 @@ export function verifyEmailState({ token, done, error }: { token: string; done: 
 }
 
 export function useVerifyEmailViewModel() {
-  const [searchParams] = useSearchParams()
+  const [searchParams] = useQueryParams()
   const token = (searchParams.get('token') ?? '').trim()
   const queryClient = useQueryClient()
   const session = useSession()

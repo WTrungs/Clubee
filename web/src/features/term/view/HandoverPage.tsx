@@ -20,7 +20,7 @@ function AppointmentList({ title, appointments }: { title: string; appointments:
   if (appointments.length === 0) return null
   return (
     <div className="space-y-2">
-      <h3 className="text-xs font-bold tracking-wider text-muted-foreground uppercase">{title}</h3>
+      <h3 className="text-sm font-semibold text-muted-foreground">{title}</h3>
       <ul aria-label={title} className="divide-y rounded-xl border">
         {appointments.map((appointment) => (
           <li key={appointment.id} className="flex items-start gap-3 px-3 py-2.5">
@@ -128,14 +128,14 @@ export function HandoverPage() {
             </div>
             <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="rounded-xl bg-muted p-3">
-                <dt className="text-xs font-bold tracking-wider text-muted-foreground uppercase">Bên giao</dt>
+                <dt className="text-sm font-semibold text-muted-foreground">Bên giao</dt>
                 <dd className="mt-1 text-sm">
                   <span className="font-semibold">{handover.fromTerm.name}</span>
                   <span className="block text-muted-foreground">{termPeriod(handover.fromTerm)}</span>
                 </dd>
               </div>
               <div className="rounded-xl bg-muted p-3">
-                <dt className="text-xs font-bold tracking-wider text-muted-foreground uppercase">Bên nhận</dt>
+                <dt className="text-sm font-semibold text-muted-foreground">Bên nhận</dt>
                 <dd className="mt-1 text-sm">
                   <span className="font-semibold">{handover.toTerm.name}</span>
                   <span className="block text-muted-foreground">{handover.status === 'OPEN' ? `Dự kiến ${termPeriod(handover.toTerm)}` : termPeriod(handover.toTerm)}</span>

@@ -27,6 +27,7 @@ const item = (overrides: Partial<BacklogItem>): BacklogItem => ({
   appointBlockedReason: null,
   createdAt: '2026-11-14T09:00:00+07:00',
   allowedActions: ['REASSIGN'],
+  actionRequired: false,
   version: 1,
   ...overrides,
 })

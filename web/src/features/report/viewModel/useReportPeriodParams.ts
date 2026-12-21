@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useQueryParams } from '@/shared/hooks/useQueryParams'
 import { formatDate, parseVnDate } from '@/shared/format/formatDate'
 import type { ReportPeriodKind, ReportPeriodOption, ReportPeriodQuery, ReportPeriods } from '../model/reportPeriodTypes'
 import { CUSTOM_MAX_YEARS, REPORT_PERIOD_KINDS } from './reportPeriodDisplay'
@@ -8,7 +8,7 @@ const PERIOD_KEYS = ['period', 'key', 'from', 'to'] as const
 
 /** Kỳ báo cáo trên URL (`period`, `key`, `from`, `to`) để gửi lại được; mặc định kỳ đầu (mới nhất) của loại Tháng. */
 export function useReportPeriodParams(periods: ReportPeriods | undefined) {
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useQueryParams()
   const requested = searchParams.get('period') as ReportPeriodKind | null
   const period: ReportPeriodKind = requested && REPORT_PERIOD_KINDS.includes(requested) ? requested : 'MONTH'
   const from = searchParams.get('from') ?? ''

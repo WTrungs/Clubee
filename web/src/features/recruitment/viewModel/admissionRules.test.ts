@@ -24,7 +24,7 @@ async function finalized() {
       { departmentId: 'd-logistics', quota: 1 },
     ],
   })
-  db.applications.push({ ...application('ap-dat'), id: 'ap-tam', userId: 'u-tam', choices: ['d-music'], studentId: '22520002', submittedAt: vnDayAt(-1, 9), version: 1 })
+  db.applications.push({ ...application('ap-dat'), id: 'ap-tam', userId: 'u-tam', choices: ['d-music'], submittedAt: vnDayAt(-1, 9), version: 1 })
   passAll('ap-tu', 90)
   passAll('ap-tam', 80)
   passAll('ap-dat', 70)
@@ -48,7 +48,7 @@ describe('accepting or declining an admission (FR-REC-08, ST-APP)', () => {
     const accepted = await recruitmentRepository.respond(tu.id, { decision: 'ACCEPT', version: tu.version })
     expect(accepted).toMatchObject({ status: 'ACCEPTED', allowedActions: [] })
     const membership = db.memberships.find((candidate) => candidate.userId === 'u-tu' && candidate.clubId === 'c-guitar')
-    expect(membership).toMatchObject({ status: 'PROBATION', departmentId: 'd-music', studentId: '22520001', history: [expect.objectContaining({ fromStatus: null, toStatus: 'PROBATION' })] })
+    expect(membership).toMatchObject({ status: 'PROBATION', departmentId: 'd-music', history: [expect.objectContaining({ fromStatus: null, toStatus: 'PROBATION' })] })
     expect(db.auditLogs.some((log) => log.action === 'CHANGE_MEMBER_STATUS' && log.objectId === membership?.id)).toBe(true)
     signInAs('u-anh')
     expect((await notificationRepository.list({ category: 'RECRUITMENT' })).content[0]?.title).toBe('Châu Minh Tú đã nhận kết quả Tuyển thành viên học kỳ 1 năm học 2026–2027')

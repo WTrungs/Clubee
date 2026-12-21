@@ -7,8 +7,9 @@ import { USE_MOCK } from '@/api/mockMode'
 import { applyServerFieldErrors } from '@/shared/form/applyServerFieldErrors'
 import { accountRepository } from '../model/accountRepository'
 import { registerSchema, type RegisterValues } from './accountSchemas'
+import { classesOf, useFaculties } from './useSchoolDirectory'
 
-const SERVER_FIELDS = ['fullName', 'email', 'password'] as const
+const SERVER_FIELDS = ['fullName', 'email', 'studentId', 'facultyId', 'className', 'password'] as const
 
 async function demoMailboxLink(email: string): Promise<string | null | undefined> {
   if (!USE_MOCK) return undefined
@@ -17,15 +18,23 @@ async function demoMailboxLink(email: string): Promise<string | null | undefined
 }
 
 export function useRegisterViewModel() {
+  const school = useFaculties()
   const form = useForm<RegisterValues>({
     resolver: zodResolver(registerSchema),
-    defaultValues: { fullName: '', email: '', password: '', confirmPassword: '' },
+    defaultValues: { fullName: '', email: '', studentId: '', facultyId: '', className: '', password: '', confirmPassword: '' },
   })
   const [fieldErrorsApplied, setFieldErrorsApplied] = useState(false)
 
   const mutation = useMutation({
     mutationFn: async (values: RegisterValues) => {
-      const receipt = await accountRepository.register({ fullName: values.fullName, email: values.email, password: values.password })
+      const receipt = await accountRepository.register({
+        fullName: values.fullName,
+        email: values.email,
+        password: values.password,
+        studentId: values.studentId.trim(),
+        facultyId: values.facultyId,
+        className: values.className,
+      })
       return { ...receipt, demoLink: await demoMailboxLink(receipt.email) }
     },
     meta: { silentError: true, authRequest: true },
@@ -37,6 +46,11 @@ export function useRegisterViewModel() {
 
   return {
     form,
+    faculties: school.faculties,
+    facultiesLoading: school.loading,
+    facultiesError: school.error,
+    retryFaculties: school.refetch,
+    classesOf: (facultyId: string) => classesOf(school.faculties, facultyId),
     submit: form.handleSubmit((values) => mutation.mutate(values)),
     pending: mutation.isPending,
     /** Lỗi chung; lỗi đã gắn được vào ô nào (ví dụ email trùng) thì không lặp lại ở đây. */

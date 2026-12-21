@@ -1,11 +1,11 @@
 import type { NewsAction, NewsDetail, NewsSummary } from '@/features/news/model/newsTypes'
+import { can } from './mockAccess'
 import { newsExcerpt } from '@/shared/lib/newsRules'
 import { db, type DbNews } from './db'
 import { personRef } from './mockMembers'
-import { isBoardMember } from './mockPermissions'
 
 /** Ban chủ nhiệm soạn, xuất bản, ẩn tin (FR-CLB-06); tin nháp và tin đã ẩn chỉ ban chủ nhiệm xem. */
-export const managesNews = (userId: string, clubId: string) => isBoardMember(userId, clubId)
+export const managesNews = (userId: string, clubId: string) => can(userId, clubId, 'CLB-04')
 
 export const newsDate = (news: DbNews) => news.publishedAt ?? news.updatedAt
 

@@ -14,7 +14,7 @@ test.describe('Chuỗi buổi sinh hoạt (FR-ATT-02)', () => {
     await page.getByRole('button', { name: 'Tạo buổi' }).click()
     const sheet = page.getByRole('dialog', { name: 'Tạo buổi sinh hoạt' })
     await sheet.getByRole('textbox', { name: 'Tên buổi' }).fill(title)
-    await sheet.getByRole('textbox', { name: 'Địa điểm' }).fill('Phòng truyền thông A2')
+    await sheet.getByRole('combobox', { name: 'Địa điểm' }).selectOption('Phòng sinh hoạt CLB')
     await sheet.getByRole('combobox', { name: 'Lặp lại' }).selectOption('WEEKLY')
     // Buổi đầu mặc định cách hôm nay 7 ngày; đến ngày +28 là 4 buổi.
     await sheet.getByRole('textbox', { name: 'Đến ngày' }).fill(vnDay(28))
@@ -31,11 +31,11 @@ test.describe('Chuỗi buổi sinh hoạt (FR-ATT-02)', () => {
     const edit = page.getByRole('dialog', { name: 'Sửa buổi sinh hoạt' })
     await expect(edit.getByText(/Chỉ sửa buổi này \(Buổi 1\/4 của chuỗi\)/)).toBeVisible()
     await expect(edit.getByRole('combobox', { name: 'Lặp lại' })).toHaveCount(0)
-    await edit.getByRole('textbox', { name: 'Địa điểm' }).fill('Hội trường E')
+    await edit.getByRole('combobox', { name: 'Địa điểm' }).selectOption('Hội trường B')
     await snap(page, testInfo, 'sessionEdit', { fullPage: false })
     await edit.getByRole('button', { name: 'Lưu thay đổi' }).click()
     await expect(edit).toBeHidden()
-    await expect(page.getByText('Hội trường E').first()).toBeVisible()
+    await expect(page.getByText('Hội trường B').first()).toBeVisible()
 
     await page.getByRole('button', { name: 'Hủy buổi' }).click()
     const cancel = page.getByRole('dialog', { name: 'Hủy buổi sinh hoạt?' })

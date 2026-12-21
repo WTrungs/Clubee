@@ -24,6 +24,7 @@ describe('notifications for event organiser roles (FR-NOT-02)', () => {
       capacity: null,
       registrationDeadline: null,
       openToGuests: false,
+      publicActivity: false,
       leadUserId: 'u-kiet',
     })
     expect(await eventTitles('u-kiet')).toContain('Bạn được chọn làm Trưởng BTC Buổi tập mở')

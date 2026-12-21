@@ -4,7 +4,6 @@ import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { getErrorMessage, isConflict } from '@/api/apiError'
 import { sessionQueryKey } from '@/api/queryClient'
-import { useCurrentClub } from '@/features/club/viewModel/clubContext'
 import { memberRepository } from '../model/memberRepository'
 import type { MyMembership } from '../model/memberTypes'
 import { memberQueryKeys } from './memberQueryKeys'
@@ -13,8 +12,7 @@ import { useRefreshMemberData } from './useRefreshMemberData'
 export type MyMembershipDialog = 'leave' | 'withdraw' | 'return' | 'resign'
 
 /** FR-MEM-07: thành viên xin tạm nghỉ, rút yêu cầu, tự quay lại, tự xin rời; máy chủ trả sẵn thao tác được phép và khoản còn tồn. */
-export function useMyMembershipViewModel() {
-  const { clubId, club } = useCurrentClub()
+export function useMyMembershipViewModel(clubId: string, clubName: string) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const refresh = useRefreshMemberData(clubId)
@@ -45,7 +43,7 @@ export function useMyMembershipViewModel() {
       setDialog(null)
       if (input.dialog === 'resign') {
         // Rời CLB thì mất quyền vào trang CLB ngay; về danh sách CLB của mình và bỏ dữ liệu nội bộ CLB đã tải (SRS 3.5).
-        toast.success(`Bạn đã rời ${club.name}.`)
+        toast.success(`Bạn đã rời ${clubName}.`)
         await queryClient.invalidateQueries({ queryKey: sessionQueryKey })
         // Chờ rời hẳn trang CLB rồi mới xóa, để thẻ còn gắn không tạo lại truy vấn và nhận 403.
         await navigate('/clubs', { replace: true })

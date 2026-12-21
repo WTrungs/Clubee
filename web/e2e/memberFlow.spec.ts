@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test'
-import { closeFilters, loginAs, openFilters, openNavLink, settleToast, snap, switchUser, useDarkTheme } from './helpers.ts'
+import { closeFilters, detailPage, goBack, loginAs, openFilters, openNavLink, settleToast, snap, switchUser, useDarkTheme } from './helpers.ts'
 
 test.describe('Thành viên', () => {
-  test('thành viên gửi yêu cầu gia nhập, MSSV bắt buộc khi CLB thu thập', async ({ page }, testInfo) => {
+  test('thành viên gửi yêu cầu gia nhập, CLB dùng MSSV lấy từ hồ sơ', async ({ page }, testInfo) => {
     await loginAs(page, 'ha.le@demo.test')
     await openNavLink(page, 'Tìm CLB')
     await expect(page.getByRole('heading', { name: 'Tìm CLB', exact: true })).toBeVisible()
@@ -10,9 +10,7 @@ test.describe('Thành viên', () => {
     await card.getByRole('button', { name: 'Xin gia nhập' }).click()
     const dialog = page.getByRole('dialog', { name: 'Xin gia nhập Đội Tình nguyện Xanh' })
     await dialog.getByRole('textbox', { name: 'Lời giới thiệu' }).fill('Mình muốn tham gia các chiến dịch môi trường cuối tuần.')
-    await dialog.getByRole('button', { name: 'Gửi yêu cầu' }).click()
-    await expect(dialog.getByText('Nhập MSSV vì CLB này có thu thập MSSV.')).toBeVisible()
-    await dialog.getByRole('textbox', { name: 'MSSV' }).fill('26001003')
+    await expect(dialog.getByText(/CLB dùng MSSV 26001003/)).toBeVisible()
     await snap(page, testInfo, 'joinRequestForm')
     await dialog.getByRole('button', { name: 'Gửi yêu cầu' }).click()
     await expect(page.getByText('Đã gửi yêu cầu gia nhập Đội Tình nguyện Xanh. Ban chủ nhiệm sẽ xem xét.')).toBeVisible()
@@ -77,7 +75,7 @@ test.describe('Thành viên', () => {
     await expect(page.getByText('linh.dang@demo.test')).toBeVisible()
     await snap(page, testInfo, 'members')
     await page.getByRole('button', { name: /Đặng Khánh Linh/ }).click()
-    const sheet = page.getByRole('dialog', { name: 'Đặng Khánh Linh' })
+    const sheet = await detailPage(page, 'Đặng Khánh Linh')
     await expect(sheet.getByText('Lịch sử trạng thái')).toBeVisible()
     await snap(page, testInfo, 'memberDetail')
     await sheet.getByRole('button', { name: 'Cho tạm nghỉ' }).click()
@@ -91,7 +89,7 @@ test.describe('Thành viên', () => {
     await loginAs(page, 'anh.nguyen@demo.test')
     await page.goto('/clubs/c-guitar/members')
     await page.getByRole('button', { name: /Hoàng Thảo Vy/ }).click()
-    const sheet = page.getByRole('dialog', { name: 'Hoàng Thảo Vy' })
+    const sheet = await detailPage(page, 'Hoàng Thảo Vy')
     await expect(sheet.getByText('Chưa có ghi chú.')).toBeVisible()
     await sheet.getByRole('button', { name: 'Sửa thông tin' }).click()
     const form = page.getByRole('dialog', { name: 'Sửa thông tin thành viên' })
@@ -113,13 +111,13 @@ test.describe('Thành viên', () => {
     const history = sheet.getByRole('list').filter({ hasText: 'Chức danh hiển thị' })
     await expect(history.getByRole('listitem')).toHaveCount(3)
     await snap(page, testInfo, 'memberInfoSaved')
-    await page.keyboard.press('Escape')
+    await goBack(page)
 
     await switchUser(page, 'Nguyễn Minh Anh', 'ha.le@demo.test')
     await openNavLink(page, 'Thành viên')
     await expect(page.getByRole('button', { name: /Hoàng Thảo Vy/ })).toContainText('Trưởng nhóm nội dung')
     await page.getByRole('button', { name: /Hoàng Thảo Vy/ }).click()
-    const seen = page.getByRole('dialog', { name: 'Hoàng Thảo Vy' })
+    const seen = await detailPage(page, 'Hoàng Thảo Vy')
     await expect(seen.getByText('Trưởng nhóm nội dung - Ban Truyền thông - Chính thức')).toBeVisible()
     await expect(seen.getByText('Đang kèm hai bạn thử việc viết bài.')).toHaveCount(0)
     await expect(seen.getByRole('button', { name: 'Sửa thông tin' })).toHaveCount(0)
@@ -129,7 +127,7 @@ test.describe('Thành viên', () => {
     await loginAs(page, 'anh.nguyen@demo.test')
     await page.goto('/clubs/c-guitar/members')
     await page.getByRole('button', { name: /Hoàng Thảo Vy/ }).click()
-    const sheet = page.getByRole('dialog', { name: 'Hoàng Thảo Vy' })
+    const sheet = await detailPage(page, 'Hoàng Thảo Vy')
     await sheet.getByRole('button', { name: 'Chuyển ban' }).click()
     const move = page.getByRole('dialog', { name: 'Chuyển ban chính' })
     await expect(move.getByRole('combobox', { name: 'Ban mới' }).locator('option', { hasText: 'Truyền thông' })).toHaveCount(0)
@@ -148,7 +146,7 @@ test.describe('Thành viên', () => {
     await loginAs(page, 'anh.nguyen@demo.test')
     await page.goto('/clubs/c-guitar/members')
     await page.getByRole('button', { name: /Bùi Đức Long/ }).click()
-    const sheet = page.getByRole('dialog', { name: 'Bùi Đức Long' })
+    const sheet = await detailPage(page, 'Bùi Đức Long')
     await sheet.getByRole('button', { name: 'Đưa ra khỏi CLB' }).click()
     const dialog = page.getByRole('dialog', { name: 'Đưa ra khỏi CLB' })
     await dialog.getByRole('textbox', { name: 'Lý do' }).fill('Vi phạm nội quy nhiều lần, đã nhắc nhở.')
@@ -156,7 +154,7 @@ test.describe('Thành viên', () => {
     await expect(page.getByText('Đã đưa Bùi Đức Long ra khỏi CLB. 4 mục tồn đọng chờ gán lại.')).toBeVisible()
     await expect(sheet.getByText(/4 mục tồn đọng/)).toBeVisible()
     await snap(page, testInfo, 'memberRemoved')
-    await page.keyboard.press('Escape')
+    await goBack(page)
 
     // Đi bằng menu trong app, không tải lại trang vì mock nằm trong trình duyệt.
     await openNavLink(page, 'Sự kiện')
@@ -179,7 +177,7 @@ test.describe('Thành viên', () => {
     await loginAs(page, 'anh.nguyen@demo.test')
     await page.goto('/clubs/c-guitar/members')
     await page.getByRole('button', { name: /Bùi Đức Long/ }).click()
-    const sheet = page.getByRole('dialog', { name: 'Bùi Đức Long' })
+    const sheet = await detailPage(page, 'Bùi Đức Long')
     await sheet.getByRole('button', { name: 'Đưa ra khỏi CLB' }).click()
     const remove = page.getByRole('dialog', { name: 'Đưa ra khỏi CLB' })
     await remove.getByRole('textbox', { name: 'Lý do' }).fill('Vi phạm nội quy nhiều lần, đã nhắc nhở.')
@@ -222,13 +220,28 @@ test.describe('Thành viên', () => {
     await expect(page.getByText('Đã ghi nhận chức vụ không cần người thay.')).toBeVisible()
 
     await expect(page.getByText('Không còn tồn đọng chờ xử lý')).toBeVisible()
-    await expect(page.getByRole('tab', { name: /Tồn đọng/ })).toContainText('0')
+    await expect(page.getByRole('tab', { name: /Tồn đọng/ })).toHaveText(/^Tồn đọng$/)
     await (await openFilters(page)).getByRole('button', { name: 'Đã xử lý', exact: true }).click()
     await closeFilters(page)
     await expect(group.getByRole('listitem')).toHaveCount(4)
     await expect(group.getByText(/^Đã giao lại cho Ngô Bảo Trâm - /)).toBeVisible()
     await expect(group.getByText(/^Không cần thay: Tiểu ban gộp vào Truyền thông\. - /)).toBeVisible()
     await snap(page, testInfo, 'backlogResolved')
+  })
+
+  test('link cũ ?member= chuyển sang trang chi tiết; quay lại giữ bộ lọc của danh sách', async ({ page }) => {
+    await loginAs(page, 'anh.nguyen@demo.test')
+    await page.goto('/clubs/c-guitar/members?status=ACTIVE&member=m-guitar-linh')
+    await detailPage(page, 'Đặng Khánh Linh')
+    await expect(page).toHaveURL(/\/clubs\/c-guitar\/members\/m-guitar-linh$/)
+    await goBack(page)
+    await expect(page).toHaveURL(/\/clubs\/c-guitar\/members\?status=ACTIVE$/)
+
+    await page.getByRole('button', { name: /Hoàng Thảo Vy/ }).first().click()
+    await detailPage(page, 'Hoàng Thảo Vy')
+    await goBack(page)
+    await expect(page).toHaveURL(/\/clubs\/c-guitar\/members\?status=ACTIVE$/)
+    await expect(page.getByRole('button', { name: /Hoàng Thảo Vy/ }).first()).toBeVisible()
   })
 
   test('giao diện tối', async ({ page }, testInfo) => {
@@ -238,7 +251,7 @@ test.describe('Thành viên', () => {
     await expect(page.getByRole('heading', { name: 'Trương Minh Quân' })).toBeVisible()
     await snap(page, testInfo, 'joinRequestsDark')
     await page.goto('/clubs/c-guitar/members?member=m-guitar-linh')
-    await expect(page.getByRole('dialog', { name: 'Đặng Khánh Linh' })).toBeVisible()
+    await detailPage(page, 'Đặng Khánh Linh')
     await snap(page, testInfo, 'memberDetailDark')
     await page.goto('/directory')
     await expect(page.getByRole('heading', { name: 'Đội Tình nguyện Xanh' })).toBeVisible()

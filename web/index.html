@@ -8,9 +8,16 @@
     <title>Clubee</title>
     <script>
       // Apply the saved theme before first paint to avoid a light flash in dark mode.
-      try {
-        if (localStorage.getItem('clubee.theme') === 'dark') document.documentElement.classList.add('dark')
-      } catch (e) {}
+      ;(function () {
+        try {
+          var root = document.documentElement
+          var mode = localStorage.getItem('clubee.theme')
+          var accent = localStorage.getItem('clubee.accent')
+          if (mode === 'dark') root.classList.add('dark')
+          if (mode === 'colorful') root.setAttribute('data-shell', 'tinted')
+          if (['blue', 'teal', 'green', 'violet', 'orange', 'rose'].indexOf(accent) >= 0) root.setAttribute('data-accent', accent)
+        } catch (e) {}
+      })()
     </script>
   </head>
   <body>

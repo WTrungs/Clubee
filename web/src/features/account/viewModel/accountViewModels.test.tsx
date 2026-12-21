@@ -46,8 +46,18 @@ describe('pickCurrentClub (FR-ACC-06, IF-01)', () => {
 describe('useRegisterViewModel (FR-ACC-01)', () => {
   const valid = (email: string) => {
     const password = `Aa1!${crypto.randomUUID()}`
-    return { fullName: 'Nguyễn Văn Thử', email, password, confirmPassword: password }
+    return { fullName: 'Nguyễn Văn Thử', email, studentId: `2999${String(Math.floor(Math.random() * 9000) + 1000)}`, facultyId: 'f-se', className: 'KTPM2024.1', password, confirmPassword: password }
   }
+
+  it('attaches the duplicate student id error to its field', async () => {
+    const { wrapper } = createTestWrapper('/register')
+    const { result } = renderHook(() => useRegisterViewModel(), { wrapper })
+    act(() => result.current.form.reset({ ...valid('mssv.trung@demo.test'), studentId: '26001003' }))
+    await act(() => result.current.submit())
+
+    await waitFor(() => expect(result.current.form.getFieldState('studentId').error?.message).toBe('MSSV đã có tài khoản.'))
+    expect(result.current.registeredEmail).toBeNull()
+  })
 
   it('attaches the duplicate-email error to the email field only', async () => {
     const { wrapper } = createTestWrapper('/register')

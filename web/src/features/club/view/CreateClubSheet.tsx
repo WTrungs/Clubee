@@ -2,14 +2,13 @@ import { useEffect, useId, useState } from 'react'
 import { Button } from '@/shared/ui/Button'
 import { FormAlert } from '@/shared/ui/FormAlert'
 import { FormField } from '@/shared/ui/FormField'
-import { Input, Textarea } from '@/shared/ui/Input'
+import { Input, NativeSelect, Textarea } from '@/shared/ui/Input'
 import { Sheet, SheetContent } from '@/shared/ui/Sheet'
-import { CLUB_DESCRIPTION_MAX, CLUB_FIELD_MAX, CLUB_FIELD_SUGGESTIONS, CLUB_NAME_MAX, CLUB_SHORT_NAME_MAX } from '../viewModel/clubSchemas'
+import { CLUB_DESCRIPTION_MAX, CLUB_FIELDS, CLUB_NAME_MAX, CLUB_SHORT_NAME_MAX } from '../viewModel/clubSchemas'
 import { useCreateClubViewModel } from '../viewModel/useCreateClubViewModel'
 
 function CreateClubForm({ onClose, onPendingChange }: { onClose: () => void; onPendingChange: (pending: boolean) => void }) {
   const formId = useId()
-  const fieldListId = useId()
   const vm = useCreateClubViewModel(onClose)
   const { register, formState } = vm.form
   const errors = formState.errors
@@ -38,16 +37,16 @@ function CreateClubForm({ onClose, onPendingChange }: { onClose: () => void; onP
           <FormField label="Tên viết tắt" required error={errors.shortName?.message} hint="2–10 ký tự, hiện trên biểu tượng CLB.">
             <Input placeholder="Ví dụ: NASV" maxLength={CLUB_SHORT_NAME_MAX} {...register('shortName')} />
           </FormField>
-          <FormField label="Lĩnh vực" required error={errors.field?.message} hint="Chọn gợi ý hoặc tự nhập.">
-            <Input list={fieldListId} placeholder="Ví dụ: Nghệ thuật" maxLength={CLUB_FIELD_MAX} {...register('field')} />
+          <FormField label="Lĩnh vực" required error={errors.field?.message}>
+            <NativeSelect {...register('field')}>
+              <option value="">Chọn lĩnh vực</option>
+              {CLUB_FIELDS.map((field) => (
+                <option key={field} value={field}>
+                  {field}
+                </option>
+              ))}
+            </NativeSelect>
           </FormField>
-          <datalist id={fieldListId}>
-            {CLUB_FIELD_SUGGESTIONS.map((field) => (
-              <option key={field} value={field}>
-                {field}
-              </option>
-            ))}
-          </datalist>
         </div>
         <FormField label="Mô tả" required error={errors.description?.message} hint="Hiện công khai ở danh sách CLB.">
           <Textarea rows={5} maxLength={CLUB_DESCRIPTION_MAX} {...register('description')} />

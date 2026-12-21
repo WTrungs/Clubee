@@ -98,7 +98,7 @@ describe('send announcement (FR-NOT-01, NFR-SEC-03)', () => {
 
   it('refuses a group with nobody but the sender', async () => {
     signInAs('u-ha')
-    const club = await clubRepository.create({ name: 'CLB Một Người', shortName: 'CMN', field: 'Thử nghiệm', description: 'CLB mới chỉ có người sáng lập.' })
+    const club = await clubRepository.create({ name: 'CLB Một Người', shortName: 'CMN', field: 'Khác', description: 'CLB mới chỉ có người sáng lập.' })
     const error = await fail(
       notificationRepository.sendAnnouncement(club.id, { audience: { kind: 'CLUB', scopeId: club.id }, title: 'Chào mọi người', body: 'Xin chào.', sendEmail: false }),
     )

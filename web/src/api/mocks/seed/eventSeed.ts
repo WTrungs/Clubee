@@ -14,6 +14,7 @@ export interface DbEvent {
   capacity: number | null
   registrationDeadline: string | null
   openToGuests: boolean
+  publicActivity: boolean
   /** FR-EVT-06: BTC mở cho thành viên tự đăng ký vào tiểu ban. */
   staffSignupOpen: boolean
   status: EventStatus
@@ -27,6 +28,7 @@ export interface DbEvent {
   scheduleChanges: DbScheduleChange[]
   createdAt: string
   version: number
+  coverUrl: string | null
 }
 
 export interface DbScheduleChange {
@@ -134,6 +136,26 @@ export interface DbRegistration {
 
 const registrationExtras = { cancelledAt: null, cancelKind: null, promotedAt: null, reconfirmDeadline: null, guest: null } as const
 
+const EVENT_COVERS: Record<string, string> = {
+  'e-winter': 'winter',
+  'e-workshop': 'workshop',
+  'e-busking': 'busking',
+  'e-camp': 'camp',
+  'e-livestream': 'livestream',
+  'e-exchange': 'exchange',
+  'e-acoustic-sep': 'acousticSep',
+  'e-speaking': 'speaking',
+  'e-orientation': 'orientation',
+  'e-spring': 'spring',
+  'e-charity': 'charity',
+  'e-recording': 'recording',
+  'e-fingerstyle-camp': 'fingerstyleCamp',
+  'e-contest': 'contest',
+  'e-welcome': 'welcome',
+}
+
+const coverOf = (id: string) => (EVENT_COVERS[id] ? `/mockMedia/events/${EVENT_COVERS[id]}.jpg` : null)
+
 const event = (spec: Partial<DbEvent> & Pick<DbEvent, 'id' | 'name' | 'status' | 'startAt' | 'endAt' | 'proposerId'>): DbEvent => ({
   clubId: 'c-guitar',
   description: '',
@@ -151,8 +173,37 @@ const event = (spec: Partial<DbEvent> & Pick<DbEvent, 'id' | 'name' | 'status' |
   scheduleChanges: [],
   createdAt: vnDayAt(-30, 10),
   version: 1,
+  publicActivity: spec.openToGuests ?? false,
+  coverUrl: coverOf(spec.id),
   ...spec,
 })
+
+const archived = (id: string, name: string, description: string, daysAgo: number, location: string, publicActivity = true): DbEvent =>
+  event({
+    id,
+    name,
+    description,
+    status: 'CLOSED',
+    startAt: vnDayAt(-daysAgo, 18),
+    endAt: vnDayAt(-daysAgo, 21),
+    location,
+    publicActivity,
+    proposerId: 'u-anh',
+    approverId: 'u-anh',
+    createdAt: vnDayAt(-daysAgo - 30, 10),
+  })
+
+function archivedEvents(): DbEvent[] {
+  return [
+    archived('e-orientation', 'Ngày hội chào tân sinh viên', 'Gian hàng giới thiệu CLB, biểu diễn mini và hướng dẫn cầm đàn cho tân sinh viên.', 95, 'Sân trung tâm'),
+    archived('e-spring', 'Đêm nhạc Xuân', 'Đêm nhạc đầu năm với các tiết mục song ca, hòa tấu và độc tấu guitar cổ điển.', 120, 'Hội trường A, Nhà văn hóa sinh viên'),
+    archived('e-charity', 'Biểu diễn gây quỹ mái ấm', 'Biểu diễn đường phố, toàn bộ tiền quyên góp gửi mái ấm trẻ em quận 9.', 150, 'Phố đi bộ Nguyễn Huệ'),
+    archived('e-recording', 'Thu âm bài hát của CLB', 'Buổi thu âm nội bộ bài hát truyền thống của CLB.', 175, 'Phòng thu B1.02', false),
+    archived('e-fingerstyle-camp', 'Trại fingerstyle mùa hè', 'Học fingerstyle cùng khách mời, kết thúc bằng phần biểu diễn của học viên.', 200, 'Phòng B2.14'),
+    archived('e-contest', 'Cuộc thi Guitar sinh viên', 'Cuộc thi độc tấu và đệm hát dành cho sinh viên toàn trường.', 300, 'Hội trường C'),
+    archived('e-welcome', 'Đêm làm quen thành viên mới', 'Đêm giao lưu, chia nhóm và giới thiệu các ban cho thành viên mới.', 380, 'Phòng A1.02'),
+  ]
+}
 
 export function createEventSeed(): DbEvent[] {
   return [
@@ -231,9 +282,11 @@ export function createEventSeed(): DbEvent[] {
       location: 'Sân khấu ngoài trời khu B',
       capacity: 40,
       registrationDeadline: vnDayAt(-12, 12),
+      publicActivity: true,
       proposerId: 'u-anh',
       approverId: 'u-anh',
     }),
+    ...archivedEvents(),
     event({
       id: 'e-acoustic-sep',
       name: 'Đêm nhạc acoustic tháng 9',

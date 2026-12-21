@@ -27,7 +27,7 @@ function ownMembership(userId: string, clubId: string): DbMembership | null {
 
 /** Báo những người đang có quyền quản lý thành viên, trừ chính người gửi; `tab` là tab trang Thành viên cần mở. */
 function notifyManagers(clubId: string, actorId: string, title: string, { body, tab = null }: { body?: string; tab?: string | null } = {}) {
-  notify(holdersOf(clubId, 'MANAGE_MEMBERS'), { clubId, category: 'MEMBERSHIP', title, body, target: membersTarget(clubId, tab), actorId })
+  notify(holdersOf(clubId, 'MEM-05'), { clubId, category: 'MEMBERSHIP', title, body, target: membersTarget(clubId, tab), actorId })
 }
 
 export const leaveHandlers = [
@@ -135,7 +135,7 @@ export const leaveHandlers = [
     if (!user.ok) return user.response
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
-    if (!can(user.value.id, clubId, 'MANAGE_MEMBERS')) return forbidden(clubId, 'MANAGE_MEMBERS', 'xem yêu cầu tạm nghỉ')
+    if (!can(user.value.id, clubId, 'MEM-05')) return forbidden(clubId, 'MEM-05', 'xem yêu cầu tạm nghỉ')
     const url = new URL(request.url)
     const statusParam = url.searchParams.get('status')
     const status = STATUS_FILTERS.find((candidate) => candidate === statusParam) ?? 'PENDING'
@@ -153,7 +153,7 @@ export const leaveHandlers = [
     if (!user.ok) return user.response
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
-    if (!can(user.value.id, clubId, 'MANAGE_MEMBERS')) return forbidden(clubId, 'MANAGE_MEMBERS', 'duyệt yêu cầu tạm nghỉ')
+    if (!can(user.value.id, clubId, 'MEM-05')) return forbidden(clubId, 'MEM-05', 'duyệt yêu cầu tạm nghỉ')
     const leave = db.leaveRequests.find((candidate) => candidate.id === params.requestId && candidate.clubId === clubId)
     const membership = db.memberships.find((candidate) => candidate.id === leave?.membershipId)
     if (!leave || !membership) return problem(404, 'Không tìm thấy yêu cầu tạm nghỉ.', 'LEAVE_REQUEST_NOT_FOUND')

@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { useSearchParams } from 'react-router'
+import { useQueryParams } from '@/shared/hooks/useQueryParams'
 import { ApiError, getErrorMessage } from '@/api/apiError'
 import { sessionQueryKey } from '@/api/queryClient'
 import { applyServerFieldErrors } from '@/shared/form/applyServerFieldErrors'
@@ -36,7 +36,7 @@ const STALE_LINK_CODES = ['RESET_LINK_EXPIRED', 'RESET_LINK_USED', 'RESET_LINK_N
 
 /** FR-ACC-03: kiểm liên kết rồi đặt mật khẩu mới; máy chủ thu hồi mọi phiên của tài khoản nên làm mới phiên. */
 export function useResetPasswordViewModel() {
-  const [searchParams] = useSearchParams()
+  const [searchParams] = useQueryParams()
   const token = (searchParams.get('token') ?? '').trim()
   const queryClient = useQueryClient()
   const link = useQuery({

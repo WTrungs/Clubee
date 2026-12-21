@@ -52,10 +52,26 @@ export async function snap(page: Page, testInfo: TestInfo, name: string, { fullP
 }
 
 /** Đi tới trang qua menu trong app (không tải lại trang, nên dữ liệu mock vừa ghi vẫn còn); màn hẹp thì mở drawer trước. */
+export async function expandNavGroups(page: Page): Promise<void> {
+  const nav = page.getByRole('navigation', { name: 'Điều hướng chính' }).filter({ visible: true }).first()
+  await expect(nav.locator('button[aria-expanded]').first()).toBeVisible()
+  const closed = nav.locator('button[aria-expanded="false"]')
+  while ((await closed.count()) > 0) await closed.first().click()
+}
+
 export async function openNavLink(page: Page, name: string): Promise<void> {
   // Menu dạng drawer chỉ có dưới 1024 px (lg).
   if ((page.viewportSize()?.width ?? 1440) < 1024) await page.getByRole('button', { name: 'Mở menu' }).click()
-  await page.getByRole('navigation', { name: 'Điều hướng chính' }).getByRole('link', { name, exact: true }).filter({ visible: true }).first().click()
+  const nav = page.getByRole('navigation', { name: 'Điều hướng chính' }).filter({ visible: true }).first()
+  const link = nav.getByRole('link', { name, exact: true }).first()
+  await expect(async () => {
+    if ((await link.count()) === 0) {
+      const closed = nav.locator('button[aria-expanded="false"]')
+      while ((await closed.count()) > 0) await closed.first().click()
+    }
+    await expect(link).toBeVisible({ timeout: 1000 })
+  }).toPass({ timeout: 15_000 })
+  await link.click()
 }
 
 /** Đổi người dùng bằng menu trong app (không tải lại trang) để dữ liệu mock vừa ghi vẫn còn. */
@@ -67,6 +83,15 @@ export async function switchUser(page: Page, currentName: string, email: string)
   await page.getByRole('textbox', { name: 'Mật khẩu', exact: true }).fill(crypto.randomUUID())
   await page.getByRole('button', { name: 'Đăng nhập' }).click()
   await page.waitForURL((url) => url.pathname.startsWith('/clubs'))
+}
+
+export async function openClubSettings(page: Page, fullName: string, clubId = 'c-guitar'): Promise<void> {
+  await page.getByRole('button', { name: `Tài khoản: ${fullName}` }).click()
+  await page.getByRole('menuitem', { name: 'Cài đặt' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Cài đặt' })).toBeVisible()
+  const picker = page.getByRole('combobox', { name: 'CLB' })
+  if (await picker.isVisible()) await picker.selectOption(clubId)
+  await expect(page.getByRole('tab', { name: 'Câu lạc bộ' })).toHaveAttribute('aria-selected', 'true')
 }
 
 /** Dưới 640 px toast nằm ở đáy và che nút; chuột còn trên toast thì toast không tự tắt, nên đưa chuột ra ngoài rồi chờ tắt (Task R). */
@@ -95,4 +120,13 @@ export async function openFilters(page: Page, scope: Locator | Page = page): Pro
 export async function closeFilters(page: Page): Promise<void> {
   await page.getByRole('dialog', { name: 'Bộ lọc' }).getByRole('button', { name: 'Xong' }).click()
   await expect(page.getByRole('dialog', { name: 'Bộ lọc' })).toHaveCount(0)
+}
+
+export async function detailPage(page: Page, title: string | RegExp): Promise<Locator> {
+  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
+  return page.locator('main')
+}
+
+export async function goBack(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Quay lại', exact: true }).click()
 }

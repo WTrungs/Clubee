@@ -1,8 +1,9 @@
 import type { StaffEventSummary } from '@/features/account/model/accountTypes'
+import { can } from './mockAccess'
 import { db } from './db'
 import { canAccessClub } from './mockMembers'
 import { eventTarget, notify } from './mockNotifications'
-import { endPositions, EVENT_STAFF_ACTIVE, grantPosition, hasPosition, isBoardMember, positionHolderOf } from './mockPermissions'
+import { endPositions, EVENT_STAFF_ACTIVE, grantPosition, hasPosition, positionHolderOf } from './mockPermissions'
 import { nowIso } from './mockTime'
 import type { DbEvent, DbSubcommittee } from './seed/eventSeed'
 
@@ -46,7 +47,7 @@ export function isEventStaff(userId: string, event: DbEvent, { outsideOnly = fal
 /** CLB đồng tổ chức (đang Chấp nhận) mà người này thuộc ban chủ nhiệm, khi sự kiện còn hoạt động (FR-EVT-09); undefined nếu không có. */
 export function coHostBoardClubOf(userId: string, event: DbEvent): string | undefined {
   if (!EVENT_STAFF_ACTIVE.includes(event.status)) return undefined
-  return db.eventCoHosts.find((coHost) => coHost.eventId === event.id && coHost.status === 'ACCEPTED' && isBoardMember(userId, coHost.clubId))?.clubId
+  return db.eventCoHosts.find((coHost) => coHost.eventId === event.id && coHost.status === 'ACCEPTED' && can(userId, coHost.clubId, 'EVT-13'))?.clubId
 }
 
 /** FR-EVT-09: ban chủ nhiệm CLB đồng tổ chức chỉ xem tiến độ, nhân sự, quỹ của sự kiện chung; không thao tác gì. */
@@ -56,14 +57,14 @@ export const isCoHostBoard = (userId: string, event: DbEvent) => coHostBoardClub
 export function canViewEvent(userId: string, event: DbEvent): boolean {
   if (!canAccessClub(userId, event.clubId)) return isEventStaff(userId, event, { outsideOnly: true }) || isCoHostBoard(userId, event)
   // Ban chủ nhiệm vẫn xem được đề xuất mình đã từ chối (FR-EVT-03: về Dự thảo kèm lý do).
-  if (event.status === 'DRAFT') return event.proposerId === userId || (event.rejectionReason !== null && isBoardMember(userId, event.clubId))
-  if (event.status === 'PENDING_APPROVAL') return event.proposerId === userId || isBoardMember(userId, event.clubId)
+  if (event.status === 'DRAFT') return event.proposerId === userId || (event.rejectionReason !== null && can(userId, event.clubId, 'EVT-05'))
+  if (event.status === 'PENDING_APPROVAL') return event.proposerId === userId || can(userId, event.clubId, 'EVT-05')
   return true
 }
 
 /** Ban chủ nhiệm, Trưởng BTC, nhân sự BTC: những người xem được danh sách tham dự, điểm danh (SRS 3.5). */
 export function isOrganizer(userId: string, event: DbEvent): boolean {
-  return isBoardMember(userId, event.clubId) || isEventLead(userId, event) || isEventStaff(userId, event)
+  return can(userId, event.clubId, 'EVT-02') || isEventLead(userId, event) || isEventStaff(userId, event)
 }
 
 /** Cơ cấu BTC và tiến độ: người tổ chức, cộng ban chủ nhiệm CLB đồng tổ chức (FR-EVT-09). */

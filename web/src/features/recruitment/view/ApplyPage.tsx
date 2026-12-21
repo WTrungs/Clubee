@@ -6,10 +6,12 @@ import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
 import { FormAlert } from '@/shared/ui/FormAlert'
 import { FormField } from '@/shared/ui/FormField'
-import { Input, NativeSelect, Textarea } from '@/shared/ui/Input'
+import { useSession } from '@/features/account/viewModel/useSession'
+import { NativeSelect, Textarea } from '@/shared/ui/Input'
 import { PageHeader } from '@/shared/ui/PageHeader'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { ErrorState } from '@/shared/ui/StateViews'
+import { WarningNote } from '@/shared/ui/WarningNote'
 import type { PublicRecruitment } from '../model/recruitmentTypes'
 import { recruitmentPeriod, recruitmentStatusDisplay } from '../viewModel/recruitmentDisplay'
 import { useApplicationFormViewModel, useApplyViewModel } from '../viewModel/useApplicationViewModels'
@@ -19,6 +21,7 @@ import { MyInterviewSection } from './MyInterviewSection'
 function ApplyForm({ recruitment }: { recruitment: PublicRecruitment }) {
   const formId = useId()
   const vm = useApplicationFormViewModel(recruitment)
+  const studentInfo = useSession().data?.studentInfo ?? null
   const { register, formState } = vm.form
   const errors = formState.errors
   return (
@@ -47,11 +50,22 @@ function ApplyForm({ recruitment }: { recruitment: PublicRecruitment }) {
           <Textarea maxLength={APPLICATION_ANSWER_MAX} {...register(`answers.${index}`)} />
         </FormField>
       ))}
-      {recruitment.collectsStudentId && (
-        <FormField label="MSSV" required error={errors.studentId?.message} hint="CLB này thu thập MSSV của thành viên.">
-          <Input inputMode="text" maxLength={20} {...register('studentId')} />
-        </FormField>
-      )}
+      {recruitment.collectsStudentId &&
+        (studentInfo ? (
+          <p className="rounded-xl bg-muted/60 p-3 text-sm">
+            CLB dùng MSSV {studentInfo.studentId}, lớp {studentInfo.className} trong hồ sơ của bạn.
+          </p>
+        ) : (
+          <WarningNote>
+            <p>
+              CLB này dùng MSSV của thành viên. Cập nhật MSSV, khoa, lớp trong{' '}
+              <Link to="/me/profile" className="font-semibold underline">
+                hồ sơ
+              </Link>{' '}
+              trước khi nộp đơn.
+            </p>
+          </WarningNote>
+        ))}
       <FormAlert message={vm.errorMessage} />
       <Button type="submit" loading={vm.pending} className="w-full sm:w-auto">
         <Send aria-hidden />

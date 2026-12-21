@@ -1,10 +1,11 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useCallback } from 'react'
 import type { MemberStatus } from '@/features/account/model/accountTypes'
 import { useCurrentClub } from '@/features/club/viewModel/clubContext'
 import { getErrorMessage } from '@/api/apiError'
 import { useClampPage } from '@/shared/hooks/useClampPage'
-import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue'
+import { useQueryUpdater, useUrlKeyword } from '@/shared/hooks/useQueryState'
+import { readList, readOptionalEnum, readPage, readText, writeList, writePage, writeText } from '@/shared/lib/queryParams'
 import { useFileDownload } from '@/shared/hooks/useFileDownload'
 import { memberRepository } from '../model/memberRepository'
 import type { MemberQuery, MemberRoleFilter } from '../model/memberTypes'
@@ -12,16 +13,25 @@ import { memberQueryKeys } from './memberQueryKeys'
 
 /** FR-RPT-01: phân trang khi quá 50 bản ghi. */
 const PAGE_SIZE = 50
+const MEMBER_STATUSES: MemberStatus[] = ['PENDING', 'PROBATION', 'ACTIVE', 'ON_LEAVE', 'LEFT']
+const MEMBER_ROLES: MemberRoleFilter[] = ['PRESIDENT', 'VICE_PRESIDENT', 'TREASURER', 'DEPARTMENT_HEAD', 'DEPARTMENT_VICE_HEAD', 'NONE']
 
 export function useMemberListViewModel() {
   const { clubId, club } = useCurrentClub()
-  const [keyword, setKeyword] = useState('')
-  const debouncedKeyword = useDebouncedValue(keyword.trim(), 300)
-  const [statuses, setStatuses] = useState<MemberStatus[]>([])
-  const [departmentId, setDepartmentId] = useState('')
-  const [role, setRole] = useState<MemberRoleFilter | ''>('')
-  const [joinYear, setJoinYear] = useState('')
-  const [page, setPage] = useState(0)
+  const [searchParams, update] = useQueryUpdater()
+  const statuses = readList(searchParams, 'status', MEMBER_STATUSES, [])
+  const departmentId = readText(searchParams, 'department')
+  const role = readOptionalEnum(searchParams, 'role', MEMBER_ROLES)
+  const joinYear = /^\d{4}$/.test(searchParams.get('joinYear') ?? '') ? (searchParams.get('joinYear') ?? '') : ''
+  const page = readPage(searchParams, 'page')
+  const search = useUrlKeyword(searchParams, update, 'q', (next) => writePage(next, 'page', 0))
+  const debouncedKeyword = search.committed
+  const setPage = useCallback((value: number) => update((next) => writePage(next, 'page', value)), [update])
+  const setFilter = (name: string) => (value: string) =>
+    update((next) => {
+      writeText(next, name, value)
+      writePage(next, 'page', 0)
+    })
 
   const query: MemberQuery = {
     q: debouncedKeyword || undefined,
@@ -40,10 +50,6 @@ export function useMemberListViewModel() {
   const facets = useQuery({ queryKey: memberQueryKeys.facets(clubId), queryFn: () => memberRepository.facets(clubId) })
   useClampPage(page, members.data?.totalPages, setPage)
 
-  const resetPage = <T>(setter: (value: T) => void) => (value: T) => {
-    setter(value)
-    setPage(0)
-  }
   const exporter = useFileDownload('thanh-vien.xlsx')
   const activeCount = statuses.length + Number(Boolean(departmentId)) + Number(Boolean(role)) + Number(Boolean(joinYear))
 
@@ -55,27 +61,25 @@ export function useMemberListViewModel() {
     canExport: club.allowedActions.includes('EXPORT_MEMBERS'),
     exportExcel: () => exporter.download(() => memberRepository.exportList(clubId, { ...query, page: undefined, size: undefined })),
     exporting: exporter.pending,
-    keyword,
-    setKeyword: resetPage(setKeyword),
+    keyword: search.keyword,
+    setKeyword: search.setKeyword,
     statuses,
-    toggleStatus: (status: MemberStatus) => {
-      setStatuses((current) => (current.includes(status) ? current.filter((item) => item !== status) : [...current, status]))
-      setPage(0)
-    },
+    toggleStatus: (status: MemberStatus) =>
+      update((next) => {
+        writeList(next, 'status', statuses.includes(status) ? statuses.filter((item) => item !== status) : [...statuses, status], [])
+        writePage(next, 'page', 0)
+      }),
     departmentId,
-    setDepartmentId: resetPage(setDepartmentId),
+    setDepartmentId: setFilter('department'),
     role,
-    setRole: resetPage(setRole),
+    setRole: (value: MemberRoleFilter | '') => setFilter('role')(value),
     joinYear,
-    setJoinYear: resetPage(setJoinYear),
+    setJoinYear: setFilter('joinYear'),
     activeCount,
-    clearFilters: () => {
-      setStatuses([])
-      setDepartmentId('')
-      setRole('')
-      setJoinYear('')
-      setPage(0)
-    },
+    clearFilters: () =>
+      update((next) => {
+        for (const name of ['status', 'department', 'role', 'joinYear', 'page']) next.delete(name)
+      }),
     departments: facets.data?.departments ?? [],
     joinYears: facets.data?.joinYears ?? [],
     facetsError: facets.error ? getErrorMessage(facets.error) : null,

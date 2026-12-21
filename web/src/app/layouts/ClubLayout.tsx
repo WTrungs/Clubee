@@ -8,6 +8,7 @@ import { ClubContext } from '@/features/club/viewModel/clubContext'
 import { useClubDetail } from '@/features/club/viewModel/useClubDetail'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/StateViews'
+import { guestCanOpen } from './guestAccess'
 
 /** Ngữ cảnh CLB lấy từ route `/clubs/:clubId`; quyền xem do máy chủ quyết định (403 kèm lý do). */
 export function ClubLayout() {
@@ -51,7 +52,7 @@ export function ClubLayout() {
 
   // Khách của sự kiện chỉ dùng mục Sự kiện; trang khác máy chủ cũng từ chối, nên báo ngay thay cho lỗi 403 (SRS 3.5).
   const eventsPath = `/clubs/${clubId}/events`
-  if (value.club.viewerRole === 'EVENT_GUEST' && pathname !== eventsPath && !pathname.startsWith(`${eventsPath}/`)) {
+  if (value.club.viewerRole === 'EVENT_GUEST' && !guestCanOpen(clubId, pathname)) {
     if (pathname.replace(/\/$/, '') === `/clubs/${clubId}`) return <Navigate to={eventsPath} replace />
     return (
       <EmptyState

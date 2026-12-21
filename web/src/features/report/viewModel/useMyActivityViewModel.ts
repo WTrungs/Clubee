@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useQueryParams } from '@/shared/hooks/useQueryParams'
 import { myReportRepository } from '../model/myReportRepository'
 import { periodErrorReasons } from './reportDisplay'
 import { useReportPeriodParams } from './useReportPeriodParams'
@@ -20,7 +20,7 @@ const PAGE_SIZE = 20
 
 /** FR-ATT-10, FR-RPT-02: báo cáo và lịch sử tham gia của chính mình theo CLB và kỳ; CLB, kỳ, tab nằm trên URL. */
 export function useMyActivityViewModel() {
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useQueryParams()
   const [page, setPage] = useState(0)
   const history = useQuery({ queryKey: myReportQueryKeys.history, queryFn: myReportRepository.clubHistory })
   const clubs = history.data ?? []

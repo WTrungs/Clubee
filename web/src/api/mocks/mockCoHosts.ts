@@ -1,7 +1,8 @@
 import type { CoHost, SharedEvent, StaffCandidate } from '@/features/event/model/eventTypes'
 import type { ResignBlocker } from '@/features/member/model/memberTypes'
 import { db } from './db'
-import { can, holdersOf } from './mockAccess'
+import { holdersOf } from './mockAccess'
+import { coHostInviteNeedsAction } from './mockAttention'
 import { eligibleMembers, membershipOf, personRef } from './mockMembers'
 import { eventTarget, notify } from './mockNotifications'
 import { endPositions, EVENT_STAFF_ACTIVE, isPositionOpen, positionHolderOf } from './mockPermissions'
@@ -90,7 +91,7 @@ export function coHostResignBlockers(userId: string, homeClubId: string): Resign
 }
 
 /** Ban chủ nhiệm CLB được mời: người có quyền duyệt sự kiện ở CLB đó nhận thông báo và trả lời. */
-export const coHostDeciders = (clubId: string) => holdersOf(clubId, 'APPROVE_EVENT')
+export const coHostDeciders = (clubId: string) => holdersOf(clubId, 'EVT-13')
 
 const refOrNull = (userId: string | null) => (userId ? personRef(userId) : null)
 
@@ -114,7 +115,7 @@ export function toCoHost(coHost: DbEventCoHost, canManage: boolean): CoHost {
 
 export function toSharedEvent(coHost: DbEventCoHost, viewerId: string): SharedEvent {
   const event = db.events.find((candidate) => candidate.id === coHost.eventId)
-  const decides = coHost.status === 'SENT' && event !== undefined && EVENT_STAFF_ACTIVE.includes(event.status) && can(viewerId, coHost.clubId, 'APPROVE_EVENT')
+  const decides = coHostInviteNeedsAction(viewerId, coHost)
   return {
     id: coHost.id,
     event: {
@@ -136,6 +137,7 @@ export function toSharedEvent(coHost: DbEventCoHost, viewerId: string): SharedEv
     removedAt: coHost.removedAt,
     removeReason: coHost.removeReason,
     staffCount: staffCountOf(coHost),
+    actionRequired: decides,
     allowedActions: decides ? ['ACCEPT', 'DECLINE'] : [],
     version: coHost.version,
   }

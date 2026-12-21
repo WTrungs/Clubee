@@ -30,14 +30,14 @@ export function FilterBar({ search, extra, active, onClear, children, className 
   const removable = active.filter((filter) => filter.onRemove)
   return (
     <div className={cn('space-y-3', className)}>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
         {search && <div className="min-w-0 flex-1">{search}</div>}
         {Children.toArray(children).length > 0 && (
           <FilterMenu count={removable.length} onClear={onClear} align={search ? 'end' : 'start'}>
             {children}
           </FilterMenu>
         )}
-        {extra}
+        {extra && <div className={cn('flex shrink-0 justify-end', search && 'w-full sm:w-auto')}>{extra}</div>}
       </div>
       <ActiveFilters active={active} onClear={onClear} />
     </div>

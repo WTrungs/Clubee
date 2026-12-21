@@ -179,6 +179,7 @@ function RegistrationList({ clubId, eventId }: { clubId: string; eventId: string
                   {row.guest && <Badge tone="info">Khách mời</Badge>}
                 </span>
                 <span className="block text-xs text-muted-foreground">
+                  {row.studentId && `MSSV ${row.studentId} - `}
                   {formatDateTime(row.registeredAt)}
                   {row.promotedAt && ` - được đôn lúc ${formatDateTime(row.promotedAt)}`}
                 </span>
