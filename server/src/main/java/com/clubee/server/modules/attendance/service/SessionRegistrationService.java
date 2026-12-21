@@ -129,7 +129,8 @@ public class SessionRegistrationService {
 			throw new BusinessException(ErrorCode.SESSION_CANCELLED);
 		}
 		Instant now = Instant.now(clock);
-		Instant cancelDeadline = SessionViewAssembler.cancelDeadlineOf(session, reg.getStatus());
+		int cancelHours = guard.attendanceSettingsOf(clubId).registrationCancelHours();
+		Instant cancelDeadline = SessionViewAssembler.cancelDeadlineOf(session, reg.getStatus(), cancelHours);
 		if (!now.isBefore(cancelDeadline)) {
 			throw new BusinessException(ErrorCode.INVALID_TRANSITION).withDetail("error.session.cancelPastDeadline");
 		}

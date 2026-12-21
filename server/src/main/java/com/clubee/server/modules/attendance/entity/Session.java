@@ -58,6 +58,12 @@ public class Session extends BaseEntity {
 	@Column(name = "attendance_closed_at")
 	private Instant attendanceClosedAt;
 
+	@Column(name = "attendance_closed_by")
+	private UUID attendanceClosedBy;
+
+	@Column(name = "attendance_sheet_version", nullable = false)
+	private long attendanceSheetVersion;
+
 	@Column(name = "cancelled_at")
 	private Instant cancelledAt;
 
@@ -122,6 +128,16 @@ public class Session extends BaseEntity {
 		this.cancelledAt = at;
 		this.cancelledBy = actorId;
 		this.cancelReason = reason;
+	}
+
+	public void closeAttendance(UUID actorId, Instant at) {
+		this.attendanceClosedAt = at;
+		this.attendanceClosedBy = actorId;
+		this.attendanceSheetVersion++;
+	}
+
+	public void bumpAttendanceSheetVersion() {
+		this.attendanceSheetVersion++;
 	}
 
 	public boolean isCancelled() {

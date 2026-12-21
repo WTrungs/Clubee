@@ -91,6 +91,67 @@ class AttendanceFlowIT {
 		assertThat(json(calendar).path("items").size()).isGreaterThanOrEqualTo(1);
 	}
 
+	@Test
+	void closeAttendanceBlocksQrAndAllowsPostCloseEditWithHistory() throws Exception {
+		String marker = UUID.randomUUID().toString().substring(0, 8);
+		String email = "att-close-" + marker + "@example.com";
+		Session founder = signUp(email);
+		UUID founderId = accountRepository.findByEmailIgnoreCase(email).orElseThrow().getId();
+
+		HttpResponse<String> clubRes = founder.send("POST", "/clubs", """
+			{"name": "CLB Điểm danh %s", "shortName": "DD", "field": "Học thuật", "description": "CLB học thuật sinh viên."}
+			""".formatted(marker));
+		assertThat(clubRes.statusCode()).isEqualTo(201);
+		String clubId = json(clubRes).path("id").asString();
+
+		Instant startAt = Instant.now().plus(Duration.ofMinutes(5));
+		Instant endAt = startAt.plus(Duration.ofHours(2));
+		HttpResponse<String> created = founder.send("POST", "/clubs/" + clubId + "/sessions", """
+			{
+				"scopeType": "CLUB",
+				"departmentId": null,
+				"title": "Buổi chốt điểm danh %s",
+				"description": "Kiểm tra chốt điểm danh",
+				"startAt": "%s",
+				"endAt": "%s",
+				"location": "Phòng A101",
+				"capacity": null,
+				"registrationDeadline": null
+			}
+			""".formatted(marker, startAt, endAt));
+		assertThat(created.statusCode()).isEqualTo(201);
+		String sessionId = json(created).path("id").asString();
+
+		HttpResponse<String> sheetBefore = founder.send("GET", "/clubs/" + clubId + "/sessions/" + sessionId + "/attendance", null);
+		assertThat(sheetBefore.statusCode()).isEqualTo(200);
+		long sheetVersion = json(sheetBefore).path("version").asLong();
+		assertThat(json(sheetBefore).path("counts").path("unmarked").asInt()).isEqualTo(1);
+
+		HttpResponse<String> closed = founder.send("POST", "/clubs/" + clubId + "/sessions/" + sessionId + "/attendance/transitions", """
+			{"action": "CLOSE", "version": %d}
+			""".formatted(sheetVersion));
+		assertThat(closed.statusCode()).isEqualTo(200);
+		JsonNode closedJson = json(closed);
+		assertThat(closedJson.path("closedAt").isNull()).isFalse();
+		assertThat(closedJson.path("counts").path("absent").asInt()).isEqualTo(1);
+
+		HttpResponse<String> qrAfterClose = founder.send("GET", "/clubs/" + clubId + "/sessions/" + sessionId + "/attendance/code", null);
+		assertThat(qrAfterClose.statusCode()).isEqualTo(422);
+		assertThat(json(qrAfterClose).path("code").asString()).isEqualTo("ATTENDANCE_CLOSED");
+
+		HttpResponse<String> edited = founder.send("PUT",
+			"/clubs/" + clubId + "/sessions/" + sessionId + "/attendance/records/" + founderId,
+			"""
+			{"status": "PRESENT", "version": 1, "reason": "Có mặt đầy đủ nhưng quên điểm danh"}
+			""");
+		assertThat(edited.statusCode()).isEqualTo(200);
+		JsonNode editedJson = json(edited);
+		assertThat(editedJson.path("record").path("status").asString()).isEqualTo("PRESENT");
+		assertThat(editedJson.path("record").path("changes").size()).isEqualTo(1);
+		assertThat(editedJson.path("record").path("changes").get(0).path("from").asString()).isEqualTo("ABSENT");
+		assertThat(editedJson.path("record").path("changes").get(0).path("to").asString()).isEqualTo("PRESENT");
+	}
+
 	private Session signUp(String email) throws Exception {
 		Session session = new Session();
 		session.send("GET", "/me", null);

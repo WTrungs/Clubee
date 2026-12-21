@@ -19,6 +19,8 @@ import com.clubee.server.modules.attendance.entity.SessionScopeType;
 import com.clubee.server.modules.attendance.repository.AbsenceRequestRepository;
 import com.clubee.server.modules.attendance.repository.SessionRegistrationRepository;
 import com.clubee.server.modules.attendance.repository.SessionRepository;
+import com.clubee.server.modules.club.api.ClubAttendanceSettings;
+import com.clubee.server.modules.club.api.ClubSettingsQuery;
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipQuery;
 import com.clubee.server.modules.member.api.MembershipView;
@@ -70,12 +72,16 @@ class SessionRegistrationServiceTest {
 	@Mock
 	private AccountDirectory accountDirectory;
 
+	@Mock
+	private ClubSettingsQuery clubSettingsQuery;
+
 	private SessionRegistrationService registrationService;
 
 	@BeforeEach
 	void setUp() {
 		Clock clock = Clock.fixed(NOW, ZoneId.of("Asia/Ho_Chi_Minh"));
-		SessionGuard guard = new SessionGuard(membershipQuery, clubAccess, accountDirectory);
+		lenient().when(clubSettingsQuery.attendanceSettingsOf(any())).thenReturn(ClubAttendanceSettings.DEFAULTS);
+		SessionGuard guard = new SessionGuard(membershipQuery, clubAccess, accountDirectory, clubSettingsQuery);
 		SessionViewAssembler assembler = new SessionViewAssembler(
 			sessionRepository, registrationRepository, absenceRepository, guard, clock);
 		registrationService = new SessionRegistrationService(

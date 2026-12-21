@@ -22,9 +22,11 @@ import com.clubee.server.modules.asset.entity.AssetIncident;
 import com.clubee.server.modules.asset.entity.AssetLoan;
 import com.clubee.server.modules.asset.entity.AssetLoanStatus;
 import com.clubee.server.modules.asset.repository.AssetHistoryRepository;
+import com.clubee.server.modules.asset.repository.AssetIncidentPhotoRepository;
 import com.clubee.server.modules.asset.repository.AssetIncidentRepository;
 import com.clubee.server.modules.asset.repository.AssetLoanRepository;
 import com.clubee.server.modules.asset.repository.AssetRepository;
+import com.clubee.server.modules.file.api.FileStorage;
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipQuery;
 import com.clubee.server.modules.member.api.MembershipView;
@@ -74,6 +76,12 @@ class AssetLoanServiceTest {
 	private AssetIncidentRepository incidentRepository;
 
 	@Mock
+	private AssetIncidentPhotoRepository photoRepository;
+
+	@Mock
+	private FileStorage fileStorage;
+
+	@Mock
 	private MembershipQuery membershipQuery;
 
 	@Mock
@@ -89,7 +97,7 @@ class AssetLoanServiceTest {
 		Clock clock = Clock.fixed(NOW, ZoneId.of("Asia/Ho_Chi_Minh"));
 		AssetGuard guard = new AssetGuard(membershipQuery, clubAccess, accountDirectory);
 		AssetIncidentService incidentService = new AssetIncidentService(
-			assetRepository, loanRepository, historyRepository, incidentRepository, guard, clock);
+			assetRepository, loanRepository, historyRepository, incidentRepository, photoRepository, fileStorage, guard, clock);
 		loanService = new AssetLoanService(
 			assetRepository, loanRepository, historyRepository, incidentService, guard, clock);
 	}

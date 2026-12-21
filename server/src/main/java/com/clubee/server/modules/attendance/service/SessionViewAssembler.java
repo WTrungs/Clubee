@@ -178,7 +178,8 @@ class SessionViewAssembler {
 	}
 
 	MySessionRegistrationResponse toMyRegistration(Session session, SessionRegistration reg, Instant now) {
-		Instant cancelDeadline = cancelDeadlineOf(session, reg.getStatus());
+		int cancelHours = guard.attendanceSettingsOf(session.getClubId()).registrationCancelHours();
+		Instant cancelDeadline = cancelDeadlineOf(session, reg.getStatus(), cancelHours);
 		Integer waitlistPosition = null;
 		if (reg.getStatus() == RegistrationStatus.WAITLISTED) {
 			List<SessionRegistration> waitlist = registrationRepository
@@ -203,11 +204,11 @@ class SessionViewAssembler {
 			actions);
 	}
 
-	static Instant cancelDeadlineOf(Session session, RegistrationStatus status) {
+	static Instant cancelDeadlineOf(Session session, RegistrationStatus status, int cancelHours) {
 		if (status == RegistrationStatus.WAITLISTED) {
 			return session.getStartAt();
 		}
-		return session.getStartAt().minus(Duration.ofHours(SessionGuard.REGISTRATION_CANCEL_HOURS));
+		return session.getStartAt().minus(Duration.ofHours(cancelHours));
 	}
 
 	private static MyAbsenceRequestResponse toMyAbsence(

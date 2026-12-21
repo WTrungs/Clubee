@@ -230,6 +230,7 @@ public class AssetLoanService {
 
 		IncidentResolution resolution = null;
 		String resolutionNote = null;
+		List<UUID> photoIds = List.of();
 		if (broken > 0) {
 			ReturnIncidentInput incident = request.incident();
 			Map<String, String> incidentErrors = new LinkedHashMap<>();
@@ -238,10 +239,11 @@ public class AssetLoanService {
 			}
 			else {
 				resolution = incidentService.validateIncidentExtras(
-					incident.resolution(), incident.resolutionNote(), incident.photoIds(), "incident.", incidentErrors);
+					clubId, accountId, incident.resolution(), incident.resolutionNote(), incident.photoIds(), "incident.", incidentErrors);
 				resolutionNote = incident.resolutionNote() == null || incident.resolutionNote().isEmpty()
 					? null
 					: incident.resolutionNote();
+				photoIds = incident.photoIds() == null ? List.of() : incident.photoIds();
 			}
 			if (!incidentErrors.isEmpty()) {
 				BusinessException ex = new BusinessException(ErrorCode.VALIDATION).withDetail("error.asset.incident.validation");
@@ -278,13 +280,17 @@ public class AssetLoanService {
 			normalizedNote,
 			now));
 
+		boolean photosAttached = false;
 		if (damaged > 0) {
 			incidentService.recordIncident(
-				asset, loan, IncidentKind.DAMAGED, damaged, note, resolution, resolutionNote, accountId, actorName, now);
+				asset, loan, IncidentKind.DAMAGED, damaged, note, resolution, resolutionNote,
+				photoIds, null, accountId, actorName, now);
+			photosAttached = true;
 		}
 		if (lost > 0) {
 			incidentService.recordIncident(
-				asset, loan, IncidentKind.LOST, lost, note, resolution, resolutionNote, accountId, actorName, now);
+				asset, loan, IncidentKind.LOST, lost, note, resolution, resolutionNote,
+				photosAttached ? List.of() : photoIds, null, accountId, actorName, now);
 		}
 
 		return toResponse(loan, loadActors(List.of(loan)), true, LocalDate.now(clock));

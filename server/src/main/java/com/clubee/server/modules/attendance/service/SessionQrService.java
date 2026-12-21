@@ -10,18 +10,22 @@ import com.clubee.server.modules.attendance.dto.AttendanceCheckInResponse;
 import com.clubee.server.modules.attendance.dto.AttendanceCodeResponse;
 import com.clubee.server.modules.attendance.entity.AttendanceMethod;
 import com.clubee.server.modules.attendance.entity.AttendanceStatus;
+import com.clubee.server.modules.attendance.entity.RegistrationStatus;
 import com.clubee.server.modules.attendance.entity.Session;
 import com.clubee.server.modules.attendance.entity.SessionAttendanceRecord;
+import com.clubee.server.modules.attendance.entity.SessionRegistration;
 import com.clubee.server.modules.attendance.repository.SessionAttendanceRecordRepository;
+import com.clubee.server.modules.attendance.repository.SessionRegistrationRepository;
 import com.clubee.server.modules.attendance.repository.SessionRepository;
+import com.clubee.server.modules.club.api.ClubAttendanceSettings;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
-import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import javax.crypto.Mac;
@@ -36,11 +40,15 @@ public class SessionQrService {
 
 	private static final String HMAC_ALGORITHM = "HmacSHA256";
 
+	private static final String DEV_FALLBACK_SECRET = "clubee-dev-attendance-qr-secret-change-in-prod";
+
 	private static final int EXPIRED_LOOKBACK_BUCKETS = 10;
 
 	private final SessionRepository sessionRepository;
 
 	private final SessionAttendanceRecordRepository recordRepository;
+
+	private final SessionRegistrationRepository registrationRepository;
 
 	private final SessionGuard guard;
 
@@ -53,19 +61,24 @@ public class SessionQrService {
 	public SessionQrService(
 			SessionRepository sessionRepository,
 			SessionAttendanceRecordRepository recordRepository,
+			SessionRegistrationRepository registrationRepository,
 			SessionGuard guard,
 			ObjectProvider<ClubMembershipSummaryProvider> clubSummaryProvider,
 			Clock clock,
-			@Value("${clubee.attendance.qr-secret:}") String secret) {
+			@Value("${clubee.attendance.qr-secret:}") String secret,
+			@Value("${clubee.attendance.require-qr-secret:false}") boolean requireQrSecret) {
 		this.sessionRepository = sessionRepository;
 		this.recordRepository = recordRepository;
+		this.registrationRepository = registrationRepository;
 		this.guard = guard;
 		this.clubSummaryProvider = clubSummaryProvider;
 		this.clock = clock;
 		if (secret == null || secret.isBlank()) {
-			byte[] generated = new byte[32];
-			new SecureRandom().nextBytes(generated);
-			this.secretKey = generated;
+			if (requireQrSecret) {
+				throw new IllegalStateException(
+					"clubee.attendance.qr-secret must be configured when clubee.attendance.require-qr-secret is true");
+			}
+			this.secretKey = DEV_FALLBACK_SECRET.getBytes(StandardCharsets.UTF_8);
 		}
 		else {
 			this.secretKey = secret.getBytes(StandardCharsets.UTF_8);
@@ -79,9 +92,10 @@ public class SessionQrService {
 			.orElseThrow(() -> new BusinessException(ErrorCode.SESSION_NOT_FOUND));
 		guard.requireSessionManager(session, accountId);
 		Instant now = Instant.now(clock);
-		requireOpenForAttendance(session, now);
+		ClubAttendanceSettings settings = guard.attendanceSettingsOf(clubId);
+		requireOpenForAttendance(session, settings, now);
 
-		int rotateSeconds = SessionGuard.ATTENDANCE_QR_ROTATE_SECONDS;
+		int rotateSeconds = settings.attendanceQrRotateSeconds();
 		long bucket = now.getEpochSecond() / rotateSeconds;
 		String code = generateCode(clubId, sessionId, bucket);
 		String payload = "clubee://attendance?type=SESSION&club=" + clubId + "&id=" + sessionId + "&code=" + code;
@@ -93,10 +107,11 @@ public class SessionQrService {
 	public AttendanceCheckInResponse checkIn(
 			UUID clubId, UUID sessionId, UUID accountId, AttendanceCheckInRequest request) {
 		guard.requireRosterMember(clubId, accountId);
-		Session session = sessionRepository.findByIdAndClubId(sessionId, clubId)
+		Session session = sessionRepository.findByIdAndClubIdForUpdate(sessionId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.SESSION_NOT_FOUND));
 		Instant now = Instant.now(clock);
-		requireOpenForAttendance(session, now);
+		ClubAttendanceSettings settings = guard.attendanceSettingsOf(clubId);
+		requireOpenForAttendance(session, settings, now);
 
 		String submitted = request == null ? "" : request.code();
 		if (submitted.isEmpty()) {
@@ -104,7 +119,7 @@ public class SessionQrService {
 				.withDetail("error.INVALID_QR_CODE")
 				.withFieldError("code", "validation.session.qr.codeRequired");
 		}
-		verifyCode(clubId, sessionId, submitted, now);
+		verifyCode(clubId, sessionId, submitted, settings.attendanceQrRotateSeconds(), now);
 
 		String clubName = resolveClubName(clubId, accountId);
 		AttendanceActivityRefResponse activity = new AttendanceActivityRefResponse("SESSION", session.getId(), session.getTitle());
@@ -116,30 +131,37 @@ public class SessionQrService {
 				activity, clubName, null, record.getStatus().name(), record.getRecordedAt(), true);
 		}
 
+		List<SessionRegistration> confirmed = session.getCapacity() == null
+			? List.of()
+			: registrationRepository.findBySessionIdAndStatusOrderByRegisteredAtAscIdAsc(sessionId, RegistrationStatus.CONFIRMED);
+		boolean extra = !guard.expectedAccountIds(session, confirmed).contains(accountId);
+
 		AttendanceStatus status = now.isAfter(session.getStartAt())
 			? AttendanceStatus.LATE
 			: AttendanceStatus.PRESENT;
 		SessionAttendanceRecord saved = recordRepository.save(SessionAttendanceRecord.record(
-			sessionId, clubId, accountId, status, AttendanceMethod.QR, now, accountId));
+			sessionId, clubId, accountId, status, AttendanceMethod.QR, now, accountId, extra));
+		session.bumpAttendanceSheetVersion();
+		sessionRepository.save(session);
 		return new AttendanceCheckInResponse(
 			activity, clubName, null, saved.getStatus().name(), saved.getRecordedAt(), false);
 	}
 
-	private void requireOpenForAttendance(Session session, Instant now) {
+	private void requireOpenForAttendance(Session session, ClubAttendanceSettings settings, Instant now) {
 		if (session.isCancelled()) {
 			throw new BusinessException(ErrorCode.SESSION_CANCELLED);
 		}
 		if (session.isAttendanceClosed()) {
 			throw new BusinessException(ErrorCode.ATTENDANCE_CLOSED);
 		}
-		Instant opensAt = session.getStartAt().minus(Duration.ofMinutes(SessionGuard.ATTENDANCE_LEAD_MINUTES));
+		Instant opensAt = session.getStartAt().minus(Duration.ofMinutes(settings.attendanceLeadMinutes()));
 		if (now.isBefore(opensAt)) {
 			throw new BusinessException(ErrorCode.ATTENDANCE_NOT_OPEN);
 		}
 	}
 
-	private void verifyCode(UUID clubId, UUID sessionId, String submitted, Instant now) {
-		long bucket = now.getEpochSecond() / SessionGuard.ATTENDANCE_QR_ROTATE_SECONDS;
+	private void verifyCode(UUID clubId, UUID sessionId, String submitted, int rotateSeconds, Instant now) {
+		long bucket = now.getEpochSecond() / rotateSeconds;
 		if (constantTimeEquals(submitted, generateCode(clubId, sessionId, bucket))
 				|| constantTimeEquals(submitted, generateCode(clubId, sessionId, bucket - 1))) {
 			return;

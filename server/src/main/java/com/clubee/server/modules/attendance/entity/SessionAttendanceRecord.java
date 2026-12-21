@@ -41,6 +41,9 @@ public class SessionAttendanceRecord extends BaseEntity {
 	@Column(name = "recorded_by", nullable = false)
 	private UUID recordedBy;
 
+	@Column(name = "extra", nullable = false)
+	private boolean extra;
+
 	public static SessionAttendanceRecord record(
 			UUID sessionId,
 			UUID clubId,
@@ -48,7 +51,8 @@ public class SessionAttendanceRecord extends BaseEntity {
 			AttendanceStatus status,
 			AttendanceMethod method,
 			Instant recordedAt,
-			UUID recordedBy) {
+			UUID recordedBy,
+			boolean extra) {
 		SessionAttendanceRecord entry = new SessionAttendanceRecord();
 		entry.sessionId = sessionId;
 		entry.clubId = clubId;
@@ -57,7 +61,15 @@ public class SessionAttendanceRecord extends BaseEntity {
 		entry.method = method;
 		entry.recordedAt = recordedAt;
 		entry.recordedBy = recordedBy;
+		entry.extra = extra;
 		return entry;
+	}
+
+	public void updateStatus(AttendanceStatus status, AttendanceMethod method, Instant recordedAt, UUID recordedBy) {
+		this.status = status;
+		this.method = method;
+		this.recordedAt = recordedAt;
+		this.recordedBy = recordedBy;
 	}
 
 }
