@@ -5,18 +5,26 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
 import com.clubee.server.modules.finance.api.ClubFinanceTotals;
+import com.clubee.server.modules.finance.api.PersonalDues;
+import com.clubee.server.modules.finance.entity.DuesCampaign;
+import com.clubee.server.modules.finance.entity.DuesItem;
 import com.clubee.server.modules.finance.entity.Flow;
 import com.clubee.server.modules.finance.entity.FundKind;
+import com.clubee.server.modules.finance.repository.DuesCampaignRepository;
+import com.clubee.server.modules.finance.repository.DuesItemRepository;
 import com.clubee.server.modules.finance.repository.FinanceTransactionRepository;
 import com.clubee.server.modules.finance.repository.FlowTotal;
 import com.clubee.server.modules.finance.repository.FundKindBalance;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 class FinanceStatisticsServiceTest {
@@ -27,6 +35,12 @@ class FinanceStatisticsServiceTest {
 
 	@Mock
 	private FinanceTransactionRepository transactionRepository;
+
+	@Mock
+	private DuesCampaignRepository campaignRepository;
+
+	@Mock
+	private DuesItemRepository itemRepository;
 
 	@InjectMocks
 	private FinanceStatisticsService service;
@@ -48,6 +62,30 @@ class FinanceStatisticsServiceTest {
 		when(transactionRepository.balancesByKind(CLUB_ID)).thenReturn(List.of());
 
 		assertThat(service.clubTotals(CLUB_ID, FROM, TO)).isEqualTo(new ClubFinanceTotals(0, 0, 0, 0, 0));
+	}
+
+	@Test
+	void duesOfListsCampaignsByLatestDueDate() {
+		UUID accountId = UUID.randomUUID();
+		DuesCampaign early = campaign("Áo CLB", 120_000, LocalDate.of(2026, 12, 5));
+		DuesCampaign late = campaign("Học kỳ 1", 50_000, LocalDate.of(2026, 12, 20));
+		DuesItem partial = DuesItem.snapshot(early, UUID.randomUUID(), accountId, "Nguyễn An", null);
+		partial.recordPayment(20_000);
+		DuesItem unpaid = DuesItem.snapshot(late, UUID.randomUUID(), accountId, "Nguyễn An", null);
+		when(campaignRepository.findByClubIdAndDueOnBetween(CLUB_ID, FROM, TO)).thenReturn(List.of(early, late));
+		when(itemRepository.findByAccountIdAndCampaignIdIn(accountId, Set.of(early.getId(), late.getId())))
+			.thenReturn(List.of(partial, unpaid));
+
+		assertThat(service.duesOf(CLUB_ID, accountId, FROM, TO)).containsExactly(
+			new PersonalDues(late.getId(), "Học kỳ 1", LocalDate.of(2026, 12, 20), 50_000, 0, "UNPAID"),
+			new PersonalDues(early.getId(), "Áo CLB", LocalDate.of(2026, 12, 5), 120_000, 20_000, "PARTIAL"));
+	}
+
+	private static DuesCampaign campaign(String name, long amount, LocalDate dueOn) {
+		DuesCampaign campaign = DuesCampaign.open(CLUB_ID, name, amount, dueOn, UUID.randomUUID(),
+			FinanceFixtures.NOW);
+		ReflectionTestUtils.setField(campaign, "id", UUID.randomUUID());
+		return campaign;
 	}
 
 }

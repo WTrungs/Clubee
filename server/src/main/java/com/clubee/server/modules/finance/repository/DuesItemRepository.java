@@ -26,6 +26,8 @@ public interface DuesItemRepository extends Repository<DuesItem, UUID> {
 
 	List<DuesItem> findByAccountIdAndClubId(UUID accountId, UUID clubId);
 
+	List<DuesItem> findByAccountIdAndCampaignIdIn(UUID accountId, Collection<UUID> campaignIds);
+
 	@Query("select i from DuesItem i where i.campaignId in :campaignIds and i.paidAmount < i.amountDue")
 	List<DuesItem> findOwingIn(@Param("campaignIds") Collection<UUID> campaignIds);
 

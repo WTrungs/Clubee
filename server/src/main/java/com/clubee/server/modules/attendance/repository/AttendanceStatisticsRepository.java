@@ -3,6 +3,7 @@ package com.clubee.server.modules.attendance.repository;
 import com.clubee.server.modules.attendance.entity.Session;
 import com.clubee.server.modules.attendance.entity.SessionAttendanceRecord;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
@@ -28,5 +29,25 @@ public interface AttendanceStatisticsRepository extends Repository<SessionAttend
 		group by r.sessionId, r.status
 		""")
 	List<ActivityStatusCount> countBySession(@Param("sessionIds") Collection<UUID> sessionIds);
+
+	@Query("""
+		select new com.clubee.server.modules.attendance.repository.SessionHistoryRow(r.id, s.id, s.title, s.startAt,
+			r.status, r.method,
+			case when exists (select 1 from SessionAttendanceChange c where c.recordId = r.id) then true else false end)
+		from SessionAttendanceRecord r join Session s on s.id = r.sessionId
+		where r.accountId = :accountId and r.clubId = :clubId and s.startAt >= :start and s.startAt < :end
+		""")
+	List<SessionHistoryRow> findSessionHistory(@Param("clubId") UUID clubId, @Param("accountId") UUID accountId,
+		@Param("start") Instant start, @Param("end") Instant end);
+
+	@Query("""
+		select new com.clubee.server.modules.attendance.repository.EventHistoryRow(r.id, r.eventId, r.dayDate,
+			r.status, r.method,
+			case when exists (select 1 from EventAttendanceChange c where c.recordId = r.id) then true else false end)
+		from EventAttendanceRecord r
+		where r.accountId = :accountId and r.clubId = :clubId and r.dayDate >= :from and r.dayDate <= :to
+		""")
+	List<EventHistoryRow> findEventHistory(@Param("clubId") UUID clubId, @Param("accountId") UUID accountId,
+		@Param("from") LocalDate from, @Param("to") LocalDate to);
 
 }

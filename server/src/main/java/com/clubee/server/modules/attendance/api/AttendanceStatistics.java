@@ -8,4 +8,6 @@ public interface AttendanceStatistics {
 
 	List<SessionTally> startedSessions(UUID clubId, LocalDate from, LocalDate to);
 
+	AttendanceHistory historyOf(UUID clubId, UUID accountId, LocalDate from, LocalDate to);
+
 }

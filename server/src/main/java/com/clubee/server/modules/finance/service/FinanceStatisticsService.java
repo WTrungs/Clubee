@@ -2,14 +2,21 @@ package com.clubee.server.modules.finance.service;
 
 import com.clubee.server.modules.finance.api.ClubFinanceTotals;
 import com.clubee.server.modules.finance.api.FinanceStatistics;
+import com.clubee.server.modules.finance.api.PersonalDues;
+import com.clubee.server.modules.finance.entity.DuesCampaign;
 import com.clubee.server.modules.finance.entity.Flow;
 import com.clubee.server.modules.finance.entity.FundKind;
+import com.clubee.server.modules.finance.repository.DuesCampaignRepository;
+import com.clubee.server.modules.finance.repository.DuesItemRepository;
 import com.clubee.server.modules.finance.repository.FinanceTransactionRepository;
 import com.clubee.server.modules.finance.repository.FlowTotal;
 import com.clubee.server.modules.finance.repository.FundKindBalance;
 import java.time.LocalDate;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -20,6 +27,10 @@ import org.springframework.transaction.annotation.Transactional;
 class FinanceStatisticsService implements FinanceStatistics {
 
 	private final FinanceTransactionRepository transactionRepository;
+
+	private final DuesCampaignRepository campaignRepository;
+
+	private final DuesItemRepository itemRepository;
 
 	@Override
 	@Transactional(readOnly = true)
@@ -32,6 +43,24 @@ class FinanceStatisticsService implements FinanceStatistics {
 		long expense = flows.getOrDefault(Flow.OUT, 0L);
 		return new ClubFinanceTotals(income, expense, income - expense, balances.getOrDefault(FundKind.GENERAL, 0L),
 			balances.getOrDefault(FundKind.EVENT, 0L));
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public List<PersonalDues> duesOf(UUID clubId, UUID accountId, LocalDate from, LocalDate to) {
+		Map<UUID, DuesCampaign> campaigns = campaignRepository.findByClubIdAndDueOnBetween(clubId, from, to).stream()
+			.collect(Collectors.toMap(DuesCampaign::getId, Function.identity()));
+		if (campaigns.isEmpty()) {
+			return List.of();
+		}
+		return itemRepository.findByAccountIdAndCampaignIdIn(accountId, campaigns.keySet()).stream()
+			.map(item -> {
+				DuesCampaign campaign = campaigns.get(item.getCampaignId());
+				return new PersonalDues(campaign.getId(), campaign.getName(), campaign.getDueOn(), item.getAmountDue(),
+					item.getPaidAmount(), item.status().name());
+			})
+			.sorted(Comparator.comparing(PersonalDues::dueOn).reversed().thenComparing(PersonalDues::name))
+			.toList();
 	}
 
 }

@@ -2,6 +2,7 @@ package com.clubee.server.modules.finance.repository;
 
 import com.clubee.server.modules.finance.entity.DuesCampaign;
 import jakarta.persistence.LockModeType;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -20,6 +21,8 @@ public interface DuesCampaignRepository extends Repository<DuesCampaign, UUID> {
 	List<DuesCampaign> findByClubId(UUID clubId);
 
 	List<DuesCampaign> findByIdIn(Collection<UUID> ids);
+
+	List<DuesCampaign> findByClubIdAndDueOnBetween(UUID clubId, LocalDate from, LocalDate to);
 
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select c from DuesCampaign c where c.id = :id and c.clubId = :clubId")

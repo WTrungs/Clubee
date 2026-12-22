@@ -4,6 +4,7 @@ import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.common.exception.ErrorCode;
 import com.clubee.server.common.exception.FieldErrors;
 import com.clubee.server.common.export.ExportFormat;
+import com.clubee.server.common.text.QueryParams;
 import com.clubee.server.modules.club.api.ClubQuery;
 import com.clubee.server.modules.club.api.ClubSnapshot;
 import com.clubee.server.modules.member.api.MembershipQuery;
@@ -35,6 +36,12 @@ class StatisticsGate {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.report.forbidden.club");
 		}
 		return club;
+	}
+
+	ClubSnapshot requireEverJoined(String clubId, UUID accountId) {
+		return QueryParams.uuid(clubId).flatMap(clubQuery::find)
+			.filter(club -> membershipQuery.hasJoined(club.id(), accountId))
+			.orElseThrow(() -> new BusinessException(ErrorCode.NOT_A_MEMBER));
 	}
 
 	static ExportFormat requireFormat(String format) {

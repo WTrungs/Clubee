@@ -2,6 +2,9 @@ package com.clubee.server.modules.attendance.service;
 
 import com.clubee.server.common.config.ClockConfig;
 import com.clubee.server.common.time.DayRange;
+import com.clubee.server.modules.attendance.api.ActivityType;
+import com.clubee.server.modules.attendance.api.AttendanceEntry;
+import com.clubee.server.modules.attendance.api.AttendanceHistory;
 import com.clubee.server.modules.attendance.api.AttendanceStatistics;
 import com.clubee.server.modules.attendance.api.AttendanceTally;
 import com.clubee.server.modules.attendance.api.SessionTally;
@@ -10,13 +13,19 @@ import com.clubee.server.modules.attendance.entity.Session;
 import com.clubee.server.modules.attendance.entity.SessionScopeType;
 import com.clubee.server.modules.attendance.repository.ActivityStatusCount;
 import com.clubee.server.modules.attendance.repository.AttendanceStatisticsRepository;
+import com.clubee.server.modules.attendance.repository.EventHistoryRow;
+import com.clubee.server.modules.event.api.EventStatistics;
+import java.text.Collator;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +35,8 @@ import org.springframework.transaction.annotation.Transactional;
 class AttendanceStatisticsService implements AttendanceStatistics {
 
 	private final AttendanceStatisticsRepository repository;
+
+	private final EventStatistics eventStatistics;
 
 	private final Clock clock;
 
@@ -43,10 +54,38 @@ class AttendanceStatisticsService implements AttendanceStatistics {
 				Collectors.toMap(ActivityStatusCount::status, ActivityStatusCount::count)));
 		return sessions.stream()
 			.map(session -> new SessionTally(session.getId(), session.getTitle(),
-				session.getStartAt().atZone(ClockConfig.ZONE).toLocalDate(),
+				dayOf(session.getStartAt()),
 				session.getScopeType() == SessionScopeType.CLUB, session.isAttendanceClosed(),
 				tallyOf(counts.getOrDefault(session.getId(), Map.of()))))
 			.toList();
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public AttendanceHistory historyOf(UUID clubId, UUID accountId, LocalDate from, LocalDate to) {
+		DayRange range = DayRange.of(from, to);
+		List<EventHistoryRow> eventRows = repository.findEventHistory(clubId, accountId, from, to);
+		Map<UUID, String> eventNames = eventStatistics
+			.namesOf(eventRows.stream().map(EventHistoryRow::eventId).distinct().toList());
+		Collator collator = Collator.getInstance(Locale.of("vi"));
+		List<AttendanceEntry> entries = Stream.concat(
+			repository.findSessionHistory(clubId, accountId, range.start(), range.end()).stream()
+				.map(row -> new AttendanceEntry(row.id(), ActivityType.SESSION, row.sessionId(), row.title(),
+					dayOf(row.startAt()), row.status().name(), row.method().name(), row.edited())),
+			eventRows.stream()
+				.map(row -> new AttendanceEntry(row.id(), ActivityType.EVENT, row.eventId(),
+					eventNames.get(row.eventId()), row.day(), row.status().name(), row.method().name(),
+					row.edited())))
+			.sorted(Comparator.comparing(AttendanceEntry::date).reversed()
+				.thenComparing(AttendanceEntry::title, collator)
+				.thenComparing(AttendanceEntry::id))
+			.toList();
+		return new AttendanceHistory(tallyOf(entries.stream().collect(Collectors.groupingBy(
+			entry -> AttendanceStatus.valueOf(entry.status()), Collectors.counting()))), entries);
+	}
+
+	private static LocalDate dayOf(Instant at) {
+		return at.atZone(ClockConfig.ZONE).toLocalDate();
 	}
 
 	private static AttendanceTally tallyOf(Map<AttendanceStatus, Long> counts) {

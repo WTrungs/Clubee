@@ -7,18 +7,26 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.clubee.server.common.config.ClockConfig;
+import com.clubee.server.modules.attendance.api.ActivityType;
+import com.clubee.server.modules.attendance.api.AttendanceEntry;
+import com.clubee.server.modules.attendance.api.AttendanceHistory;
 import com.clubee.server.modules.attendance.api.AttendanceTally;
 import com.clubee.server.modules.attendance.api.SessionTally;
+import com.clubee.server.modules.attendance.entity.AttendanceMethod;
 import com.clubee.server.modules.attendance.entity.AttendanceStatus;
 import com.clubee.server.modules.attendance.entity.Session;
 import com.clubee.server.modules.attendance.entity.SessionScopeType;
 import com.clubee.server.modules.attendance.repository.ActivityStatusCount;
 import com.clubee.server.modules.attendance.repository.AttendanceStatisticsRepository;
+import com.clubee.server.modules.attendance.repository.EventHistoryRow;
+import com.clubee.server.modules.attendance.repository.SessionHistoryRow;
+import com.clubee.server.modules.event.api.EventStatistics;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -45,11 +53,15 @@ class AttendanceStatisticsServiceTest {
 	@Mock
 	private AttendanceStatisticsRepository repository;
 
+	@Mock
+	private EventStatistics eventStatistics;
+
 	private AttendanceStatisticsService service;
 
 	@BeforeEach
 	void setUp() {
-		service = new AttendanceStatisticsService(repository, Clock.fixed(NOW, ClockConfig.ZONE));
+		service = new AttendanceStatisticsService(repository, eventStatistics,
+			Clock.fixed(NOW, ClockConfig.ZONE));
 	}
 
 	@Test
@@ -77,6 +89,37 @@ class AttendanceStatisticsServiceTest {
 
 		assertThat(service.startedSessions(CLUB_ID, FROM, TO)).isEmpty();
 		verify(repository, never()).countBySession(any());
+	}
+
+	@Test
+	void historyMixesSessionsAndEventDaysNewestFirst() {
+		UUID accountId = UUID.randomUUID();
+		UUID campId = UUID.randomUUID();
+		SessionHistoryRow weekly = new SessionHistoryRow(UUID.randomUUID(), UUID.randomUUID(), "Sinh hoạt tuần",
+			Instant.parse("2026-12-04T17:30:00Z"), AttendanceStatus.LATE, AttendanceMethod.MANUAL, true);
+		SessionHistoryRow music = new SessionHistoryRow(UUID.randomUUID(), UUID.randomUUID(), "Đêm nhạc",
+			Instant.parse("2026-12-05T11:00:00Z"), AttendanceStatus.EXCUSED, AttendanceMethod.MANUAL, false);
+		EventHistoryRow firstDay = new EventHistoryRow(UUID.randomUUID(), campId, LocalDate.of(2026, 12, 5),
+			AttendanceStatus.PRESENT, AttendanceMethod.QR, false);
+		EventHistoryRow secondDay = new EventHistoryRow(UUID.randomUUID(), campId, LocalDate.of(2026, 12, 6),
+			AttendanceStatus.ABSENT, AttendanceMethod.MANUAL, false);
+		when(repository.findSessionHistory(CLUB_ID, accountId, MONTH_START, MONTH_END))
+			.thenReturn(List.of(weekly, music));
+		when(repository.findEventHistory(CLUB_ID, accountId, FROM, TO)).thenReturn(List.of(firstDay, secondDay));
+		when(eventStatistics.namesOf(List.of(campId))).thenReturn(Map.of(campId, "Hội trại"));
+
+		AttendanceHistory history = service.historyOf(CLUB_ID, accountId, FROM, TO);
+
+		assertThat(history.tally()).isEqualTo(AttendanceTally.of(1, 1, 1, 1));
+		assertThat(history.entries()).containsExactly(
+			new AttendanceEntry(secondDay.id(), ActivityType.EVENT, campId, "Hội trại", LocalDate.of(2026, 12, 6),
+				"ABSENT", "MANUAL", false),
+			new AttendanceEntry(music.id(), ActivityType.SESSION, music.sessionId(), "Đêm nhạc",
+				LocalDate.of(2026, 12, 5), "EXCUSED", "MANUAL", false),
+			new AttendanceEntry(firstDay.id(), ActivityType.EVENT, campId, "Hội trại", LocalDate.of(2026, 12, 5),
+				"PRESENT", "QR", false),
+			new AttendanceEntry(weekly.id(), ActivityType.SESSION, weekly.sessionId(), "Sinh hoạt tuần",
+				LocalDate.of(2026, 12, 5), "LATE", "MANUAL", true));
 	}
 
 	private static Session session(String title, SessionScopeType scope, Instant startAt) {

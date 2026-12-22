@@ -16,6 +16,10 @@ import com.clubee.server.modules.contribution.api.EventStaffRole;
 import com.clubee.server.modules.file.service.InMemoryObjectStoreConfig;
 import com.clubee.server.modules.member.entity.Membership;
 import com.clubee.server.modules.member.repository.MembershipRepository;
+import com.clubee.server.modules.org.api.PositionRole;
+import com.clubee.server.modules.org.entity.PositionAssignment;
+import com.clubee.server.modules.org.entity.ScopeType;
+import com.clubee.server.modules.org.repository.PositionAssignmentRepository;
 import java.net.CookieManager;
 import java.net.HttpCookie;
 import java.net.URI;
@@ -84,6 +88,9 @@ class StatisticsFlowIT {
 
 	@Autowired
 	private MembershipRepository membershipRepository;
+
+	@Autowired
+	private PositionAssignmentRepository positionRepository;
 
 	@Autowired
 	private ContributionLedger ledger;
@@ -200,6 +207,99 @@ class StatisticsFlowIT {
 			.isEqualTo("404 CLUB_NOT_FOUND");
 		assertThat(error(activities.president, report + "/export?format=docx&period=YEAR"))
 			.isEqualTo("400 VALIDATION");
+	}
+
+	@Test
+	void personalReportFollowsThePersonEvenAfterLeaving() throws Exception {
+		Activities activities = runActivities();
+		UUID club = UUID.fromString(activities.clubId);
+		LocalDate today = LocalDate.now(ClockConfig.ZONE);
+		openDues(activities, today.plusDays(5));
+		String oldTask = runTask(activities, "Việc tháng trước", false);
+		jdbcTemplate.update("UPDATE task_history SET at = ? WHERE task_id = ?",
+			Timestamp.from(Instant.now().minus(Duration.ofDays(20))), UUID.fromString(oldTask));
+		planTask(activities, "Việc còn hạn");
+		makeOverdue(planTask(activities, "Việc quá hạn"));
+		String query = "?clubId=" + activities.clubId + "&period=CUSTOM&from=" + today.minusDays(3) + "&to="
+			+ today.plusDays(5);
+
+		JsonNode history = ok(activities.an, "GET", "/me/attendance" + query, null);
+		List<String> rows = new ArrayList<>();
+		history.path("content").forEach(row -> rows.add(String.join(" ", row.path("date").asString(),
+			row.path("activity").path("type").asString(), row.path("activity").path("title").asString(),
+			row.path("status").asString(), row.path("method").asString(), row.path("edited").asString())));
+		assertThat(rows).containsExactly(today + " SESSION Sinh hoạt định kỳ PRESENT MANUAL false",
+			today.minusDays(1) + " EVENT Hội trại ABSENT MANUAL false",
+			today.minusDays(2) + " EVENT Hội trại PRESENT MANUAL false");
+		assertThat(numbers(history.path("tally"), "present", "late", "excused", "absent", "total"))
+			.containsExactly(2L, 0L, 0L, 1L, 3L);
+		JsonNode secondPage = ok(activities.an, "GET", "/me/attendance" + query + "&page=1&size=2", null);
+		assertThat(numbers(secondPage, "page", "size", "totalElements", "totalPages"))
+			.containsExactly(1L, 2L, 3L, 2L);
+		assertThat(secondPage.path("content").size()).isEqualTo(1);
+		assertThat(secondPage.path("tally").path("total").asLong()).isEqualTo(3);
+		JsonNode edited = ok(activities.binh, "GET", "/me/attendance" + query, null).path("content").get(0);
+		assertThat(edited.path("status").asString()).isEqualTo("LATE");
+		assertThat(edited.path("edited").asBoolean()).isTrue();
+
+		JsonNode report = ok(activities.an, "GET", "/me/report" + query, null);
+		assertThat(report.path("club").path("id").asString()).isEqualTo(activities.clubId);
+		assertThat(report.path("attendance")).isEqualTo(history.path("tally"));
+		assertThat(numbers(report.path("tasks"), "doneOnTime", "doneLate", "open", "overdue"))
+			.containsExactly(1L, 1L, 2L, 1L);
+		assertThat(report.path("dues").size()).isEqualTo(1);
+		assertThat(report.path("dues").get(0).path("status").asString()).isEqualTo("PARTIAL");
+		assertThat(numbers(report.path("dues").get(0), "amountDue", "paid")).containsExactly(50_000L, 20_000L);
+		assertThat(report.path("contribution").path("total").asLong()).isEqualTo(46);
+		assertThat(totals(report.path("contribution"))).containsExactly("ATTENDANCE 15/3", "TASK 21/3",
+			"EVENT_ROLE 10/1");
+		assertThat(numbers(ok(activities.binh, "GET", "/me/report" + query, null).path("tasks"), "doneOnTime",
+			"doneLate", "open", "overdue")).containsExactly(0L, 0L, 0L, 0L);
+
+		jdbcTemplate.update("UPDATE membership SET status = 'LEFT', left_on = ? WHERE club_id = ? AND account_id = ?",
+			today, club, accountId(activities.an));
+		assertThat(ok(activities.an, "GET", "/me/attendance" + query, null)).isEqualTo(history);
+		assertThat(ok(activities.an, "GET", "/me/report" + query, null)).isEqualTo(report);
+		HttpResponse<byte[]> file = activities.an.download("/me/report/export" + query + "&format=xlsx");
+		assertThat(file.statusCode()).isEqualTo(200);
+		assertThat(file.headers().firstValue("Content-Disposition").orElseThrow()).contains("bao-cao-ca-nhan-");
+		assertThat(ExportReader.heading(file.body(), "Tổng quan").getFirst())
+			.isEqualTo("Báo cáo cá nhân - Nguyễn Văn An");
+		assertThat(ExportReader.table(file.body(), "Tổng quan")).contains(List.of("Tỉ lệ chuyên cần", "67%"),
+			List.of("Việc xong trễ", "1"), List.of("Điểm đóng góp trong kỳ", "46"), List.of("Điểm từ công việc", "21"));
+		assertThat(ExportReader.table(file.body(), "Đóng quỹ")).contains(
+			List.of("Học kỳ 1", today.plusDays(5).format(DAY), "50000", "20000"));
+		assertThat(exportAudits(club)).isZero();
+
+		Session outsider = signUp("stat-outsider-" + UUID.randomUUID() + "@example.com", "Hoàng Người Ngoài");
+		for (String path : List.of("/me/attendance", "/me/report", "/me/report/export")) {
+			assertThat(error(outsider, path + query)).isEqualTo("403 NOT_A_MEMBER");
+			assertThat(error(activities.an, path)).isEqualTo("403 NOT_A_MEMBER");
+			assertThat(error(activities.an, path + "?format=xlsx&period=YEAR&clubId=" + activities.clubId))
+				.isEqualTo("400 VALIDATION");
+		}
+	}
+
+	private void openDues(Activities activities, LocalDate dueOn) throws Exception {
+		LocalDate today = LocalDate.now(ClockConfig.ZONE);
+		UUID club = UUID.fromString(activities.clubId);
+		UUID treasurerId = accountId(activities.binh);
+		positionRepository.saveAndFlush(PositionAssignment.scopedPosition(club, treasurerId, PositionRole.TREASURER,
+			ScopeType.CLUB, club, today, null, treasurerId));
+		String campaigns = "/clubs/" + activities.clubId + "/dues-campaigns";
+		String items = campaigns + "/" + created(activities.binh, campaigns, """
+			{"name": "Học kỳ 1", "amount": 50000, "dueOn": "%s", "exemptions": []}
+			""".formatted(dueOn)) + "/items";
+		JsonNode page = ok(activities.binh, "GET", items, null);
+		String anId = accountId(activities.an).toString();
+		for (JsonNode item : page.path("content")) {
+			if (item.path("member").path("id").asString().equals(anId)) {
+				String payment = "{\"amount\": 20000, \"paidOn\": \"%s\", \"version\": %d}".formatted(today,
+					item.path("version").asLong());
+				assertThat(activities.binh.send("POST", items + "/" + item.path("id").asString() + "/payments", payment)
+					.statusCode()).isBetween(200, 201);
+			}
+		}
 	}
 
 	private void addSessionsOutsideTheReport(Activities activities) throws Exception {
@@ -326,27 +426,36 @@ class StatisticsFlowIT {
 		ok(activities.president, "PUT", attendance + "/records/" + accountId(activities.binh), """
 			{"status": "LATE", "version": 1, "reason": "Đến muộn nhưng chưa ghi"}
 			""");
-		Instant heldAt = Instant.now().minus(Duration.ofHours(3));
+		Instant heldAt = LocalDate.now(ClockConfig.ZONE).atStartOfDay(ClockConfig.ZONE).toInstant();
 		jdbcTemplate.update("UPDATE club_session SET start_at = ?, end_at = ? WHERE id = ?", Timestamp.from(heldAt),
 			Timestamp.from(heldAt.plus(Duration.ofHours(2))), UUID.fromString(activities.sessionId));
 	}
 
 	private String runTask(Activities activities, String title, boolean late) throws Exception {
-		Instant startAt = Instant.now();
 		String tasks = "/clubs/" + activities.clubId + "/tasks";
-		String taskId = created(activities.president, tasks, """
-			{"scopeType": "CLUB", "scopeId": null, "title": "%s", "description": "", "ownerId": "%s",
-			 "collaboratorIds": [], "startAt": "%s", "dueAt": "%s", "prerequisiteIds": [], "priority": "MEDIUM"}
-			""".formatted(title, accountId(activities.an), startAt, startAt.plus(Duration.ofDays(2))));
+		String taskId = planTask(activities, title);
 		transition(activities.an, tasks + "/" + taskId, "\"action\": \"START\"");
 		transition(activities.an, tasks + "/" + taskId, "\"action\": \"SUBMIT\", \"note\": \"Đã xong phần việc\"");
 		if (late) {
-			jdbcTemplate.update("UPDATE club_task SET start_at = ?, due_at = ? WHERE id = ?",
-				Timestamp.from(startAt.minus(Duration.ofDays(3))), Timestamp.from(startAt.minus(Duration.ofDays(1))),
-				UUID.fromString(taskId));
+			makeOverdue(taskId);
 		}
 		transition(activities.president, tasks + "/" + taskId, "\"action\": \"APPROVE\"");
 		return taskId;
+	}
+
+	private String planTask(Activities activities, String title) throws Exception {
+		Instant startAt = Instant.now();
+		return created(activities.president, "/clubs/" + activities.clubId + "/tasks", """
+			{"scopeType": "CLUB", "scopeId": null, "title": "%s", "description": "", "ownerId": "%s",
+			 "collaboratorIds": [], "startAt": "%s", "dueAt": "%s", "prerequisiteIds": [], "priority": "MEDIUM"}
+			""".formatted(title, accountId(activities.an), startAt, startAt.plus(Duration.ofDays(2))));
+	}
+
+	private void makeOverdue(String taskId) {
+		Instant now = Instant.now();
+		jdbcTemplate.update("UPDATE club_task SET start_at = ?, due_at = ? WHERE id = ?",
+			Timestamp.from(now.minus(Duration.ofDays(3))), Timestamp.from(now.minus(Duration.ofDays(1))),
+			UUID.fromString(taskId));
 	}
 
 	private void runEvent(Activities activities) throws Exception {

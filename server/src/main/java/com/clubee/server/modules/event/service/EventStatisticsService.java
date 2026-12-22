@@ -4,10 +4,12 @@ import com.clubee.server.common.time.DayRange;
 import com.clubee.server.modules.event.api.EventStatistics;
 import com.clubee.server.modules.event.api.EventStatusCount;
 import com.clubee.server.modules.event.entity.EventStatus;
+import com.clubee.server.modules.event.repository.EventNameRow;
 import com.clubee.server.modules.event.repository.EventStatisticsRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -38,6 +40,13 @@ class EventStatisticsService implements EventStatistics {
 		return counts.entrySet().stream()
 			.map(entry -> new EventStatusCount(entry.getKey().name(), entry.getValue()))
 			.toList();
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public Map<UUID, String> namesOf(Collection<UUID> eventIds) {
+		return eventIds.isEmpty() ? Map.of() : repository.findNames(eventIds).stream()
+			.collect(Collectors.toMap(EventNameRow::id, EventNameRow::name));
 	}
 
 }
