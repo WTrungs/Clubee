@@ -2,6 +2,7 @@ package com.clubee.server.modules.finance.service;
 
 import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.common.exception.ErrorCode;
+import com.clubee.server.common.exception.FieldErrors;
 import com.clubee.server.modules.finance.dto.CloseDuesCampaignRequest;
 import com.clubee.server.modules.finance.dto.DuesCampaignDetailResponse;
 import com.clubee.server.modules.finance.dto.DuesItemResponse;

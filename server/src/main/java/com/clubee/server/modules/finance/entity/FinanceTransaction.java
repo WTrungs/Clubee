@@ -1,6 +1,7 @@
 package com.clubee.server.modules.finance.entity;
 
 import com.clubee.server.common.entity.BaseEntity;
+import com.clubee.server.common.text.SearchText;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

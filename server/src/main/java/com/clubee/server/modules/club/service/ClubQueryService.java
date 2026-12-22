@@ -54,4 +54,13 @@ class ClubQueryService implements ClubQuery {
 		return clubRepository.findByIdIn(clubIds).stream().collect(Collectors.toMap(Club::getId, Club::getName));
 	}
 
+	@Override
+	@Transactional(readOnly = true)
+	public boolean contributionLeaderboardEnabled(UUID clubId) {
+		return settingsRepository.findByClubId(clubId)
+			.map(ClubSettings::values)
+			.orElse(ClubSettingsValues.DEFAULTS)
+			.contributionLeaderboardEnabled();
+	}
+
 }

@@ -20,4 +20,6 @@ public interface MembershipQuery {
 
 	List<MembershipView> findByStatuses(UUID clubId, Set<MemberStatus> statuses);
 
+	boolean hasJoined(UUID clubId, UUID accountId);
+
 }

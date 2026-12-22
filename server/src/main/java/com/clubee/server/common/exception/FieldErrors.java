@@ -1,28 +1,26 @@
-package com.clubee.server.modules.finance.service;
+package com.clubee.server.common.exception;
 
-import com.clubee.server.common.exception.BusinessException;
-import com.clubee.server.common.exception.ErrorCode;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-final class FieldErrors {
+public final class FieldErrors {
 
 	private final Map<String, String> errors = new LinkedHashMap<>();
 
-	FieldErrors add(String field, String messageKey) {
+	public FieldErrors add(String field, String messageKey) {
 		errors.putIfAbsent(field, messageKey);
 		return this;
 	}
 
-	FieldErrors addIf(boolean condition, String field, String messageKey) {
+	public FieldErrors addIf(boolean condition, String field, String messageKey) {
 		return condition ? add(field, messageKey) : this;
 	}
 
-	boolean isEmpty() {
+	public boolean isEmpty() {
 		return errors.isEmpty();
 	}
 
-	void throwIfAny() {
+	public void throwIfAny() {
 		if (errors.isEmpty()) {
 			return;
 		}

@@ -1,5 +1,6 @@
 package com.clubee.server.modules.finance.service;
 
+import com.clubee.server.common.exception.FieldErrors;
 import com.clubee.server.modules.finance.entity.AttachmentPurpose;
 import com.clubee.server.modules.finance.entity.FinanceAttachment;
 import com.clubee.server.modules.finance.repository.FinanceAttachmentRepository;

@@ -2,7 +2,10 @@ package com.clubee.server.modules.finance.service;
 
 import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.common.exception.ErrorCode;
+import com.clubee.server.common.exception.FieldErrors;
 import com.clubee.server.common.response.PageResponse;
+import com.clubee.server.common.response.Pages;
+import com.clubee.server.common.text.SearchText;
 import com.clubee.server.modules.account.api.AccountDirectory;
 import com.clubee.server.modules.account.api.PersonName;
 import com.clubee.server.modules.club.api.ClubQuery;
@@ -15,7 +18,6 @@ import com.clubee.server.modules.finance.entity.DuesCampaign;
 import com.clubee.server.modules.finance.entity.DuesCampaignStatus;
 import com.clubee.server.modules.finance.entity.DuesItem;
 import com.clubee.server.modules.finance.entity.DuesItemStatus;
-import com.clubee.server.modules.finance.entity.SearchText;
 import com.clubee.server.modules.finance.repository.DuesCampaignRepository;
 import com.clubee.server.modules.finance.repository.DuesItemRepository;
 import com.clubee.server.modules.member.api.MemberStatus;
