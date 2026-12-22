@@ -18,6 +18,7 @@ import com.clubee.server.modules.asset.entity.Asset;
 import com.clubee.server.modules.asset.entity.AssetCategory;
 import com.clubee.server.modules.asset.entity.AssetIncident;
 import com.clubee.server.modules.asset.entity.AssetIncidentPhoto;
+import com.clubee.server.modules.asset.entity.AssetLoan;
 import com.clubee.server.modules.asset.repository.AssetHistoryRepository;
 import com.clubee.server.modules.asset.repository.AssetIncidentPhotoRepository;
 import com.clubee.server.modules.asset.repository.AssetIncidentRepository;
@@ -95,7 +96,8 @@ class AssetIncidentServiceTest {
 		Clock clock = Clock.fixed(NOW, ZoneId.of("Asia/Ho_Chi_Minh"));
 		AssetGuard guard = new AssetGuard(membershipQuery, clubAccess, accountDirectory);
 		incidentService = new AssetIncidentService(
-			assetRepository, loanRepository, historyRepository, incidentRepository, photoRepository, fileStorage, guard, clock);
+			assetRepository, historyRepository, incidentRepository, photoRepository, fileStorage,
+			new LoanSchedules(assetRepository, loanRepository, clock), guard, clock);
 	}
 
 	@Test
@@ -133,7 +135,6 @@ class AssetIncidentServiceTest {
 		UUID assetId = UUID.randomUUID();
 		ReflectionTestUtils.setField(asset, "id", assetId);
 		when(assetRepository.findByIdAndClubIdForUpdate(assetId, CLUB_ID)).thenReturn(Optional.of(asset));
-		when(loanRepository.sumOnLoanByAssetId(assetId)).thenReturn(0);
 		when(photoRepository.findByIdInAndClubIdAndUploadedByAndIncidentIdIsNull(any(), eq(CLUB_ID), eq(MANAGER_ID)))
 			.thenReturn(List.of(photo));
 		when(accountDirectory.namesOf(Set.of(MANAGER_ID)))
@@ -161,7 +162,6 @@ class AssetIncidentServiceTest {
 		UUID assetId = UUID.randomUUID();
 		ReflectionTestUtils.setField(asset, "id", assetId);
 		when(assetRepository.findByIdAndClubIdForUpdate(assetId, CLUB_ID)).thenReturn(Optional.of(asset));
-		when(loanRepository.sumOnLoanByAssetId(assetId)).thenReturn(0);
 		when(accountDirectory.namesOf(Set.of(MANAGER_ID)))
 			.thenReturn(Map.of(MANAGER_ID, new PersonName(MANAGER_ID, "Nguyễn Anh")));
 		when(incidentRepository.save(any(AssetIncident.class))).thenAnswer(inv -> {
@@ -187,13 +187,21 @@ class AssetIncidentServiceTest {
 		UUID assetId = UUID.randomUUID();
 		ReflectionTestUtils.setField(asset, "id", assetId);
 		when(assetRepository.findByIdAndClubIdForUpdate(assetId, CLUB_ID)).thenReturn(Optional.of(asset));
-		when(loanRepository.sumOnLoanByAssetId(assetId)).thenReturn(2);
+		AssetLoan promised = AssetLoan.request(CLUB_ID, assetId, "Loa thùng", UUID.randomUUID(), "Lê Hà", 1,
+			"Biểu diễn cuối tuần", LocalDate.of(2026, 11, 20), LocalDate.of(2026, 11, 21), NOW);
+		promised.approve(MANAGER_ID, NOW);
+		when(loanRepository.findActiveByAssetIds(List.of(assetId))).thenReturn(List.of(promised));
 
 		assertThatThrownBy(() -> incidentService.create(CLUB_ID, assetId, MANAGER_ID, new CreateIncidentRequest(
-			"DAMAGED", 1, "Hỏng màng loa trong kho", "REPAIR", null, List.of())))
+			"DAMAGED", 2, "Hỏng màng loa trong kho", "REPAIR", null, List.of())))
 			.isInstanceOf(BusinessException.class)
-			.extracting(ex -> ((BusinessException) ex).getErrorCode())
-			.isEqualTo(ErrorCode.NOT_ENOUGH_AVAILABLE);
+			.satisfies(ex -> {
+				BusinessException refused = (BusinessException) ex;
+				assertThat(refused.getErrorCode()).isEqualTo(ErrorCode.NOT_ENOUGH_AVAILABLE);
+				assertThat(refused.getDetailKey()).isEqualTo("error.asset.notEnoughIncident");
+				assertThat(refused.getDetailArgs()).containsExactly(1);
+			});
+		assertThat(asset.getGoodQty()).isEqualTo(2);
 	}
 
 	private void mockManager() {

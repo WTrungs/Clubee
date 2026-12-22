@@ -11,6 +11,7 @@ import com.clubee.server.modules.member.api.MembershipView;
 import com.clubee.server.modules.org.api.ClubAccess;
 import com.clubee.server.modules.org.api.PermissionKey;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -45,6 +46,10 @@ class AssetGuard {
 		if (!isActiveMember(clubId, accountId)) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail(detailKey);
 		}
+	}
+
+	List<UUID> workingMemberIds(UUID clubId) {
+		return membershipQuery.findWorkingByClub(clubId).stream().map(MembershipView::accountId).toList();
 	}
 
 	boolean managesAssets(UUID clubId, UUID accountId) {

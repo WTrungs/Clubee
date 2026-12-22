@@ -12,20 +12,16 @@ import org.springframework.data.repository.query.Param;
 
 public interface AssetLoanRepository extends Repository<AssetLoan, UUID> {
 
-	AssetLoan save(AssetLoan loan);
+	AssetLoan saveAndFlush(AssetLoan loan);
 
 	Optional<AssetLoan> findByIdAndClubId(UUID id, UUID clubId);
 
-	@Query("SELECT COALESCE(SUM(l.quantity), 0) FROM AssetLoan l WHERE l.assetId = :assetId AND l.status = 'ON_LOAN'")
-	int sumOnLoanByAssetId(@Param("assetId") UUID assetId);
-
 	@Query("""
-		SELECT l.assetId, COALESCE(SUM(l.quantity), 0)
-		FROM AssetLoan l
-		WHERE l.assetId IN :assetIds AND l.status = 'ON_LOAN'
-		GROUP BY l.assetId
+		SELECT l FROM AssetLoan l
+		WHERE l.assetId IN :assetIds AND l.status IN ('PENDING', 'ON_LOAN')
+		ORDER BY l.requestedAt, l.id
 		""")
-	List<Object[]> sumOnLoanByAssetIds(@Param("assetIds") Collection<UUID> assetIds);
+	List<AssetLoan> findActiveByAssetIds(@Param("assetIds") Collection<UUID> assetIds);
 
 	@Query("""
 		SELECT l FROM AssetLoan l

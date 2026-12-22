@@ -3,22 +3,29 @@ package com.clubee.server.modules.asset;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.clubee.server.TestcontainersConfig;
+import com.clubee.server.common.config.ClockConfig;
+import com.clubee.server.common.text.DateText;
 import com.clubee.server.modules.account.entity.Account;
 import com.clubee.server.modules.account.repository.AccountRepository;
+import com.clubee.server.modules.member.entity.Membership;
+import com.clubee.server.modules.member.repository.MembershipRepository;
 import java.net.CookieManager;
 import java.net.HttpCookie;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -31,6 +38,12 @@ class AssetFlowIT {
 
 	@Autowired
 	private AccountRepository accountRepository;
+
+	@Autowired
+	private MembershipRepository membershipRepository;
+
+	@Autowired
+	private JdbcTemplate jdbcTemplate;
 
 	@Autowired
 	private JsonMapper jsonMapper;
@@ -112,12 +125,156 @@ class AssetFlowIT {
 		assertThat(incidents.path("content").get(0).path("kind").asString()).isEqualTo("DAMAGED");
 	}
 
+	@Test
+	void loansFollowTheirProgramPriorityAndDays() throws Exception {
+		String marker = UUID.randomUUID().toString().substring(0, 8);
+		String memberEmail = "loan-member-" + marker + "@example.com";
+		Session founder = signUp("loan-founder-" + marker + "@example.com", "Lê Hà");
+		Session member = signUp(memberEmail, "Đỗ Khánh");
+		String clubId = json(founder.send("POST", "/clubs", """
+			{"name": "CLB Sân khấu %s", "shortName": "SK", "field": "Nghệ thuật", "description": "CLB kịch sinh viên."}
+			""".formatted(marker))).path("id").asString();
+		membershipRepository.saveAndFlush(Membership.founder(UUID.fromString(clubId),
+			accountRepository.findByEmailIgnoreCase(memberEmail).orElseThrow().getId(), LocalDate.now(ClockConfig.ZONE)));
+		String club = "/clubs/" + clubId;
+		LocalDate today = LocalDate.now(ClockConfig.ZONE);
+
+		String eventId = created(founder, club + "/events", """
+			{"name": "Đêm kịch", "description": "Diễn kịch cuối năm.", "startAt": "%s", "endAt": "%s",
+			 "format": "OFFLINE", "location": "Hội trường lớn", "capacity": 50, "openToGuests": false}
+			""".formatted(at(today.plusDays(10), 18), at(today.plusDays(10), 21))).path("id").asString();
+		String sessionId = createSession(founder, club, "Tập kịch", today.plusDays(3)).path("id").asString();
+		JsonNode cancelled = createSession(founder, club, "Buổi bị hủy", today.plusDays(4));
+		assertThat(founder.send("POST", club + "/sessions/" + cancelled.path("id").asString() + "/cancellation", """
+			{"reason": "Phòng tập bận cả ngày", "version": %d}
+			""".formatted(cancelled.path("version").asLong())).statusCode()).isEqualTo(200);
+		createSession(founder, club, "Buổi còn xa", today.plusDays(61));
+
+		JsonNode programs = json(member.send("GET", club + "/asset-loan-programs", null));
+		assertThat(programs.size()).isEqualTo(2);
+		assertThat(programs.get(0).path("type").asString()).isEqualTo("SESSION");
+		assertThat(programs.get(0).path("id").asString()).isEqualTo(sessionId);
+		assertThat(programs.get(0).path("name").asString())
+			.isEqualTo("Tập kịch ngày " + DateText.date(today.plusDays(3)));
+		assertThat(programs.get(1).path("type").asString()).isEqualTo("EVENT");
+		assertThat(programs.get(1).path("id").asString()).isEqualTo(eventId);
+		assertThat(programs.get(1).path("startOn").asString()).isEqualTo(today.plusDays(10).toString());
+
+		assertThat(member.send("GET", club + "/asset-custodian-candidates", null).statusCode()).isEqualTo(403);
+		JsonNode candidates = json(founder.send("GET", club + "/asset-custodian-candidates?q=khanh", null));
+		assertThat(candidates.size()).isEqualTo(1);
+		assertThat(candidates.get(0).path("fullName").asString()).isEqualTo("Đỗ Khánh");
+
+		String assetId = created(founder, club + "/assets", """
+			{"name": "Loa kéo", "category": "OTHER", "unitValue": 3000000, "location": "Kho", "note": "",
+			 "quantities": {"good": 1, "damaged": 0, "lost": 0, "disposed": 0}}
+			""").path("id").asString();
+		String loans = club + "/assets/" + assetId + "/loans";
+		JsonNode personal = created(member, loans, loan(today.plusDays(1), today.plusDays(2), "null", "null"));
+		JsonNode forEvent = created(founder, loans,
+			loan(today.plusDays(2), today.plusDays(3), "\"EVENT\"", "\"" + eventId + "\""));
+		assertThat(forEvent.path("program").path("name").asString()).isEqualTo("Đêm kịch");
+		assertThat(personal.path("priority").isNull()).isTrue();
+
+		JsonNode pending = json(founder.send("GET", club + "/asset-loans?status=PENDING", null)).path("content");
+		assertThat(pending.get(0).path("id").asString()).isEqualTo(forEvent.path("id").asString());
+		assertThat(pending.get(0).path("priority").path("enough").asBoolean()).isTrue();
+		assertThat(pending.get(1).path("priority").path("enough").asBoolean()).isFalse();
+		assertThat(pending.get(1).path("approveConflicts").get(0).path("borrower").path("fullName").asString())
+			.isEqualTo("Lê Hà");
+
+		String personalPath = club + "/asset-loans/" + personal.path("id").asString();
+		HttpResponse<String> conflict = founder.send("POST", personalPath + "/approval", """
+			{"version": %d}
+			""".formatted(personal.path("version").asLong()));
+		assertThat(conflict.statusCode()).isEqualTo(422);
+		assertThat(json(conflict).path("code").asString()).isEqualTo("PRIORITY_CONFLICT");
+		assertThat(json(conflict).path("detail").asString()).contains("Lê Hà");
+		JsonNode approved = json(founder.send("POST", personalPath + "/approval", """
+			{"version": %d, "acknowledgeConflicts": true}
+			""".formatted(personal.path("version").asLong())));
+		assertThat(approved.path("status").asString()).isEqualTo("ON_LOAN");
+		assertThat(approved.path("awaitingPickup").asBoolean()).isTrue();
+		assertThat(json(founder.send("GET", personalPath, null)).path("version").asLong())
+			.isEqualTo(approved.path("version").asLong());
+		assertThat(json(member.send("GET", club + "/assets/" + assetId, null)).path("available").asInt()).isEqualTo(1);
+
+		String eventLoanPath = club + "/asset-loans/" + forEvent.path("id").asString();
+		HttpResponse<String> taken = founder.send("POST", eventLoanPath + "/approval", """
+			{"version": %d, "acknowledgeConflicts": true}
+			""".formatted(forEvent.path("version").asLong()));
+		assertThat(taken.statusCode()).isEqualTo(422);
+		assertThat(json(taken).path("code").asString()).isEqualTo("NOT_ENOUGH_AVAILABLE");
+
+		JsonNode later = created(member, loans, loan(today.plusDays(3), today.plusDays(4), "null", "null"));
+		assertThat(founder.send("POST", club + "/asset-loans/" + later.path("id").asString() + "/approval", """
+			{"version": %d, "acknowledgeConflicts": true}
+			""".formatted(later.path("version").asLong())).statusCode()).isEqualTo(200);
+
+		String withdrawal = "{\"version\": %d}".formatted(forEvent.path("version").asLong());
+		HttpResponse<String> notMine = member.send("POST", eventLoanPath + "/withdrawal", withdrawal);
+		assertThat(notMine.statusCode()).isEqualTo(404);
+		assertThat(json(notMine).path("code").asString()).isEqualTo("LOAN_NOT_FOUND");
+		JsonNode withdrawn = json(founder.send("POST", eventLoanPath + "/withdrawal", withdrawal));
+		assertThat(withdrawn.path("status").asString()).isEqualTo("WITHDRAWN");
+		assertThat(withdrawn.path("withdrawnAt").isNull()).isFalse();
+		JsonNode listed = json(founder.send("GET", club + "/asset-loans?status=WITHDRAWN&kind=PROGRAM", null));
+		assertThat(listed.path("totalElements").asInt()).isEqualTo(1);
+		assertThat(listed.path("content").get(0).path("version").asLong())
+			.isEqualTo(withdrawn.path("version").asLong());
+
+		moveIntoThePast("club_event", eventId);
+		moveIntoThePast("club_session", sessionId);
+		assertThat(json(member.send("GET", club + "/asset-loan-programs", null)).size()).isZero();
+		for (String[] ended : new String[][] {{"EVENT", eventId}, {"SESSION", sessionId}}) {
+			HttpResponse<String> late = member.send("POST", loans, loan(today.plusDays(5), today.plusDays(6),
+				"\"" + ended[0] + "\"", "\"" + ended[1] + "\""));
+			assertThat(late.statusCode()).isEqualTo(400);
+			assertThat(json(late).path("errors").get(0).path("field").asString()).isEqualTo("programId");
+		}
+	}
+
+	private void moveIntoThePast(String table, String id) {
+		Instant now = Instant.now();
+		assertThat(jdbcTemplate.update("UPDATE " + table + " SET start_at = ?, end_at = ? WHERE id = ?",
+			now.minusSeconds(7200).atOffset(ZoneOffset.UTC), now.minusSeconds(60).atOffset(ZoneOffset.UTC),
+			UUID.fromString(id))).isEqualTo(1);
+	}
+
+	private JsonNode createSession(Session author, String club, String title, LocalDate day) throws Exception {
+		return created(author, club + "/sessions", """
+			{"scopeType": "CLUB", "departmentId": null, "title": "%s", "description": "Buổi tập của CLB.",
+			 "startAt": "%s", "endAt": "%s", "location": "Phòng B201", "capacity": null, "registrationDeadline": null}
+			""".formatted(title, at(day, 18), at(day, 20)));
+	}
+
+	private static String loan(LocalDate borrowOn, LocalDate dueOn, String programType, String programId) {
+		return """
+			{"quantity": 1, "purpose": "Mượn loa cho buổi diễn", "borrowOn": "%s", "dueOn": "%s",
+			 "programType": %s, "programId": %s}
+			""".formatted(borrowOn, dueOn, programType, programId);
+	}
+
+	private static Instant at(LocalDate day, int hour) {
+		return day.atTime(hour, 0).atZone(ClockConfig.ZONE).toInstant();
+	}
+
+	private JsonNode created(Session author, String path, String body) throws Exception {
+		HttpResponse<String> response = author.send("POST", path, body);
+		assertThat(response.statusCode()).as(response.body()).isEqualTo(201);
+		return json(response);
+	}
+
 	private Session signUp(String email) throws Exception {
+		return signUp(email, "Nguyễn Văn A");
+	}
+
+	private Session signUp(String email, String fullName) throws Exception {
 		Session session = new Session();
 		session.send("GET", "/me", null);
 		HttpResponse<String> register = session.send("POST", "/auth/register", """
-			{"fullName": "Nguyễn Văn A", "email": "%s", "password": "Password123"}
-			""".formatted(email));
+			{"fullName": "%s", "email": "%s", "password": "Password123"}
+			""".formatted(fullName, email));
 		assertThat(register.statusCode()).isEqualTo(201);
 		Account account = accountRepository.findByEmailIgnoreCase(email).orElseThrow();
 		account.activate();

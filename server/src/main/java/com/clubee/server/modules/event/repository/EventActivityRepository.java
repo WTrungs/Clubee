@@ -45,6 +45,13 @@ public interface EventActivityRepository extends Repository<Event, UUID> {
 	Page<Event> findPastPublic(@Param("clubId") UUID clubId, @Param("now") Instant now, Pageable pageable);
 
 	@Query("""
+		select e from Event e
+		where e.clubId = :clubId and e.endAt > :now
+		order by e.startAt, e.id
+		""")
+	List<Event> findUnfinished(@Param("clubId") UUID clubId, @Param("now") Instant now);
+
+	@Query("""
 		select e.name from Event e
 		where e.clubId = :clubId and e.status not in ('CLOSED', 'CANCELLED')
 		order by e.startAt, e.id
