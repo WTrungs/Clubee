@@ -2,6 +2,8 @@ package com.clubee.server.modules.club.service;
 
 import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.common.exception.ErrorCode;
+import com.clubee.server.modules.club.api.ClubEventQuery;
+import com.clubee.server.modules.club.api.ClubStatusChanged;
 import com.clubee.server.modules.club.dto.ClubDetailResponse;
 import com.clubee.server.modules.club.dto.ClubImageUrls;
 import com.clubee.server.modules.club.dto.ClubStatusChangeResponse;
@@ -31,10 +33,12 @@ import jakarta.validation.Validator;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -59,6 +63,10 @@ public class ClubService {
 	private final TermApi termApi;
 
 	private final ClubAccess clubAccess;
+
+	private final ClubEventQuery clubEvents;
+
+	private final ApplicationEventPublisher eventPublisher;
 
 	private final Validator validator;
 
@@ -112,12 +120,25 @@ public class ClubService {
 		ClubStatus from = club.getStatus();
 		Optional<ClubStatus> target = actionOf(request.action()).map(action -> action.targetFrom(from)
 			.orElseThrow(() -> new BusinessException(ErrorCode.INVALID_TRANSITION)));
+		if (target.filter(status -> status == ClubStatus.DISSOLVED).isPresent()) {
+			requireNoUnclosedEvents(clubId);
+		}
 		validate(request);
 		ClubStatus to = target.orElseThrow(() -> new IllegalStateException("Unknown club transition"));
 		club.changeStatus(to);
 		Club saved = clubRepository.saveAndFlush(club);
 		statusChangeRepository.saveAndFlush(ClubStatusChange.record(clubId, from, to, request.reason(), accountId));
+		eventPublisher.publishEvent(new ClubStatusChanged(clubId, saved.getName(), from.name(), to.name(),
+			request.reason(), accountId));
 		return detail(saved, entry.membership());
+	}
+
+	private void requireNoUnclosedEvents(UUID clubId) {
+		List<String> names = clubEvents.unclosedEventNames(clubId);
+		if (!names.isEmpty()) {
+			throw new BusinessException(ErrorCode.CLUB_HAS_OPEN_EVENTS).withDetail("error.club.openEvents",
+				Integer.toString(names.size()), String.join(", ", names));
+		}
 	}
 
 	private static Optional<ClubTransitionAction> actionOf(String value) {

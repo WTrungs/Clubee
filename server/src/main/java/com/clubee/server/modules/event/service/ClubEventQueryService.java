@@ -41,6 +41,12 @@ class ClubEventQueryService implements ClubEventQuery {
 			.map(ClubEventQueryService::toActivity);
 	}
 
+	@Override
+	@Transactional(readOnly = true)
+	public List<String> unclosedEventNames(UUID clubId) {
+		return repository.findUnclosedNames(clubId);
+	}
+
 	private static PublicActivity toActivity(Event event) {
 		return new PublicActivity(event.getId(), event.getName(), event.getDescription(), event.getStartAt(),
 			event.getEndAt(), event.getFormat().name(), event.getLocation());

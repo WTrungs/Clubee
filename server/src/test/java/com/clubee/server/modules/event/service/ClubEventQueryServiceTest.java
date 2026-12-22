@@ -66,6 +66,13 @@ class ClubEventQueryServiceTest {
 			event.getStartAt(), event.getEndAt(), "ONLINE", ""));
 	}
 
+	@Test
+	void unclosedNamesComeFromTheRepository() {
+		when(repository.findUnclosedNames(CLUB_ID)).thenReturn(List.of("Workshop"));
+
+		assertThat(service.unclosedEventNames(CLUB_ID)).containsExactly("Workshop");
+	}
+
 	private static Event event(EventStatus status, Duration startsIn) {
 		UUID leadId = UUID.randomUUID();
 		Instant startAt = NOW.plus(startsIn);

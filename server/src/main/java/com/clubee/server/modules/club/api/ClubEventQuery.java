@@ -10,4 +10,6 @@ public interface ClubEventQuery {
 
 	Page<PublicActivity> pastActivities(UUID clubId, int page, int size);
 
+	List<String> unclosedEventNames(UUID clubId);
+
 }

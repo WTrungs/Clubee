@@ -101,6 +101,16 @@ class EventActivityQueryIT {
 	}
 
 	@Test
+	void unclosedNamesLeaveOutOnlyClosedAndCancelledEvents() {
+		List<Event> expected = matching(
+			event -> event.getStatus() != EventStatus.CLOSED && event.getStatus() != EventStatus.CANCELLED);
+
+		assertThat(repository.findUnclosedNames(clubId))
+			.containsExactlyElementsOf(expected.stream().map(Event::getName).toList());
+		assertThat(repository.findUnclosedNames(UUID.randomUUID())).isEmpty();
+	}
+
+	@Test
 	void seatsAreCountedPerEventForTheGivenStatuses() {
 		UUID first = events.get(0).getId();
 		UUID second = events.get(1).getId();

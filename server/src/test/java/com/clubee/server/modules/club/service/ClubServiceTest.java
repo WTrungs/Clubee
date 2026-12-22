@@ -10,11 +10,14 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.common.exception.ErrorCode;
 import com.clubee.server.modules.account.api.AccountDirectory;
+import com.clubee.server.modules.club.api.ClubEventQuery;
+import com.clubee.server.modules.club.api.ClubStatusChanged;
 import com.clubee.server.modules.club.dto.ClubDetailResponse;
 import com.clubee.server.modules.club.dto.ClubTransitionRequest;
 import com.clubee.server.modules.club.dto.CreateClubRequest;
@@ -36,6 +39,7 @@ import com.clubee.server.modules.term.api.TermStatus;
 import com.clubee.server.modules.term.api.TermView;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validation;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -46,6 +50,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
@@ -75,6 +80,12 @@ class ClubServiceTest {
 	@Mock
 	private AccountDirectory accountDirectory;
 
+	@Mock
+	private ClubEventQuery clubEvents;
+
+	@Mock
+	private ApplicationEventPublisher eventPublisher;
+
 	private ClubService service;
 
 	private final Club club = ClubFixtures.club();
@@ -83,7 +94,7 @@ class ClubServiceTest {
 	void setUp() {
 		service = new ClubService(clubRepository, settingsRepository, statusChangeRepository,
 			new ClubGuard(clubRepository, membershipQuery), new PersonRefs(accountDirectory), membershipQuery,
-			membershipProvisioning, termApi, clubAccess,
+			membershipProvisioning, termApi, clubAccess, clubEvents, eventPublisher,
 			Validation.buildDefaultValidatorFactory().getValidator(), ClubFixtures.CLOCK);
 		lenient().when(clubRepository.findById(CLUB_ID)).thenReturn(Optional.of(club));
 		lenient().when(clubRepository.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
@@ -189,6 +200,38 @@ class ClubServiceTest {
 		verify(statusChangeRepository).saveAndFlush(change.capture());
 		assertThat(change.getValue().getFromStatus()).isEqualTo(from);
 		assertThat(change.getValue().getToStatus()).isEqualTo(to);
+		verify(eventPublisher).publishEvent(
+			new ClubStatusChanged(CLUB_ID, club.getName(), from.name(), to.name(), "Lý do đủ dài", ACCOUNT_ID));
+	}
+
+	@Test
+	void dissolveWaitsForEveryEventBeforeCheckingTheReason() {
+		lenient().when(clubEvents.unclosedEventNames(CLUB_ID)).thenReturn(List.of("Đêm nhạc", "Giải cờ"));
+		accessIs(AccessView.NONE);
+		assertCode(() -> service.transition(CLUB_ID, ACCOUNT_ID, new ClubTransitionRequest("DISSOLVE", "", 2L)),
+			ErrorCode.FORBIDDEN);
+		accessIs(BOARD);
+		assertCode(() -> service.transition(CLUB_ID, ACCOUNT_ID, new ClubTransitionRequest("DISSOLVE", "", 2L)),
+			ErrorCode.VERSION_CONFLICT);
+
+		assertThatThrownBy(() -> service.transition(CLUB_ID, ACCOUNT_ID, new ClubTransitionRequest("DISSOLVE", "", 3L)))
+			.isInstanceOfSatisfying(BusinessException.class, error -> {
+				assertThat(error.getErrorCode()).isEqualTo(ErrorCode.CLUB_HAS_OPEN_EVENTS);
+				assertThat(error.getDetailKey()).isEqualTo("error.club.openEvents");
+				assertThat(error.getDetailArgs()).containsExactly("2", "Đêm nhạc, Giải cờ");
+			});
+
+		assertThat(club.getStatus()).isEqualTo(ClubStatus.ACTIVE);
+		verify(clubRepository, never()).saveAndFlush(any());
+		verifyNoInteractions(statusChangeRepository, eventPublisher);
+	}
+
+	@Test
+	void suspendAndReactivateIgnoreEvents() {
+		service.transition(CLUB_ID, ACCOUNT_ID, transition("SUSPEND"));
+		service.transition(CLUB_ID, ACCOUNT_ID, transition("REACTIVATE"));
+
+		verifyNoInteractions(clubEvents);
 	}
 
 	@ParameterizedTest
@@ -211,6 +254,7 @@ class ClubServiceTest {
 					.extracting(violation -> violation.getPropertyPath().toString())
 					.containsExactlyInAnyOrder("action", "reason"));
 		verify(statusChangeRepository, never()).saveAndFlush(any());
+		verifyNoInteractions(eventPublisher);
 	}
 
 	private void memberIs(MemberStatus status) {

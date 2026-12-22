@@ -381,6 +381,76 @@ class ClubFlowIT {
 		assertThat(json(anonymous(past)).path("code").asString()).isEqualTo("CLUB_NOT_FOUND");
 	}
 
+	@Test
+	void dissolvingWaitsForEventsThenIsLoggedAndAnnounced() throws Exception {
+		String marker = UUID.randomUUID().toString().substring(0, 8);
+		String memberEmail = "end-member-" + marker + "@example.com";
+		Session founder = signUp("end-" + marker + "@example.com");
+		Session member = signUp(memberEmail);
+		JsonNode club = createClub(founder, "CLB Làm vườn " + marker);
+		String clubId = club.path("id").asString();
+		addMember(clubId, memberEmail);
+		String transitions = "/clubs/" + clubId + "/transitions";
+		JsonNode event = createEvent(founder, clubId, "Hội chợ hoa", Instant.now().plus(Duration.ofDays(3)));
+
+		HttpResponse<String> blocked = founder.send("POST", transitions, """
+			{"action": "DISSOLVE", "reason": "", "version": %d}
+			""".formatted(club.path("version").asLong()));
+		assertThat(blocked.statusCode()).isEqualTo(422);
+		assertThat(json(blocked).path("code").asString()).isEqualTo("CLUB_HAS_OPEN_EVENTS");
+		assertThat(json(blocked).path("detail").asString())
+			.isEqualTo("Còn 1 sự kiện chưa đóng nên chưa giải thể được CLB: Hội chợ hoa.");
+		assertThat(json(founder.send("GET", "/clubs/" + clubId + "/audit-logs", null)).path("totalElements").asInt())
+			.isZero();
+
+		String eventPath = "/clubs/" + clubId + "/events/" + event.path("id").asString();
+		assertThat(founder.send("POST", eventPath + "/transitions", """
+			{"action": "CANCEL", "version": %d, "reason": "CLB dừng hoạt động"}
+			""".formatted(event.path("version").asLong())).statusCode()).isEqualTo(200);
+		JsonNode dissolved = transition(founder, clubId, "DISSOLVE", club.path("version").asLong());
+		assertThat(dissolved.path("status").asString()).isEqualTo("DISSOLVED");
+
+		JsonNode log = json(founder.send("GET", "/clubs/" + clubId + "/audit-logs", null)).path("content").get(0);
+		assertThat(log.path("action").asString()).isEqualTo("CHANGE_CLUB_STATUS");
+		assertThat(log.path("objectLabel").asString()).isEqualTo("CLB Làm vườn " + marker);
+		assertThat(log.path("before").path("status").asString()).isEqualTo("ACTIVE");
+		assertThat(log.path("after").path("status").asString()).isEqualTo("DISSOLVED");
+		assertThat(log.path("reason").asString()).isEqualTo("Lý do đủ dài");
+		JsonNode notice = json(member.send("GET", "/me/notifications", null)).path("content").get(0);
+		assertThat(notice.path("title").asString()).isEqualTo("CLB Làm vườn " + marker + " đã giải thể");
+		assertThat(json(member.send("GET", "/me/notifications/" + notice.path("id").asString(), null)).path("body")
+			.asString()).isEqualTo("Lý do: Lý do đủ dài");
+		assertThat(json(founder.send("GET", "/me/notifications", null)).path("totalElements").asInt()).isZero();
+	}
+
+	@Test
+	void statusStaysWhenTheChangeCannotBeLogged() throws Exception {
+		String marker = UUID.randomUUID().toString().substring(0, 8);
+		String memberEmail = "unlogged-member-" + marker + "@example.com";
+		Session founder = signUp("unlogged-" + marker + "@example.com");
+		Session member = signUp(memberEmail);
+		JsonNode club = createClub(founder, "CLB Kho sách " + marker);
+		String clubId = club.path("id").asString();
+		addMember(clubId, memberEmail);
+
+		jdbcTemplate.execute(
+			"ALTER TABLE audit_log ADD CONSTRAINT audit_log_blocked_ck CHECK (club_id <> '" + clubId + "')");
+		try {
+			assertThat(founder.send("POST", "/clubs/" + clubId + "/transitions", """
+				{"action": "SUSPEND", "reason": "Lý do đủ dài", "version": %d}
+				""".formatted(club.path("version").asLong())).statusCode()).isEqualTo(500);
+		}
+		finally {
+			jdbcTemplate.execute("ALTER TABLE audit_log DROP CONSTRAINT audit_log_blocked_ck");
+		}
+
+		JsonNode unchanged = json(founder.send("GET", "/clubs/" + clubId, null));
+		assertThat(unchanged.path("status").asString()).isEqualTo("ACTIVE");
+		assertThat(unchanged.path("version").asLong()).isEqualTo(club.path("version").asLong());
+		assertThat(unchanged.path("lastStatusChange").isNull()).isTrue();
+		assertThat(json(member.send("GET", "/me/notifications", null)).path("totalElements").asInt()).isZero();
+	}
+
 	private JsonNode createEvent(Session author, String clubId, String name, Instant startAt) throws Exception {
 		HttpResponse<String> created = author.send("POST", "/clubs/" + clubId + "/events", """
 			{"name": "%s", "description": "Mô tả hoạt động\\nmở cho khách.", "startAt": "%s", "endAt": "%s",
