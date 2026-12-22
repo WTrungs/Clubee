@@ -23,6 +23,9 @@ public class PositionAssignment extends BaseEntity {
 	@Column(name = "club_id", nullable = false, updatable = false)
 	private UUID clubId;
 
+	@Column(name = "club_role_id", nullable = false, updatable = false)
+	private UUID clubRoleId;
+
 	@Column(name = "account_id", nullable = false, updatable = false)
 	private UUID accountId;
 
@@ -53,9 +56,10 @@ public class PositionAssignment extends BaseEntity {
 	private String revokeReason;
 
 	public static PositionAssignment clubPosition(UUID clubId, UUID accountId, PositionRole role, LocalDate startOn,
-		LocalDate endOn, UUID assignedBy) {
+		LocalDate endOn, UUID assignedBy, UUID clubRoleId) {
 		PositionAssignment position = new PositionAssignment();
 		position.clubId = clubId;
+		position.clubRoleId = clubRoleId;
 		position.accountId = accountId;
 		position.role = role;
 		position.scopeType = ScopeType.CLUB;

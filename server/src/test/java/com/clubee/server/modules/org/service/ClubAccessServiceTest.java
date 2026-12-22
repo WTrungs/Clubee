@@ -14,6 +14,8 @@ import com.clubee.server.modules.org.api.PermissionKey;
 import com.clubee.server.modules.org.api.PositionRole;
 import com.clubee.server.modules.org.api.PositionView;
 import com.clubee.server.modules.org.entity.PositionAssignment;
+import com.clubee.server.modules.org.entity.ClubRole;
+import com.clubee.server.modules.org.repository.ClubRoleRepository;
 import com.clubee.server.modules.org.repository.PositionAssignmentRepository;
 import com.clubee.server.modules.term.api.TermApi;
 import com.clubee.server.modules.term.api.TermStatus;
@@ -51,9 +53,19 @@ class ClubAccessServiceTest {
 	@Mock
 	private TermApi termApi;
 
+	@Mock
+	private RoleProvisioningService roleProvisioning;
+
+	@Mock
+	private ClubRoleRepository clubRoles;
+
 	@Test
 	void assignFounderCreatesClubScopedPresidentAssignedBySelf() {
 		when(positionRepository.saveAndFlush(any())).thenAnswer(invocation -> withId(invocation.getArgument(0)));
+		ClubRole role = ClubRole.template(CLUB_ID, PositionRole.PRESIDENT, 1,
+			com.clubee.server.modules.org.entity.ScopeType.CLUB, "navy");
+		ReflectionTestUtils.setField(role, "id", UUID.randomUUID());
+		when(clubRoles.findByClubIdAndTemplateKey(CLUB_ID, PositionRole.PRESIDENT)).thenReturn(Optional.of(role));
 
 		PositionView view = serviceOn(TERM_START).assignFounder(CLUB_ID, ACCOUNT_ID, TERM_START, TERM_END);
 
@@ -214,7 +226,7 @@ class ClubAccessServiceTest {
 
 	private ClubAccessService serviceOn(LocalDate today) {
 		Clock clock = Clock.fixed(today.atStartOfDay(ClockConfig.ZONE).plusHours(9).toInstant(), ClockConfig.ZONE);
-		return new ClubAccessService(positionRepository, membershipQuery, termApi, clock);
+		return new ClubAccessService(positionRepository, membershipQuery, termApi, clock, roleProvisioning, clubRoles);
 	}
 
 	private void givenPositions(PositionAssignment... positions) {
@@ -237,7 +249,7 @@ class ClubAccessServiceTest {
 	}
 
 	private static PositionAssignment position(PositionRole role, LocalDate startOn, LocalDate endOn) {
-		return withId(PositionAssignment.clubPosition(CLUB_ID, ACCOUNT_ID, role, startOn, endOn, ACCOUNT_ID));
+		return withId(PositionAssignment.clubPosition(CLUB_ID, ACCOUNT_ID, role, startOn, endOn, ACCOUNT_ID, UUID.randomUUID()));
 	}
 
 	private static PositionAssignment withId(PositionAssignment position) {

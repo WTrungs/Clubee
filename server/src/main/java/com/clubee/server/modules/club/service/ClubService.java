@@ -75,6 +75,7 @@ public class ClubService {
 		settingsRepository.saveAndFlush(ClubSettings.defaults(club.getId()));
 		membershipProvisioning.addFounder(club.getId(), founderId, today);
 		TermView term = termApi.startFirstTerm(club.getId(), today, founderId);
+		clubAccess.initializeRoles(club.getId());
 		clubAccess.assignFounder(club.getId(), founderId, term.startOn(), term.endOn());
 		return club;
 	}

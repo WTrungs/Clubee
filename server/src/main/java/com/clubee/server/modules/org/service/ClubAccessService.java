@@ -10,6 +10,7 @@ import com.clubee.server.modules.org.api.PositionRole;
 import com.clubee.server.modules.org.api.PositionView;
 import com.clubee.server.modules.org.entity.PositionAssignment;
 import com.clubee.server.modules.org.repository.PositionAssignmentRepository;
+import com.clubee.server.modules.org.repository.ClubRoleRepository;
 import com.clubee.server.modules.term.api.TermApi;
 import com.clubee.server.modules.term.api.TermView;
 import java.time.Clock;
@@ -33,19 +34,34 @@ class ClubAccessService implements ClubAccess {
 
 	private final Clock clock;
 
+	private final RoleProvisioningService roleProvisioning;
+
+	private final ClubRoleRepository clubRoles;
+
 	ClubAccessService(PositionAssignmentRepository positionRepository, MembershipQuery membershipQuery,
-		TermApi termApi, Clock clock) {
+		TermApi termApi, Clock clock, RoleProvisioningService roleProvisioning, ClubRoleRepository clubRoles) {
 		this.positionRepository = positionRepository;
 		this.membershipQuery = membershipQuery;
 		this.termApi = termApi;
 		this.clock = clock;
+		this.roleProvisioning = roleProvisioning;
+		this.clubRoles = clubRoles;
+	}
+
+	@Override
+	@Transactional
+	public void initializeRoles(UUID clubId) {
+		roleProvisioning.initialize(clubId);
 	}
 
 	@Override
 	@Transactional
 	public PositionView assignFounder(UUID clubId, UUID accountId, LocalDate startOn, LocalDate endOn) {
+		UUID roleId = clubRoles.findByClubIdAndTemplateKey(clubId, PositionRole.PRESIDENT)
+			.orElseThrow(() -> new IllegalStateException("Missing president role"))
+			.getId();
 		PositionAssignment position = positionRepository.saveAndFlush(
-			PositionAssignment.clubPosition(clubId, accountId, PositionRole.PRESIDENT, startOn, endOn, accountId));
+			PositionAssignment.clubPosition(clubId, accountId, PositionRole.PRESIDENT, startOn, endOn, accountId, roleId));
 		return new PositionView(position.getId(), position.getClubId(), position.getAccountId(), position.getRole(),
 			position.getStartOn(), position.getEndOn());
 	}

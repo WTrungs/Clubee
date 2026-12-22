@@ -43,12 +43,30 @@ class OrgIT {
 	private JdbcTemplate jdbcTemplate;
 
 	@Test
+	void roleTemplatesAreCopiedIndependentlyForEachClub() {
+		UUID first = UUID.randomUUID();
+		UUID second = UUID.randomUUID();
+		clubAccess.initializeRoles(first);
+		clubAccess.initializeRoles(second);
+		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM org_club_role WHERE club_id = ?", Long.class, first))
+			.isEqualTo(7);
+		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM org_club_role WHERE club_id = ?", Long.class, second))
+			.isEqualTo(7);
+		jdbcTemplate.update("UPDATE org_club_role SET name = 'Mới' WHERE club_id = ? AND template_key = 'PRESIDENT'", first);
+		assertThat(jdbcTemplate.queryForObject("SELECT name FROM org_club_role WHERE club_id = ? AND template_key = 'PRESIDENT'", String.class, second))
+			.isEqualTo("Chủ nhiệm");
+		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM org_role_permission p JOIN org_club_role r ON p.role_id = r.id WHERE r.club_id = ? AND r.template_key = 'PRESIDENT' AND p.permission_code IN ('FIN-02', 'FIN-03')", Long.class, first))
+			.isZero();
+	}
+
+	@Test
 	void founderBecomesPresidentWithBoardPermissions() {
 		UUID clubId = UUID.randomUUID();
 		UUID founderId = UUID.randomUUID();
 		LocalDate today = LocalDate.now(clock);
 		membershipProvisioning.addFounder(clubId, founderId, today);
 		TermView term = termApi.startFirstTerm(clubId, today, founderId);
+		clubAccess.initializeRoles(clubId);
 
 		PositionView president = clubAccess.assignFounder(clubId, founderId, today, term.endOn());
 		AccessView access = clubAccess.accessOf(clubId, founderId);
@@ -68,6 +86,7 @@ class OrgIT {
 		LocalDate today = LocalDate.now(clock);
 		membershipProvisioning.addFounder(clubId, founderId, today);
 		TermView term = termApi.startFirstTerm(clubId, today, founderId);
+		clubAccess.initializeRoles(clubId);
 		clubAccess.assignFounder(clubId, founderId, today, term.endOn());
 
 		assertThat(clubAccess.accessOf(otherClubId, founderId)).isEqualTo(AccessView.NONE);
@@ -81,6 +100,7 @@ class OrgIT {
 		LocalDate today = LocalDate.now(clock);
 		MembershipView membership = membershipProvisioning.addFounder(clubId, founderId, today);
 		TermView term = termApi.startFirstTerm(clubId, today, founderId);
+		clubAccess.initializeRoles(clubId);
 		PositionView president = clubAccess.assignFounder(clubId, founderId, today, term.endOn());
 
 		jdbcTemplate.update("UPDATE position_assignment SET revoked_at = now() WHERE id = ?", president.id());
@@ -97,6 +117,7 @@ class OrgIT {
 	@Test
 	void constraintsRejectUnknownRoleAndReasonWithoutRevocation() {
 		UUID clubId = UUID.randomUUID();
+		clubAccess.initializeRoles(clubId);
 		PositionView president = clubAccess.assignFounder(clubId, UUID.randomUUID(), LocalDate.now(clock), null);
 
 		assertThatThrownBy(() -> jdbcTemplate.update("UPDATE position_assignment SET role = 'MEMBER' WHERE id = ?",
