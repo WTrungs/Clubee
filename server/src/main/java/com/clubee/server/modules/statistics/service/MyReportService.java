@@ -79,7 +79,7 @@ public class MyReportService {
 	private MyReport build(ClubSnapshot club, UUID accountId, ReportPeriodQuery query) {
 		ReportRange range = periodApi.resolve(club.id(), query);
 		return new MyReport(club, range,
-			attendanceStatistics.historyOf(club.id(), accountId, range.from(), range.to()).tally(),
+			attendanceStatistics.tallyOf(club.id(), accountId, range.from(), range.to()),
 			taskStatistics.tallyOf(club.id(), accountId, range.from(), range.to()),
 			financeStatistics.duesOf(club.id(), accountId, range.from(), range.to()),
 			contributionStatistics.totalsOf(club.id(), accountId, range.from(), range.to()));

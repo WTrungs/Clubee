@@ -81,6 +81,22 @@ class FinanceStatisticsServiceTest {
 			new PersonalDues(early.getId(), "Áo CLB", LocalDate.of(2026, 12, 5), 120_000, 20_000, "PARTIAL"));
 	}
 
+	@Test
+	void campaignsDueTogetherFollowVietnameseOrder() {
+		UUID accountId = UUID.randomUUID();
+		LocalDate dueOn = LocalDate.of(2026, 12, 20);
+		List<DuesCampaign> campaigns = List.of(campaign("Quỹ học kỳ", 50_000, dueOn), campaign("Áo CLB", 120_000, dueOn));
+		when(campaignRepository.findByClubIdAndDueOnBetween(CLUB_ID, FROM, TO)).thenReturn(campaigns);
+		when(itemRepository.findByAccountIdAndCampaignIdIn(accountId,
+			Set.of(campaigns.getFirst().getId(), campaigns.getLast().getId())))
+			.thenReturn(campaigns.stream()
+				.map(item -> DuesItem.snapshot(item, UUID.randomUUID(), accountId, "Nguyễn An", null))
+				.toList());
+
+		assertThat(service.duesOf(CLUB_ID, accountId, FROM, TO)).extracting(PersonalDues::name)
+			.containsExactly("Áo CLB", "Quỹ học kỳ");
+	}
+
 	private static DuesCampaign campaign(String name, long amount, LocalDate dueOn) {
 		DuesCampaign campaign = DuesCampaign.open(CLUB_ID, name, amount, dueOn, UUID.randomUUID(),
 			FinanceFixtures.NOW);

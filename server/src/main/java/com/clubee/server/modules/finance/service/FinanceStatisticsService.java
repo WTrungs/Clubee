@@ -59,7 +59,8 @@ class FinanceStatisticsService implements FinanceStatistics {
 				return new PersonalDues(campaign.getId(), campaign.getName(), campaign.getDueOn(), item.getAmountDue(),
 					item.getPaidAmount(), item.status().name());
 			})
-			.sorted(Comparator.comparing(PersonalDues::dueOn).reversed().thenComparing(PersonalDues::name))
+			.sorted(Comparator.comparing(PersonalDues::dueOn).reversed()
+				.thenComparing(PersonalDues::name, DuesService.nameOrder()))
 			.toList();
 	}
 

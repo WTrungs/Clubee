@@ -119,6 +119,7 @@ class MyReportServiceTest {
 		when(termApi.listByClub(CLUB_ID)).thenReturn(List.of());
 		when(membershipQuery.findCurrent(CLUB_ID, ACCOUNT_ID)).thenReturn(Optional.empty());
 		when(membershipQuery.hasJoined(CLUB_ID, ACCOUNT_ID)).thenReturn(true);
+		when(attendanceStatistics.tallyOf(CLUB_ID, ACCOUNT_ID, FROM, TO)).thenReturn(AttendanceTally.of(24, 1, 0, 0));
 		when(attendanceStatistics.historyOf(CLUB_ID, ACCOUNT_ID, FROM, TO))
 			.thenReturn(new AttendanceHistory(AttendanceTally.of(24, 1, 0, 0), entries));
 		when(taskStatistics.tallyOf(CLUB_ID, ACCOUNT_ID, FROM, TO)).thenReturn(new TaskTally(3, 1, 2, 1));

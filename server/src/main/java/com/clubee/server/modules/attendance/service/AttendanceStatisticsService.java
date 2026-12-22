@@ -14,6 +14,7 @@ import com.clubee.server.modules.attendance.entity.SessionScopeType;
 import com.clubee.server.modules.attendance.repository.ActivityStatusCount;
 import com.clubee.server.modules.attendance.repository.AttendanceStatisticsRepository;
 import com.clubee.server.modules.attendance.repository.EventHistoryRow;
+import com.clubee.server.modules.attendance.repository.StatusCount;
 import com.clubee.server.modules.event.api.EventStatistics;
 import java.text.Collator;
 import java.time.Clock;
@@ -58,6 +59,16 @@ class AttendanceStatisticsService implements AttendanceStatistics {
 				session.getScopeType() == SessionScopeType.CLUB, session.isAttendanceClosed(),
 				tallyOf(counts.getOrDefault(session.getId(), Map.of()))))
 			.toList();
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public AttendanceTally tallyOf(UUID clubId, UUID accountId, LocalDate from, LocalDate to) {
+		DayRange range = DayRange.of(from, to);
+		return tallyOf(Stream.concat(
+			repository.countSessionStatuses(clubId, accountId, range.start(), range.end()).stream(),
+			repository.countEventStatuses(clubId, accountId, from, to).stream())
+			.collect(Collectors.toMap(StatusCount::status, StatusCount::count, Long::sum)));
 	}
 
 	@Override

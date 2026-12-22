@@ -50,4 +50,22 @@ public interface AttendanceStatisticsRepository extends Repository<SessionAttend
 	List<EventHistoryRow> findEventHistory(@Param("clubId") UUID clubId, @Param("accountId") UUID accountId,
 		@Param("from") LocalDate from, @Param("to") LocalDate to);
 
+	@Query("""
+		select new com.clubee.server.modules.attendance.repository.StatusCount(r.status, count(r))
+		from SessionAttendanceRecord r join Session s on s.id = r.sessionId
+		where r.accountId = :accountId and r.clubId = :clubId and s.startAt >= :start and s.startAt < :end
+		group by r.status
+		""")
+	List<StatusCount> countSessionStatuses(@Param("clubId") UUID clubId, @Param("accountId") UUID accountId,
+		@Param("start") Instant start, @Param("end") Instant end);
+
+	@Query("""
+		select new com.clubee.server.modules.attendance.repository.StatusCount(r.status, count(r))
+		from EventAttendanceRecord r
+		where r.accountId = :accountId and r.clubId = :clubId and r.dayDate >= :from and r.dayDate <= :to
+		group by r.status
+		""")
+	List<StatusCount> countEventStatuses(@Param("clubId") UUID clubId, @Param("accountId") UUID accountId,
+		@Param("from") LocalDate from, @Param("to") LocalDate to);
+
 }

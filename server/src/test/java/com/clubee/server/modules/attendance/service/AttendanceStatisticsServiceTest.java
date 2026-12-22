@@ -20,6 +20,7 @@ import com.clubee.server.modules.attendance.repository.ActivityStatusCount;
 import com.clubee.server.modules.attendance.repository.AttendanceStatisticsRepository;
 import com.clubee.server.modules.attendance.repository.EventHistoryRow;
 import com.clubee.server.modules.attendance.repository.SessionHistoryRow;
+import com.clubee.server.modules.attendance.repository.StatusCount;
 import com.clubee.server.modules.event.api.EventStatistics;
 import java.time.Clock;
 import java.time.Duration;
@@ -120,6 +121,17 @@ class AttendanceStatisticsServiceTest {
 				"PRESENT", "QR", false),
 			new AttendanceEntry(weekly.id(), ActivityType.SESSION, weekly.sessionId(), "Sinh hoạt tuần",
 				LocalDate.of(2026, 12, 5), "LATE", "MANUAL", true));
+	}
+
+	@Test
+	void tallyAddsSessionsAndEventDaysTogether() {
+		UUID accountId = UUID.randomUUID();
+		when(repository.countSessionStatuses(CLUB_ID, accountId, MONTH_START, MONTH_END)).thenReturn(List.of(
+			new StatusCount(AttendanceStatus.PRESENT, 3), new StatusCount(AttendanceStatus.LATE, 1)));
+		when(repository.countEventStatuses(CLUB_ID, accountId, FROM, TO)).thenReturn(List.of(
+			new StatusCount(AttendanceStatus.PRESENT, 2), new StatusCount(AttendanceStatus.ABSENT, 1)));
+
+		assertThat(service.tallyOf(CLUB_ID, accountId, FROM, TO)).isEqualTo(AttendanceTally.of(5, 1, 0, 1));
 	}
 
 	private static Session session(String title, SessionScopeType scope, Instant startAt) {
