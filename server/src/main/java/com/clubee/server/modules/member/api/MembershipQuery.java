@@ -3,6 +3,7 @@ package com.clubee.server.modules.member.api;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 public interface MembershipQuery {
@@ -13,6 +14,14 @@ public interface MembershipQuery {
 
 	List<MembershipView> findCurrentByAccountInClubs(UUID accountId, Collection<UUID> clubIds);
 
+	List<MembershipView> findWorkingByClub(UUID clubId);
+
 	long countRoster(UUID clubId);
+
+	List<MembershipView> findByStatuses(UUID clubId, Set<MemberStatus> statuses);
+
+	boolean hasJoined(UUID clubId, UUID accountId);
+
+	List<JoinedMembershipView> findJoinedByAccount(UUID accountId);
 
 }

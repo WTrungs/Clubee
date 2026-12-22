@@ -13,3 +13,6 @@ springdoc:
 clubee:
   storage:
     require-credentials: true
+  attendance:
+    qr-secret: ${ATTENDANCE_QR_SECRET:}
+    require-qr-secret: true

@@ -10,6 +10,8 @@ public enum MemberStatus {
 
 	public static final Set<MemberStatus> ROSTER = Collections.unmodifiableSet(EnumSet.of(PROBATION, ACTIVE, ON_LEAVE));
 
+	public static final Set<MemberStatus> WORKING = Collections.unmodifiableSet(EnumSet.of(PROBATION, ACTIVE));
+
 	public boolean onRoster() {
 		return ROSTER.contains(this);
 	}

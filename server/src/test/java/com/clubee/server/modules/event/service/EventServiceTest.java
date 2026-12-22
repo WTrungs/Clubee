@@ -1,0 +1,210 @@
+package com.clubee.server.modules.event.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.clubee.server.common.exception.BusinessException;
+import com.clubee.server.common.exception.ErrorCode;
+import com.clubee.server.modules.account.api.AccountDirectory;
+import com.clubee.server.modules.account.api.ClubMembershipSummaryProvider;
+import com.clubee.server.modules.account.api.PersonName;
+import com.clubee.server.modules.club.api.ClubActivitySettings;
+import com.clubee.server.modules.club.api.ClubSettingsQuery;
+import com.clubee.server.modules.event.dto.CreateEventRequest;
+import com.clubee.server.modules.event.dto.EventDetailResponse;
+import com.clubee.server.modules.event.dto.EventTransitionRequest;
+import com.clubee.server.modules.event.dto.RescheduleEventRequest;
+import com.clubee.server.modules.event.entity.Event;
+import com.clubee.server.modules.event.entity.EventFormat;
+import com.clubee.server.modules.event.entity.EventRegistration;
+import com.clubee.server.modules.event.entity.EventRegistrationStatus;
+import com.clubee.server.modules.event.entity.EventStatus;
+import com.clubee.server.modules.event.repository.EventRegistrationRepository;
+import com.clubee.server.modules.event.repository.EventRepository;
+import com.clubee.server.modules.event.repository.EventScheduleChangeRepository;
+import com.clubee.server.modules.event.repository.EventStaffRepository;
+import com.clubee.server.modules.file.api.FileStorage;
+import com.clubee.server.modules.member.api.MemberStatus;
+import com.clubee.server.modules.member.api.MembershipQuery;
+import com.clubee.server.modules.member.api.MembershipView;
+import com.clubee.server.modules.org.api.AccessView;
+import com.clubee.server.modules.org.api.ClubAccess;
+import com.clubee.server.modules.org.api.PermissionKey;
+import com.clubee.server.modules.org.api.PositionRole;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.test.util.ReflectionTestUtils;
+
+@ExtendWith(MockitoExtension.class)
+class EventServiceTest {
+
+	private static final UUID CLUB_ID = UUID.randomUUID();
+
+	private static final UUID BOARD_ID = UUID.randomUUID();
+
+	private static final UUID MEMBER_ID = UUID.randomUUID();
+
+	private static final Instant NOW = Instant.parse("2026-11-10T03:00:00Z");
+
+	@Mock
+	private EventRepository eventRepository;
+
+	@Mock
+	private EventScheduleChangeRepository scheduleChangeRepository;
+
+	@Mock
+	private EventRegistrationRepository registrationRepository;
+
+	@Mock
+	private EventStaffRepository staffRepository;
+
+	@Mock
+	private FileStorage fileStorage;
+
+	@Mock
+	private MembershipQuery membershipQuery;
+
+	@Mock
+	private ClubAccess clubAccess;
+
+	@Mock
+	private AccountDirectory accountDirectory;
+
+	@Mock
+	private ClubSettingsQuery clubSettingsQuery;
+
+	@Mock
+	private ObjectProvider<ClubMembershipSummaryProvider> clubSummaryProvider;
+
+	private EventService eventService;
+
+	@BeforeEach
+	void setUp() {
+		Clock clock = Clock.fixed(NOW, ZoneId.of("Asia/Ho_Chi_Minh"));
+		lenient().when(clubSettingsQuery.activitySettingsOf(CLUB_ID)).thenReturn(ClubActivitySettings.DEFAULTS);
+		lenient().when(staffRepository.existsByEventIdAndAccountIdAndLeftAtIsNull(any(), any())).thenReturn(false);
+		EventGuard guard = new EventGuard(
+			membershipQuery, clubAccess, accountDirectory, clubSettingsQuery, clubSummaryProvider, staffRepository);
+		eventService = new EventService(
+			eventRepository, scheduleChangeRepository, registrationRepository, fileStorage, guard, clock);
+	}
+
+	@Test
+	void createByBoardAutoApprovesAndAllowsOpenRegistration() {
+		mockMember(BOARD_ID, new AccessView(
+			Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"),
+			Set.of(PermissionKey.CREATE_EVENT, PermissionKey.APPROVE_EVENT, PermissionKey.RUN_EVENT)));
+		when(accountDirectory.namesOf(any())).thenReturn(Map.of(BOARD_ID, new PersonName(BOARD_ID, "Chủ nhiệm")));
+		when(eventRepository.saveAndFlush(any(Event.class))).thenAnswer(inv -> {
+			Event e = inv.getArgument(0);
+			if (e.getId() == null) {
+				ReflectionTestUtils.setField(e, "id", UUID.randomUUID());
+			}
+			return e;
+		});
+		when(registrationRepository.findActiveByEventId(any())).thenReturn(List.of());
+		when(scheduleChangeRepository.findTopByEventIdOrderByChangedAtDescIdDesc(any())).thenReturn(Optional.empty());
+
+		EventDetailResponse created = eventService.create(CLUB_ID, BOARD_ID, new CreateEventRequest(
+			"Đêm nhạc Acoustic", "Chương trình giao lưu âm nhạc",
+			NOW.plus(Duration.ofDays(5)), NOW.plus(Duration.ofDays(5)).plus(Duration.ofHours(3)),
+			"OFFLINE", "Hội trường A", null, 100, null, true, false, BOARD_ID));
+
+		assertThat(created.status()).isEqualTo("APPROVED");
+		assertThat(created.allowedActions()).contains("OPEN_REGISTRATION", "RESCHEDULE", "CANCEL");
+	}
+
+	@Test
+	void rescheduleMovesConfirmedMembersToPendingReconfirm() {
+		mockMember(BOARD_ID, new AccessView(
+			Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"),
+			Set.of(PermissionKey.CREATE_EVENT, PermissionKey.APPROVE_EVENT, PermissionKey.RUN_EVENT)));
+		Event event = Event.create(
+			CLUB_ID, "CLB Guitar", "Workshop", "Nội dung",
+			NOW.plus(Duration.ofDays(5)), NOW.plus(Duration.ofDays(5)).plus(Duration.ofHours(2)),
+			EventFormat.OFFLINE, "Phòng A", null, 50, null, false, false,
+			EventStatus.REGISTRATION_OPEN, BOARD_ID, BOARD_ID, BOARD_ID);
+		UUID eventId = UUID.randomUUID();
+		ReflectionTestUtils.setField(event, "id", eventId);
+
+		EventRegistration reg = EventRegistration.forMember(
+			eventId, CLUB_ID, MEMBER_ID, EventRegistrationStatus.CONFIRMED, NOW.minusSeconds(100));
+		when(eventRepository.findByIdAndClubIdForUpdate(eventId, CLUB_ID)).thenReturn(Optional.of(event));
+		when(eventRepository.saveAndFlush(any(Event.class))).thenAnswer(inv -> inv.getArgument(0));
+		when(registrationRepository.findActiveByEventId(eventId)).thenReturn(List.of(reg));
+		when(accountDirectory.namesOf(any())).thenReturn(Map.of(BOARD_ID, new PersonName(BOARD_ID, "Chủ nhiệm")));
+		when(scheduleChangeRepository.findTopByEventIdOrderByChangedAtDescIdDesc(eventId)).thenReturn(Optional.empty());
+
+		eventService.reschedule(CLUB_ID, eventId, BOARD_ID, new RescheduleEventRequest(
+			NOW.plus(Duration.ofDays(7)), NOW.plus(Duration.ofDays(7)).plus(Duration.ofHours(2)),
+			null, "Thay đổi lịch hội trường của trường", 0L));
+
+		assertThat(reg.getStatus()).isEqualTo(EventRegistrationStatus.RECONFIRM_PENDING);
+		assertThat(reg.getReconfirmDeadline()).isEqualTo(NOW.plus(Duration.ofHours(48)));
+		verify(scheduleChangeRepository).save(any());
+	}
+
+	@Test
+	void cancelRequiresReasonAndChecksVersion() {
+		mockMember(BOARD_ID, new AccessView(
+			Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"), Set.of(PermissionKey.CREATE_EVENT)));
+		Event event = Event.create(
+			CLUB_ID, "CLB Guitar", "Workshop", "Nội dung",
+			NOW.plus(Duration.ofDays(5)), NOW.plus(Duration.ofDays(5)).plus(Duration.ofHours(2)),
+			EventFormat.OFFLINE, "Phòng A", null, 50, null, false, false,
+			EventStatus.APPROVED, BOARD_ID, BOARD_ID, BOARD_ID);
+		UUID eventId = UUID.randomUUID();
+		ReflectionTestUtils.setField(event, "id", eventId);
+		when(eventRepository.findByIdAndClubIdForUpdate(eventId, CLUB_ID)).thenReturn(Optional.of(event));
+
+		assertThatThrownBy(() -> eventService.transition(
+			CLUB_ID, eventId, BOARD_ID, new EventTransitionRequest("CANCEL", 99L, null, "Lý do hợp lệ dài hơn 5")))
+			.isInstanceOf(BusinessException.class)
+			.extracting(ex -> ((BusinessException) ex).getErrorCode())
+			.isEqualTo(ErrorCode.VERSION_CONFLICT);
+	}
+
+	@Test
+	void downloadCoverRejectsAnonymousForInternalEvent() {
+		Event internal = Event.create(
+			CLUB_ID, "CLB Guitar", "Họp nội bộ", "Không mở cho khách",
+			NOW.plus(Duration.ofDays(2)), NOW.plus(Duration.ofDays(2)).plus(Duration.ofHours(2)),
+			EventFormat.OFFLINE, "Phòng B1", null, 30, null, false, false,
+			EventStatus.APPROVED, BOARD_ID, BOARD_ID, BOARD_ID);
+		UUID eventId = UUID.randomUUID();
+		ReflectionTestUtils.setField(internal, "id", eventId);
+		internal.changeCover(UUID.randomUUID());
+		when(eventRepository.findById(eventId)).thenReturn(Optional.of(internal));
+
+		assertThatThrownBy(() -> eventService.downloadCover(eventId, null))
+			.isInstanceOf(BusinessException.class)
+			.extracting(ex -> ((BusinessException) ex).getErrorCode())
+			.isEqualTo(ErrorCode.EVENT_NOT_FOUND);
+	}
+
+	private void mockMember(UUID accountId, AccessView access) {
+		lenient().when(membershipQuery.findCurrent(CLUB_ID, accountId))
+			.thenReturn(Optional.of(new MembershipView(
+				UUID.randomUUID(), CLUB_ID, accountId, MemberStatus.ACTIVE, LocalDate.of(2026, 1, 1))));
+		lenient().when(clubAccess.accessOf(CLUB_ID, accountId)).thenReturn(access);
+	}
+
+}

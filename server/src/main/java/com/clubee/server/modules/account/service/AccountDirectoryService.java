@@ -1,12 +1,16 @@
 package com.clubee.server.modules.account.service;
 
+import com.clubee.server.modules.account.api.AccountContact;
 import com.clubee.server.modules.account.api.AccountDirectory;
 import com.clubee.server.modules.account.api.PersonName;
 import com.clubee.server.modules.account.entity.Account;
+import com.clubee.server.modules.account.entity.AccountStatus;
+import com.clubee.server.modules.account.entity.AccountType;
 import com.clubee.server.modules.account.repository.AccountRepository;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +35,32 @@ class AccountDirectoryService implements AccountDirectory {
 			names.put(account.getId(), new PersonName(account.getId(), account.getFullName()));
 		}
 		return Map.copyOf(names);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public Optional<UUID> findActiveUserIdByEmail(String email) {
+		if (email == null || email.isBlank()) {
+			return Optional.empty();
+		}
+		return accountRepository.findByEmailIgnoreCase(email.strip())
+			.filter(a -> a.getStatus() == AccountStatus.ACTIVE && a.getAccountType() == AccountType.USER)
+			.map(Account::getId);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public Map<UUID, AccountContact> activeContactsOf(Collection<UUID> accountIds) {
+		if (accountIds.isEmpty()) {
+			return Map.of();
+		}
+		Map<UUID, AccountContact> contacts = new HashMap<>();
+		for (Account account : accountRepository.findByIdIn(accountIds)) {
+			if (account.getStatus() == AccountStatus.ACTIVE) {
+				contacts.put(account.getId(), new AccountContact(account.getId(), account.getFullName(), account.getEmail()));
+			}
+		}
+		return Map.copyOf(contacts);
 	}
 
 }

@@ -7,6 +7,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.clubee.server.modules.member.api.JoinedMembershipView;
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipView;
 import com.clubee.server.modules.member.entity.Membership;
@@ -71,6 +72,15 @@ class MembershipServiceTest {
 		Optional<MembershipView> view = service.findCurrent(CLUB_ID, ACCOUNT_ID);
 
 		assertThat(view).map(MembershipView::clubId).contains(CLUB_ID);
+	}
+
+	@Test
+	void joinedMembershipsCarryStatusAndDates() {
+		Membership membership = withId(Membership.founder(CLUB_ID, ACCOUNT_ID, TODAY));
+		when(membershipRepository.findByAccountIdAndJoinedOnIsNotNull(ACCOUNT_ID)).thenReturn(List.of(membership));
+
+		assertThat(service.findJoinedByAccount(ACCOUNT_ID))
+			.containsExactly(new JoinedMembershipView(CLUB_ID, MemberStatus.ACTIVE, TODAY, null));
 	}
 
 	@Test
