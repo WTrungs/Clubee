@@ -29,10 +29,13 @@ function IconCard({ item }: { item: LandingItem }) {
   const Icon = item.icon
   return (
     <Card className="h-full p-5">
-      <span className="inline-flex size-11 items-center justify-center rounded-xl bg-primary-soft text-on-primary-soft">
-        <Icon aria-hidden className="size-5" />
-      </span>
-      <h3 className="mt-4 text-lg font-bold tracking-tight">{item.title}</h3>
+      <div className="flex items-center gap-3">
+        <span className="inline-flex size-11 items-center justify-center rounded-xl bg-primary-soft text-on-primary-soft">
+          <Icon aria-hidden className="size-5" />
+        </span>
+        {item.label && <span className="text-sm font-semibold text-muted-foreground">{item.label}</span>}
+      </div>
+      <h3 className="mt-4 text-lg font-bold tracking-tight text-balance">{item.title}</h3>
       <p className="mt-1.5 text-base text-muted-foreground">{item.text}</p>
     </Card>
   )
@@ -53,12 +56,13 @@ export function LandingPage() {
               <motion.h1
                 variants={itemVariants}
                 id="landing-title"
-                className="mt-3 text-4xl leading-[1.1] font-extrabold tracking-tight text-balance sm:text-5xl lg:text-6xl"
+                className="mt-3 text-4xl leading-[1.1] font-extrabold tracking-tight text-balance sm:text-5xl"
               >
-                Mọi hoạt động của CLB, gọn trong một tổ ong
+                Mọi hoạt động của CLB trên cùng một nền tảng
               </motion.h1>
               <motion.p variants={itemVariants} className="mt-5 max-w-xl text-lg text-muted-foreground">
-                Clubee gom thành viên, sự kiện, điểm danh, công việc và quỹ vào một chỗ. Ai trong CLB cũng thấy đúng phần việc của mình.
+                Clubee gom thành viên, sự kiện, điểm danh, công việc và quỹ về một chỗ, để CLB không phải ghép thông tin từ nhóm chat và bảng tính. Nhờ đó, ai mở
+                lên cũng thấy ngay phần việc của mình.
               </motion.p>
               <motion.div variants={itemVariants} className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <Button asChild size="lg">
@@ -81,8 +85,8 @@ export function LandingPage() {
             <SectionHeading
               id="landing-features"
               eyebrow="Tính năng"
-              title="Mỗi ô trong tổ ong là một việc của CLB"
-              text="Sáu mảng việc chính, mở ra đúng phần mỗi người được phép xem và làm."
+              title="Từ thành viên tới quỹ, việc nào cũng được theo dõi rõ ràng"
+              text="Dữ liệu không phải nhập lại: buổi điểm danh đã chốt hay khoản chi đã ghi sổ sẽ có sẵn trong báo cáo của CLB. Tuy nhiên, mỗi người chỉ thấy phần mà chức vụ của mình cho phép."
             />
             <ul className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {features.map((item) => (
@@ -92,7 +96,7 @@ export function LandingPage() {
               ))}
             </ul>
             <div className="mt-8 flex flex-wrap items-center gap-2">
-              <span className="text-sm font-semibold text-muted-foreground">Và cả:</span>
+              <span className="text-sm font-semibold text-muted-foreground">Ngoài ra, Clubee còn có:</span>
               <ul aria-label="Các mảng việc khác" className="flex flex-wrap gap-2">
                 {moreModules.map((name) => (
                   <li key={name} className="rounded-full border bg-background px-3 py-1 text-sm font-medium">
@@ -106,7 +110,12 @@ export function LandingPage() {
 
         <section id="steps" tabIndex={-1} aria-labelledby="landing-steps" className={sectionAnchor}>
           <div className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 lg:py-24">
-            <SectionHeading id="landing-steps" eyebrow="Bắt đầu" title="Ba bước để CLB chạy trên Clubee" />
+            <SectionHeading
+              id="landing-steps"
+              eyebrow="Cách bắt đầu"
+              title="Bắt đầu dùng Clubee cùng CLB của bạn"
+              text="Bạn có thể lập CLB mới hoặc vào CLB đang có. Dù chọn cách nào, bạn cũng bắt đầu bằng việc tạo tài khoản."
+            />
             <ol className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-3">
               {steps.map((step, index) => (
                 <li key={step.title} className="flex gap-4 md:flex-col">
@@ -125,7 +134,12 @@ export function LandingPage() {
 
         <section id="audiences" tabIndex={-1} aria-labelledby="landing-audiences" className={cn('border-t bg-card', sectionAnchor)}>
           <div className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 lg:py-24">
-            <SectionHeading id="landing-audiences" eyebrow="Dành cho ai" title="Mỗi người một góc nhìn" />
+            <SectionHeading
+              id="landing-audiences"
+              eyebrow="Dành cho ai"
+              title="Mỗi người mở ra đúng phần của mình"
+              text="Quyền xem và làm đi theo chức vụ trong CLB, vì vậy chủ nhiệm, thành viên và khách không thấy cùng một nội dung."
+            />
             <ul className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-3">
               {audiences.map((item) => (
                 <li key={item.title}>
@@ -140,9 +154,11 @@ export function LandingPage() {
           <div className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 lg:py-24">
             <div className="rounded-2xl bg-brand [--ring:var(--brand-foreground)] px-6 py-10 text-brand-foreground sm:px-10 sm:py-14">
               <h2 id="landing-cta" className="max-w-2xl text-3xl leading-tight font-extrabold tracking-tight text-balance sm:text-4xl">
-                Đưa CLB của bạn vào tổ ong
+                Đưa CLB của bạn lên Clubee
               </h2>
-              <p className="mt-3 max-w-xl text-base opacity-90 sm:text-lg">Tạo tài khoản, lập CLB và mời thành viên chỉ trong vài phút.</p>
+              <p className="mt-3 max-w-xl text-base opacity-90 sm:text-lg">
+                Bạn tạo tài khoản, lập CLB rồi gửi liên kết mời cho thành viên. Từ đó, cả CLB làm việc trên cùng một nền tảng.
+              </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <Button asChild size="lg">
                   <Link to="/register">
@@ -151,7 +167,7 @@ export function LandingPage() {
                   </Link>
                 </Button>
                 <Button asChild size="lg" variant="outline" className="border-brand-foreground/40 bg-transparent text-brand-foreground hover:bg-brand-foreground/10">
-                  <Link to="/login">Tôi đã có tài khoản</Link>
+                  <Link to="/login">Đăng nhập</Link>
                 </Button>
               </div>
             </div>
@@ -165,7 +181,7 @@ export function LandingPage() {
             <LogoMark />
             <span>
               <Wordmark />
-              <span className="block text-sm text-muted-foreground">Hệ thống quản lý CLB, đội, nhóm</span>
+              <span className="block text-sm text-muted-foreground">Nền tảng quản lý CLB, đội, nhóm</span>
             </span>
           </span>
           <nav aria-label="Liên kết cuối trang" className="flex flex-wrap gap-1">
