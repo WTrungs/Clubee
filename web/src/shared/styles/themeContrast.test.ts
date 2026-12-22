@@ -81,6 +81,14 @@ describe.each(ACCENTS)('accent %s', (accent) => {
     expect(contrast(color(tokens, '--on-primary-soft'), over(color(tokens, '--primary-soft'), card))).toBeGreaterThanOrEqual(4.5)
   })
 
+  it('keeps every hive cell apart from the dark page and from its own outline', () => {
+    const tokens = darkTokens(accent)
+    for (const cell of ['--hive-core', '--hive-inner', '--hive-outer']) {
+      expect(contrast(color(tokens, cell), color(tokens, '--background'))).toBeGreaterThanOrEqual(3)
+      expect(contrast(color(tokens, cell), color(tokens, '--hive-edge'))).toBeGreaterThanOrEqual(3)
+    }
+  })
+
   it('keeps the tinted sidebar and header readable in the colorful mode', () => {
     const tokens = { ...lightTokens(accent), ...shellBlock }
     const shell = color(tokens, '--card')
