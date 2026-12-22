@@ -18,7 +18,7 @@ final class ClubActions {
 	private static final Set<ClubAction> BOARD_ACTIONS = EnumSet.of(ClubAction.VIEW_PERMISSIONS,
 		ClubAction.VIEW_SHARED_EVENTS, ClubAction.VIEW_DUES, ClubAction.VIEW_FINANCE_REPORT,
 		ClubAction.VIEW_CLUB_REPORT, ClubAction.VIEW_AUDIT_LOG, ClubAction.VIEW_HIDDEN_DOCUMENTS,
-		ClubAction.CHANGE_CLUB_STATUS);
+		ClubAction.CHANGE_CLUB_STATUS, ClubAction.MANAGE_NEWS);
 
 	private ClubActions() {
 	}

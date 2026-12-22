@@ -28,13 +28,13 @@ class ClubActionsTest {
 			.containsExactlyInAnyOrder("CREATE_EVENT", "MANAGE_MEMBERS", "MANAGE_ORG", "EDIT_CLUB", "ASSIGN_POSITION",
 				"ASSIGN_PRESIDENCY", "PROPOSE_EVENT", "VIEW_PERMISSIONS", "VIEW_SHARED_EVENTS", "VIEW_DUES",
 				"VIEW_FINANCE_REPORT", "VIEW_CLUB_REPORT", "VIEW_AUDIT_LOG", "VIEW_HIDDEN_DOCUMENTS",
-				"CHANGE_CLUB_STATUS");
+				"CHANGE_CLUB_STATUS", "MANAGE_NEWS");
 	}
 
 	@Test
 	void suspendedClubBlocksNewActivities() {
 		assertThat(actions(ClubStatus.SUSPENDED, MemberStatus.ACTIVE, PRESIDENT, term(TermStatus.RUNNING, TODAY)))
-			.contains("EDIT_CLUB", "CHANGE_CLUB_STATUS")
+			.contains("EDIT_CLUB", "CHANGE_CLUB_STATUS", "MANAGE_NEWS")
 			.doesNotContain("CREATE_EVENT", "PROPOSE_EVENT");
 	}
 

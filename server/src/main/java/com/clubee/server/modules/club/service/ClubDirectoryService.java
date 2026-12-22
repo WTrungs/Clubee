@@ -1,7 +1,5 @@
 package com.clubee.server.modules.club.service;
 
-import com.clubee.server.common.exception.BusinessException;
-import com.clubee.server.common.exception.ErrorCode;
 import com.clubee.server.common.response.PageResponse;
 import com.clubee.server.modules.club.dto.ClubDirectoryEntryResponse;
 import com.clubee.server.modules.club.dto.MyClubMembershipResponse;
@@ -39,6 +37,10 @@ public class ClubDirectoryService {
 
 	private final MembershipQuery membershipQuery;
 
+	private final ClubGuard clubGuard;
+
+	private final PublicNewsService publicNews;
+
 	@Transactional(readOnly = true)
 	public PageResponse<ClubDirectoryEntryResponse> directory(UUID accountId, String keyword, int page, int size) {
 		Map<UUID, MembershipView> memberships = membershipQuery.findCurrentByAccount(accountId).stream()
@@ -67,10 +69,7 @@ public class ClubDirectoryService {
 
 	@Transactional(readOnly = true)
 	public PublicClubProfileResponse publicProfile(UUID clubId) {
-		return clubRepository.findById(clubId)
-			.filter(club -> club.getStatus() == ClubStatus.ACTIVE)
-			.map(PublicClubProfileResponse::from)
-			.orElseThrow(() -> new BusinessException(ErrorCode.CLUB_NOT_FOUND));
+		return PublicClubProfileResponse.from(clubGuard.active(clubId), publicNews.latest(clubId));
 	}
 
 	private static ClubDirectoryEntryResponse entry(Club club, MembershipView membership) {

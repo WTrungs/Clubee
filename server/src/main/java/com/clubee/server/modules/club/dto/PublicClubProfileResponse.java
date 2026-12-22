@@ -16,7 +16,7 @@ public record PublicClubProfileResponse(
 		String contactUrl,
 		int openRecruitmentCount,
 		List<Object> openRecruitments,
-		List<Object> news,
+		List<PublicNewsSummaryResponse> news,
 		List<Object> guestEvents) {
 
 	public PublicClubProfileResponse {
@@ -25,11 +25,11 @@ public record PublicClubProfileResponse(
 		guestEvents = List.copyOf(guestEvents);
 	}
 
-	public static PublicClubProfileResponse from(Club club) {
+	public static PublicClubProfileResponse from(Club club, List<PublicNewsSummaryResponse> news) {
 		PublicClubCardResponse card = PublicClubCardResponse.from(club);
 		return new PublicClubProfileResponse(card.id(), card.name(), card.shortName(), card.field(),
 			card.description(), card.logoUrl(), card.coverUrl(), card.contactEmail(), card.contactPhone(),
-			card.contactUrl(), card.openRecruitmentCount(), List.of(), List.of(), List.of());
+			card.contactUrl(), card.openRecruitmentCount(), List.of(), news, List.of());
 	}
 
 }

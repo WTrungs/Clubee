@@ -11,18 +11,20 @@ import static org.mockito.Mockito.when;
 import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.common.exception.ErrorCode;
 import com.clubee.server.modules.club.dto.ClubDirectoryEntryResponse;
+import com.clubee.server.modules.club.dto.PublicClubProfileResponse;
+import com.clubee.server.modules.club.dto.PublicNewsSummaryResponse;
 import com.clubee.server.modules.club.entity.Club;
 import com.clubee.server.modules.club.entity.ClubStatus;
 import com.clubee.server.modules.club.repository.ClubRepository;
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipQuery;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
@@ -40,7 +42,9 @@ class ClubDirectoryServiceTest {
 	@Mock
 	private MembershipQuery membershipQuery;
 
-	@InjectMocks
+	@Mock
+	private PublicNewsService publicNews;
+
 	private ClubDirectoryService service;
 
 	private final Club club = ClubFixtures.club();
@@ -51,6 +55,8 @@ class ClubDirectoryServiceTest {
 
 	@BeforeEach
 	void setUp() {
+		service = new ClubDirectoryService(clubRepository, membershipQuery,
+			new ClubGuard(clubRepository, membershipQuery), publicNews);
 		club.changeLogo(logoId);
 		club.changeCover(coverId);
 		lenient().when(clubRepository.findById(CLUB_ID)).thenReturn(Optional.of(club));
@@ -71,7 +77,14 @@ class ClubDirectoryServiceTest {
 
 	@Test
 	void publicProfileOnlyShowsActiveClubs() {
-		assertThat(service.publicProfile(CLUB_ID).logoUrl()).isEqualTo(LOGO_URL + logoId);
+		PublicNewsSummaryResponse news = new PublicNewsSummaryResponse("n1", "Đêm nhạc", "Đoạn đầu.", null,
+			Instant.EPOCH);
+		when(publicNews.latest(CLUB_ID)).thenReturn(List.of(news));
+
+		PublicClubProfileResponse profile = service.publicProfile(CLUB_ID);
+
+		assertThat(profile.logoUrl()).isEqualTo(LOGO_URL + logoId);
+		assertThat(profile.news()).containsExactly(news);
 
 		club.changeStatus(ClubStatus.SUSPENDED);
 

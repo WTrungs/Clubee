@@ -208,6 +208,111 @@ class ClubFlowIT {
 		}
 	}
 
+	@Test
+	void newsIsPublicOnlyWhilePublished() throws Exception {
+		String marker = UUID.randomUUID().toString().substring(0, 8);
+		Session founder = signUp("news-" + marker + "@example.com");
+		Session outsider = signUp("news-outsider-" + marker + "@example.com");
+		JsonNode club = createClub(founder, "CLB Truyền thông " + marker);
+		String clubId = club.path("id").asString();
+		String news = "/clubs/" + clubId + "/news";
+		assertThat(club.path("allowedActions").toString()).contains("MANAGE_NEWS");
+		assertThat(json(outsider.send("GET", news, null)).path("code").asString()).isEqualTo("NOT_A_MEMBER");
+		assertThat(json(founder.send("GET", "/clubs/" + UUID.randomUUID() + "/news", null)).path("code").asString())
+			.isEqualTo("NOT_A_MEMBER");
+		JsonNode invalid = json(founder.send("POST", news, """
+			{"title": "Tin", "body": "Ngắn quá"}
+			"""));
+		assertThat(names(invalid.path("errors"), "field")).containsExactlyInAnyOrder("title", "body");
+		assertThat(names(invalid.path("errors"), "message")).contains("Nội dung cần từ 20 đến 10.000 ký tự.");
+
+		JsonNode draft = writeNews(founder, news, "Đêm nhạc gây quỹ");
+		String id = draft.path("id").asString();
+		assertThat(draft.path("status").asString()).isEqualTo("DRAFT");
+		assertThat(draft.path("body").asString()).isEqualTo("Dòng <b>đầu</b> của tin.\n\nDòng hai của tin.");
+		assertThat(draft.path("excerpt").asString()).isEqualTo("Dòng <b>đầu</b> của tin. Dòng hai của tin.");
+		byte[] image = png(30);
+		JsonNode withImage = json(founder.upload(news + "/" + id + "/image", "tin.png", image));
+		String imageUrl = withImage.path("imageUrl").asString();
+		assertNewsClosedToGuests(clubId, id, imageUrl);
+		assertThat(outsider.download(imageUrl).statusCode()).isEqualTo(404);
+		assertThat(founder.download(imageUrl).body()).isEqualTo(image);
+
+		JsonNode published = changeNews(founder, news + "/" + id + "/publication", withImage, 200);
+		assertThat(changeNews(founder, news + "/" + id + "/publication", withImage, 409).path("code").asString())
+			.isEqualTo("VERSION_CONFLICT");
+		assertThat(changeNews(founder, news + "/" + id + "/publication", published, 422).path("code").asString())
+			.isEqualTo("NEWS_ALREADY_PUBLISHED");
+		JsonNode shown = json(anonymous("/public" + news + "/" + id));
+		assertThat(shown.path("body").asString()).isEqualTo(draft.path("body").asString());
+		assertThat(shown.has("author")).isFalse();
+		assertThat(new Session().download(imageUrl).body()).isEqualTo(image);
+
+		JsonNode second = writeNews(founder, news, "Giải cờ vua mùa xuân");
+		String secondId = second.path("id").asString();
+		assertThat(names(json(founder.send("GET", news, null)).path("content"), "id")).containsExactly(secondId, id);
+		changeNews(founder, news + "/" + secondId + "/publication", second, 200);
+		assertThat(names(json(anonymous("/public" + news)).path("content"), "id")).containsExactly(secondId, id);
+		assertThat(names(json(anonymous("/public/clubs/" + clubId)).path("news"), "id")).containsExactly(secondId, id);
+
+		JsonNode hidden = changeNews(founder, news + "/" + id + "/hiding", published, 200);
+		assertThat(hidden.path("hiddenBy").path("fullName").asString()).isEqualTo("Nguyễn An");
+		assertNewsClosedToGuests(clubId, id, imageUrl);
+		assertThat(names(json(founder.send("GET", news + "?status=HIDDEN&q=dem+nhac", null)).path("content"), "id"))
+			.containsExactly(id);
+		assertThat(json(founder.send("GET", news + "?status=HIDDEN&q=co+vua", null)).path("totalElements").asInt())
+			.isZero();
+
+		changeNews(founder, news + "/" + id + "/publication", hidden, 200);
+		assertThat(json(anonymous("/public" + news + "/" + id)).path("publishedAt").asString())
+			.isEqualTo(shown.path("publishedAt").asString());
+		assertThat(names(json(anonymous("/public" + news)).path("content"), "id")).containsExactly(secondId, id);
+	}
+
+	@Test
+	void draftsTakeTheirPlaceAmongPublishedNewsByLastEdit() throws Exception {
+		String marker = UUID.randomUUID().toString().substring(0, 8);
+		Session founder = signUp("news-order-" + marker + "@example.com");
+		String news = "/clubs/" + createClub(founder, "CLB Báo chí " + marker).path("id").asString() + "/news";
+		JsonNode draft = writeNews(founder, news, "Bản nháp viết trước");
+		JsonNode published = writeNews(founder, news, "Tin xuất bản sau");
+		String draftId = draft.path("id").asString();
+		String publishedId = published.path("id").asString();
+		changeNews(founder, news + "/" + publishedId + "/publication", published, 200);
+		assertThat(names(json(founder.send("GET", news, null)).path("content"), "id"))
+			.containsExactly(publishedId, draftId);
+
+		assertThat(founder.send("PATCH", news + "/" + draftId, """
+			{"title": "Bản nháp vừa sửa", "body": "Nội dung đủ dài sau khi sửa.", "version": %d}
+			""".formatted(draft.path("version").asLong())).statusCode()).isEqualTo(200);
+		assertThat(names(json(founder.send("GET", news, null)).path("content"), "id"))
+			.containsExactly(draftId, publishedId);
+	}
+
+	private JsonNode writeNews(Session author, String path, String title) throws Exception {
+		HttpResponse<String> created = author.send("POST", path, """
+			{"title": "%s", "body": "Dòng <b>đầu</b> của tin.\\n\\nDòng hai của tin."}
+			""".formatted(title));
+		assertThat(created.statusCode()).isEqualTo(201);
+		return json(created);
+	}
+
+	private JsonNode changeNews(Session author, String path, JsonNode current, int expectedStatus) throws Exception {
+		HttpResponse<String> response = author.send("POST", path,
+			"{\"version\": %d}".formatted(current.path("version").asLong()));
+		assertThat(response.statusCode()).isEqualTo(expectedStatus);
+		return json(response);
+	}
+
+	private void assertNewsClosedToGuests(String clubId, String newsId, String imageUrl) throws Exception {
+		HttpResponse<String> hidden = anonymous("/public/clubs/" + clubId + "/news/" + newsId);
+		assertThat(hidden.statusCode()).isEqualTo(404);
+		assertThat(json(hidden).path("code").asString()).isEqualTo("NEWS_NOT_FOUND");
+		assertThat(new Session().download(imageUrl).statusCode()).isEqualTo(404);
+		assertThat(names(json(anonymous("/public/clubs/" + clubId + "/news")).path("content"), "id"))
+			.doesNotContain(newsId);
+	}
+
 	private JsonNode createClub(Session founder, String name) throws Exception {
 		HttpResponse<String> created = founder.send("POST", "/clubs", """
 			{"name": "%s", "shortName": "TT", "field": "Khác", "description": "Dùng để kiểm tra luồng CLB."}

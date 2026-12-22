@@ -51,6 +51,14 @@ class ClubGuard {
 		return entry;
 	}
 
+	Club active(UUID clubId) {
+		Club club = find(clubId);
+		if (!club.isActive()) {
+			throw new BusinessException(ErrorCode.CLUB_NOT_FOUND);
+		}
+		return club;
+	}
+
 	Club visible(UUID clubId, UUID viewerId) {
 		Club club = find(clubId);
 		if (!club.isActive() && !isMember(clubId, viewerId)) {
