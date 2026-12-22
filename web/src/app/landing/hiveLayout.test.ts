@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildHive, damp, introProgress, introTotal, isSettled, MAX_TILT, pointerTilt, scrollProgress } from './hiveLayout'
+import { buildHive, damp, IDLE_LIFT, IDLE_SWAY, idleLift, idleSway, introProgress, introTotal, isSettled, MAX_TILT, pointerTilt, scrollProgress } from './hiveLayout'
 
 describe('buildHive', () => {
   const spacing = 1.2
@@ -64,6 +64,27 @@ describe('pointerTilt', () => {
     expect(pointerTilt(500, 250, rect)).toEqual({ x: MAX_TILT, y: MAX_TILT })
     expect(pointerTilt(-2000, -2000, rect)).toEqual({ x: -MAX_TILT, y: -MAX_TILT })
     expect(pointerTilt(0, 0, { ...rect, width: 0 })).toEqual({ x: 0, y: 0 })
+  })
+})
+
+describe('idle motion', () => {
+  const cells = buildHive(2, 1.08)
+  const times = Array.from({ length: 200 }, (_, index) => index * 0.1)
+
+  it('never lifts a cell or turns the hive past its limit', () => {
+    for (const time of times) {
+      expect(Math.abs(idleSway(time))).toBeLessThanOrEqual(IDLE_SWAY)
+      for (const cell of cells) expect(Math.abs(idleLift(cell, time))).toBeLessThanOrEqual(IDLE_LIFT)
+    }
+  })
+
+  it('starts level and spreads from the centre, so each ring rises at its own time', () => {
+    const [centre, inner] = [cells.find((cell) => cell.ring === 0), cells.find((cell) => cell.ring === 1)]
+    if (!centre || !inner) throw new Error('hive is missing a ring')
+    expect(idleSway(0)).toBe(0)
+    expect(idleLift(centre, 0)).toBeCloseTo(0, 10)
+    const peakOf = (cell: typeof centre) => times.reduce((best, time) => (time < 4.5 && idleLift(cell, time) > idleLift(cell, best) ? time : best), 0)
+    expect(peakOf(centre)).toBeLessThan(peakOf(inner))
   })
 })
 

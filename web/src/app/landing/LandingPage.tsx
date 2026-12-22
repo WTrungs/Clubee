@@ -1,37 +1,13 @@
 import { motion } from 'motion/react'
 import { ArrowRight } from 'lucide-react'
-import { lazy, Suspense, useCallback, useState } from 'react'
 import { Link } from 'react-router'
 import { itemVariants, listVariants } from '@/shared/motion/presets'
 import { Button } from '@/shared/ui/Button'
 import { Card } from '@/shared/ui/Card'
 import { LogoMark } from '@/shared/ui/Logo'
 import { ThemeMenu } from '../ThemeMenu'
-import { HiveFallback } from './HiveFallback'
-import { SceneBoundary } from './SceneBoundary'
+import { HiveStage } from './HiveStage'
 import { audiences, features, moreModules, steps, type LandingItem } from './landingContent'
-import { supportsWebGL } from './supportsWebGL'
-
-const HiveScene = lazy(() => import('./HiveScene'))
-
-function HiveStage() {
-  const [failed, setFailed] = useState(() => !supportsWebGL())
-  const fail = useCallback(() => setFailed(true), [])
-  const fallback = <HiveFallback />
-  return (
-    <div className="mx-auto aspect-square w-full max-w-lg">
-      {failed ? (
-        fallback
-      ) : (
-        <SceneBoundary fallback={fallback}>
-          <Suspense fallback={fallback}>
-            <HiveScene onFail={fail} />
-          </Suspense>
-        </SceneBoundary>
-      )}
-    </div>
-  )
-}
 
 function Wordmark() {
   return (

@@ -18,7 +18,7 @@ const sidePoints = (cx: number, cy: number, depth: number) =>
 
 const cells = [...buildHive(2, SPACING)].sort((a, b) => a.z - b.z || a.x - b.x)
 
-const fillOf = (ring: number) => (ring === 0 ? 'fill-brand' : ring === 1 ? 'fill-primary' : 'fill-muted')
+const fillOf = (ring: number) => (ring === 0 ? 'fill-hive-core' : ring === 1 ? 'fill-hive-inner' : 'fill-hive-outer')
 
 export function HiveFallback({ className }: { className?: string }) {
   return (
@@ -27,7 +27,7 @@ export function HiveFallback({ className }: { className?: string }) {
         const depth = depthOf(cell.ring)
         const top = cell.z * SQUASH - depth
         return (
-          <g key={`${cell.q}:${cell.r}`} className="stroke-border" strokeWidth={0.04} strokeLinejoin="round">
+          <g key={`${cell.q}:${cell.r}`} className="stroke-hive-edge" strokeWidth={0.04} strokeLinejoin="round">
             <polygon points={sidePoints(cell.x, top, depth)} className={cn(fillOf(cell.ring), 'opacity-60')} />
             <polygon points={topPoints(cell.x, top)} className={fillOf(cell.ring)} />
           </g>

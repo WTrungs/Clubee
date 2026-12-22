@@ -8,14 +8,14 @@ import {
   LineBasicMaterial,
   LineSegments,
   Mesh,
-  MeshStandardMaterial,
+  MeshLambertMaterial,
   PerspectiveCamera,
   Raycaster,
   Scene,
   Vector2,
   WebGLRenderer,
 } from 'three'
-import { buildHive, damp, introProgress, introTotal, isSettled, pointerTilt, scrollProgress } from './hiveLayout'
+import { buildHive, damp, idleLift, idleSway, introProgress, introTotal, isSettled, pointerTilt, scrollProgress } from './hiveLayout'
 import { useSceneColors, type SceneColors } from './useSceneColors'
 
 const CELL_RADIUS = 1
@@ -31,19 +31,22 @@ const FIT_RADIUS = 5.3
 const CAMERA_FOV = 32
 const MAX_PIXEL_RATIO = 1.75
 const LAMBDA = 7
+const IDLE_LAMBDA = 3
 
 type Motion = { scroll: number; tiltX: number; tiltY: number }
 const MOTION_KEYS: readonly (keyof Motion)[] = ['scroll', 'tiltX', 'tiltY']
 
 interface HiveHandle {
   setColors(colors: SceneColors): void
+  setPaused(paused: boolean): void
 }
 
-export default function HiveScene({ onFail }: { onFail: () => void }) {
+export default function HiveScene({ paused, onFail }: { paused: boolean; onFail: () => void }) {
   const containerRef = useRef<HTMLDivElement>(null)
   const handleRef = useRef<HiveHandle | null>(null)
   const colors = useSceneColors()
   const colorsRef = useRef(colors)
+  const pausedRef = useRef(paused)
   const onFailRef = useRef(onFail)
 
   useEffect(() => {
@@ -54,6 +57,11 @@ export default function HiveScene({ onFail }: { onFail: () => void }) {
     colorsRef.current = colors
     if (colors) handleRef.current?.setColors(colors)
   }, [colors])
+
+  useEffect(() => {
+    pausedRef.current = paused
+    handleRef.current?.setPaused(paused)
+  }, [paused])
 
   useEffect(() => {
     const container = containerRef.current
@@ -73,7 +81,7 @@ export default function HiveScene({ onFail }: { onFail: () => void }) {
 
     const scene = new Scene()
     const camera = new PerspectiveCamera(CAMERA_FOV, 1, 0.1, 100)
-    scene.add(new AmbientLight(undefined, 1.5))
+    scene.add(new AmbientLight(undefined, 1.36))
     const sun = new DirectionalLight(undefined, 2.2)
     sun.position.set(-4, 10, 6)
     scene.add(sun)
@@ -82,9 +90,9 @@ export default function HiveScene({ onFail }: { onFail: () => void }) {
     geometry.translate(0, CELL_HEIGHT / 2, 0)
     const edges = new EdgesGeometry(geometry)
     const materials = {
-      brand: new MeshStandardMaterial({ flatShading: true, roughness: 0.85, metalness: 0 }),
-      primary: new MeshStandardMaterial({ flatShading: true, roughness: 0.85, metalness: 0 }),
-      muted: new MeshStandardMaterial({ flatShading: true, roughness: 0.9, metalness: 0 }),
+      core: new MeshLambertMaterial({ flatShading: true }),
+      inner: new MeshLambertMaterial({ flatShading: true }),
+      outer: new MeshLambertMaterial({ flatShading: true }),
     }
     const lineMaterial = new LineBasicMaterial()
 
@@ -92,7 +100,7 @@ export default function HiveScene({ onFail }: { onFail: () => void }) {
     scene.add(hive)
     const cells = buildHive(2, SPACING)
     const items = cells.map((cell) => {
-      const material = cell.ring === 0 ? materials.brand : cell.ring === 1 ? materials.primary : materials.muted
+      const material = cell.ring === 0 ? materials.core : cell.ring === 1 ? materials.inner : materials.outer
       const mesh = new Mesh(geometry, material)
       mesh.add(new LineSegments(edges, lineMaterial))
       hive.add(mesh)
@@ -109,6 +117,11 @@ export default function HiveScene({ onFail }: { onFail: () => void }) {
     const target: Motion = { scroll: 0, tiltX: 0, tiltY: 0 }
     const current: Motion = { scroll: 0, tiltX: 0, tiltY: 0 }
     let hovered = -1
+    let hovering = false
+    let lastPointer: { x: number; y: number } | null = null
+    let idlePaused = pausedRef.current
+    let idleTime = 0
+    let idleWeight = 0
     let frame = 0
     let lastTime = 0
     let visible = true
@@ -133,7 +146,19 @@ export default function HiveScene({ onFail }: { onFail: () => void }) {
         else moving = true
       }
 
-      hive.rotation.set(current.tiltX + current.scroll * SCROLL_TILT, current.scroll * SCROLL_TURN, -current.tiltY)
+      const idleTarget = introDone && !reduced && !idlePaused && !hovering ? 1 : 0
+      idleWeight = reduced ? 0 : damp(idleWeight, idleTarget, IDLE_LAMBDA, dt)
+      if (isSettled(idleWeight, idleTarget)) idleWeight = idleTarget
+      if (idleWeight > 0 || idleTarget > 0) {
+        idleTime += dt
+        moving = true
+      }
+
+      hive.rotation.set(
+        current.tiltX + current.scroll * SCROLL_TILT,
+        current.scroll * SCROLL_TURN + idleWeight * idleSway(idleTime),
+        -current.tiltY,
+      )
       const spread = 1 + current.scroll * SCROLL_SPREAD
 
       items.forEach((item, index) => {
@@ -145,7 +170,7 @@ export default function HiveScene({ onFail }: { onFail: () => void }) {
         else moving = true
         const size = Math.max(rise, 0.001)
         mesh.scale.set(size, heightOf(cell.ring) * size, size)
-        mesh.position.set(cell.x * spread, (1 - rise) * INTRO_DROP + item.lift, cell.z * spread)
+        mesh.position.set(cell.x * spread, (1 - rise) * INTRO_DROP + item.lift + idleWeight * idleLift(cell, idleTime), cell.z * spread)
       })
 
       renderer.render(scene, camera)
@@ -171,38 +196,50 @@ export default function HiveScene({ onFail }: { onFail: () => void }) {
     }
 
     const setColors = (next: SceneColors) => {
-      materials.brand.color.setHex(next.brand)
-      materials.primary.color.setHex(next.primary)
-      materials.muted.color.setHex(next.muted)
-      lineMaterial.color.setHex(next.border)
+      materials.core.color.setHex(next.core)
+      materials.inner.color.setHex(next.inner)
+      materials.outer.color.setHex(next.outer)
+      lineMaterial.color.setHex(next.edge)
       requestRender()
     }
-    handleRef.current = { setColors }
+    const setPaused = (next: boolean) => {
+      idlePaused = next
+      requestRender()
+    }
+    handleRef.current = { setColors, setPaused }
     if (colorsRef.current) setColors(colorsRef.current)
+
+    const followPointer = (x: number, y: number) => {
+      const rect = container.getBoundingClientRect()
+      const tilt = pointerTilt(x, y, rect)
+      target.tiltX = tilt.x
+      target.tiltY = tilt.y
+      hovering = container.contains(document.elementFromPoint(x, y))
+      hovered = -1
+      if (hovering) {
+        pointer.set(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1)
+        raycaster.setFromCamera(pointer, camera)
+        const [hit] = raycaster.intersectObjects(meshes, false)
+        if (hit) hovered = items.findIndex((item) => item.mesh === hit.object)
+      }
+    }
 
     const onScroll = () => {
       target.scroll = reduced ? 0 : scrollProgress(-window.scrollY, window.innerHeight)
+      if (lastPointer) followPointer(lastPointer.x, lastPointer.y)
       requestRender()
     }
 
     const onPointerMove = (event: PointerEvent) => {
       if (reduced || !hoverQuery.matches || event.pointerType !== 'mouse') return
-      const rect = container.getBoundingClientRect()
-      const tilt = pointerTilt(event.clientX, event.clientY, rect)
-      target.tiltX = tilt.x
-      target.tiltY = tilt.y
-      const inside = event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom
-      hovered = -1
-      if (inside) {
-        pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1)
-        raycaster.setFromCamera(pointer, camera)
-        const [hit] = raycaster.intersectObjects(meshes, false)
-        if (hit) hovered = items.findIndex((item) => item.mesh === hit.object)
-      }
+      lastPointer = { x: event.clientX, y: event.clientY }
+      followPointer(event.clientX, event.clientY)
       requestRender()
     }
 
     const onPointerLeave = () => {
+      lastPointer = null
+      hovering = false
       target.tiltX = 0
       target.tiltY = 0
       hovered = -1

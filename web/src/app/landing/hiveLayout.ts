@@ -68,6 +68,19 @@ export function pointerTilt(pointerX: number, pointerY: number, rect: { left: nu
   return { x: ny * MAX_TILT, y: nx * MAX_TILT }
 }
 
+const TURN = Math.PI * 2
+const IDLE_WAVE_SECONDS = 4.5
+const IDLE_WAVE_LENGTH = 5.6
+const IDLE_SWAY_SECONDS = 16
+
+export const IDLE_LIFT = 0.16
+export const IDLE_SWAY = (6 * Math.PI) / 180
+
+export const idleLift = (cell: Pick<HiveCell, 'x' | 'z'>, time: number) =>
+  IDLE_LIFT * Math.sin(TURN * (time / IDLE_WAVE_SECONDS - Math.hypot(cell.x, cell.z) / IDLE_WAVE_LENGTH))
+
+export const idleSway = (time: number) => IDLE_SWAY * Math.sin((TURN * time) / IDLE_SWAY_SECONDS)
+
 export const damp = (current: number, target: number, lambda: number, dt: number) => current + (target - current) * (1 - Math.exp(-lambda * dt))
 
 export const SETTLE_EPSILON = 1e-4

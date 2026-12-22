@@ -1,17 +1,17 @@
 import { useMemo, useSyncExternalStore } from 'react'
 
 export interface SceneColors {
-  brand: number
-  primary: number
-  muted: number
-  border: number
+  core: number
+  inner: number
+  outer: number
+  edge: number
 }
 
 const TOKENS: Record<keyof SceneColors, string> = {
-  brand: '--brand',
-  primary: '--primary',
-  muted: '--muted',
-  border: '--border',
+  core: '--hive-core',
+  inner: '--hive-inner',
+  outer: '--hive-outer',
+  edge: '--hive-edge',
 }
 
 const WATCHED_ATTRIBUTES = ['class', 'data-accent', 'data-shell']
@@ -26,9 +26,9 @@ export function parseHexColor(value: string): number | null {
 export function parseSceneColors(snapshot: string): SceneColors | null {
   const values = snapshot.split('|')
   if (values.length !== 4) return null
-  const [brand, primary, muted, border] = values.map(parseHexColor)
-  if (brand == null || primary == null || muted == null || border == null) return null
-  return { brand, primary, muted, border }
+  const [core, inner, outer, edge] = values.map(parseHexColor)
+  if (core == null || inner == null || outer == null || edge == null) return null
+  return { core, inner, outer, edge }
 }
 
 function readSnapshot(): string {

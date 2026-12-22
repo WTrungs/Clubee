@@ -14,8 +14,8 @@ describe('parseHexColor', () => {
 })
 
 describe('parseSceneColors', () => {
-  it('maps brand, primary, muted and border in order', () => {
-    expect(parseSceneColors('#0f1b33|#0b5fbf|#eef1f5|#dce1e8')).toEqual({ brand: 0x0f1b33, primary: 0x0b5fbf, muted: 0xeef1f5, border: 0xdce1e8 })
+  it('maps the core, inner, outer and edge colours in order', () => {
+    expect(parseSceneColors('#0f1b33|#0b5fbf|#eef1f5|#dce1e8')).toEqual({ core: 0x0f1b33, inner: 0x0b5fbf, outer: 0xeef1f5, edge: 0xdce1e8 })
   })
 
   it('gives up when any token is missing so the scene keeps its last colours', () => {
