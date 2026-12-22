@@ -31,4 +31,15 @@ public interface TaskStatisticsRepository extends Repository<Task, UUID> {
 	OpenTaskTotals countOpen(@Param("clubId") UUID clubId, @Param("ownerId") UUID ownerId,
 		@Param("open") Collection<TaskStatus> open, @Param("now") Instant now);
 
+	@Query("""
+		select new com.clubee.server.modules.task.repository.SubcommitteeTaskCount(t.scopeId, t.ownerId, t.status,
+			count(t), count(case when t.dueAt < :now then 1 end))
+		from Task t
+		where t.clubId = :clubId and t.scopeType = 'SUBCOMMITTEE' and t.scopeId in :subcommitteeIds
+			and t.status <> 'CANCELLED'
+		group by t.scopeId, t.ownerId, t.status
+		""")
+	List<SubcommitteeTaskCount> countBySubcommittee(@Param("clubId") UUID clubId,
+		@Param("subcommitteeIds") Collection<UUID> subcommitteeIds, @Param("now") Instant now);
+
 }

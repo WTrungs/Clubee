@@ -690,7 +690,7 @@ public class EventAttendanceService {
 		return row.record() != null && filter.equals(row.record().status());
 	}
 
-	private static List<LocalDate> daysOf(EventAttendanceInfo event) {
+	static List<LocalDate> daysOf(EventAttendanceInfo event) {
 		LocalDate start = event.startAt().atZone(VN_ZONE).toLocalDate();
 		LocalDate end = event.endAt().atZone(VN_ZONE).toLocalDate();
 		List<LocalDate> result = new ArrayList<>();
@@ -748,7 +748,7 @@ public class EventAttendanceService {
 		return ZonedDateTime.of(day, startTime, VN_ZONE).toInstant();
 	}
 
-	private static Instant opensAtOf(EventAttendanceInfo event, LocalDate day, ClubAttendanceSettings settings) {
+	static Instant opensAtOf(EventAttendanceInfo event, LocalDate day, ClubAttendanceSettings settings) {
 		LocalDate firstDay = event.startAt().atZone(VN_ZONE).toLocalDate();
 		if (day.equals(firstDay)) {
 			return event.startAt().minus(Duration.ofMinutes(settings.attendanceLeadMinutes()));

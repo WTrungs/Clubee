@@ -99,7 +99,7 @@ class AttendanceStatisticsService implements AttendanceStatistics {
 		return at.atZone(ClockConfig.ZONE).toLocalDate();
 	}
 
-	private static AttendanceTally tallyOf(Map<AttendanceStatus, Long> counts) {
+	static AttendanceTally tallyOf(Map<AttendanceStatus, Long> counts) {
 		return AttendanceTally.of(counts.getOrDefault(AttendanceStatus.PRESENT, 0L),
 			counts.getOrDefault(AttendanceStatus.LATE, 0L), counts.getOrDefault(AttendanceStatus.EXCUSED, 0L),
 			counts.getOrDefault(AttendanceStatus.ABSENT, 0L));

@@ -5,18 +5,25 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
 import com.clubee.server.modules.finance.api.ClubFinanceTotals;
+import com.clubee.server.modules.finance.api.EventFundTotals;
 import com.clubee.server.modules.finance.api.PersonalDues;
+import com.clubee.server.modules.finance.entity.AdvanceStatus;
 import com.clubee.server.modules.finance.entity.DuesCampaign;
 import com.clubee.server.modules.finance.entity.DuesItem;
 import com.clubee.server.modules.finance.entity.Flow;
+import com.clubee.server.modules.finance.entity.Fund;
 import com.clubee.server.modules.finance.entity.FundKind;
+import com.clubee.server.modules.finance.repository.AdvanceRepository;
 import com.clubee.server.modules.finance.repository.DuesCampaignRepository;
 import com.clubee.server.modules.finance.repository.DuesItemRepository;
 import com.clubee.server.modules.finance.repository.FinanceTransactionRepository;
 import com.clubee.server.modules.finance.repository.FlowTotal;
+import com.clubee.server.modules.finance.repository.FundFlowTotals;
 import com.clubee.server.modules.finance.repository.FundKindBalance;
+import com.clubee.server.modules.finance.repository.FundRepository;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -41,6 +48,12 @@ class FinanceStatisticsServiceTest {
 
 	@Mock
 	private DuesItemRepository itemRepository;
+
+	@Mock
+	private FundRepository fundRepository;
+
+	@Mock
+	private AdvanceRepository advanceRepository;
 
 	@InjectMocks
 	private FinanceStatisticsService service;
@@ -95,6 +108,26 @@ class FinanceStatisticsServiceTest {
 
 		assertThat(service.duesOf(CLUB_ID, accountId, FROM, TO)).extracting(PersonalDues::name)
 			.containsExactly("Áo CLB", "Quỹ học kỳ");
+	}
+
+	@Test
+	void eventFundSeparatesPostedFlowsFromPendingOnes() {
+		UUID eventId = UUID.randomUUID();
+		Fund fund = FinanceFixtures.generalFund();
+		when(fundRepository.findByEventId(eventId)).thenReturn(Optional.of(fund));
+		when(transactionRepository.flowsOf(fund.getId())).thenReturn(new FundFlowTotals(300_000L, 100_000L, 2L, 50_000L));
+		when(advanceRepository.countByFundIdAndStatusIn(fund.getId(), AdvanceStatus.OPEN)).thenReturn(1L);
+
+		assertThat(service.eventFund(eventId))
+			.contains(new EventFundTotals(200_000, 300_000, 100_000, 2, 50_000, 1));
+	}
+
+	@Test
+	void eventWithoutFundHasNoTotals() {
+		UUID eventId = UUID.randomUUID();
+		when(fundRepository.findByEventId(eventId)).thenReturn(Optional.empty());
+
+		assertThat(service.eventFund(eventId)).isEmpty();
 	}
 
 	private static DuesCampaign campaign(String name, long amount, LocalDate dueOn) {

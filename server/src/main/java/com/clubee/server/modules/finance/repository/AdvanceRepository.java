@@ -24,6 +24,8 @@ public interface AdvanceRepository extends Repository<Advance, UUID> {
 
 	boolean existsByFundIdAndRequesterId(UUID fundId, UUID requesterId);
 
+	long countByFundIdAndStatusIn(UUID fundId, Collection<AdvanceStatus> statuses);
+
 	long countByClubIdAndStatusInAndSettleByBefore(UUID clubId, Collection<AdvanceStatus> statuses,
 		LocalDate date);
 

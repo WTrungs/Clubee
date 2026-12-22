@@ -24,6 +24,8 @@ public interface FundRepository extends Repository<Fund, UUID> {
 
 	List<Fund> findByIdIn(Collection<UUID> ids);
 
+	Optional<Fund> findByEventId(UUID eventId);
+
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select f from Fund f where f.id = :id")
 	Optional<Fund> lockById(@Param("id") UUID id);

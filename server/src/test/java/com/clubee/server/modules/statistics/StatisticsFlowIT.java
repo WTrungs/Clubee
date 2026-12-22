@@ -78,6 +78,30 @@ class StatisticsFlowIT {
 			now(), now(), 0)
 		""";
 
+	private static final String INSERT_ADVANCE = """
+		INSERT INTO advance (id, club_id, fund_id, requester_id, amount, purpose, category, settle_by, status,
+			pending_lines, confirmed_amount, created_at, updated_at, version)
+		VALUES (gen_random_uuid(), ?, ?, ?, 90000, 'Mua nước uống', 'FOOD', ?, 'PROPOSED', 0, 0, now(), now(), 0)
+		""";
+
+	private static final String INSERT_GUEST = """
+		INSERT INTO event_registration (id, event_id, club_id, guest_full_name, guest_email, guest_code, status,
+			registered_at, created_at, updated_at, version)
+		VALUES (?, ?, ?, 'Khách Mời', ?, ?, ?, now(), now(), now(), 0)
+		""";
+
+	private static final String INSERT_CHECK_IN = """
+		INSERT INTO event_guest_checkin (id, event_id, club_id, day_date, registration_id, checked_in_by, checked_in_at,
+			created_at, updated_at, version)
+		VALUES (gen_random_uuid(), ?, ?, ?, ?, ?, now(), now(), now(), 0)
+		""";
+
+	private static final String INSERT_COHOST = """
+		INSERT INTO event_cohost (id, event_id, host_club_id, cohost_club_id, cohost_club_name, status, invited_by,
+			invited_at, created_at, updated_at, version)
+		VALUES (gen_random_uuid(), ?, ?, ?, 'CLB Kịch', 'ACCEPTED', ?, now(), now(), now(), 0)
+		""";
+
 	private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
 	@LocalServerPort
@@ -278,6 +302,131 @@ class StatisticsFlowIT {
 			assertThat(error(activities.an, path + "?format=xlsx&period=YEAR&clubId=" + activities.clubId))
 				.isEqualTo("400 VALIDATION");
 		}
+	}
+
+	@Test
+	void eventReportFollowsRoleAndStatus() throws Exception {
+		Activities activities = runActivities();
+		UUID club = UUID.fromString(activities.clubId);
+		UUID eventId = UUID.fromString(activities.eventId);
+		runFinance(activities);
+		addPendingEventMoney(activities);
+		addGuests(activities);
+		addSubcommitteeTasks(activities);
+		Session partner = signUp("stat-partner-" + UUID.randomUUID() + "@example.com", "Vũ Đồng Tổ Chức");
+		UUID partnerClub = UUID.fromString(created(partner, "/clubs", """
+			{"name": "CLB Kịch %s", "shortName": "KI", "field": "Văn nghệ", "description": "Câu lạc bộ đồng tổ chức."}
+			""".formatted(UUID.randomUUID().toString().substring(0, 8))));
+		jdbcTemplate.update(INSERT_COHOST, eventId, club, partnerClub, accountId(activities.president));
+		Session outsider = signUp("stat-stranger-" + UUID.randomUUID() + "@example.com", "Hoàng Người Lạ");
+		Session member = signUp("stat-member-" + UUID.randomUUID() + "@example.com", "Bùi Thành Viên");
+		join(club, member);
+		String event = "/clubs/" + activities.clubId + "/events/" + activities.eventId;
+		String report = event + "/report";
+		jdbcTemplate.update("UPDATE club_event SET status = 'APPROVED', lead_account_id = ? WHERE id = ?",
+			accountId(activities.binh), eventId);
+
+		JsonNode body = ok(activities.binh, "GET", report, null);
+		assertThat(numbers(body.path("registrations"), "capacity", "confirmed", "waitlisted", "reconfirmPending",
+			"cancelled", "guests", "guestsCheckedIn")).containsExactly(50L, 2L, 1L, 0L, 1L, 2L, 1L);
+		List<String> days = new ArrayList<>();
+		body.path("attendance").forEach(day -> days.add(day.path("day").asString() + " " + day.path("closed").asString()
+			+ " " + day.path("expected").asLong() + " "
+			+ numbers(day.path("tally"), "present", "late", "excused", "absent", "total")));
+		assertThat(days).containsExactly(activities.eventDays.getFirst() + " true 1 [1, 0, 0, 0, 1]",
+			activities.eventDays.getLast() + " true 1 [0, 0, 0, 1, 1]");
+		JsonNode logistics = body.path("tasks").path("subcommittees").get(0);
+		assertThat(body.path("tasks").path("subcommittees").size()).isEqualTo(1);
+		assertThat(logistics.path("name").asString()).isEqualTo("Hậu cần");
+		assertThat(numbers(logistics.path("counts"), "total", "assigned", "inProgress", "pendingReview", "done",
+			"overdue")).containsExactly(3L, 2L, 0L, 0L, 1L, 1L);
+		assertThat(body.path("tasks").path("total")).isEqualTo(logistics.path("counts"));
+		List<String> staff = new ArrayList<>();
+		body.path("staff").forEach(row -> staff.add(row.path("person").path("fullName").asString() + " "
+			+ row.path("role").asString() + " " + row.path("subcommitteeName").asString("-") + " "
+			+ numbers(row, "open", "done", "overdue", "presentDays", "days")));
+		assertThat(staff).containsExactly("Đỗ Thị Bình LEAD - [0, 0, 0, 0, 2]",
+			"Nguyễn Văn An MEMBER Hậu cần [2, 1, 1, 1, 2]");
+		assertThat(numbers(body.path("fund"), "balance", "income", "expense", "pendingCount", "pendingAmount",
+			"openAdvanceCount")).containsExactly(200_000L, 300_000L, 100_000L, 2L, 50_000L, 1L);
+		assertThat(ok(activities.president, "GET", report, null)).isEqualTo(body);
+
+		for (Session organizer : List.of(activities.an, partner)) {
+			JsonNode limited = ok(organizer, "GET", report, null);
+			assertThat(limited.path("staff").isNull()).isTrue();
+			assertThat(limited.path("fund").path("pendingCount").isNull()).isTrue();
+			assertThat(limited.path("fund").path("pendingAmount").isNull()).isTrue();
+			assertThat(limited.path("fund").path("balance").asLong()).isEqualTo(200_000);
+			assertThat(limited.path("tasks")).isEqualTo(body.path("tasks"));
+			assertThat(ok(organizer, "GET", event, null).path("allowedActions").toString()).contains("VIEW_REPORT");
+			HttpResponse<byte[]> file = organizer.download(report + "/export?format=xlsx");
+			assertThat(file.statusCode()).isEqualTo(200);
+			assertThat(ExportReader.sheets(file.body()))
+				.containsExactly("Tổng quan", "Điểm danh", "Việc theo tiểu ban");
+		}
+		assertThat(exportAudits(club)).isZero();
+		assertThat(error(member, report)).isEqualTo("403 FORBIDDEN");
+		assertThat(error(member, report + "/export?format=docx")).isEqualTo("403 FORBIDDEN");
+		assertThat(error(outsider, report)).isEqualTo("404 EVENT_NOT_FOUND");
+		assertThat(error(outsider, report + "/export?format=docx")).isEqualTo("404 EVENT_NOT_FOUND");
+		assertThat(error(activities.president, report + "/export?format=docx")).isEqualTo("400 VALIDATION");
+
+		jdbcTemplate.update("UPDATE club_event SET status = 'CLOSED' WHERE id = ?", eventId);
+		assertThat(ok(activities.president, "GET", report, null)).isEqualTo(body);
+		HttpResponse<byte[]> file = activities.president.download(report + "/export?format=xlsx");
+		assertThat(file.statusCode()).isEqualTo(200);
+		assertThat(file.headers().firstValue("Content-Disposition").orElseThrow())
+			.contains("bao-cao-su-kien-hoi-trai-");
+		assertThat(ExportReader.table(file.body(), "Tổng quan")).contains(List.of("Khách mời đã có mặt", "1"),
+			List.of("Việc quá hạn", "1"), List.of("Số dư quỹ", "200000"));
+		assertThat(ExportReader.table(file.body(), "Điểm danh")).contains(
+			List.of(activities.eventDays.getFirst().format(DAY), "Có", "1", "1", "0", "0", "0", "100%"));
+		assertThat(ExportReader.table(file.body(), "Nhân sự BTC")).contains(
+			List.of("Nguyễn Văn An", "Hậu cần", "2", "1", "1", "1/2"));
+		assertThat(exportAudits(club)).isEqualTo(1);
+		assertThat(error(activities.binh, report)).isEqualTo("403 FORBIDDEN");
+		assertThat(error(activities.an, report)).isEqualTo("403 FORBIDDEN");
+		assertThat(error(partner, report)).isEqualTo("404 EVENT_NOT_FOUND");
+	}
+
+	private void addPendingEventMoney(Activities activities) {
+		LocalDate today = LocalDate.now(ClockConfig.ZONE);
+		UUID fund = jdbcTemplate.queryForObject("SELECT id FROM fund WHERE event_id = ?", UUID.class,
+			UUID.fromString(activities.eventId));
+		transact(activities, fund, null, "EXPENSE", "OUT", 40_000, "FOOD", today, "PROPOSED");
+		transact(activities, fund, null, "EXPENSE", "OUT", 10_000, "PRINTING", today, "PROPOSED");
+		jdbcTemplate.update(INSERT_ADVANCE, UUID.fromString(activities.clubId), fund, accountId(activities.an),
+			today.plusDays(7));
+	}
+
+	private void addGuests(Activities activities) {
+		UUID eventId = UUID.fromString(activities.eventId);
+		UUID club = UUID.fromString(activities.clubId);
+		for (String status : List.of("CONFIRMED", "WAITLISTED", "CANCELLED")) {
+			UUID registration = UUID.randomUUID();
+			jdbcTemplate.update(INSERT_GUEST, registration, eventId, club, registration + "@example.com",
+				registration.toString(), status);
+			if (!status.equals("WAITLISTED")) {
+				activities.eventDays.forEach(day -> jdbcTemplate.update(INSERT_CHECK_IN, eventId, club, day, registration,
+					accountId(activities.president)));
+			}
+		}
+	}
+
+	private void addSubcommitteeTasks(Activities activities) throws Exception {
+		UUID subcommittee = jdbcTemplate.queryForObject("SELECT id FROM event_subcommittee WHERE event_id = ?",
+			UUID.class, UUID.fromString(activities.eventId));
+		String overdue = planTask(activities, "Mượn lều");
+		makeOverdue(overdue);
+		String cancelled = planTask(activities, "Thuê loa");
+		jdbcTemplate.update("UPDATE club_task SET status = 'CANCELLED' WHERE id = ?", UUID.fromString(cancelled));
+		for (String task : List.of(runTask(activities, "Chuẩn bị nước", false), planTask(activities, "Dựng trại"),
+			overdue, cancelled)) {
+			jdbcTemplate.update("UPDATE club_task SET scope_type = 'SUBCOMMITTEE', scope_id = ? WHERE id = ?",
+				subcommittee, UUID.fromString(task));
+		}
+		jdbcTemplate.update("UPDATE club_task SET scope_type = 'EVENT', scope_id = ? WHERE id = ?",
+			UUID.fromString(activities.eventId), UUID.fromString(planTask(activities, "Họp tổng kết")));
 	}
 
 	private void openDues(Activities activities, LocalDate dueOn) throws Exception {

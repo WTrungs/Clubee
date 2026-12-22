@@ -24,4 +24,13 @@ public interface EventStatisticsRepository extends Repository<Event, UUID> {
 		""")
 	List<EventNameRow> findNames(@Param("eventIds") Collection<UUID> eventIds);
 
+	@Query("""
+		select new com.clubee.server.modules.event.repository.RegistrationStatusCount(r.status, count(r),
+			count(case when r.accountId is null then 1 end))
+		from EventRegistration r
+		where r.eventId = :eventId
+		group by r.status
+		""")
+	List<RegistrationStatusCount> countRegistrations(@Param("eventId") UUID eventId);
+
 }

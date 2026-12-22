@@ -1,20 +1,26 @@
 package com.clubee.server.modules.finance.service;
 
 import com.clubee.server.modules.finance.api.ClubFinanceTotals;
+import com.clubee.server.modules.finance.api.EventFundTotals;
 import com.clubee.server.modules.finance.api.FinanceStatistics;
 import com.clubee.server.modules.finance.api.PersonalDues;
+import com.clubee.server.modules.finance.entity.AdvanceStatus;
 import com.clubee.server.modules.finance.entity.DuesCampaign;
 import com.clubee.server.modules.finance.entity.Flow;
 import com.clubee.server.modules.finance.entity.FundKind;
+import com.clubee.server.modules.finance.repository.AdvanceRepository;
 import com.clubee.server.modules.finance.repository.DuesCampaignRepository;
 import com.clubee.server.modules.finance.repository.DuesItemRepository;
 import com.clubee.server.modules.finance.repository.FinanceTransactionRepository;
 import com.clubee.server.modules.finance.repository.FlowTotal;
+import com.clubee.server.modules.finance.repository.FundFlowTotals;
 import com.clubee.server.modules.finance.repository.FundKindBalance;
+import com.clubee.server.modules.finance.repository.FundRepository;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -31,6 +37,10 @@ class FinanceStatisticsService implements FinanceStatistics {
 	private final DuesCampaignRepository campaignRepository;
 
 	private final DuesItemRepository itemRepository;
+
+	private final FundRepository fundRepository;
+
+	private final AdvanceRepository advanceRepository;
 
 	@Override
 	@Transactional(readOnly = true)
@@ -62,6 +72,17 @@ class FinanceStatisticsService implements FinanceStatistics {
 			.sorted(Comparator.comparing(PersonalDues::dueOn).reversed()
 				.thenComparing(PersonalDues::name, DuesService.nameOrder()))
 			.toList();
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public Optional<EventFundTotals> eventFund(UUID eventId) {
+		return fundRepository.findByEventId(eventId).map(fund -> {
+			FundFlowTotals flows = transactionRepository.flowsOf(fund.getId());
+			return new EventFundTotals(flows.income() - flows.expense(), flows.income(), flows.expense(),
+				flows.pendingCount(), flows.pendingAmount(),
+				advanceRepository.countByFundIdAndStatusIn(fund.getId(), AdvanceStatus.OPEN));
+		});
 	}
 
 }

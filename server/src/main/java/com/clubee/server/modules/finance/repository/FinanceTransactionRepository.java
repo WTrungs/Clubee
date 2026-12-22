@@ -71,6 +71,24 @@ public interface FinanceTransactionRepository
 		return balancesByKind(clubId, TransactionStatus.POSTED, Flow.OUT);
 	}
 
+	@Query("""
+		select new com.clubee.server.modules.finance.repository.FundFlowTotals(
+			coalesce(sum(case when t.status = :posted and (t.fundId <> :fundId or t.direction <> :out)
+				then t.amount else 0 end), 0L),
+			coalesce(sum(case when t.status = :posted and t.fundId = :fundId and t.direction = :out
+				then t.amount else 0 end), 0L),
+			count(case when t.fundId = :fundId and t.status in :pending then 1 end),
+			coalesce(sum(case when t.fundId = :fundId and t.status in :pending then t.amount else 0 end), 0L))
+		from FinanceTransaction t
+		where t.fundId = :fundId or t.targetFundId = :fundId
+		""")
+	FundFlowTotals flowsOf(@Param("fundId") UUID fundId, @Param("posted") TransactionStatus posted,
+		@Param("pending") Collection<TransactionStatus> pending, @Param("out") Flow out);
+
+	default FundFlowTotals flowsOf(UUID fundId) {
+		return flowsOf(fundId, TransactionStatus.POSTED, TransactionStatus.PENDING, Flow.OUT);
+	}
+
 	@Query("select distinct t.proposerId from FinanceTransaction t where t.clubId = :clubId")
 	List<UUID> findProposerIdsByClubId(@Param("clubId") UUID clubId);
 

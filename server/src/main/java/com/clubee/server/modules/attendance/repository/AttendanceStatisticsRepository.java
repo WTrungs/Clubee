@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
@@ -67,5 +68,19 @@ public interface AttendanceStatisticsRepository extends Repository<SessionAttend
 		""")
 	List<StatusCount> countEventStatuses(@Param("clubId") UUID clubId, @Param("accountId") UUID accountId,
 		@Param("from") LocalDate from, @Param("to") LocalDate to);
+
+	@Query("""
+		select new com.clubee.server.modules.attendance.repository.EventDayRecord(r.accountId, r.dayDate, r.status,
+			r.extra)
+		from EventAttendanceRecord r
+		where r.eventId = :eventId
+		""")
+	List<EventDayRecord> findEventRecords(@Param("eventId") UUID eventId);
+
+	@Query("select d.dayDate from EventAttendanceDay d where d.eventId = :eventId and d.closedAt is not null")
+	Set<LocalDate> findClosedDays(@Param("eventId") UUID eventId);
+
+	@Query("select distinct c.registrationId from EventGuestCheckIn c where c.eventId = :eventId")
+	Set<UUID> findCheckedInRegistrations(@Param("eventId") UUID eventId);
 
 }
