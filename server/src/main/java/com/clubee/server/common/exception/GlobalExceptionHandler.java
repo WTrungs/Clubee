@@ -34,7 +34,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 			.toList();
 		ProblemDetail problem = problemFactory.withErrors(problemFactory.create(ex.getErrorCode(), ex.getStatus(), ex.getArgs()), errors);
 		if (ex.getDetailKey() != null) {
-			problem.setDetail(problemFactory.message(ex.getDetailKey()));
+			problem.setDetail(problemFactory.message(ex.getDetailKey(), ex.getDetailArgs()));
 		}
 		return ResponseEntity.status(ex.getStatus()).body(problem);
 	}

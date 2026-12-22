@@ -64,6 +64,10 @@ public class TransactionService {
 
 	private final AccountDirectory accountDirectory;
 
+	private final FinanceAudit financeAudit;
+
+	private final FinanceNotices notices;
+
 	private final Clock clock;
 
 	@Transactional(readOnly = true)
@@ -119,6 +123,7 @@ public class TransactionService {
 			case EXPENSE -> proposeExpense(viewer, fund, request);
 			default -> createAdjustment(viewer, fund, request);
 		};
+		financeAudit.created(created, fund, accountId);
 		return views.detail(viewer, created, null);
 	}
 
@@ -171,6 +176,7 @@ public class TransactionService {
 			request.amount(), category.orElseThrow(), Inputs.trim(request.description()), viewer.accountId(),
 			LocalDate.now(clock), Instant.now(clock)));
 		vouchers.attachToTransaction(attachments, transaction.getId(), AttachmentPurpose.CREATION);
+		notices.expenseProposed(transaction, fund, viewer.accountId());
 		return transaction;
 	}
 
@@ -197,6 +203,9 @@ public class TransactionService {
 			original, direction.orElseThrow(), request.amount(), reason, viewer.accountId(), LocalDate.now(clock),
 			Instant.now(clock)));
 		vouchers.attachToTransaction(attachments, transaction.getId(), AttachmentPurpose.CREATION);
+		if (transaction.isAdjustmentDecrease()) {
+			notices.decreaseProposed(transaction, original, fund, viewer.accountId());
+		}
 		return transaction;
 	}
 

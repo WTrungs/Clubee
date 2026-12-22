@@ -8,6 +8,9 @@ import com.clubee.server.common.response.PageResponse;
 import com.clubee.server.common.response.Pages;
 import com.clubee.server.common.text.QueryParams;
 import com.clubee.server.common.text.SearchText;
+import com.clubee.server.modules.audit.api.AuditObjectType;
+import com.clubee.server.modules.audit.api.AuditRecord;
+import com.clubee.server.modules.audit.api.AuditTrail;
 import com.clubee.server.modules.club.api.ClubQuery;
 import com.clubee.server.modules.contribution.dto.AdjustContributionRequest;
 import com.clubee.server.modules.contribution.dto.ContributionMemberPageResponse;
@@ -26,6 +29,10 @@ import com.clubee.server.modules.contribution.repository.SourceTotalRow;
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipQuery;
 import com.clubee.server.modules.member.api.MembershipView;
+import com.clubee.server.modules.notification.api.Notice;
+import com.clubee.server.modules.notification.api.NotificationCategory;
+import com.clubee.server.modules.notification.api.NotificationTarget;
+import com.clubee.server.modules.notification.api.Notifier;
 import com.clubee.server.modules.org.api.Permission;
 import com.clubee.server.modules.report.api.ReportPeriodApi;
 import com.clubee.server.modules.report.api.ReportPeriodQuery;
@@ -35,6 +42,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -57,6 +65,8 @@ public class ContributionService {
 
 	static final int REASON_MAX = 500;
 
+	static final String ADJUST_CONTRIBUTION = "ADJUST_CONTRIBUTION";
+
 	private final ContributionGate gate;
 
 	private final ContributionRecordRepository recordRepository;
@@ -68,6 +78,10 @@ public class ContributionService {
 	private final ReportPeriodApi periodApi;
 
 	private final ContributionPeople people;
+
+	private final AuditTrail auditTrail;
+
+	private final Notifier notifier;
 
 	private final Clock clock;
 
@@ -88,7 +102,17 @@ public class ContributionService {
 		errors.throwIfAny();
 		ContributionRecord record = recordRepository.save(ContributionRecord.manual(clubId, target.orElseThrow(),
 			points.orElseThrow(), reason, accountId, Instant.now(clock)));
-		return toResponse(record, people.of(List.of(record.getAccountId(), accountId)));
+		Map<UUID, PersonRefResponse> names = people.of(List.of(record.getAccountId(), accountId));
+		Map<String, Object> after = new LinkedHashMap<>();
+		after.put("userId", record.getAccountId().toString());
+		after.put("points", record.getPoints());
+		auditTrail.record(new AuditRecord(clubId, accountId, ADJUST_CONTRIBUTION, AuditObjectType.CONTRIBUTION,
+			record.getId().toString(), names.get(record.getAccountId()).fullName(), null, after, reason));
+		int adjusted = record.getPoints();
+		notifier.notify(List.of(record.getAccountId()), new Notice(clubId, NotificationCategory.MEMBERSHIP,
+			"Bạn được " + (adjusted > 0 ? "cộng" : "trừ") + " " + Math.abs(adjusted) + " điểm đóng góp",
+			"Lý do: " + reason, NotificationTarget.contribution(clubId), accountId));
+		return toResponse(record, names);
 	}
 
 	@Transactional(readOnly = true)

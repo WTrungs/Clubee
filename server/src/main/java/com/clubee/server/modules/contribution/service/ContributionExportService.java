@@ -8,6 +8,7 @@ import com.clubee.server.common.export.ExportSheet;
 import com.clubee.server.common.export.ExportedFile;
 import com.clubee.server.common.export.ReportExporter;
 import com.clubee.server.common.text.SearchText;
+import com.clubee.server.modules.audit.api.AuditTrail;
 import com.clubee.server.modules.contribution.dto.PersonRefResponse;
 import com.clubee.server.modules.contribution.dto.SourceTotalResponse;
 import com.clubee.server.modules.contribution.entity.ContributionRecord;
@@ -38,6 +39,8 @@ public class ContributionExportService {
 		"Điểm danh", ContributionSource.ATTENDANCE_EDIT, "Sửa điểm danh", ContributionSource.TASK, "Công việc",
 		ContributionSource.EVENT_ROLE, "Vai trò BTC", ContributionSource.MANUAL, "Điều chỉnh thủ công"));
 
+	static final String EXPORT_NAME = "Báo cáo điểm đóng góp";
+
 	private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
 	private static final DateTimeFormatter MOMENT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
@@ -55,9 +58,11 @@ public class ContributionExportService {
 
 	private final ReportExporter exporter;
 
+	private final AuditTrail auditTrail;
+
 	private final Clock clock;
 
-	@Transactional(readOnly = true)
+	@Transactional
 	public ExportedFile export(UUID clubId, UUID accountId, String format, ReportPeriodQuery query) {
 		ContributionViewer viewer = gate.enter(clubId, accountId);
 		ContributionGate.require(viewer, Permission.KPI_03, "error.contribution.forbidden.export");
@@ -65,11 +70,13 @@ public class ContributionExportService {
 		new FieldErrors().addIf(exportFormat.isEmpty(), "format", "validation.export.format").throwIfAny();
 		ReportRange range = periodApi.resolve(clubId, query);
 		String clubName = viewer.club().name();
+		ExportSheet summary = summarySheet(clubId, range);
 		ExportDocument document = new ExportDocument("Báo cáo điểm đóng góp - " + clubName,
 			"Kỳ " + range.label() + " (" + range.from().format(DAY) + " – " + range.to().format(DAY) + ")",
-			"diem-dong-gop-" + slugOr(clubName), List.of(summarySheet(clubId, range),
-				detailSheet(clubId, range)));
-		return exporter.export(document, exportFormat.orElseThrow(), LocalDate.now(clock));
+			"diem-dong-gop-" + slugOr(clubName), List.of(summary, detailSheet(clubId, range)));
+		ExportedFile file = exporter.export(document, exportFormat.orElseThrow(), LocalDate.now(clock));
+		auditTrail.recordExport(accountId, clubId, EXPORT_NAME, exportFormat.orElseThrow(), summary.rows().size());
+		return file;
 	}
 
 	private ExportSheet summarySheet(UUID clubId, ReportRange range) {

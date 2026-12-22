@@ -13,6 +13,7 @@ import com.clubee.server.modules.org.api.PositionRole;
 import com.clubee.server.modules.org.entity.PositionAssignment;
 import com.clubee.server.modules.org.entity.ScopeType;
 import com.clubee.server.modules.org.repository.PositionAssignmentRepository;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.net.CookieManager;
 import java.net.HttpCookie;
@@ -23,6 +24,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.UUID;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -235,6 +237,25 @@ class FinanceFlowIT {
 		assertThat(unpaid.path("content").get(0).path("owed").asLong()).isEqualTo(50_000);
 		assertThat(json(president.send("GET", base + "/finance-report?period=MONTH&key=" + today.toString()
 			.substring(0, 7), null)).path("unpaidDuesCount").asInt()).isEqualTo(2);
+
+		String export = base + "/finance-report/export?period=MONTH&key=" + today.toString().substring(0, 7)
+			+ "&format=";
+		HttpResponse<String> badFormat = president.send("GET", export + "csv", null);
+		assertThat(badFormat.statusCode()).isEqualTo(400);
+		assertThat(json(badFormat).path("errors").get(0).path("field").asString()).isEqualTo("format");
+		HttpResponse<byte[]> xlsx = president.download(export + "xlsx");
+		assertThat(xlsx.statusCode()).isEqualTo(200);
+		assertThat(xlsx.headers().firstValue("Content-Disposition").orElseThrow()).contains("bao-cao-thu-chi-clb-");
+		try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(xlsx.body()))) {
+			assertThat(workbook.getNumberOfSheets()).isEqualTo(6);
+			assertThat(workbook.getSheet("Chưa nộp quỹ").getLastRowNum()).isEqualTo(5);
+		}
+		JsonNode logged = json(president.send("GET", base + "/audit-logs?objectType=CLUB", null)).path("content").get(0);
+		assertThat(logged.path("action").asString()).isEqualTo("EXPORT_REPORT");
+		assertThat(logged.path("after").path("report").asString()).isEqualTo("Báo cáo thu chi");
+		assertThat(logged.path("after").path("rows").asInt()).isEqualTo(2);
+		assertThat(treasurer.download(export + "pdf").statusCode()).isEqualTo(200);
+		assertThat(member.download(export + "pdf").statusCode()).isEqualTo(403);
 	}
 
 	@Test
@@ -425,6 +446,10 @@ class FinanceFlowIT {
 				.header("Content-Type", "multipart/form-data; boundary=" + boundary)
 				.POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray()));
 			return client.send(request.build(), HttpResponse.BodyHandlers.ofString());
+		}
+
+		HttpResponse<byte[]> download(String path) throws Exception {
+			return client.send(request(path).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
 		}
 
 		private HttpRequest.Builder request(String path) {

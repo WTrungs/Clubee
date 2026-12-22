@@ -2,7 +2,9 @@ package com.clubee.server.modules.org.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.clubee.server.common.config.ClockConfig;
@@ -366,6 +368,40 @@ class ClubAccessServiceTest {
 		assertThat(serviceOn(TERM_START).can(CLUB_ID, ACCOUNT_ID, Permission.FIN_02, AccessScope.club())).isFalse();
 	}
 
+	@Test
+	void holdersOfListsOnlyMembersWhosePositionGrantsPermissionNow() {
+		UUID treasurerId = UUID.randomUUID();
+		UUID headId = UUID.randomUUID();
+		UUID probationViceId = UUID.randomUUID();
+		UUID formerId = UUID.randomUUID();
+		UUID leftId = UUID.randomUUID();
+		when(positionRepository.findByClubIdAndRevokedAtIsNull(CLUB_ID)).thenReturn(List.of(
+			president(TERM_START, TERM_END),
+			positionOf(treasurerId, PositionRole.TREASURER, TERM_START, TERM_END),
+			positionOf(headId, PositionRole.DEPARTMENT_HEAD, TERM_START, TERM_END),
+			positionOf(probationViceId, PositionRole.VICE_PRESIDENT, TERM_START, TERM_END),
+			positionOf(formerId, PositionRole.PRESIDENT, TERM_START.minusMonths(2), TERM_START.minusDays(1)),
+			positionOf(leftId, PositionRole.PRESIDENT, TERM_START, TERM_END)));
+		when(membershipQuery.findByStatuses(eq(CLUB_ID), any())).thenReturn(List.of(
+			memberView(ACCOUNT_ID, MemberStatus.ACTIVE), memberView(treasurerId, MemberStatus.ACTIVE),
+			memberView(headId, MemberStatus.ACTIVE), memberView(probationViceId, MemberStatus.PROBATION),
+			memberView(formerId, MemberStatus.ACTIVE)));
+		givenCurrentTerm();
+		ClubAccessService service = serviceOn(TERM_START.plusDays(3));
+
+		assertThat(service.holdersOf(CLUB_ID, Permission.FIN_04, AccessScope.club()))
+			.containsExactlyInAnyOrder(ACCOUNT_ID, treasurerId);
+		assertThat(service.holdersOf(CLUB_ID, Permission.FIN_03, AccessScope.club())).containsExactly(treasurerId);
+	}
+
+	@Test
+	void holdersOfSkipsMembershipLookupWhenNoPositionGrants() {
+		when(positionRepository.findByClubIdAndRevokedAtIsNull(CLUB_ID)).thenReturn(List.of());
+
+		assertThat(serviceOn(TERM_START).holdersOf(CLUB_ID, Permission.FIN_04, AccessScope.club())).isEmpty();
+		verifyNoInteractions(membershipQuery);
+	}
+
 	private ClubAccessService serviceOn(LocalDate today) {
 		Clock clock = Clock.fixed(today.atStartOfDay(ClockConfig.ZONE).plusHours(9).toInstant(), ClockConfig.ZONE);
 		return new ClubAccessService(positionRepository, membershipQuery, termApi, clock);
@@ -397,6 +433,15 @@ class ClubAccessServiceTest {
 	private static PositionAssignment scoped(PositionRole role, ScopeType scopeType, UUID scopeId) {
 		return withId(PositionAssignment.scopedPosition(CLUB_ID, ACCOUNT_ID, role, scopeType, scopeId, TERM_START,
 			null, ACCOUNT_ID));
+	}
+
+	private static PositionAssignment positionOf(UUID accountId, PositionRole role, LocalDate startOn,
+		LocalDate endOn) {
+		return withId(PositionAssignment.clubPosition(CLUB_ID, accountId, role, startOn, endOn, ACCOUNT_ID));
+	}
+
+	private static MembershipView memberView(UUID accountId, MemberStatus status) {
+		return new MembershipView(UUID.randomUUID(), CLUB_ID, accountId, status, TERM_START);
 	}
 
 	private static PositionAssignment withId(PositionAssignment position) {

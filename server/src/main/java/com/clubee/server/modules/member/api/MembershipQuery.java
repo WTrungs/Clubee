@@ -22,4 +22,6 @@ public interface MembershipQuery {
 
 	boolean hasJoined(UUID clubId, UUID accountId);
 
+	List<JoinedMembershipView> findJoinedByAccount(UUID accountId);
+
 }

@@ -1,5 +1,6 @@
 package com.clubee.server.modules.finance.controller;
 
+import com.clubee.server.common.export.ExportResponses;
 import com.clubee.server.common.response.PageResponse;
 import com.clubee.server.common.security.CurrentUser;
 import com.clubee.server.modules.finance.dto.FinanceReportResponse;
@@ -9,6 +10,7 @@ import com.clubee.server.modules.finance.service.ReportQuery;
 import com.clubee.server.modules.report.api.ReportPeriods;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -34,6 +36,16 @@ public class FinanceReportController {
 		@RequestParam(required = false) String from, @RequestParam(required = false) String to,
 		@RequestParam(required = false) String category, @RequestParam(required = false) String eventId) {
 		return reportService.report(clubId, user.id(), new ReportQuery(period, key, from, to, category, eventId));
+	}
+
+	@GetMapping("/export")
+	ResponseEntity<byte[]> export(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID clubId,
+		@RequestParam(required = false) String format, @RequestParam(required = false) String period,
+		@RequestParam(required = false) String key, @RequestParam(required = false) String from,
+		@RequestParam(required = false) String to, @RequestParam(required = false) String category,
+		@RequestParam(required = false) String eventId) {
+		return ExportResponses.attachment(reportService.export(clubId, user.id(), format,
+			new ReportQuery(period, key, from, to, category, eventId)));
 	}
 
 	@GetMapping("/unpaid-dues")

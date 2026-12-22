@@ -60,6 +60,10 @@ public class AdvanceTransitions {
 
 	private final FinanceViews views;
 
+	private final FinanceAudit financeAudit;
+
+	private final FinanceNotices notices;
+
 	private final Clock clock;
 
 	@Transactional
@@ -107,6 +111,7 @@ public class AdvanceTransitions {
 			attachmentRepository.saveAndFlush(attachment);
 		}
 		advance.lineSubmitted();
+		notices.lineSubmitted(advance, line, accountId);
 		return advanceViews.detail(viewer, advanceRepository.saveAndFlush(advance));
 	}
 
@@ -139,6 +144,7 @@ public class AdvanceTransitions {
 			advance.lineReturned();
 		}
 		lineRepository.saveAndFlush(line);
+		notices.lineDecided(advance, line, confirms, note, accountId);
 		return advanceViews.detail(viewer, advanceRepository.saveAndFlush(advance));
 	}
 
@@ -175,17 +181,23 @@ public class AdvanceTransitions {
 			FinanceTransaction disbursement = transactionRepository
 				.findByIdAndClubId(advance.getDisbursementTxId(), advance.getClubId())
 				.orElseThrow();
-			transactionId = transactionRepository.saveAndFlush(FinanceTransaction.advanceRefund(fund, advance,
-				disbursement, difference, "Hoàn tạm ứng: " + label, accountId, refundOn, now)).getId();
+			FinanceTransaction refund = transactionRepository.saveAndFlush(FinanceTransaction.advanceRefund(fund,
+				advance, disbursement, difference, "Hoàn tạm ứng: " + label, accountId, refundOn, now));
+			financeAudit.created(refund, fund, accountId);
+			transactionId = refund.getId();
 			kind = AdvanceClosureKind.REFUND;
 		}
 		else if (difference < 0) {
-			transactionId = transactionRepository.saveAndFlush(FinanceTransaction.advanceTopUp(fund, advance,
-				-difference, "Chi bổ sung tạm ứng: " + label, today, now)).getId();
+			FinanceTransaction topUp = transactionRepository.saveAndFlush(FinanceTransaction.advanceTopUp(fund,
+				advance, -difference, "Chi bổ sung tạm ứng: " + label, today, now));
+			financeAudit.created(topUp, fund, accountId);
+			notices.topUpProposed(advance, topUp, fund, accountId);
+			transactionId = topUp.getId();
 			attachConfirmedVouchers(advance, transactionId);
 			kind = AdvanceClosureKind.TOP_UP;
 		}
 		advance.close(kind, Math.abs(difference), transactionId, accountId, now);
+		notices.advanceSettled(advance, difference, accountId);
 		return advanceViews.detail(viewer, advanceRepository.saveAndFlush(advance));
 	}
 
@@ -205,12 +217,14 @@ public class AdvanceTransitions {
 		Instant now = Instant.now(clock);
 		if (approves) {
 			advance.approve(viewer.accountId(), now);
+			notices.advanceApproved(advance, fund, viewer.accountId());
 			return;
 		}
 		String reason = Inputs.trim(request.reason());
 		new FieldErrors().addIf(!Inputs.lengthBetween(reason, Inputs.REASON_MIN, Inputs.REASON_MAX), "reason",
 			"validation.finance.reason.size").throwIfAny();
 		advance.reject(viewer.accountId(), reason, now);
+		notices.advanceRejected(advance, viewer.accountId(), reason);
 	}
 
 	private void disburse(FinanceViewer viewer, Advance advance, Fund fund, AdvanceTransitionRequest request) {
@@ -237,7 +251,9 @@ public class AdvanceTransitions {
 			+ views.person(advance.getRequesterId()).fullName() + ")";
 		FinanceTransaction disbursement = transactionRepository.saveAndFlush(FinanceTransaction.advanceDisbursement(
 			fund, advance, description, viewer.accountId(), disbursedOn.orElseThrow(), Instant.now(clock)));
+		financeAudit.created(disbursement, fund, viewer.accountId());
 		advance.disburse(viewer.accountId(), disbursedOn.orElseThrow(), disbursement.getId());
+		notices.advanceDisbursed(advance, viewer.accountId());
 	}
 
 	private void attachConfirmedVouchers(Advance advance, UUID transactionId) {

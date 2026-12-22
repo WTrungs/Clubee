@@ -5,6 +5,7 @@ import static com.clubee.server.modules.contribution.service.ContributionFixture
 import static com.clubee.server.modules.contribution.service.ContributionFixtures.NOW;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.entry;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
@@ -15,6 +16,9 @@ import static org.mockito.Mockito.when;
 import com.clubee.server.common.config.ClockConfig;
 import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.common.exception.ErrorCode;
+import com.clubee.server.modules.audit.api.AuditObjectType;
+import com.clubee.server.modules.audit.api.AuditRecord;
+import com.clubee.server.modules.audit.api.AuditTrail;
 import com.clubee.server.modules.club.api.ClubQuery;
 import com.clubee.server.modules.contribution.api.ContributionRefType;
 import com.clubee.server.modules.contribution.dto.AdjustContributionRequest;
@@ -30,6 +34,9 @@ import com.clubee.server.modules.contribution.repository.ContributionRecordRepos
 import com.clubee.server.modules.contribution.repository.SourceTotalRow;
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipQuery;
+import com.clubee.server.modules.notification.api.Notice;
+import com.clubee.server.modules.notification.api.NotificationCategory;
+import com.clubee.server.modules.notification.api.Notifier;
 import com.clubee.server.modules.report.api.ReportPeriodApi;
 import com.clubee.server.modules.report.api.ReportPeriodQuery;
 import com.clubee.server.modules.report.api.ReportRange;
@@ -48,6 +55,7 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -92,10 +100,16 @@ class ContributionServiceTest {
 
 	private ContributionService service;
 
+	@Mock
+	private AuditTrail auditTrail;
+
+	@Mock
+	private Notifier notifier;
+
 	@BeforeEach
 	void setUp() {
 		service = new ContributionService(gate, recordRepository, membershipQuery, clubQuery, periodApi, people,
-			Clock.fixed(NOW, ClockConfig.ZONE));
+			auditTrail, notifier, Clock.fixed(NOW, ClockConfig.ZONE));
 		names.put(presidentId, "Lê Chủ Nhiệm");
 		names.put(anId, "Nguyễn Văn An");
 		names.put(binhId, "Đỗ Thị Bình");
@@ -166,6 +180,19 @@ class ContributionServiceTest {
 		assertThat(record.person().fullName()).isEqualTo("Nguyễn Văn An");
 		assertThat(record.adjustedBy().fullName()).isEqualTo("Lê Chủ Nhiệm");
 		assertThat(record.at()).isEqualTo(NOW);
+		ArgumentCaptor<AuditRecord> logged = ArgumentCaptor.forClass(AuditRecord.class);
+		verify(auditTrail).record(logged.capture());
+		assertThat(logged.getValue().action()).isEqualTo("ADJUST_CONTRIBUTION");
+		assertThat(logged.getValue().objectType()).isEqualTo(AuditObjectType.CONTRIBUTION);
+		assertThat(logged.getValue().objectLabel()).isEqualTo("Nguyễn Văn An");
+		assertThat(logged.getValue().after()).containsExactly(entry("userId", anId.toString()), entry("points", -3));
+		assertThat(logged.getValue().reason()).isEqualTo("Vắng họp không báo");
+		ArgumentCaptor<Notice> notice = ArgumentCaptor.forClass(Notice.class);
+		verify(notifier).notify(eq(List.of(anId)), notice.capture());
+		assertThat(notice.getValue().category()).isEqualTo(NotificationCategory.MEMBERSHIP);
+		assertThat(notice.getValue().title()).isEqualTo("Bạn được trừ 3 điểm đóng góp");
+		assertThat(notice.getValue().body()).isEqualTo("Lý do: Vắng họp không báo");
+		assertThat(notice.getValue().actorId()).isEqualTo(presidentId);
 	}
 
 	@Test

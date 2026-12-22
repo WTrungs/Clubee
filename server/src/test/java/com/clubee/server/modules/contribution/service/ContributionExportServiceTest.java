@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -15,8 +16,10 @@ import static org.mockito.Mockito.when;
 import com.clubee.server.common.config.ClockConfig;
 import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.common.exception.ErrorCode;
+import com.clubee.server.common.export.ExportFormat;
 import com.clubee.server.common.export.ExportedFile;
 import com.clubee.server.common.export.ReportExporter;
+import com.clubee.server.modules.audit.api.AuditTrail;
 import com.clubee.server.modules.contribution.api.ContributionRefType;
 import com.clubee.server.modules.contribution.dto.PersonRefResponse;
 import com.clubee.server.modules.contribution.dto.SourceTotalResponse;
@@ -80,10 +83,13 @@ class ContributionExportServiceTest {
 
 	private ContributionExportService service;
 
+	@Mock
+	private AuditTrail auditTrail;
+
 	@BeforeEach
 	void setUp() {
 		service = new ContributionExportService(gate, contributionService, recordRepository, people, periodApi,
-			new ReportExporter(), Clock.fixed(NOW, ClockConfig.ZONE));
+			new ReportExporter(), auditTrail, Clock.fixed(NOW, ClockConfig.ZONE));
 		when(gate.enter(CLUB_ID, presidentId)).thenReturn(ContributionFixtures.viewer(presidentId, BOARD));
 		when(gate.enter(CLUB_ID, anId)).thenReturn(ContributionFixtures.viewer(anId, Set.of()));
 		when(periodApi.resolve(CLUB_ID, DECEMBER)).thenReturn(RANGE);
@@ -120,6 +126,7 @@ class ContributionExportServiceTest {
 			.isInstanceOfSatisfying(BusinessException.class,
 				error -> assertThat(error.getFieldErrorKeys()).containsOnlyKeys("format"));
 		verify(periodApi, never()).resolve(CLUB_ID, broken);
+		verify(auditTrail, never()).recordExport(any(), any(), any(), any(), anyLong());
 	}
 
 	@Test
@@ -147,6 +154,7 @@ class ContributionExportServiceTest {
 			assertThat(detail.getRow(5).getCell(2).getStringCellValue()).isEqualTo("Điều chỉnh thủ công");
 			assertThat(detail.getRow(5).getCell(5).getStringCellValue()).isEqualTo("Hỗ trợ trực");
 		}
+		verify(auditTrail).recordExport(presidentId, CLUB_ID, "Báo cáo điểm đóng góp", ExportFormat.XLSX, 3);
 	}
 
 	@Test

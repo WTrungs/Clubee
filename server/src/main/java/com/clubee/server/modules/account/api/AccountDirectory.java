@@ -9,6 +9,8 @@ public interface AccountDirectory {
 
 	Map<UUID, PersonName> namesOf(Collection<UUID> accountIds);
 
+	Map<UUID, AccountContact> activeContactsOf(Collection<UUID> accountIds);
+
 	default Optional<UUID> findActiveUserIdByEmail(String email) {
 		return Optional.empty();
 	}

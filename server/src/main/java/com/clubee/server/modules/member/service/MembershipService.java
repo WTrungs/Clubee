@@ -1,5 +1,6 @@
 package com.clubee.server.modules.member.service;
 
+import com.clubee.server.modules.member.api.JoinedMembershipView;
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipProvisioning;
 import com.clubee.server.modules.member.api.MembershipQuery;
@@ -80,6 +81,15 @@ class MembershipService implements MembershipQuery, MembershipProvisioning {
 	@Transactional(readOnly = true)
 	public boolean hasJoined(UUID clubId, UUID accountId) {
 		return membershipRepository.existsByClubIdAndAccountIdAndJoinedOnIsNotNull(clubId, accountId);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public List<JoinedMembershipView> findJoinedByAccount(UUID accountId) {
+		return membershipRepository.findByAccountIdAndJoinedOnIsNotNull(accountId).stream()
+			.map(membership -> new JoinedMembershipView(membership.getClubId(), membership.getStatus(),
+				membership.getJoinedOn(), membership.getLeftOn()))
+			.toList();
 	}
 
 	@Override

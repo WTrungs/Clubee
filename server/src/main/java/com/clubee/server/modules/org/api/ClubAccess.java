@@ -18,4 +18,6 @@ public interface ClubAccess {
 
 	Set<Permission> permissionsAnywhere(UUID clubId, UUID accountId, Set<PositionRole> roles);
 
+	Set<UUID> holdersOf(UUID clubId, Permission permission, AccessScope scope);
+
 }

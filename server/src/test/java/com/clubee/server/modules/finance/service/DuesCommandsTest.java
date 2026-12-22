@@ -98,11 +98,17 @@ class DuesCommandsTest {
 
 	private DuesCommands commands;
 
+	@Mock
+	private FinanceAudit financeAudit;
+
+	@Mock
+	private FinanceNotices notices;
+
 	@BeforeEach
 	void setUp() {
 		commands = new DuesCommands(gate, campaignRepository, itemRepository, paymentRepository,
-			transactionRepository, generalFunds, duesViews, views, membershipQuery,
-			Clock.fixed(NOW, ClockConfig.ZONE));
+			transactionRepository, generalFunds, duesViews, views, membershipQuery, financeAudit,
+			notices, Clock.fixed(NOW, ClockConfig.ZONE));
 		givenViewer(treasurerId, FinanceFixtures.treasurer());
 		when(generalFunds.ensure(CLUB_ID)).thenReturn(fund);
 		when(membershipQuery.findByStatuses(CLUB_ID, DuesService.DUES_STATUSES)).thenReturn(List.of(
@@ -267,6 +273,7 @@ class DuesCommandsTest {
 		assertThat(payment.getValue().getTransactionId()).isEqualTo(income.getValue().getId());
 		assertThat(item.getPaidAmount()).isEqualTo(20_000);
 		assertThat(item.owed()).isEqualTo(30_000);
+		verify(notices).duesPaid(campaign, item, 20_000L, treasurerId);
 	}
 
 	@Test
