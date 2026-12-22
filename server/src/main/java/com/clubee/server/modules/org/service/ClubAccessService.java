@@ -57,7 +57,7 @@ class ClubAccessService implements ClubAccess {
 	@Override
 	@Transactional
 	public PositionView assignFounder(UUID clubId, UUID accountId, LocalDate startOn, LocalDate endOn) {
-		UUID roleId = clubRoles.findByClubIdAndTemplateKey(clubId, PositionRole.PRESIDENT)
+		UUID roleId = clubRoles.findByClubIdAndTemplateKeyAndArchivedAtIsNull(clubId, PositionRole.PRESIDENT)
 			.orElseThrow(() -> new IllegalStateException("Missing president role"))
 			.getId();
 		PositionAssignment position = positionRepository.saveAndFlush(

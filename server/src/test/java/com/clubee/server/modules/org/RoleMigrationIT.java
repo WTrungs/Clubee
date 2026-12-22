@@ -35,7 +35,17 @@ class RoleMigrationIT {
 		UUID position = UUID.randomUUID();
 		jdbc.update("INSERT INTO " + schema + ".club (id,name,short_name,field,description,founded_on,rules,collects_student_id,status,search_name,search_directory,created_at,updated_at,version) VALUES (?, 'CLB', 'CLB', 'Lĩnh vực', 'Mô tả', CURRENT_DATE, '', false, 'ACTIVE', 'clb', 'clb', now(), now(), 0)", club);
 		jdbc.update("INSERT INTO " + schema + ".position_assignment (id,club_id,account_id,role,scope_type,scope_id,start_on,end_on,assigned_by,created_at,updated_at,version) VALUES (?, ?, ?, 'PRESIDENT', 'CLUB', ?, CURRENT_DATE, CURRENT_DATE, ?, now(), now(), 0)", position, club, person, club, person);
+		Flyway.configure().dataSource(dataSource).schemas(schema).target("20").load().migrate();
+		var rolesBefore = jdbc.queryForList("SELECT * FROM " + schema + ".org_club_role WHERE club_id = ? ORDER BY id", club);
+		var permissionsBefore = jdbc.queryForList("SELECT p.* FROM " + schema + ".org_role_permission p JOIN " + schema + ".org_club_role r ON r.id = p.role_id WHERE r.club_id = ? ORDER BY p.id", club);
+		UUID roleBefore = jdbc.queryForObject("SELECT club_role_id FROM " + schema + ".position_assignment WHERE id = ?", UUID.class, position);
 		Flyway.configure().dataSource(dataSource).schemas(schema).load().migrate();
+		var rolesAfter = jdbc.queryForList("SELECT id, club_id, template_key, name, role_level, scope_type, color, created_at, updated_at, version FROM " + schema + ".org_club_role WHERE club_id = ? ORDER BY id", club);
+		var permissionsAfter = jdbc.queryForList("SELECT p.* FROM " + schema + ".org_role_permission p JOIN " + schema + ".org_club_role r ON r.id = p.role_id WHERE r.club_id = ? ORDER BY p.id", club);
+		assertThat(rolesAfter).isEqualTo(rolesBefore);
+		assertThat(permissionsAfter).isEqualTo(permissionsBefore);
+		assertThat(jdbc.queryForObject("SELECT club_role_id FROM " + schema + ".position_assignment WHERE id = ?", UUID.class, position)).isEqualTo(roleBefore);
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM " + schema + ".org_club_role WHERE club_id = ? AND (archived_at IS NOT NULL OR created_by IS NOT NULL)", Long.class, club)).isZero();
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM " + schema + ".org_club_role WHERE club_id = ?", Long.class, club)).isEqualTo(7);
 		assertThat(jdbc.queryForObject("SELECT r.template_key FROM " + schema + ".position_assignment p JOIN " + schema + ".org_club_role r ON p.club_role_id = r.id WHERE p.id = ?", String.class, position)).isEqualTo("PRESIDENT");
 		UUID newClub = UUID.randomUUID();

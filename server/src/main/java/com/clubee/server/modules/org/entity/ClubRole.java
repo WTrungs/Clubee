@@ -7,6 +7,8 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
+import java.time.Instant;
+import java.util.Objects;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -22,7 +24,7 @@ public class ClubRole extends BaseEntity {
 	private UUID clubId;
 
 	@Enumerated(EnumType.STRING)
-	@Column(name = "template_key", nullable = false, length = 30, updatable = false)
+	@Column(name = "template_key", length = 30, updatable = false)
 	private PositionRole templateKey;
 
 	@Column(nullable = false, length = 100)
@@ -38,6 +40,12 @@ public class ClubRole extends BaseEntity {
 	@Column(nullable = false, length = 20)
 	private String color;
 
+	@Column(name = "created_by", updatable = false)
+	private UUID createdBy;
+
+	@Column(name = "archived_at")
+	private Instant archivedAt;
+
 	public static ClubRole template(UUID clubId, PositionRole key, int level, ScopeType scope, String color) {
 		ClubRole role = new ClubRole();
 		role.clubId = clubId;
@@ -47,6 +55,24 @@ public class ClubRole extends BaseEntity {
 		role.scopeType = scope;
 		role.color = color;
 		return role;
+	}
+
+	public static ClubRole custom(UUID clubId, String name, int level, ScopeType scope, String color, UUID createdBy) {
+		ClubRole role = new ClubRole();
+		role.clubId = Objects.requireNonNull(clubId);
+		role.name = Objects.requireNonNull(name);
+		role.level = level;
+		role.scopeType = Objects.requireNonNull(scope);
+		role.color = Objects.requireNonNull(color);
+		role.createdBy = Objects.requireNonNull(createdBy);
+		return role;
+	}
+
+	public void archive(Instant archivedAt) {
+		if (this.archivedAt != null) {
+			throw new IllegalStateException("Role is already archived");
+		}
+		this.archivedAt = Objects.requireNonNull(archivedAt);
 	}
 
 }

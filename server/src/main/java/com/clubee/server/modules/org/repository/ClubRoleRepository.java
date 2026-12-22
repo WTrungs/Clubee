@@ -10,6 +10,6 @@ public interface ClubRoleRepository extends Repository<ClubRole, UUID> {
 
 	ClubRole saveAndFlush(ClubRole role);
 
-	Optional<ClubRole> findByClubIdAndTemplateKey(UUID clubId, PositionRole templateKey);
+	Optional<ClubRole> findByClubIdAndTemplateKeyAndArchivedAtIsNull(UUID clubId, PositionRole templateKey);
 
 }

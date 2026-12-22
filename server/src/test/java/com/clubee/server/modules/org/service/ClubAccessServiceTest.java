@@ -65,7 +65,7 @@ class ClubAccessServiceTest {
 		ClubRole role = ClubRole.template(CLUB_ID, PositionRole.PRESIDENT, 1,
 			com.clubee.server.modules.org.entity.ScopeType.CLUB, "navy");
 		ReflectionTestUtils.setField(role, "id", UUID.randomUUID());
-		when(clubRoles.findByClubIdAndTemplateKey(CLUB_ID, PositionRole.PRESIDENT)).thenReturn(Optional.of(role));
+		when(clubRoles.findByClubIdAndTemplateKeyAndArchivedAtIsNull(CLUB_ID, PositionRole.PRESIDENT)).thenReturn(Optional.of(role));
 
 		PositionView view = serviceOn(TERM_START).assignFounder(CLUB_ID, ACCOUNT_ID, TERM_START, TERM_END);
 

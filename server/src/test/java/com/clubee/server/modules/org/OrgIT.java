@@ -11,9 +11,13 @@ import com.clubee.server.modules.org.api.ClubAccess;
 import com.clubee.server.modules.org.api.PermissionKey;
 import com.clubee.server.modules.org.api.PositionRole;
 import com.clubee.server.modules.org.api.PositionView;
+import com.clubee.server.modules.org.entity.ClubRole;
+import com.clubee.server.modules.org.entity.ScopeType;
+import com.clubee.server.modules.org.repository.ClubRoleRepository;
 import com.clubee.server.modules.term.api.TermApi;
 import com.clubee.server.modules.term.api.TermView;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -41,6 +45,48 @@ class OrgIT {
 
 	@Autowired
 	private JdbcTemplate jdbcTemplate;
+
+	@Autowired
+	private ClubRoleRepository clubRoles;
+
+	@Test
+	void customRolesCanCoexistAndRetainCreator() {
+		UUID clubId = UUID.randomUUID();
+		UUID creator = UUID.randomUUID();
+		ClubRole first = clubRoles.saveAndFlush(ClubRole.custom(clubId, "Điều phối", 3, ScopeType.CLUB, "blue", creator));
+		ClubRole second = clubRoles.saveAndFlush(ClubRole.custom(clubId, "Hậu cần", 3, ScopeType.DEPARTMENT, "green", creator));
+
+		assertThat(first.getId()).isNotEqualTo(second.getId());
+		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM org_club_role WHERE club_id = ? AND template_key IS NULL AND created_by = ?", Long.class, clubId, creator)).isEqualTo(2);
+	}
+
+	@Test
+	void archivedTemplateCanBeReplacedWithoutLosingHistory() {
+		UUID clubId = UUID.randomUUID();
+		UUID otherClubId = UUID.randomUUID();
+		clubAccess.initializeRoles(clubId);
+		clubAccess.initializeRoles(otherClubId);
+		PositionView oldPosition = clubAccess.assignFounder(clubId, UUID.randomUUID(), LocalDate.now(clock), null);
+		ClubRole oldRole = clubRoles.findByClubIdAndTemplateKeyAndArchivedAtIsNull(clubId, PositionRole.PRESIDENT).orElseThrow();
+		UUID otherRole = clubRoles.findByClubIdAndTemplateKeyAndArchivedAtIsNull(otherClubId, PositionRole.PRESIDENT).orElseThrow().getId();
+		Long oldPermissionCount = jdbcTemplate.queryForObject("SELECT count(*) FROM org_role_permission WHERE role_id = ?", Long.class, oldRole.getId());
+
+		assertThatThrownBy(() -> clubRoles.saveAndFlush(ClubRole.template(clubId, PositionRole.PRESIDENT, 1, ScopeType.CLUB, "navy")))
+			.isInstanceOf(DataIntegrityViolationException.class);
+		oldRole.archive(Instant.now(clock));
+		clubRoles.saveAndFlush(oldRole);
+		assertThat(clubRoles.findByClubIdAndTemplateKeyAndArchivedAtIsNull(clubId, PositionRole.PRESIDENT)).isEmpty();
+		assertThatThrownBy(() -> clubAccess.assignFounder(clubId, UUID.randomUUID(), LocalDate.now(clock), null))
+			.isInstanceOf(IllegalStateException.class);
+
+		ClubRole replacement = clubRoles.saveAndFlush(ClubRole.template(clubId, PositionRole.PRESIDENT, 1, ScopeType.CLUB, "navy"));
+		PositionView newPosition = clubAccess.assignFounder(clubId, UUID.randomUUID(), LocalDate.now(clock), null);
+		assertThat(replacement.getId()).isNotEqualTo(oldRole.getId());
+		assertThat(jdbcTemplate.queryForObject("SELECT club_role_id FROM position_assignment WHERE id = ?", UUID.class, oldPosition.id())).isEqualTo(oldRole.getId());
+		assertThat(jdbcTemplate.queryForObject("SELECT club_role_id FROM position_assignment WHERE id = ?", UUID.class, newPosition.id())).isEqualTo(replacement.getId());
+		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM org_role_permission WHERE role_id = ?", Long.class, oldRole.getId())).isEqualTo(oldPermissionCount).isPositive();
+		assertThat(clubRoles.findByClubIdAndTemplateKeyAndArchivedAtIsNull(otherClubId, PositionRole.PRESIDENT)).map(ClubRole::getId).contains(otherRole);
+	}
 
 	@Test
 	void roleTemplatesAreCopiedIndependentlyForEachClub() {
