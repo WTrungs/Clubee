@@ -6,6 +6,7 @@ import { itemVariants, listVariants } from '@/shared/motion/presets'
 import { Button } from '@/shared/ui/Button'
 import { Card } from '@/shared/ui/Card'
 import { LogoMark } from '@/shared/ui/Logo'
+import { ActivityGallery } from './ActivityGallery'
 import { HiveStage } from './HiveStage'
 import { LandingHeader } from './LandingHeader'
 import { features, type LandingItem } from './landingContent'
@@ -20,7 +21,7 @@ function SectionHeading({ id, eyebrow, title, text }: { id: string; eyebrow: str
       <h2 id={id} className="mt-2 text-3xl leading-tight font-extrabold tracking-tight text-balance sm:text-4xl">
         {title}
       </h2>
-      {text && <p className="mt-3 text-base text-muted-foreground sm:text-lg">{text}</p>}
+      {text && <p className="mt-3 text-base text-pretty text-muted-foreground sm:text-lg">{text}</p>}
     </div>
   )
 }
@@ -60,7 +61,7 @@ export function LandingPage() {
               >
                 Mọi hoạt động của CLB trên cùng một nền tảng
               </motion.h1>
-              <motion.p variants={itemVariants} className="mt-5 max-w-xl text-lg text-muted-foreground">
+              <motion.p variants={itemVariants} className="mt-5 max-w-xl text-lg text-pretty text-muted-foreground">
                 Clubee gom thành viên, sự kiện, điểm danh, công việc và quỹ về một chỗ, để CLB không phải ghép thông tin từ nhóm chat và bảng tính. Nhờ đó, ai mở
                 lên cũng thấy ngay phần việc của mình.
               </motion.p>
@@ -92,6 +93,18 @@ export function LandingPage() {
                 </li>
               ))}
             </ul>
+          </div>
+        </section>
+
+        <section id="activities" tabIndex={-1} aria-labelledby="landing-activities" className={sectionAnchor}>
+          <div className="mx-auto w-full max-w-6xl px-4 pt-16 pb-8 sm:px-6 lg:pt-24 lg:pb-12">
+            <SectionHeading
+              id="landing-activities"
+              eyebrow="Hoạt động"
+              title={'Xem các CLB đang làm\u00a0gì trước khi tham gia'}
+              text="Từ đêm nhạc trong trường tới buổi dọn rác bên bờ biển, mỗi CLB có một nhịp sinh hoạt riêng. Nhờ có chung một nền tảng, bạn dễ tìm được nơi hợp với mình."
+            />
+            <ActivityGallery />
           </div>
         </section>
 

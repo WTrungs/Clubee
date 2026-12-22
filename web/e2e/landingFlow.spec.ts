@@ -12,6 +12,7 @@ function collectPageErrors(page: Page): string[] {
 const sections = [
   { id: 'intro', label: 'Giới thiệu' },
   { id: 'features', label: 'Tính năng' },
+  { id: 'activities', label: 'Hoạt động' },
 ]
 
 const sectionBar = (page: Page) => page.getByRole('navigation', { name: 'Các phần của trang' })
@@ -53,6 +54,18 @@ test.describe('Landing page ở trang gốc', () => {
     await page.getByRole('region', { name: title }).getByRole('link', { name: 'Bắt đầu' }).click()
     await page.waitForURL('**/register')
     expect(errors).toEqual([])
+  })
+
+  test('phần Hoạt động tải đủ ảnh khi cuộn tới', async ({ page }) => {
+    await page.goto('/')
+    const photos = page.locator('#activities').getByRole('img')
+    await expect(photos).toHaveCount(6)
+    for (const photo of await photos.all()) {
+      await photo.scrollIntoViewIfNeeded()
+      await expect(photo).toBeInViewport()
+      await expect.poll(() => photo.evaluate((node) => (node as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+    }
+    await expectNoHorizontalScroll(page)
   })
 
   test('thanh trên cùng nhảy theo phần đang xem khi cuộn', async ({ page }) => {

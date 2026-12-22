@@ -34,3 +34,18 @@ Cùng nguồn Wikimedia Commons, giấy phép CC0, bản thu nhỏ rộng 1280 p
 | `fingerstyleCamp.jpg` | https://commons.wikimedia.org/wiki/File:Ibanez_TCY20EVV_Talman_Acoustic-Electric_Guitar_(Vintage_Violin_finish)_close-up.jpg |
 | `contest.jpg` | https://commons.wikimedia.org/wiki/File:Paramount_Theatre_Seating_View_(empty).jpg |
 | `welcome.jpg` | https://commons.wikimedia.org/wiki/File:Black-and-white-lights-fairy_(24325607965).jpg |
+
+## Ảnh phần Hoạt động ở trang giới thiệu
+
+Sáu ảnh trong `src/app/landing/activityImages/`, dùng cho `src/app/landing/landingContent.ts`. Ảnh lấy từ Unsplash theo
+[Unsplash License](https://unsplash.com/license): dùng miễn phí, không bắt buộc ghi công. Ảnh được cắt khung và nén WebP, mỗi
+ảnh có hai cỡ (tệp có đuôi `Small` dành cho màn hình nhỏ). Chỉ chọn ảnh không nhận ra được mặt người.
+
+| Tệp | Tác giả | Ảnh gốc |
+|---|---|---|
+| `musicNight.webp` | ActionVance | https://unsplash.com/photos/eXVd7gDPO9A |
+| `beachCleanup.webp` | OCG Saving The Ocean | https://unsplash.com/photos/bWAArZ5M4Ag |
+| `sunsetPhoto.webp` | Michael Henry | https://unsplash.com/photos/5OyGRn_r9Y4 |
+| `footballHuddle.webp` | Maximilian Müller | https://unsplash.com/photos/TdjvE-SnB34 |
+| `campfire.webp` | Marcus Woodbridge | https://unsplash.com/photos/xOmGOa6n6c8 |
+| `robotDay.webp` | C.F. Photography | https://unsplash.com/photos/iV_oBbfZNmg |

@@ -1,10 +1,19 @@
 import { render, screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ThemeProvider } from '@/shared/theme/ThemeProvider'
 import { TooltipProvider } from '@/shared/ui/Tooltip'
 import { createTestWrapper } from '@/testUtils'
-import { features } from './landingContent'
+import { activities, features } from './landingContent'
 import { LandingPage } from './LandingPage'
+
+class IdleObserver {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
+beforeEach(() => vi.stubGlobal('IntersectionObserver', IdleObserver))
+afterEach(() => vi.unstubAllGlobals())
 
 function renderLanding() {
   const { wrapper: Wrapper } = createTestWrapper('/')
@@ -37,11 +46,23 @@ describe('LandingPage', () => {
     for (const feature of features) expect(within(featureList).getByRole('heading', { name: feature.title })).toBeInTheDocument()
   })
 
+  it('shows one described photo for every club activity', () => {
+    renderLanding()
+    const gallery = screen.getByRole('region', { name: /^Xem các CLB đang làm\sgì trước khi tham gia$/ })
+    expect(within(gallery).getAllByRole('img')).toHaveLength(activities.length)
+    for (const activity of activities) {
+      const card = within(gallery).getByRole('heading', { name: activity.title }).closest('li')
+      if (!card) throw new Error(`Thiếu thẻ ${activity.title}`)
+      expect(within(card).getByRole('img', { name: activity.image.alt })).toBeInTheDocument()
+      expect(within(card).getByText(activity.club)).toBeInTheDocument()
+    }
+  })
+
   it('links the top bar to every section of the page and marks the first one as current', () => {
     renderLanding()
     const bar = screen.getByRole('navigation', { name: 'Các phần của trang' })
     const links = within(bar).getAllByRole('link')
-    expect(links.map((link) => link.textContent)).toEqual(['Giới thiệu', 'Tính năng'])
+    expect(links.map((link) => link.textContent)).toEqual(['Giới thiệu', 'Tính năng', 'Hoạt động'])
     for (const link of links) {
       const id = link.getAttribute('href')?.slice(1) ?? ''
       expect(document.getElementById(id)?.tagName).toBe('SECTION')
