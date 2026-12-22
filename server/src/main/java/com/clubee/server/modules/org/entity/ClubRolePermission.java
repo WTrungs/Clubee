@@ -6,9 +6,11 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 import java.util.UUID;
 import lombok.AccessLevel;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 @Entity
+@Getter
 @Table(name = "org_role_permission")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class ClubRolePermission extends BaseEntity {

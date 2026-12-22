@@ -11,4 +11,6 @@ public interface PositionAssignmentRepository extends Repository<PositionAssignm
 
 	List<PositionAssignment> findByClubIdAndAccountIdAndRevokedAtIsNull(UUID clubId, UUID accountId);
 
+	List<PositionAssignment> findByClubIdAndAccountId(UUID clubId, UUID accountId);
+
 }

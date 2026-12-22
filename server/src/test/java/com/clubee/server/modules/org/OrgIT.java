@@ -8,19 +8,24 @@ import com.clubee.server.modules.member.api.MembershipProvisioning;
 import com.clubee.server.modules.member.api.MembershipView;
 import com.clubee.server.modules.org.api.AccessView;
 import com.clubee.server.modules.org.api.ClubAccess;
+import com.clubee.server.modules.org.api.ClubPermissionQuery;
+import com.clubee.server.modules.org.api.ClubPermissionResult.Status;
 import com.clubee.server.modules.org.api.PermissionKey;
 import com.clubee.server.modules.org.api.PositionRole;
 import com.clubee.server.modules.org.api.PositionView;
 import com.clubee.server.modules.org.entity.ClubRole;
+import com.clubee.server.modules.org.entity.ClubRolePermission;
 import com.clubee.server.modules.org.entity.PositionAssignment;
 import com.clubee.server.modules.org.entity.ScopeType;
 import com.clubee.server.modules.org.repository.ClubRoleRepository;
+import com.clubee.server.modules.org.repository.ClubRolePermissionRepository;
 import com.clubee.server.modules.org.repository.PositionAssignmentRepository;
 import com.clubee.server.modules.term.api.TermApi;
 import com.clubee.server.modules.term.api.TermView;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -53,6 +58,49 @@ class OrgIT {
 
 	@Autowired
 	private PositionAssignmentRepository positions;
+
+	@Autowired
+	private ClubRolePermissionRepository rolePermissions;
+
+	@Autowired
+	private ClubPermissionQuery clubPermissionQuery;
+
+	@Test
+	void storedRolesGivePermissionSourcesForActiveMember() {
+		UUID club = UUID.randomUUID();
+		UUID person = UUID.randomUUID();
+		LocalDate today = LocalDate.now(clock);
+		membershipProvisioning.addFounder(club, person, today);
+		TermView term = termApi.startFirstTerm(club, today, person);
+		ClubRole first = clubRoles.saveAndFlush(ClubRole.custom(club, "Sửa role", 3, ScopeType.CLUB, "blue", person));
+		ClubRole second = clubRoles.saveAndFlush(ClubRole.custom(club, "Gán role", 3, ScopeType.CLUB, "green", person));
+		rolePermissions.save(ClubRolePermission.of(first.getId(), "ORG-06"));
+		rolePermissions.save(ClubRolePermission.of(second.getId(), "ORG-11"));
+		positions.saveAndFlush(PositionAssignment.customStanding(club, person, first, ScopeType.CLUB, club, today, term.endOn(), person));
+		positions.saveAndFlush(PositionAssignment.customStanding(club, person, second, ScopeType.CLUB, club, today, term.endOn(), person));
+
+		var result = clubPermissionQuery.permissionsOf(club, person);
+		assertThat(result.status()).isEqualTo(Status.RESOLVED);
+		assertThat(result.roleIdsByPermission()).containsEntry("ORG-06", Set.of(first.getId()))
+			.containsEntry("ORG-11", Set.of(second.getId()));
+		assertThat(clubPermissionQuery.permissionsOf(UUID.randomUUID(), person).roleIdsByPermission()).isEmpty();
+	}
+
+	@Test
+	void presidentPermissionsComeFromStoredRoleWithoutLedger() {
+		UUID club = UUID.randomUUID();
+		UUID person = UUID.randomUUID();
+		LocalDate today = LocalDate.now(clock);
+		membershipProvisioning.addFounder(club, person, today);
+		TermView term = termApi.startFirstTerm(club, today, person);
+		clubAccess.initializeRoles(club);
+		clubAccess.assignFounder(club, person, today, term.endOn());
+		UUID role = clubRoles.findByClubIdAndTemplateKeyAndArchivedAtIsNull(club, PositionRole.PRESIDENT).orElseThrow().getId();
+		var result = clubPermissionQuery.permissionsOf(club, person);
+		assertThat(result.status()).isEqualTo(Status.RESOLVED);
+		assertThat(result.roleIdsByPermission()).containsEntry("ORG-06", Set.of(role)).containsEntry("ORG-11", Set.of(role))
+			.doesNotContainKeys("FIN-02", "FIN-03");
+	}
 
 	@Test
 	void customPositionsPersistWithRoleAndScope() {
