@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useQueryParams } from '@/shared/hooks/useQueryParams'
 import { ApiError, getErrorMessage } from '@/api/apiError'
 import { useCurrentClub } from '@/features/club/viewModel/clubContext'
 import { useReportPeriodParams } from '@/features/report/viewModel/useReportPeriodParams'
@@ -25,7 +25,7 @@ function invalidReasons(error: unknown): string[] | null {
 /** Tab Báo cáo (FR-FIN-12): kỳ và bộ lọc nằm trên URL để gửi lại được; mặc định tháng gần nhất. */
 export function useFinanceReportViewModel(enabled: boolean) {
   const { clubId } = useCurrentClub()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useQueryParams()
   const category = (searchParams.get('category') as FinanceCategory | null) ?? undefined
   const eventId = searchParams.get('eventId') ?? undefined
   const [unpaidPage, setUnpaidPage] = useState(0)

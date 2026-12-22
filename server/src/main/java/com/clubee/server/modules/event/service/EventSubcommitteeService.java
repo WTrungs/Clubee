@@ -1,0 +1,310 @@
+package com.clubee.server.modules.event.service;
+
+import com.clubee.server.common.exception.BusinessException;
+import com.clubee.server.common.exception.ErrorCode;
+import com.clubee.server.modules.event.dto.AddCollaboratorRequest;
+import com.clubee.server.modules.event.dto.AddSubcommitteeMemberRequest;
+import com.clubee.server.modules.event.dto.CreateSubcommitteeRequest;
+import com.clubee.server.modules.event.dto.EventPersonRef;
+import com.clubee.server.modules.event.dto.SetSubcommitteeLeadRequest;
+import com.clubee.server.modules.event.dto.StaffCandidateResponse;
+import com.clubee.server.modules.event.dto.SubcommitteeMemberResponse;
+import com.clubee.server.modules.event.dto.SubcommitteeResponse;
+import com.clubee.server.modules.event.entity.Event;
+import com.clubee.server.modules.event.entity.EventStaff;
+import com.clubee.server.modules.event.entity.EventStaffKind;
+import com.clubee.server.modules.event.entity.EventSubcommittee;
+import com.clubee.server.modules.event.repository.EventRepository;
+import com.clubee.server.modules.event.repository.EventStaffRepository;
+import com.clubee.server.modules.event.repository.EventSubcommitteeRepository;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+public class EventSubcommitteeService {
+
+	private static final int REASON_MIN = 5;
+
+	private static final int REASON_MAX = 500;
+
+	private final EventRepository eventRepository;
+
+	private final EventSubcommitteeRepository subcommitteeRepository;
+
+	private final EventStaffRepository staffRepository;
+
+	private final EventService eventService;
+
+	private final EventGuard guard;
+
+	private final Clock clock;
+
+	@Transactional(readOnly = true)
+	public List<SubcommitteeResponse> list(UUID clubId, UUID eventId, UUID viewerId) {
+		Event event = eventRepository.findByIdAndClubId(eventId, clubId)
+			.orElseThrow(() -> {
+				guard.requireRosterMember(clubId, viewerId);
+				return new BusinessException(ErrorCode.EVENT_NOT_FOUND);
+			});
+		if (!guard.isRosterMember(clubId, viewerId) && !guard.isEventStaff(eventId, viewerId)) {
+			throw new BusinessException(ErrorCode.NOT_A_MEMBER);
+		}
+		if (!guard.isOrganizer(event, viewerId)) {
+			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.event.forbidden.staff");
+		}
+		List<EventSubcommittee> subs = subcommitteeRepository.findByEventIdOrderByCreatedAtAscIdAsc(eventId);
+		List<EventStaff> allStaff = staffRepository.findByEventIdAndLeftAtIsNull(eventId);
+		Map<UUID, List<EventStaff>> staffBySub = new HashMap<>();
+		Set<UUID> peopleIds = new HashSet<>();
+		for (EventStaff staff : allStaff) {
+			staffBySub.computeIfAbsent(staff.getSubcommitteeId(), k -> new ArrayList<>()).add(staff);
+			peopleIds.add(staff.getAccountId());
+		}
+		Map<UUID, EventPersonRef> people = guard.personRefsOf(peopleIds);
+		Instant now = Instant.now(clock);
+		return subs.stream()
+			.map(sub -> toResponse(event, sub, staffBySub.getOrDefault(sub.getId(), List.of()), people, viewerId, now))
+			.toList();
+	}
+
+	@Transactional
+	public SubcommitteeResponse create(UUID clubId, UUID eventId, UUID actorId, CreateSubcommitteeRequest request) {
+		guard.requireRosterMember(clubId, actorId);
+		Event event = eventRepository.findByIdAndClubIdForUpdate(eventId, clubId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.EVENT_NOT_FOUND));
+		if (!guard.canManageEventStaff(event, actorId)) {
+			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.event.forbidden.staff");
+		}
+		Instant now = Instant.now(clock);
+		if (!event.effectiveStatus(now).isStaffActive()) {
+			throw new BusinessException(ErrorCode.EVENT_READ_ONLY);
+		}
+		List<EventSubcommittee> existingSubs = subcommitteeRepository.findByEventIdOrderByCreatedAtAscIdAsc(eventId);
+		Map<String, String> errors = new LinkedHashMap<>();
+		if (request.name().length() < 2 || request.name().length() > 120) {
+			errors.put("name", "Tên tiểu ban từ 2 đến 120 ký tự.");
+		}
+		else if (existingSubs.stream().anyMatch(s -> s.getName().equalsIgnoreCase(request.name()))) {
+			errors.put("name", "Tên tiểu ban đã tồn tại trong sự kiện.");
+		}
+		if (request.description().length() > 1000) {
+			errors.put("description", "Mô tả tối đa 1000 ký tự.");
+		}
+		if (request.quota() != null && (request.quota() < 1 || request.quota() > 9999)) {
+			errors.put("quota", "Chỉ tiêu phải là số nguyên dương.");
+		}
+		UUID leadId = request.leadUserId();
+		if (leadId != null) {
+			if (!guard.isActiveMember(clubId, leadId)) {
+				errors.put("leadUserId", "Trưởng tiểu ban phải là thành viên Thử việc hoặc Chính thức.");
+			}
+			else if (existingSubs.stream().anyMatch(s -> leadId.equals(s.getLeadAccountId()))) {
+				throw new BusinessException(ErrorCode.LEAD_TAKEN);
+			}
+		}
+		if (!errors.isEmpty()) {
+			BusinessException ex = new BusinessException(ErrorCode.VALIDATION).withDetail("error.event.validation");
+			errors.forEach(ex::withFieldError);
+			throw ex;
+		}
+		EventSubcommittee sub = EventSubcommittee.create(eventId, clubId, request.name(), request.description(), request.quota());
+		if (leadId != null) {
+			sub.assignLead(leadId);
+		}
+		EventSubcommittee saved = subcommitteeRepository.save(sub);
+		List<EventStaff> members = List.of();
+		Map<UUID, EventPersonRef> people = Map.of();
+		if (leadId != null) {
+			if (staffRepository.findBySubcommitteeIdAndAccountIdAndLeftAtIsNull(saved.getId(), leadId).isEmpty()) {
+				staffRepository.save(EventStaff.join(eventId, saved.getId(), leadId, EventStaffKind.MEMBER, false, now));
+			}
+			members = staffRepository.findBySubcommitteeIdAndLeftAtIsNull(saved.getId());
+			people = guard.personRefsOf(List.of(leadId));
+		}
+		return toResponse(event, saved, members, people, actorId, now);
+	}
+
+	@Transactional(readOnly = true)
+	public List<StaffCandidateResponse> listStaffCandidates(UUID clubId, UUID eventId, UUID viewerId, String q) {
+		guard.requireRosterMember(clubId, viewerId);
+		Event event = eventRepository.findByIdAndClubId(eventId, clubId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.EVENT_NOT_FOUND));
+		boolean leadsAnySub = subcommitteeRepository.findByEventIdOrderByCreatedAtAscIdAsc(eventId).stream()
+			.anyMatch(s -> viewerId.equals(s.getLeadAccountId()) && guard.isActiveMember(clubId, viewerId));
+		if (!guard.canManageEventStaff(event, viewerId) && !leadsAnySub) {
+			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.event.forbidden.staff");
+		}
+		return eventService.searchWorkingMembers(clubId, q);
+	}
+
+	@Transactional
+	public SubcommitteeResponse addMember(
+			UUID clubId, UUID eventId, UUID subcommitteeId, UUID actorId, AddSubcommitteeMemberRequest request) {
+		guard.requireRosterMember(clubId, actorId);
+		Event event = eventRepository.findByIdAndClubIdForUpdate(eventId, clubId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.EVENT_NOT_FOUND));
+		EventSubcommittee sub = subcommitteeRepository.findByIdAndEventId(subcommitteeId, eventId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.SUBCOMMITTEE_NOT_FOUND));
+		if (!guard.canInviteToSubcommittee(event, sub, actorId)) {
+			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.event.forbidden.staff");
+		}
+		Instant now = Instant.now(clock);
+		if (!event.effectiveStatus(now).isStaffActive()) {
+			throw new BusinessException(ErrorCode.EVENT_READ_ONLY);
+		}
+		UUID targetId = request == null ? null : request.userId();
+		if (targetId == null) {
+			throw new BusinessException(ErrorCode.VALIDATION)
+				.withDetail("error.event.validation")
+				.withFieldError("userId", "Chọn người cần thêm.");
+		}
+		if (!guard.isActiveMember(clubId, targetId)) {
+			throw new BusinessException(ErrorCode.NOT_ELIGIBLE);
+		}
+		return saveStaffAndBuildResponse(event, sub, targetId, EventStaffKind.MEMBER, actorId, now);
+	}
+
+	@Transactional
+	public SubcommitteeResponse addCollaborator(
+			UUID clubId, UUID eventId, UUID subcommitteeId, UUID actorId, AddCollaboratorRequest request) {
+		guard.requireRosterMember(clubId, actorId);
+		Event event = eventRepository.findByIdAndClubIdForUpdate(eventId, clubId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.EVENT_NOT_FOUND));
+		EventSubcommittee sub = subcommitteeRepository.findByIdAndEventId(subcommitteeId, eventId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.SUBCOMMITTEE_NOT_FOUND));
+		if (!guard.canManageEventStaff(event, actorId)) {
+			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.event.forbidden.staff");
+		}
+		Instant now = Instant.now(clock);
+		if (!event.effectiveStatus(now).isStaffActive()) {
+			throw new BusinessException(ErrorCode.EVENT_READ_ONLY);
+		}
+		String email = request == null ? "" : request.email();
+		if (email.isEmpty()) {
+			throw new BusinessException(ErrorCode.VALIDATION)
+				.withDetail("error.event.validation")
+				.withFieldError("email", "Nhập email tài khoản cộng tác viên.");
+		}
+		UUID targetId = guard.findActiveUserIdByEmail(email)
+			.orElseThrow(() -> new BusinessException(ErrorCode.ACCOUNT_NOT_FOUND));
+		if (guard.hasCurrentMembership(clubId, targetId)) {
+			throw new BusinessException(ErrorCode.IS_MEMBER);
+		}
+		return saveStaffAndBuildResponse(event, sub, targetId, EventStaffKind.COLLABORATOR, actorId, now);
+	}
+
+	@Transactional
+	public SubcommitteeResponse setLead(
+			UUID clubId, UUID eventId, UUID subcommitteeId, UUID actorId, SetSubcommitteeLeadRequest request) {
+		guard.requireRosterMember(clubId, actorId);
+		Event event = eventRepository.findByIdAndClubIdForUpdate(eventId, clubId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.EVENT_NOT_FOUND));
+		EventSubcommittee sub = subcommitteeRepository.findByIdAndEventId(subcommitteeId, eventId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.SUBCOMMITTEE_NOT_FOUND));
+		if (!guard.canManageEventStaff(event, actorId)) {
+			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.event.forbidden.staff");
+		}
+		Instant now = Instant.now(clock);
+		if (!event.effectiveStatus(now).isStaffActive()) {
+			throw new BusinessException(ErrorCode.EVENT_READ_ONLY);
+		}
+		UUID targetId = request == null ? null : request.userId();
+		if (targetId == null) {
+			throw new BusinessException(ErrorCode.VALIDATION)
+				.withDetail("error.event.validation")
+				.withFieldError("userId", "Chọn trưởng tiểu ban.");
+		}
+		if (sub.getLeadAccountId() != null && !Objects.equals(sub.getLeadAccountId(), targetId)) {
+			String reason = request.reason();
+			if (reason.length() < REASON_MIN || reason.length() > REASON_MAX) {
+				throw new BusinessException(ErrorCode.VALIDATION)
+					.withDetail("error.event.validation")
+					.withFieldError("reason", "Nhập lý do đổi trưởng tiểu ban từ 5 đến 500 ký tự.");
+			}
+		}
+		List<EventStaff> members = staffRepository.findBySubcommitteeIdAndLeftAtIsNull(subcommitteeId);
+		EventStaff targetStaff = members.stream()
+			.filter(m -> m.getAccountId().equals(targetId))
+			.findFirst()
+			.orElse(null);
+		if (targetStaff == null || targetStaff.getKind() != EventStaffKind.MEMBER || !guard.isActiveMember(clubId, targetId)) {
+			throw new BusinessException(ErrorCode.NOT_ELIGIBLE);
+		}
+		boolean leadsOther = subcommitteeRepository.findByEventIdOrderByCreatedAtAscIdAsc(eventId).stream()
+			.anyMatch(other -> !other.getId().equals(subcommitteeId) && targetId.equals(other.getLeadAccountId()));
+		if (leadsOther) {
+			throw new BusinessException(ErrorCode.LEAD_TAKEN);
+		}
+		sub.assignLead(targetId);
+		subcommitteeRepository.save(sub);
+		Map<UUID, EventPersonRef> people = guard.personRefsOf(
+			members.stream().map(EventStaff::getAccountId).collect(Collectors.toSet()));
+		return toResponse(event, sub, members, people, actorId, now);
+	}
+
+	private SubcommitteeResponse saveStaffAndBuildResponse(
+			Event event, EventSubcommittee sub, UUID targetId, EventStaffKind kind, UUID actorId, Instant now) {
+		if (staffRepository.findBySubcommitteeIdAndAccountIdAndLeftAtIsNull(sub.getId(), targetId).isPresent()) {
+			throw new BusinessException(ErrorCode.ALREADY_STAFF);
+		}
+		long currentCount = staffRepository.countBySubcommitteeIdAndLeftAtIsNull(sub.getId());
+		boolean overQuota = sub.getQuota() != null && currentCount >= sub.getQuota();
+		staffRepository.save(EventStaff.join(event.getId(), sub.getId(), targetId, kind, overQuota, now));
+		List<EventStaff> members = staffRepository.findBySubcommitteeIdAndLeftAtIsNull(sub.getId());
+		Map<UUID, EventPersonRef> people = guard.personRefsOf(
+			members.stream().map(EventStaff::getAccountId).collect(Collectors.toSet()));
+		return toResponse(event, sub, members, people, actorId, now);
+	}
+
+	private SubcommitteeResponse toResponse(
+			Event event,
+			EventSubcommittee sub,
+			List<EventStaff> staffList,
+			Map<UUID, EventPersonRef> people,
+			UUID viewerId,
+			Instant now) {
+		List<SubcommitteeMemberResponse> mapped = staffList.stream()
+			.map(s -> new SubcommitteeMemberResponse(
+				s.getAccountId(),
+				people.getOrDefault(s.getAccountId(), new EventPersonRef(s.getAccountId(), "")).fullName(),
+				null,
+				s.getKind().name(),
+				null,
+				s.isOverQuota()))
+			.toList();
+
+		SubcommitteeMemberResponse lead = sub.getLeadAccountId() == null
+			? null
+			: mapped.stream().filter(m -> m.id().equals(sub.getLeadAccountId())).findFirst().orElse(null);
+		List<SubcommitteeMemberResponse> members = mapped.stream()
+			.filter(m -> lead == null || !m.id().equals(lead.id()))
+			.toList();
+
+		boolean active = event.effectiveStatus(now).isStaffActive();
+		List<String> actions = new ArrayList<>();
+		if (active && guard.canInviteToSubcommittee(event, sub, viewerId)) {
+			actions.add("INVITE_MEMBER");
+		}
+		if (active && guard.canManageEventStaff(event, viewerId)) {
+			actions.add("ADD_COLLABORATOR");
+			actions.add("SET_LEAD");
+		}
+		return new SubcommitteeResponse(
+			sub.getId(), sub.getName(), sub.getDescription(), sub.getQuota(), lead, members, List.copyOf(actions));
+	}
+
+}

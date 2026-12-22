@@ -22,8 +22,9 @@ import { formatMoney } from '@/shared/format/formatMoney'
 import { REASON_MAX, REASON_MIN } from '@/shared/lib/reasonRules'
 import { validateUploadFile } from '@/shared/lib/validateUploadFile'
 import { db, type DbFund, type DbTransaction } from '../db'
-import { forbidden } from '../mockAccess'
+import { forbidden, can } from '../mockAccess'
 import {
+  approvalCodeOf,
   approversOf,
   canApproveIn,
   canProposeIn,
@@ -42,13 +43,14 @@ import {
   logTransactionChange,
   pendingCountOf,
   recordTransaction,
+  refundOnly,
   type NewTransactionFields,
 } from '../mockFinance'
 import { API, currentUser, matchesKeyword, networkDelay, newId, paginate, problem, writer } from '../mockHttp'
 import { personRef } from '../mockMembers'
-import { isBoardMember } from '../mockPermissions'
 import { financeTarget, notify, sharedEventsTarget } from '../mockNotifications'
-import { canListAdvances, openAdvanceCountOf } from '../mockAdvances'
+import { advanceActions, canListAdvances, openAdvanceCountOf } from '../mockAdvances'
+import { advanceNeedsAction, transactionNeedsAction } from '../mockAttention'
 import { clubNameOf, coHostDeciders } from '../mockCoHosts'
 import { isRealDate, nowIso, vnToday } from '../mockTime'
 import { DEFAULT_RECEIPT_THRESHOLD, generalFundId } from '../seed/financeSeed'
@@ -85,12 +87,13 @@ function fundActions(userId: string, fund: DbFund): FundAction[] {
   const actions: FundAction[] = []
   const open = fund.status === 'OPEN'
   const proposer = canProposeIn(userId, fund)
-  if (open && keepsLedger(userId, fund.clubId)) actions.push('RECORD_INCOME')
-  if (open && proposer) actions.push('PROPOSE_EXPENSE', 'PROPOSE_ADVANCE')
+  if (open && keepsLedger(userId, fund.clubId, 'FIN-02')) actions.push('RECORD_INCOME')
+  if (open && proposer) actions.push('PROPOSE_EXPENSE')
+  if (open && !refundOnly(fund) && canProposeIn(userId, fund, 'FIN-07')) actions.push('PROPOSE_ADVANCE')
   // Người đề xuất được thấy tab khoản chi để theo dõi khoản của mình.
-  if (proposer || canViewRequests(userId, fund)) actions.push('VIEW_REQUESTS')
+  if (proposer || canProposeIn(userId, fund, 'FIN-07') || canViewRequests(userId, fund)) actions.push('VIEW_REQUESTS')
   if (canListAdvances(userId, fund)) actions.push('VIEW_ADVANCES')
-  if (settleBlocker(fund) === null && keepsLedger(userId, fund.clubId)) actions.push('SETTLE')
+  if (settleBlocker(fund) === null && keepsLedger(userId, fund.clubId, 'FIN-12')) actions.push('SETTLE')
   return actions
 }
 
@@ -212,8 +215,16 @@ function settleFund(fund: DbFund, userId: string, shares: SettleShare[]): void {
 
 const receiptThresholdOf = (clubId: string) => db.clubs.find((club) => club.id === clubId)?.expenseReceiptThreshold ?? DEFAULT_RECEIPT_THRESHOLD
 
-function toFundSummary(fund: DbFund): FundSummary {
+export function fundActionCounts(userId: string, fund: DbFund): FundDetail['actionCounts'] {
+  return {
+    requests: db.transactions.filter((transaction) => transaction.fundId === fund.id && transactionNeedsAction(transactionActions(userId, transaction))).length,
+    advances: db.advances.filter((advance) => advance.fundId === fund.id && advanceNeedsAction(advanceActions(userId, advance))).length,
+  }
+}
+
+function toFundSummary(fund: DbFund, userId: string): FundSummary {
   const event = eventOfFund(fund)
+  const counts = fundActionCounts(userId, fund)
   return {
     id: fund.id,
     kind: fund.kind,
@@ -221,25 +232,28 @@ function toFundSummary(fund: DbFund): FundSummary {
     event: event ? { id: event.id, name: event.name, status: event.status } : null,
     status: fund.status,
     balance: fundBalance(fund.id),
+    actionCount: counts.requests + counts.advances,
   }
 }
 
 function toFundDetail(fund: DbFund, userId: string): FundDetail {
   return {
-    ...toFundSummary(fund),
+    ...toFundSummary(fund, userId),
     receiptThreshold: receiptThresholdOf(fund.clubId),
+    refundOnly: refundOnly(fund),
     pendingCount: canViewRequests(userId, fund) ? pendingCountOf(fund.id) : null,
     settledAt: fund.settledAt,
     settledBy: fund.settledBy ? personRef(fund.settledBy) : null,
     coHosts: coHostsOfFund(fund),
     advanceSettleDays: db.clubs.find((club) => club.id === fund.clubId)?.advanceSettleDays ?? 14,
     openAdvanceCount: canListAdvances(userId, fund) ? openAdvanceCountOf(fund.id) : null,
+    actionCounts: fundActionCounts(userId, fund),
     allowedActions: fundActions(userId, fund),
     version: fund.version,
   }
 }
 
-function toSummary(transaction: DbTransaction, perspectiveFundId?: string): TransactionSummary {
+function toSummary(transaction: DbTransaction, userId: string, perspectiveFundId?: string): TransactionSummary {
   return {
     id: transaction.id,
     fundId: transaction.fundId,
@@ -254,6 +268,7 @@ function toSummary(transaction: DbTransaction, perspectiveFundId?: string): Tran
     proposer: personRef(transaction.proposerId),
     originalId: transaction.originalId,
     createdAt: transaction.createdAt,
+    actionRequired: transactionNeedsAction(transactionActions(userId, transaction)),
   }
 }
 
@@ -281,26 +296,25 @@ function adjustable(transaction: DbTransaction): boolean {
 }
 
 /** Hủy khoản chi đã duyệt mà chưa ghi sổ: người đề xuất hoặc ban chủ nhiệm (báo cáo 17/11, nhóm chốt ngày 17/11). */
-const canCancelExpense = (userId: string, transaction: DbTransaction) => transaction.proposerId === userId || isBoardMember(userId, transaction.clubId)
+const canCancelExpense = (userId: string, transaction: DbTransaction) => transaction.proposerId === userId || can(userId, transaction.clubId, 'FIN-04')
 
 /** ST-EXP: rút khi còn Đề xuất (người tạo); duyệt, từ chối (ban chủ nhiệm khác người tạo, BR-ACL-01); ghi sổ khoản chi đã duyệt (Thủ quỹ) hoặc hủy (người đề xuất, ban chủ nhiệm); điều chỉnh khoản đã ghi sổ (Thủ quỹ). */
-function transactionActions(userId: string, transaction: DbTransaction): TransactionAction[] {
+export function transactionActions(userId: string, transaction: DbTransaction): TransactionAction[] {
   const actions: TransactionAction[] = []
   if (transaction.status === 'PROPOSED') {
     if (transaction.proposerId === userId) actions.push('WITHDRAW')
     else if (canApproveTransaction(userId, transaction)) actions.push('APPROVE', 'REJECT')
   }
-  const treasurer = keepsLedger(userId, transaction.clubId)
   const approvedExpense = transaction.status === 'APPROVED' && transaction.type === 'EXPENSE'
-  if (approvedExpense && treasurer) actions.push('POST')
+  if (approvedExpense && keepsLedger(userId, transaction.clubId, 'FIN-03')) actions.push('POST')
   if (approvedExpense && canCancelExpense(userId, transaction)) actions.push('CANCEL')
-  if (treasurer && adjustable(transaction)) actions.push('ADJUST')
+  if (keepsLedger(userId, transaction.clubId, 'FIN-05') && adjustable(transaction)) actions.push('ADJUST')
   return actions
 }
 
 function canApproveTransaction(userId: string, transaction: DbTransaction): boolean {
   const fund = fundById(transaction.fundId)
-  return fund !== undefined && canApproveIn(userId, fund)
+  return fund !== undefined && canApproveIn(userId, fund, approvalCodeOf(transaction))
 }
 
 /** Tên loại khoản trong thông báo và câu báo lỗi. */
@@ -309,11 +323,18 @@ const kindOf = (transaction: DbTransaction) => (transaction.type === 'ADJUSTMENT
 /** `perspectiveFundId`: quỹ người xem đang mở, để chuyển quỹ hiện là tiền vào ở quỹ nhận như trong sổ quỹ. */
 function toDetail(transaction: DbTransaction, userId: string, perspectiveFundId?: string): TransactionDetail {
   const original = transaction.originalId ? db.transactions.find((candidate) => candidate.id === transaction.originalId) : undefined
+  const supplementOf = transaction.supplementOfId ? db.transactions.find((candidate) => candidate.id === transaction.supplementOfId) : undefined
   return {
-    ...toSummary(transaction, perspectiveFundId),
+    ...toSummary(transaction, userId, perspectiveFundId),
     approver: transaction.approverId ? personRef(transaction.approverId) : null,
     poster: transaction.posterId ? personRef(transaction.posterId) : null,
     attachments: fileRefs(transaction.attachmentIds),
+    receipts: fileRefs(transaction.receiptIds ?? []),
+    approvedAmount: transaction.approvedAmount ?? null,
+    actualAmount: transaction.actualAmount ?? null,
+    postNote: transaction.postNote ?? null,
+    supplementOf: supplementOf && canViewTransaction(userId, supplementOf) ? toRef(supplementOf) : null,
+    supplements: db.transactions.filter((candidate) => candidate.supplementOfId === transaction.id && canViewTransaction(userId, candidate)).map(toRef),
     original: original && canViewTransaction(userId, original) ? toRef(original) : null,
     adjustments: db.transactions.filter((candidate) => candidate.originalId === transaction.id && canViewTransaction(userId, candidate)).map(toRef),
     counterpartFundName: transaction.targetFundId ? nameOfFund(transaction.targetFundId) : null,
@@ -365,18 +386,46 @@ function commonErrors(body: Partial<CreateTransactionRequest>, userId: string, c
     attachmentIds.every(
       (id) =>
         db.attachments.some((attachment) => attachment.id === id && attachment.uploadedBy === userId && attachment.voucherClubId === clubId) &&
-        !db.transactions.some((transaction) => transaction.attachmentIds.includes(id)),
+        !voucherInUse(id),
     )
   if (!attachmentsOk) errors.push({ field: 'attachmentIds', message: `Chứng từ không hợp lệ (tối đa ${MAX_ATTACHMENTS} tệp, mỗi tệp dùng cho một giao dịch).` })
   return errors
 }
+
+const voucherInUse = (id: string) =>
+  db.transactions.some((transaction) => transaction.attachmentIds.includes(id) || (transaction.receiptIds ?? []).includes(id)) ||
+  db.advances.some((advance) => advance.lines.some((line) => line.attachmentIds.includes(id)))
+
+function receiptsOnChain(transaction: DbTransaction): number {
+  let count = 0
+  let current: DbTransaction | undefined = transaction
+  const seen = new Set<string>()
+  while (current && !seen.has(current.id)) {
+    seen.add(current.id)
+    count += (current.receiptIds ?? []).length
+    const parentId: string | undefined = current.supplementOfId
+    current = parentId ? db.transactions.find((other) => other.id === parentId) : undefined
+  }
+  return count
+}
+
+function receiptErrors(ids: unknown, userId: string, clubId: string, existing: number): FieldError[] {
+  const ok =
+    Array.isArray(ids) &&
+    ids.length + existing <= MAX_ATTACHMENTS &&
+    new Set(ids).size === ids.length &&
+    ids.every((id) => typeof id === 'string' && db.attachments.some((attachment) => attachment.id === id && attachment.uploadedBy === userId && attachment.voucherClubId === clubId) && !voucherInUse(id))
+  return ok ? [] : [{ field: 'receiptIds', message: `Hóa đơn không hợp lệ (tối đa ${MAX_ATTACHMENTS} tệp, mỗi tệp dùng cho một giao dịch).` }]
+}
+
+const supplementDescription = (description: string) => `Chi vượt: ${description}`.slice(0, 200)
 
 /** Ở các route của sổ quỹ, người tạo giao dịch luôn là người đề xuất. */
 const newTransaction = (fields: NewTransactionFields) => recordTransaction(fields, fields.proposerId)
 
 /** FR-FIN-01: Thủ quỹ ghi khoản thu, ghi thẳng vào Đã ghi sổ. */
 function recordIncome(body: Partial<CreateTransactionRequest>, fund: DbFund, userId: string): Response {
-  if (!keepsLedger(userId, fund.clubId)) return forbidden(fund.clubId, 'RECORD_LEDGER', 'ghi khoản thu')
+  if (!keepsLedger(userId, fund.clubId, 'FIN-02')) return forbidden(fund.clubId, 'FIN-02', 'ghi khoản thu')
   if (fund.status !== 'OPEN') return problem(422, 'Quỹ đã quyết toán, không ghi thêm giao dịch.', 'FUND_SETTLED')
   const errors = commonErrors(body, userId, fund.clubId)
   const category = INCOME_CATEGORIES.find((candidate) => candidate === body.category)
@@ -402,7 +451,7 @@ function recordIncome(body: Partial<CreateTransactionRequest>, fund: DbFund, use
   return HttpResponse.json(toDetail(transaction, userId), { status: 201 })
 }
 
-/** FR-FIN-02: đề xuất chi vào trạng thái Đề xuất; trên ngưỡng phải có chứng từ (BR-FIN-03); báo ban chủ nhiệm để duyệt (FR-NOT-02). */
+/** FR-FIN-02: đề xuất chi vào trạng thái Đề xuất với số tiền dự kiến, báo giá không bắt buộc; báo ban chủ nhiệm để duyệt (FR-NOT-02). */
 function proposeExpense(body: Partial<CreateTransactionRequest>, fund: DbFund, userId: string): Response {
   if (!canProposeIn(userId, fund)) {
     const reason =
@@ -415,11 +464,8 @@ function proposeExpense(body: Partial<CreateTransactionRequest>, fund: DbFund, u
   const errors = commonErrors(body, userId, fund.clubId)
   const category = EXPENSE_CATEGORIES.find((candidate) => candidate === body.category)
   if (!category) errors.push({ field: 'category', message: 'Chọn hạng mục chi.' })
-  const threshold = receiptThresholdOf(fund.clubId)
-  if (typeof body.amount === 'number' && body.amount > threshold && (body.attachmentIds ?? []).length === 0) {
-    errors.push({ field: 'attachmentIds', message: `Khoản chi trên ${formatMoney(threshold)} phải có chứng từ.` })
-  }
   if (errors.length > 0 || !category) return problem(400, 'Thông tin khoản chi chưa hợp lệ.', 'VALIDATION', errors)
+  if (refundOnly(fund) && category !== 'REFUND') return problem(422, 'Sự kiện đã hủy nên quỹ chỉ nhận khoản chi Hoàn trả.', 'EVENT_CANCELLED')
   const transaction = newTransaction({
     clubId: fund.clubId,
     fundId: fund.id,
@@ -437,7 +483,7 @@ function proposeExpense(body: Partial<CreateTransactionRequest>, fund: DbFund, u
 
 /** FR-FIN-05: Thủ quỹ điều chỉnh giao dịch đã ghi sổ kèm lý do (BR-FIN-01); tăng quỹ ghi sổ ngay, giảm quỹ chờ ban chủ nhiệm khác duyệt. */
 function createAdjustment(body: Partial<CreateTransactionRequest>, fund: DbFund, userId: string): Response {
-  if (!keepsLedger(userId, fund.clubId)) return forbidden(fund.clubId, 'RECORD_LEDGER', 'tạo giao dịch điều chỉnh')
+  if (!keepsLedger(userId, fund.clubId, 'FIN-05')) return forbidden(fund.clubId, 'FIN-05', 'tạo giao dịch điều chỉnh')
   if (fund.status !== 'OPEN') return problem(422, 'Quỹ đã quyết toán, không ghi thêm giao dịch.', 'FUND_SETTLED')
   const original = db.transactions.find((candidate) => candidate.id === body.originalTransactionId && candidate.fundId === fund.id)
   if (!original || !adjustable(original)) {
@@ -465,7 +511,7 @@ function createAdjustment(body: Partial<CreateTransactionRequest>, fund: DbFund,
   })
   if (!increase) {
     notifyFinance(
-      approversOf(fund),
+      approversOf(fund, 'FIN-06'),
       transaction,
       `Điều chỉnh giảm quỹ cần duyệt: ${original.description}`,
       userId,
@@ -478,6 +524,52 @@ function createAdjustment(body: Partial<CreateTransactionRequest>, fund: DbFund,
 /** FR-NOT-02: khoản chi cần duyệt hoặc đã xử lý; mở thông báo thì máy chủ kiểm tra lại quyền xem giao dịch (BR-SEC-02). */
 function notifyFinance(userIds: Iterable<string>, transaction: DbTransaction, title: string, actorId: string, body?: string) {
   notify(userIds, { clubId: transaction.clubId, category: 'FINANCE', title, body, target: financeTarget(transaction.clubId, transaction.id), actorId })
+}
+
+type Posting = { ok: true; actual: number; spentOn: string; receiptIds: string[]; note: string | null } | { ok: false; response: Response }
+
+function postingOf(transaction: DbTransaction, body: Partial<TransactionTransitionRequest>, userId: string): Posting {
+  const actual = body.actualAmount ?? transaction.amount
+  const spentOn = body.spentOn ?? vnToday()
+  const receiptIds = body.receiptIds ?? []
+  const note = typeof body.note === 'string' ? body.note.trim() : ''
+  const existing = (transaction.receiptIds ?? []).length
+  const errors: FieldError[] = [
+    ...(!Number.isInteger(actual) || actual <= 0 || actual > MAX_AMOUNT ? [{ field: 'actualAmount', message: 'Số thực chi là số nguyên dương, tối đa 1.000.000.000 đ.' }] : []),
+    ...(!isRealDate(spentOn) || spentOn > vnToday() || spentOn < transaction.createdAt.slice(0, 10) ? [{ field: 'spentOn', message: 'Ngày chi không sau hôm nay và không trước ngày đề xuất.' }] : []),
+    ...receiptErrors(receiptIds, userId, transaction.clubId, existing),
+    ...(note.length > REASON_MAX ? [{ field: 'note', message: `Ghi chú tối đa ${REASON_MAX} ký tự.` }] : []),
+  ]
+  const threshold = receiptThresholdOf(transaction.clubId)
+  if (errors.length === 0 && actual > threshold && receiptsOnChain(transaction) + receiptIds.length === 0) {
+    errors.push({ field: 'receiptIds', message: `Số thực chi trên ${formatMoney(threshold)} phải có hóa đơn, chứng từ.` })
+  }
+  if (errors.length > 0) return { ok: false, response: problem(400, 'Thông tin ghi sổ chưa hợp lệ.', 'VALIDATION', errors) }
+  return { ok: true, actual, spentOn, receiptIds, note: note || null }
+}
+
+function recordSupplement(original: DbTransaction, excess: number, userId: string): void {
+  const fund = fundById(original.fundId)
+  if (!fund) return
+  const supplement = recordTransaction(
+    {
+      clubId: original.clubId,
+      fundId: original.fundId,
+      type: 'EXPENSE',
+      direction: 'OUT',
+      amount: excess,
+      category: original.category,
+      description: supplementDescription(original.description),
+      proposerId: original.proposerId,
+      attachmentIds: [],
+      receiptIds: [],
+      supplementOfId: original.id,
+    },
+    userId,
+  )
+  const body = `Chi thực tế vượt ${formatMoney(excess)} so với số đã duyệt của "${original.description}".`
+  notifyFinance(approversOf(fund).filter((id) => id !== original.proposerId), supplement, `Khoản chi bổ sung cần duyệt: ${original.description}`, userId, body)
+  notifyFinance([original.proposerId].filter((id) => id !== userId), supplement, `Khoản chi của bạn vượt số đã duyệt: ${original.description}`, userId, `${body} Phần vượt chờ duyệt bổ sung.`)
 }
 
 /** ST-EXP: Đề xuất → Đã duyệt → Đã ghi sổ; Đề xuất → Bị từ chối, Đã rút; Đã duyệt → Đã hủy. Kiểm quyền trước, rồi phiên bản, rồi trạng thái. */
@@ -504,7 +596,7 @@ function transitionTransaction(transaction: DbTransaction, body: Partial<Transac
       break
     case 'APPROVE':
     case 'REJECT': {
-      if (!approver) return forbidden(transaction.clubId, 'APPROVE_EXPENSE', `duyệt hoặc từ chối ${kindOf(transaction).toLowerCase()}`)
+      if (!approver) return forbidden(transaction.clubId, approvalCodeOf(transaction), `duyệt hoặc từ chối ${kindOf(transaction).toLowerCase()}`)
       if (transaction.proposerId === userId) return problem(403, 'Người đề xuất không được tự duyệt hay từ chối khoản của mình, kể cả Chủ nhiệm.', 'SELF_APPROVAL')
       if (body.version !== transaction.version) return conflict()
       if (transaction.status !== 'PROPOSED') return invalid()
@@ -526,10 +618,6 @@ function transitionTransaction(transaction: DbTransaction, body: Partial<Transac
         notifyFinance([transaction.proposerId], transaction, `Điều chỉnh giảm quỹ đã được duyệt và ghi sổ: ${transaction.description}`, userId)
         break
       }
-      const threshold = receiptThresholdOf(transaction.clubId)
-      if (transaction.amount > threshold && transaction.attachmentIds.length === 0) {
-        return problem(422, `Khoản chi trên ${formatMoney(threshold)} phải có chứng từ trước khi duyệt.`, 'RECEIPT_REQUIRED')
-      }
       Object.assign(transaction, { status: 'APPROVED', approverId: userId, decidedAt: now })
       notifyFinance([transaction.proposerId], transaction, `Khoản chi đã được duyệt: ${transaction.description}`, userId)
       notifyFinance(
@@ -542,16 +630,32 @@ function transitionTransaction(transaction: DbTransaction, body: Partial<Transac
       break
     }
     case 'POST': {
-      if (!keepsLedger(userId, transaction.clubId)) return forbidden(transaction.clubId, 'RECORD_LEDGER', 'ghi sổ khoản chi')
+      if (!keepsLedger(userId, transaction.clubId, 'FIN-03')) return forbidden(transaction.clubId, 'FIN-03', 'ghi sổ khoản chi')
       if (body.version !== transaction.version) return conflict()
       if (transaction.status !== 'APPROVED' || transaction.type !== 'EXPENSE') return invalid()
       if (settled) return fundSettled()
+      const posting = postingOf(transaction, body, userId)
+      if (!posting.ok) return posting.response
+      const { actual, spentOn, receiptIds, note } = posting
+      const approved = transaction.amount
+      const recorded = Math.min(actual, approved)
       const balance = fundBalance(transaction.fundId)
-      if (transaction.amount > balance) {
-        return problem(422, `Quỹ chỉ còn ${formatMoney(balance)}, không đủ ghi sổ khoản chi ${formatMoney(transaction.amount)}.`, 'INSUFFICIENT_FUNDS')
+      if (recorded > balance) {
+        return problem(422, `Quỹ chỉ còn ${formatMoney(balance)}, không đủ ghi sổ khoản chi ${formatMoney(recorded)}.`, 'INSUFFICIENT_FUNDS')
       }
-      Object.assign(transaction, { status: 'POSTED', posterId: userId, postedAt: now, occurredOn: vnToday() })
+      Object.assign(transaction, {
+        status: 'POSTED',
+        posterId: userId,
+        postedAt: now,
+        occurredOn: spentOn,
+        amount: recorded,
+        approvedAmount: approved,
+        actualAmount: actual,
+        postNote: note,
+        receiptIds: [...(transaction.receiptIds ?? []), ...receiptIds],
+      })
       notifyFinance([transaction.proposerId], transaction, `Khoản chi đã được ghi sổ: ${transaction.description}`, userId)
+      if (actual > approved) recordSupplement(transaction, actual - approved, userId)
       break
     }
     case 'CANCEL': {
@@ -594,7 +698,7 @@ export const financeHandlers = [
       .filter((fund) => (!kind || fund.kind === kind) && (!status || fund.status === status))
       .toSorted((a, b) => (a.kind === b.kind ? startOf(b).localeCompare(startOf(a)) : a.kind === 'GENERAL' ? -1 : 1))
     const page = paginate(visible, url, 20)
-    return HttpResponse.json({ ...page, content: page.content.map(toFundSummary) })
+    return HttpResponse.json({ ...page, content: page.content.map((fund) => toFundSummary(fund, user.value.id)) })
   }),
 
   http.get(`${API}/clubs/:clubId/funds/:fundId`, async ({ params }) => {
@@ -643,7 +747,7 @@ export const financeHandlers = [
       .filter((transaction) => canViewTransaction(user.value.id, transaction))
       .toSorted(byLedgerOrder)
     const page = paginate(rows, url, 20)
-    return HttpResponse.json({ ...page, content: page.content.map((transaction) => toSummary(transaction, fundId)) })
+    return HttpResponse.json({ ...page, content: page.content.map((transaction) => toSummary(transaction, user.value.id, fundId)) })
   }),
 
   http.get(`${API}/clubs/:clubId/transactions/:transactionId`, async ({ request, params }) => {
@@ -672,7 +776,7 @@ export const financeHandlers = [
     if (!canViewFund(user.value.id, fund)) return fundForbidden(fund)
     const body = (await request.json()) as Partial<FundTransitionRequest>
     if (body.action !== 'SETTLE') return problem(400, 'Thao tác không hợp lệ.', 'VALIDATION')
-    if (!keepsLedger(user.value.id, fund.clubId)) return forbidden(fund.clubId, 'RECORD_LEDGER', 'quyết toán quỹ sự kiện')
+    if (!keepsLedger(user.value.id, fund.clubId, 'FIN-12')) return forbidden(fund.clubId, 'FIN-12', 'quyết toán quỹ sự kiện')
     if (body.version !== fund.version) return problem(409, 'Quỹ vừa được người khác cập nhật. Tải lại để xem số dư mới nhất.', 'VERSION_CONFLICT')
     const blocked = settleBlocker(fund)
     if (blocked) return blocked

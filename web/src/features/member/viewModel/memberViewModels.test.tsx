@@ -23,7 +23,7 @@ const entry = (myMembership: ClubDirectoryEntry['myMembership']): ClubDirectoryE
   id: 'c-x',
   name: 'CLB X',
   shortName: 'X',
-  field: 'Thử',
+  field: 'Khác',
   description: '',
   logoUrl: null, coverUrl: null,
   contactEmail: null,

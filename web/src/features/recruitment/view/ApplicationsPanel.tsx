@@ -69,7 +69,11 @@ function ApplicationDetailSheet({ vm }: { vm: ApplicationsViewModel }) {
                 <Badge tone={applicationStatusDisplay[detail.status].tone}>
                   {applicationStatusDisplay[detail.status].label}
                 </Badge>
-                {detail.studentId && <span className="text-sm text-muted-foreground">MSSV {detail.studentId}</span>}
+                {detail.studentId && (
+                  <span className="text-sm text-muted-foreground">
+                    MSSV {detail.studentId} - {detail.facultyName} - Lớp {detail.className}
+                  </span>
+                )}
               </div>
               <p className="text-sm">
                 <span className="font-semibold">Nguyện vọng:</span> {choicesText(detail.choices)}

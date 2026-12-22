@@ -54,22 +54,26 @@ describe('assigning positions (FR-ORG-02, BR-ORG-01, BR-ORG-03)', () => {
     expect(early?.fieldErrors.map((error) => error.field)).toEqual(['startOn'])
   })
 
-  it('lets only the president and vice president assign those two roles mid-term (SRS 3.2, NFR-SEC-03)', async () => {
+  it('assigns only roles of a lower level than the assigner, and nobody assigns a level 1 role mid-term (BR-ACL-04, R-02)', async () => {
     const vicePresident = assignRequest({ role: 'VICE_PRESIDENT', scopeId: 'c-guitar' })
     signInAs('u-mai')
     expect((await clubRepository.getClub('c-guitar')).allowedActions).not.toContain('ASSIGN_PRESIDENCY')
-    expect((await fail(orgRepository.candidates('c-guitar', 'PRESIDENT', 'c-guitar')))?.status).toBe(403)
     expect((await fail(orgRepository.candidates('c-guitar', 'VICE_PRESIDENT', 'c-guitar')))?.status).toBe(403)
     const before = db.positions.length
     const refused = await fail(orgRepository.assign('c-guitar', vicePresident))
-    expect(refused?.status).toBe(403)
-    expect(refused?.detail).toContain('Chỉ Chủ nhiệm, Phó chủ nhiệm')
+    expect(refused).toMatchObject({ status: 403, code: 'LEVEL_TOO_HIGH' })
+    expect(refused?.detail).toContain('cấp thấp hơn cấp của bạn (cấp 2)')
     expect(db.positions.length).toBe(before)
+    expect((await fail(orgRepository.assign('c-guitar', assignRequest({ userId: 'u-long', role: 'TREASURER', scopeId: 'c-guitar' }))))?.status).toBe(403)
     expect((await orgRepository.assign('c-guitar', assignRequest())).role).toBe('DEPARTMENT_HEAD')
-    expect((await orgRepository.assign('c-guitar', assignRequest({ userId: 'u-long', role: 'TREASURER', scopeId: 'c-guitar' }))).role).toBe('TREASURER')
 
     signInAs('u-huy')
+    expect((await clubRepository.getClub('c-guitar')).allowedActions).not.toContain('ASSIGN_PRESIDENCY')
+    expect((await fail(orgRepository.assign('c-guitar', vicePresident)))?.status).toBe(403)
+
+    signInAs('u-anh')
     expect((await clubRepository.getClub('c-guitar')).allowedActions).toContain('ASSIGN_PRESIDENCY')
+    expect((await fail(orgRepository.candidates('c-guitar', 'PRESIDENT', 'c-guitar')))?.status).toBe(403)
     expect(await orgRepository.assign('c-guitar', vicePresident)).toMatchObject({ role: 'VICE_PRESIDENT', holder: { id: 'u-hieu' } })
   })
 
@@ -102,36 +106,47 @@ describe('revoking positions (FR-ORG-03, BR-ORG-02)', () => {
     expect(db.positions.find((position) => position.id === id)).toMatchObject({ endOn: vnDate(-1), revokeReason: 'Bàn giao cho người mới.' })
   })
 
-  it('keeps at least one president, then allows the handover once a successor starts', async () => {
-    signInAs('u-huy')
+  it('lets nobody revoke the level 1 role mid-term, not even its holder (BR-ACL-06, 07, R-02)', async () => {
     const anh = positionId('u-anh', 'PRESIDENT', 'c-guitar')
-    const blocked = await fail(orgRepository.revoke('c-guitar', anh, { reason: 'Hết nhiệm vụ.', handoverOn: vnDate(0), version: 1 }))
-    expect(blocked?.code).toBe('LAST_PRESIDENT')
-
-    await orgRepository.assign('c-guitar', assignRequest({ userId: 'u-bao', role: 'PRESIDENT', scopeId: 'c-guitar', startOn: vnDate(3) }))
-    const tooEarly = await fail(orgRepository.revoke('c-guitar', anh, { reason: 'Hết nhiệm vụ.', handoverOn: vnDate(1), version: 1 }))
-    expect(tooEarly?.code).toBe('LAST_PRESIDENT')
-    const handedOver = await orgRepository.revoke('c-guitar', anh, { reason: 'Bàn giao chức Chủ nhiệm.', handoverOn: vnDate(3), version: 1 })
-    expect(handedOver.endOn).toBe(vnDate(2))
+    signInAs('u-huy')
+    expect(await fail(orgRepository.revoke('c-guitar', anh, { reason: 'Hết nhiệm vụ.', handoverOn: vnDate(0), version: 1 }))).toMatchObject({ status: 403, code: 'LEVEL_TOO_HIGH' })
+    signInAs('u-anh')
+    expect(await fail(orgRepository.revoke('c-guitar', anh, { reason: 'Tự thôi chức.', handoverOn: vnDate(0), version: 1 }))).toMatchObject({ status: 403, code: 'LEVEL_TOO_HIGH' })
+    const own = (await orgRepository.positions('c-guitar', { scopeId: 'c-guitar' })).content.find((position) => position.id === anh)
+    expect(own?.allowedActions).toEqual([])
   })
 })
 
-describe('the club never runs out of presidents (BR-ORG-02)', () => {
-  it('refuses to revoke the successor once the handover has been agreed', async () => {
+describe('revoking by level (BR-ACL-04, 06, 07)', () => {
+  it('counts a role that has not started yet, so a vice president cannot revoke an upcoming level 2 role', async () => {
     signInAs('u-anh')
-    const successor = await orgRepository.assign('c-guitar', assignRequest({ userId: 'u-bao', role: 'PRESIDENT', scopeId: 'c-guitar', startOn: vnDate(3) }))
-    const anh = positionId('u-anh', 'PRESIDENT', 'c-guitar')
-    await orgRepository.revoke('c-guitar', anh, { reason: 'Bàn giao chức Chủ nhiệm.', handoverOn: vnDate(3), version: 1 })
-    const error = await fail(orgRepository.revoke('c-guitar', successor.id, { reason: 'Đổi ý không bàn giao.', handoverOn: vnDate(0), version: successor.version }))
-    expect(error?.code).toBe('LAST_PRESIDENT')
+    const upcoming = await orgRepository.assign('c-guitar', assignRequest({ role: 'VICE_PRESIDENT', scopeId: 'c-guitar', startOn: vnDate(3) }))
+    signInAs('u-huy')
+    const listed = (await orgRepository.positions('c-guitar', { scopeId: 'c-guitar' })).content.find((position) => position.id === upcoming.id)
+    expect(listed?.allowedActions).not.toContain('REVOKE')
+    expect(await fail(orgRepository.revoke('c-guitar', upcoming.id, { reason: 'Đổi người khác.', handoverOn: vnDate(3), version: upcoming.version }))).toMatchObject({ status: 403, code: 'LEVEL_TOO_HIGH' })
   })
 
-  it('refuses a handover to a co-president whose term ends early', async () => {
+  it('lets a holder revoke an own role whose level is lower than the own highest level', async () => {
     signInAs('u-anh')
-    await orgRepository.assign('c-guitar', assignRequest({ userId: 'u-bao', role: 'PRESIDENT', scopeId: 'c-guitar', endOn: vnDate(30) }))
-    const anh = positionId('u-anh', 'PRESIDENT', 'c-guitar')
-    const error = await fail(orgRepository.revoke('c-guitar', anh, { reason: 'Bàn giao chức Chủ nhiệm.', handoverOn: vnDate(0), version: 1 }))
-    expect(error?.code).toBe('LAST_PRESIDENT')
+    const head = await orgRepository.assign('c-guitar', assignRequest())
+    await orgRepository.assign('c-guitar', assignRequest({ role: 'VICE_PRESIDENT', scopeId: 'c-guitar' }))
+    signInAs('u-hieu')
+    expect((await orgRepository.revoke('c-guitar', head.id, { reason: 'Tập trung việc ban chủ nhiệm.', handoverOn: vnDate(0), version: head.version })).revokedOn).not.toBeNull()
+  })
+})
+
+describe('the club never runs out of people who can edit roles and assign (BR-ORG-02)', () => {
+  it('keeps someone holding a role with Sửa role and Gán chức vụ until the end of the term', async () => {
+    const anh = db.positions.find((position) => position.userId === 'u-anh' && position.role === 'PRESIDENT' && position.clubId === 'c-guitar')
+    if (anh) anh.endOn = vnDate(5)
+    signInAs('u-anh')
+    const huy = positionId('u-huy', 'VICE_PRESIDENT', 'c-guitar')
+    const error = await fail(orgRepository.revoke('c-guitar', huy, { reason: 'Thôi giữ chức.', handoverOn: vnDate(0), version: 1 }))
+    expect(error).toMatchObject({ status: 422, code: 'LAST_PRESIDENT' })
+    expect(error?.detail).toContain('Sửa role và Gán chức vụ')
+    if (anh) anh.endOn = null
+    expect((await orgRepository.revoke('c-guitar', huy, { reason: 'Thôi giữ chức.', handoverOn: vnDate(0), version: 1 })).revokedOn).not.toBeNull()
   })
 
   it('blocks leave for someone holding a standing position that has not started yet (BR-MEM-05)', async () => {
@@ -147,15 +162,15 @@ describe('the club never runs out of presidents (BR-ORG-02)', () => {
 describe('upcoming positions (FR-ORG-02, 03)', () => {
   it('lists a position before its start date and can revoke it so it never takes effect', async () => {
     signInAs('u-anh')
-    const upcoming = await orgRepository.assign('c-guitar', assignRequest({ userId: 'u-bao', role: 'PRESIDENT', scopeId: 'c-guitar', startOn: vnDate(3) }))
+    const upcoming = await orgRepository.assign('c-guitar', assignRequest({ userId: 'u-bao', role: 'VICE_PRESIDENT', scopeId: 'c-guitar', startOn: vnDate(3) }))
     expect(upcoming).toMatchObject({ status: 'UPCOMING', allowedActions: ['REVOKE'] })
     const board = await orgRepository.positions('c-guitar', { scopeId: 'c-guitar' })
     expect(board.content.find((position) => position.id === upcoming.id)?.status).toBe('UPCOMING')
-    expect(hasPosition('u-bao', 'PRESIDENT', 'c-guitar')).toBe(false)
+    expect(hasPosition('u-bao', 'VICE_PRESIDENT', 'c-guitar')).toBe(false)
 
     await orgRepository.revoke('c-guitar', upcoming.id, { reason: 'Gán nhầm ngày, gán lại sau.', handoverOn: vnDate(0), version: upcoming.version })
     expect((await orgRepository.positions('c-guitar', { scopeId: 'c-guitar' })).content.map((position) => position.id)).not.toContain(upcoming.id)
-    expect((await orgRepository.candidates('c-guitar', 'PRESIDENT', 'c-guitar')).map((candidate) => candidate.id)).toContain('u-bao')
+    expect((await orgRepository.candidates('c-guitar', 'VICE_PRESIDENT', 'c-guitar')).map((candidate) => candidate.id)).toContain('u-bao')
   })
 })
 

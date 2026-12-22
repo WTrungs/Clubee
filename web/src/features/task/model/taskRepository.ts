@@ -2,6 +2,7 @@ import { httpClient, type QueryParams } from '@/api/httpClient'
 import type { Page } from '@/api/pagination'
 import type {
   AssignableScope,
+  ClubTaskFacets,
   CreateTaskCommentRequest,
   CreateTaskRequest,
   FileRef,
@@ -11,7 +12,10 @@ import type {
   TaskFacets,
   TaskQuery,
   TaskSummary,
+  TaskTimeline,
   TaskTransitionRequest,
+  TimelineExportQuery,
+  TimelineQuery,
   UpdateTaskRequest,
   Workload,
   WorkloadScope,
@@ -27,6 +31,8 @@ function toParams(query: TaskQuery): QueryParams {
     due: query.due,
     clubId: query.clubId,
     eventId: query.eventId,
+    departmentId: query.departmentId,
+    assigneeId: query.assigneeId,
     q: query.q,
     page: query.page,
     size: query.size,
@@ -39,9 +45,27 @@ export const taskRepository = {
   workloadScopes: (clubId: string) => httpClient.get<WorkloadScope[]>(`${club(clubId)}/workload-scopes`),
   workload: (clubId: string, scope: Pick<WorkloadScope, 'type' | 'id'>) =>
     httpClient.get<Workload>(`${club(clubId)}/workload`, { query: { scopeType: scope.type, scopeId: scope.id ?? undefined } }),
+  timeline: (clubId: string, query: TimelineQuery) =>
+    httpClient.get<TaskTimeline>(`${club(clubId)}/task-timeline`, {
+      query: { scopeType: query.scopeType, scopeId: query.scopeId ?? undefined, from: query.from, to: query.to },
+    }),
+  exportTimeline: (clubId: string, query: TimelineExportQuery) =>
+    httpClient.download(`${club(clubId)}/task-timeline/export`, {
+      query: {
+        format: 'xlsx',
+        scopeType: query.scopeType,
+        scopeId: query.scopeId ?? undefined,
+        from: query.from,
+        to: query.to,
+        status: query.status,
+        ownerId: query.ownerId || undefined,
+        overdue: query.overdue ? 'true' : undefined,
+      },
+    }),
   /** FR-TASK-02: việc của tôi từ mọi ban, tiểu ban và CLB. */
   listMine: (query: TaskQuery) => httpClient.get<Page<TaskSummary>>('/me/tasks', { query: toParams(query) }),
   myFacets: () => httpClient.get<TaskFacets>('/me/tasks/facets'),
+  clubFacets: (clubId: string) => httpClient.get<ClubTaskFacets>(`${club(clubId)}/task-facets`),
   listInClub: (clubId: string, query: TaskQuery) => httpClient.get<Page<TaskSummary>>(`${club(clubId)}/tasks`, { query: toParams(query) }),
   get: (clubId: string, taskId: string) => httpClient.get<TaskDetail>(task(clubId, taskId)),
   create: (clubId: string, request: CreateTaskRequest) => httpClient.post<TaskDetail>(`${club(clubId)}/tasks`, request),

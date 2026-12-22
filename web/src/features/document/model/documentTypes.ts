@@ -72,7 +72,7 @@ export interface UploadVersionRequest {
   version: number
 }
 
-/** Nơi người dùng được tải lên (quyền `MANAGE_DOCUMENTS` theo phạm vi). */
+/** Nơi người dùng được tải lên (quyền DOC-01 theo phạm vi). */
 export interface DocumentScopeOption {
   type: DocumentOwnerType
   id: string | null

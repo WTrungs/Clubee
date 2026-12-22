@@ -1,19 +1,23 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useSession } from '@/features/account/viewModel/useSession'
 import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue'
 import { publicClubRepository } from '../model/publicClubRepository'
-import type { PublicClubQuery } from '../model/clubTypes'
+import type { OpenActivityQuery, OpenActivityType, PublicClubQuery } from '../model/clubTypes'
 
 export const publicClubQueryKeys = {
   list: (query: PublicClubQuery) => ['publicClubs', 'list', query] as const,
   fields: ['publicClubs', 'fields'] as const,
   detail: (clubId: string) => ['publicClubs', 'detail', clubId] as const,
   news: (clubId: string) => ['publicClubs', 'news', clubId] as const,
+  pastActivities: (clubId: string) => ['publicClubs', 'pastActivities', clubId] as const,
+  openActivities: (scope: OpenActivityScope, query: OpenActivityQuery) => ['publicClubs', 'openActivities', scope, query] as const,
   newsDetail: (clubId: string, newsId: string) => ['publicClubs', 'news', clubId, newsId] as const,
 }
 
 const PAGE_SIZE = 12
+
+export type OpenActivityScope = 'public' | 'member'
 
 /** FR-CLB-05: danh bạ CLB đang hoạt động cho mọi người, tìm theo tên và lọc theo lĩnh vực. */
 export function usePublicDirectoryViewModel() {
@@ -60,7 +64,22 @@ export function usePublicDirectoryViewModel() {
 export function usePublicClubViewModel(clubId: string) {
   const session = useSession()
   const club = useQuery({ queryKey: publicClubQueryKeys.detail(clubId), queryFn: () => publicClubRepository.get(clubId) })
+  const past = useInfiniteQuery({
+    queryKey: publicClubQueryKeys.pastActivities(clubId),
+    queryFn: ({ pageParam }) => publicClubRepository.pastActivities(clubId, pageParam),
+    initialPageParam: 0,
+    getNextPageParam: (last) => (last.page + 1 < last.totalPages ? last.page + 1 : undefined),
+    enabled: club.isSuccess,
+  })
   return {
+    past: past.data?.pages.flatMap((page) => page.content) ?? [],
+    pastTotal: past.data?.pages[0]?.totalElements ?? 0,
+    pastLoading: past.isPending && club.isSuccess,
+    pastError: past.error,
+    retryPast: () => void past.refetch(),
+    hasMorePast: past.hasNextPage,
+    loadingMorePast: past.isFetchingNextPage,
+    loadMorePast: () => void past.fetchNextPage(),
     club: club.data ?? null,
     loading: club.isPending,
     error: club.error,
@@ -80,5 +99,44 @@ export function usePublicNewsViewModel(clubId: string, newsId: string) {
     error: news.error,
     refetch: () => void news.refetch(),
     others: (others.data?.content ?? []).filter((item) => item.id !== newsId).slice(0, 3),
+  }
+}
+
+export const OPEN_ACTIVITY_TYPE_LABEL: Record<OpenActivityType, string> = { EVENT: 'Sự kiện', RECRUITMENT: 'Đợt tuyển' }
+
+export function useOpenActivitiesViewModel(scope: OpenActivityScope, active = true) {
+  const [keyword, setKeyword] = useState('')
+  const debouncedKeyword = useDebouncedValue(keyword.trim(), 300)
+  const [field, setField] = useState('')
+  const [type, setType] = useState<OpenActivityType | ''>('')
+  const [page, setPage] = useState(0)
+  const query: OpenActivityQuery = { q: debouncedKeyword || undefined, field: field || undefined, type: type || undefined, page, size: PAGE_SIZE }
+  const activities = useQuery({
+    queryKey: publicClubQueryKeys.openActivities(scope, query),
+    queryFn: () => (scope === 'member' ? publicClubRepository.openActivitiesForMe(query) : publicClubRepository.openActivities(query)),
+    placeholderData: keepPreviousData,
+    enabled: active,
+  })
+  const fields = useQuery({ queryKey: publicClubQueryKeys.fields, queryFn: publicClubRepository.fields, staleTime: 5 * 60_000, enabled: active })
+  const resetPage = <T,>(setter: (value: T) => void) => (value: T) => {
+    setter(value)
+    setPage(0)
+  }
+  return {
+    scope,
+    keyword,
+    setKeyword: resetPage(setKeyword),
+    field,
+    setField: resetPage(setField),
+    fields: fields.data ?? [],
+    type,
+    setType: resetPage((value: string) => setType(value === 'EVENT' || value === 'RECRUITMENT' ? value : '')),
+    activities: activities.data?.content ?? [],
+    loading: activities.isPending,
+    error: activities.error,
+    refetch: () => void activities.refetch(),
+    page: activities.data?.page ?? 0,
+    totalPages: activities.data?.totalPages ?? 0,
+    setPage,
   }
 }

@@ -5,7 +5,36 @@ import { FileInput } from '@/shared/ui/FileInput'
 import { FormField } from '@/shared/ui/FormField'
 import { Textarea } from '@/shared/ui/Input'
 import { ReasonDialog } from '@/shared/ui/ReasonDialog'
+import { WarningNote } from '@/shared/ui/WarningNote'
+import { prerequisiteWarning } from '../viewModel/taskDisplay'
 import type { TaskTransitionController } from '../viewModel/useTaskTransition'
+
+function PrerequisiteNote({ transition }: { transition: TaskTransitionController }) {
+  const dialog = transition.dialog
+  const warning = dialog ? prerequisiteWarning(dialog.task.openPrerequisiteCount, dialog.action) : null
+  return warning ? <WarningNote>{warning}</WarningNote> : null
+}
+
+function StartConfirm({ transition }: { transition: TaskTransitionController }) {
+  return (
+    <DialogContent
+      title="Bắt đầu làm?"
+      description={`“${transition.dialog?.task.title ?? ''}” sẽ chuyển sang Đang làm.`}
+      footer={
+        <>
+          <Button variant="ghost" onClick={transition.closeDialog} disabled={transition.pending}>
+            Hủy bỏ
+          </Button>
+          <Button onClick={() => transition.confirmDialog({})} loading={transition.pending}>
+            Vẫn bắt đầu
+          </Button>
+        </>
+      }
+    >
+      <PrerequisiteNote transition={transition} />
+    </DialogContent>
+  )
+}
 
 function SubmitResultForm({ transition }: { transition: TaskTransitionController }) {
   const formId = useId()
@@ -30,21 +59,24 @@ function SubmitResultForm({ transition }: { transition: TaskTransitionController
         </>
       }
     >
-      <form
-        id={formId}
-        noValidate
-        className="space-y-4"
-        onSubmit={(event) => {
-          event.preventDefault()
-          setTouched(true)
-          if (!empty) transition.confirmDialog({ note: note.trim(), files })
-        }}
-      >
-        <FormField label="Ghi chú kết quả" error={error} hint="Mô tả ngắn những gì đã làm, đường dẫn sản phẩm nếu có.">
-          <Textarea value={note} onChange={(event) => setNote(event.target.value)} maxLength={2000} disabled={transition.pending} />
-        </FormField>
-        <FileInput files={files} onChange={setFiles} disabled={transition.pending} label="Đính kèm kết quả" />
-      </form>
+      <div className="space-y-4">
+        <PrerequisiteNote transition={transition} />
+        <form
+          id={formId}
+          noValidate
+          className="space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault()
+            setTouched(true)
+            if (!empty) transition.confirmDialog({ note: note.trim(), files })
+          }}
+        >
+          <FormField label="Ghi chú kết quả" error={error} hint="Mô tả ngắn những gì đã làm, đường dẫn sản phẩm nếu có.">
+            <Textarea value={note} onChange={(event) => setNote(event.target.value)} maxLength={2000} disabled={transition.pending} />
+          </FormField>
+          <FileInput files={files} onChange={setFiles} disabled={transition.pending} label="Đính kèm kết quả" />
+        </form>
+      </div>
     </DialogContent>
   )
 }
@@ -82,14 +114,15 @@ function ApproveForm({ transition }: { transition: TaskTransitionController }) {
   )
 }
 
-/** Hộp thoại cho thao tác cần nhập thêm: nộp kết quả, nghiệm thu, yêu cầu làm lại (FR-TASK-04), hủy việc (FR-TASK-05). */
+/** Hộp thoại cho thao tác cần nhập thêm hoặc cần xác nhận: bắt đầu khi còn việc tiền đề chưa xong, nộp kết quả, nghiệm thu, yêu cầu làm lại (FR-TASK-04), hủy việc (FR-TASK-05). */
 export function TaskActionDialogs({ transition }: { transition: TaskTransitionController }) {
   const action = transition.dialog?.action
   const dialogKey = transition.dialog ? `${transition.dialog.task.id}-${transition.dialog.action}` : 'closed'
 
   return (
     <>
-      <Dialog open={action === 'SUBMIT' || action === 'APPROVE'} onOpenChange={(open) => !open && transition.closeDialog()}>
+      <Dialog open={action === 'START' || action === 'SUBMIT' || action === 'APPROVE'} onOpenChange={(open) => !open && transition.closeDialog()}>
+        {action === 'START' && <StartConfirm key={dialogKey} transition={transition} />}
         {action === 'SUBMIT' && <SubmitResultForm key={dialogKey} transition={transition} />}
         {action === 'APPROVE' && <ApproveForm key={dialogKey} transition={transition} />}
       </Dialog>

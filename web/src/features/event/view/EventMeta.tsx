@@ -40,7 +40,7 @@ export function DateBlock({ startAt, className }: { startAt: string; className?:
   const [day, month] = formatDate(startAt).split('/')
   return (
     <span className={cn('inline-flex w-14 flex-col items-center rounded-xl bg-card py-1.5 text-card-foreground shadow-md', className)}>
-      <span className="text-2xs font-bold tracking-wide text-primary uppercase">Th {Number(month)}</span>
+      <span className="text-2xs font-semibold text-primary">Th {Number(month)}</span>
       <span className="text-xl leading-none font-extrabold tabular-nums">{day}</span>
     </span>
   )

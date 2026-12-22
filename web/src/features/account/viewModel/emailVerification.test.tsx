@@ -10,7 +10,7 @@ import { useVerifyEmailViewModel, verifyEmailState } from './useVerifyEmailViewM
 const EMAIL = 'ban.moi@demo.test'
 
 async function registerAndReadLink(): Promise<string> {
-  await accountRepository.register({ fullName: 'Bạn Mới', email: EMAIL, password: 'mat-khau-moi-1' })
+  await accountRepository.register({ fullName: 'Bạn Mới', email: EMAIL, password: 'mat-khau-moi-1', studentId: '28880001', facultyId: 'f-se', className: 'KTPM2024.1' })
   const link = latestVerificationLinkFor(EMAIL)
   expect(link).toMatch(/^\/verify-email\?token=/)
   return link ?? ''

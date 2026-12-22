@@ -119,7 +119,8 @@ public class ContributionService {
 		ContributionGate.require(viewer, Permission.KPI_03, "error.contribution.forbidden.view");
 		UUID memberId = QueryParams.uuid(userId)
 			.filter(id -> membershipQuery.hasJoined(clubId, id))
-			.orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
+			.orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND)
+				.withDetail("error.contribution.memberNotFound"));
 		return summaryOf(clubId, memberId, periodApi.resolve(clubId, query));
 	}
 

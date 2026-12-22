@@ -1,9 +1,11 @@
 import type { BacklogAction, BacklogCandidate, BacklogItem, BacklogKind, BacklogStatus } from '@/features/member/model/backlogTypes'
+import { outranks, templateRoleOfClub } from './mockAccess'
 import { matchesKeyword } from '@/shared/lib/searchText'
 import { db, type DbBacklogItem, type DbPosition } from './db'
 import { can } from './mockAccess'
+import { backlogNeedsAction } from './mockAttention'
 import { eligibleMembers, personRef } from './mockMembers'
-import { currentTermOf, DEPARTMENT_ROLES, isPositionOpen, isPresidency, positionHolderOf, positionTitleOf, PRESIDENCY_ROLES, STANDING_ROLES } from './mockPermissions'
+import { currentTermOf, isDepartmentPosition, isPositionOpen, positionHolderOf, positionTitleOf, STANDING_ROLES } from './mockPermissions'
 import { isTaskOverdue, lockedEventStatusOf, managesScope, resolveScope, subcommitteeMembers } from './mockScopes'
 import { isLoanOverdue } from './mockAssets'
 import { leadsOtherSubcommittee } from './mockStaffEvents'
@@ -49,7 +51,7 @@ function autoResolvedNote(item: DbBacklogItem): string | null {
     const holder = positionHolderOf(position.role, position.scopeId)
     return holder ? `${nameOf(holder)} đã giữ vai trò này.` : null
   }
-  if (DEPARTMENT_ROLES.includes(position.role) && db.departments.find((department) => department.id === position.scopeId)?.status === 'CLOSED') return 'Ban đã đóng.'
+  if (isDepartmentPosition(position) && db.departments.find((department) => department.id === position.scopeId)?.status === 'CLOSED') return 'Ban đã đóng.'
   // Chức vụ bắt đầu trước nhiệm kỳ đang phụ trách thì nhiệm kỳ của nó đã đóng.
   const current = currentTermOf(position.clubId)
   if (current && position.startOn < current.startOn) return 'Nhiệm kỳ của chức vụ này đã kết thúc.'
@@ -65,17 +67,17 @@ export function backlogState(item: DbBacklogItem): { status: BacklogStatus; note
 
 export interface AppointBlock {
   status: 403 | 422
-  code: 'HANDOVER_IN_PROGRESS' | 'TERM_OVERDUE' | 'NO_RUNNING_TERM' | 'FORBIDDEN'
+  code: 'HANDOVER_IN_PROGRESS' | 'TERM_OVERDUE' | 'NO_RUNNING_TERM' | 'FORBIDDEN' | 'LEVEL_TOO_HIGH'
   message: string
 }
 
-/** Vì sao chưa chỉ định được người giữ chức thường trực lúc này (quyết định 11/11, 14/11 và 05/11); null là chỉ định được. */
+/** Vì sao chưa chỉ định được người giữ chức thường trực lúc này (quyết định 11/11, 14/11; cấp theo BR-ACL-04); null là chỉ định được. */
 export function appointBlock(item: DbBacklogItem, viewerId: string): AppointBlock | null {
   const position = item.kind === 'POSITION' ? positionOf(item) : undefined
   if (!position || !STANDING_ROLES.includes(position.role)) return null
   // Quyền trước trạng thái, cùng thứ tự với gán chức vụ ở Cơ cấu.
-  if (!can(viewerId, item.clubId, 'ASSIGN_POSITIONS')) {
-    return { status: 403, code: 'FORBIDDEN', message: 'Chức vụ của bạn không được gán chức vụ thường trực theo bảng phân quyền của CLB.' }
+  if (!can(viewerId, item.clubId, 'ORG-11')) {
+    return { status: 403, code: 'FORBIDDEN', message: 'Chức vụ của bạn không được gán chức vụ thường trực theo role của CLB.' }
   }
   if (openHandoverOf(item.clubId)) {
     return { status: 422, code: 'HANDOVER_IN_PROGRESS', message: 'CLB đang bàn giao nhiệm kỳ nên chưa chỉ định chức vụ thường trực; người mới ghi ở kết quả bầu.' }
@@ -84,8 +86,9 @@ export function appointBlock(item: DbBacklogItem, viewerId: string): AppointBloc
     return { status: 422, code: 'TERM_OVERDUE', message: 'Nhiệm kỳ đã quá ngày kết thúc nên chưa chỉ định chức vụ thường trực; hãy bàn giao sang nhiệm kỳ mới.' }
   }
   if (!canAssignStanding(item.clubId)) return { status: 422, code: 'NO_RUNNING_TERM', message: 'CLB chưa có nhiệm kỳ đang chạy.' }
-  if (PRESIDENCY_ROLES.includes(position.role) && !isPresidency(viewerId, item.clubId)) {
-    return { status: 403, code: 'FORBIDDEN', message: 'Chỉ Chủ nhiệm, Phó chủ nhiệm chỉ định được Chủ nhiệm, Phó chủ nhiệm.' }
+  const target = templateRoleOfClub(item.clubId, position.role)
+  if (!target || !outranks(viewerId, item.clubId, 'ORG-11', target.level)) {
+    return { status: 403, code: 'LEVEL_TOO_HIGH', message: 'Chỉ chỉ định được role có cấp thấp hơn cấp của bạn.' }
   }
   return null
 }
@@ -111,9 +114,9 @@ export function backlogCandidates(item: DbBacklogItem, keyword: string | null): 
     if (!position) return []
     if (STANDING_ROLES.includes(position.role)) {
       const holders = new Set(
-        db.positions.filter((candidate) => candidate.role === position.role && candidate.scopeId === position.scopeId && isPositionOpen(candidate)).map((candidate) => candidate.userId),
+        db.positions.filter((candidate) => candidate.roleId === position.roleId && candidate.scopeId === position.scopeId && isPositionOpen(candidate)).map((candidate) => candidate.userId),
       )
-      const departmentId = DEPARTMENT_ROLES.includes(position.role) ? position.scopeId : undefined
+      const departmentId = isDepartmentPosition(position) ? position.scopeId : undefined
       return eligibleMembers(clubId, { statuses: ['ACTIVE'], departmentId }).filter((member) => !holders.has(member.id))
     }
     if (position.role === 'EVENT_LEAD') return eligibleMembers(clubId)
@@ -172,6 +175,7 @@ export function toBacklogItem(item: DbBacklogItem, viewerId: string): BacklogIte
     resolvedNote: state.note,
     appointBlockedReason: state.status === 'OPEN' ? (appointBlock(item, viewerId)?.message ?? null) : null,
     createdAt: item.createdAt,
+    actionRequired: backlogNeedsAction(viewerId, item),
     allowedActions: backlogActions(item, viewerId),
     version: item.version,
   }

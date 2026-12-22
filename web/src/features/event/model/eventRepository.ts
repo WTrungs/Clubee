@@ -41,6 +41,11 @@ export const eventRepository = {
     httpClient.post<EventDetail>(`${event(clubId, eventId)}/transitions`, request),
   /** FR-EVT-14: dời thời gian; người đang giữ chỗ phải xác nhận lại. */
   reschedule: (clubId: string, eventId: string, request: RescheduleEventRequest) => httpClient.post<EventDetail>(`${event(clubId, eventId)}/reschedule`, request),
+  uploadCover: (clubId: string, eventId: string, file: File) => {
+    const form = new FormData()
+    form.append('file', file)
+    return httpClient.post<EventDetail>(`${event(clubId, eventId)}/cover`, form)
+  },
   leadCandidates: (clubId: string) => httpClient.get<StaffCandidate[]>(`/clubs/${encodeURIComponent(clubId)}/event-lead-candidates`),
 
   /** FR-RPT-05: báo cáo sự kiện thay cho tiến độ (FR-EVT-09 nằm trong phần công việc). */

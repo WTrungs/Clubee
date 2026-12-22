@@ -49,7 +49,7 @@ describe('tùy chọn thông báo (FR-ACC-07)', () => {
   })
 
   it('Admin cũng mở được trang tùy chọn sau khi đăng nhập', () => {
-    expect(resolveRedirect({ from: '/me/notification-settings' }, 'ADMIN')).toBe('/me/notification-settings')
+    expect(resolveRedirect({ from: '/settings?tab=notifications' }, 'ADMIN')).toBe('/settings?tab=notifications')
   })
 })
 

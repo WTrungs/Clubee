@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useQueryParams } from '@/shared/hooks/useQueryParams'
 import { toast } from 'sonner'
 import { ApiError, getErrorMessage, isConflict, isForbidden } from '@/api/apiError'
 import { useCurrentClub } from '@/features/club/viewModel/clubContext'
@@ -42,7 +42,7 @@ function confirmErrorText(error: unknown): string {
 export function useHandoverItemsViewModel(handover: Handover) {
   const { clubId } = useCurrentClub()
   const queryClient = useQueryClient()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useQueryParams()
   const kind = parseItemKind(searchParams.get('kind'))
   const status = parseItemStatus(searchParams.get('status'))
   const [page, setPage] = useState(0)
@@ -166,7 +166,7 @@ export function useHandoverItemsViewModel(handover: Handover) {
     kind,
     setKind: (value: string) => setParam('kind', parseItemKind(value)),
     kindLabel: handoverItemKindLabel[kind],
-    kindTabs: HANDOVER_ITEM_KINDS.map((value) => ({ value, label: handoverItemKindLabel[value], count: handover.counts.byKind[value].pending })),
+    kindTabs: HANDOVER_ITEM_KINDS.map((value) => ({ value, label: handoverItemKindLabel[value], count: handover.actionCounts.byKind[value] || undefined })),
     status,
     setStatus: (value: HandoverItemStatus | '') => setParam('status', value),
     statusFilters: HANDOVER_STATUS_FILTERS.map((value) => ({ value, label: statusFilterLabel(value), count: statusFilterCount(kindCounts, value) })),

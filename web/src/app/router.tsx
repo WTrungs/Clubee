@@ -60,10 +60,8 @@ export const router = createBrowserRouter([
             children: [
               // Trang dùng chung cho mọi loại tài khoản.
               { path: '/me/profile', lazy: () => import('@/features/account/view/ProfilePage').then((module) => ({ Component: module.ProfilePage })) },
-              {
-                path: '/me/notification-settings',
-                lazy: () => import('@/features/notification/view/NotificationSettingsPage').then((module) => ({ Component: module.NotificationSettingsPage })),
-              },
+              { path: '/settings', lazy: () => import('@/features/account/view/SettingsPage').then((module) => ({ Component: module.SettingsPage })) },
+              { path: '/me/notification-settings', element: <Navigate to="/settings?tab=notifications" replace /> },
               {
                 path: '/notifications',
                 lazy: () => import('@/features/notification/view/NotificationsPage').then((module) => ({ Component: module.NotificationsPage })),
@@ -77,8 +75,8 @@ export const router = createBrowserRouter([
                     lazy: () => import('@/features/account/view/AdminAccountsPage').then((module) => ({ Component: module.AdminAccountsPage })),
                   },
                   {
-                    path: '/admin/transfers',
-                    lazy: () => import('@/features/account/view/AdminTransfersPage').then((module) => ({ Component: module.AdminTransfersPage })),
+                    path: '/admin/clubs',
+                    lazy: () => import('@/features/account/view/AdminClubsPage').then((module) => ({ Component: module.AdminClubsPage })),
                   },
                 ],
               },
@@ -112,6 +110,9 @@ export const router = createBrowserRouter([
                     children: [
                       { index: true, lazy: () => import('@/features/club/view/ClubOverviewPage').then((module) => ({ Component: module.ClubOverviewPage })) },
                       { path: 'structure', lazy: () => import('@/features/org/view/OrgStructurePage').then((module) => ({ Component: module.OrgStructurePage })) },
+                      { path: 'roles', lazy: () => import('@/features/org/view/RolesPage').then((module) => ({ Component: module.RolesPage })) },
+                      { path: 'roles/new', lazy: () => import('@/features/org/view/RoleEditorPage').then((module) => ({ Component: module.RoleEditorPage })) },
+                      { path: 'roles/:roleId', lazy: () => import('@/features/org/view/RoleEditorPage').then((module) => ({ Component: module.RoleEditorPage })) },
                       { path: 'terms', lazy: () => import('@/features/term/view/TermsPage').then((module) => ({ Component: module.TermsPage })) },
                       {
                         path: 'terms/:termId',
@@ -123,6 +124,14 @@ export const router = createBrowserRouter([
                       },
                       { path: 'members', lazy: () => import('@/features/member/view/MembersPage').then((module) => ({ Component: module.MembersPage })) },
                       { path: 'tasks', lazy: () => import('@/features/task/view/ClubTasksPage').then((module) => ({ Component: module.ClubTasksPage })) },
+                      {
+                        path: 'members/:membershipId',
+                        lazy: () => import('@/features/member/view/MemberDetailPage').then((module) => ({ Component: module.MemberDetailPage })),
+                      },
+                      {
+                        path: 'tasks/:taskId',
+                        lazy: () => import('@/features/task/view/TaskDetailPage').then((module) => ({ Component: module.TaskDetailPage })),
+                      },
                       { path: 'events', lazy: () => import('@/features/event/view/EventListPage').then((module) => ({ Component: module.EventListPage })) },
                       {
                         path: 'events/:eventId',
@@ -149,6 +158,10 @@ export const router = createBrowserRouter([
                         lazy: () => import('@/features/recruitment/view/RecruitmentDetailPage').then((module) => ({ Component: module.RecruitmentDetailPage })),
                       },
                       { path: 'finance', lazy: () => import('@/features/finance/view/FinancePage').then((module) => ({ Component: module.FinancePage })) },
+                      {
+                        path: 'finance/transactions/:transactionId',
+                        lazy: () => import('@/features/finance/view/TransactionDetailPage').then((module) => ({ Component: module.TransactionDetailPage })),
+                      },
                       { path: 'reports', lazy: () => import('@/features/report/view/ClubReportsPage').then((module) => ({ Component: module.ClubReportsPage })) },
                     ],
                   },

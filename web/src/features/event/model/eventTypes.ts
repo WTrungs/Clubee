@@ -28,6 +28,7 @@ export type EventCapability =
   | 'VIEW_ATTENDANCE'
   /** FR-EVT-06: Trưởng BTC duyệt, từ chối yêu cầu vào tiểu ban vượt chỉ tiêu (BR-EVT-07). */
   | 'DECIDE_STAFF_REQUESTS'
+  | 'CHANGE_COVER'
 
 export type EventAction = EventTransitionAction | EventCapability
 
@@ -57,6 +58,7 @@ export interface EventSummary {
   id: string
   clubId: string
   name: string
+  coverUrl: string | null
   startAt: string
   endAt: string
   format: EventFormat
@@ -67,9 +69,12 @@ export interface EventSummary {
   waitlistCount: number
   registrationDeadline: string | null
   openToGuests: boolean
+  publicActivity: boolean
   status: EventStatus
+  attendedCount: number | null
   lead: PersonRef | null
   myRegistration: MyRegistration | null
+  actionRequired: boolean
 }
 
 export interface EventDetail extends EventSummary {
@@ -245,6 +250,7 @@ export interface SharedEvent {
   staffCount: number
   allowedActions: Array<'ACCEPT' | 'DECLINE'>
   version: number
+  actionRequired: boolean
 }
 
 export interface InviteCoHostRequest {
@@ -289,6 +295,7 @@ export interface Registration {
   waitlistPosition: number | null
   registeredAt: string
   promotedAt: string | null
+  studentId: string | null
 }
 
 export interface CreateEventRequest {
@@ -302,6 +309,7 @@ export interface CreateEventRequest {
   capacity: number | null
   registrationDeadline: string | null
   openToGuests: boolean
+  publicActivity: boolean
   /** Ban chủ nhiệm tạo sự kiện thì chỉ định Trưởng BTC (FR-EVT-01); đề xuất thì để trống. */
   leadUserId: string | null
 }

@@ -44,7 +44,11 @@ export function JoinRequestList({ vm }: { vm: JoinRequestsViewModel }) {
                   <div className="min-w-0 flex-1">
                     <h3 className="font-bold">{request.applicant.fullName}</h3>
                     <p className="truncate text-xs text-muted-foreground">{request.contact.email}</p>
-                    {request.studentId && <p className="text-xs text-muted-foreground">MSSV {request.studentId}</p>}
+                    {request.studentId && (
+                      <p className="text-xs text-muted-foreground">
+                        MSSV {request.studentId} - {request.facultyName} - Lớp {request.className}
+                      </p>
+                    )}
                     <p className="text-xs text-muted-foreground">Gửi lúc {formatDateTime(request.requestedAt)}</p>
                     {request.invitedBy && (
                       <p className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-primary">

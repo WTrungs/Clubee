@@ -10,6 +10,7 @@ import type { DepartmentPlanEntry } from '@/features/term/model/termTypes'
 import { signInAs } from '@/testUtils'
 import { memberRepository } from '../model/memberRepository'
 import type { DepartmentTransferRequest } from '../model/memberTypes'
+import { setTemplatePermission } from '@/api/mocks/mockAccess'
 
 const fail = (promise: Promise<unknown>) => promise.then(() => null).catch((caught: unknown) => caught as ApiError)
 const membershipOf = (membershipId: string) => {
@@ -66,7 +67,7 @@ describe('department transfer (FR-MEM-10, BR-MEM-06)', () => {
     expect((await fail(transfer('d-music', 'm-guitar-vy')))?.status).toBe(403)
     const seen = (await orgRepository.departments('c-guitar', 'ACTIVE')).find((department) => department.id === 'd-media')
     expect(seen?.allowedActions).not.toContain('TRANSFER_MEMBERS')
-    db.permissionOverrides.push({ clubId: 'c-guitar', role: 'TREASURER', permission: 'MANAGE_MEMBERS', enabled: false, updatedBy: 'u-anh', updatedAt: nowIso() })
+    setTemplatePermission('c-guitar', 'TREASURER', ['MEM-02', 'MEM-03', 'MEM-05', 'MEM-06', 'MEM-07', 'MEM-08', 'MEM-09', 'MEM-10'], false)
     signInAs('u-mai')
     expect((await fail(transfer('d-music', 'm-guitar-vy')))?.status).toBe(403)
     expect((await memberRepository.get('c-guitar', 'm-guitar-vy')).allowedActions).not.toContain('TRANSFER_DEPARTMENT')

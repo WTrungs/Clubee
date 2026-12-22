@@ -4,6 +4,7 @@ import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
 import { Pagination } from '@/shared/ui/ListControls'
 import { PageHeader } from '@/shared/ui/PageHeader'
+import { PendingBadge } from '@/shared/ui/PendingBadge'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/StateViews'
 import { recruitmentPeriod, recruitmentStatusDisplay } from '../viewModel/recruitmentDisplay'
@@ -48,9 +49,12 @@ export function RecruitmentsPage() {
                   >
                     <span className="flex flex-wrap items-start justify-between gap-2">
                       <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">{row.name}</span>
-                      <Badge tone={status.tone}>
-                        {status.label}
-                      </Badge>
+                      <span className="flex flex-wrap gap-1.5">
+                        <PendingBadge count={row.actionCount} />
+                        <Badge tone={status.tone}>
+                          {status.label}
+                        </Badge>
+                      </span>
                     </span>
                     <span className="text-sm text-muted-foreground">{recruitmentPeriod(row)}</span>
                     <span className="mt-auto flex items-center justify-between gap-2 text-sm">

@@ -14,11 +14,11 @@ const CLOSE_BUTTON_RIGHT = {
 } as CSSProperties
 
 export function Toaster() {
-  const { theme } = useTheme()
+  const { scheme } = useTheme()
   const narrow = useMediaQuery('(max-width: 639px)')
   return (
     <Sonner
-      theme={theme}
+      theme={scheme}
       position={narrow ? 'bottom-center' : 'top-center'}
       mobileOffset={MOBILE_OFFSET}
       richColors

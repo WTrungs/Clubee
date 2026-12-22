@@ -3,12 +3,12 @@ import { notificationPath, opensInSheet, unreadBadge } from './notificationDispl
 
 describe('notification target (FR-NOT-03, BR-SEC-02)', () => {
   it('maps each target to the page that checks permission itself', () => {
-    expect(notificationPath({ type: 'TASK', clubId: 'c-guitar', id: 't-poster' })).toBe('/me/tasks?task=t-poster&taskClub=c-guitar')
+    expect(notificationPath({ type: 'TASK', clubId: 'c-guitar', id: 't-poster' })).toBe('/clubs/c-guitar/tasks/t-poster')
     expect(notificationPath({ type: 'EVENT', clubId: 'c-guitar', id: 'e-winter' })).toBe('/clubs/c-guitar/events/e-winter')
     expect(notificationPath({ type: 'STRUCTURE', clubId: 'c-english', id: null })).toBe('/clubs/c-english/structure')
     expect(notificationPath({ type: 'CLUB', clubId: 'c-guitar', id: null })).toBe('/clubs/c-guitar')
     expect(notificationPath({ type: 'DIRECTORY', clubId: null, id: null })).toBe('/directory')
-    expect(notificationPath({ type: 'FINANCE', clubId: 'c-guitar', id: 'tx-capo' })).toBe('/clubs/c-guitar/finance?tx=tx-capo')
+    expect(notificationPath({ type: 'FINANCE', clubId: 'c-guitar', id: 'tx-capo' })).toBe('/clubs/c-guitar/finance/transactions/tx-capo')
     expect(notificationPath({ type: 'SESSION', clubId: 'c-guitar', id: 's-media-plan' })).toBe('/clubs/c-guitar/sessions/s-media-plan')
     expect(notificationPath({ type: 'TERM', clubId: 'c-guitar', id: null })).toBe('/clubs/c-guitar/terms')
     expect(notificationPath({ type: 'HANDOVER', clubId: 'c-guitar', id: 'h-1' })).toBe('/clubs/c-guitar/handovers/h-1')

@@ -3,6 +3,7 @@ import { http } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
 import { db } from '@/api/mocks/db'
 import { server } from '@/api/mocks/server'
+import { openPrerequisiteCount } from '@/api/mocks/mockTaskPrerequisites'
 import { ApiError } from '@/api/apiError'
 import { createTestWrapper, signInAs } from '@/testUtils'
 import { taskRepository } from '../model/taskRepository'
@@ -13,7 +14,7 @@ import { viewerRoleOf } from './useTaskDetailViewModel'
 const seedTask = (id: string) => {
   const task = db.tasks.find((candidate) => candidate.id === id)
   if (!task) throw new Error(`missing seed task ${id}`)
-  return { id: task.id, clubId: task.clubId, version: task.version, title: task.title }
+  return { id: task.id, clubId: task.clubId, version: task.version, title: task.title, openPrerequisiteCount: openPrerequisiteCount(task) }
 }
 
 describe('useTaskTransition', () => {

@@ -9,6 +9,9 @@ import { taskQueryKeys } from '@/features/task/viewModel/taskQueryKeys'
 import { useCurrentClub } from './clubContext'
 
 const UPCOMING_EVENTS: EventQuery = { status: ['APPROVED', 'REGISTRATION_OPEN', 'ONGOING'], size: 3 }
+const PAST_EVENTS: EventQuery = { status: ['ENDED', 'CLOSED'], size: 5 }
+
+export type OverviewEventsTab = 'upcoming' | 'past'
 
 /** Trang tổng quan CLB: số liệu và danh sách ngắn lấy qua repository công khai của module Công việc, Sự kiện (NFR-MNT-01). */
 export function useClubOverviewViewModel() {
@@ -17,6 +20,8 @@ export function useClubOverviewViewModel() {
   const tasks = useQuery({ queryKey: taskQueryKeys.mine(openTasksQuery), queryFn: () => taskRepository.listMine(openTasksQuery) })
   const events = useQuery({ queryKey: eventQueryKeys.list(clubId, UPCOMING_EVENTS), queryFn: () => eventRepository.list(clubId, UPCOMING_EVENTS) })
 
+  const [eventsTab, setEventsTab] = useState<OverviewEventsTab>('upcoming')
+  const past = useQuery({ queryKey: eventQueryKeys.list(clubId, PAST_EVENTS), queryFn: () => eventRepository.list(clubId, PAST_EVENTS), enabled: eventsTab === 'past' })
   const openTasks = tasks.data?.content ?? []
   const [profileOpen, setProfileOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -59,5 +64,11 @@ export function useClubOverviewViewModel() {
     eventsError: events.error,
     retryTasks: () => void tasks.refetch(),
     retryEvents: () => void events.refetch(),
+    eventsTab,
+    setEventsTab: (value: string) => setEventsTab(value === 'past' ? 'past' : 'upcoming'),
+    past: past.data?.content ?? [],
+    pastLoading: past.isPending && eventsTab === 'past',
+    pastError: past.error,
+    retryPast: () => void past.refetch(),
   }
 }

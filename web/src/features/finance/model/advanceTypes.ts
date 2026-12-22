@@ -26,6 +26,7 @@ export interface AdvanceSummary {
   /** Đã ứng hoặc Quyết toán một phần mà đã qua hạn quyết toán (BR-FIN-05), tính lúc đọc. */
   overdue: boolean
   createdAt: string
+  actionRequired: boolean
 }
 
 /** Một lần nộp chứng từ quyết toán: chờ xác nhận, đã xác nhận, hoặc bị trả lại (người ứng nộp lại bằng lần nộp mới). */

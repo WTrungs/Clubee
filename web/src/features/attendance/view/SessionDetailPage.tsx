@@ -58,9 +58,7 @@ export function SessionDetailPage() {
         className="space-y-3 rounded-3xl bg-brand p-6 text-brand-foreground sm:p-8"
       >
         <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-full bg-card px-1 py-0.5">
-            <SessionTimingBadge session={session} />
-          </span>
+          <SessionTimingBadge session={session} />
           <span className="inline-flex items-center gap-1.5 text-sm font-semibold opacity-90">
             <UsersRound aria-hidden className="size-4" />
             {sessionScopeLabel(session.scope)}
