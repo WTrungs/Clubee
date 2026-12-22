@@ -38,6 +38,18 @@ describe('LandingPage', () => {
     expect(within(screen.getByRole('region', { name: 'Mỗi người một góc nhìn' })).getAllByRole('listitem')).toHaveLength(3)
   })
 
+  it('links the top bar to every section of the page and marks the first one as current', () => {
+    renderLanding()
+    const bar = screen.getByRole('navigation', { name: 'Các phần của trang' })
+    const links = within(bar).getAllByRole('link')
+    expect(links.map((link) => link.textContent)).toEqual(['Giới thiệu', 'Tính năng', 'Cách bắt đầu', 'Dành cho ai'])
+    for (const link of links) {
+      const id = link.getAttribute('href')?.slice(1) ?? ''
+      expect(document.getElementById(id)?.tagName).toBe('SECTION')
+    }
+    expect(within(bar).getByRole('link', { current: 'location' })).toHaveTextContent('Giới thiệu')
+  })
+
   it('shows the still hive picture when the browser has no WebGL', () => {
     renderLanding()
     expect(screen.getByTestId('hive-fallback')).toBeInTheDocument()

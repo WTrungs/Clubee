@@ -1,21 +1,17 @@
 import { motion } from 'motion/react'
 import { ArrowRight } from 'lucide-react'
 import { Link } from 'react-router'
+import { cn } from '@/shared/lib/cn'
 import { itemVariants, listVariants } from '@/shared/motion/presets'
 import { Button } from '@/shared/ui/Button'
 import { Card } from '@/shared/ui/Card'
 import { LogoMark } from '@/shared/ui/Logo'
-import { ThemeMenu } from '../ThemeMenu'
 import { HiveStage } from './HiveStage'
+import { LandingHeader } from './LandingHeader'
 import { audiences, features, moreModules, steps, type LandingItem } from './landingContent'
+import { Wordmark } from './Wordmark'
 
-function Wordmark() {
-  return (
-    <span className="text-lg font-extrabold tracking-tight">
-      Club<span className="text-primary">ee</span>
-    </span>
-  )
-}
+const sectionAnchor = 'scroll-mt-28 outline-none lg:scroll-mt-16'
 
 function SectionHeading({ id, eyebrow, title, text }: { id: string; eyebrow: string; title: string; text?: string }) {
   return (
@@ -45,28 +41,10 @@ function IconCard({ item }: { item: LandingItem }) {
 export function LandingPage() {
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="shell-surface sticky top-0 z-30 border-b bg-background">
-        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-2 px-4 sm:px-6">
-          <Link to="/" className="inline-flex min-w-0 items-center gap-2.5" aria-label="Clubee: trang chủ">
-            <LogoMark />
-            <span className="hidden sm:inline">
-              <Wordmark />
-            </span>
-          </Link>
-          <nav aria-label="Tài khoản" className="flex shrink-0 items-center gap-1.5">
-            <ThemeMenu />
-            <Button asChild variant="outline" size="sm">
-              <Link to="/login">Đăng nhập</Link>
-            </Button>
-            <Button asChild size="sm">
-              <Link to="/register">Đăng ký</Link>
-            </Button>
-          </nav>
-        </div>
-      </header>
+      <LandingHeader />
 
       <main className="flex-1">
-        <section aria-labelledby="landing-title" className="overflow-hidden">
+        <section id="intro" tabIndex={-1} aria-labelledby="landing-title" className={cn('overflow-hidden', sectionAnchor)}>
           <div className="mx-auto grid w-full max-w-6xl grid-cols-1 items-center gap-6 px-4 pt-10 pb-12 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-10 lg:py-20">
             <motion.div variants={listVariants} initial="initial" animate="animate">
               <motion.p variants={itemVariants} className="text-sm font-bold tracking-wide text-primary uppercase">
@@ -98,7 +76,7 @@ export function LandingPage() {
           </div>
         </section>
 
-        <section aria-labelledby="landing-features" className="border-y bg-card">
+        <section id="features" tabIndex={-1} aria-labelledby="landing-features" className={cn('border-y bg-card', sectionAnchor)}>
           <div className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 lg:py-24">
             <SectionHeading
               id="landing-features"
@@ -126,7 +104,7 @@ export function LandingPage() {
           </div>
         </section>
 
-        <section aria-labelledby="landing-steps">
+        <section id="steps" tabIndex={-1} aria-labelledby="landing-steps" className={sectionAnchor}>
           <div className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 lg:py-24">
             <SectionHeading id="landing-steps" eyebrow="Bắt đầu" title="Ba bước để CLB chạy trên Clubee" />
             <ol className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -145,7 +123,7 @@ export function LandingPage() {
           </div>
         </section>
 
-        <section aria-labelledby="landing-audiences" className="border-t bg-card">
+        <section id="audiences" tabIndex={-1} aria-labelledby="landing-audiences" className={cn('border-t bg-card', sectionAnchor)}>
           <div className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 lg:py-24">
             <SectionHeading id="landing-audiences" eyebrow="Dành cho ai" title="Mỗi người một góc nhìn" />
             <ul className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-3">

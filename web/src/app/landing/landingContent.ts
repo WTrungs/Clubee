@@ -17,6 +17,13 @@ export interface LandingItem {
   text: string
 }
 
+export const landingSections = [
+  { id: 'intro', label: 'Giới thiệu' },
+  { id: 'features', label: 'Tính năng' },
+  { id: 'steps', label: 'Cách bắt đầu' },
+  { id: 'audiences', label: 'Dành cho ai' },
+] as const
+
 export const features: readonly LandingItem[] = [
   { icon: UsersRound, title: 'Thành viên và cơ cấu', text: 'Chia ban, gán chức vụ, gửi lời mời và duyệt yêu cầu gia nhập.' },
   { icon: CalendarCheck2, title: 'Sự kiện', text: 'Đề xuất, duyệt, lập ban tổ chức và mở đăng ký, kể cả cho khách ngoài CLB.' },
