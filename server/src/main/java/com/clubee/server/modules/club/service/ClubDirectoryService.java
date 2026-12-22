@@ -1,6 +1,8 @@
 package com.clubee.server.modules.club.service;
 
 import com.clubee.server.common.response.PageResponse;
+import com.clubee.server.modules.club.api.ClubEventQuery;
+import com.clubee.server.modules.club.api.OpenRecruitment;
 import com.clubee.server.modules.club.dto.ClubDirectoryEntryResponse;
 import com.clubee.server.modules.club.dto.MyClubMembershipResponse;
 import com.clubee.server.modules.club.dto.PublicClubCardResponse;
@@ -19,6 +21,7 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,6 +44,10 @@ public class ClubDirectoryService {
 
 	private final PublicNewsService publicNews;
 
+	private final OpenActivityFeed openActivities;
+
+	private final ClubEventQuery clubEvents;
+
 	@Transactional(readOnly = true)
 	public PageResponse<ClubDirectoryEntryResponse> directory(UUID accountId, String keyword, int page, int size) {
 		Map<UUID, MembershipView> memberships = membershipQuery.findCurrentByAccount(accountId).stream()
@@ -53,10 +60,12 @@ public class ClubDirectoryService {
 
 	@Transactional(readOnly = true)
 	public PageResponse<PublicClubCardResponse> publicClubs(String keyword, String field, int page, int size) {
-		return PageResponse.from(clubRepository
-			.searchByStatus(ClubStatus.ACTIVE, SearchText.normalize(keyword), field == null ? "" : field,
-				pageOf(page, size))
-			.map(PublicClubCardResponse::from));
+		Page<Club> clubs = clubRepository.searchByStatus(ClubStatus.ACTIVE, SearchText.normalize(keyword),
+			field == null ? "" : field, pageOf(page, size));
+		Map<UUID, Long> openRecruitments = openActivities.recruitments(clubs.map(Club::getId).toList()).stream()
+			.collect(Collectors.groupingBy(OpenRecruitment::clubId, Collectors.counting()));
+		return PageResponse.from(clubs.map(club -> PublicClubCardResponse.from(club,
+			openRecruitments.getOrDefault(club.getId(), 0L).intValue())));
 	}
 
 	@Transactional(readOnly = true)
@@ -69,7 +78,10 @@ public class ClubDirectoryService {
 
 	@Transactional(readOnly = true)
 	public PublicClubProfileResponse publicProfile(UUID clubId) {
-		return PublicClubProfileResponse.from(clubGuard.active(clubId), publicNews.latest(clubId));
+		Club club = clubGuard.active(clubId);
+		List<UUID> ownId = List.of(clubId);
+		return PublicClubProfileResponse.from(club, openActivities.recruitments(ownId), publicNews.latest(clubId),
+			openActivities.events(ownId), clubEvents.ongoingActivities(clubId));
 	}
 
 	private static ClubDirectoryEntryResponse entry(Club club, MembershipView membership) {

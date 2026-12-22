@@ -15,11 +15,11 @@ public record PublicClubCardResponse(
 		String contactUrl,
 		int openRecruitmentCount) {
 
-	public static PublicClubCardResponse from(Club club) {
+	public static PublicClubCardResponse from(Club club, int openRecruitmentCount) {
 		return new PublicClubCardResponse(club.getId().toString(), club.getName(), club.getShortName(),
 			club.getField(), club.getDescription(), ClubImageUrls.logo(club, false),
 			ClubImageUrls.cover(club, false), club.getContactEmail(), club.getContactPhone(),
-			club.getContactUrl(), 0);
+			club.getContactUrl(), openRecruitmentCount);
 	}
 
 }

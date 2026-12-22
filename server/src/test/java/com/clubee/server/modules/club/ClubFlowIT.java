@@ -6,6 +6,8 @@ import com.clubee.server.TestcontainersConfig;
 import com.clubee.server.modules.account.entity.Account;
 import com.clubee.server.modules.account.repository.AccountRepository;
 import com.clubee.server.modules.file.service.InMemoryObjectStoreConfig;
+import com.clubee.server.modules.member.entity.Membership;
+import com.clubee.server.modules.member.repository.MembershipRepository;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.net.CookieManager;
@@ -16,6 +18,11 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
@@ -29,6 +36,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -41,6 +49,12 @@ class ClubFlowIT {
 
 	@Autowired
 	private AccountRepository accountRepository;
+
+	@Autowired
+	private MembershipRepository membershipRepository;
+
+	@Autowired
+	private JdbcTemplate jdbcTemplate;
 
 	@Autowired
 	private JsonMapper jsonMapper;
@@ -287,6 +301,115 @@ class ClubFlowIT {
 			""".formatted(draft.path("version").asLong())).statusCode()).isEqualTo(200);
 		assertThat(names(json(founder.send("GET", news, null)).path("content"), "id"))
 			.containsExactly(draftId, publishedId);
+	}
+
+	@Test
+	void openActivitiesFollowRegistrationSeatsAndMembership() throws Exception {
+		String marker = UUID.randomUUID().toString().substring(0, 8);
+		String outsiderEmail = "act-outsider-" + marker + "@example.com";
+		Session founder = signUp("act-" + marker + "@example.com");
+		Session outsider = signUp(outsiderEmail);
+		String clubId = createClub(founder, "CLB Kịch nói " + marker).path("id").asString();
+		Instant startAt = Instant.now().plus(Duration.ofDays(5)).truncatedTo(ChronoUnit.SECONDS);
+		JsonNode event = createEvent(founder, clubId, "Đêm kịch " + marker, startAt);
+		String eventId = event.path("id").asString();
+		String search = "/open-activities?q=dem+kich+" + marker;
+		String publicSearch = "/public/activities?q=dem+kich+" + marker;
+		assertThat(json(anonymous(publicSearch)).path("totalElements").asInt()).isZero();
+
+		openRegistration(founder, clubId, event);
+
+		JsonNode open = json(anonymous(publicSearch)).path("content").get(0);
+		assertThat(open.path("type").asString()).isEqualTo("EVENT");
+		assertThat(open.path("id").asString()).isEqualTo(eventId);
+		assertThat(open.path("clubName").asString()).isEqualTo("CLB Kịch nói " + marker);
+		assertThat(Instant.parse(open.path("startAt").asString())).isEqualTo(startAt);
+		assertThat(open.path("seatsLeft").asInt()).isEqualTo(2);
+		assertThat(open.has("closesAt")).isFalse();
+		assertThat(json(anonymous(publicSearch + "&type=RECRUITMENT")).path("totalElements").asInt()).isZero();
+		assertThat(json(anonymous(publicSearch + "&field=Kh%C3%A1c")).path("totalElements").asInt()).isEqualTo(1);
+		assertThat(json(anonymous(publicSearch + "&field=Kh")).path("totalElements").asInt()).isZero();
+
+		Session guest = new Session();
+		guest.send("GET", "/me", null);
+		assertThat(guest.send("POST", "/public/events/" + eventId + "/guest-registrations", """
+			{"fullName": "Lê Khách Mời", "email": "guest-%s@example.com", "phone": null}
+			""".formatted(marker)).statusCode()).isEqualTo(201);
+		JsonNode profile = json(anonymous("/public/clubs/" + clubId));
+		assertThat(names(profile.path("guestEvents"), "id")).containsExactly(eventId);
+		assertThat(profile.path("guestEvents").get(0).path("seatsLeft").asInt()).isEqualTo(1);
+		assertThat(profile.path("ongoingActivities").isArray()).isTrue();
+		assertThat(profile.path("ongoingActivities").size()).isZero();
+		assertThat(profile.path("openRecruitments").size()).isZero();
+
+		assertThat(names(json(outsider.send("GET", "/me" + search, null)).path("content"), "id"))
+			.containsExactly(eventId);
+		assertThat(json(founder.send("GET", "/me" + search, null)).path("totalElements").asInt()).isZero();
+		addMember(clubId, outsiderEmail);
+		jdbcTemplate.update("""
+			UPDATE membership SET status = 'PENDING', joined_on = NULL WHERE club_id = ? AND account_id = ?
+			""", UUID.fromString(clubId), accountId(outsiderEmail));
+		assertThat(json(outsider.send("GET", "/me" + search, null)).path("totalElements").asInt()).isZero();
+	}
+
+	@Test
+	void publicPageMovesActivitiesFromOngoingToPast() throws Exception {
+		String marker = UUID.randomUUID().toString().substring(0, 8);
+		Session founder = signUp("past-" + marker + "@example.com");
+		JsonNode club = createClub(founder, "CLB Tranh biện " + marker);
+		String clubId = club.path("id").asString();
+		Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+		JsonNode created = createEvent(founder, clubId, "Tranh biện mở", now.plus(Duration.ofDays(2)));
+		String event = created.path("id").asString();
+		String past = "/public/clubs/" + clubId + "/activities";
+		assertThat(json(anonymous(past)).path("totalElements").asInt()).isZero();
+
+		moveEvent(event, now.minusSeconds(3600), now.plusSeconds(3600));
+		JsonNode ongoing = json(anonymous("/public/clubs/" + clubId)).path("ongoingActivities").get(0);
+		assertThat(ongoing.path("id").asString()).isEqualTo(event);
+		assertThat(ongoing.path("location").asString()).isEqualTo("Hội trường lớn");
+		assertThat(ongoing.path("excerpt").asString()).isEqualTo("Mô tả hoạt động mở cho khách.");
+		assertThat(json(anonymous(past)).path("totalElements").asInt()).isZero();
+
+		moveEvent(event, now.minusSeconds(7200), now.minusSeconds(3600));
+		assertThat(json(anonymous("/public/clubs/" + clubId)).path("ongoingActivities").size()).isZero();
+		JsonNode page = json(anonymous(past));
+		assertThat(names(page.path("content"), "id")).containsExactly(event);
+		assertThat(page.path("size").asInt()).isEqualTo(6);
+
+		transition(founder, clubId, "SUSPEND", club.path("version").asLong());
+		assertThat(json(anonymous(past)).path("code").asString()).isEqualTo("CLUB_NOT_FOUND");
+	}
+
+	private JsonNode createEvent(Session author, String clubId, String name, Instant startAt) throws Exception {
+		HttpResponse<String> created = author.send("POST", "/clubs/" + clubId + "/events", """
+			{"name": "%s", "description": "Mô tả hoạt động\\nmở cho khách.", "startAt": "%s", "endAt": "%s",
+			 "format": "OFFLINE", "location": "Hội trường lớn", "capacity": 2, "openToGuests": true,
+			 "publicActivity": true}
+			""".formatted(name, startAt, startAt.plusSeconds(7200)));
+		assertThat(created.statusCode()).isEqualTo(201);
+		return json(created);
+	}
+
+	private void openRegistration(Session author, String clubId, JsonNode event) throws Exception {
+		String path = "/clubs/" + clubId + "/events/" + event.path("id").asString() + "/transitions";
+		assertThat(author.send("POST", path, """
+			{"action": "OPEN_REGISTRATION", "version": %d}
+			""".formatted(event.path("version").asLong())).statusCode()).isEqualTo(200);
+	}
+
+	private void moveEvent(String eventId, Instant startAt, Instant endAt) {
+		jdbcTemplate.update("UPDATE club_event SET start_at = ?, end_at = ? WHERE id = ?",
+			startAt.atOffset(ZoneOffset.UTC), endAt.atOffset(ZoneOffset.UTC), UUID.fromString(eventId));
+	}
+
+	private void addMember(String clubId, String email) {
+		membershipRepository.saveAndFlush(
+			Membership.founder(UUID.fromString(clubId), accountId(email), LocalDate.now().minusDays(1)));
+	}
+
+	private UUID accountId(String email) {
+		return accountRepository.findByEmailIgnoreCase(email).orElseThrow().getId();
 	}
 
 	private JsonNode writeNews(Session author, String path, String title) throws Exception {

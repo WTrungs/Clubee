@@ -15,6 +15,7 @@ import com.clubee.server.common.security.ProblemAccessDeniedHandler;
 import com.clubee.server.common.security.ProblemAuthenticationEntryPoint;
 import com.clubee.server.common.security.ProblemResponseWriter;
 import com.clubee.server.common.security.SessionAuthenticator;
+import com.clubee.server.modules.club.dto.PublicClubProfileResponse;
 import com.clubee.server.modules.club.service.ClubDirectoryService;
 import java.util.List;
 import java.util.UUID;
@@ -52,6 +53,22 @@ class PublicClubControllerTest {
 		mockMvc.perform(get("/api/v1/public/club-fields"))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$[0]").value("Nghệ thuật"));
+	}
+
+	@Test
+	void profileAlwaysCarriesTheListsOfThePublicPage() throws Exception {
+		UUID clubId = UUID.randomUUID();
+		when(directoryService.publicProfile(clubId)).thenReturn(new PublicClubProfileResponse(clubId.toString(),
+			"CLB Âm nhạc", "MC", "Nghệ thuật", "Sinh hoạt hằng tuần.", null, null, null, null, null, 0, List.of(),
+			List.of(), List.of(), List.of()));
+
+		mockMvc.perform(get("/api/v1/public/clubs/{clubId}", clubId))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.openRecruitmentCount").value(0))
+			.andExpect(jsonPath("$.openRecruitments").isArray())
+			.andExpect(jsonPath("$.news").isArray())
+			.andExpect(jsonPath("$.guestEvents").isArray())
+			.andExpect(jsonPath("$.ongoingActivities").isArray());
 	}
 
 	@Test
