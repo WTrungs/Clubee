@@ -29,6 +29,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -58,6 +59,19 @@ class StatisticsFlowIT {
 		SELECT gen_random_uuid(), club_id, account_id, source, ref_type, ref_id, ref_day, ref_label, detail, points,
 			recorded_at, rule_set_id, created_at, updated_at, version
 		FROM contribution_record WHERE club_id = ? AND %s LIMIT 1
+		""";
+
+	private static final String INSERT_FUND = """
+		INSERT INTO fund (id, club_id, kind, event_id, status, created_at, updated_at, version)
+		VALUES (?, ?, 'EVENT', ?, 'OPEN', now(), now(), 0)
+		""";
+
+	private static final String INSERT_TRANSACTION = """
+		INSERT INTO fin_transaction (id, club_id, fund_id, target_fund_id, type, direction, amount, category,
+			description, search_text, occurred_on, status, proposer_id, posted_at, sort_date, sort_at, created_at,
+			updated_at, version)
+		VALUES (gen_random_uuid(), ?, ?, ?, ?, ?, ?, ?, 'Giao dịch thử', 'giao dich thu', ?, ?, ?, now(), ?, now(),
+			now(), now(), 0)
 		""";
 
 	private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy");
@@ -124,6 +138,162 @@ class StatisticsFlowIT {
 		assertThat(jdbcTemplate.update(COPY_RECORD.formatted("source = 'ATTENDANCE_EDIT'"), club)).isEqualTo(1);
 	}
 
+	@Test
+	void clubReportMatchesActivities() throws Exception {
+		Activities activities = runActivities();
+		UUID club = UUID.fromString(activities.clubId);
+		LocalDate today = LocalDate.now(ClockConfig.ZONE);
+		runFinance(activities);
+		runAssets(activities);
+		addSessionsOutsideTheReport(activities);
+		Session former = signUp("stat-former-" + UUID.randomUUID() + "@example.com", "Phạm Đã Rời");
+		join(club, former);
+		Session refused = signUp("stat-refused-" + UUID.randomUUID() + "@example.com", "Trần Chưa Vào");
+		join(club, refused);
+		jdbcTemplate.update("UPDATE membership SET status = 'LEFT', left_on = ? WHERE club_id = ? AND account_id IN (?, ?)",
+			today, club, accountId(former), accountId(refused));
+		jdbcTemplate.update("UPDATE membership SET joined_on = NULL WHERE club_id = ? AND account_id = ?", club,
+			accountId(refused));
+		String report = "/clubs/" + activities.clubId + "/club-report";
+		String range = "period=CUSTOM&from=" + today.minusDays(3) + "&to=" + today.plusDays(1);
+
+		JsonNode body = ok(activities.president, "GET", report + "?" + range, null);
+		assertThat(body.path("club").path("id").asString()).isEqualTo(activities.clubId);
+		assertThat(body.path("range").path("from").asString()).isEqualTo(today.minusDays(3).toString());
+		assertThat(numbers(body.path("members"), "probation", "active", "onLeave", "joined", "left"))
+			.containsExactly(0L, 3L, 0L, 1L, 1L);
+		JsonNode sessions = body.path("attendance").path("sessions");
+		assertThat(sessions.size()).isEqualTo(1);
+		assertThat(sessions.get(0).path("sessionId").asString()).isEqualTo(activities.sessionId);
+		assertThat(sessions.get(0).path("departmentName").isNull()).isTrue();
+		assertThat(sessions.get(0).path("closed").asBoolean()).isTrue();
+		assertThat(numbers(body.path("attendance").path("overall"), "present", "late", "excused", "absent", "total"))
+			.containsExactly(1L, 1L, 0L, 1L, 3L);
+		assertThat(body.path("attendance").path("overall").path("rate").asDouble()).isEqualTo(2.0 / 3);
+		assertThat(body.path("events").path("total").asLong()).isEqualTo(1);
+		assertThat(body.path("events").path("byStatus").get(0).path("status").asString()).isEqualTo("CLOSED");
+		assertThat(numbers(body.path("finance"), "income", "expense", "net", "generalBalance", "eventFundsBalance"))
+			.containsExactly(800_000L, 200_000L, 600_000L, 450_000L, 200_000L);
+		JsonNode finance = ok(activities.president, "GET", "/clubs/" + activities.clubId + "/finance-report?" + range,
+			null);
+		assertThat(numbers(finance, "totalIncome", "totalExpense", "net"))
+			.isEqualTo(numbers(body.path("finance"), "income", "expense", "net"));
+		JsonNode funds = ok(activities.president, "GET", "/clubs/" + activities.clubId + "/funds", null);
+		assertThat(funds.path("content").toString()).contains("\"balance\":450000", "\"balance\":200000");
+		assertThat(numbers(body.path("assets"), "assetCount", "good", "damaged", "lost", "disposed", "heldValue",
+			"onLoan", "overdueLoans", "loansInRange", "incidentsInRange"))
+			.containsExactly(2L, 6L, 1L, 0L, 0L, 3_600_000L, 2L, 1L, 2L, 1L);
+
+		HttpResponse<byte[]> file = activities.president.download(report + "/export?format=xlsx&" + range);
+		assertThat(file.statusCode()).isEqualTo(200);
+		assertThat(file.headers().firstValue("Content-Disposition").orElseThrow()).contains("bao-cao-clb-");
+		assertThat(ExportReader.table(file.body(), "Tổng quan")).contains(List.of("Chuyên cần chung", "67%"),
+			List.of("Tổng thu", "800000"), List.of("Số dư quỹ sự kiện", "200000"), List.of("Sự cố trong kỳ", "1"));
+		assertThat(ExportReader.table(file.body(), "Chuyên cần theo buổi").get(1))
+			.startsWith("Sinh hoạt định kỳ").endsWith("Toàn CLB", "Có", "1", "1", "0", "1", "67%");
+		assertThat(ExportReader.table(file.body(), "Sự kiện")).contains(List.of("Đã đóng", "1"));
+		assertThat(exportAudits(club)).isZero();
+
+		assertThat(error(activities.an, report + "?" + range)).isEqualTo("403 FORBIDDEN");
+		assertThat(error(former, report + "?" + range)).isEqualTo("403 NOT_A_MEMBER");
+		assertThat(error(activities.an, "/clubs/" + UUID.randomUUID() + "/club-report?" + range))
+			.isEqualTo("404 CLUB_NOT_FOUND");
+		assertThat(error(activities.president, report + "/export?format=docx&period=YEAR"))
+			.isEqualTo("400 VALIDATION");
+	}
+
+	private void addSessionsOutsideTheReport(Activities activities) throws Exception {
+		Instant now = Instant.now();
+		planSession(activities, "Chưa bắt đầu", now.plus(Duration.ofMinutes(10)));
+		UUID cancelled = UUID.fromString(planSession(activities, "Đã hủy", now.plus(Duration.ofMinutes(10))));
+		jdbcTemplate.update("UPDATE club_session SET start_at = ?, end_at = ?, cancelled_at = ? WHERE id = ?",
+			Timestamp.from(now.minus(Duration.ofHours(2))), Timestamp.from(now.minus(Duration.ofHours(1))),
+			Timestamp.from(now), cancelled);
+		UUID older = UUID.fromString(planSession(activities, "Trước kỳ", now.plus(Duration.ofMinutes(10))));
+		jdbcTemplate.update("UPDATE club_session SET start_at = ?, end_at = ? WHERE id = ?",
+			Timestamp.from(now.minus(Duration.ofDays(10))), Timestamp.from(now.minus(Duration.ofDays(9))), older);
+	}
+
+	private String planSession(Activities activities, String title, Instant startAt) throws Exception {
+		return created(activities.president, "/clubs/" + activities.clubId + "/sessions", """
+			{"scopeType": "CLUB", "departmentId": null, "title": "%s", "description": "",
+			 "startAt": "%s", "endAt": "%s", "location": "Phòng B201", "capacity": null, "registrationDeadline": null}
+			""".formatted(title, startAt, startAt.plus(Duration.ofHours(2))));
+	}
+
+	private void runFinance(Activities activities) throws Exception {
+		LocalDate today = LocalDate.now(ClockConfig.ZONE);
+		UUID general = UUID.fromString(ok(activities.president, "GET", "/clubs/" + activities.clubId + "/funds", null)
+			.path("content").get(0).path("id").asString());
+		UUID eventFund = UUID.randomUUID();
+		jdbcTemplate.update(INSERT_FUND, eventFund, UUID.fromString(activities.clubId),
+			UUID.fromString(activities.eventId));
+		transact(activities, general, null, "INCOME", "IN", 500_000, "SPONSORSHIP", today, "POSTED");
+		transact(activities, general, null, "EXPENSE", "OUT", 200_000, "EQUIPMENT", today.minusDays(1), "POSTED");
+		transact(activities, general, null, "INCOME", "IN", 50_000, "OTHER_INCOME", today.minusDays(20), "POSTED");
+		transact(activities, general, null, "EXPENSE", "OUT", 70_000, "FOOD", today, "PROPOSED");
+		transact(activities, eventFund, null, "INCOME", "IN", 300_000, "EVENT_REVENUE", today, "POSTED");
+		transact(activities, eventFund, general, "TRANSFER", "OUT", 100_000, "FUND_TRANSFER", today, "POSTED");
+	}
+
+	private void transact(Activities activities, UUID fundId, UUID targetId, String type, String direction, long amount,
+		String category, LocalDate day, String status) {
+		jdbcTemplate.update(INSERT_TRANSACTION, UUID.fromString(activities.clubId), fundId, targetId, type, direction,
+			amount, category, day, status, accountId(activities.president), day);
+	}
+
+	private void runAssets(Activities activities) throws Exception {
+		LocalDate today = LocalDate.now(ClockConfig.ZONE);
+		String club = "/clubs/" + activities.clubId;
+		String assetId = created(activities.president, club + "/assets", """
+			{"name": "Đàn guitar", "category": "INSTRUMENT", "unitValue": 1200000, "location": "Phòng A101",
+			 "custodianId": null, "note": "", "quantities": {"good": 3, "damaged": 0, "lost": 0, "disposed": 0}}
+			""");
+		String unpricedId = created(activities.president, club + "/assets", """
+			{"name": "Băng rôn", "category": "OTHER", "unitValue": null, "location": "Phòng A101",
+			 "custodianId": null, "note": "", "quantities": {"good": 4, "damaged": 0, "lost": 0, "disposed": 0}}
+			""");
+		String refusedLoan = requestLoan(activities, unpricedId, 1);
+		ok(activities.president, "POST", club + "/asset-loans/" + refusedLoan + "/rejection",
+			"{\"reason\": \"Đang cần dùng cho sự kiện\", \"version\": 0}");
+		String overdueLoan = borrow(activities, assetId, 2);
+		jdbcTemplate.update("UPDATE asset_loan SET borrow_on = ?, due_on = ? WHERE id = ?", today.minusDays(3),
+			today.minusDays(1), UUID.fromString(overdueLoan));
+		String brokenLoan = borrow(activities, assetId, 1);
+		ok(activities.president, "POST", club + "/asset-loans/" + brokenLoan + "/return", """
+			{"good": 0, "damaged": 1, "lost": 0, "note": "Đứt dây",
+			 "incident": {"resolution": "REPAIR", "resolutionNote": "Mang đi sửa", "photoIds": []}, "version": 1}
+			""");
+	}
+
+	private String borrow(Activities activities, String assetId, int quantity) throws Exception {
+		String loanId = requestLoan(activities, assetId, quantity);
+		ok(activities.president, "POST", "/clubs/" + activities.clubId + "/asset-loans/" + loanId + "/approval",
+			"{\"version\": 0}");
+		return loanId;
+	}
+
+	private String requestLoan(Activities activities, String assetId, int quantity) throws Exception {
+		LocalDate today = LocalDate.now(ClockConfig.ZONE);
+		return created(activities.president, "/clubs/" + activities.clubId + "/assets/" + assetId + "/loans", """
+			{"quantity": %d, "purpose": "Tập luyện", "borrowOn": "%s", "dueOn": "%s"}
+			""".formatted(quantity, today, today.plusDays(5)));
+	}
+
+	private long exportAudits(UUID clubId) {
+		return jdbcTemplate.queryForObject(
+			"SELECT count(*) FROM audit_log WHERE club_id = ? AND action = 'EXPORT_REPORT'", Long.class, clubId);
+	}
+
+	private String error(Session session, String path) throws Exception {
+		HttpResponse<String> response = session.send("GET", path, null);
+		return response.statusCode() + " " + json(response).path("code").asString();
+	}
+
+	private static List<Long> numbers(JsonNode node, String... fields) {
+		return Arrays.stream(fields).map(field -> node.path(field).asLong()).toList();
+	}
+
 	private Activities runActivities() throws Exception {
 		Activities activities = new Activities();
 		String marker = UUID.randomUUID().toString().substring(0, 8);
@@ -147,10 +317,7 @@ class StatisticsFlowIT {
 	private void runSession(Activities activities) throws Exception {
 		Instant startAt = Instant.now().plus(Duration.ofMinutes(5));
 		String sessions = "/clubs/" + activities.clubId + "/sessions";
-		activities.sessionId = created(activities.president, sessions, """
-			{"scopeType": "CLUB", "departmentId": null, "title": "Sinh hoạt định kỳ", "description": "",
-			 "startAt": "%s", "endAt": "%s", "location": "Phòng B201", "capacity": null, "registrationDeadline": null}
-			""".formatted(startAt, startAt.plus(Duration.ofHours(2))));
+		activities.sessionId = planSession(activities, "Sinh hoạt định kỳ", startAt);
 		String attendance = sessions + "/" + activities.sessionId + "/attendance";
 		ok(activities.president, "PUT", attendance + "/records/" + accountId(activities.an), """
 			{"status": "PRESENT", "version": 0}
@@ -159,6 +326,9 @@ class StatisticsFlowIT {
 		ok(activities.president, "PUT", attendance + "/records/" + accountId(activities.binh), """
 			{"status": "LATE", "version": 1, "reason": "Đến muộn nhưng chưa ghi"}
 			""");
+		Instant heldAt = Instant.now().minus(Duration.ofHours(3));
+		jdbcTemplate.update("UPDATE club_session SET start_at = ?, end_at = ? WHERE id = ?", Timestamp.from(heldAt),
+			Timestamp.from(heldAt.plus(Duration.ofHours(2))), UUID.fromString(activities.sessionId));
 	}
 
 	private String runTask(Activities activities, String title, boolean late) throws Exception {
@@ -310,6 +480,10 @@ class StatisticsFlowIT {
 					? HttpRequest.BodyPublishers.noBody()
 					: HttpRequest.BodyPublishers.ofString(body));
 			return client.send(request.build(), HttpResponse.BodyHandlers.ofString());
+		}
+
+		HttpResponse<byte[]> download(String path) throws Exception {
+			return client.send(request(path).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
 		}
 
 		HttpRequest.Builder request(String path) {
