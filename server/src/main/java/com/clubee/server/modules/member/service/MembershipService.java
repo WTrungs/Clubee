@@ -93,7 +93,7 @@ class MembershipService implements MembershipQuery, MembershipProvisioning {
 
 	private static MembershipView toView(Membership membership) {
 		return new MembershipView(membership.getId(), membership.getClubId(), membership.getAccountId(),
-			membership.getStatus(), membership.getJoinedOn());
+			membership.getStatus(), membership.getJoinedOn(), membership.getMainDepartmentId());
 	}
 
 }

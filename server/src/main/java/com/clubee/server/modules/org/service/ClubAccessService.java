@@ -72,8 +72,10 @@ class ClubAccessService implements ClubAccess {
 		UUID roleId = clubRoles.findByClubIdAndTemplateKeyAndArchivedAtIsNull(clubId, PositionRole.PRESIDENT)
 			.orElseThrow(() -> new IllegalStateException("Missing president role"))
 			.getId();
-		PositionAssignment position = positionRepository.saveAndFlush(
-			PositionAssignment.clubPosition(clubId, accountId, PositionRole.PRESIDENT, startOn, endOn, accountId, roleId));
+		PositionAssignment position = PositionAssignment.clubPosition(clubId, accountId, PositionRole.PRESIDENT,
+			startOn, endOn, accountId, roleId);
+		termApi.findCurrent(clubId).ifPresent(term -> position.bindTerm(term.id()));
+		positionRepository.saveAndFlush(position);
 		return new PositionView(position.getId(), position.getClubId(), position.getAccountId(), position.getRole(),
 			position.getStartOn(), position.getEndOn());
 	}

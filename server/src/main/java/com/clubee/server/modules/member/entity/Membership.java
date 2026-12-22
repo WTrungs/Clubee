@@ -35,6 +35,9 @@ public class Membership extends BaseEntity {
 	@Column(name = "left_on")
 	private LocalDate leftOn;
 
+	@Column(name = "main_department_id")
+	private UUID mainDepartmentId;
+
 	public static Membership founder(UUID clubId, UUID accountId, LocalDate joinedOn) {
 		Membership membership = new Membership();
 		membership.clubId = clubId;

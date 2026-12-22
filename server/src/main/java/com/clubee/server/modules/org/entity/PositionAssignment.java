@@ -27,6 +27,9 @@ public class PositionAssignment extends BaseEntity {
 	@Column(name = "club_role_id", nullable = false, updatable = false)
 	private UUID clubRoleId;
 
+	@Column(name = "term_id", updatable = false)
+	private UUID termId;
+
 	@Column(name = "account_id", nullable = false, updatable = false)
 	private UUID accountId;
 
@@ -55,6 +58,29 @@ public class PositionAssignment extends BaseEntity {
 
 	@Column(name = "revoke_reason", length = 500)
 	private String revokeReason;
+
+	@Column(name = "revoked_on")
+	private LocalDate revokedOn;
+
+	public void bindTerm(UUID termId) {
+		if (!role.isStanding() || this.termId != null) {
+			throw new IllegalStateException("Position term cannot be changed");
+		}
+		this.termId = Objects.requireNonNull(termId);
+	}
+
+	public void revoke(LocalDate lastEffectiveOn, Instant recordedAt, String reason) {
+		Objects.requireNonNull(lastEffectiveOn);
+		Objects.requireNonNull(recordedAt);
+		if (revokedAt != null || endOn == null || lastEffectiveOn.isAfter(endOn)
+				|| lastEffectiveOn.isBefore(startOn.minusDays(1)) || reason == null || reason.isBlank()
+				|| reason.trim().length() > 500) {
+			throw new IllegalArgumentException("Invalid position revocation");
+		}
+		revokedOn = lastEffectiveOn;
+		revokedAt = recordedAt;
+		revokeReason = reason.trim();
+	}
 
 	public static PositionAssignment clubPosition(UUID clubId, UUID accountId, PositionRole role, LocalDate startOn,
 		LocalDate endOn, UUID assignedBy, UUID clubRoleId) {

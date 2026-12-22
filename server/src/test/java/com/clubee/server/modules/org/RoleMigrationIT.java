@@ -42,7 +42,8 @@ class RoleMigrationIT {
 		Flyway.configure().dataSource(dataSource).schemas(schema).target("21").load().migrate();
 		var positionBefore = jdbc.queryForMap("SELECT * FROM " + schema + ".position_assignment WHERE id = ?", position);
 		Flyway.configure().dataSource(dataSource).schemas(schema).load().migrate();
-		assertThat(jdbc.queryForMap("SELECT * FROM " + schema + ".position_assignment WHERE id = ?", position)).isEqualTo(positionBefore);
+		assertThat(jdbc.queryForMap("SELECT * FROM " + schema + ".position_assignment WHERE id = ?", position))
+			.containsAllEntriesOf(positionBefore);
 		var rolesAfter = jdbc.queryForList("SELECT id, club_id, template_key, name, role_level, scope_type, color, created_at, updated_at, version FROM " + schema + ".org_club_role WHERE club_id = ? ORDER BY id", club);
 		var permissionsAfter = jdbc.queryForList("SELECT p.* FROM " + schema + ".org_role_permission p JOIN " + schema + ".org_club_role r ON r.id = p.role_id WHERE r.club_id = ? ORDER BY p.id", club);
 		assertThat(rolesAfter).isEqualTo(rolesBefore);

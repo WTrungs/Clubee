@@ -10,4 +10,6 @@ public interface TermApi {
 
 	Optional<TermView> findCurrent(UUID clubId);
 
+	Optional<TermView> findById(UUID clubId, UUID termId);
+
 }
