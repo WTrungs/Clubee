@@ -30,7 +30,8 @@ describe('SessionListPage', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Tạo buổi' }))
     const sheet = await screen.findByRole('dialog', { name: 'Tạo buổi sinh hoạt' })
     await userEvent.type(within(sheet).getByRole('textbox', { name: 'Tên buổi' }), 'Họp ban cuối tháng')
-    await userEvent.type(within(sheet).getByRole('textbox', { name: 'Địa điểm' }), 'Phòng A2')
+    await within(sheet).findByRole('option', { name: 'Phòng B1.22' })
+    await userEvent.selectOptions(within(sheet).getByRole('combobox', { name: 'Địa điểm' }), 'Phòng B1.22')
 
     const position = db.positions.find((candidate) => candidate.userId === 'u-linh' && candidate.role === 'DEPARTMENT_HEAD' && candidate.scopeId === 'd-media')
     if (position) Object.assign(position, { endOn: vnDate(-1), revokedAt: nowIso(), revokeReason: 'Thử nghiệm' })

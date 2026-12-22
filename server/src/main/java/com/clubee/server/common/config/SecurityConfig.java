@@ -65,6 +65,10 @@ public class SecurityConfig {
 				.permitAll()
 				.requestMatchers(HttpMethod.GET, "/api/v1/public/**")
 				.permitAll()
+				.requestMatchers(HttpMethod.POST,
+					"/api/v1/public/events/*/guest-registrations",
+					"/api/v1/public/guest-passes/*/cancellation")
+				.permitAll()
 				.requestMatchers(
 					"/actuator/health",
 					"/actuator/health/**",

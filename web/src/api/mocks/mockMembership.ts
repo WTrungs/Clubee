@@ -1,6 +1,7 @@
 import type { LeaveRequest, MyMembership, MyMembershipAction, ResignBlocker } from '@/features/member/model/memberTypes'
 import { db, type DbLeaveRequest, type DbMembership, type DbPosition } from './db'
 import { can } from './mockAccess'
+import { leaveRequestNeedsAction } from './mockAttention'
 import { advanceResignBlockers } from './mockAdvances'
 import { assetLoanResignBlockers } from './mockAssetLoans'
 import { problem } from './mockHttp'
@@ -109,7 +110,7 @@ export function resignFromClub(membership: DbMembership, reason: string): void {
 export function toLeaveRequest(request: DbLeaveRequest, viewerId: string): LeaveRequest {
   const membership = db.memberships.find((candidate) => candidate.id === request.membershipId)
   const pending = request.status === 'PENDING'
-  const decides = pending && request.userId !== viewerId && can(viewerId, request.clubId, 'MANAGE_MEMBERS')
+  const decides = pending && request.userId !== viewerId && can(viewerId, request.clubId, 'MEM-05')
   return {
     id: request.id,
     membershipId: request.membershipId,
@@ -122,6 +123,7 @@ export function toLeaveRequest(request: DbLeaveRequest, viewerId: string): Leave
     decidedAt: request.decidedAt,
     decisionNote: request.decisionNote,
     blockers: pending && membership ? leaveBlockers(membership) : [],
+    actionRequired: leaveRequestNeedsAction(viewerId, request),
     allowedActions: decides ? ['APPROVE', 'REJECT'] : [],
     version: request.version,
   }

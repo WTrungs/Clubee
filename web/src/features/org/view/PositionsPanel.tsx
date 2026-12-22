@@ -14,7 +14,7 @@ import { FilterChip, Pagination, SearchInput } from '@/shared/ui/ListControls'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/StateViews'
 import type { Position } from '../model/orgTypes'
-import { positionEndNote, positionPeriod, positionRoleLabel, positionStatusDisplay } from '../viewModel/orgDisplay'
+import { positionEndNote, positionPeriod, positionStatusDisplay } from '../viewModel/orgDisplay'
 import { usePositionsLookupViewModel, type PositionsLookupViewModel } from '../viewModel/usePositionsLookupViewModel'
 
 function StatusBadge({ position }: { position: Position }) {
@@ -56,7 +56,7 @@ function PositionTable({ positions }: { positions: Position[] }) {
                     <span className="font-semibold">{position.holder.fullName}</span>
                   </span>
                 </td>
-                <td className="px-4 py-3">{positionRoleLabel[position.role]}</td>
+                <td className="px-4 py-3">{position.roleRef.name}</td>
                 <td className="px-4 py-3">{position.scope.name}</td>
                 <td className="px-4 py-3">
                   <span className="block tabular-nums">{positionPeriod(position)}</span>
@@ -86,7 +86,7 @@ function PositionCards({ positions }: { positions: Position[] }) {
               <div className="min-w-0 flex-1">
                 <p className="font-semibold">{position.holder.fullName}</p>
                 <p className="text-sm">
-                  {positionRoleLabel[position.role]} - {position.scope.name}
+                  {position.roleRef.name} - {position.scope.name}
                 </p>
               </div>
               <StatusBadge position={position} />
@@ -103,18 +103,17 @@ function PositionCards({ positions }: { positions: Position[] }) {
 function Controls({ vm }: { vm: PositionsLookupViewModel }) {
   const scope = vm.scopeFilters.find((filter) => filter.value === vm.scopeType)
   const term = vm.termOptions.find((option) => option.value === vm.termId)
+  const holding = vm.holdingFilters.find((filter) => filter.value === vm.holding)
   return (
     <div className="space-y-3">
       <FilterBar
         search={<SearchInput label="Tìm theo tên người, ban hoặc sự kiện" placeholder="Tìm theo tên người, ban, sự kiện…" value={vm.keyword} onValueChange={vm.setKeyword} />}
         active={[
           ...(!vm.termFixed && vm.termId ? [{ key: 'term', label: term?.label ?? '', onRemove: () => vm.setTermId('') }] : []),
+          ...(vm.holding !== 'CURRENT' ? [{ key: 'holding', label: holding?.label ?? '', onRemove: () => vm.setHolding('CURRENT') }] : []),
           ...(vm.scopeType ? [{ key: 'scope', label: scope?.label ?? '', onRemove: () => vm.setScopeType('') }] : []),
         ]}
-        onClear={() => {
-          if (!vm.termFixed) vm.setTermId('')
-          vm.setScopeType('')
-        }}
+        onClear={vm.clearFilters}
       >
         {!vm.termFixed && (
           <FilterSelect label="Nhiệm kỳ" value={vm.termId} onValueChange={vm.setTermId}>
@@ -124,6 +123,13 @@ function Controls({ vm }: { vm: PositionsLookupViewModel }) {
               </option>
             ))}
           </FilterSelect>
+        )}
+        {vm.holdingAvailable && (
+          <FilterSection title="Trạng thái">
+            {vm.holdingFilters.map((filter) => (
+              <FilterChip key={filter.value} label={filter.label} selected={vm.holding === filter.value} onToggle={() => vm.setHolding(filter.value)} />
+            ))}
+          </FilterSection>
         )}
         <FilterSection title="Phạm vi">
           {vm.scopeFilters.map((filter) => (

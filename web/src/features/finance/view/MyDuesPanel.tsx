@@ -1,7 +1,6 @@
 import { motion } from 'motion/react'
 import { CircleCheck, HandCoins, Receipt } from 'lucide-react'
 import { useEffect, useRef } from 'react'
-import { Link } from 'react-router'
 import { formatDate } from '@/shared/format/formatDate'
 import { formatMoney } from '@/shared/format/formatMoney'
 import { cn } from '@/shared/lib/cn'
@@ -12,6 +11,8 @@ import { EmptyState, ErrorState } from '@/shared/ui/StateViews'
 import type { MyDuesItem } from '../model/duesTypes'
 import { duesCampaignStatusDisplay, duesDeadlineText, duesItemStatusDisplay } from '../viewModel/duesDisplay'
 import { myExemptionText, useMyDuesViewModel } from '../viewModel/useMyDuesViewModel'
+import { transactionPath } from '../viewModel/financePaths'
+import { ReturnLink } from '@/shared/ui/ReturnLink'
 
 function Amount({ label, value, tone }: { label: string; value: string; tone?: 'danger' }) {
   return (
@@ -66,12 +67,12 @@ function DuesCard({ clubId, item, highlighted }: { clubId: string; item: MyDuesI
             {item.payments.map((payment) => (
               <li key={payment.id} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
                 <Receipt aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-                <Link
-                  to={`/clubs/${encodeURIComponent(clubId)}/finance?tx=${encodeURIComponent(payment.transactionId)}`}
+                <ReturnLink
+                  to={transactionPath(clubId, payment.transactionId)}
                   className="font-semibold text-primary hover:underline"
                 >
                   {formatMoney(payment.amount)} ngày {formatDate(payment.paidOn)}
-                </Link>
+                </ReturnLink>
                 <span className="text-muted-foreground">- {payment.confirmedBy.fullName} xác nhận</span>
               </li>
             ))}

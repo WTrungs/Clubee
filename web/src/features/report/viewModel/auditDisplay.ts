@@ -16,11 +16,12 @@ export const auditObjectTypeLabel: Record<AuditObjectType, string> = {
   MEMBERSHIP: 'Tư cách thành viên',
   POSITION: 'Chức vụ',
   PERMISSION: 'Phân quyền',
+  ROLE: 'Role',
+  PERMISSION_GROUP: 'Nhóm quyền',
   TRANSACTION: 'Giao dịch quỹ',
   ATTENDANCE: 'Điểm danh',
   TERM: 'Nhiệm kỳ',
   HANDOVER_ITEM: 'Mục bàn giao',
-  TRANSFER_REQUEST: 'Chuyển quyền Chủ nhiệm',
   CLUB: 'Thông tin CLB',
   ACCOUNT: 'Tài khoản',
   CONTRIBUTION: 'Điểm đóng góp',
@@ -32,22 +33,30 @@ const actionLabels: Record<string, string> = {
   GRANT_POSITION: 'Gán chức vụ',
   END_POSITION: 'Kết thúc chức vụ',
   CHANGE_MEMBER_STATUS: 'Đổi trạng thái thành viên',
+  TRANSFER_DEPARTMENT: 'Chuyển ban',
+  UPDATE_MEMBER_INFO: 'Sửa thông tin thành viên',
   CREATE_TRANSACTION: 'Tạo giao dịch',
   CHANGE_TRANSACTION_STATUS: 'Đổi trạng thái giao dịch',
   CHANGE_PERMISSION: 'Đổi quyền',
   RESET_PERMISSION: 'Đặt lại quyền mặc định',
+  CREATE_ROLE: 'Tạo role',
+  UPDATE_ROLE: 'Sửa role',
+  ARCHIVE_ROLE: 'Xóa role',
+  RESTORE_ROLE_TEMPLATE: 'Khôi phục role mẫu',
+  CREATE_PERMISSION_GROUP: 'Tạo nhóm quyền',
+  UPDATE_PERMISSION_GROUP: 'Sửa nhóm quyền',
+  ARCHIVE_PERMISSION_GROUP: 'Xóa nhóm quyền',
   ATTENDANCE_EDIT: 'Sửa điểm danh sau khi chốt',
   TERM_EXTEND: 'Gia hạn nhiệm kỳ',
   HANDOVER_SUBSTITUTE_CONFIRM: 'Xác nhận thay mục bàn giao',
-  VIEW_TRANSFER_CANDIDATES: 'Xem ứng viên chuyển quyền',
-  APPROVE_PRESIDENCY_TRANSFER: 'Duyệt chuyển quyền Chủ nhiệm',
-  REJECT_PRESIDENCY_TRANSFER: 'Từ chối chuyển quyền Chủ nhiệm',
   LOCK_ACCOUNT: 'Khóa tài khoản',
   UNLOCK_ACCOUNT: 'Mở khóa tài khoản',
   SEND_PASSWORD_RESET: 'Gửi đặt lại mật khẩu',
+  VIEW_ACCOUNT: 'Xem thông tin tài khoản',
   CHANGE_CLUB_STATUS: 'Đổi trạng thái CLB',
   EXPORT_MEMBERS: 'Xuất danh sách thành viên',
   EXPORT_REPORT: 'Xuất báo cáo',
+  EXPORT_ATTENDANCE: 'Xuất danh sách điểm danh',
   ADJUST_CONTRIBUTION: 'Điều chỉnh điểm đóng góp',
 }
 
@@ -62,24 +71,26 @@ const fieldLabels: Record<string, string> = {
   amount: 'Số tiền',
   eventLead: 'Trưởng BTC giữ lại',
   movedPositions: 'Số chức vụ được dời',
-  presidents: 'Chủ nhiệm',
   rows: 'Số dòng',
   filters: 'Bộ lọc',
   report: 'Báo cáo',
   format: 'Định dạng',
+  studentIds: 'Có cột MSSV',
+  department: 'Ban',
+  displayTitle: 'Chức danh hiển thị',
+  internalNote: 'Ghi chú nội bộ',
+  joinedOn: 'Ngày gia nhập',
 }
 /** Trường kỹ thuật, không có ý nghĩa với người đọc. */
 const HIDDEN_FIELDS = new Set(['positionIds'])
-const PERSON_FIELDS = new Set(['eventLead', 'presidents'])
+const PERSON_FIELDS = new Set(['eventLead'])
 const NO_END = '9999-12-31'
-const transferStatusLabel: Record<string, string> = { PENDING: 'Chờ xử lý', APPROVED: 'Đã duyệt', REJECTED: 'Đã từ chối' }
 
 function statusLabel(objectType: AuditObjectType, value: string): string {
   if (objectType === 'MEMBERSHIP') return memberStatusDisplay[value as MemberStatus]?.label ?? value
   if (objectType === 'TRANSACTION') return transactionStatusDisplay[value as TransactionStatus]?.label ?? value
   if (objectType === 'ATTENDANCE') return attendanceStatusDisplay[value as AttendanceStatus]?.label ?? value
   if (objectType === 'HANDOVER_ITEM') return handoverItemStatusDisplay[value as HandoverItemStatus]?.label ?? value
-  if (objectType === 'TRANSFER_REQUEST') return transferStatusLabel[value] ?? value
   if (objectType === 'CLUB') return clubStatusDisplay[value as ClubStatus]?.label ?? value
   return value
 }

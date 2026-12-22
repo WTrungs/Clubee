@@ -13,15 +13,15 @@ import type {
   RoundState,
   SubmitApplicationRequest,
 } from '@/features/recruitment/model/recruitmentTypes'
-import { STUDENT_ID_MESSAGE, STUDENT_ID_PATTERN } from '@/shared/lib/memberInfoRules'
 import { APPLICATION_ANSWER_MAX, APPLICATION_CHOICES_MAX } from '@/shared/lib/recruitmentRules'
 import { db, type DbApplication, type DbRecruitment } from './db'
 import type { DbRoundResult } from './seed/recruitmentSeed'
-import { personRef } from './mockMembers'
+import { personRef, studentFieldsOf } from './mockMembers'
 import { applicantHistoryOf, priorFlagsOf } from './mockApplicantHistory'
 import { canRespond } from './mockRecruitmentResults'
 import { canBookInterview, currentInterviewOf, interviewsOf } from './mockInterviews'
 import { recruitmentStatusOf } from './mockRecruitments'
+import { applicationNeedsAction } from './mockAttention'
 import { nowIso } from './mockTime'
 
 const departmentName = (id: string) => db.departments.find((department) => department.id === id)?.name ?? 'Ban'
@@ -71,7 +71,7 @@ export function toMyApplication(application: DbApplication): MyApplication {
     status: application.status,
     choices: choicesOf(application),
     answers: answersOf(application, recruitment),
-    studentId: application.studentId,
+    studentId: studentFieldsOf(application.clubId, application.userId).studentId,
     submittedAt: application.submittedAt,
     withdrawnAt: application.withdrawnAt,
     outcome: outcomeOf(application),
@@ -155,7 +155,7 @@ function roundResultsOf(application: DbApplication, recruitment: DbRecruitment):
   })
 }
 
-export function toApplicationSummary(application: DbApplication): ApplicationSummary {
+export function toApplicationSummary(application: DbApplication, viewerId: string): ApplicationSummary {
   const recruitment = recruitmentOf(application)
   return {
     id: application.id,
@@ -169,6 +169,7 @@ export function toApplicationSummary(application: DbApplication): ApplicationSum
     outcome: outcomeOf(application),
     priorHistory: priorFlagsOf(application),
     interviews: interviewsOf(application),
+    actionRequired: applicationNeedsAction(viewerId, application),
     version: application.version,
   }
 }
@@ -202,12 +203,12 @@ export function setRoundResult(application: DbApplication, roundId: string, inpu
   application.version += 1
 }
 
-export function toApplicationDetail(application: DbApplication): ApplicationDetail {
-  return { ...toApplicationSummary(application), history: applicantHistoryOf(application), answers: answersOf(application, recruitmentOf(application)), studentId: application.studentId, withdrawnAt: application.withdrawnAt }
+export function toApplicationDetail(application: DbApplication, viewerId: string): ApplicationDetail {
+  return { ...toApplicationSummary(application, viewerId), history: applicantHistoryOf(application), answers: answersOf(application, recruitmentOf(application)), ...studentFieldsOf(application.clubId, application.userId), withdrawnAt: application.withdrawnAt }
 }
 
-/** Kiểm đơn (400 theo ô): 1–3 nguyện vọng khác nhau trong các ban có chỉ tiêu, câu bắt buộc có trả lời, MSSV khi CLB thu thập. */
-export function parseApplication(recruitment: DbRecruitment, body: Partial<SubmitApplicationRequest>): { value: Pick<DbApplication, 'choices' | 'answers' | 'studentId'>; errors: FieldError[] } {
+/** Kiểm đơn (400 theo ô): 1–3 nguyện vọng khác nhau trong các ban có chỉ tiêu, câu bắt buộc có trả lời. */
+export function parseApplication(recruitment: DbRecruitment, body: Partial<SubmitApplicationRequest>): { value: Pick<DbApplication, 'choices' | 'answers'>; errors: FieldError[] } {
   const errors: FieldError[] = []
   const allowed = new Set(recruitment.quotas.map((quota) => quota.departmentId))
   const choices = Array.isArray(body.choices) ? body.choices.filter((id): id is string => typeof id === 'string') : []
@@ -224,8 +225,5 @@ export function parseApplication(recruitment: DbRecruitment, body: Partial<Submi
     return { questionId: question.id, text }
   })
 
-  const collects = clubOf(recruitment.clubId)?.collectsStudentId ?? false
-  const studentId = collects && typeof body.studentId === 'string' ? body.studentId.trim() : ''
-  if (collects && !STUDENT_ID_PATTERN.test(studentId)) errors.push({ field: 'studentId', message: STUDENT_ID_MESSAGE })
-  return { value: { choices, answers, studentId: collects ? studentId : null }, errors }
+  return { value: { choices, answers }, errors }
 }

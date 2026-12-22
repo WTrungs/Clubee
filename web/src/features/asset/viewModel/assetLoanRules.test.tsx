@@ -17,9 +17,9 @@ describe('yêu cầu mượn (FR-AST-02, BR-AST-01)', () => {
     signInAs('u-thao')
     const before = unread('u-anh')
     const loan = await assetRepository.requestLoan('c-guitar', 'ast-guitar', request(2))
-    expect(loan).toMatchObject({ status: 'PENDING', quantity: 2, borrower: { id: 'u-thao' }, allowedActions: [] })
+    expect(loan).toMatchObject({ status: 'PENDING', quantity: 2, borrower: { id: 'u-thao' }, allowedActions: ['WITHDRAW'] })
     expect(unread('u-anh')).toBe(before + 1)
-    expect(await fail(assetRepository.requestLoan('c-guitar', 'ast-guitar', request(4)))).toMatchObject({ status: 422, code: 'NOT_ENOUGH_AVAILABLE', detail: 'Chỉ còn 3 chiếc mượn được.' })
+    expect(await fail(assetRepository.requestLoan('c-guitar', 'ast-guitar', request(4)))).toMatchObject({ status: 422, code: 'NOT_ENOUGH_AVAILABLE', detail: expect.stringMatching(/chỉ còn 3 chiếc mượn được\.$/) })
     expect((await assetRepository.loans('c-guitar', {})).content.map((item) => item.borrower.id)).toEqual(['u-thao'])
     expect(await fail(assetRepository.getLoan('c-guitar', 'loan-huy-guitar'))).toMatchObject({ status: 404 })
   })
@@ -37,8 +37,8 @@ describe('giao và nhận trả (FR-AST-03)', () => {
   it('người quản lý thấy mọi lượt, chờ duyệt và quá hạn đứng đầu', async () => {
     signInAs('u-anh')
     const page = await assetRepository.loans('c-guitar', {})
-    expect(page.content.map((loan) => loan.id)).toEqual(['loan-ha-cajon', 'loan-nam-mic', 'loan-huy-guitar', 'loan-linh-speaker'])
-    expect(page.content[1]).toMatchObject({ overdue: true, allowedActions: ['RECEIVE_RETURN'] })
+    expect(page.content.map((loan) => loan.id)).toEqual(['loan-kiet-speaker', 'loan-ha-cajon', 'loan-vy-speaker', 'loan-nam-mic', 'loan-huy-guitar', 'loan-linh-speaker'])
+    expect(page.content[3]).toMatchObject({ overdue: true, allowedActions: ['RECEIVE_RETURN'] })
     expect((await assetRepository.loans('c-guitar', { overdue: true })).content.map((loan) => loan.id)).toEqual(['loan-nam-mic'])
     expect((await assetRepository.loans('c-guitar', { mine: true })).content).toEqual([])
   })
@@ -47,10 +47,10 @@ describe('giao và nhận trả (FR-AST-03)', () => {
     signInAs('u-anh')
     const pending = await assetRepository.getLoan('c-guitar', 'loan-ha-cajon')
     const given = await assetRepository.approveLoan('c-guitar', pending.id, pending.version)
-    expect(given).toMatchObject({ status: 'ON_LOAN', decidedBy: { id: 'u-anh' }, allowedActions: ['RECEIVE_RETURN'] })
+    expect(given).toMatchObject({ status: 'ON_LOAN', awaitingPickup: true, decidedBy: { id: 'u-anh' }, allowedActions: ['RECEIVE_RETURN'] })
     expect(await fail(assetRepository.approveLoan('c-guitar', pending.id, pending.version))).toMatchObject({ status: 409 })
     expect(await fail(assetRepository.approveLoan('c-guitar', pending.id, given.version))).toMatchObject({ status: 422, code: 'LOAN_NOT_PENDING' })
-    expect((await assetRepository.get('c-guitar', 'ast-cajon')).history[0]).toMatchObject({ kind: 'LOAN_OUT', summary: 'Cho Lê Thu Hà mượn 1 chiếc' })
+    expect((await assetRepository.get('c-guitar', 'ast-cajon')).history[0]).toMatchObject({ kind: 'LOAN_OUT', summary: `Duyệt cho Lê Thu Hà mượn 1 chiếc từ ${vnDate(1).split('-').toReversed().join('/')}` })
 
     signInAs('u-thao')
     const first = await assetRepository.requestLoan('c-guitar', 'ast-cajon', request(1))
@@ -94,11 +94,11 @@ describe('nhắc quá hạn (FR-AST-04)', () => {
 })
 
 describe('form và hiển thị lượt mượn', () => {
-  it('kiểm số chiếc theo số mượn được và hạn trả', () => {
+  it('kiểm số chiếc theo số chiếc Tốt và hạn trả', () => {
     const values = defaultLoanRequest(2)
     expect(loanRequestSchema.safeParse({ ...values, purpose: 'Tập nhạc buổi tối.' }).success).toBe(true)
     const tooMany = loanRequestSchema.safeParse({ ...values, purpose: 'Tập nhạc buổi tối.', quantity: '3' })
-    expect(tooMany.error?.issues.map((issue) => issue.message)).toEqual(['Chỉ còn 2 chiếc mượn được.'])
+    expect(tooMany.error?.issues.map((issue) => issue.message)).toEqual(['CLB chỉ có 2 chiếc Tốt.'])
     const late = loanRequestSchema.safeParse({ ...values, purpose: 'Tập nhạc buổi tối.', dueDate: '01/01/2020' })
     expect(late.error?.issues.map((issue) => issue.path[0])).toEqual(['dueDate'])
   })

@@ -44,7 +44,7 @@ export function useClubProfileViewModel(onDone: () => void) {
     onSuccess: (saved) => {
       baseline.accept(saved.version, toClubProfileValues(saved))
       applySaved(saved)
-      // Cờ thu thập MSSV quyết định danh sách thành viên có hiện MSSV hay không.
+      // Cờ dùng MSSV quyết định danh sách thành viên có hiện MSSV hay không.
       void queryClient.invalidateQueries({ queryKey: memberQueryKeys.all })
       toast.success('Đã lưu hồ sơ CLB.')
       onDone()

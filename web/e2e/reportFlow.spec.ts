@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { closeFilters, expectNoHorizontalScroll, loginAs, openFilters, openNavLink, snap, switchUser } from './helpers.ts'
+import { closeFilters, expandNavGroups, expectNoHorizontalScroll, loginAs, openFilters, openNavLink, snap, switchUser } from './helpers.ts'
 
 test.describe('Báo cáo CLB, báo cáo ban (FR-RPT-03, FR-RPT-04)', () => {
   test('ban chủ nhiệm xem báo cáo CLB theo kỳ và báo cáo từng ban', async ({ page }, testInfo) => {
@@ -38,6 +38,7 @@ test.describe('Báo cáo CLB, báo cáo ban (FR-RPT-03, FR-RPT-04)', () => {
     await switchUser(page, 'Đặng Khánh Linh', 'ha.le@demo.test')
     await page.goto('/clubs/c-guitar')
     if ((page.viewportSize()?.width ?? 1440) < 1024) await page.getByRole('button', { name: 'Mở menu' }).click()
+    await expandNavGroups(page)
     const nav = page.getByRole('navigation', { name: 'Điều hướng chính' })
     await expect(nav.getByRole('link', { name: 'Tài chính', exact: true }).filter({ visible: true }).first()).toBeVisible()
     await expect(nav.getByRole('link', { name: 'Báo cáo', exact: true })).toHaveCount(0)

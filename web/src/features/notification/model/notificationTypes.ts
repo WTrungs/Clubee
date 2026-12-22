@@ -28,6 +28,7 @@ export type NotificationTargetType =
   | 'ASSET_LOAN'
   /** FR-KPI-03, 04: điểm đóng góp của tôi ở CLB. */
   | 'CONTRIBUTION'
+  | 'ROLES'
 
 /** Màn hình liên quan; mở ra thì màn đó tự kiểm tra quyền tại thời điểm mở (BR-SEC-02). */
 export interface NotificationTarget {

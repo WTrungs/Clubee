@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { useSearchParams } from 'react-router'
+import { useQueryParams } from '@/shared/hooks/useQueryParams'
 import type { ClubAction } from '@/features/club/model/clubTypes'
 import { useCurrentClub } from '@/features/club/viewModel/clubContext'
 import { clubReportRepository } from '../model/clubReportRepository'
@@ -54,7 +54,7 @@ export const departmentTotals = (rows: readonly DepartmentMemberRow[]) => ({
 /** FR-RPT-03 (phần ban), FR-RPT-04, FR-RPT-06: trang Báo cáo của CLB; tab, kỳ, ban nằm trên URL. */
 export function useClubReportsViewModel() {
   const { clubId, club } = useCurrentClub()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useQueryParams()
   const tabs = clubReportTabs(club.allowedActions)
   const requested = searchParams.get('tab')
   const tab = tabs.find((item) => item.value === requested)?.value ?? tabs[0]?.value ?? null

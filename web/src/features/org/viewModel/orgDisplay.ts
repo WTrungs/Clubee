@@ -1,6 +1,6 @@
 import { formatDate } from '@/shared/format/formatDate'
 import type { Tone } from '@/shared/ui/tone'
-import type { Department, Position, PositionRole, PositionScopeType, PositionStatus, StandingRole } from '../model/orgTypes'
+import type { Department, PersonnelChangeKind, Position, PositionHolding, PositionRole, PositionScopeType, PositionStatus, StandingRole } from '../model/orgTypes'
 
 export const positionRoleLabel: Record<PositionRole, string> = {
   PRESIDENT: 'Chủ nhiệm',
@@ -10,17 +10,12 @@ export const positionRoleLabel: Record<PositionRole, string> = {
   DEPARTMENT_VICE_HEAD: 'Phó ban',
   EVENT_LEAD: 'Trưởng BTC',
   SUBCOMMITTEE_LEAD: 'Trưởng tiểu ban',
+  CUSTOM: 'Role tự tạo',
 }
 
 export const BOARD_ROLES = ['PRESIDENT', 'VICE_PRESIDENT', 'TREASURER'] as const satisfies readonly StandingRole[]
 export const DEPARTMENT_ROLES = ['DEPARTMENT_HEAD', 'DEPARTMENT_VICE_HEAD'] as const satisfies readonly StandingRole[]
 export const STANDING_ROLES = [...BOARD_ROLES, ...DEPARTMENT_ROLES] as const
-const PRESIDENCY_ROLES: readonly StandingRole[] = ['PRESIDENT', 'VICE_PRESIDENT']
-
-/** Chức vụ được chọn khi gán; chỉ Chủ nhiệm, Phó chủ nhiệm gán được chức Chủ nhiệm, Phó chủ nhiệm (máy chủ trả `ASSIGN_PRESIDENCY`). */
-export function assignableRoles(canAssignPresidency: boolean): StandingRole[] {
-  return STANDING_ROLES.filter((role) => canAssignPresidency || !PRESIDENCY_ROLES.includes(role))
-}
 
 /** Chức vụ cấp ban cần chọn ban; chức vụ ban chủ nhiệm có phạm vi là cả CLB (SRS 3.2). */
 export function needsDepartment(role: StandingRole | ''): boolean {
@@ -28,8 +23,8 @@ export function needsDepartment(role: StandingRole | ''): boolean {
 }
 
 /** Tên chức vụ kèm phạm vi, ví dụ "Trưởng ban Truyền thông" hoặc "Trưởng BTC - Đêm nhạc Mùa đông". */
-export function positionTitle(position: Pick<Position, 'role' | 'scope'>): string {
-  const role = positionRoleLabel[position.role]
+export function positionTitle(position: Pick<Position, 'roleRef' | 'scope'>): string {
+  const role = position.roleRef.name
   if (position.scope.type === 'CLUB') return role
   if (position.scope.type === 'EVENT') return `${role} - ${position.scope.name}`
   return `${role} ${position.scope.name}`
@@ -57,9 +52,15 @@ export function positionPeriod(position: Pick<Position, 'startOn' | 'endOn' | 'u
 
 /** Ngày thao tác thu hồi kèm lý do; máy chủ chỉ trả lý do cho ban chủ nhiệm (SRS 3.5), ngày hiệu lực cuối nằm ở thời hạn. */
 export function positionEndNote(position: Pick<Position, 'revokedOn' | 'revokeReason'>): string | null {
-  if (!position.revokeReason) return null
+  if (!position.revokeReason) return position.revokedOn ? `Thu hồi ngày ${formatDate(position.revokedOn)}` : null
   return position.revokedOn ? `Thu hồi ngày ${formatDate(position.revokedOn)}: ${position.revokeReason}` : position.revokeReason
 }
+
+export const POSITION_HOLDING_FILTERS: Array<{ value: PositionHolding; label: string }> = [
+  { value: 'CURRENT', label: 'Đang giữ' },
+  { value: 'ENDED', label: 'Đã kết thúc' },
+  { value: 'ALL', label: 'Tất cả' },
+]
 
 /** Lọc tra cứu chức vụ theo loại phạm vi (FR-ORG-06); chuỗi rỗng là tất cả. */
 export const POSITION_SCOPE_FILTERS: Array<{ value: PositionScopeType | ''; label: string }> = [
@@ -90,3 +91,18 @@ export const departmentHealthDisplay: Record<DepartmentHealth, { label: string; 
   ON_TRACK: { label: 'Đúng tiến độ', tone: 'success' },
   CLOSED: { label: 'Đã đóng', tone: 'neutral' },
 }
+
+export const personnelChangeKindDisplay: Record<PersonnelChangeKind, { label: string; tone: Tone }> = {
+  GRANT_ROLE: { label: 'Gán role', tone: 'success' },
+  REVOKE_ROLE: { label: 'Thu hồi role', tone: 'danger' },
+  ROLE_EXPIRED: { label: 'Hết nhiệm kỳ', tone: 'neutral' },
+  JOIN: { label: 'Gia nhập', tone: 'info' },
+  CONFIRM: { label: 'Lên chính thức', tone: 'success' },
+  ON_LEAVE: { label: 'Tạm nghỉ', tone: 'warning' },
+  RETURN: { label: 'Quay lại', tone: 'info' },
+  RESIGN: { label: 'Rời CLB', tone: 'neutral' },
+  REMOVED: { label: 'Bị đưa ra', tone: 'danger' },
+  TRANSFER: { label: 'Chuyển ban', tone: 'progress' },
+}
+
+export const PERSONNEL_CHANGE_KINDS = Object.keys(personnelChangeKindDisplay) as PersonnelChangeKind[]

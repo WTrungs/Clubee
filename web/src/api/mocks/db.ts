@@ -1,5 +1,6 @@
-import type { PermissionKey } from '@/features/org/model/permissionTypes'
+import { vnDayAt } from './mockTime'
 import type { DbAuditLog } from './mockAudit'
+import { seedPersonnelChanges, type DbPersonnelChange } from './personnelRules'
 import { createAdvanceSeed, type DbAdvance } from './seed/advanceSeed'
 import { createAuditSeed } from './seed/auditSeed'
 import { createContributionRecordSeed, createContributionRuleSeed, type DbContributionRecord, type DbContributionRuleSet } from './seed/contributionSeed'
@@ -11,8 +12,7 @@ import type { DbAttachmentFile, DbTaskComment } from './mockTaskComments'
 import type { DbNotificationPreference } from './mockNotificationPreferences'
 import type { DbEmailVerification } from './mockEmailVerifications'
 import type { DbPasswordReset } from './mockPasswordResets'
-import type { DbPermissionMatrixMeta } from './mockPermissionMatrix'
-import type { DbTransferRequest } from './mockTransfers'
+import { createPermissionGroupSeed, createRoleSeed, type DbPermissionGroup, type DbRole } from './seed/roleSeed'
 import {
   createAbsenceRequestSeed,
   createAttendanceSeed,
@@ -48,8 +48,8 @@ import { createInvitationSeed, type DbInvitation } from './seed/invitationSeed'
 import { createNewsSeed, type DbNews } from './seed/newsSeed'
 import { createLeaveRequestSeed, createMembershipSeed, createUserSeed, type DbLeaveRequest, type DbMembership, type DbUser } from './seed/memberSeed'
 import { createNotificationSeed, type DbNotification, type DbNotificationRecipient } from './seed/notificationSeed'
-import { createDepartmentSeed, createPositionSeed, createTermSeed, type DbDepartment, type DbPosition, type DbTerm, type PositionRole } from './seed/orgSeed'
-import { createAttachmentSeed, createTaskSeed, type DbAttachment, type DbTask } from './seed/taskSeed'
+import { createDepartmentSeed, createPositionSeed, createTermSeed, type DbDepartment, type DbPosition, type DbTerm } from './seed/orgSeed'
+import { createAttachmentSeed, createTaskCommentSeed, createTaskSeed, type DbAttachment, type DbTask } from './seed/taskSeed'
 import type { DbHandover, DbHandoverItem } from './seed/termSeed'
 
 /** Dữ liệu tổng hợp, không phải người thật (security.md); bản ghi ở dạng phía máy chủ, handler map sang DTO. */
@@ -67,6 +67,7 @@ export type { DbFund, DbTransaction } from './seed/financeSeed'
 export type { DbInvitation } from './seed/invitationSeed'
 export type { DbNews } from './seed/newsSeed'
 export type { DbAuditLog } from './mockAudit'
+export type { DbPermissionGroup, DbRole } from './seed/roleSeed'
 export type { AccountStatus, AccountType, DbDepartmentStint, DbLeaveRequest, DbMemberInfoChange, DbMembership, DbMembershipChange, DbUser, MemberInfoField, MembershipExit } from './seed/memberSeed'
 export type { DbNotification, DbNotificationRecipient } from './seed/notificationSeed'
 export type { DbDepartment, DbPlanEntry, DbPosition, DbTerm, DepartmentStatus, PositionRole } from './seed/orgSeed'
@@ -87,16 +88,6 @@ export interface DbBacklogItem {
   version: number
 }
 
-/** Ô bảng phân quyền CLB đã sửa khác mặc định (FR-ORG-05); ô trở về mặc định thì bỏ bản ghi. */
-export interface DbPermissionOverride {
-  clubId: string
-  role: PositionRole
-  permission: PermissionKey
-  enabled: boolean
-  updatedBy: string
-  updatedAt: string
-}
-
 export interface MockDb {
   users: DbUser[]
   clubs: DbClub[]
@@ -108,8 +99,8 @@ export interface MockDb {
   leaveRequests: DbLeaveRequest[]
   invitations: DbInvitation[]
   positions: DbPosition[]
-  permissionOverrides: DbPermissionOverride[]
-  permissionMatrixMeta: DbPermissionMatrixMeta[]
+  roles: DbRole[]
+  permissionGroups: DbPermissionGroup[]
   backlogItems: DbBacklogItem[]
   tasks: DbTask[]
   attachments: DbAttachment[]
@@ -140,7 +131,7 @@ export interface MockDb {
   attendanceSheets: DbAttendanceSheet[]
   attendanceCodes: DbAttendanceCode[]
   auditLogs: DbAuditLog[]
-  transferRequests: DbTransferRequest[]
+  personnelChanges: DbPersonnelChange[]
   passwordResets: DbPasswordReset[]
   emailVerifications: DbEmailVerification[]
   notificationPreferences: DbNotificationPreference[]
@@ -174,8 +165,8 @@ export function createSeed(): MockDb {
     leaveRequests: createLeaveRequestSeed(),
     invitations: createInvitationSeed(),
     positions: createPositionSeed(),
-    permissionOverrides: [],
-    permissionMatrixMeta: [],
+    roles: [],
+    permissionGroups: [],
     backlogItems: [],
     tasks: createTaskSeed(),
     attachments: [...createAttachmentSeed(), ...createFinanceAttachmentSeed()],
@@ -205,14 +196,14 @@ export function createSeed(): MockDb {
     attendanceSheets: createAttendanceSheetSeed(),
     attendanceCodes: [],
     auditLogs: [],
-    transferRequests: [],
+    personnelChanges: [],
     passwordResets: [],
     emailVerifications: [],
     notificationPreferences: [],
     news: createNewsSeed(),
     guestMails: [],
     staffSignupRequests: [],
-    taskComments: [],
+    taskComments: createTaskCommentSeed(),
     attachmentFiles: [],
     assets: createAssetSeed(),
     assetLoans: createAssetLoanSeed(),
@@ -221,8 +212,12 @@ export function createSeed(): MockDb {
     contributionRuleSets: createContributionRuleSeed(),
     contributionRecords: [],
   }
+  const clubIds = seed.clubs.map((club) => club.id)
+  seed.roles = createRoleSeed(clubIds, vnDayAt(-400, 8))
+  seed.permissionGroups = createPermissionGroupSeed(clubIds, vnDayAt(-400, 8))
   seed.sessionRegistrations = createSessionRegistrationSeed(seed)
   seed.auditLogs = createAuditSeed(seed)
+  seed.personnelChanges = seedPersonnelChanges(seed)
   seed.documentVersions = createDocumentVersionSeed(seed.documents)
   seedLoanHistory(seed.assets, seed.assetLoans)
   seed.contributionRecords = createContributionRecordSeed(seed, seed.contributionRuleSets)

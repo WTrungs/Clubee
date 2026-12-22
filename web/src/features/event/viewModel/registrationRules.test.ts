@@ -122,3 +122,18 @@ describe('cancelling a registration (FR-EVT-13, ST-REG)', () => {
     expect(await mineOf('u-bao')).toMatchObject({ status: 'WAITLISTED', waitlistPosition: 1 })
   })
 })
+
+describe('student ids in the attendee list (mục 1.6)', () => {
+  it('shows them to the event lead, hides them from other organizers and when the club does not use them', async () => {
+    await register('u-ha')
+    const idOf = async (viewerId: string) => {
+      signInAs(viewerId)
+      return (await eventRepository.registrations('c-guitar', 'e-winter', { size: 50 })).content.find((row) => row.attendee.id === 'u-ha')?.studentId
+    }
+    expect(await idOf('u-bao')).toBe('26001003')
+    expect(await idOf('u-anh')).toBe('26001003')
+    expect(await idOf('u-long')).toBeNull()
+    guitar().collectsStudentId = false
+    expect(await idOf('u-bao')).toBeNull()
+  })
+})

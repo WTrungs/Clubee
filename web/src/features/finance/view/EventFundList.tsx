@@ -7,6 +7,7 @@ import { itemVariants, listVariants } from '@/shared/motion/presets'
 import { Badge } from '@/shared/ui/Badge'
 import { FilterBar, FilterSection } from '@/shared/ui/FilterMenu'
 import { FilterChip, Pagination } from '@/shared/ui/ListControls'
+import { PendingBadge } from '@/shared/ui/PendingBadge'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/StateViews'
 import { fundStatusDisplay } from '../viewModel/financeDisplay'
@@ -55,6 +56,7 @@ export function EventFundList({ vm }: { vm: FinancePageViewModel }) {
                       <span className="mt-1.5 flex flex-wrap gap-1.5">
                         <EventStatusBadge status={fund.event.status} />
                         <Badge tone={fundStatusDisplay[fund.status].tone}>{fundStatusDisplay[fund.status].label}</Badge>
+                        <PendingBadge count={fund.actionCount} />
                       </span>
                     </span>
                     <span className="shrink-0 text-right">

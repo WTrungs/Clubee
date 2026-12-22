@@ -29,7 +29,7 @@ export function NotificationsPage() {
               Đánh dấu đã đọc tất cả
             </Button>
             <Button asChild variant="ghost" className="w-full sm:w-auto">
-              <Link to="/me/notification-settings">
+              <Link to="/settings?tab=notifications">
                 <Settings2 aria-hidden />
                 Tùy chọn
               </Link>

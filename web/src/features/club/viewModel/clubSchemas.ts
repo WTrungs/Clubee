@@ -1,20 +1,19 @@
 import { z } from 'zod'
+import { isClubField } from '@/shared/lib/clubFields'
 import { isContactPhone, isEmail, normalizePhone, safeHttpUrl } from '@/shared/lib/contactRules'
 import type { ClubDetail, CreateClubRequest, UpdateClubRequest } from '../model/clubTypes'
 
 export const CLUB_NAME_MAX = 100
 export const CLUB_SHORT_NAME_MAX = 10
-export const CLUB_FIELD_MAX = 50
 export const CLUB_DESCRIPTION_MAX = 1000
 export const CLUB_RULES_MAX = 5000
 
-/** Gợi ý khi nhập lĩnh vực; SRS không có danh sách cố định nên vẫn gõ tự do được. */
-export const CLUB_FIELD_SUGGESTIONS = ['Âm nhạc', 'Ngoại ngữ', 'Tình nguyện', 'Thể thao', 'Học thuật', 'Công nghệ', 'Nghệ thuật', 'Kỹ năng', 'Truyền thông', 'Văn hóa']
+export { CLUB_FIELDS } from '@/shared/lib/clubFields'
 
 const basics = {
   name: z.string().trim().min(3, 'Tên CLB cần ít nhất 3 ký tự.').max(CLUB_NAME_MAX, `Tên CLB tối đa ${CLUB_NAME_MAX} ký tự.`),
   shortName: z.string().trim().min(2, 'Tên viết tắt cần 2–10 ký tự.').max(CLUB_SHORT_NAME_MAX, 'Tên viết tắt cần 2–10 ký tự.'),
-  field: z.string().trim().min(2, 'Nhập lĩnh vực hoạt động.').max(CLUB_FIELD_MAX, `Lĩnh vực tối đa ${CLUB_FIELD_MAX} ký tự.`),
+  field: z.string().refine(isClubField, 'Chọn lĩnh vực trong danh sách.'),
   description: z.string().trim().min(10, 'Mô tả cần ít nhất 10 ký tự.').max(CLUB_DESCRIPTION_MAX, `Mô tả tối đa ${CLUB_DESCRIPTION_MAX} ký tự.`),
 }
 
@@ -26,7 +25,7 @@ export function toCreateClubRequest(values: CreateClubValues): CreateClubRequest
   return { name: values.name.trim(), shortName: values.shortName.trim(), field: values.field.trim(), description: values.description.trim() }
 }
 
-/** FR-CLB-02: thêm liên hệ công khai (đều được để trống), nội quy và cờ thu thập MSSV. */
+/** FR-CLB-02: thêm liên hệ công khai (đều được để trống), nội quy và cờ dùng MSSV của thành viên. */
 export const clubProfileSchema = z.object({
   ...basics,
   contactEmail: z

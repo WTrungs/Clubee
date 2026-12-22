@@ -22,6 +22,7 @@ export const financeCategoryLabel: Record<FinanceCategory, string> = {
   FOOD: 'Ăn uống',
   TRAVEL: 'Di chuyển',
   OTHER_EXPENSE: 'Chi khác',
+  REFUND: 'Hoàn trả',
   FUND_TRANSFER: 'Chuyển quỹ',
   CO_HOST_SHARE: 'Chia CLB đồng tổ chức',
 }

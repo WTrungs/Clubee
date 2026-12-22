@@ -31,7 +31,7 @@ function eventStaffOf(eventId: string): string[] {
 function audienceGroups(userId: string, clubId: string): AudienceGroup[] {
   const club = db.clubs.find((candidate) => candidate.id === clubId)
   if (!club || !canAccessClub(userId, clubId)) return []
-  const sends = (scope: AccessScope) => can(userId, clubId, 'SEND_ANNOUNCEMENT', scope)
+  const sends = (scope: AccessScope) => can(userId, clubId, 'NOT-01', scope)
   const clubGroup: AudienceGroup[] = sends({ type: 'CLUB' }) ? [{ kind: 'CLUB', scopeId: clubId, label: 'Toàn CLB', recipients: clubRoster(clubId) }] : []
   const departments: AudienceGroup[] = db.departments
     .filter((department) => department.clubId === clubId && department.status === 'ACTIVE')

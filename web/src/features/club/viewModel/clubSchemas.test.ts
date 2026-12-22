@@ -18,6 +18,7 @@ describe('create club form (FR-CLB-01)', () => {
   it('needs a name, short name, field and description', () => {
     expect(createClubSchema.safeParse({ name: 'CLB Nhiếp ảnh', shortName: 'NA', field: 'Nghệ thuật', description: 'Chụp ảnh và triển lãm.' }).success).toBe(true)
     expect(paths(createClubSchema.safeParse({ name: 'AB', shortName: 'A', field: '', description: 'ngắn' }))).toEqual(['description', 'field', 'name', 'shortName'])
+    expect(paths(createClubSchema.safeParse({ name: 'CLB Nhiếp ảnh', shortName: 'NA', field: 'Thử', description: 'Chụp ảnh và triển lãm.' }))).toEqual(['field'])
     expect(paths(createClubSchema.safeParse({ name: 'CLB Nhiếp ảnh', shortName: 'QUA-DAI-QUA', field: 'Nghệ thuật', description: 'Chụp ảnh và triển lãm.' }))).toEqual(['shortName'])
   })
 })

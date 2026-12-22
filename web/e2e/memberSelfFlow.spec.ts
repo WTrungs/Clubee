@@ -1,14 +1,17 @@
 import { expect, test } from '@playwright/test'
-import { loginAs, openNavLink, settleToast as settle, snap, switchUser } from './helpers.ts'
+import { loginAs, openClubSettings, openNavLink, settleToast as settle, snap, switchUser } from './helpers.ts'
 
-test.describe('Tư cách của tôi', () => {
+test.describe('Cài đặt: tư cách ở CLB', () => {
   test('xin tạm nghỉ, ban chủ nhiệm duyệt, rồi tự quay lại; còn việc thì chưa rời được', async ({ page }, testInfo) => {
     await loginAs(page, 'ha.le@demo.test')
-    await page.goto('/clubs/c-guitar/members')
-    const card = page.getByRole('region', { name: 'Tư cách của tôi' })
+    await openClubSettings(page, 'Lê Thu Hà')
+    const card = page.getByRole('region', { name: 'Tư cách thành viên' })
+    const danger = page.getByRole('region', { name: 'Vùng nguy hiểm' })
     await expect(card.getByText('Chính thức')).toBeVisible()
+    await expect(danger.getByRole('button', { name: 'Xin rời CLB' })).toHaveCSS('background-color', 'rgb(220, 38, 38)')
+    await snap(page, testInfo, 'clubSettings')
 
-    await card.getByRole('button', { name: 'Xin rời CLB' }).click()
+    await danger.getByRole('button', { name: 'Xin rời CLB' }).click()
     const resign = page.getByRole('dialog', { name: 'Xin rời CLB' })
     await expect(resign.getByText(/^Việc bạn đang làm \(\d+\)$/)).toBeVisible()
     await expect(resign.getByRole('button', { name: 'Rời CLB' })).toHaveCount(0)
@@ -23,6 +26,8 @@ test.describe('Tư cách của tôi', () => {
     await expect(card.getByText('Chờ duyệt')).toBeVisible()
     await expect(card.getByRole('button', { name: 'Rút yêu cầu tạm nghỉ' })).toBeVisible()
     await snap(page, testInfo, 'myMembershipPending')
+    await page.getByRole('link', { name: 'Xem quyền của tôi' }).click()
+    await expect(page.getByRole('tab', { name: 'Quyền của tôi' })).toHaveAttribute('aria-selected', 'true')
 
     await switchUser(page, 'Lê Thu Hà', 'anh.nguyen@demo.test')
     await openNavLink(page, 'Thành viên')
@@ -36,7 +41,7 @@ test.describe('Tư cách của tôi', () => {
     await expect(request).toHaveCount(0)
 
     await switchUser(page, 'Nguyễn Minh Anh', 'ha.le@demo.test')
-    await openNavLink(page, 'Thành viên')
+    await openClubSettings(page, 'Lê Thu Hà')
     await expect(card.getByText('Tạm nghỉ', { exact: true })).toBeVisible()
     await card.getByRole('button', { name: 'Quay lại sinh hoạt' }).click()
     await page.getByRole('dialog', { name: 'Quay lại sinh hoạt' }).getByRole('button', { name: 'Quay lại' }).click()
@@ -46,9 +51,8 @@ test.describe('Tư cách của tôi', () => {
 
   test('không còn tồn thì xin rời có hiệu lực ngay và CLB biến khỏi danh sách', async ({ page }, testInfo) => {
     await loginAs(page, 'tram.ngo@demo.test')
-    await page.goto('/clubs/c-guitar/members')
-    const card = page.getByRole('region', { name: 'Tư cách của tôi' })
-    await card.getByRole('button', { name: 'Xin rời CLB' }).click()
+    await page.goto('/settings')
+    await page.getByRole('region', { name: 'Vùng nguy hiểm' }).getByRole('button', { name: 'Xin rời CLB' }).click()
     const resign = page.getByRole('dialog', { name: 'Xin rời CLB' })
     await resign.getByRole('button', { name: 'Rời CLB' }).click()
     await expect(resign.getByText('Vui lòng nhập ít nhất 5 ký tự.')).toBeVisible()

@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
-import { useSearchParams } from 'react-router'
+import { useQueryParams } from '@/shared/hooks/useQueryParams'
 import { toast } from 'sonner'
 import { getErrorMessage, isConflict } from '@/api/apiError'
 import { useCurrentClub } from '@/features/club/viewModel/clubContext'
@@ -17,7 +17,7 @@ export type AssetTab = 'catalog' | 'loans' | 'incidents'
 
 /** Đặt hoặc bỏ một tham số trên URL, giữ các tham số khác. */
 export function useUrlParam(name: string) {
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useQueryParams()
   const value = searchParams.get(name)
   const set = (next: string | null) =>
     setSearchParams(

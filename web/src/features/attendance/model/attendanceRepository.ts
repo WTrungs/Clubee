@@ -5,6 +5,7 @@ import type {
   AttendanceCheckIn,
   AttendanceCheckInRequest,
   AttendanceCode,
+  AttendanceExportQuery,
   AttendanceRow,
   AttendanceSheet,
   AttendanceSheetQuery,
@@ -29,4 +30,6 @@ export const attendanceRepository = {
   close: (activity: AttendanceActivityRef, request: CloseAttendanceRequest) => httpClient.post<AttendanceSheet>(`${base(activity)}/transitions`, request),
   code: (activity: AttendanceActivityRef, day: string | null) => httpClient.get<AttendanceCode>(`${base(activity)}/code`, { query: { day: day ?? undefined } }),
   checkIn: (activity: AttendanceActivityRef, request: AttendanceCheckInRequest) => httpClient.post<AttendanceCheckIn>(`${base(activity)}/check-ins`, request),
+  exportList: (activity: AttendanceActivityRef, query: AttendanceExportQuery) =>
+    httpClient.download(`${base(activity)}/export`, { query: { day: query.day ?? undefined, status: query.status, format: query.format } }),
 }

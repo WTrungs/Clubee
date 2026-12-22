@@ -130,8 +130,10 @@ class ContributionFlowIT {
 			.isEqualTo("FORBIDDEN");
 		assertThat(json(president.send("GET", base + "/contributions/" + anId + "?" + month, null)).path("total")
 			.asLong()).isEqualTo(10);
-		assertThat(json(president.send("GET", base + "/contributions/" + accountId(outsider) + "?" + month, null))
-			.path("code").asString()).isEqualTo("MEMBER_NOT_FOUND");
+		JsonNode stranger = json(president.send("GET", base + "/contributions/" + accountId(outsider) + "?" + month,
+			null));
+		assertThat(stranger.path("code").asString()).isEqualTo("MEMBER_NOT_FOUND");
+		assertThat(stranger.path("detail").asString()).isEqualTo("Không tìm thấy thành viên.");
 
 		assertThat(json(an.send("GET", base + "/contribution-leaderboard?" + month, null)).path("code").asString())
 			.isEqualTo("LEADERBOARD_DISABLED");

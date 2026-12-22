@@ -15,7 +15,7 @@ const TRANSACTION_KINDS: Record<TransactionType, string> = {
 }
 
 /** Trường trong `before`, `after` chứa mã người dùng; họ tên được chụp kèm lúc ghi (BR-DATA-02). */
-const AUDIT_PERSON_FIELDS = ['eventLead', 'presidents']
+const AUDIT_PERSON_FIELDS = ['eventLead']
 
 export function auditNamesOf(source: Pick<MockDb, 'users'>, ...values: Array<Record<string, unknown> | null>): Record<string, string> {
   const ids = values.flatMap((value) =>
