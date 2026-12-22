@@ -6,4 +6,6 @@ public interface ClubSettingsQuery {
 
 	ClubAttendanceSettings attendanceSettingsOf(UUID clubId);
 
+	ClubActivitySettings activitySettingsOf(UUID clubId);
+
 }
