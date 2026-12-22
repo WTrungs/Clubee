@@ -1,5 +1,6 @@
 package com.clubee.server.modules.task.controller;
 
+import com.clubee.server.common.export.ExportResponses;
 import com.clubee.server.common.response.PageResponse;
 import com.clubee.server.common.security.CurrentUser;
 import com.clubee.server.modules.task.dto.ClubTaskFacetsResponse;
@@ -9,17 +10,20 @@ import com.clubee.server.modules.task.dto.TaskScopeOptionResponse;
 import com.clubee.server.modules.task.dto.TaskSummaryResponse;
 import com.clubee.server.modules.task.dto.TaskTimelineResponse;
 import com.clubee.server.modules.task.dto.TaskTransitionRequest;
+import com.clubee.server.modules.task.dto.TimelineExportRequest;
 import com.clubee.server.modules.task.dto.UpdateTaskRequest;
 import com.clubee.server.modules.task.dto.WorkloadResponse;
 import com.clubee.server.modules.task.dto.WorkloadScopeResponse;
 import com.clubee.server.modules.task.service.TaskService;
 import com.clubee.server.modules.task.service.TaskWorkloadService;
+import com.clubee.server.modules.task.service.TimelineExportService;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -39,6 +43,8 @@ public class TaskController {
 	private final TaskService taskService;
 
 	private final TaskWorkloadService workloadService;
+
+	private final TimelineExportService timelineExportService;
 
 	@GetMapping("/tasks")
 	PageResponse<TaskSummaryResponse> list(
@@ -129,6 +135,22 @@ public class TaskController {
 			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
 			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
 		return workloadService.getTimeline(clubId, user.id(), scopeType, scopeId, from, to);
+	}
+
+	@GetMapping("/task-timeline/export")
+	ResponseEntity<byte[]> exportTimeline(
+			@AuthenticationPrincipal CurrentUser user,
+			@PathVariable UUID clubId,
+			@RequestParam(required = false) String format,
+			@RequestParam(required = false) String scopeType,
+			@RequestParam(required = false) UUID scopeId,
+			@RequestParam(required = false) String from,
+			@RequestParam(required = false) String to,
+			@RequestParam(defaultValue = "OPEN") String status,
+			@RequestParam(required = false) UUID ownerId,
+			@RequestParam(defaultValue = "false") boolean overdue) {
+		return ExportResponses.attachment(timelineExportService.export(clubId, user.id(),
+			new TimelineExportRequest(format, scopeType, scopeId, from, to, status, ownerId, overdue)));
 	}
 
 }

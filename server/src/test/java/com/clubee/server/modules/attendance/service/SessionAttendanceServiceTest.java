@@ -38,8 +38,10 @@ import com.clubee.server.modules.contribution.api.ContributionRefType;
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipQuery;
 import com.clubee.server.modules.member.api.MembershipView;
+import com.clubee.server.modules.org.api.AccessScope;
 import com.clubee.server.modules.org.api.AccessView;
 import com.clubee.server.modules.org.api.ClubAccess;
+import com.clubee.server.modules.org.api.Permission;
 import com.clubee.server.modules.org.api.PermissionKey;
 import com.clubee.server.modules.org.api.PositionRole;
 import java.time.Clock;
@@ -52,6 +54,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -217,6 +220,47 @@ class SessionAttendanceServiceTest {
 		verify(changeRepository).save(any(SessionAttendanceChange.class));
 		verify(ledger).recordAttendanceEdit(refOf(session), null, MEMBER_ABSENT, AttendanceMark.ABSENT,
 			AttendanceMark.PRESENT, NOW.minus(Duration.ofHours(13)), NOW);
+	}
+
+	@Test
+	void sheetOffersExportWithinTheScopeOfTheSession() {
+		mockMember(CREATOR_ID, AccessView.NONE);
+		UUID departmentId = UUID.randomUUID();
+		Session session = Session.create(CLUB_ID, SessionScopeType.DEPARTMENT, departmentId, null, "Họp ban", "",
+			NOW.minus(Duration.ofMinutes(5)), NOW.plus(Duration.ofHours(1)), "Phòng B", null, null, CREATOR_ID);
+		ReflectionTestUtils.setField(session, "id", UUID.randomUUID());
+		when(sessionRepository.findByIdAndClubId(session.getId(), CLUB_ID)).thenReturn(Optional.of(session));
+
+		assertThat(service.getSheet(CLUB_ID, session.getId(), CREATOR_ID, null, null, 0, 50).allowedActions())
+			.containsExactly("MARK", "SHOW_QR", "CLOSE");
+
+		when(clubAccess.can(CLUB_ID, CREATOR_ID, Permission.ATT_08, AccessScope.department(departmentId)))
+			.thenReturn(true);
+		assertThat(service.getSheet(CLUB_ID, session.getId(), CREATOR_ID, null, null, 0, 50).allowedActions())
+			.containsExactly("MARK", "SHOW_QR", "CLOSE", "EXPORT");
+		session.closeAttendance(CREATOR_ID, NOW.minus(Duration.ofDays(30)));
+		assertThat(service.getSheet(CLUB_ID, session.getId(), CREATOR_ID, null, null, 0, 50).allowedActions())
+			.containsExactly("EXPORT");
+	}
+
+	@Test
+	void fullSheetIsNotCutIntoPages() {
+		mockMember(BOARD_ID, new AccessView(
+			Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"), Set.of(PermissionKey.MANAGE_SESSIONS)));
+		Session session = sessionStartingAt(NOW.minus(Duration.ofMinutes(5)), BOARD_ID);
+		when(sessionRepository.findByIdAndClubId(session.getId(), CLUB_ID)).thenReturn(Optional.of(session));
+		when(membershipQuery.findWorkingByClub(CLUB_ID)).thenReturn(Stream.generate(UUID::randomUUID).limit(230)
+			.map(id -> new MembershipView(UUID.randomUUID(), CLUB_ID, id, MemberStatus.ACTIVE,
+				LocalDate.of(2026, 1, 1)))
+			.toList());
+
+		assertThat(service.fullSheet(session, BOARD_ID).rows().content()).hasSize(230);
+		assertThat(service.getSheet(CLUB_ID, session.getId(), BOARD_ID, null, null, 1, 5000).rows())
+			.satisfies(page -> {
+				assertThat(page.size()).isEqualTo(200);
+				assertThat(page.content()).hasSize(30);
+				assertThat(page.totalPages()).isEqualTo(2);
+			});
 	}
 
 	private static ActivityRef refOf(Session session) {

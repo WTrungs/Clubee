@@ -20,6 +20,10 @@ public enum EventStatus {
 		return STAFF_ACTIVE.contains(this);
 	}
 
+	public boolean hasAttendance() {
+		return isStaffActive() || this == CLOSED;
+	}
+
 	public boolean isCancellable() {
 		return CANCELLABLE.contains(this);
 	}

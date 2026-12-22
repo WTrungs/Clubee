@@ -16,6 +16,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -63,12 +64,17 @@ public class TaskWorkloadService {
 		return scopes;
 	}
 
-	@Transactional(readOnly = true)
-	public WorkloadResponse getWorkload(UUID clubId, UUID accountId, String scopeType, UUID scopeId) {
+	List<WorkloadScopeResponse> requireScopes(UUID clubId, UUID accountId) {
 		List<WorkloadScopeResponse> scopes = listScopes(clubId, accountId);
 		if (scopes.isEmpty()) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.task.forbidden.workload");
 		}
+		return scopes;
+	}
+
+	@Transactional(readOnly = true)
+	public WorkloadResponse getWorkload(UUID clubId, UUID accountId, String scopeType, UUID scopeId) {
+		List<WorkloadScopeResponse> scopes = requireScopes(clubId, accountId);
 		WorkloadScopeResponse picked = pickScope(clubId, scopes, scopeType, scopeId, false);
 		Set<UUID> memberIds = new LinkedHashSet<>();
 		if ("CLUB".equals(picked.type())) {
@@ -120,14 +126,23 @@ public class TaskWorkloadService {
 	@Transactional(readOnly = true)
 	public TaskTimelineResponse getTimeline(
 			UUID clubId, UUID accountId, String scopeType, UUID scopeId, LocalDate from, LocalDate to) {
-		List<WorkloadScopeResponse> scopes = listScopes(clubId, accountId);
-		if (scopes.isEmpty()) {
-			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.task.forbidden.workload");
-		}
-		WorkloadScopeResponse picked = pickScope(clubId, scopes, scopeType, scopeId, true);
+		List<WorkloadScopeResponse> scopes = requireScopes(clubId, accountId);
 		LocalDate startDate = from != null ? from : LocalDate.now(clock).minusDays(7);
 		LocalDate endDate = to != null ? to : startDate.plusDays(30);
-		if (endDate.isBefore(startDate) || startDate.plusDays(TIMELINE_MAX_DAYS).isBefore(endDate)) {
+		return timelineOf(clubId, accountId, scopes, scopeType, scopeId, startDate, endDate);
+	}
+
+	TaskTimelineResponse timelineOf(
+			UUID clubId,
+			UUID accountId,
+			List<WorkloadScopeResponse> scopes,
+			String scopeType,
+			UUID scopeId,
+			LocalDate startDate,
+			LocalDate endDate) {
+		WorkloadScopeResponse picked = pickScope(clubId, scopes, scopeType, scopeId, true);
+		if (startDate == null || endDate == null || endDate.isBefore(startDate)
+				|| ChronoUnit.DAYS.between(startDate, endDate) >= TIMELINE_MAX_DAYS) {
 			throw new BusinessException(ErrorCode.VALIDATION)
 				.withDetail("error.task.validation")
 				.withFieldError("from", "Khoảng ngày timeline không hợp lệ (tối đa 92 ngày).");

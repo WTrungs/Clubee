@@ -90,6 +90,44 @@ class ReportExporterTest {
 	}
 
 	@Test
+	void detailLinesComeBetweenTheSubtitleAndTheTable() throws Exception {
+		ExportDocument detailed = new ExportDocument("Danh sách điểm danh", "CHƯA CHỐT",
+			List.of("CLB: Guitar", "Lọc: Tất cả (1 người)"), "diem-danh",
+			List.of(new ExportSheet("Điểm danh", List.of("STT", "Họ tên"), List.of(row(1, "Đỗ Thị Bình")))));
+
+		ExportedSheet sheet = ExportedSheet.read(exporter.export(detailed, ExportFormat.XLSX, TODAY).content());
+		assertThat(sheet.heading()).containsExactly("Danh sách điểm danh", "CHƯA CHỐT", "CLB: Guitar",
+			"Lọc: Tất cả (1 người)");
+		assertThat(sheet.table()).containsExactly(List.of("STT", "Họ tên"), List.of("1", "Đỗ Thị Bình"));
+
+		PdfReader reader = new PdfReader(exporter.export(detailed, ExportFormat.PDF, TODAY).content());
+		try {
+			assertThat(new PdfTextExtractor(reader).getTextFromPage(1)).contains("CHƯA CHỐT", "CLB: Guitar",
+				"Lọc: Tất cả (1 người)", "Đỗ Thị Bình");
+		}
+		finally {
+			reader.close();
+		}
+	}
+
+	@Test
+	void layoutKeepsEmptyColumnsAndSetsWidthsAndFills() throws Exception {
+		ExportSheet planned = new ExportSheet("Timeline", List.of("Việc", "Ghi chú", "01/12", "02/12"),
+			List.of(row("Thuê âm thanh", null, "", ""), row("In vé", "", "", "")),
+			new ExportLayout(List.of(36, 12, 6),
+				List.of(new ExportFill(0, 3, 0xBFDBFE), new ExportFill(1, 2, 0xFCA5A5))));
+
+		ExportedSheet sheet = ExportedSheet.read(exporter.export(
+			new ExportDocument("Timeline", null, "timeline", List.of(planned)), ExportFormat.XLSX, TODAY).content());
+
+		assertThat(sheet.header()).containsExactly("Việc", "Ghi chú", "01/12", "02/12");
+		assertThat(sheet.rows()).containsExactly(List.of("Thuê âm thanh", "", "", ""), List.of("In vé", "", "", ""));
+		assertThat(sheet.widths()).containsExactly(36, 12, 6, 10);
+		assertThat(sheet.fillsOfRow(0)).containsExactly("", "", "", "BFDBFE");
+		assertThat(sheet.fillsOfRow(1)).containsExactly("", "", "FCA5A5", "");
+	}
+
+	@Test
 	void formatParsesOnlyKnownExtensions() {
 		assertThat(ExportFormat.parse("xlsx")).contains(ExportFormat.XLSX);
 		assertThat(ExportFormat.parse("pdf")).contains(ExportFormat.PDF);

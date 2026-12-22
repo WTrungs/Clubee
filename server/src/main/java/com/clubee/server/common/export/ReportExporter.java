@@ -6,9 +6,11 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.FillPatternType;
@@ -55,8 +57,8 @@ public class ReportExporter {
 	private volatile Fonts fonts;
 
 	public ExportedFile export(ExportDocument document, ExportFormat format, LocalDate today) {
-		ExportDocument trimmed = new ExportDocument(document.title(), document.subtitle(), document.fileBase(),
-			document.sheets().stream().map(ExportSheet::withoutEmptyColumns).toList());
+		ExportDocument trimmed = new ExportDocument(document.title(), document.subtitle(), document.details(),
+			document.fileBase(), document.sheets().stream().map(ExportSheet::withoutEmptyColumns).toList());
 		byte[] content = format == ExportFormat.XLSX ? xlsx(trimmed) : pdf(trimmed);
 		return new ExportedFile(content, document.fileBase() + "-" + today + "." + format.extension(),
 			format.contentType());
@@ -80,6 +82,7 @@ public class ReportExporter {
 			headerStyle.setFont(headerFont);
 			headerStyle.setFillForegroundColor(new XSSFColor(HEADER_FILL));
 			headerStyle.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+			Map<Integer, XSSFCellStyle> fillStyles = new HashMap<>();
 			Set<String> usedNames = new HashSet<>();
 			for (int index = 0; index < document.sheets().size(); index++) {
 				ExportSheet sheet = document.sheets().get(index);
@@ -89,11 +92,15 @@ public class ReportExporter {
 				if (present(document.subtitle())) {
 					text(worksheet.createRow(rowIndex++), 0, document.subtitle(), subtitleStyle);
 				}
+				for (String detail : document.details()) {
+					worksheet.createRow(rowIndex++).createCell(0).setCellValue(detail);
+				}
 				rowIndex++;
 				XSSFRow header = worksheet.createRow(rowIndex++);
 				for (int column = 0; column < sheet.columns().size(); column++) {
 					text(header, column, sheet.columns().get(column), headerStyle);
 				}
+				int firstRow = rowIndex;
 				for (List<Object> row : sheet.rows()) {
 					XSSFRow added = worksheet.createRow(rowIndex++);
 					for (int column = 0; column < row.size(); column++) {
@@ -107,8 +114,13 @@ public class ReportExporter {
 						}
 					}
 				}
+				for (ExportFill fill : sheet.fills()) {
+					worksheet.getRow(firstRow + fill.row()).getCell(fill.column())
+						.setCellStyle(fillStyles.computeIfAbsent(fill.rgb(), rgb -> filled(workbook, rgb)));
+				}
 				for (int column = 0; column < sheet.columns().size(); column++) {
-					worksheet.setColumnWidth(column, Math.min(Math.max(longest(sheet, column) + 2, 10), 50) * 256);
+					int fitted = Math.min(Math.max(longest(sheet, column) + 2, 10), 50);
+					worksheet.setColumnWidth(column, sheet.widthOf(column).orElse(fitted) * 256);
 				}
 			}
 			workbook.write(out);
@@ -144,6 +156,9 @@ public class ReportExporter {
 				pdf.add(new Paragraph(document.title(), titleFont));
 				if (present(document.subtitle())) {
 					pdf.add(new Paragraph(document.subtitle(), subtitleFont));
+				}
+				for (String detail : document.details()) {
+					pdf.add(new Paragraph(detail, cellFont));
 				}
 				Paragraph name = new Paragraph(sheet.name(), sheetFont);
 				name.setSpacingBefore(10f);
@@ -244,6 +259,14 @@ public class ReportExporter {
 			candidate = base.substring(0, Math.min(base.length(), 31 - tail.length())) + tail;
 		}
 		return candidate;
+	}
+
+	private static XSSFCellStyle filled(XSSFWorkbook workbook, int rgb) {
+		XSSFCellStyle style = workbook.createCellStyle();
+		style.setFillForegroundColor(
+			new XSSFColor(new byte[] { (byte) (rgb >> 16), (byte) (rgb >> 8), (byte) rgb }));
+		style.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+		return style;
 	}
 
 	private static void text(XSSFRow row, int column, String value, CellStyle style) {

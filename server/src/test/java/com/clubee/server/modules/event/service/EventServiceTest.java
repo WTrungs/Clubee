@@ -261,6 +261,34 @@ class EventServiceTest {
 			.isEqualTo(ErrorCode.EVENT_NOT_FOUND);
 	}
 
+	@Test
+	void organizersSeeTheAttendanceTabOnceTheEventIsApproved() {
+		mockMember(BOARD_ID, new AccessView(Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"), Set.of()));
+		mockMember(MEMBER_ID, AccessView.NONE);
+		when(accountDirectory.namesOf(any())).thenReturn(Map.of(BOARD_ID, new PersonName(BOARD_ID, "Chủ nhiệm")));
+		when(registrationRepository.findActiveByEventId(any())).thenReturn(List.of());
+		when(scheduleChangeRepository.findTopByEventIdOrderByChangedAtDescIdDesc(any())).thenReturn(Optional.empty());
+		for (EventStatus status : EventStatus.values()) {
+			Event event = Event.create(
+				CLUB_ID, "CLB Guitar", "Workshop", "Nội dung",
+				NOW.plus(Duration.ofDays(5)), NOW.plus(Duration.ofDays(5)).plus(Duration.ofHours(2)),
+				EventFormat.OFFLINE, "Phòng A", null, 50, null, false, false, status, BOARD_ID, BOARD_ID, BOARD_ID);
+			UUID eventId = UUID.randomUUID();
+			ReflectionTestUtils.setField(event, "id", eventId);
+			when(eventRepository.findByIdAndClubId(eventId, CLUB_ID)).thenReturn(Optional.of(event));
+
+			boolean hasSheet = !Set.of(EventStatus.DRAFT, EventStatus.PENDING_APPROVAL, EventStatus.CANCELLED)
+				.contains(status);
+			List<String> actions = eventService.get(CLUB_ID, eventId, BOARD_ID).allowedActions();
+			assertThat(actions.contains("VIEW_ATTENDANCE")).as(status.name()).isEqualTo(hasSheet);
+			if (hasSheet) {
+				assertThat(actions.getLast()).isEqualTo("VIEW_ATTENDANCE");
+				assertThat(eventService.get(CLUB_ID, eventId, MEMBER_ID).allowedActions())
+					.doesNotContain("VIEW_ATTENDANCE");
+			}
+		}
+	}
+
 	private void mockMember(UUID accountId, AccessView access) {
 		lenient().when(membershipQuery.findCurrent(CLUB_ID, accountId))
 			.thenReturn(Optional.of(new MembershipView(

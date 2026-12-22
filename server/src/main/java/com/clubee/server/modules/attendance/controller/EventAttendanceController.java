@@ -1,5 +1,6 @@
 package com.clubee.server.modules.attendance.controller;
 
+import com.clubee.server.common.export.ExportResponses;
 import com.clubee.server.common.security.CurrentUser;
 import com.clubee.server.modules.attendance.dto.AttendanceCandidateResponse;
 import com.clubee.server.modules.attendance.dto.AttendanceCheckInRequest;
@@ -11,6 +12,7 @@ import com.clubee.server.modules.attendance.dto.CloseAttendanceRequest;
 import com.clubee.server.modules.attendance.dto.GuestCheckInRequest;
 import com.clubee.server.modules.attendance.dto.GuestRegistrationRowResponse;
 import com.clubee.server.modules.attendance.dto.MarkAttendanceRequest;
+import com.clubee.server.modules.attendance.service.AttendanceExportService;
 import com.clubee.server.modules.attendance.service.EventAttendanceService;
 import java.util.List;
 import java.util.UUID;
@@ -35,6 +37,8 @@ public class EventAttendanceController {
 
 	private final EventAttendanceService attendanceService;
 
+	private final AttendanceExportService exportService;
+
 	@GetMapping("/attendance")
 	AttendanceSheetResponse sheet(
 			@AuthenticationPrincipal CurrentUser user,
@@ -46,6 +50,18 @@ public class EventAttendanceController {
 			@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "50") int size) {
 		return attendanceService.getSheet(clubId, eventId, user.id(), day, q, status, page, size);
+	}
+
+	@GetMapping("/attendance/export")
+	ResponseEntity<byte[]> export(
+			@AuthenticationPrincipal CurrentUser user,
+			@PathVariable UUID clubId,
+			@PathVariable UUID eventId,
+			@RequestParam(required = false) String day,
+			@RequestParam(defaultValue = "ALL") String status,
+			@RequestParam(required = false) String format) {
+		return ExportResponses.attachment(
+			exportService.exportEvent(clubId, eventId, user.id(), day, format, status));
 	}
 
 	@PutMapping("/attendance/records/{userId}")

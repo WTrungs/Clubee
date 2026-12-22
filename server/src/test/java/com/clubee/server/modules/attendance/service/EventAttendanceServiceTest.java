@@ -53,6 +53,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -186,7 +187,7 @@ class EventAttendanceServiceTest {
 			CLUB_ID, EVENT_ID, LEAD_ID, new CloseAttendanceRequest("CLOSE", 1L, "2026-11-10"));
 		assertThat(closed.days()).containsExactly("2026-11-10", "2026-11-11");
 		assertThat(closed.closedAt()).isEqualTo(NOW);
-		assertThat(closed.allowedActions()).contains("EDIT");
+		assertThat(closed.allowedActions()).containsExactly("EDIT", "EXPORT");
 		ActivityRef event = new ActivityRef(CLUB_ID, ContributionRefType.EVENT, EVENT_ID, "Festival 2 ngày");
 		verify(ledger).recordAttendance(event, day1,
 			Map.of(MEMBER_ID, AttendanceMark.PRESENT, missingId, AttendanceMark.ABSENT), NOW);
@@ -205,6 +206,40 @@ class EventAttendanceServiceTest {
 			.isInstanceOf(BusinessException.class)
 			.extracting(ex -> ((BusinessException) ex).getErrorCode())
 			.isEqualTo(ErrorCode.ATTENDANCE_CLOSED);
+	}
+
+	@Test
+	void fullSheetIsNotCutIntoPages() {
+		EventAttendanceInfo event = new EventAttendanceInfo(
+			EVENT_ID, CLUB_ID, "CLB Guitar", "Đêm nhạc", START, START.plus(Duration.ofHours(3)),
+			"Hội trường A", "ONGOING", false, false, true, LEAD_ID);
+		when(eventQuery.seatedMemberIds(EVENT_ID))
+			.thenReturn(Stream.generate(UUID::randomUUID).limit(230).toList());
+
+		assertThat(service.fullSheet(event, LEAD_ID, null).rows().content()).hasSize(230);
+	}
+
+	@Test
+	void exportIsOfferedToTheLeadAndBoardEvenAfterTheEventIsClosed() {
+		EventAttendanceInfo event = new EventAttendanceInfo(
+			EVENT_ID, CLUB_ID, "CLB Guitar", "Đêm nhạc", START, START.plus(Duration.ofHours(3)),
+			"Hội trường A", "CLOSED", true, false, true, LEAD_ID);
+		when(eventQuery.findEvent(CLUB_ID, EVENT_ID)).thenReturn(Optional.of(event));
+		when(eventQuery.isOrganizer(CLUB_ID, EVENT_ID, LEAD_ID)).thenReturn(true);
+		when(eventQuery.isOrganizer(CLUB_ID, EVENT_ID, MEMBER_ID)).thenReturn(true);
+		when(eventQuery.isEventLeadOrBoard(CLUB_ID, EVENT_ID, LEAD_ID)).thenReturn(true);
+		when(eventQuery.isEventLeadOrBoard(CLUB_ID, EVENT_ID, MEMBER_ID)).thenReturn(false);
+
+		assertThat(service.getSheet(CLUB_ID, EVENT_ID, LEAD_ID, null, null, null, 0, 50).allowedActions())
+			.containsExactly("EXPORT");
+		assertThat(service.getSheet(CLUB_ID, EVENT_ID, MEMBER_ID, null, null, null, 0, 50).allowedActions())
+			.isEmpty();
+		assertThat(service.fullSheet(event, LEAD_ID, null).day()).isEqualTo("2026-11-10");
+		assertThatThrownBy(() -> service.fullSheet(event, LEAD_ID, "2026-11-12"))
+			.isInstanceOfSatisfying(BusinessException.class, ex -> {
+				assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.VALIDATION);
+				assertThat(ex.getFieldErrorKeys()).containsOnlyKeys("day");
+			});
 	}
 
 }

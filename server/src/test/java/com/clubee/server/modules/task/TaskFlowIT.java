@@ -3,6 +3,8 @@ package com.clubee.server.modules.task;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.clubee.server.TestcontainersConfig;
+import com.clubee.server.common.config.ClockConfig;
+import com.clubee.server.common.export.ExportedSheet;
 import com.clubee.server.modules.account.entity.Account;
 import com.clubee.server.modules.account.repository.AccountRepository;
 import java.net.CookieManager;
@@ -13,6 +15,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -99,6 +102,48 @@ class TaskFlowIT {
 		assertThat(json(myTasks).path("totalElements").asInt()).isGreaterThanOrEqualTo(1);
 	}
 
+	@Test
+	void timelineIsDownloadedWithColouredDaysAndLogged() throws Exception {
+		String marker = UUID.randomUUID().toString().substring(0, 8);
+		String email = "task-export-" + marker + "@example.com";
+		Session founder = signUp(email);
+		UUID founderId = accountRepository.findByEmailIgnoreCase(email).orElseThrow().getId();
+		HttpResponse<String> club = founder.send("POST", "/clubs", """
+			{"name": "CLB Timeline %s", "shortName": "TL", "field": "Kỹ thuật", "description": "CLB sinh viên."}
+			""".formatted(marker));
+		String clubId = json(club).path("id").asString();
+		LocalDate today = LocalDate.now(ClockConfig.ZONE);
+		Instant startAt = today.plusDays(1).atTime(9, 0).atZone(ClockConfig.ZONE).toInstant();
+		HttpResponse<String> created = founder.send("POST", "/clubs/" + clubId + "/tasks", """
+			{
+				"scopeType": "CLUB", "scopeId": null, "title": "In vé mời", "description": "In vé cho khách",
+				"ownerId": "%s", "collaboratorIds": [], "startAt": "%s", "dueAt": "%s", "prerequisiteIds": [],
+				"priority": "HIGH"
+			}
+			""".formatted(founderId, startAt, startAt.plus(Duration.ofDays(1))));
+		assertThat(created.statusCode()).isEqualTo(201);
+		String base = "/clubs/" + clubId + "/task-timeline/export?from=" + today + "&to=" + today.plusDays(3);
+
+		HttpResponse<byte[]> file = founder.download(base + "&format=xlsx");
+		assertThat(file.statusCode()).isEqualTo(200);
+		assertThat(file.headers().firstValue("Content-Disposition").orElseThrow()).contains("timeline-cong-viec-");
+		ExportedSheet sheet = ExportedSheet.read(file.body());
+		assertThat(sheet.heading()).contains("Bộ lọc: Còn làm", "CLB Timeline " + marker + " · Toàn CLB");
+		assertThat(sheet.header()).hasSize(11);
+		assertThat(sheet.rows()).singleElement().satisfies(row ->
+			assertThat(row).startsWith("In vé mời", "Toàn CLB", "Nguyễn Công Việc", "Mới giao"));
+		assertThat(sheet.fillsOfRow(0).subList(7, 11)).containsExactly("", "BFDBFE", "BFDBFE", "");
+		assertThat(ExportedSheet.read(founder.download(base + "&format=xlsx&status=DONE").body()).rows()).isEmpty();
+
+		HttpResponse<String> pdf = founder.send("GET", base + "&format=pdf", null);
+		assertThat(pdf.statusCode()).isEqualTo(400);
+		assertThat(json(pdf).path("errors").get(0).path("field").asString()).isEqualTo("format");
+		JsonNode logs = json(founder.send("GET", "/clubs/" + clubId + "/audit-logs", null)).path("content");
+		assertThat(logs.size()).isEqualTo(2);
+		assertThat(logs.get(1).toString()).contains("EXPORT_REPORT", "Timeline công việc Toàn CLB");
+		assertThat(logs.get(1).path("after").path("rows").asInt()).isEqualTo(1);
+	}
+
 	private Session signUp(String email) throws Exception {
 		Session session = new Session();
 		session.send("GET", "/me", null);
@@ -141,6 +186,12 @@ class TaskFlowIT {
 				builder.header("X-XSRF-TOKEN", xsrf);
 			}
 			return client.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+		}
+
+		HttpResponse<byte[]> download(String path) throws Exception {
+			return client.send(HttpRequest.newBuilder()
+				.uri(URI.create("http://localhost:" + port + "/api/v1" + path)).build(),
+				HttpResponse.BodyHandlers.ofByteArray());
 		}
 
 		private String xsrfToken() {

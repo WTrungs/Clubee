@@ -79,6 +79,18 @@ public class SessionAttendanceService {
 	@Transactional(readOnly = true)
 	public AttendanceSheetResponse getSheet(
 			UUID clubId, UUID sessionId, UUID viewerId, String q, String statusFilter, int page, int size) {
+		Session session = requireSheetSession(clubId, sessionId, viewerId);
+		String normalizedFilter = statusFilter == null || statusFilter.isBlank() ? null : statusFilter.strip();
+		if (normalizedFilter != null && !ALLOWED_FILTERS.contains(normalizedFilter)) {
+			throw new BusinessException(ErrorCode.VALIDATION)
+				.withDetail("error.attendance.validation.filter")
+				.withFieldError("status", "validation.attendance.status.invalid");
+		}
+		return buildSheet(
+			session, viewerId, q, normalizedFilter, page, Math.clamp(size, 1, 200), Instant.now(clock));
+	}
+
+	Session requireSheetSession(UUID clubId, UUID sessionId, UUID viewerId) {
 		guard.requireRosterMember(clubId, viewerId);
 		Session session = sessionRepository.findByIdAndClubId(sessionId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.SESSION_NOT_FOUND));
@@ -86,24 +98,16 @@ public class SessionAttendanceService {
 		if (session.isCancelled()) {
 			throw new BusinessException(ErrorCode.SESSION_CANCELLED);
 		}
-		String normalizedFilter = statusFilter == null || statusFilter.isBlank() ? null : statusFilter.strip();
-		if (normalizedFilter != null && !ALLOWED_FILTERS.contains(normalizedFilter)) {
-			throw new BusinessException(ErrorCode.VALIDATION)
-				.withDetail("error.attendance.validation.filter")
-				.withFieldError("status", "validation.attendance.status.invalid");
-		}
-		return buildSheet(session, viewerId, q, normalizedFilter, page, size, Instant.now(clock));
+		return session;
+	}
+
+	AttendanceSheetResponse fullSheet(Session session, UUID viewerId) {
+		return buildSheet(session, viewerId, null, null, 0, Integer.MAX_VALUE, Instant.now(clock));
 	}
 
 	@Transactional(readOnly = true)
 	public List<AttendanceCandidateResponse> listCandidates(UUID clubId, UUID sessionId, UUID actorId, String q) {
-		guard.requireRosterMember(clubId, actorId);
-		Session session = sessionRepository.findByIdAndClubId(sessionId, clubId)
-			.orElseThrow(() -> new BusinessException(ErrorCode.SESSION_NOT_FOUND));
-		guard.requireSessionManager(session, actorId);
-		if (session.isCancelled()) {
-			throw new BusinessException(ErrorCode.SESSION_CANCELLED);
-		}
+		Session session = requireSheetSession(clubId, sessionId, actorId);
 		Set<UUID> excluded = new HashSet<>();
 		if (!session.isAttendanceClosed()) {
 			List<SessionRegistration> confirmed = registrationRepository
@@ -392,17 +396,20 @@ public class SessionAttendanceService {
 			.thenComparing(row -> row.person().id().toString()));
 
 		int safePage = Math.max(0, page);
-		int safeSize = Math.clamp(size, 1, 200);
 		int total = filtered.size();
-		int from = Math.min(safePage * safeSize, total);
-		int to = Math.min(from + safeSize, total);
-		int totalPages = total == 0 ? 0 : (int) Math.ceil((double) total / safeSize);
+		int from = Math.min(safePage * size, total);
+		int to = Math.min(from + size, total);
+		int totalPages = total == 0 ? 0 : (int) Math.ceil((double) total / size);
 		PageResponse<AttendanceRowResponse> rowsPage = new PageResponse<>(
-			filtered.subList(from, to), safePage, safeSize, total, totalPages);
+			filtered.subList(from, to), safePage, size, total, totalPages);
 
 		Instant opensAt = opensAtOf(session, settings);
 		Instant editableUntil = editableUntilOf(session, settings);
-		List<String> actions = allowedActions(session, viewerId, settings, opensAt, editableUntil, now);
+		List<String> actions = new ArrayList<>(
+			allowedActions(session, viewerId, settings, opensAt, editableUntil, now));
+		if (guard.canExportSession(session, viewerId)) {
+			actions.add("EXPORT");
+		}
 		AttendancePersonRef closedBy = session.getAttendanceClosedBy() == null
 			? null
 			: personOf(people, session.getAttendanceClosedBy());
@@ -417,7 +424,7 @@ public class SessionAttendanceService {
 			null,
 			editableUntil,
 			new AttendanceCountsResponse(expected, present, late, excused, absent, unmarked, unmarkedExcused, extraCount),
-			actions,
+			List.copyOf(actions),
 			session.getAttendanceSheetVersion(),
 			rowsPage);
 	}

@@ -36,14 +36,11 @@ class EventAttendanceQueryImpl implements EventAttendanceQuery {
 		return eventRepository.findByIdAndClubId(eventId, clubId)
 			.map(e -> {
 				EventStatus eff = e.effectiveStatus(now);
-				boolean available = eff != EventStatus.DRAFT
-					&& eff != EventStatus.PENDING_APPROVAL
-					&& eff != EventStatus.CANCELLED;
 				return new EventAttendanceInfo(
 					e.getId(), e.getClubId(), e.getClubName(), e.getName(),
 					e.getStartAt(), e.getEndAt(), e.getLocation(),
 					eff.name(), eff == EventStatus.CLOSED, eff == EventStatus.CANCELLED,
-					available, e.getLeadAccountId());
+					eff.hasAttendance(), e.getLeadAccountId());
 			});
 	}
 

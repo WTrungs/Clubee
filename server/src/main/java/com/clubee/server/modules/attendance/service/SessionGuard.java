@@ -6,12 +6,15 @@ import com.clubee.server.modules.account.api.AccountDirectory;
 import com.clubee.server.modules.attendance.dto.AttendancePersonRef;
 import com.clubee.server.modules.attendance.entity.Session;
 import com.clubee.server.modules.attendance.entity.SessionRegistration;
+import com.clubee.server.modules.attendance.entity.SessionScopeType;
 import com.clubee.server.modules.club.api.ClubAttendanceSettings;
 import com.clubee.server.modules.club.api.ClubSettingsQuery;
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipQuery;
 import com.clubee.server.modules.member.api.MembershipView;
+import com.clubee.server.modules.org.api.AccessScope;
 import com.clubee.server.modules.org.api.ClubAccess;
+import com.clubee.server.modules.org.api.Permission;
 import com.clubee.server.modules.org.api.PermissionKey;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -103,6 +106,13 @@ class SessionGuard {
 		if (!managesSession(session, accountId)) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.session.forbidden.manage");
 		}
+	}
+
+	boolean canExportSession(Session session, UUID accountId) {
+		AccessScope scope = session.getScopeType() == SessionScopeType.DEPARTMENT
+			? AccessScope.department(session.getDepartmentId())
+			: AccessScope.club();
+		return clubAccess.can(session.getClubId(), accountId, Permission.ATT_08, scope);
 	}
 
 	Map<UUID, AttendancePersonRef> personRefsOf(Collection<UUID> accountIds) {

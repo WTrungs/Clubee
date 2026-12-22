@@ -663,6 +663,9 @@ public class EventService {
 		if (canViewReport(event, eff, viewerId)) {
 			actions.add("VIEW_REPORT");
 		}
+		if (guard.isOrganizer(event, viewerId) && eff.hasAttendance()) {
+			actions.add("VIEW_ATTENDANCE");
+		}
 		return List.copyOf(actions);
 	}
 

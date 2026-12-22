@@ -3,6 +3,7 @@ package com.clubee.server.modules.attendance;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.clubee.server.TestcontainersConfig;
+import com.clubee.server.common.export.ExportedSheet;
 import com.clubee.server.modules.account.entity.Account;
 import com.clubee.server.modules.account.repository.AccountRepository;
 import java.net.CookieManager;
@@ -11,6 +12,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -152,6 +154,112 @@ class AttendanceFlowIT {
 		assertThat(editedJson.path("record").path("changes").get(0).path("to").asString()).isEqualTo("PRESENT");
 	}
 
+	@Test
+	void sessionSheetIsDownloadedAndLogged() throws Exception {
+		String marker = UUID.randomUUID().toString().substring(0, 8);
+		String email = "att-export-" + marker + "@example.com";
+		Session founder = signUp(email);
+		UUID founderId = accountRepository.findByEmailIgnoreCase(email).orElseThrow().getId();
+		String clubId = createClub(founder, "CLB Xuất tệp " + marker);
+		Instant startAt = Instant.now().plus(Duration.ofMinutes(5));
+		HttpResponse<String> created = founder.send("POST", "/clubs/" + clubId + "/sessions", """
+			{
+				"scopeType": "CLUB", "departmentId": null, "title": "Buổi xuất tệp", "description": "",
+				"startAt": "%s", "endAt": "%s", "location": "Phòng A101", "capacity": null, "registrationDeadline": null
+			}
+			""".formatted(startAt, startAt.plus(Duration.ofHours(2))));
+		assertThat(created.statusCode()).isEqualTo(201);
+		String base = "/clubs/" + clubId + "/sessions/" + json(created).path("id").asString() + "/attendance";
+		assertThat(founder.send("PUT", base + "/records/" + founderId, """
+			{"status": "PRESENT", "version": 0}
+			""").statusCode()).isEqualTo(200);
+		JsonNode sheet = json(founder.send("GET", base, null));
+		assertThat(sheet.path("allowedActions").toString()).contains("EXPORT");
+
+		HttpResponse<byte[]> xlsx = founder.download(base + "/export?format=xlsx");
+		assertThat(xlsx.statusCode()).isEqualTo(200);
+		assertThat(xlsx.headers().firstValue("Content-Disposition").orElseThrow())
+			.startsWith("attachment; filename=\"diem-danh-buoi-xuat-tep-");
+		ExportedSheet open = ExportedSheet.read(xlsx.body());
+		assertThat(open.heading()).contains("Danh sách điểm danh: Buổi xuất tệp",
+			"CHƯA CHỐT: danh sách có thể còn thay đổi.", "Lọc: Tất cả (1 người)");
+		assertThat(open.rows()).singleElement().satisfies(row ->
+			assertThat(row).contains("Nguyễn Văn B", "Có mặt", "Ghi tay bởi Nguyễn Văn B"));
+
+		HttpResponse<byte[]> pdf = founder.download(base + "/export?format=pdf&status=ABSENT");
+		assertThat(pdf.statusCode()).isEqualTo(200);
+		assertThat(new String(pdf.body(), 0, 5, StandardCharsets.US_ASCII)).isEqualTo("%PDF-");
+		assertThat(founder.send("GET", base + "/export?format=doc&status=LATE", null).statusCode()).isEqualTo(400);
+		assertThat(signUp("att-out-" + marker + "@example.com").send("GET", base + "/export?format=xlsx", null).body())
+			.contains("NOT_A_MEMBER");
+
+		JsonNode logs = json(founder.send("GET", "/clubs/" + clubId + "/audit-logs", null)).path("content");
+		assertThat(logs.size()).isEqualTo(2);
+		assertThat(logs.get(0).path("action").asString()).isEqualTo("EXPORT_ATTENDANCE");
+		assertThat(logs.get(0).path("after").path("format").asString()).isEqualTo("PDF");
+		assertThat(logs.get(0).path("after").path("filters").asString()).isEqualTo("Vắng (có phép và không phép)");
+		assertThat(logs.get(0).path("after").path("rows").asInt()).isZero();
+		assertThat(logs.get(1).path("after").path("rows").asInt()).isEqualTo(1);
+		assertThat(logs.get(1).path("after").path("studentIds").asBoolean(true)).isFalse();
+	}
+
+	@Test
+	void eventSheetIsDownloadedWithGuests() throws Exception {
+		String marker = UUID.randomUUID().toString().substring(0, 8);
+		String email = "att-event-" + marker + "@example.com";
+		Session founder = signUp(email);
+		UUID founderId = accountRepository.findByEmailIgnoreCase(email).orElseThrow().getId();
+		String clubId = createClub(founder, "CLB Xuất sự kiện " + marker);
+		Instant startAt = Instant.now().plus(Duration.ofMinutes(10));
+		HttpResponse<String> created = founder.send("POST", "/clubs/" + clubId + "/events", """
+			{
+				"name": "Đêm nhạc xuất tệp", "description": "Đêm nhạc cho khách", "startAt": "%s", "endAt": "%s",
+				"format": "OFFLINE", "location": "Hội trường lớn", "capacity": 20, "openToGuests": true
+			}
+			""".formatted(startAt, startAt.plus(Duration.ofDays(1))));
+		assertThat(created.statusCode()).isEqualTo(201);
+		assertThat(json(created).path("allowedActions").toString()).contains("VIEW_ATTENDANCE");
+		String eventId = json(created).path("id").asString();
+		String base = "/clubs/" + clubId + "/events/" + eventId;
+		assertThat(founder.send("POST", base + "/transitions", """
+			{"action": "OPEN_REGISTRATION", "version": %d}
+			""".formatted(json(created).path("version").asLong())).statusCode()).isEqualTo(200);
+		assertThat(founder.send("POST", base + "/registrations", null).statusCode()).isEqualTo(201);
+		Session guest = new Session();
+		guest.send("GET", "/me", null);
+		assertThat(guest.send("POST", "/public/events/" + eventId + "/guest-registrations", """
+			{"fullName": "Lê Khách Mời", "email": "guest-%s@example.com", "phone": "0912345678"}
+			""".formatted(marker)).statusCode()).isEqualTo(201);
+		LocalDate day = startAt.atZone(ZoneId.of("Asia/Ho_Chi_Minh")).toLocalDate();
+		assertThat(founder.send("PUT", base + "/attendance/records/" + founderId, """
+			{"status": "LATE", "version": 0, "day": "%s"}
+			""".formatted(day)).statusCode()).isEqualTo(200);
+
+		HttpResponse<byte[]> xlsx = founder.download(base + "/attendance/export?format=xlsx&day=" + day);
+		assertThat(xlsx.statusCode()).isEqualTo(200);
+		ExportedSheet sheet = ExportedSheet.read(xlsx.body());
+		assertThat(sheet.heading()).anyMatch(line -> line.endsWith("(ngày 1/2)"))
+			.contains("Địa điểm: Hội trường lớn", "Lọc: Tất cả (2 người)");
+		assertThat(sheet.rows()).extracting(row -> row.get(1) + "|" + row.get(3) + "|" + row.get(6))
+			.containsExactly("Nguyễn Văn B|Đi muộn|", "Lê Khách Mời|Chưa điểm danh|Khách mời");
+		HttpResponse<String> wrongDay = founder.send(
+			"GET", base + "/attendance/export?format=xlsx&day=" + day.plusDays(9), null);
+		assertThat(wrongDay.statusCode()).isEqualTo(400);
+		assertThat(json(wrongDay).path("errors").get(0).path("field").asString()).isEqualTo("day");
+
+		JsonNode logs = json(founder.send("GET", "/clubs/" + clubId + "/audit-logs", null)).path("content");
+		assertThat(logs.size()).isEqualTo(1);
+		assertThat(logs.get(0).toString()).contains("EXPORT_ATTENDANCE", "Điểm danh Đêm nhạc xuất tệp ngày");
+	}
+
+	private String createClub(Session founder, String name) throws Exception {
+		HttpResponse<String> created = founder.send("POST", "/clubs", """
+			{"name": "%s", "shortName": "XT", "field": "Học thuật", "description": "CLB học thuật sinh viên."}
+			""".formatted(name));
+		assertThat(created.statusCode()).isEqualTo(201);
+		return json(created).path("id").asString();
+	}
+
 	private Session signUp(String email) throws Exception {
 		Session session = new Session();
 		session.send("GET", "/me", null);
@@ -194,6 +302,12 @@ class AttendanceFlowIT {
 				builder.header("X-XSRF-TOKEN", xsrf);
 			}
 			return client.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+		}
+
+		HttpResponse<byte[]> download(String path) throws Exception {
+			return client.send(HttpRequest.newBuilder()
+				.uri(URI.create("http://localhost:" + port + "/api/v1" + path)).build(),
+				HttpResponse.BodyHandlers.ofByteArray());
 		}
 
 		private String xsrfToken() {
