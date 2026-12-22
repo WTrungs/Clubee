@@ -56,8 +56,8 @@ class ContributionLedgerService implements ContributionLedger {
 		if (ruleSet.isEmpty()) {
 			return;
 		}
-		Set<UUID> roster = rosterOf(activity.clubId());
-		marks.forEach((accountId, mark) -> add(roster, activity, accountId, ContributionSource.ATTENDANCE,
+		Set<UUID> eligible = unrecordedRosterOf(activity, ContributionSource.ATTENDANCE, day);
+		marks.forEach((accountId, mark) -> add(eligible, activity, day, accountId, ContributionSource.ATTENDANCE,
 			labelOf(activity, day), ATTENDANCE_LABELS.get(mark), ruleSet.get().rules().pointsFor(mark), ruleSet.get(),
 			closedAt));
 	}
@@ -73,7 +73,7 @@ class ContributionLedgerService implements ContributionLedger {
 		int before = from == null ? 0 : ruleSet.get().rules().pointsFor(from);
 		String detail = "Sửa điểm danh: " + (from == null ? "chưa ghi" : ATTENDANCE_LABELS.get(from)) + " → "
 			+ ATTENDANCE_LABELS.get(to);
-		add(rosterOf(activity.clubId()), activity, accountId, ContributionSource.ATTENDANCE_EDIT,
+		add(rosterOf(activity.clubId()), activity, day, accountId, ContributionSource.ATTENDANCE_EDIT,
 			labelOf(activity, day), detail, ruleSet.get().rules().pointsFor(to) - before, ruleSet.get(), at);
 	}
 
@@ -86,7 +86,10 @@ class ContributionLedgerService implements ContributionLedger {
 		}
 		boolean late = dueAt != null && doneAt.isAfter(dueAt);
 		int points = ruleSet.get().rules().taskDone() - (late ? ruleSet.get().rules().taskLatePenalty() : 0);
-		add(rosterOf(task.clubId()), task, ownerId, ContributionSource.TASK, task.name(),
+		if (!recordedAccountsOf(task, ContributionSource.TASK, null).isEmpty()) {
+			return;
+		}
+		add(rosterOf(task.clubId()), task, null, ownerId, ContributionSource.TASK, task.name(),
 			late ? "Hoàn thành trễ hạn" : "Hoàn thành đúng hạn", points, ruleSet.get(), doneAt);
 	}
 
@@ -101,9 +104,9 @@ class ContributionLedgerService implements ContributionLedger {
 			.collect(Collectors.toMap(EventStaffRole::accountId, EventStaffRole::role,
 				(left, right) -> left.compareTo(right) <= 0 ? left : right,
 				LinkedHashMap::new));
-		Set<UUID> roster = rosterOf(event.clubId());
-		highest.forEach((accountId, role) -> add(roster, event, accountId, ContributionSource.EVENT_ROLE, event.name(),
-			ROLE_LABELS.get(role), ruleSet.get().rules().pointsFor(role), ruleSet.get(), at));
+		Set<UUID> eligible = unrecordedRosterOf(event, ContributionSource.EVENT_ROLE, null);
+		highest.forEach((accountId, role) -> add(eligible, event, null, accountId, ContributionSource.EVENT_ROLE,
+			event.name(), ROLE_LABELS.get(role), ruleSet.get().rules().pointsFor(role), ruleSet.get(), at));
 	}
 
 	private Optional<ContributionRuleSet> ruleSetAt(UUID clubId, Instant at) {
@@ -117,12 +120,23 @@ class ContributionLedgerService implements ContributionLedger {
 			.collect(Collectors.toSet());
 	}
 
-	private void add(Set<UUID> roster, ActivityRef ref, UUID accountId, ContributionSource source, String label,
-		String detail, int points, ContributionRuleSet ruleSet, Instant at) {
-		if (points == 0 || !roster.contains(accountId)) {
+	private Set<UUID> recordedAccountsOf(ActivityRef ref, ContributionSource source, LocalDate day) {
+		return recordRepository.findRecordedAccountIds(source, ref.type(), ref.id(), day);
+	}
+
+	private Set<UUID> unrecordedRosterOf(ActivityRef ref, ContributionSource source, LocalDate day) {
+		Set<UUID> recorded = recordedAccountsOf(ref, source, day);
+		return rosterOf(ref.clubId()).stream()
+			.filter(accountId -> !recorded.contains(accountId))
+			.collect(Collectors.toSet());
+	}
+
+	private void add(Set<UUID> eligible, ActivityRef ref, LocalDate day, UUID accountId, ContributionSource source,
+		String label, String detail, int points, ContributionRuleSet ruleSet, Instant at) {
+		if (points == 0 || !eligible.contains(accountId)) {
 			return;
 		}
-		recordRepository.save(ContributionRecord.automatic(ref.clubId(), accountId, source, ref.type(), ref.id(),
+		recordRepository.save(ContributionRecord.automatic(ref.clubId(), accountId, source, ref.type(), ref.id(), day,
 			label, detail, points, ruleSet.getId(), at));
 	}
 

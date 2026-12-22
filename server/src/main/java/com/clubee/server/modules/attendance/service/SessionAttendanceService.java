@@ -72,6 +72,8 @@ public class SessionAttendanceService {
 
 	private final SessionGuard guard;
 
+	private final AttendancePoints points;
+
 	private final Clock clock;
 
 	@Transactional(readOnly = true)
@@ -210,24 +212,26 @@ public class SessionAttendanceService {
 		}
 
 		List<UUID> expectedIds = expectedAccountIdsOf(session);
-		Set<UUID> recordedIds = new HashSet<>();
+		Map<UUID, AttendanceStatus> marks = new HashMap<>();
 		for (SessionAttendanceRecord existing : recordRepository.findBySessionId(sessionId)) {
-			recordedIds.add(existing.getAccountId());
+			marks.put(existing.getAccountId(), existing.getStatus());
 		}
 		Set<UUID> excusedIds = approvedAbsenteesOf(
 			absenceRepository.findBySessionIdOrderByCreatedAtDescIdDesc(sessionId));
 
 		for (UUID expectedId : expectedIds) {
-			if (!recordedIds.contains(expectedId)) {
+			if (!marks.containsKey(expectedId)) {
 				AttendanceStatus status = excusedIds.contains(expectedId)
 					? AttendanceStatus.EXCUSED
 					: AttendanceStatus.ABSENT;
 				recordRepository.save(SessionAttendanceRecord.record(
 					sessionId, clubId, expectedId, status, AttendanceMethod.MANUAL, now, actorId, false));
+				marks.put(expectedId, status);
 			}
 		}
 		session.closeAttendance(actorId, now);
 		sessionRepository.save(session);
+		points.closed(session, marks, now);
 		return buildSheet(session, actorId, null, null, 0, 50, now);
 	}
 
@@ -270,6 +274,7 @@ public class SessionAttendanceService {
 		}
 		changeRepository.save(SessionAttendanceChange.of(
 			saved.getId(), actorId, now, previousStatus, newStatus, reason));
+		points.edited(session, targetUserId, previousStatus, newStatus, now);
 		session.bumpAttendanceSheetVersion();
 		sessionRepository.save(session);
 		return buildSingleRow(session, targetUserId, saved);

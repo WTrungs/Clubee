@@ -4,6 +4,9 @@ import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.common.exception.ErrorCode;
 import com.clubee.server.common.response.PageResponse;
 import com.clubee.server.modules.club.api.ClubActivitySettings;
+import com.clubee.server.modules.contribution.api.ActivityRef;
+import com.clubee.server.modules.contribution.api.ContributionLedger;
+import com.clubee.server.modules.contribution.api.ContributionRefType;
 import com.clubee.server.modules.event.api.EventScopeInfo;
 import com.clubee.server.modules.event.api.EventTaskScopeProvider;
 import com.clubee.server.modules.task.dto.ClubTaskFacetsResponse;
@@ -91,6 +94,8 @@ public class TaskService {
 	private final EventTaskScopeProvider eventScopeProvider;
 
 	private final TaskGuard guard;
+
+	private final ContributionLedger contributionLedger;
 
 	private final Clock clock;
 
@@ -498,6 +503,9 @@ public class TaskService {
 				recordOverdueIfNeeded(task, now);
 				task.approve(comment);
 				historyRepository.save(TaskHistory.of(taskId, actorId, from, TaskStatus.DONE, comment, now));
+				contributionLedger.recordTaskDone(
+					new ActivityRef(task.getClubId(), ContributionRefType.TASK, taskId, task.getTitle()),
+					task.getOwnerId(), task.getDueAt(), now);
 			}
 			case "REQUEST_CHANGES" -> {
 				if (from != TaskStatus.PENDING_REVIEW) {

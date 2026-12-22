@@ -80,6 +80,8 @@ public class EventService {
 
 	private final EventGuard guard;
 
+	private final EventRolePoints rolePoints;
+
 	private final Clock clock;
 
 	@Transactional(readOnly = true)
@@ -325,6 +327,7 @@ public class EventService {
 					throw new BusinessException(ErrorCode.INVALID_TRANSITION);
 				}
 				event.close();
+				rolePoints.closed(event, now);
 			}
 			default -> throw new BusinessException(ErrorCode.VALIDATION).withDetail("error.event.validation");
 		}

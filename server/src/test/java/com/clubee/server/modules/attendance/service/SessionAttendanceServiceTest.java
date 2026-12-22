@@ -31,6 +31,10 @@ import com.clubee.server.modules.attendance.repository.SessionRegistrationReposi
 import com.clubee.server.modules.attendance.repository.SessionRepository;
 import com.clubee.server.modules.club.api.ClubAttendanceSettings;
 import com.clubee.server.modules.club.api.ClubSettingsQuery;
+import com.clubee.server.modules.contribution.api.ActivityRef;
+import com.clubee.server.modules.contribution.api.AttendanceMark;
+import com.clubee.server.modules.contribution.api.ContributionLedger;
+import com.clubee.server.modules.contribution.api.ContributionRefType;
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipQuery;
 import com.clubee.server.modules.member.api.MembershipView;
@@ -98,6 +102,9 @@ class SessionAttendanceServiceTest {
 	@Mock
 	private ClubSettingsQuery clubSettingsQuery;
 
+	@Mock
+	private ContributionLedger ledger;
+
 	private SessionAttendanceService service;
 
 	@BeforeEach
@@ -106,7 +113,8 @@ class SessionAttendanceServiceTest {
 		lenient().when(clubSettingsQuery.attendanceSettingsOf(CLUB_ID)).thenReturn(ClubAttendanceSettings.DEFAULTS);
 		SessionGuard guard = new SessionGuard(membershipQuery, clubAccess, accountDirectory, clubSettingsQuery);
 		service = new SessionAttendanceService(
-			sessionRepository, recordRepository, changeRepository, registrationRepository, absenceRepository, guard, clock);
+			sessionRepository, recordRepository, changeRepository, registrationRepository, absenceRepository, guard,
+			new AttendancePoints(ledger), clock);
 	}
 
 	@Test
@@ -116,13 +124,17 @@ class SessionAttendanceServiceTest {
 		Session session = sessionStartingAt(NOW.minus(Duration.ofMinutes(5)), BOARD_ID);
 		when(sessionRepository.findByIdAndClubIdForUpdate(session.getId(), CLUB_ID)).thenReturn(Optional.of(session));
 		when(membershipQuery.findWorkingByClub(CLUB_ID)).thenReturn(List.of(
+			new MembershipView(UUID.randomUUID(), CLUB_ID, BOARD_ID, MemberStatus.ACTIVE, LocalDate.of(2026, 1, 1)),
 			new MembershipView(UUID.randomUUID(), CLUB_ID, MEMBER_EXCUSED, MemberStatus.ACTIVE, LocalDate.of(2026, 1, 1)),
 			new MembershipView(UUID.randomUUID(), CLUB_ID, MEMBER_ABSENT, MemberStatus.ACTIVE, LocalDate.of(2026, 1, 1))));
 
 		AbsenceRequest approved = AbsenceRequest.submit(session.getId(), CLUB_ID, MEMBER_EXCUSED, "Bận thi cuối kỳ");
 		approved.approve(BOARD_ID, NOW.minusSeconds(3600), null);
 		when(absenceRepository.findBySessionIdOrderByCreatedAtDescIdDesc(session.getId())).thenReturn(List.of(approved));
-		when(recordRepository.findBySessionId(session.getId())).thenReturn(List.of());
+		SessionAttendanceRecord late = SessionAttendanceRecord.record(session.getId(), CLUB_ID, BOARD_ID,
+			AttendanceStatus.LATE, AttendanceMethod.QR, NOW, BOARD_ID, false);
+		ReflectionTestUtils.setField(late, "id", UUID.randomUUID());
+		when(recordRepository.findBySessionId(session.getId())).thenReturn(List.of(late));
 		when(recordRepository.save(any(SessionAttendanceRecord.class))).thenAnswer(inv -> inv.getArgument(0));
 		when(accountDirectory.namesOf(any())).thenReturn(Map.of(
 			BOARD_ID, new PersonName(BOARD_ID, "Chủ nhiệm"),
@@ -144,6 +156,8 @@ class SessionAttendanceServiceTest {
 			.containsExactlyInAnyOrder(
 				org.assertj.core.groups.Tuple.tuple(MEMBER_EXCUSED, AttendanceStatus.EXCUSED, false),
 				org.assertj.core.groups.Tuple.tuple(MEMBER_ABSENT, AttendanceStatus.ABSENT, false));
+		verify(ledger).recordAttendance(refOf(session), null, Map.of(BOARD_ID, AttendanceMark.LATE,
+			MEMBER_EXCUSED, AttendanceMark.EXCUSED, MEMBER_ABSENT, AttendanceMark.ABSENT), NOW);
 	}
 
 	@Test
@@ -201,6 +215,12 @@ class SessionAttendanceServiceTest {
 		assertThat(updated.record().changes().getFirst().to()).isEqualTo("PRESENT");
 		assertThat(updated.record().changes().getFirst().reason()).isEqualTo("Có mặt nhưng điện thoại hết pin");
 		verify(changeRepository).save(any(SessionAttendanceChange.class));
+		verify(ledger).recordAttendanceEdit(refOf(session), null, MEMBER_ABSENT, AttendanceMark.ABSENT,
+			AttendanceMark.PRESENT, NOW.minus(Duration.ofHours(13)), NOW);
+	}
+
+	private static ActivityRef refOf(Session session) {
+		return new ActivityRef(CLUB_ID, ContributionRefType.SESSION, session.getId(), "Sinh hoạt tuần");
 	}
 
 	private Session sessionStartingAt(Instant startAt, UUID createdBy) {

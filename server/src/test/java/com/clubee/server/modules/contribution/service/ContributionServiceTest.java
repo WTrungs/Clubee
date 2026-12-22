@@ -272,7 +272,7 @@ class ContributionServiceTest {
 		ContributionRecord manual = ContributionFixtures.persisted(ContributionRecord.manual(CLUB_ID, anId, 5,
 			"Hỗ trợ", presidentId, Instant.parse("2026-12-10T02:00:00Z")));
 		ContributionRecord attendance = ContributionFixtures.persisted(ContributionRecord.automatic(CLUB_ID, anId,
-			ContributionSource.ATTENDANCE, ContributionRefType.SESSION, UUID.randomUUID(), "Họp tháng (05/12/2026)",
+			ContributionSource.ATTENDANCE, ContributionRefType.SESSION, UUID.randomUUID(), null, "Họp tháng (05/12/2026)",
 			"Có mặt", 10, UUID.randomUUID(), Instant.parse("2026-12-05T12:00:00Z")));
 		when(recordRepository
 			.findByClubIdAndAccountIdAndRecordedAtGreaterThanEqualAndRecordedAtLessThanOrderByRecordedAtDescIdDesc(

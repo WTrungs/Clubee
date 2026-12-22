@@ -92,6 +92,8 @@ public class EventAttendanceService {
 
 	private final SessionGuard guard;
 
+	private final AttendancePoints points;
+
 	private final Clock clock;
 
 	private final byte[] secretKey;
@@ -103,6 +105,7 @@ public class EventAttendanceService {
 			EventAttendanceChangeRepository changeRepository,
 			EventGuestCheckInRepository guestCheckInRepository,
 			SessionGuard guard,
+			AttendancePoints points,
 			Clock clock,
 			@Value("${clubee.attendance.qr-secret:}") String secret,
 			@Value("${clubee.attendance.require-qr-secret:false}") boolean requireQrSecret) {
@@ -112,6 +115,7 @@ public class EventAttendanceService {
 		this.changeRepository = changeRepository;
 		this.guestCheckInRepository = guestCheckInRepository;
 		this.guard = guard;
+		this.points = points;
 		this.clock = clock;
 		if (secret == null || secret.isBlank()) {
 			if (requireQrSecret) {
@@ -242,6 +246,7 @@ public class EventAttendanceService {
 				saved = recordRepository.saveAndFlush(existing);
 			}
 			changeRepository.save(EventAttendanceChange.of(saved.getId(), fromStatus, newStatus, reason, actorId, now));
+			points.edited(event, day, targetUserId, fromStatus, newStatus, dayState.getClosedAt(), now);
 			dayState.bumpSheetVersion();
 			dayRepository.saveAndFlush(dayState);
 			return toRow(targetUserId, saved);
@@ -302,18 +307,20 @@ public class EventAttendanceService {
 		}
 
 		List<EventAttendanceRecord> existing = recordRepository.findByEventIdAndDayDate(eventId, day);
-		Set<UUID> recordedUsers = new HashSet<>();
+		Map<UUID, AttendanceStatus> marks = new HashMap<>();
 		for (EventAttendanceRecord r : existing) {
-			recordedUsers.add(r.getAccountId());
+			marks.put(r.getAccountId(), r.getStatus());
 		}
 		for (UUID seatedId : eventQuery.seatedMemberIds(eventId)) {
-			if (!recordedUsers.contains(seatedId)) {
+			if (!marks.containsKey(seatedId)) {
 				recordRepository.save(EventAttendanceRecord.record(
 					eventId, clubId, day, seatedId, AttendanceStatus.ABSENT, AttendanceMethod.MANUAL, false, actorId, now));
+				marks.put(seatedId, AttendanceStatus.ABSENT);
 			}
 		}
 		dayState.close(actorId, now);
 		dayRepository.saveAndFlush(dayState);
+		points.closed(event, day, marks, now);
 		return buildSheet(event, days, day, actorId, null, null, 0, 50, now);
 	}
 

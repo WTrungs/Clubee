@@ -28,6 +28,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -95,6 +96,7 @@ class ContributionLedgerServiceTest {
 			assertThat(record.getRefLabel()).isEqualTo("Sinh hoạt tháng 12 (05/12/2026)");
 			assertThat(record.getDetail()).isEqualTo("Có mặt");
 			assertThat(record.getRefType()).isEqualTo(ContributionRefType.SESSION);
+			assertThat(record.getRefDay()).isEqualTo(LocalDate.of(2026, 12, 5));
 			assertThat(record.getRuleSetId()).isEqualTo(ruleSet.getId());
 			assertThat(record.getRecordedAt()).isEqualTo(NOW);
 		});
@@ -139,6 +141,52 @@ class ContributionLedgerServiceTest {
 		assertThat(saved).extracting(ContributionRecord::getPoints).containsExactly(5, 8);
 		assertThat(saved).extracting(ContributionRecord::getDetail)
 			.containsExactly("Hoàn thành trễ hạn", "Hoàn thành đúng hạn");
+	}
+
+	@Test
+	void closingTheSameDayAgainOnlyAddsPeopleNotYetRecorded() {
+		LocalDate day = LocalDate.of(2026, 12, 5);
+		when(recordRepository.findRecordedAccountIds(ContributionSource.ATTENDANCE, ContributionRefType.SESSION,
+			session.id(), day)).thenReturn(Set.of(anId));
+		Map<UUID, AttendanceMark> marks = Map.of(anId, AttendanceMark.PRESENT, binhId, AttendanceMark.PRESENT);
+
+		ledger.recordAttendance(session, day, marks, NOW);
+		ledger.recordAttendance(session, day.plusDays(1), marks, NOW);
+
+		assertThat(saved).extracting(ContributionRecord::getAccountId).containsExactlyInAnyOrder(binhId, anId, binhId);
+		assertThat(saved).extracting(ContributionRecord::getRefDay)
+			.containsExactlyInAnyOrder(day, day.plusDays(1), day.plusDays(1));
+	}
+
+	@Test
+	void approvedTaskIsRecordedOnce() {
+		ActivityRef task = new ActivityRef(CLUB_ID, ContributionRefType.TASK, UUID.randomUUID(), "Viết kế hoạch");
+		when(recordRepository.findRecordedAccountIds(ContributionSource.TASK, ContributionRefType.TASK, task.id(),
+			null)).thenReturn(Set.of(anId));
+
+		ledger.recordTaskDone(task, binhId, NOW, NOW);
+
+		assertThat(saved).isEmpty();
+	}
+
+	@Test
+	void eventRolesAreRecordedOncePerPerson() {
+		ActivityRef event = new ActivityRef(CLUB_ID, ContributionRefType.EVENT, UUID.randomUUID(), "Đêm nhạc");
+		when(recordRepository.findRecordedAccountIds(ContributionSource.EVENT_ROLE, ContributionRefType.EVENT,
+			event.id(), null)).thenReturn(Set.of(anId));
+
+		ledger.recordEventRoles(event, List.of(new EventStaffRole(anId, EventRole.EVENT_LEAD),
+			new EventStaffRole(binhId, EventRole.MEMBER)), NOW);
+
+		assertThat(saved).extracting(ContributionRecord::getAccountId).containsExactly(binhId);
+	}
+
+	@Test
+	void repeatedAttendanceEditsAreAllRecorded() {
+		ledger.recordAttendanceEdit(session, null, anId, AttendanceMark.ABSENT, AttendanceMark.PRESENT, NOW, NOW);
+		ledger.recordAttendanceEdit(session, null, anId, AttendanceMark.PRESENT, AttendanceMark.LATE, NOW, NOW);
+
+		assertThat(saved).extracting(ContributionRecord::getPoints).containsExactly(15, -9);
 	}
 
 	@Test

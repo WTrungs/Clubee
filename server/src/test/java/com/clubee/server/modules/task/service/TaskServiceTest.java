@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.clubee.server.common.exception.BusinessException;
@@ -13,6 +15,9 @@ import com.clubee.server.modules.account.api.ClubMembershipSummaryProvider;
 import com.clubee.server.modules.account.api.PersonName;
 import com.clubee.server.modules.club.api.ClubActivitySettings;
 import com.clubee.server.modules.club.api.ClubSettingsQuery;
+import com.clubee.server.modules.contribution.api.ActivityRef;
+import com.clubee.server.modules.contribution.api.ContributionLedger;
+import com.clubee.server.modules.contribution.api.ContributionRefType;
 import com.clubee.server.modules.event.api.EventTaskScopeProvider;
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipQuery;
@@ -103,6 +108,9 @@ class TaskServiceTest {
 	@Mock
 	private ObjectProvider<ClubMembershipSummaryProvider> clubSummaryProvider;
 
+	@Mock
+	private ContributionLedger ledger;
+
 	private TaskService taskService;
 
 	@BeforeEach
@@ -114,7 +122,7 @@ class TaskServiceTest {
 			membershipQuery, clubAccess, accountDirectory, clubSettingsQuery, eventScopeProvider, clubSummaryProvider);
 		taskService = new TaskService(
 			taskRepository, collaboratorRepository, prerequisiteRepository, historyRepository,
-			changeRepository, overdueRecordRepository, attachmentRepository, eventScopeProvider, guard, clock);
+			changeRepository, overdueRecordRepository, attachmentRepository, eventScopeProvider, guard, ledger, clock);
 	}
 
 	@Test
@@ -159,10 +167,14 @@ class TaskServiceTest {
 		TaskDetailResponse submitted = taskService.transition(
 			CLUB_ID, taskId, OWNER_ID, new TaskTransitionRequest("SUBMIT", 0L, "Đã hoàn thành bản thiết kế cuối", null, null, List.of()));
 		assertThat(submitted.status()).isEqualTo("PENDING_REVIEW");
+		verifyNoInteractions(ledger);
 
 		TaskDetailResponse approved = taskService.transition(
 			CLUB_ID, taskId, ASSIGNER_ID, new TaskTransitionRequest("APPROVE", 0L, null, "Tốt lắm", null, List.of()));
 		assertThat(approved.status()).isEqualTo("DONE");
+		verify(ledger).recordTaskDone(
+			new ActivityRef(CLUB_ID, ContributionRefType.TASK, taskId, "Thiết kế poster"), OWNER_ID,
+			NOW.plus(Duration.ofDays(3)), NOW);
 
 		assertThatThrownBy(() -> taskService.transition(
 			CLUB_ID, taskId, ASSIGNER_ID, new TaskTransitionRequest("CANCEL", 0L, null, null, "Hủy sau khi xong", List.of())))

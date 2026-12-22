@@ -103,7 +103,7 @@ class ContributionExportServiceTest {
 		when(recordRepository.findByClubIdAndRecordedAtGreaterThanEqualAndRecordedAtLessThanOrderByRecordedAtAscIdAsc(
 			eq(CLUB_ID), any(), any())).thenReturn(List.of(
 				ContributionFixtures.persisted(ContributionRecord.automatic(CLUB_ID, binhId,
-					ContributionSource.ATTENDANCE, ContributionRefType.SESSION, UUID.randomUUID(),
+					ContributionSource.ATTENDANCE, ContributionRefType.SESSION, UUID.randomUUID(), null,
 					"Họp tháng (05/12/2026)", "Có mặt", 10, UUID.randomUUID(), Instant.parse("2026-12-05T12:30:00Z"))),
 				ContributionFixtures.persisted(ContributionRecord.manual(CLUB_ID, binhId, 5, "Hỗ trợ trực", presidentId,
 					Instant.parse("2026-12-10T02:00:00Z")))));
