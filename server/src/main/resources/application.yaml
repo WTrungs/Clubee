@@ -64,6 +64,9 @@ clubee:
     access-key: ${AWS_ACCESS_KEY_ID:}
     secret-key: ${AWS_SECRET_ACCESS_KEY:}
     require-credentials: false
+  attendance:
+    qr-secret: ${ATTENDANCE_QR_SECRET:clubee-dev-attendance-qr-secret-change-in-prod}
+    require-qr-secret: false
 
 management:
   health:
