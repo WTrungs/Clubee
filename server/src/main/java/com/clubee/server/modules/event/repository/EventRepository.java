@@ -1,6 +1,7 @@
 package com.clubee.server.modules.event.repository;
 
 import com.clubee.server.modules.event.entity.Event;
+import com.clubee.server.modules.event.entity.EventStatus;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.Collection;
@@ -33,6 +34,8 @@ public interface EventRepository extends Repository<Event, UUID> {
 	List<Event> findByClubIdOrderByStartAtDescIdDesc(UUID clubId);
 
 	List<Event> findByIdIn(Collection<UUID> ids);
+
+	List<Event> findByClubIdAndStatusIn(UUID clubId, Collection<EventStatus> statuses);
 
 	@Query("""
 		SELECT e FROM Event e

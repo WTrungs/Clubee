@@ -65,11 +65,6 @@ class StatisticsFlowIT {
 		FROM contribution_record WHERE club_id = ? AND %s LIMIT 1
 		""";
 
-	private static final String INSERT_FUND = """
-		INSERT INTO fund (id, club_id, kind, event_id, status, created_at, updated_at, version)
-		VALUES (?, ?, 'EVENT', ?, 'OPEN', now(), now(), 0)
-		""";
-
 	private static final String INSERT_TRANSACTION = """
 		INSERT INTO fin_transaction (id, club_id, fund_id, target_fund_id, type, direction, amount, category,
 			description, search_text, occurred_on, status, proposer_id, posted_at, sort_date, sort_at, created_at,
@@ -431,10 +426,7 @@ class StatisticsFlowIT {
 
 	private void openDues(Activities activities, LocalDate dueOn) throws Exception {
 		LocalDate today = LocalDate.now(ClockConfig.ZONE);
-		UUID club = UUID.fromString(activities.clubId);
-		UUID treasurerId = accountId(activities.binh);
-		positionRepository.saveAndFlush(PositionAssignment.scopedPosition(club, treasurerId, PositionRole.TREASURER,
-			ScopeType.CLUB, club, today, null, treasurerId));
+		appointTreasurer(activities);
 		String campaigns = "/clubs/" + activities.clubId + "/dues-campaigns";
 		String items = campaigns + "/" + created(activities.binh, campaigns, """
 			{"name": "Học kỳ 1", "amount": 50000, "dueOn": "%s", "exemptions": []}
@@ -449,6 +441,13 @@ class StatisticsFlowIT {
 					.statusCode()).isBetween(200, 201);
 			}
 		}
+	}
+
+	private UUID appointTreasurer(Activities activities) {
+		UUID club = UUID.fromString(activities.clubId);
+		UUID treasurerId = accountId(activities.binh);
+		return positionRepository.saveAndFlush(PositionAssignment.scopedPosition(club, treasurerId,
+			PositionRole.TREASURER, ScopeType.CLUB, club, LocalDate.now(ClockConfig.ZONE), null, treasurerId)).getId();
 	}
 
 	private void addSessionsOutsideTheReport(Activities activities) throws Exception {
@@ -474,9 +473,8 @@ class StatisticsFlowIT {
 		LocalDate today = LocalDate.now(ClockConfig.ZONE);
 		UUID general = UUID.fromString(ok(activities.president, "GET", "/clubs/" + activities.clubId + "/funds", null)
 			.path("content").get(0).path("id").asString());
-		UUID eventFund = UUID.randomUUID();
-		jdbcTemplate.update(INSERT_FUND, eventFund, UUID.fromString(activities.clubId),
-			UUID.fromString(activities.eventId));
+		UUID eventFund = UUID.fromString(ok(activities.president, "GET",
+			"/clubs/" + activities.clubId + "/events/" + activities.eventId, null).path("fundId").asString());
 		transact(activities, general, null, "INCOME", "IN", 500_000, "SPONSORSHIP", today, "POSTED");
 		transact(activities, general, null, "EXPENSE", "OUT", 200_000, "EQUIPMENT", today.minusDays(1), "POSTED");
 		transact(activities, general, null, "INCOME", "IN", 50_000, "OTHER_INCOME", today.minusDays(20), "POSTED");
@@ -633,6 +631,10 @@ class StatisticsFlowIT {
 			""".formatted(firstDay));
 		close(activities.president, event + "/attendance", firstDay);
 		close(activities.president, event + "/attendance", firstDay.plusDays(1));
+		String fundId = ok(activities.president, "GET", event, null).path("fundId").asString();
+		UUID treasurer = appointTreasurer(activities);
+		transition(activities.binh, "/clubs/" + activities.clubId + "/funds/" + fundId, "\"action\": \"SETTLE\"");
+		jdbcTemplate.update("DELETE FROM position_assignment WHERE id = ?", treasurer);
 		transition(activities.president, event, "\"action\": \"CLOSE\"");
 	}
 

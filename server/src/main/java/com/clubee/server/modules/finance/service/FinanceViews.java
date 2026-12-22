@@ -6,8 +6,10 @@ import com.clubee.server.modules.club.api.ClubFinanceSettings;
 import com.clubee.server.modules.club.api.ClubQuery;
 import com.clubee.server.modules.file.api.FileStorage;
 import com.clubee.server.modules.file.api.StoredFileView;
+import com.clubee.server.modules.finance.api.FundEvent;
 import com.clubee.server.modules.finance.dto.FileRefResponse;
 import com.clubee.server.modules.finance.dto.FundDetailResponse;
+import com.clubee.server.modules.finance.dto.FundEventRefResponse;
 import com.clubee.server.modules.finance.dto.FundSummaryResponse;
 import com.clubee.server.modules.finance.dto.PersonRefResponse;
 import com.clubee.server.modules.finance.dto.TransactionDetailResponse;
@@ -41,10 +43,6 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 class FinanceViews {
 
-	static final String GENERAL_FUND_NAME = "Quỹ chung";
-
-	private static final String EVENT_FUND_NAME = "Quỹ sự kiện";
-
 	private static final String MISSING_PERSON = "Người dùng không còn tồn tại";
 
 	private static final String MISSING_FILE = "Tệp đính kèm";
@@ -68,9 +66,7 @@ class FinanceViews {
 
 	private final AdvanceRepository advanceRepository;
 
-	static String fundName(Fund fund) {
-		return fund.isGeneral() ? GENERAL_FUND_NAME : EVENT_FUND_NAME;
-	}
+	private final FundEvents fundEvents;
 
 	Map<UUID, PersonRefResponse> people(Collection<UUID> accountIds) {
 		Set<UUID> ids = accountIds.stream().filter(Objects::nonNull).collect(Collectors.toSet());
@@ -85,38 +81,47 @@ class FinanceViews {
 		return accountId == null ? null : people(List.of(accountId)).get(accountId);
 	}
 
-	FundSummaryResponse fundSummary(FinanceViewer viewer, Fund fund) {
-		return new FundSummaryResponse(fund.getId(), fund.getKind(), fundName(fund), null, fund.getStatus(),
+	FundSummaryResponse fundSummary(FinanceViewer viewer, Fund fund, FundEvent event) {
+		return new FundSummaryResponse(fund.getId(), fund.getKind(), FundEvents.nameOf(fund, event), eventRef(event),
+			fund.getStatus(),
 			transactionRepository.balanceOf(fund.getId()), requestActionCount(viewer, fund)
 				+ advanceActionCount(viewer, fund, advanceRepository.findByFundId(fund.getId())));
 	}
 
 	FundDetailResponse fundDetail(FinanceViewer viewer, Fund fund) {
 		ClubFinanceSettings settings = clubQuery.financeSettingsOf(fund.getClubId());
+		FundEvent event = fundEvents.eventOf(fund).orElse(null);
+		boolean refundOnly = FundEvents.refundOnly(fund, event);
 		int requests = requestActionCount(viewer, fund);
 		List<Advance> fundAdvances = advanceRepository.findByFundId(fund.getId());
 		int advances = advanceActionCount(viewer, fund, fundAdvances);
 		boolean listsAdvances = viewer.canListAdvances(fund,
 			fundAdvances.stream().anyMatch(advance -> viewer.accountId().equals(advance.getRequesterId())));
-		Long openAdvances = listsAdvances ? fundAdvances.stream().filter(Advance::isOpen).count() : null;
-		Long pendingCount = viewer.canViewRequests(fund)
-			? transactionRepository.countByFundIdAndStatusIn(fund.getId(), TransactionStatus.PENDING) : null;
-		return new FundDetailResponse(fund.getId(), fund.getKind(), fundName(fund), null, fund.getStatus(),
-			transactionRepository.balanceOf(fund.getId()), requests + advances, settings.expenseReceiptThreshold(),
-			false, pendingCount, fund.getSettledAt(), person(fund.getSettledBy()), List.of(),
-			settings.advanceSettleDays(), openAdvances,
-			FinanceActions.fundActions(viewer, fund, listsAdvances), fund.getVersion(),
+		long openAdvances = fundAdvances.stream().filter(Advance::isOpen).count();
+		long pending = transactionRepository.countByFundIdAndStatusIn(fund.getId(), TransactionStatus.PENDING);
+		boolean settleable = SettlementRules.blockerOf(fund, event, openAdvances, pending).isEmpty();
+		return new FundDetailResponse(fund.getId(), fund.getKind(), FundEvents.nameOf(fund, event), eventRef(event),
+			fund.getStatus(), transactionRepository.balanceOf(fund.getId()), requests + advances,
+			settings.expenseReceiptThreshold(), refundOnly, viewer.canViewRequests(fund) ? pending : null,
+			fund.getSettledAt(), person(fund.getSettledBy()), fundEvents.coHostsOf(fund),
+			settings.advanceSettleDays(), listsAdvances ? openAdvances : null,
+			FinanceActions.fundActions(viewer, fund, listsAdvances, refundOnly, settleable), fund.getVersion(),
 			new FundDetailResponse.ActionCounts(requests, advances));
+	}
+
+	private static FundEventRefResponse eventRef(FundEvent event) {
+		return event == null ? null : new FundEventRefResponse(event.id(), event.name(), event.status());
 	}
 
 	List<TransactionSummaryResponse> summaries(FinanceViewer viewer, List<FinanceTransaction> transactions,
 		UUID perspectiveFundId) {
 		Map<UUID, Fund> funds = fundsOf(transactions);
+		Map<UUID, String> fundNames = fundEvents.namesOf(funds.values());
 		Map<UUID, PersonRefResponse> people = people(
 			transactions.stream().map(FinanceTransaction::getProposerId).toList());
 		return transactions.stream()
 			.map(transaction -> summary(viewer, transaction, funds.get(transaction.getFundId()),
-				people.get(transaction.getProposerId()), perspectiveFundId))
+				fundNames.get(transaction.getFundId()), people.get(transaction.getProposerId()), perspectiveFundId))
 			.toList();
 	}
 
@@ -135,8 +140,8 @@ class FinanceViews {
 				.stream().findFirst().orElse(null);
 		String counterpart = transaction.getTargetFundId() == null ? null
 			: fundRepository.findByIdIn(List.of(transaction.getTargetFundId())).stream().findFirst()
-				.map(FinanceViews::fundName).orElse(null);
-		return new TransactionDetailResponse(transaction.getId(), transaction.getFundId(), fundName(fund),
+				.map(fundEvents::nameOf).orElse(null);
+		return new TransactionDetailResponse(transaction.getId(), transaction.getFundId(), fundEvents.nameOf(fund),
 			transaction.getType(), transaction.flowFor(perspectiveFundId), transaction.getAmount(),
 			transaction.getCategory(), transaction.getDescription(), transaction.getOccurredOn(),
 			transaction.getStatus(), people.get(transaction.getProposerId()), transaction.getOriginalId(),
@@ -153,9 +158,9 @@ class FinanceViews {
 	}
 
 	private TransactionSummaryResponse summary(FinanceViewer viewer, FinanceTransaction transaction, Fund fund,
-		PersonRefResponse proposer, UUID perspectiveFundId) {
+		String fundName, PersonRefResponse proposer, UUID perspectiveFundId) {
 		List<String> actions = FinanceActions.transactionActions(viewer, transaction, fund);
-		return new TransactionSummaryResponse(transaction.getId(), transaction.getFundId(), fundName(fund),
+		return new TransactionSummaryResponse(transaction.getId(), transaction.getFundId(), fundName,
 			transaction.getType(), transaction.flowFor(perspectiveFundId), transaction.getAmount(),
 			transaction.getCategory(), transaction.getDescription(), transaction.getOccurredOn(),
 			transaction.getStatus(), proposer, transaction.getOriginalId(), transaction.getCreatedAt(),

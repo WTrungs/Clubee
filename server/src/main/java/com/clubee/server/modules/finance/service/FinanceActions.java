@@ -55,7 +55,8 @@ final class FinanceActions {
 		return transaction.isPosted() && transaction.getType() != TransactionType.TRANSFER && fund.isOpen();
 	}
 
-	static List<String> fundActions(FinanceViewer viewer, Fund fund, boolean listsAdvances) {
+	static List<String> fundActions(FinanceViewer viewer, Fund fund, boolean listsAdvances, boolean refundOnly,
+		boolean settleable) {
 		List<String> actions = new ArrayList<>();
 		boolean open = fund.isOpen() && !viewer.club().dissolved();
 		boolean proposesExpense = viewer.canPropose(fund, Permission.FIN_01);
@@ -66,7 +67,7 @@ final class FinanceActions {
 		if (open && proposesExpense) {
 			actions.add("PROPOSE_EXPENSE");
 		}
-		if (open && proposesAdvance) {
+		if (open && !refundOnly && proposesAdvance) {
 			actions.add("PROPOSE_ADVANCE");
 		}
 		if (proposesExpense || proposesAdvance || viewer.canViewRequests(fund)) {
@@ -74,6 +75,9 @@ final class FinanceActions {
 		}
 		if (listsAdvances) {
 			actions.add("VIEW_ADVANCES");
+		}
+		if (open && settleable && viewer.has(Permission.FIN_12)) {
+			actions.add("SETTLE");
 		}
 		return actions;
 	}

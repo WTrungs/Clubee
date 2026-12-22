@@ -9,6 +9,10 @@ import com.clubee.server.modules.account.repository.AccountRepository;
 import com.clubee.server.modules.event.service.EventReconfirmExpiryScheduler;
 import com.clubee.server.modules.member.entity.Membership;
 import com.clubee.server.modules.member.repository.MembershipRepository;
+import com.clubee.server.modules.org.api.PositionRole;
+import com.clubee.server.modules.org.entity.PositionAssignment;
+import com.clubee.server.modules.org.entity.ScopeType;
+import com.clubee.server.modules.org.repository.PositionAssignmentRepository;
 import java.net.CookieManager;
 import java.net.HttpCookie;
 import java.net.URI;
@@ -43,6 +47,9 @@ class EventFlowIT {
 
 	@Autowired
 	private MembershipRepository membershipRepository;
+
+	@Autowired
+	private PositionAssignmentRepository positionRepository;
 
 	@Autowired
 	private JdbcTemplate jdbcTemplate;
@@ -320,6 +327,124 @@ class EventFlowIT {
 		reconfirmScheduler.expirePendingReconfirmations();
 		reconfirmScheduler.expirePendingReconfirmations();
 		assertThat(titlesOf(an)).filteredOn("Đăng ký đã bị hủy: Đêm nhạc"::equals).hasSize(1);
+	}
+
+	@Test
+	void approvedEventClosesOnlyAfterItsFundIsSettledIntoTheGeneralFund() throws Exception {
+		String marker = UUID.randomUUID().toString().substring(0, 8);
+		String leadEmail = "fund-lead-" + marker + "@example.com";
+		String treasurerEmail = "fund-treasurer-" + marker + "@example.com";
+		Session founder = signUp("fund-founder-" + marker + "@example.com");
+		Session lead = signUp(leadEmail);
+		Session treasurer = signUp(treasurerEmail);
+		String clubId = createClub(founder, "CLB Quỹ sự kiện " + marker);
+		join(clubId, leadEmail);
+		join(clubId, treasurerEmail);
+		makeTreasurer(clubId, treasurerEmail);
+		String club = "/clubs/" + clubId;
+		Instant startAt = Instant.now().plus(Duration.ofDays(6)).truncatedTo(ChronoUnit.SECONDS);
+		String proposal = """
+			{
+				"name": "Đêm nhạc", "description": "Đêm nhạc của CLB", "startAt": "%s", "endAt": "%s",
+				"format": "OFFLINE", "location": "Hội trường lớn", "capacity": 5
+			}
+			""".formatted(startAt, startAt.plus(Duration.ofHours(3)));
+		JsonNode event = json(lead.send("POST", club + "/events", proposal));
+		String base = club + "/events/" + event.path("id").asString();
+		assertThat(event.path("status").asString()).isEqualTo("DRAFT");
+		assertThat(event.path("fundId").isNull()).isTrue();
+		event = eventStep(lead, base, "SUBMIT", "");
+		assertThat(event.path("fundId").isNull()).isTrue();
+		event = eventStep(founder, base, "APPROVE", "");
+		assertThat(event.path("status").asString()).isEqualTo("APPROVED");
+		assertThat(event.path("fundStatus").asString()).isEqualTo("OPEN");
+		assertThat(event.path("openAdvanceCount").asInt()).isZero();
+		assertThat(event.path("allowedActions").toString()).contains("VIEW_FUND");
+		String fundId = event.path("fundId").asString();
+		String fund = club + "/funds/" + fundId;
+
+		JsonNode funds = json(founder.send("GET", club + "/funds", null)).path("content");
+		assertThat(funds.size()).isEqualTo(2);
+		String generalFund = club + "/funds/" + funds.get(0).path("id").asString();
+		assertThat(funds.get(0).path("kind").asString()).isEqualTo("GENERAL");
+		assertThat(funds.get(1).path("name").asString()).isEqualTo("Quỹ Đêm nhạc");
+		assertThat(funds.get(1).path("event").path("status").asString()).isEqualTo("APPROVED");
+
+		String today = LocalDate.now(ClockConfig.ZONE).toString();
+		assertThat(treasurer.send("POST", club + "/transactions", """
+			{"fundId": "%s", "type": "INCOME", "amount": 500000, "category": "SPONSORSHIP", "description": "Tài trợ",
+			 "occurredOn": "%s", "attachmentIds": []}
+			""".formatted(fundId, today)).statusCode()).isEqualTo(201);
+		JsonNode expense = json(lead.send("POST", club + "/transactions", """
+			{"fundId": "%s", "type": "EXPENSE", "amount": 150000, "category": "EQUIPMENT", "description": "Thuê loa",
+			 "attachmentIds": []}
+			""".formatted(fundId)));
+		String expensePath = club + "/transactions/" + expense.path("id").asString() + "/transitions";
+		JsonNode advance = json(lead.send("POST", club + "/advances", """
+			{"fundId": "%s", "amount": 100000, "purpose": "Mua nước uống", "category": "FOOD", "settleBy": "%s"}
+			""".formatted(fundId, LocalDate.now(ClockConfig.ZONE).plusDays(7))));
+		assertThat(advance.path("status").asString()).isEqualTo("PROPOSED");
+		jdbcTemplate.update("""
+			UPDATE club_event SET start_at = now() - interval '3 hours', end_at = now() - interval '1 hour' WHERE id = ?
+			""", UUID.fromString(event.path("id").asString()));
+
+		JsonNode ended = json(founder.send("GET", base, null));
+		assertThat(ended.path("openAdvanceCount").asInt()).isEqualTo(1);
+		assertThat(ended.path("allowedActions").toString()).doesNotContain("CLOSE");
+		assertThat(rejectedStep(founder, base, "CLOSE")).isEqualTo("EVENT_HAS_OPEN_ADVANCES");
+		assertThat(rejectedStep(treasurer, fund, "SETTLE")).isEqualTo("FUND_HAS_OPEN_ADVANCES");
+		assertThat(founder.send("POST", club + "/advances/" + advance.path("id").asString() + "/transitions", """
+			{"action": "REJECT", "version": 0, "reason": "Đã có nước tài trợ"}
+			""").statusCode()).isEqualTo(200);
+		assertThat(rejectedStep(founder, base, "CLOSE")).isEqualTo("FUND_NOT_SETTLED");
+		assertThat(rejectedStep(treasurer, fund, "SETTLE")).isEqualTo("FUND_HAS_PENDING");
+		JsonNode approved = json(founder.send("POST", expensePath, "{\"action\": \"APPROVE\", \"version\": 0}"));
+		assertThat(treasurer.send("POST", expensePath, """
+			{"action": "POST", "version": %d, "actualAmount": 150000, "receiptIds": []}
+			""".formatted(approved.path("version").asLong())).statusCode()).isEqualTo(200);
+		assertThat(json(founder.send("GET", fund, null)).path("balance").asLong()).isEqualTo(350_000);
+
+		assertThat(rejectedStep(founder, fund, "SETTLE")).isEqualTo("FORBIDDEN");
+		JsonNode settled = eventStep(treasurer, fund, "SETTLE", "");
+		assertThat(settled.path("status").asString()).isEqualTo("SETTLED");
+		assertThat(settled.path("balance").asLong()).isZero();
+		assertThat(settled.path("settledBy").path("fullName").asString()).isEqualTo("Nguyễn Sự Kiện");
+		assertThat(json(founder.send("GET", generalFund, null)).path("balance").asLong()).isEqualTo(350_000);
+		JsonNode logged = json(founder.send("GET", club + "/audit-logs", null)).path("content").get(0);
+		assertThat(logged.path("action").asString()).isEqualTo("CREATE_TRANSACTION");
+		assertThat(logged.toString()).contains("chuyển số dư về Quỹ chung");
+		assertThat(rejectedStep(treasurer, fund, "SETTLE")).isEqualTo("FUND_SETTLED");
+
+		assertThat(json(founder.send("GET", base, null)).path("allowedActions").toString()).contains("CLOSE");
+		JsonNode closed = eventStep(founder, base, "CLOSE", "");
+		assertThat(closed.path("status").asString()).isEqualTo("CLOSED");
+		assertThat(closed.path("fundStatus").asString()).isEqualTo("SETTLED");
+	}
+
+	private JsonNode eventStep(Session actor, String resource, String action, String reason) throws Exception {
+		HttpResponse<String> moved = step(actor, resource, action, reason);
+		assertThat(moved.statusCode()).as(moved.body()).isEqualTo(200);
+		return json(moved);
+	}
+
+	private String rejectedStep(Session actor, String resource, String action) throws Exception {
+		HttpResponse<String> rejected = step(actor, resource, action, "");
+		assertThat(rejected.statusCode()).as(rejected.body()).isIn(403, 422);
+		return json(rejected).path("code").asString();
+	}
+
+	private HttpResponse<String> step(Session actor, String resource, String action, String reason) throws Exception {
+		long version = json(actor.send("GET", resource, null)).path("version").asLong();
+		return actor.send("POST", resource + "/transitions", """
+			{"action": "%s", "version": %d, "reason": "%s"}
+			""".formatted(action, version, reason));
+	}
+
+	private void makeTreasurer(String clubId, String email) {
+		UUID club = UUID.fromString(clubId);
+		UUID accountId = accountRepository.findByEmailIgnoreCase(email).orElseThrow().getId();
+		positionRepository.saveAndFlush(PositionAssignment.scopedPosition(club, accountId, PositionRole.TREASURER,
+			ScopeType.CLUB, club, LocalDate.now(ClockConfig.ZONE), null, accountId));
 	}
 
 	private String subcommittee(Session founder, String base, String name, String leadUserId) throws Exception {

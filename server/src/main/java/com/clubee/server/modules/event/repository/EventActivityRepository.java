@@ -53,10 +53,13 @@ public interface EventActivityRepository extends Repository<Event, UUID> {
 
 	@Query("""
 		select e.name from Event e
-		where e.clubId = :clubId and e.status not in ('CLOSED', 'CANCELLED')
+		where e.clubId = :clubId
+			and (e.status not in ('CLOSED', 'CANCELLED')
+				or (e.status = 'CANCELLED' and e.id in :unsettledEventIds))
 		order by e.startAt, e.id
 		""")
-	List<String> findUnclosedNames(@Param("clubId") UUID clubId);
+	List<String> findUnclosedNames(@Param("clubId") UUID clubId,
+		@Param("unsettledEventIds") Collection<UUID> unsettledEventIds);
 
 	@Query("""
 		select new com.clubee.server.modules.event.repository.EventSeatCount(r.eventId, count(r))

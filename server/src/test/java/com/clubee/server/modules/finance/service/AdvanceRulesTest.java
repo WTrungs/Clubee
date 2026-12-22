@@ -56,9 +56,9 @@ class AdvanceRulesTest {
 		advance.disburse(treasurer.accountId(), TODAY, UUID.randomUUID());
 		assertThat(advance.overdueOn(afterDeadline)).isTrue();
 		assertThat(advance.overdueOn(advance.getSettleBy())).isFalse();
-		assertThat(president.canViewAdvance(advance)).isTrue();
-		assertThat(requester.canViewAdvance(advance)).isTrue();
-		assertThat(FinanceFixtures.viewer(UUID.randomUUID(), Set.of()).canViewAdvance(advance)).isFalse();
+		assertThat(president.canViewAdvance(advance, fund)).isTrue();
+		assertThat(requester.canViewAdvance(advance, fund)).isTrue();
+		assertThat(FinanceFixtures.viewer(UUID.randomUUID(), Set.of()).canViewAdvance(advance, fund)).isFalse();
 	}
 
 }

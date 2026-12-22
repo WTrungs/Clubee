@@ -38,15 +38,18 @@ class AdvanceViews {
 
 	private final FinanceViews views;
 
+	private final FundEvents fundEvents;
+
 	private final Clock clock;
 
 	List<AdvanceSummaryResponse> summaries(FinanceViewer viewer, List<Advance> advances) {
 		Map<UUID, Fund> funds = fundsOf(advances);
+		Map<UUID, String> fundNames = fundEvents.namesOf(funds.values());
 		Map<UUID, PersonRefResponse> people = views.people(advances.stream().map(Advance::getRequesterId).toList());
 		LocalDate today = LocalDate.now(clock);
 		return advances.stream().map(advance -> {
 			Fund fund = funds.get(advance.getFundId());
-			return new AdvanceSummaryResponse(advance.getId(), advance.getFundId(), FinanceViews.fundName(fund),
+			return new AdvanceSummaryResponse(advance.getId(), advance.getFundId(), fundNames.get(fund.getId()),
 				people.get(advance.getRequesterId()), advance.getAmount(), advance.getPurpose(), advance.getCategory(),
 				advance.getSettleBy(), advance.getStatus(), advance.overdueOn(today), advance.getCreatedAt(),
 				AdvanceActions.needsAction(AdvanceActions.of(viewer, advance, fund)));
@@ -79,7 +82,7 @@ class AdvanceViews {
 			: new AdvanceClosureResponse(advance.getClosureKind(), advance.getClosureAmount(), advance.getClosureTxId(),
 				people.get(advance.getClosedBy()), advance.getClosedAt());
 		List<String> actions = AdvanceActions.of(viewer, advance, fund);
-		return new AdvanceDetailResponse(advance.getId(), advance.getFundId(), FinanceViews.fundName(fund),
+		return new AdvanceDetailResponse(advance.getId(), advance.getFundId(), fundEvents.nameOf(fund),
 			people.get(advance.getRequesterId()), advance.getAmount(), advance.getPurpose(), advance.getCategory(),
 			advance.getSettleBy(), advance.getStatus(), advance.overdueOn(LocalDate.now(clock)), advance.getCreatedAt(),
 			AdvanceActions.needsAction(actions), personOrNull(people, advance.getApproverId()), advance.getDecidedAt(),

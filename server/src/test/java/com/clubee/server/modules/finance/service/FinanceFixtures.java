@@ -1,6 +1,10 @@
 package com.clubee.server.modules.finance.service;
 
+import com.clubee.server.modules.club.api.ClubQuery;
 import com.clubee.server.modules.club.api.ClubSnapshot;
+import com.clubee.server.modules.finance.api.EventFundAccess;
+import com.clubee.server.modules.finance.api.EventFundSource;
+import com.clubee.server.modules.finance.api.FundEvent;
 import com.clubee.server.modules.finance.entity.Advance;
 import com.clubee.server.modules.finance.entity.FinanceCategory;
 import com.clubee.server.modules.finance.entity.FinanceTransaction;
@@ -9,7 +13,10 @@ import com.clubee.server.modules.finance.entity.Fund;
 import com.clubee.server.modules.org.api.Permission;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.Collection;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -30,13 +37,27 @@ final class FinanceFixtures {
 	}
 
 	static FinanceViewer viewer(UUID accountId, Set<Permission> clubPermissions, Set<Permission> leadPermissions) {
+		return viewer(accountId, clubPermissions, leadPermissions, EventFundAccess.NONE);
+	}
+
+	static FinanceViewer viewer(UUID accountId, Set<Permission> clubPermissions, Set<Permission> leadPermissions,
+		EventFundAccess events) {
 		return new FinanceViewer(new ClubSnapshot(CLUB_ID, "CLB Guitar", LocalDate.of(2020, 9, 1), false), accountId,
-			clubPermissions, leadPermissions);
+			true, clubPermissions, leadPermissions, events);
+	}
+
+	static FinanceViewer eventLead(UUID accountId, UUID eventId) {
+		return viewer(accountId, Set.of(), Set.of(), new EventFundAccess(Set.of(eventId), Set.of(eventId)));
+	}
+
+	static FinanceViewer outsider(UUID accountId, UUID visibleEventId) {
+		return new FinanceViewer(new ClubSnapshot(CLUB_ID, "CLB Guitar", LocalDate.of(2020, 9, 1), false), accountId,
+			false, Set.of(), Set.of(), new EventFundAccess(Set.of(), Set.of(visibleEventId)));
 	}
 
 	static FinanceViewer dissolvedViewer(UUID accountId, Set<Permission> clubPermissions) {
 		return new FinanceViewer(new ClubSnapshot(CLUB_ID, "CLB Guitar", LocalDate.of(2020, 9, 1), true), accountId,
-			clubPermissions, Set.of());
+			true, clubPermissions, Set.of(), EventFundAccess.NONE);
 	}
 
 	static Set<Permission> treasurer() {
@@ -62,6 +83,42 @@ final class FinanceFixtures {
 		ReflectionTestUtils.setField(fund, "id", UUID.randomUUID());
 		ReflectionTestUtils.setField(fund, "createdAt", NOW);
 		return fund;
+	}
+
+	static Fund eventFund(UUID eventId) {
+		Fund fund = Fund.event(CLUB_ID, eventId);
+		ReflectionTestUtils.setField(fund, "id", UUID.randomUUID());
+		ReflectionTestUtils.setField(fund, "createdAt", NOW);
+		return fund;
+	}
+
+	static FundEvent event(UUID id, String name, String status) {
+		return new FundEvent(id, name, status, NOW, "ENDED".equals(status), "CANCELLED".equals(status));
+	}
+
+	static FundEvents fundEvents(FundEvent... events) {
+		return fundEvents(null, List.of(), events);
+	}
+
+	static FundEvents fundEvents(ClubQuery clubQuery, List<UUID> coHostClubIds, FundEvent... events) {
+		return new FundEvents(new EventFundSource() {
+
+			@Override
+			public List<FundEvent> find(Collection<UUID> eventIds) {
+				return Arrays.stream(events).filter(event -> eventIds.contains(event.id())).toList();
+			}
+
+			@Override
+			public EventFundAccess accessOf(UUID clubId, UUID accountId) {
+				return EventFundAccess.NONE;
+			}
+
+			@Override
+			public List<UUID> coHostClubIdsOf(UUID eventId) {
+				return coHostClubIds;
+			}
+
+		}, clubQuery);
 	}
 
 	static FinanceTransaction proposal(Fund fund, UUID proposerId, long amount) {

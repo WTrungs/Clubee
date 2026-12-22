@@ -22,6 +22,8 @@ public interface EventCoHostRepository extends Repository<EventCoHost, UUID> {
 
 	List<EventCoHost> findByEventIdAndStatus(UUID eventId, EventCoHostStatus status);
 
+	List<EventCoHost> findByHostClubIdAndStatus(UUID hostClubId, EventCoHostStatus status);
+
 	List<EventCoHost> findByCoHostClubIdOrderByInvitedAtDescIdDesc(UUID coHostClubId);
 
 	boolean existsByEventIdAndCoHostClubIdAndStatusIn(

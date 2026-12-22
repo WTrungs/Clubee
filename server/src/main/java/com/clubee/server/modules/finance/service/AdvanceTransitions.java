@@ -60,6 +60,8 @@ public class AdvanceTransitions {
 
 	private final FinanceViews views;
 
+	private final FundEvents fundEvents;
+
 	private final FinanceAudit financeAudit;
 
 	private final FinanceNotices notices;
@@ -239,7 +241,7 @@ public class AdvanceTransitions {
 		fundRepository.lockById(fund.getId());
 		long balance = transactionRepository.balanceOf(fund.getId());
 		if (advance.getAmount() > balance) {
-			throw new BusinessException(ErrorCode.INSUFFICIENT_BALANCE, FinanceViews.fundName(fund),
+			throw new BusinessException(ErrorCode.INSUFFICIENT_BALANCE, fundEvents.nameOf(fund),
 				Money.format(balance), Money.format(advance.getAmount()));
 		}
 		LocalDate today = LocalDate.now(clock);

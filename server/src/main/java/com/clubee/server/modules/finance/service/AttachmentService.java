@@ -91,7 +91,10 @@ public class AttachmentService {
 	}
 
 	private boolean canUpload(FinanceViewer viewer) {
-		if (LEDGER_UPLOADS.stream().anyMatch(viewer::has)) {
+		if (!viewer.member()) {
+			return false;
+		}
+		if (LEDGER_UPLOADS.stream().anyMatch(viewer::has) || !viewer.events().ledEventIds().isEmpty()) {
 			return true;
 		}
 		Set<Permission> anywhere = gate.permissionsAnywhere(viewer.clubId(), viewer.accountId());

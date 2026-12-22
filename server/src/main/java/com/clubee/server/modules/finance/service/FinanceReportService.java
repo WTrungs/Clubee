@@ -7,6 +7,7 @@ import com.clubee.server.common.export.ReportExporter;
 import com.clubee.server.common.response.PageResponse;
 import com.clubee.server.common.response.Pages;
 import com.clubee.server.modules.audit.api.AuditTrail;
+import com.clubee.server.modules.finance.api.FundEvent;
 import com.clubee.server.modules.finance.dto.FinanceReportResponse;
 import com.clubee.server.modules.finance.dto.PersonRefResponse;
 import com.clubee.server.modules.finance.dto.UnpaidDuesRowResponse;
@@ -70,6 +71,8 @@ public class FinanceReportService {
 
 	private final FinanceViews views;
 
+	private final FundEvents fundEvents;
+
 	private final ReportExporter exporter;
 
 	private final AuditTrail auditTrail;
@@ -111,24 +114,31 @@ public class FinanceReportService {
 			.filter(REPORT_CATEGORIES::contains);
 		errors.addIf(present(query.category()) && category.isEmpty(), "category",
 			"validation.finance.report.category");
-		errors.addIf(present(query.eventId()), "eventId", "validation.finance.report.eventId");
+		Optional<Fund> eventFund = Inputs.uuid(query.eventId())
+			.flatMap(fundRepository::findByEventId)
+			.filter(fund -> fund.getClubId().equals(clubId));
+		FundEvent event = eventFund.flatMap(fundEvents::eventOf).orElse(null);
+		errors.addIf(present(query.eventId()) && event == null, "eventId", "validation.finance.report.eventId");
 		errors.throwIfAny();
 		ReportRange period = range.orElseThrow();
 		List<FinanceTransaction> rows = transactionRepository.findReportable(clubId, period.from(), period.to())
 			.stream()
 			.filter(row -> category.isEmpty() || row.getCategory() == category.get())
+			.filter(row -> eventFund.isEmpty() || row.getFundId().equals(eventFund.get().getId()))
 			.toList();
 		long totalIncome = sum(rows, Flow.IN);
 		long totalExpense = sum(rows, Flow.OUT);
 		Map<UUID, Fund> funds = fundsOf(rows);
+		Map<UUID, String> fundNames = fundEvents.namesOf(funds.values());
 		long overdueAdvances = advanceRepository.countByClubIdAndStatusInAndSettleByBefore(clubId,
 			AdvanceStatus.HELD, today);
 		long unpaidMembers = itemRepository.countOwingMembers(campaignRepository.findByClubId(clubId).stream()
 			.map(DuesCampaign::getId)
 			.toList());
-		return new FinanceReportResponse(period.from(), period.to(), period.label(), category.orElse(null), null,
-			totalIncome, totalExpense, totalIncome - totalExpense, byCategory(rows), byFund(rows, funds),
-			byMonth(rows, period), overdueAdvances, unpaidMembers, flagged(rows, funds));
+		return new FinanceReportResponse(period.from(), period.to(), period.label(), category.orElse(null),
+			event == null ? null : new FinanceReportResponse.EventRef(event.id(), event.name()), totalIncome,
+			totalExpense, totalIncome - totalExpense, byCategory(rows), byFund(rows, funds, fundNames),
+			byMonth(rows, period), overdueAdvances, unpaidMembers, flagged(rows, fundNames));
 	}
 
 	@Transactional(readOnly = true)
@@ -188,7 +198,8 @@ public class FinanceReportService {
 			.toList();
 	}
 
-	private static List<FinanceReportResponse.FundRow> byFund(List<FinanceTransaction> rows, Map<UUID, Fund> funds) {
+	private static List<FinanceReportResponse.FundRow> byFund(List<FinanceTransaction> rows, Map<UUID, Fund> funds,
+		Map<UUID, String> fundNames) {
 		Collator collator = DuesService.nameOrder();
 		return rows.stream()
 			.collect(Collectors.groupingBy(FinanceTransaction::getFundId))
@@ -196,7 +207,7 @@ public class FinanceReportService {
 			.filter(entry -> funds.containsKey(entry.getKey()))
 			.map(entry -> {
 				Fund fund = funds.get(entry.getKey());
-				return new FinanceReportResponse.FundRow(fund.getId(), FinanceViews.fundName(fund),
+				return new FinanceReportResponse.FundRow(fund.getId(), fundNames.get(fund.getId()),
 					fund.isGeneral() ? null : fund.getEventId(), sum(entry.getValue(), Flow.IN),
 					sum(entry.getValue(), Flow.OUT));
 			})
@@ -217,7 +228,7 @@ public class FinanceReportService {
 		return months;
 	}
 
-	private List<FinanceReportResponse.FlaggedRow> flagged(List<FinanceTransaction> rows, Map<UUID, Fund> funds) {
+	private List<FinanceReportResponse.FlaggedRow> flagged(List<FinanceTransaction> rows, Map<UUID, String> fundNames) {
 		List<FinanceTransaction> selfChecked = rows.stream()
 			.filter(row -> row.getType() == TransactionType.EXPENSE && row.getApproverId() != null
 				&& row.getApproverId().equals(row.getPosterId()))
@@ -227,8 +238,7 @@ public class FinanceReportService {
 			selfChecked.stream().map(FinanceTransaction::getApproverId).toList());
 		return selfChecked.stream()
 			.map(row -> new FinanceReportResponse.FlaggedRow(row.getId(), row.getDescription(), row.getAmount(),
-				row.getOccurredOn(), funds.containsKey(row.getFundId()) ? FinanceViews.fundName(funds.get(row.getFundId()))
-					: "", people.get(row.getApproverId())))
+				row.getOccurredOn(), fundNames.getOrDefault(row.getFundId(), ""), people.get(row.getApproverId())))
 			.toList();
 	}
 

@@ -46,6 +46,21 @@ public class Fund extends BaseEntity {
 		return fund;
 	}
 
+	public static Fund event(UUID clubId, UUID eventId) {
+		Fund fund = new Fund();
+		fund.clubId = clubId;
+		fund.kind = FundKind.EVENT;
+		fund.eventId = eventId;
+		fund.status = FundStatus.OPEN;
+		return fund;
+	}
+
+	public void settle(UUID accountId, Instant at) {
+		status = FundStatus.SETTLED;
+		settledBy = accountId;
+		settledAt = at;
+	}
+
 	public boolean isOpen() {
 		return status == FundStatus.OPEN;
 	}

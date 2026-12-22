@@ -29,6 +29,8 @@ class FinanceAudit {
 
 	private final AuditTrail auditTrail;
 
+	private final FundEvents fundEvents;
+
 	void created(FinanceTransaction transaction, Fund fund, UUID actorId) {
 		Map<String, Object> after = new LinkedHashMap<>();
 		after.put("status", transaction.getStatus().name());
@@ -47,9 +49,9 @@ class FinanceAudit {
 			Map.of("status", from.name()), Map.of("status", transaction.getStatus().name()), reason));
 	}
 
-	static String labelOf(FinanceTransaction transaction, Fund fund) {
+	private String labelOf(FinanceTransaction transaction, Fund fund) {
 		return KINDS.get(transaction.getType()) + " " + MoneyText.format(transaction.getAmount()) + " ở "
-			+ FinanceViews.fundName(fund) + ": " + transaction.getDescription();
+			+ fundEvents.nameOf(fund) + ": " + transaction.getDescription();
 	}
 
 }

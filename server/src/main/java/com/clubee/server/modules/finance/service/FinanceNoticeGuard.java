@@ -67,11 +67,12 @@ class FinanceNoticeGuard implements NotificationTargetGuard {
 
 	private Optional<String> advanceDenial(UUID accountId, UUID clubId, UUID advanceId) {
 		Optional<Advance> advance = advanceRepository.findByIdAndClubId(advanceId, clubId);
-		if (advance.isEmpty()) {
+		Optional<Fund> fund = advance.flatMap(found -> fundRepository.findByIdAndClubId(found.getFundId(), clubId));
+		if (fund.isEmpty()) {
 			return Optional.empty();
 		}
 		boolean visible = gate.tryEnter(clubId, accountId)
-			.filter(viewer -> viewer.canViewAdvance(advance.get()))
+			.filter(viewer -> viewer.canViewAdvance(advance.get(), fund.get()))
 			.isPresent();
 		return visible ? Optional.empty() : Optional.of(ADVANCE_HIDDEN);
 	}

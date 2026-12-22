@@ -26,6 +26,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -54,6 +55,8 @@ public class AdvanceService {
 
 	private final FinanceNotices notices;
 
+	private final FundEvents fundEvents;
+
 	private final Clock clock;
 
 	@Transactional(readOnly = true)
@@ -78,8 +81,10 @@ public class AdvanceService {
 		LocalDate today = LocalDate.now(clock);
 		String keyword = SearchText.normalize(filter.q());
 		UUID onlyFund = fundId;
+		Map<UUID, Fund> funds = fundRepository.findByClubId(clubId).stream()
+			.collect(Collectors.toMap(Fund::getId, Function.identity()));
 		List<Advance> candidates = advanceRepository.findByClubId(clubId).stream()
-			.filter(viewer::canViewAdvance)
+			.filter(advance -> viewer.canViewAdvance(advance, funds.get(advance.getFundId())))
 			.filter(advance -> onlyFund == null || advance.getFundId().equals(onlyFund))
 			.filter(advance -> statuses.isEmpty() || statuses.contains(advance.getStatus()))
 			.filter(advance -> !filter.mine() || advance.getRequesterId().equals(accountId))
@@ -110,10 +115,10 @@ public class AdvanceService {
 	@Transactional
 	public AdvanceDetailResponse propose(UUID clubId, UUID accountId, ProposeAdvanceRequest request) {
 		FinanceViewer viewer = gate.enterForWrite(clubId, accountId);
-		generalFunds.ensure(clubId);
+		Fund general = generalFunds.ensure(clubId);
 		Fund fund = Inputs.uuid(request.fundId())
-			.flatMap(id -> fundRepository.findByIdAndClubId(id, clubId))
-			.filter(viewer::canViewFund)
+			.flatMap(id -> id.equals(general.getId()) ? Optional.of(general)
+				: fundRepository.lockByIdAndClubId(id, clubId))
 			.orElseThrow(() -> new BusinessException(ErrorCode.VALIDATION)
 				.withFieldError("fundId", "validation.finance.fundId.invalid"));
 		if (!viewer.canPropose(fund, Permission.FIN_07)) {
@@ -121,6 +126,9 @@ public class AdvanceService {
 		}
 		if (!fund.isOpen()) {
 			throw new BusinessException(ErrorCode.FUND_SETTLED);
+		}
+		if (fundEvents.refundOnly(fund)) {
+			throw new BusinessException(ErrorCode.EVENT_CANCELLED).withDetail("error.finance.advance.eventCancelled");
 		}
 		LocalDate today = LocalDate.now(clock);
 		Optional<Advance> overdue = advanceRepository
@@ -153,7 +161,9 @@ public class AdvanceService {
 	Advance visibleAdvance(FinanceViewer viewer, UUID advanceId) {
 		Advance advance = advanceRepository.findByIdAndClubId(advanceId, viewer.clubId())
 			.orElseThrow(() -> new BusinessException(ErrorCode.ADVANCE_NOT_FOUND));
-		if (!viewer.canViewAdvance(advance)) {
+		Fund fund = fundRepository.findByIdAndClubId(advance.getFundId(), viewer.clubId())
+			.orElseThrow(() -> new BusinessException(ErrorCode.ADVANCE_NOT_FOUND));
+		if (!viewer.canViewAdvance(advance, fund)) {
 			FinanceGate.forbid("error.finance.forbidden.viewAdvance");
 		}
 		return advance;

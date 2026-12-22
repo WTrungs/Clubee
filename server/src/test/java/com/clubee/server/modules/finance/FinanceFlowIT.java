@@ -1,6 +1,7 @@
 package com.clubee.server.modules.finance;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.clubee.server.TestcontainersConfig;
 import com.clubee.server.common.config.ClockConfig;
@@ -22,14 +23,23 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -48,6 +58,12 @@ class FinanceFlowIT {
 
 	@Autowired
 	private PositionAssignmentRepository positionRepository;
+
+	@Autowired
+	private JdbcTemplate jdbcTemplate;
+
+	@Autowired
+	private TransactionTemplate transactionTemplate;
 
 	@Autowired
 	private JsonMapper jsonMapper;
@@ -352,6 +368,184 @@ class FinanceFlowIT {
 		assertThat(report.path("flagged").size()).isZero();
 		assertThat(president.send("GET", base + "/finance-report?period=CUSTOM&from=%s&to=%s&eventId=x"
 			.formatted(today, today), null).statusCode()).isEqualTo(400);
+	}
+
+	@Test
+	void eventFundIsSeenByItsCrewAndSharedWithTheCoHostWhenCancelled() throws Exception {
+		String marker = UUID.randomUUID().toString().substring(0, 8);
+		Session president = signUp("ef-president-" + marker + "@example.com");
+		Session treasurer = signUp("ef-treasurer-" + marker + "@example.com");
+		Session lead = signUp("ef-lead-" + marker + "@example.com");
+		Session member = signUp("ef-member-" + marker + "@example.com");
+		Session partner = signUp("ef-partner-" + marker + "@example.com");
+		String clubId = createClub(president, "CLB Chủ trì " + marker);
+		String partnerClubId = createClub(partner, "CLB Bạn " + marker);
+		UUID club = UUID.fromString(clubId);
+		join(club, treasurer, PositionRole.TREASURER, ScopeType.CLUB, club);
+		join(club, lead, null, null, null);
+		join(club, member, null, null, null);
+		String base = "/clubs/" + clubId;
+		Instant startAt = Instant.now().plus(Duration.ofDays(6)).truncatedTo(ChronoUnit.SECONDS);
+		JsonNode event = json(president.send("POST", base + "/events", """
+			{"name": "Đêm nhạc", "description": "Đêm nhạc của CLB", "startAt": "%s", "endAt": "%s",
+			 "format": "OFFLINE", "location": "Hội trường lớn", "capacity": 50, "leadUserId": "%s"}
+			""".formatted(startAt, startAt.plus(Duration.ofHours(3)),
+			accountRepository.findByEmailIgnoreCase(lead.email).orElseThrow().getId())));
+		String eventPath = base + "/events/" + event.path("id").asString();
+		String fundId = event.path("fundId").asString();
+		String fund = base + "/funds/" + fundId;
+		assertThat(json(treasurer.send("POST", base + "/transactions", income(fundId, 400_000))).path("status")
+			.asString()).isEqualTo("POSTED");
+		JsonNode proposal = json(lead.send("POST", base + "/transactions", expense(fundId, 100_000)));
+		assertThat(proposal.path("status").asString()).isEqualTo("PROPOSED");
+
+		assertThat(json(member.send("GET", base + "/funds", null)).path("totalElements").asInt()).isEqualTo(1);
+		assertThat(member.send("GET", fund, null).statusCode()).isEqualTo(403);
+		assertThat(json(member.send("GET", base + "/transactions", null)).path("totalElements").asInt()).isZero();
+		assertThat(member.send("GET", base + "/transactions/" + proposal.path("id").asString(), null).statusCode())
+			.isEqualTo(403);
+		assertThat(json(member.send("POST", base + "/transactions", expense(fundId, 10_000))).path("code").asString())
+			.isEqualTo("FORBIDDEN");
+		assertThat(json(lead.send("GET", base + "/funds", null)).path("totalElements").asInt()).isEqualTo(2);
+		assertThat(json(lead.send("GET", base + "/transactions", null)).path("totalElements").asInt()).isEqualTo(2);
+		assertThat(json(lead.send("GET", fund, null)).path("allowedActions").toString()).contains("PROPOSE_EXPENSE");
+
+		assertThat(partner.send("GET", base + "/funds", null).statusCode()).isEqualTo(403);
+		assertThat(president.send("POST", eventPath + "/co-hosts", """
+			{"clubId": "%s", "message": ""}
+			""".formatted(partnerClubId)).statusCode()).isEqualTo(201);
+		JsonNode invitation = json(partner.send("GET", "/clubs/" + partnerClubId + "/co-host-invitations", null))
+			.get(0);
+		assertThat(partner.send("POST", "/clubs/" + partnerClubId + "/co-host-invitations/"
+			+ invitation.path("id").asString() + "/decision", """
+			{"decision": "ACCEPT", "note": "", "version": %d}
+			""".formatted(invitation.path("version").asLong())).statusCode()).isEqualTo(200);
+		JsonNode partnerFunds = json(partner.send("GET", base + "/funds", null)).path("content");
+		assertThat(partnerFunds.size()).isEqualTo(1);
+		assertThat(partnerFunds.get(0).path("id").asString()).isEqualTo(fundId);
+		String generalId = json(member.send("GET", base + "/funds", null)).path("content").get(0).path("id").asString();
+		for (String path : List.of("/funds/" + generalId, "/transactions?fundId=" + generalId)) {
+			assertThat(json(partner.send("GET", base + path, null)).path("detail").asString())
+				.isEqualTo("Chỉ thành viên CLB xem được Quỹ chung.");
+		}
+		assertThat(json(partner.send("GET", base + "/transactions", null)).path("totalElements").asInt()).isEqualTo(1);
+
+		JsonNode approved = json(president.send("POST", base + "/transactions/" + proposal.path("id").asString()
+			+ "/transitions", transition("APPROVE", 0)));
+		assertThat(treasurer.send("POST", base + "/transactions/" + proposal.path("id").asString() + "/transitions",
+			post(approved.path("version").asLong(), 100_000, "[]")).statusCode()).isEqualTo(200);
+		LocalDate today = LocalDate.now(ClockConfig.ZONE);
+		JsonNode report = json(president.send("GET", base + "/finance-report?period=CUSTOM&from=%s&to=%s&eventId=%s"
+			.formatted(today, today, event.path("id").asString()), null));
+		assertThat(report.path("event").path("name").asString()).isEqualTo("Đêm nhạc");
+		assertThat(report.path("totalIncome").asLong()).isEqualTo(400_000);
+		assertThat(report.path("totalExpense").asLong()).isEqualTo(100_000);
+
+		assertThat(json(settle(treasurer, fund, "[]")).path("code").asString()).isEqualTo("INVALID_TRANSITION");
+		long version = json(president.send("GET", eventPath, null)).path("version").asLong();
+		assertThat(president.send("POST", eventPath + "/transitions", """
+			{"action": "CANCEL", "version": %d, "reason": "Hội trường sửa chữa"}
+			""".formatted(version)).statusCode()).isEqualTo(200);
+		JsonNode cancelled = json(treasurer.send("GET", fund, null));
+		assertThat(cancelled.path("refundOnly").asBoolean()).isTrue();
+		assertThat(cancelled.path("event").path("status").asString()).isEqualTo("CANCELLED");
+		assertThat(cancelled.path("coHosts").get(0).path("name").asString()).isEqualTo("CLB Bạn " + marker);
+		assertThat(partner.send("GET", fund, null).statusCode()).isEqualTo(403);
+		assertThat(json(president.send("POST", base + "/transactions", expense(fundId, 20_000))).path("code")
+			.asString()).isEqualTo("EVENT_CANCELLED");
+		assertThat(json(president.send("POST", base + "/advances", """
+			{"fundId": "%s", "amount": 20000, "purpose": "Mua nước uống", "category": "FOOD", "settleBy": "%s"}
+			""".formatted(fundId, today.plusDays(7)))).path("code").asString()).isEqualTo("EVENT_CANCELLED");
+
+		String share = "[{\"clubId\": \"%s\", \"amount\": %d, \"note\": \"Công hậu cần\"}]";
+		HttpResponse<String> stranger = settle(treasurer, fund, share.formatted(clubId, 1_000));
+		assertThat(stranger.statusCode()).isEqualTo(400);
+		assertThat(json(stranger).path("errors").get(0).path("field").asString()).isEqualTo("shares[0].clubId");
+		assertThat(json(settle(treasurer, fund, share.formatted(partnerClubId, 300_001))).path("code").asString())
+			.isEqualTo("SHARE_EXCEEDS_BALANCE");
+		JsonNode settled = json(settle(treasurer, fund, share.formatted(partnerClubId, 120_000)));
+		assertThat(settled.path("status").asString()).isEqualTo("SETTLED");
+		assertThat(settled.path("balance").asLong()).isZero();
+		JsonNode ledger = json(president.send("GET", base + "/transactions?fundId=" + fundId, null)).path("content");
+		assertThat(ledger.toString()).contains("CO_HOST_SHARE", "Chia cho CLB Bạn " + marker, "TRANSFER");
+		JsonNode seenByMember = json(member.send("GET", base + "/transactions", null)).path("content");
+		assertThat(seenByMember.size()).isEqualTo(1);
+		assertThat(seenByMember.get(0).path("type").asString()).isEqualTo("TRANSFER");
+		assertThat(seenByMember.get(0).path("amount").asLong()).isEqualTo(180_000);
+		for (JsonNode row : ledger) {
+			boolean transfer = row.path("type").asString().equals("TRANSFER");
+			assertThat(member.send("GET", base + "/transactions/" + row.path("id").asString(), null).statusCode())
+				.isEqualTo(transfer ? 200 : 403);
+		}
+		assertThat(json(president.send("GET", base + "/funds", null)).path("content").get(0).path("balance").asLong())
+			.isEqualTo(180_000);
+		JsonNode notice = json(partner.send("GET", "/me/notifications?category=FINANCE", null)).path("content").get(0);
+		assertThat(notice.path("title").asString()).isEqualTo("CLB Chủ trì " + marker
+			+ " chia 120.000 đ cho CLB bạn khi quyết toán Đêm nhạc");
+	}
+
+	@Test
+	void settlementWaitsForTheIncomeBeingRecordedAndMovesItToo() throws Exception {
+		String marker = UUID.randomUUID().toString().substring(0, 8);
+		Session president = signUp("race-president-" + marker + "@example.com");
+		Session treasurer = signUp("race-treasurer-" + marker + "@example.com");
+		String clubId = createClub(president, "CLB Song song " + marker);
+		UUID club = UUID.fromString(clubId);
+		join(club, treasurer, PositionRole.TREASURER, ScopeType.CLUB, club);
+		String base = "/clubs/" + clubId;
+		Instant startAt = Instant.now().plus(Duration.ofDays(6)).truncatedTo(ChronoUnit.SECONDS);
+		JsonNode event = json(president.send("POST", base + "/events", """
+			{"name": "Đêm nhạc", "description": "Đêm nhạc của CLB", "startAt": "%s", "endAt": "%s",
+			 "format": "OFFLINE", "location": "Hội trường lớn", "capacity": 50}
+			""".formatted(startAt, startAt.plus(Duration.ofHours(3)))));
+		String fundId = event.path("fundId").asString();
+		String fund = base + "/funds/" + fundId;
+		assertThat(treasurer.send("POST", base + "/transactions", income(fundId, 100_000)).statusCode())
+			.isEqualTo(201);
+		jdbcTemplate.update("""
+			UPDATE club_event SET start_at = now() - interval '3 hours', end_at = now() - interval '1 hour' WHERE id = ?
+			""", UUID.fromString(event.path("id").asString()));
+
+		CompletableFuture<HttpResponse<String>> settling = transactionTemplate.execute(status -> {
+			jdbcTemplate.queryForList("SELECT id FROM fund WHERE id = ? FOR UPDATE", UUID.fromString(fundId));
+			jdbcTemplate.update("""
+				INSERT INTO fin_transaction (id, club_id, fund_id, type, direction, amount, category, description,
+					search_text, occurred_on, status, proposer_id, posted_at, sort_date, sort_at, created_at, updated_at,
+					version)
+				SELECT gen_random_uuid(), club_id, fund_id, type, direction, 50000, category, description, search_text,
+					occurred_on, status, proposer_id, posted_at, sort_date, sort_at, created_at, updated_at, version
+				FROM fin_transaction WHERE fund_id = ?
+				""", UUID.fromString(fundId));
+			CompletableFuture<HttpResponse<String>> request = CompletableFuture.supplyAsync(() -> {
+				try {
+					return settle(treasurer, fund, "[]");
+				}
+				catch (Exception ex) {
+					throw new IllegalStateException(ex);
+				}
+			});
+			assertThatThrownBy(() -> request.get(1, TimeUnit.SECONDS)).isInstanceOf(TimeoutException.class);
+			return request;
+		});
+		HttpResponse<String> settled = settling.get(20, TimeUnit.SECONDS);
+		assertThat(settled.statusCode()).as(settled.body()).isEqualTo(200);
+		assertThat(json(settled).path("balance").asLong()).isZero();
+		assertThat(json(president.send("GET", base + "/funds", null)).path("content").get(0).path("balance").asLong())
+			.isEqualTo(150_000);
+	}
+
+	private String createClub(Session founder, String name) throws Exception {
+		HttpResponse<String> created = founder.send("POST", "/clubs", """
+			{"name": "%s", "shortName": "TC", "field": "Học thuật", "description": "Câu lạc bộ thử quỹ sự kiện."}
+			""".formatted(name));
+		assertThat(created.statusCode()).isEqualTo(201);
+		return json(created).path("id").asString();
+	}
+
+	private HttpResponse<String> settle(Session actor, String fund, String shares) throws Exception {
+		long version = json(actor.send("GET", fund, null)).path("version").asLong();
+		return actor.send("POST", fund + "/transitions",
+			"{\"action\": \"SETTLE\", \"version\": %d, \"shares\": %s}".formatted(version, shares));
 	}
 
 	private static JsonNode itemOf(JsonNode page, String accountId) {

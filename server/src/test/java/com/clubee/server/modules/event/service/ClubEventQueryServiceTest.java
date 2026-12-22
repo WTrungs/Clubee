@@ -9,10 +9,12 @@ import com.clubee.server.modules.event.entity.Event;
 import com.clubee.server.modules.event.entity.EventFormat;
 import com.clubee.server.modules.event.entity.EventStatus;
 import com.clubee.server.modules.event.repository.EventActivityRepository;
+import com.clubee.server.modules.finance.api.EventFunds;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,11 +36,14 @@ class ClubEventQueryServiceTest {
 	@Mock
 	private EventActivityRepository repository;
 
+	@Mock
+	private EventFunds eventFunds;
+
 	private ClubEventQueryService service;
 
 	@BeforeEach
 	void setUp() {
-		service = new ClubEventQueryService(repository, Clock.fixed(NOW, ClockConfig.ZONE));
+		service = new ClubEventQueryService(repository, eventFunds, Clock.fixed(NOW, ClockConfig.ZONE));
 	}
 
 	@Test
@@ -67,8 +72,10 @@ class ClubEventQueryServiceTest {
 	}
 
 	@Test
-	void unclosedNamesComeFromTheRepository() {
-		when(repository.findUnclosedNames(CLUB_ID)).thenReturn(List.of("Workshop"));
+	void unclosedNamesAlsoCoverEventsWithUnsettledFunds() {
+		Set<UUID> unsettled = Set.of(UUID.randomUUID());
+		when(eventFunds.unsettledEventIds(CLUB_ID)).thenReturn(unsettled);
+		when(repository.findUnclosedNames(CLUB_ID, unsettled)).thenReturn(List.of("Workshop"));
 
 		assertThat(service.unclosedEventNames(CLUB_ID)).containsExactly("Workshop");
 	}
