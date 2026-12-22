@@ -55,6 +55,8 @@ class GovernanceContinuity {
 			if (!StandingPositionPeriod.consistent(position, term) || !clubId.equals(position.getScopeId())) {
 				throw new BusinessException(ErrorCode.FORBIDDEN);
 			}
+			if (position.getRevokedOn() != null && (position.getRevokedOn().isBefore(today) || position.getRevokedOn().isBefore(position.getStartOn()))) continue;
+			if (position.getEndOn().isBefore(today) && !position.getEndOn().equals(term.endOn())) continue;
 			var role = byId.get(position.getClubRoleId());
 			if (role == null || role.getScopeType() != ScopeType.CLUB || (role.getTemplateKey() == null
 					? position.getRole() != PositionRole.CUSTOM : role.getTemplateKey() != position.getRole())) {

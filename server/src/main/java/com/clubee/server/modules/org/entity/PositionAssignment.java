@@ -65,7 +65,7 @@ public class PositionAssignment extends BaseEntity {
 	@Column(name = "event_id", updatable = false)
 	private UUID eventId;
 
-	@Column(name = "assignment_snapshot", updatable = false, columnDefinition = "TEXT")
+	@Column(name = "assignment_snapshot", columnDefinition = "TEXT")
 	private String assignmentSnapshot;
 
 	public void captureSnapshot(String snapshot) {
@@ -128,6 +128,18 @@ public class PositionAssignment extends BaseEntity {
 		revokedOn = lastEffectiveOn;
 		revokedAt = recordedAt;
 		revokeReason = reason.trim();
+	}
+
+	public void forceRevoke(LocalDate lastEffectiveOn, Instant recordedAt, String reason) {
+		if (!role.isStanding() || endOn == null || lastEffectiveOn == null || recordedAt == null
+				|| lastEffectiveOn.isBefore(startOn.minusDays(1)) || lastEffectiveOn.isAfter(endOn)
+				|| revokedOn != null && lastEffectiveOn.isAfter(revokedOn)
+				|| reason == null || reason.strip().length() < 5 || reason.strip().length() > 500) {
+			throw new IllegalArgumentException("Invalid forced position ending");
+		}
+		revokedOn = lastEffectiveOn;
+		revokedAt = recordedAt;
+		revokeReason = reason.strip();
 	}
 
 	public static PositionAssignment clubPosition(UUID clubId, UUID accountId, PositionRole role, LocalDate startOn,

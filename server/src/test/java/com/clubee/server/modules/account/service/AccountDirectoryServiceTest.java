@@ -35,6 +35,21 @@ class AccountDirectoryServiceTest {
 	}
 
 	@Test
+	void administratorLookupRequiresActiveAdministratorAccount() {
+		Account admin = account("admin@example.test", "Quản trị thử nghiệm");
+		ReflectionTestUtils.setField(admin, "accountType", com.clubee.server.modules.account.entity.AccountType.ADMIN);
+		admin.activate();
+		when(accountRepository.findById(admin.getId())).thenReturn(java.util.Optional.of(admin));
+		var service = new AccountDirectoryService(accountRepository);
+		assertThat(service.isActiveAdministrator(admin.getId())).isTrue();
+		admin.lock();
+		assertThat(service.isActiveAdministrator(admin.getId())).isFalse();
+		admin.unlock();
+		ReflectionTestUtils.setField(admin, "accountType", com.clubee.server.modules.account.entity.AccountType.USER);
+		assertThat(service.isActiveAdministrator(admin.getId())).isFalse();
+	}
+
+	@Test
 	void emptyInputSkipsQuery() {
 		assertThat(new AccountDirectoryService(accountRepository).namesOf(List.of())).isEmpty();
 		verifyNoInteractions(accountRepository);

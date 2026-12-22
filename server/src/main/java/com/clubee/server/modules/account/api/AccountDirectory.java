@@ -9,6 +9,10 @@ public interface AccountDirectory {
 
 	Map<UUID, PersonName> namesOf(Collection<UUID> accountIds);
 
+	default boolean isActiveAdministrator(UUID accountId) {
+		return false;
+	}
+
 	default Optional<UUID> findActiveUserIdByEmail(String email) {
 		return Optional.empty();
 	}

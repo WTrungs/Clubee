@@ -47,6 +47,7 @@ class PositionFlowIT {
 	@Autowired RoleLifecycleService roles;
 	@Autowired JdbcTemplate jdbc;
 	@Autowired Clock clock;
+	@Autowired com.clubee.server.modules.org.repository.DepartmentRepository departments;
 	@MockitoSpyBean AuditLog audit;
 
 	@Test
@@ -105,6 +106,19 @@ class PositionFlowIT {
 			.extracting(error -> ((BusinessException) error).getErrorCode()).isEqualTo(ErrorCode.HANDOVER_IN_PROGRESS);
 		assertThatThrownBy(() -> history.list(f.club(), f.other(), null, null, null, null, null, 0, 20)).isInstanceOf(BusinessException.class)
 			.extracting(error -> ((BusinessException) error).getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN);
+	}
+
+	@Test
+	void departmentLeadershipRequiresMainDepartmentAndStopsWhenItChanges() {
+		var f = fixture();
+		var department = departments.saveAndFlush(com.clubee.server.modules.org.entity.Department.create(f.club(), f.term().id(), "Ban thử nghiệm", ""));
+		var request = new CreatePositionRequest(f.other(), "DEPARTMENT_HEAD", null, department.getId(), f.today(), f.term().endOn());
+		assertThatThrownBy(() -> service.assign(f.club(), f.actor(), request)).isInstanceOf(BusinessException.class);
+		jdbc.update("update membership set main_department_id = ? where club_id = ? and account_id = ?", department.getId(), f.club(), f.other());
+		var assigned = service.assign(f.club(), f.actor(), request);
+		assertThat(assigned.status()).isEqualTo("ACTIVE");
+		jdbc.update("update membership set main_department_id = null where club_id = ? and account_id = ?", f.club(), f.other());
+		assertThat(queries.list(f.club(), f.actor(), null, "DEPARTMENT", department.getId(), f.other(), null, "CURRENT", 0, 50).content()).isEmpty();
 	}
 
 	@Test

@@ -44,6 +44,7 @@ public class PositionQueryService {
 	private final EventRoleHolderQuery events;
 	private final PositionSnapshots snapshots;
 	private final Clock clock;
+	private final com.clubee.server.modules.org.repository.DepartmentRepository departments;
 
 	@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 	public PageResponse<PositionResponse> list(UUID clubId, UUID actorId, UUID termId, String scopeType, UUID scopeId,
@@ -57,6 +58,11 @@ public class PositionQueryService {
 		if (term.isPresent() && term.get().status() == TermStatus.PREPARING) throw new BusinessException(ErrorCode.VALIDATION);
 		boolean historical = term.isPresent() && term.get().status() == TermStatus.CLOSED;
 		var stored = positions.findByClubId(clubId);
+		if (term.isPresent() && stored.stream().anyMatch(position -> position.getRole().isStanding() && position.getTermId() == null
+				&& (position.getEndOn() == null || !position.getEndOn().isBefore(term.get().startOn()))
+				&& !position.getStartOn().isAfter(term.get().endOn())
+				&& (userId == null || userId.equals(position.getAccountId())) && (scopeId == null || scopeId.equals(position.getScopeId()))
+				&& (scopeType == null || scopeType.equals(position.getScopeType().name())))) throw new BusinessException(ErrorCode.ORG_DATA_INCONSISTENT);
 		var rows = stored.stream()
 			.filter(position -> (scopeType == null || position.getScopeType().name().equals(scopeType)) && (scopeId == null || scopeId.equals(position.getScopeId()))
 				&& (userId == null || userId.equals(position.getAccountId())))
@@ -83,6 +89,7 @@ public class PositionQueryService {
 		ClubRole role = roles.findByClubIdAndIdIn(position.getClubId(), List.of(position.getClubRoleId())).stream().findFirst()
 			.orElseThrow(() -> new BusinessException(ErrorCode.ORG_DATA_INCONSISTENT));
 		String status = status(position);
+		if (!"ENDED".equals(status) && role.getArchivedAt() != null) throw new BusinessException(ErrorCode.ORG_DATA_INCONSISTENT);
 		var snapshot = historical || "ENDED".equals(status) ? snapshots.historical(position) : snapshots.current(position, role);
 		var term = position.getTermId() == null ? Optional.<TermView>empty() : terms.findById(position.getClubId(), position.getTermId());
 		boolean until = "ACTIVE".equals(status) && position.getRevokedOn() == null && term.isPresent()
@@ -104,7 +111,16 @@ public class PositionQueryService {
 		var term = position.getTermId() == null ? Optional.<TermView>empty() : terms.findById(position.getClubId(), position.getTermId());
 		if (term.isEmpty()) throw new BusinessException(ErrorCode.ORG_DATA_INCONSISTENT);
 		if (term.get().status() == TermStatus.CLOSED || position.getRevokedOn() != null && (position.getRevokedOn().isBefore(today) || position.getRevokedOn().isBefore(position.getStartOn()))) return "ENDED";
-		if (memberships.findCurrent(position.getClubId(), position.getAccountId()).map(member -> member.status()).orElse(null) != MemberStatus.ACTIVE) return "ENDED";
+		var member = memberships.findCurrent(position.getClubId(), position.getAccountId());
+		if (member.map(person -> person.status()).orElse(null) != MemberStatus.ACTIVE) return "ENDED";
+		if (position.getScopeType() == ScopeType.DEPARTMENT) {
+			var department = departments.findByClubIdAndIdIn(position.getClubId(), List.of(position.getScopeId())).stream().findFirst()
+				.orElseThrow(() -> new BusinessException(ErrorCode.ORG_DATA_INCONSISTENT));
+			if (!term.get().id().equals(department.getTermId())) throw new BusinessException(ErrorCode.ORG_DATA_INCONSISTENT);
+			if (department.getStatus() != com.clubee.server.modules.org.entity.DepartmentStatus.ACTIVE) return "ENDED";
+			if ((position.getRole() == com.clubee.server.modules.org.api.PositionRole.DEPARTMENT_HEAD || position.getRole() == com.clubee.server.modules.org.api.PositionRole.DEPARTMENT_VICE_HEAD)
+					&& !position.getScopeId().equals(member.orElseThrow().mainDepartmentId())) return "ENDED";
+		}
 		if (position.getStartOn().isAfter(today)) return "UPCOMING";
 		return StandingPositionPeriod.effective(position, term.get(), today) ? "ACTIVE" : "ENDED";
 	}

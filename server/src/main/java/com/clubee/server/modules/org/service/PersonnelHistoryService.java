@@ -41,7 +41,9 @@ public class PersonnelHistoryService {
 			return new PersonnelChangeResponse(entry.id(), entry.at(), snapshot.effectiveOn(), snapshot.kind(), snapshot.position().holder(),
 				label(before), "GRANT_ROLE".equals(snapshot.kind()) ? label(snapshot.position()) : null, snapshot.actor(), entry.reason());
 		}).filter(entry -> term != null && !entry.effectiveOn().isBefore(term.startOn()) && !entry.effectiveOn().isAfter(term.endOn())).toList();
-		var people = entries.stream().map(PersonnelChangeResponse::person).distinct().sorted(Comparator.comparing(person -> person.fullName())).toList();
+		var peopleById = new java.util.LinkedHashMap<UUID, com.clubee.server.modules.account.api.PersonName>();
+		entries.forEach(entry -> peopleById.putIfAbsent(entry.person().id(), entry.person()));
+		var people = peopleById.values().stream().sorted(Comparator.comparing(person -> person.fullName())).toList();
 		var rows = entries.stream().filter(entry -> (kind == null || kind.equals(entry.kind())) && (userId == null || userId.equals(entry.person().id()))
 			&& (from == null || !entry.effectiveOn().isBefore(from)) && (to == null || !entry.effectiveOn().isAfter(to))).toList();
 		var slice = PositionQueryService.page(rows, page, size);

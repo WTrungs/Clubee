@@ -105,6 +105,10 @@ public class PositionService {
 		if (!violations.isEmpty()) throw new ConstraintViolationException(violations);
 		LocalDate today = LocalDate.now(clock);
 		if (request.handoverOn().isBefore(today) || request.handoverOn().isAfter(position.getEndOn())) throw new BusinessException(ErrorCode.VALIDATION).withFieldError("handoverOn", "validation.position.dates");
+		if (position.getAssignmentSnapshot() == null) {
+			var role = roles.findByClubIdAndIdIn(clubId, List.of(position.getClubRoleId())).stream().findFirst().orElseThrow(() -> new BusinessException(ErrorCode.ORG_DATA_INCONSISTENT));
+			snapshots.capture(position, role);
+		}
 		var before = queries.response(position, actorId, false);
 		LocalDate last = request.handoverOn().isAfter(position.getStartOn()) ? request.handoverOn().minusDays(1) : position.getStartOn().minusDays(1);
 		position.revoke(last, Instant.now(clock), request.reason());
