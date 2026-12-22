@@ -8,6 +8,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -39,6 +40,9 @@ public class ContributionRecord extends BaseEntity {
 
 	@Column(name = "ref_id", updatable = false)
 	private UUID refId;
+
+	@Column(name = "ref_day", updatable = false)
+	private LocalDate refDay;
 
 	@Column(name = "ref_label", nullable = false, updatable = false, length = LABEL_MAX)
 	private String refLabel;
@@ -77,14 +81,15 @@ public class ContributionRecord extends BaseEntity {
 	}
 
 	public static ContributionRecord automatic(UUID clubId, UUID accountId, ContributionSource source,
-		ContributionRefType refType, UUID refId, String refLabel, String detail, int points, UUID ruleSetId,
-		Instant at) {
+		ContributionRefType refType, UUID refId, LocalDate refDay, String refLabel, String detail, int points,
+		UUID ruleSetId, Instant at) {
 		ContributionRecord record = new ContributionRecord();
 		record.clubId = clubId;
 		record.accountId = accountId;
 		record.source = source;
 		record.refType = refType;
 		record.refId = refId;
+		record.refDay = refDay;
 		record.refLabel = truncate(refLabel);
 		record.detail = truncate(detail);
 		record.points = points;

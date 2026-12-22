@@ -80,6 +80,8 @@ public class EventService {
 
 	private final EventGuard guard;
 
+	private final EventRolePoints rolePoints;
+
 	private final Clock clock;
 
 	@Transactional(readOnly = true)
@@ -325,6 +327,7 @@ public class EventService {
 					throw new BusinessException(ErrorCode.INVALID_TRANSITION);
 				}
 				event.close();
+				rolePoints.closed(event, now);
 			}
 			default -> throw new BusinessException(ErrorCode.VALIDATION).withDetail("error.event.validation");
 		}
@@ -476,7 +479,7 @@ public class EventService {
 
 		EventStatus eff = event.effectiveStatus(now);
 		List<String> actions = viewingAsCoHost != null
-			? List.of("VIEW_STAFF", "VIEW_REGISTRATIONS")
+			? coHostActions(eff)
 			: computeAllowedActions(event, eff, viewerId, summary.myRegistration(), now);
 		ScheduleChangeResponse lastChange = scheduleChangeRepository
 			.findTopByEventIdOrderByChangedAtDescIdDesc(event.getId())
@@ -499,6 +502,18 @@ public class EventService {
 			event.isStaffSignupOpen(), actions, event.getVersion(), event.getCreatedAt(),
 			event.getStatusBeforeCancel() == null ? null : event.getStatusBeforeCancel().name(),
 			null, null, null, lastChange, viewingAsCoHost);
+	}
+
+	boolean canViewReport(Event event, EventStatus status, UUID viewerId) {
+		return guard.isBoardMember(event.getClubId(), viewerId)
+			|| (status.isStaffActive() && (guard.isEventLead(event, viewerId) || guard.isCurrentStaff(event, viewerId)
+				|| findCoHostBoardClub(event.getId(), viewerId) != null));
+	}
+
+	private static List<String> coHostActions(EventStatus status) {
+		return status.isStaffActive()
+			? List.of("VIEW_STAFF", "VIEW_REGISTRATIONS", "VIEW_REPORT")
+			: List.of("VIEW_STAFF", "VIEW_REGISTRATIONS");
 	}
 
 	private CoHostClubRef findCoHostBoardClub(UUID eventId, UUID viewerId) {
@@ -644,6 +659,9 @@ public class EventService {
 		if (guard.isOrganizer(event, viewerId)) {
 			actions.add("VIEW_STAFF");
 			actions.add("VIEW_REGISTRATIONS");
+		}
+		if (canViewReport(event, eff, viewerId)) {
+			actions.add("VIEW_REPORT");
 		}
 		return List.copyOf(actions);
 	}

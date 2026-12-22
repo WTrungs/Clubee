@@ -9,6 +9,7 @@ import com.clubee.server.modules.club.api.ClubActivitySettings;
 import com.clubee.server.modules.club.api.ClubSettingsQuery;
 import com.clubee.server.modules.event.dto.EventPersonRef;
 import com.clubee.server.modules.event.entity.Event;
+import com.clubee.server.modules.event.entity.EventStaffKind;
 import com.clubee.server.modules.event.entity.EventSubcommittee;
 import com.clubee.server.modules.event.repository.EventStaffRepository;
 import com.clubee.server.modules.member.api.MemberStatus;
@@ -117,6 +118,16 @@ class EventGuard {
 
 	boolean isEventStaff(UUID eventId, UUID accountId) {
 		return staffRepository.existsByEventIdAndAccountIdAndLeftAtIsNull(eventId, accountId);
+	}
+
+	boolean isBoardMember(UUID clubId, UUID accountId) {
+		return isActiveMember(clubId, accountId) && accessOf(clubId, accountId).isBoardMember();
+	}
+
+	boolean isCurrentStaff(Event event, UUID accountId) {
+		boolean member = isRosterMember(event.getClubId(), accountId);
+		return staffRepository.findByEventIdAndAccountIdAndLeftAtIsNull(event.getId(), accountId).stream()
+			.anyMatch(staff -> member || staff.getKind() != EventStaffKind.MEMBER);
 	}
 
 	boolean isOrganizer(Event event, UUID accountId) {
