@@ -17,7 +17,8 @@ public record PublicClubCardResponse(
 
 	public static PublicClubCardResponse from(Club club) {
 		return new PublicClubCardResponse(club.getId().toString(), club.getName(), club.getShortName(),
-			club.getField(), club.getDescription(), null, null, club.getContactEmail(), club.getContactPhone(),
+			club.getField(), club.getDescription(), ClubImageUrls.logo(club, false),
+			ClubImageUrls.cover(club, false), club.getContactEmail(), club.getContactPhone(),
 			club.getContactUrl(), 0);
 	}
 

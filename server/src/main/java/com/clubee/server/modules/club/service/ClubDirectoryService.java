@@ -78,7 +78,8 @@ public class ClubDirectoryService {
 			? null
 			: new MyClubMembershipResponse(membership.status().name(), null, null);
 		List<String> actions = membership == null && !club.isDissolved() ? List.of(REQUEST_TO_JOIN) : List.of();
-		return ClubDirectoryEntryResponse.from(club, mine, actions);
+		boolean member = membership != null && membership.canAccessClub();
+		return ClubDirectoryEntryResponse.from(club, member, mine, actions);
 	}
 
 	private static PageRequest pageOf(int page, int size) {

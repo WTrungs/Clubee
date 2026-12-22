@@ -51,10 +51,24 @@ class ClubGuard {
 		return entry;
 	}
 
+	Club visible(UUID clubId, UUID viewerId) {
+		Club club = find(clubId);
+		if (!club.isActive() && !isMember(clubId, viewerId)) {
+			throw new BusinessException(ErrorCode.CLUB_NOT_FOUND);
+		}
+		return club;
+	}
+
 	static void requireVersion(Long requested, long current, String detailKey) {
 		if (!Objects.equals(requested, current)) {
 			throw new BusinessException(ErrorCode.VERSION_CONFLICT).withDetail(detailKey);
 		}
+	}
+
+	private boolean isMember(UUID clubId, UUID viewerId) {
+		return viewerId != null && membershipQuery.findCurrent(clubId, viewerId)
+			.filter(MembershipView::canAccessClub)
+			.isPresent();
 	}
 
 	private Club find(UUID clubId) {

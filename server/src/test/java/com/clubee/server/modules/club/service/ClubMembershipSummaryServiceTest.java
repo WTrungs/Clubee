@@ -11,8 +11,10 @@ import com.clubee.server.modules.club.entity.ClubStatus;
 import com.clubee.server.modules.club.repository.ClubRepository;
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipQuery;
+import com.clubee.server.modules.org.api.AccessView;
 import com.clubee.server.modules.org.api.ClubAccess;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -52,6 +54,35 @@ class ClubMembershipSummaryServiceTest {
 		assertThat(summary.positionTitles()).containsExactly("Chủ nhiệm");
 		assertThat(summary.memberCount()).isEqualTo(4);
 		assertThat(summary.logoUrl()).isNull();
+		assertThat(summary.coverUrl()).isNull();
+	}
+
+	@Test
+	void pendingMemberSeesImagesOnlyWhileClubIsActive() {
+		Club club = ClubFixtures.club();
+		UUID logoId = UUID.randomUUID();
+		UUID coverId = UUID.randomUUID();
+		club.changeLogo(logoId);
+		club.changeCover(coverId);
+		String base = "/api/v1/public/clubs/" + CLUB_ID;
+		when(clubRepository.findByIdIn(List.of(CLUB_ID))).thenReturn(List.of(club));
+		when(clubAccess.accessOf(CLUB_ID, ACCOUNT_ID)).thenReturn(AccessView.NONE);
+
+		when(membershipQuery.findCurrentByAccount(ACCOUNT_ID))
+			.thenReturn(List.of(ClubFixtures.membership(MemberStatus.PENDING)));
+		ClubMembershipSummary whileActive = service.membershipsOf(ACCOUNT_ID).getFirst();
+		club.changeStatus(ClubStatus.SUSPENDED);
+		ClubMembershipSummary whileSuspended = service.membershipsOf(ACCOUNT_ID).getFirst();
+		when(membershipQuery.findCurrentByAccount(ACCOUNT_ID))
+			.thenReturn(List.of(ClubFixtures.membership(MemberStatus.PROBATION)));
+		ClubMembershipSummary asMember = service.membershipsOf(ACCOUNT_ID).getFirst();
+
+		assertThat(whileActive.logoUrl()).isEqualTo(base + "/logo?v=" + logoId);
+		assertThat(whileActive.coverUrl()).isEqualTo(base + "/cover?v=" + coverId);
+		assertThat(whileSuspended.logoUrl()).isNull();
+		assertThat(whileSuspended.coverUrl()).isNull();
+		assertThat(asMember.logoUrl()).isEqualTo(base + "/logo?v=" + logoId);
+		assertThat(asMember.coverUrl()).isEqualTo(base + "/cover?v=" + coverId);
 	}
 
 	@Test

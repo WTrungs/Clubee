@@ -7,4 +7,6 @@ public interface ClubDirectoryQuery {
 
 	Optional<ClubSummaryRef> findActiveClub(UUID clubId);
 
+	Optional<ClubBrand> findBrand(UUID clubId);
+
 }

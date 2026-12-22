@@ -3,6 +3,7 @@ package com.clubee.server.modules.club.service;
 import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.common.exception.ErrorCode;
 import com.clubee.server.modules.club.dto.ClubDetailResponse;
+import com.clubee.server.modules.club.dto.ClubImageUrls;
 import com.clubee.server.modules.club.dto.ClubStatusChangeResponse;
 import com.clubee.server.modules.club.dto.ClubTransitionRequest;
 import com.clubee.server.modules.club.dto.CreateClubRequest;
@@ -147,8 +148,8 @@ public class ClubService {
 			club.getField(),
 			club.getDescription(),
 			club.getFoundedOn(),
-			null,
-			null,
+			ClubImageUrls.logo(club, true),
+			ClubImageUrls.cover(club, true),
 			club.getContactEmail(),
 			club.getContactPhone(),
 			club.getContactUrl(),

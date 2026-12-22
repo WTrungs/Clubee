@@ -5,6 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.clubee.server.TestcontainersConfig;
 import com.clubee.server.modules.account.entity.Account;
 import com.clubee.server.modules.account.repository.AccountRepository;
+import com.clubee.server.modules.file.service.InMemoryObjectStoreConfig;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.net.CookieManager;
 import java.net.HttpCookie;
 import java.net.URI;
@@ -15,8 +18,12 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -26,7 +33,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@Import(TestcontainersConfig.class)
+@Import({TestcontainersConfig.class, InMemoryObjectStoreConfig.class})
 class ClubFlowIT {
 
 	@LocalServerPort
@@ -140,6 +147,81 @@ class ClubFlowIT {
 			.containsExactlyElementsOf(expected);
 	}
 
+	@Test
+	void changesLogoAndServesItByClubStatus() throws Exception {
+		String marker = UUID.randomUUID().toString().substring(0, 8);
+		Session founder = signUp("logo-" + marker + "@example.com");
+		Session outsider = signUp("logo-outsider-" + marker + "@example.com");
+		JsonNode club = createClub(founder, "CLB Nhiếp ảnh " + marker);
+		String clubId = club.path("id").asString();
+		assertThat(club.path("logoUrl").isNull()).isTrue();
+		assertThat(anonymous("/public/clubs/" + clubId + "/logo").statusCode()).isEqualTo(404);
+		byte[] logo = png(40);
+		byte[] cover = png(60);
+
+		assertThat(outsider.upload("/clubs/" + clubId + "/logo", "logo.png", logo).statusCode()).isEqualTo(403);
+		HttpResponse<String> notAnImage = founder.upload("/clubs/" + clubId + "/logo", "logo.pdf", logo);
+		assertThat(json(notAnImage).path("detail").asString()).isEqualTo("Logo CLB chỉ nhận tệp JPG hoặc PNG.");
+		JsonNode withLogo = json(founder.upload("/clubs/" + clubId + "/logo", "logo.png", logo));
+		JsonNode withCover = json(founder.upload("/clubs/" + clubId + "/cover", "bia.png", cover));
+
+		long version = club.path("version").asLong();
+		assertThat(withLogo.path("version").asLong()).isEqualTo(version + 1);
+		assertThat(withCover.path("version").asLong()).isEqualTo(version + 2);
+		String logoUrl = withCover.path("logoUrl").asString();
+		String coverUrl = withCover.path("coverUrl").asString();
+		HttpResponse<byte[]> shown = new Session().download(logoUrl);
+		assertThat(shown.statusCode()).isEqualTo(200);
+		assertThat(shown.headers().firstValue("Content-Type")).hasValue("image/png");
+		assertThat(shown.body()).isEqualTo(logo);
+		assertThat(new Session().download(coverUrl).body()).isEqualTo(cover);
+		assertThat(json(anonymous("/public/clubs/" + clubId)).path("logoUrl").asString()).isEqualTo(logoUrl);
+		assertThat(json(anonymous("/public/clubs?q=" + marker)).path("content").get(0).path("coverUrl").asString())
+			.isEqualTo(coverUrl);
+
+		transition(founder, clubId, "SUSPEND", withCover.path("version").asLong());
+		assertThat(new Session().download(logoUrl).statusCode()).isEqualTo(404);
+		assertThat(outsider.download(logoUrl).statusCode()).isEqualTo(404);
+		assertThat(founder.download(logoUrl).body()).isEqualTo(logo);
+		JsonNode seenByOutsider = json(outsider.send("GET", "/clubs?q=" + marker, null)).path("content").get(0);
+		assertThat(seenByOutsider.path("logoUrl").isNull()).isTrue();
+		assertThat(json(founder.send("GET", "/me", null)).path("memberships").get(0).path("logoUrl").asString())
+			.isEqualTo(logoUrl);
+	}
+
+	@Test
+	void logoAndCoverUploadedTogetherAreBothKept() throws Exception {
+		String marker = UUID.randomUUID().toString().substring(0, 8);
+		Session founder = signUp("together-" + marker + "@example.com");
+		String path = "/clubs/" + createClub(founder, "CLB Thiết kế " + marker).path("id").asString();
+		byte[] image = png(40);
+
+		try (ExecutorService uploads = Executors.newFixedThreadPool(2)) {
+			for (int round = 0; round < 5; round++) {
+				List<Future<HttpResponse<String>>> responses = uploads.invokeAll(List.of(
+					() -> founder.upload(path + "/logo", "logo.png", image),
+					() -> founder.upload(path + "/cover", "bia.png", image)));
+				for (Future<HttpResponse<String>> response : responses) {
+					assertThat(response.get().statusCode()).isEqualTo(200);
+				}
+			}
+		}
+	}
+
+	private JsonNode createClub(Session founder, String name) throws Exception {
+		HttpResponse<String> created = founder.send("POST", "/clubs", """
+			{"name": "%s", "shortName": "TT", "field": "Khác", "description": "Dùng để kiểm tra luồng CLB."}
+			""".formatted(name));
+		assertThat(created.statusCode()).isEqualTo(201);
+		return json(created);
+	}
+
+	private static byte[] png(int side) throws Exception {
+		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+		ImageIO.write(new BufferedImage(side, side, BufferedImage.TYPE_INT_RGB), "png", bytes);
+		return bytes.toByteArray();
+	}
+
 	private static List<String> names(JsonNode rows, String property) {
 		return IntStream.range(0, rows.size())
 			.mapToObj(index -> rows.get(index).path(property).asString())
@@ -193,18 +275,39 @@ class ClubFlowIT {
 		private final HttpClient client = HttpClient.newBuilder().cookieHandler(cookies).build();
 
 		HttpResponse<String> send(String method, String path, String body) throws Exception {
-			HttpRequest.Builder request = HttpRequest
-				.newBuilder(URI.create("http://localhost:" + port + "/api/v1" + path))
+			return client.send(request("/api/v1" + path)
 				.header("Content-Type", "application/json")
 				.method(method, body == null
 					? HttpRequest.BodyPublishers.noBody()
-					: HttpRequest.BodyPublishers.ofString(body));
+					: HttpRequest.BodyPublishers.ofString(body))
+				.build(), HttpResponse.BodyHandlers.ofString());
+		}
+
+		HttpResponse<String> upload(String path, String fileName, byte[] content) throws Exception {
+			String boundary = "clubee-boundary";
+			ByteArrayOutputStream body = new ByteArrayOutputStream();
+			body.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"" + fileName
+				+ "\"\r\nContent-Type: image/png\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+			body.write(content);
+			body.write(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+			return client.send(request("/api/v1" + path)
+				.header("Content-Type", "multipart/form-data; boundary=" + boundary)
+				.POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray()))
+				.build(), HttpResponse.BodyHandlers.ofString());
+		}
+
+		HttpResponse<byte[]> download(String url) throws Exception {
+			return client.send(request(url).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
+		}
+
+		private HttpRequest.Builder request(String path) {
+			HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path));
 			cookies.getCookieStore().getCookies().stream()
 				.filter(cookie -> cookie.getName().equals("XSRF-TOKEN"))
 				.map(HttpCookie::getValue)
 				.findFirst()
 				.ifPresent(token -> request.header("X-XSRF-TOKEN", token));
-			return client.send(request.build(), HttpResponse.BodyHandlers.ofString());
+			return request;
 		}
 
 	}

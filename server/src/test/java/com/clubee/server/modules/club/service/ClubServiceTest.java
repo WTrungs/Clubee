@@ -131,6 +131,18 @@ class ClubServiceTest {
 	}
 
 	@Test
+	void detailShowsImagesToMembersInEveryStatus() {
+		UUID logoId = UUID.randomUUID();
+		club.changeLogo(logoId);
+		club.changeStatus(ClubStatus.DISSOLVED);
+
+		ClubDetailResponse response = service.get(CLUB_ID, ACCOUNT_ID);
+
+		assertThat(response.logoUrl()).isEqualTo("/api/v1/public/clubs/" + CLUB_ID + "/logo?v=" + logoId);
+		assertThat(response.coverUrl()).isNull();
+	}
+
+	@Test
 	void updateChangesProfile() {
 		ClubDetailResponse response = service.update(CLUB_ID, ACCOUNT_ID, update("CLB Nhạc cụ", "0912 345.678", 3L));
 

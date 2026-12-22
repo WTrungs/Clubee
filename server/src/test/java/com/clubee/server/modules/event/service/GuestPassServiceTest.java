@@ -10,8 +10,11 @@ import static org.mockito.Mockito.when;
 import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.common.exception.ErrorCode;
 import com.clubee.server.modules.club.api.ClubActivitySettings;
+import com.clubee.server.modules.club.api.ClubBrand;
+import com.clubee.server.modules.club.api.ClubDirectoryQuery;
 import com.clubee.server.modules.event.dto.GuestPassResponse;
 import com.clubee.server.modules.event.dto.GuestRegistrationRequest;
+import com.clubee.server.modules.event.dto.PublicEventDetailResponse;
 import com.clubee.server.modules.event.entity.Event;
 import com.clubee.server.modules.event.entity.EventFormat;
 import com.clubee.server.modules.event.entity.EventRegistration;
@@ -54,6 +57,9 @@ class GuestPassServiceTest {
 	private EventGuard guard;
 
 	@Mock
+	private ClubDirectoryQuery clubDirectoryQuery;
+
+	@Mock
 	private MailOutbox mailOutbox;
 
 	private GuestPassService guestPassService;
@@ -63,7 +69,26 @@ class GuestPassServiceTest {
 		Clock clock = Clock.fixed(NOW, ZoneId.of("Asia/Ho_Chi_Minh"));
 		lenient().when(guard.activitySettingsOf(CLUB_ID)).thenReturn(ClubActivitySettings.DEFAULTS);
 		guestPassService = new GuestPassService(
-			eventRepository, registrationRepository, registrationService, guard, mailOutbox, clock);
+			eventRepository, registrationRepository, registrationService, guard, clubDirectoryQuery, mailOutbox, clock);
+	}
+
+	@Test
+	void publicEventCarriesShortNameAndLogoOfItsClub() {
+		Event event = Event.create(
+			CLUB_ID, "CLB Guitar", "Đêm nhạc mở", "Mở cho khách",
+			NOW.plus(Duration.ofDays(3)), NOW.plus(Duration.ofDays(3)).plus(Duration.ofHours(2)),
+			EventFormat.OFFLINE, "Hội trường B", null, null, null, true, false,
+			EventStatus.REGISTRATION_OPEN, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
+		UUID eventId = UUID.randomUUID();
+		ReflectionTestUtils.setField(event, "id", eventId);
+		when(eventRepository.findById(eventId)).thenReturn(Optional.of(event));
+		when(registrationRepository.findActiveByEventId(eventId)).thenReturn(List.of());
+		when(clubDirectoryQuery.findBrand(CLUB_ID)).thenReturn(Optional.of(new ClubBrand("GT", "/logo?v=1")));
+
+		PublicEventDetailResponse response = guestPassService.getPublicEvent(eventId);
+
+		assertThat(response.clubShortName()).isEqualTo("GT");
+		assertThat(response.clubLogoUrl()).isEqualTo("/logo?v=1");
 	}
 
 	@Test
