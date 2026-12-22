@@ -12,6 +12,8 @@ import com.clubee.server.modules.attendance.entity.Session;
 import com.clubee.server.modules.attendance.entity.SessionRegistration;
 import com.clubee.server.modules.attendance.repository.SessionRegistrationRepository;
 import com.clubee.server.modules.attendance.repository.SessionRepository;
+import com.clubee.server.modules.event.api.EventCalendarEntry;
+import com.clubee.server.modules.event.api.EventCalendarQuery;
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipQuery;
 import com.clubee.server.modules.member.api.MembershipView;
@@ -48,6 +50,8 @@ public class CalendarService {
 
 	private final ObjectProvider<ClubMembershipSummaryProvider> clubSummaryProvider;
 
+	private final ObjectProvider<EventCalendarQuery> eventCalendarQuery;
+
 	@Transactional(readOnly = true)
 	public CalendarResponse myCalendar(UUID accountId, LocalDate from, LocalDate to, UUID clubIdFilter) {
 		Map<String, String> errors = new LinkedHashMap<>();
@@ -75,17 +79,16 @@ public class CalendarService {
 		List<MembershipView> rosterMemberships = membershipQuery.findCurrentByAccount(accountId).stream()
 			.filter(MembershipView::canAccessClub)
 			.toList();
-		if (rosterMemberships.isEmpty()) {
-			return new CalendarResponse(from, to, List.of(), List.of());
-		}
 
 		Map<UUID, MemberStatus> statusByClub = rosterMemberships.stream()
 			.collect(Collectors.toMap(MembershipView::clubId, MembershipView::status, (a, b) -> a));
-		Map<UUID, String> clubNames = loadClubNames(accountId);
+		Map<UUID, String> clubNames = new LinkedHashMap<>(loadClubNames(accountId));
 
 		Instant rangeStart = from.atStartOfDay(VN_ZONE).toInstant();
 		Instant rangeEnd = to.plusDays(1).atStartOfDay(VN_ZONE).toInstant();
-		List<Session> sessions = sessionRepository.findOverlappingInClubs(statusByClub.keySet(), rangeStart, rangeEnd);
+		List<Session> sessions = statusByClub.isEmpty()
+			? List.of()
+			: sessionRepository.findOverlappingInClubs(statusByClub.keySet(), rangeStart, rangeEnd);
 
 		List<UUID> sessionIds = sessions.stream().map(Session::getId).toList();
 		Map<UUID, SessionRegistration> regBySession = new HashMap<>();
@@ -130,8 +133,40 @@ public class CalendarService {
 				session.isCancelled()));
 		}
 
-		List<CalendarClubResponse> clubs = statusByClub.keySet().stream()
-			.map(id -> new CalendarClubResponse(id, clubNames.getOrDefault(id, "CLB")))
+		Map<UUID, String> clubOptionNames = new LinkedHashMap<>();
+		for (UUID id : statusByClub.keySet()) {
+			clubOptionNames.put(id, clubNames.getOrDefault(id, "CLB"));
+		}
+
+		EventCalendarQuery eventQuery = eventCalendarQuery.getIfAvailable();
+		if (eventQuery != null) {
+			java.util.Set<UUID> activeClubIds = statusByClub.entrySet().stream()
+				.filter(e -> e.getValue() == MemberStatus.ACTIVE || e.getValue() == MemberStatus.PROBATION)
+				.map(Map.Entry::getKey)
+				.collect(Collectors.toSet());
+			for (EventCalendarEntry entry : eventQuery.findMyEvents(accountId, activeClubIds, rangeStart, rangeEnd)) {
+				clubOptionNames.putIfAbsent(entry.clubId(), entry.clubName());
+				if (clubIdFilter != null && !entry.clubId().equals(clubIdFilter)) {
+					continue;
+				}
+				items.add(new CalendarItemResponse(
+					"EVENT",
+					entry.id(),
+					entry.clubId(),
+					clubNames.getOrDefault(entry.clubId(), entry.clubName()),
+					entry.title(),
+					entry.startAt(),
+					entry.endAt(),
+					entry.location(),
+					entry.relations(),
+					entry.cancelled()));
+			}
+		}
+
+		items.sort(Comparator.comparing(CalendarItemResponse::startAt).thenComparing(CalendarItemResponse::id));
+
+		List<CalendarClubResponse> clubs = clubOptionNames.entrySet().stream()
+			.map(e -> new CalendarClubResponse(e.getKey(), e.getValue()))
 			.sorted(Comparator.comparing(CalendarClubResponse::name))
 			.toList();
 
