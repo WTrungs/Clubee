@@ -88,6 +88,19 @@ class PositionFlowIT {
 	}
 
 	@Test
+	void revocationHistoryKeepsThePersonNameAtRevocationTime() {
+		var f = fixture();
+		jdbc.update("insert into account (id, email, full_name, password_hash, status, account_type, created_at, updated_at, version) values (?, ?, ?, ?, 'ACTIVE', 'USER', current_timestamp, current_timestamp, 0)",
+			f.other(), f.other() + "@example.test", "Tên khi nhận chức", "unusedTestHash");
+		var assigned = service.assign(f.club(), f.actor(), request(f, f.today()));
+		jdbc.update("update account set full_name = 'Tên khi thu hồi' where id = ?", f.other());
+		service.revoke(f.club(), f.actor(), assigned.id(), new RevokePositionRequest("Kết thúc phân công", f.today(), assigned.version()));
+		jdbc.update("update account set full_name = 'Tên sau khi thu hồi' where id = ?", f.other());
+		assertThat(history.list(f.club(), f.actor(), null, "REVOKE_ROLE", f.other(), null, null, 0, 20).content()).singleElement()
+			.satisfies(entry -> assertThat(entry.person().fullName()).isEqualTo("Tên khi thu hồi"));
+	}
+
+	@Test
 	void inactiveOrForeignMemberAndPermissionCeilingCannotReceiveRole() {
 		var f = fixture();
 		jdbc.update("update membership set status = 'ON_LEAVE' where club_id = ? and account_id = ?", f.club(), f.other());

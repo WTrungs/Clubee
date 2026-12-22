@@ -38,7 +38,7 @@ public class PersonnelHistoryService {
 		var entries = history.positionsIn(clubId).stream().map(entry -> {
 			var snapshot = json.readValue(entry.afterValue(), PositionAuditSnapshot.class);
 			var before = entry.beforeValue() == null ? null : json.readValue(entry.beforeValue(), PositionResponse.class);
-			return new PersonnelChangeResponse(entry.id(), entry.at(), snapshot.effectiveOn(), snapshot.kind(), snapshot.position().holder(),
+			return new PersonnelChangeResponse(entry.id(), entry.at(), snapshot.effectiveOn(), snapshot.kind(), before == null ? snapshot.position().holder() : before.holder(),
 				label(before), "GRANT_ROLE".equals(snapshot.kind()) ? label(snapshot.position()) : null, snapshot.actor(), entry.reason());
 		}).filter(entry -> term != null && !entry.effectiveOn().isBefore(term.startOn()) && !entry.effectiveOn().isAfter(term.endOn())).toList();
 		var peopleById = new java.util.LinkedHashMap<UUID, com.clubee.server.modules.account.api.PersonName>();
