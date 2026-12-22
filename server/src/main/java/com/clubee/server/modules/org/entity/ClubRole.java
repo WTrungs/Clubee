@@ -46,6 +46,9 @@ public class ClubRole extends BaseEntity {
 	@Column(name = "archived_at")
 	private Instant archivedAt;
 
+	@Column(name = "configuration_revision", nullable = false)
+	private long configurationRevision;
+
 	public static ClubRole template(UUID clubId, PositionRole key, int level, ScopeType scope, String color) {
 		ClubRole role = new ClubRole();
 		role.clubId = clubId;
@@ -66,6 +69,22 @@ public class ClubRole extends BaseEntity {
 		role.color = Objects.requireNonNull(color);
 		role.createdBy = Objects.requireNonNull(createdBy);
 		return role;
+	}
+
+	public static ClubRole restored(UUID clubId, PositionRole key, int level, ScopeType scope, String color, UUID actorId) {
+		var role = template(clubId, key, level, scope, color);
+		role.createdBy = Objects.requireNonNull(actorId);
+		return role;
+	}
+
+	public void change(String name, String color, int level) {
+		if (archivedAt != null || name == null || name.isBlank() || color == null || level < 1 || level > 9) {
+			throw new IllegalArgumentException("Invalid role change");
+		}
+		this.name = name.trim();
+		this.color = color;
+		this.level = level;
+		this.configurationRevision++;
 	}
 
 	public void archive(Instant archivedAt) {

@@ -1,0 +1,144 @@
+package com.clubee.server.modules.org.service;
+
+import com.clubee.server.common.exception.BusinessException;
+import com.clubee.server.common.exception.ErrorCode;
+import com.clubee.server.modules.org.dto.RoleListResponse;
+import com.clubee.server.modules.org.dto.RoleResponse;
+import com.clubee.server.modules.org.dto.UpdateRoleRequest;
+import com.clubee.server.modules.org.entity.ClubRole;
+import com.clubee.server.modules.org.entity.ClubRolePermission;
+import com.clubee.server.modules.org.repository.ClubRoleRepository;
+import com.clubee.server.modules.org.repository.ClubRolePermissionRepository;
+import com.clubee.server.modules.report.api.AuditEntry;
+import com.clubee.server.modules.report.api.AuditLog;
+import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.Validator;
+import java.text.Collator;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
+
+@Service
+@RequiredArgsConstructor
+public class RoleLifecycleService {
+	private final OrgMutationAccess access;
+	private final PermissionAuthority authority;
+	private final ClubRoleRepository roles;
+	private final ClubRolePermissionRepository permissions;
+	private final RoleHolderService holders;
+	private final RoleQueryService queries;
+	private final PermissionCatalog catalog;
+	private final GovernanceContinuity governance;
+	private final AuditLog audit;
+	private final JsonMapper json;
+	private final Validator validator;
+	private final Clock clock;
+
+	@Transactional
+	public RoleResponse update(UUID clubId, UUID actorId, UUID roleId, UpdateRoleRequest request) {
+		var grants = access.require(clubId, actorId, "ORG-06");
+		var role = find(clubId, roleId);
+		int level = authority.require(clubId, actorId, "ORG-06", "CLUB", clubId);
+		authority.requireLower(role.getLevel(), level);
+		OrgMutationAccess.version(request.version(), role.getVersion());
+		var violations = validator.validate(request);
+		if (!violations.isEmpty()) throw new ConstraintViolationException(violations);
+		uniqueName(clubId, roleId, request.name());
+		Set<String> old = codes(roleId);
+		Set<String> requested = Set.copyOf(request.permissions());
+		var held = holders.find(clubId, roles.findByClubIdAndArchivedAtIsNull(clubId));
+		boolean mine = held.effective().getOrDefault(roleId, Set.of()).contains(actorId);
+		if (mine && (!requested.containsAll(old) || request.level() != role.getLevel())) throw new BusinessException(ErrorCode.OWN_ROLE);
+		authority.requireLower(request.level(), level);
+		Set<String> changed = new HashSet<>(old);
+		changed.addAll(requested);
+		Set<String> unchanged = new HashSet<>(old);
+		unchanged.retainAll(requested);
+		changed.removeAll(unchanged);
+		if (!catalog.validate(requested, role.getScopeType()).valid()
+				|| !grants.roleIdsByPermission().keySet().containsAll(changed)) {
+			throw new BusinessException(ErrorCode.VALIDATION).withFieldError("permissions", "validation.role.permissions");
+		}
+		String before = snapshot(role);
+		role.change(request.name(), request.color(), request.level());
+		replacePermissions(roleId, requested);
+		roles.saveAndFlush(role);
+		governance.require(clubId);
+		audit.record(new AuditEntry(clubId, actorId, "UPDATE_ROLE", "ROLE", roleId, null, before, snapshot(role)));
+		return queries.list(clubId, actorId).roles().stream().filter(item -> item.id().equals(roleId)).findFirst().orElseThrow();
+	}
+
+	@Transactional
+	public void archive(UUID clubId, UUID actorId, UUID roleId, Long version) {
+		access.require(clubId, actorId, "ORG-07");
+		var role = find(clubId, roleId);
+		authority.requireLower(role.getLevel(), authority.require(clubId, actorId, "ORG-07", "CLUB", clubId));
+		OrgMutationAccess.version(version, role.getVersion());
+		var held = holders.find(clubId, roles.findByClubIdAndArchivedAtIsNull(clubId));
+		if (held.effective().getOrDefault(roleId, Set.of()).contains(actorId)) throw new BusinessException(ErrorCode.OWN_ROLE);
+		if (!held.listed().getOrDefault(roleId, Set.of()).isEmpty()) throw new BusinessException(ErrorCode.ROLE_IN_USE);
+		String before = snapshot(role);
+		role.archive(Instant.now(clock));
+		roles.saveAndFlush(role);
+		audit.record(new AuditEntry(clubId, actorId, "ARCHIVE_ROLE", "ROLE", roleId, null, before, null));
+	}
+
+	@Transactional
+	public RoleListResponse restore(UUID clubId, UUID actorId) {
+		access.require(clubId, actorId, "ORG-07");
+		int level = authority.require(clubId, actorId, "ORG-07", "CLUB", clubId);
+		var present = roles.findByClubIdAndArchivedAtIsNull(clubId).stream().map(role -> role.getTemplateKey()).collect(Collectors.toSet());
+		var missing = RoleTemplates.ALL.stream().filter(template -> !present.contains(template.key()) && template.level() > level).toList();
+		if (missing.isEmpty()) throw new BusinessException(ErrorCode.NOTHING_TO_RESTORE);
+		for (var template : missing) uniqueName(clubId, null, template.key().title());
+		for (var template : missing) {
+			var role = roles.saveAndFlush(ClubRole.restored(clubId, template.key(), template.level(), template.scope(), template.color(), actorId));
+			template.permissions().forEach(code -> permissions.save(ClubRolePermission.of(role.getId(), code)));
+			audit.record(new AuditEntry(clubId, actorId, "RESTORE_ROLE_TEMPLATE", "ROLE", role.getId(), null, null, snapshot(role)));
+		}
+		return queries.list(clubId, actorId);
+	}
+
+	private ClubRole find(UUID clubId, UUID roleId) {
+		return roles.findByClubIdAndIdInAndArchivedAtIsNull(clubId, List.of(roleId)).stream().findFirst()
+			.orElseThrow(() -> new BusinessException(ErrorCode.ROLE_NOT_FOUND));
+	}
+
+	private Set<String> codes(UUID roleId) {
+		return permissions.findByRoleIdIn(List.of(roleId)).stream().map(permission -> permission.getPermissionCode()).collect(Collectors.toSet());
+	}
+
+	private void replacePermissions(UUID roleId, Set<String> requested) {
+		Set<String> stored = new HashSet<>();
+		for (var permission : permissions.findByRoleId(roleId)) {
+			stored.add(permission.getPermissionCode());
+			permission.changeEnabled(requested.contains(permission.getPermissionCode()));
+			permissions.save(permission);
+		}
+		requested.stream().filter(code -> !stored.contains(code)).forEach(code -> permissions.save(ClubRolePermission.of(roleId, code)));
+	}
+
+	private String snapshot(ClubRole role) {
+		return json.writeValueAsString(Map.of("name", role.getName(), "color", role.getColor(), "level", role.getLevel(),
+			"scopeType", role.getScopeType(), "permissions", codes(role.getId()).stream().sorted().toList()));
+	}
+
+	private void uniqueName(UUID clubId, UUID except, String name) {
+		Collator collator = Collator.getInstance(Locale.forLanguageTag("vi-VN"));
+		collator.setStrength(Collator.PRIMARY);
+		if (roles.findByClubIdAndArchivedAtIsNull(clubId).stream()
+			.anyMatch(role -> !role.getId().equals(except) && collator.compare(role.getName(), name) == 0)) {
+			throw new BusinessException(ErrorCode.VALIDATION).withFieldError("name", "validation.role.nameTaken");
+		}
+	}
+}

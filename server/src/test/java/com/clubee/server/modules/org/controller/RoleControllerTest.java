@@ -9,6 +9,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -42,6 +43,7 @@ class RoleControllerTest {
 	@Autowired private MockMvc mvc;
 	@MockitoBean private RoleManagementService service;
 	@MockitoBean private RoleQueryService queries;
+	@MockitoBean private com.clubee.server.modules.org.service.RoleLifecycleService lifecycle;
 	private final UUID clubId = UUID.randomUUID();
 
 	@Test
@@ -75,6 +77,18 @@ class RoleControllerTest {
 			.content("{\"name\":\"Cố vấn\",\"color\":\"blue\",\"level\":3,\"scopeType\":\"INVALID\",\"permissions\":[]}"))
 			.andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION"));
 		verifyNoInteractions(service);
+	}
+
+	@Test
+	void roleUpdateRequiresCsrfAndValidVersionAndFields() throws Exception {
+		var roleId = UUID.randomUUID();
+		mvc.perform(patch("/api/v1/clubs/{clubId}/roles/{roleId}", clubId, roleId).with(user())
+			.contentType(MediaType.APPLICATION_JSON).content("{}"))
+			.andExpect(status().isForbidden());
+		mvc.perform(patch("/api/v1/clubs/{clubId}/roles/{roleId}", clubId, roleId).with(user()).with(csrf())
+			.contentType(MediaType.APPLICATION_JSON).content("{}"))
+			.andExpect(status().isBadRequest());
+		verifyNoInteractions(lifecycle);
 	}
 
 	private RequestPostProcessor user() {

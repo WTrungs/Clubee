@@ -3,6 +3,7 @@ package com.clubee.server.modules.event.service;
 import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.common.exception.ErrorCode;
 import com.clubee.server.common.response.PageResponse;
+import com.clubee.server.common.security.ClubMutationLock;
 import com.clubee.server.modules.club.api.ClubActivitySettings;
 import com.clubee.server.modules.event.dto.CreateEventRequest;
 import com.clubee.server.modules.event.dto.EventDetailResponse;
@@ -75,6 +76,7 @@ public class EventService {
 	private final EventGuard guard;
 
 	private final Clock clock;
+	private final ClubMutationLock locks;
 
 	@Transactional(readOnly = true)
 	public PageResponse<EventSummaryResponse> list(
@@ -168,6 +170,7 @@ public class EventService {
 
 	@Transactional
 	public EventDetailResponse create(UUID clubId, UUID actorId, CreateEventRequest request) {
+		locks.acquire(clubId);
 		guard.requireRosterMember(clubId, actorId);
 		boolean canCreate = guard.canCreateEvent(clubId, actorId);
 		boolean canApprove = guard.canApproveEvent(clubId, actorId);
@@ -245,6 +248,7 @@ public class EventService {
 
 	@Transactional
 	public EventDetailResponse transition(UUID clubId, UUID eventId, UUID actorId, EventTransitionRequest request) {
+		locks.acquire(clubId);
 		guard.requireRosterMember(clubId, actorId);
 		Instant now = Instant.now(clock);
 		Event event = eventRepository.findByIdAndClubIdForUpdate(eventId, clubId)
@@ -326,6 +330,7 @@ public class EventService {
 
 	@Transactional
 	public EventDetailResponse reschedule(UUID clubId, UUID eventId, UUID actorId, RescheduleEventRequest request) {
+		locks.acquire(clubId);
 		guard.requireRosterMember(clubId, actorId);
 		Instant now = Instant.now(clock);
 		Event event = eventRepository.findByIdAndClubIdForUpdate(eventId, clubId)
@@ -387,6 +392,7 @@ public class EventService {
 
 	@Transactional
 	public EventDetailResponse uploadCover(UUID clubId, UUID eventId, UUID actorId, MultipartFile file) {
+		locks.acquire(clubId);
 		guard.requireRosterMember(clubId, actorId);
 		Instant now = Instant.now(clock);
 		Event event = eventRepository.findByIdAndClubIdForUpdate(eventId, clubId)

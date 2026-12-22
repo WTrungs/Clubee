@@ -2,6 +2,7 @@ package com.clubee.server.modules.event.service;
 
 import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.common.exception.ErrorCode;
+import com.clubee.server.common.security.ClubMutationLock;
 import com.clubee.server.modules.event.dto.EventPersonRef;
 import com.clubee.server.modules.event.dto.RejectStaffSignupRequest;
 import com.clubee.server.modules.event.dto.StaffSignupInfoResponse;
@@ -35,6 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class EventStaffSignupService {
+	private final ClubMutationLock locks;
 
 	private static final int REASON_MIN = 5;
 
@@ -63,6 +65,7 @@ public class EventStaffSignupService {
 	@Transactional
 	public StaffSignupSettingResponse setOpen(
 			UUID clubId, UUID eventId, UUID actorId, StaffSignupSettingRequest request) {
+		locks.acquire(clubId);
 		guard.requireRosterMember(clubId, actorId);
 		Event event = eventRepository.findByIdAndClubIdForUpdate(eventId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.EVENT_NOT_FOUND));
@@ -87,6 +90,7 @@ public class EventStaffSignupService {
 
 	@Transactional
 	public StaffSignupInfoResponse signUp(UUID clubId, UUID eventId, UUID actorId, StaffSignupRequestDto request) {
+		locks.acquire(clubId);
 		guard.requireRosterMember(clubId, actorId);
 		Event event = eventRepository.findByIdAndClubIdForUpdate(eventId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.EVENT_NOT_FOUND));
@@ -147,6 +151,7 @@ public class EventStaffSignupService {
 
 	@Transactional
 	public StaffSignupRequestRowResponse approve(UUID clubId, UUID eventId, UUID requestId, UUID actorId) {
+		locks.acquire(clubId);
 		guard.requireRosterMember(clubId, actorId);
 		Event event = eventRepository.findByIdAndClubIdForUpdate(eventId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.EVENT_NOT_FOUND));
@@ -178,6 +183,7 @@ public class EventStaffSignupService {
 	@Transactional
 	public StaffSignupRequestRowResponse reject(
 			UUID clubId, UUID eventId, UUID requestId, UUID actorId, RejectStaffSignupRequest body) {
+		locks.acquire(clubId);
 		guard.requireRosterMember(clubId, actorId);
 		Event event = eventRepository.findByIdAndClubId(eventId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.EVENT_NOT_FOUND));

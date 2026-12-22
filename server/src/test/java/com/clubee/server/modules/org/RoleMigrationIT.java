@@ -45,7 +45,7 @@ class RoleMigrationIT {
 		assertThat(jdbc.queryForMap("SELECT * FROM " + schema + ".position_assignment WHERE id = ?", position))
 			.containsAllEntriesOf(positionBefore);
 		var rolesAfter = jdbc.queryForList("SELECT id, club_id, template_key, name, role_level, scope_type, color, created_at, updated_at, version FROM " + schema + ".org_club_role WHERE club_id = ? ORDER BY id", club);
-		var permissionsAfter = jdbc.queryForList("SELECT p.* FROM " + schema + ".org_role_permission p JOIN " + schema + ".org_club_role r ON r.id = p.role_id WHERE r.club_id = ? ORDER BY p.id", club);
+		var permissionsAfter = jdbc.queryForList("SELECT p.id, p.role_id, p.permission_code, p.created_at, p.updated_at, p.version FROM " + schema + ".org_role_permission p JOIN " + schema + ".org_club_role r ON r.id = p.role_id WHERE r.club_id = ? ORDER BY p.id", club);
 		assertThat(rolesAfter).isEqualTo(rolesBefore);
 		assertThat(permissionsAfter).isEqualTo(permissionsBefore);
 		assertThat(jdbc.queryForObject("SELECT club_role_id FROM " + schema + ".position_assignment WHERE id = ?", UUID.class, position)).isEqualTo(roleBefore);

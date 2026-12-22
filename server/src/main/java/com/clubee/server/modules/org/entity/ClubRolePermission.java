@@ -21,6 +21,13 @@ public class ClubRolePermission extends BaseEntity {
 	@Column(name = "permission_code", nullable = false, length = 20, updatable = false)
 	private String permissionCode;
 
+	@Column(nullable = false)
+	private boolean enabled = true;
+
+	public void changeEnabled(boolean enabled) {
+		this.enabled = enabled;
+	}
+
 	public static ClubRolePermission of(UUID roleId, String permissionCode) {
 		ClubRolePermission permission = new ClubRolePermission();
 		permission.roleId = roleId;

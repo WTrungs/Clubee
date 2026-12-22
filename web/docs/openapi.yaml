@@ -2622,7 +2622,7 @@ paths:
       summary: Khôi phục role mẫu còn thiếu (BR-ACL-09)
       description: |
         Cần ORG-07. Tạo lại bản sao role mẫu CLB đang thiếu mà người gọi có thẩm quyền (cấp role mẫu thấp hơn hẳn thẩm quyền).
-        Ghi nhật ký `RESTORE_ROLE_TEMPLATE`. Lỗi: 403 `FORBIDDEN`; 422 `NOTHING_TO_RESTORE`.
+        Ghi nhật ký `RESTORE_ROLE_TEMPLATE`. Lỗi: 400 `VALIDATION` (tên mẫu trùng tên role đang có); 403 `FORBIDDEN`; 422 `NOTHING_TO_RESTORE`.
       parameters:
         - $ref: '#/components/parameters/ClubId'
       responses:
@@ -2631,6 +2631,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/RoleList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/UnprocessableEntity' }

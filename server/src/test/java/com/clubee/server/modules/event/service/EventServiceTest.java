@@ -95,6 +95,7 @@ class EventServiceTest {
 	private ObjectProvider<ClubMembershipSummaryProvider> clubSummaryProvider;
 
 	private EventService eventService;
+	@Mock private com.clubee.server.common.security.ClubMutationLock locks;
 
 	@BeforeEach
 	void setUp() {
@@ -111,7 +112,7 @@ class EventServiceTest {
 					com.clubee.server.modules.org.api.ClubPermissionResult.Status.RESOLVED, codes);
 			});
 		eventService = new EventService(
-			eventRepository, scheduleChangeRepository, registrationRepository, fileStorage, guard, clock);
+			eventRepository, scheduleChangeRepository, registrationRepository, fileStorage, guard, clock, locks);
 	}
 
 	@Test

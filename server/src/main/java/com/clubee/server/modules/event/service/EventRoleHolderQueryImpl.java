@@ -72,11 +72,11 @@ class EventRoleHolderQueryImpl implements EventRoleHolderQuery {
 	public Optional<EventRoleScope> findScope(UUID clubId, String scopeType, UUID scopeId) {
 		if ("EVENT".equals(scopeType)) {
 			return events.findByIdAndClubId(scopeId, clubId)
-				.map(event -> new EventRoleScope(event.getId(), event.effectiveStatus(Instant.now(clock)).isStaffActive()));
+				.map(event -> new EventRoleScope(event.getId(), event.effectiveStatus(Instant.now(clock)).isStaffActive(), event.getName()));
 		}
 		if (!"SUBCOMMITTEE".equals(scopeType)) return Optional.empty();
 		return subcommittees.findByIdAndClubId(scopeId, clubId)
-			.flatMap(sub -> events.findByIdAndClubId(sub.getEventId(), clubId))
-			.map(event -> new EventRoleScope(event.getId(), event.effectiveStatus(Instant.now(clock)).isStaffActive()));
+			.flatMap(sub -> events.findByIdAndClubId(sub.getEventId(), clubId)
+				.map(event -> new EventRoleScope(event.getId(), event.effectiveStatus(Instant.now(clock)).isStaffActive(), "Tiểu ban " + sub.getName())));
 	}
 }
