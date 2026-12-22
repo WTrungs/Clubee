@@ -7,6 +7,8 @@ import org.springframework.data.repository.Repository;
 
 public interface PositionAssignmentRepository extends Repository<PositionAssignment, UUID> {
 
+	List<PositionAssignment> findByClubId(UUID clubId);
+
 	PositionAssignment saveAndFlush(PositionAssignment position);
 
 	List<PositionAssignment> findByClubIdAndAccountIdAndRevokedAtIsNull(UUID clubId, UUID accountId);
