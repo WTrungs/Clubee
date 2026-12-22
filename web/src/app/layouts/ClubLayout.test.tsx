@@ -5,6 +5,7 @@ import { readLastClubId } from '@/features/account/viewModel/lastClub'
 import { eventRepository } from '@/features/event/model/eventRepository'
 import { createTestWrapper, signInAs } from '@/testUtils'
 import { ClubLayout } from './ClubLayout'
+import { guestCanOpen } from './guestAccess'
 
 function renderClub(path: string) {
   const { wrapper: Wrapper } = createTestWrapper(path)
@@ -16,6 +17,9 @@ function renderClub(path: string) {
           <Route path="members" element={<p>Trang thành viên</p>} />
           <Route path="events" element={<p>Trang sự kiện</p>} />
           <Route path="events/:eventId" element={<p>Trang chi tiết sự kiện</p>} />
+          <Route path="tasks" element={<p>Trang công việc</p>} />
+          <Route path="tasks/:taskId" element={<p>Trang chi tiết việc</p>} />
+          <Route path="finance/transactions/:transactionId" element={<p>Trang chi tiết giao dịch</p>} />
         </Route>
       </Routes>
     </Wrapper>,
@@ -48,6 +52,21 @@ describe('ClubLayout for an event guest (FR-EVT-07, SRS 3.5)', () => {
     await addTamAsCollaborator()
     renderClub('/clubs/c-guitar/events/e-winter')
     expect(await screen.findByText('Trang chi tiết sự kiện')).toBeInTheDocument()
+  })
+
+  it('opens a task or a transaction detail for a guest, not the club task list', async () => {
+    await addTamAsCollaborator()
+    renderClub('/clubs/c-guitar/tasks/t-intro-post')
+    expect(await screen.findByText('Trang chi tiết việc')).toBeInTheDocument()
+  })
+
+  it('keeps every other club page closed for a guest', () => {
+    expect(guestCanOpen('c-guitar', '/clubs/c-guitar/finance/transactions/tx-1')).toBe(true)
+    expect(guestCanOpen('c-guitar', '/clubs/c-guitar/events/e-winter/')).toBe(true)
+    expect(guestCanOpen('c-guitar', '/clubs/c-guitar/tasks')).toBe(false)
+    expect(guestCanOpen('c-guitar', '/clubs/c-guitar/tasks/t-1/edit')).toBe(false)
+    expect(guestCanOpen('c-guitar', '/clubs/c-guitar/finance')).toBe(false)
+    expect(guestCanOpen('c-guitar', '/clubs/c-guitar/members')).toBe(false)
   })
 
   it('leaves members untouched', async () => {

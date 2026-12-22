@@ -15,7 +15,7 @@ import { REASON_MAX, REASON_MIN } from '@/shared/lib/reasonRules'
 import { db } from '../db'
 import type { DbAsset } from '../seed/assetSeed'
 import { forbidden } from '../mockAccess'
-import { managesAssets, onLoanOf, pushAssetHistory, quantityChangeSummary, toAssetDetail, toAssetSummary } from '../mockAssets'
+import { committedOf, managesAssets, pushAssetHistory, quantityChangeSummary, toAssetDetail, toAssetSummary } from '../mockAssets'
 import { API, currentUser, matchesKeyword, networkDelay, newId, paginate, problem, writer } from '../mockHttp'
 import { canAccessClub, eligibleMembers, isActiveMember, personRef } from '../mockMembers'
 import { nowIso } from '../mockTime'
@@ -24,7 +24,7 @@ export const ASSET_CATEGORIES: AssetCategory[] = ['INSTRUMENT', 'AUDIO_LIGHTING'
 
 export const notMember = () => problem(403, 'Bạn không phải thành viên của CLB này.', 'NOT_A_MEMBER')
 export const assetNotFound = () => problem(404, 'Không tìm thấy tài sản.', 'ASSET_NOT_FOUND')
-export const notAssetManager = (clubId: string) => forbidden(clubId, 'MANAGE_ASSETS', 'quản lý tài sản')
+export const notAssetManager = (clubId: string, code: `AST-${string}` = 'AST-01') => forbidden(clubId, code, 'quản lý tài sản')
 const conflict = () => problem(409, 'Tài sản vừa được người khác cập nhật. Tải lại để xem số liệu mới nhất.', 'VERSION_CONFLICT')
 
 export const assetOf = (clubId: string, assetId: unknown) => db.assets.find((asset) => asset.id === assetId && asset.clubId === clubId)
@@ -120,9 +120,9 @@ export const assetHandlers = [
     const body = (await request.json()) as Partial<UpdateAssetRequest>
     if (body.version !== asset.version) return conflict()
     const { value, errors } = parseAsset(clubId, body)
-    const onLoan = onLoanOf(asset.id)
-    if (errors.length === 0 && value.quantities.good < onLoan) {
-      return problem(422, `Đang cho mượn ${onLoan} chiếc nên số chiếc Tốt không thể ít hơn ${onLoan}.`, 'QUANTITY_BELOW_ON_LOAN')
+    const committed = committedOf(asset.id)
+    if (errors.length === 0 && value.quantities.good < committed) {
+      return problem(422, `Đang cho mượn hoặc đã giữ ${committed} chiếc cho lượt đã duyệt nên số chiếc Tốt không thể ít hơn ${committed}.`, 'QUANTITY_BELOW_ON_LOAN')
     }
     const quantitiesChanged = !sameQuantities(asset.quantities, value.quantities)
     const changeNote = (body.changeNote ?? '').trim()

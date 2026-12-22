@@ -95,7 +95,7 @@ paths:
       summary: Đăng ký tài khoản (FR-ACC-01)
       description: |
         Tạo tài khoản ở Chờ xác thực và gửi email xác thực.
-        Lỗi: 400 `VALIDATION` (họ tên từ 2 ký tự, email hợp lệ, mật khẩu 8–72 ký tự); 409 `EMAIL_TAKEN`.
+        Lỗi: 400 `VALIDATION` (họ tên từ 2 ký tự, email hợp lệ, mật khẩu 8–72 ký tự, MSSV 5–20 chữ hoặc số, khoa có trong danh sách, lớp thuộc khoa); 409 `EMAIL_TAKEN`, `STUDENT_ID_TAKEN`.
       security:
         - csrfHeader: []
       requestBody:
@@ -248,6 +248,36 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/CurrentUser' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /school/faculties:
+    get:
+      tags: [ACC]
+      operationId: listFaculties
+      summary: Các khoa và lớp của trường
+      description: Công khai, không cần đăng nhập; dùng cho ô chọn khoa, lớp khi đăng ký và sửa hồ sơ.
+      security: []
+      responses:
+        '200':
+          description: Danh sách khoa.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Faculty' }
+  /school/locations:
+    get:
+      tags: [ACC]
+      operationId: listSchoolLocations
+      summary: Các địa điểm trong trường
+      description: Công khai; dùng cho ô chọn địa điểm của sự kiện, buổi sinh hoạt, ca phỏng vấn, nơi cất tài sản (vẫn nhập tay được địa điểm khác).
+      security: []
+      responses:
+        '200':
+          description: Danh sách địa điểm.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/SchoolLocation' }
   /admin/metrics:
     get:
       tags: [ACC]
@@ -255,7 +285,7 @@ paths:
       summary: Số liệu vận hành cho quản trị hệ thống (FR-ACC-09)
       description: |
         Chỉ tài khoản Admin. Số CLB, số tài khoản người dùng theo trạng thái, số người đăng nhập trong 30 ngày,
-        số yêu cầu chuyển quyền chờ xử lý, số lỗi hệ thống 24 giờ qua. Không có dữ liệu nội bộ của CLB (SRS 3.4).
+        số lỗi hệ thống 24 giờ qua. Không có dữ liệu nội bộ của CLB (SRS 3.4).
         Lỗi: 403 `ADMIN_ONLY`.
       responses:
         '200':
@@ -268,17 +298,23 @@ paths:
   /admin/accounts:
     get:
       tags: [ACC]
-      operationId: searchAdminAccounts
-      summary: Tìm tài khoản theo email (FR-ACC-09)
+      operationId: listAdminAccounts
+      summary: Danh sách mọi tài khoản (FR-ACC-09)
       description: |
-        Chỉ tài khoản Admin. Bắt buộc `email` từ 3 ký tự (khớp chứa, không phân biệt hoa thường) để không liệt kê toàn bộ
-        người dùng. Không trả SĐT, ngày sinh, tên CLB; chỉ số CLB đang tham gia (SRS 3.4).
-        Lỗi: 400 `VALIDATION`; 403 `ADMIN_ONLY`.
+        Chỉ tài khoản Admin. Mới tạo trước. `q` khớp chứa họ tên (không phân biệt dấu) hoặc email.
+        Lỗi: 400 `VALIDATION` (trạng thái, loại không hợp lệ); 403 `ADMIN_ONLY`.
       parameters:
-        - name: email
+        - name: q
           in: query
-          required: true
-          schema: { type: string, minLength: 3 }
+          schema: { type: string }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/AccountStatus' }
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [USER, ADMIN]
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Size'
       responses:
@@ -287,6 +323,57 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AdminAccountPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/accounts/{userId}:
+    get:
+      tags: [ACC]
+      operationId: getAdminAccount
+      summary: Mọi thông tin của một tài khoản trừ mật khẩu (FR-ACC-09)
+      description: |
+        Chỉ tài khoản Admin. Gồm hồ sơ, các CLB đã và đang tham gia (tên CLB, trạng thái tư cách, ngày vào, ngày rời) và
+        lịch sử khóa, mở khóa. Mỗi lần xem ghi nhật ký `VIEW_ACCOUNT`.
+        Lỗi: 403 `ADMIN_ONLY`; 404 `ACCOUNT_NOT_FOUND`.
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Thông tin tài khoản.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminAccountDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/clubs:
+    get:
+      tags: [ACC]
+      operationId: listAdminClubs
+      summary: Danh sách mọi CLB cho Admin
+      description: |
+        Chỉ tài khoản Admin. Chỉ thông tin công khai và số thành viên; không có dữ liệu nội bộ của CLB.
+        Lỗi: 400 `VALIDATION`; 403 `ADMIN_ONLY`.
+      parameters:
+        - name: q
+          in: query
+          schema: { type: string }
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [ACTIVE, SUSPENDED, DISSOLVED]
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Trang CLB.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminClubPage' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -348,92 +435,6 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/UnprocessableEntity' }
-  /admin/presidency-transfer-requests:
-    get:
-      tags: [ACC]
-      operationId: listAdminTransferRequests
-      summary: Yêu cầu chuyển quyền Chủ nhiệm cho Admin (FR-ACC-08)
-      description: |
-        Chỉ tài khoản Admin. `PENDING` cũ nhất trước; `HANDLED` (đã duyệt, từ chối, hủy) mới xử lý nhất trước.
-        Yêu cầu đang chờ có `checkNow` để so với kết quả kiểm lúc gửi.
-        Lỗi: 400 `VALIDATION`; 403 `ADMIN_ONLY`.
-      parameters:
-        - name: status
-          in: query
-          schema:
-            type: string
-            enum: [PENDING, HANDLED]
-            default: PENDING
-        - $ref: '#/components/parameters/Page'
-        - $ref: '#/components/parameters/Size'
-      responses:
-        '200':
-          description: Trang yêu cầu.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/AdminTransferRequestPage' }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-  /admin/presidency-transfer-requests/{requestId}/candidates:
-    get:
-      tags: [ACC]
-      operationId: listTransferCandidates
-      summary: Thành viên Chính thức của CLB có yêu cầu (FR-ACC-08, R-04)
-      description: |
-        Chỉ tài khoản Admin, chỉ khi yêu cầu còn chờ. Chỉ tên, ban, ngày gia nhập của thành viên Chính thức của đúng CLB đó,
-        trừ người đang là Chủ nhiệm.
-        Mỗi lần gọi ghi nhật ký (SRS 3.4).
-        Lỗi: 403 `ADMIN_ONLY`; 404 `TRANSFER_REQUEST_NOT_FOUND`; 422 `TRANSFER_NOT_PENDING`.
-      parameters:
-        - $ref: '#/components/parameters/RequestId'
-      responses:
-        '200':
-          description: Danh sách người có thể nhận chức.
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: '#/components/schemas/TransferCandidate' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '422': { $ref: '#/components/responses/UnprocessableEntity' }
-  /admin/presidency-transfer-requests/{requestId}/decision:
-    post:
-      tags: [ACC]
-      operationId: decideTransferRequest
-      summary: Chuyển quyền hoặc từ chối (FR-ACC-08)
-      description: |
-        Chỉ tài khoản Admin. Ghi chú bắt buộc (5–1000 ký tự) cho cả hai nhánh. Thứ tự kiểm: quyền → version → trạng thái →
-        kiểm lại ban chủ nhiệm (chỉ khi duyệt) → dữ liệu.
-        Duyệt: kết thúc mọi chức Chủ nhiệm còn mở (ngày cuối là hôm qua), gán Chủ nhiệm mới tới hết nhiệm kỳ; Phó chủ nhiệm,
-        Thủ quỹ giữ nguyên; không xét nhiệm kỳ quá hạn hay đang bàn giao. Cả CLB nhận thông báo kèm lý do. Từ chối thì báo người gửi.
-        Ghi nhật ký trước, sau, lý do (BR-DATA-03).
-        Lỗi: 400 `VALIDATION` (ghi chú; người nhận không phải thành viên Chính thức của CLB hoặc đang là Chủ nhiệm);
-        403 `ADMIN_ONLY`; 404; 409 `VERSION_CONFLICT`; 422 `TRANSFER_NOT_PENDING`, `BOARD_ACTIVE` (ban chủ nhiệm đã đăng nhập lại).
-      security:
-        - sessionCookie: []
-          csrfHeader: []
-      parameters:
-        - $ref: '#/components/parameters/RequestId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/TransferDecisionRequest' }
-      responses:
-        '200':
-          description: Yêu cầu sau khi xử lý.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/AdminTransferRequest' }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
-        '422': { $ref: '#/components/responses/UnprocessableEntity' }
   /me/profile:
     get:
       tags: [ACC]
@@ -453,9 +454,11 @@ paths:
       summary: Sửa hồ sơ cá nhân (FR-ACC-05)
       description: |
         Họ tên 2–100 ký tự; SĐT `null` hoặc 10 chữ số bắt đầu bằng 0, đã bỏ dấu cách, dấu chấm, gạch ngang;
-        ngày sinh `null` hoặc từ 1900-01-01 đến trước hôm nay. Email đổi qua `email-change-requests`.
+        ngày sinh `null` hoặc từ 1900-01-01 đến trước hôm nay. Tài khoản người dùng gửi thêm MSSV (5–20 chữ hoặc số,
+        không trùng tài khoản khác), khoa trong danh sách và lớp thuộc khoa đó; tài khoản Admin không có các trường này.
+        Email đổi qua `email-change-requests`.
         Lỗi: 400 `VALIDATION`, `BAD_REQUEST` (thiếu một trong bốn trường bắt buộc; gửi `null` thì được);
-        409 `VERSION_CONFLICT`.
+        409 `VERSION_CONFLICT`, `STUDENT_ID_TAKEN`.
       security:
         - sessionCookie: []
           csrfHeader: []
@@ -637,6 +640,27 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/UnreadCount' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /me/nav-counts:
+    get:
+      tags: [ACC]
+      operationId: getNavCounts
+      summary: Số việc đang chờ chính người gọi xử lý, theo mục menu
+      description: >-
+        Mỗi số chỉ tính khi người gọi có quyền xử lý việc đó. `items` tính trong CLB `clubId`, trừ `myTasks` tính trên mọi CLB;
+        không có `clubId` thì các mục của CLB bằng 0. `clubs` có tổng số của từng CLB còn việc chờ, để bộ chọn CLB đánh dấu.
+        Web hỏi lại mỗi 60 giây, khi quay lại tab, khi chuyển trang và sau mỗi thao tác ghi.
+      parameters:
+        - name: clubId
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        '200':
+          description: Số việc đang chờ.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NavCounts' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /me/notifications/{notificationId}:
     get:
       tags: [NOT]
@@ -752,6 +776,77 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/PublicClubProfile' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /public/clubs/{clubId}/activities:
+    get:
+      tags: [CLB]
+      operationId: listPublicPastActivities
+      summary: Hoạt động đã tổ chức của CLB trên trang công khai (FR-CLB-05)
+      description: >-
+        Không cần đăng nhập. Sự kiện bật hiện trong hoạt động công khai, Đã kết thúc hoặc Đã đóng, mới nhất trước, 6 hoạt động một trang.
+        Chỉ tên, thời gian, địa điểm, đoạn mô tả; không có BTC hay tên người. Lỗi 404 `CLUB_NOT_FOUND`.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - $ref: '#/components/parameters/Page'
+      responses:
+        '200':
+          description: Trang hoạt động.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicActivityPage' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /public/activities:
+    get:
+      tags: [CLB]
+      operationId: listOpenActivities
+      summary: Hoạt động đang mở của mọi CLB (FR-CLB-05, 07)
+      description: >-
+        Không cần đăng nhập. Gom sự kiện mở cho khách đang nhận đăng ký và đợt tuyển đang nhận đơn của các CLB đang hoạt động,
+        hạn gần nhất trước. `q` tìm theo tên hoạt động hoặc tên CLB, `field` lọc lĩnh vực CLB.
+      security: []
+      parameters:
+        - name: type
+          in: query
+          schema: { $ref: '#/components/schemas/OpenActivityType' }
+        - name: field
+          in: query
+          schema: { type: string }
+        - $ref: '#/components/parameters/Q'
+        - $ref: '#/components/parameters/Page'
+        - name: size
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 12 }
+      responses:
+        '200':
+          description: Trang hoạt động.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OpenActivityPage' }
+  /me/open-activities:
+    get:
+      tags: [CLB]
+      operationId: listOpenActivitiesForMe
+      summary: Hoạt động đang mở ở các CLB người gọi chưa tham gia
+      description: Như `/public/activities` nhưng bỏ các CLB người gọi đang là thành viên hoặc đang chờ duyệt vào.
+      parameters:
+        - name: type
+          in: query
+          schema: { $ref: '#/components/schemas/OpenActivityType' }
+        - name: field
+          in: query
+          schema: { type: string }
+        - $ref: '#/components/parameters/Q'
+        - $ref: '#/components/parameters/Page'
+        - name: size
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 12 }
+      responses:
+        '200':
+          description: Trang hoạt động.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OpenActivityPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /public/clubs/{clubId}/news:
     get:
       tags: [CLB]
@@ -914,10 +1009,10 @@ paths:
       summary: Tạo CLB (FR-CLB-01)
       description: |
         Ai có tài khoản cũng tạo được, không cần duyệt; không chặn trùng tên (nền tảng phục vụ nhiều trường). Một lần ghi
-        tạo: CLB ở Hoạt động (thu thập MSSV tắt, có bước thử việc, SRS 9.2), nhiệm kỳ đầu "Nhiệm kỳ đầu tiên" Đang chạy
-        từ hôm nay đến hết 12 tháng, tư cách Chính thức và chức Chủ nhiệm cho người tạo, bảng phân quyền mặc định
-        (mock dùng quyền cố định cho tới khi có FR-ORG-05).
-        Kiểm tra: tên 3–100 ký tự, tên viết tắt 2–10, lĩnh vực 2–50 (chữ tự do), mô tả 10–1000.
+        tạo: CLB ở Hoạt động (dùng MSSV tắt, có bước thử việc, SRS 9.2), nhiệm kỳ đầu "Nhiệm kỳ đầu tiên" Đang chạy
+        từ hôm nay đến hết 12 tháng, tư cách Chính thức và chức Chủ nhiệm cho người tạo, bản sao các role mẫu
+        (CLB tự sửa role ở FR-ORG-05).
+        Kiểm tra: tên 3–100 ký tự, tên viết tắt 2–10, lĩnh vực là một giá trị trong danh sách cố định, mô tả 10–1000.
         Lỗi: 400 `VALIDATION`.
       security:
         - sessionCookie: []
@@ -964,8 +1059,9 @@ paths:
       summary: Cập nhật hồ sơ CLB (FR-CLB-02)
       description: |
         Chỉ ban chủ nhiệm (`allowedActions` có `EDIT_CLUB`). Sửa tên, tên viết tắt, lĩnh vực, mô tả, liên hệ công khai,
-        nội quy (văn bản thuần, tối đa 5000 ký tự), cờ thu thập MSSV. `contactUrl` chỉ nhận `http://`, `https://`;
-        SĐT 10–11 chữ số bắt đầu bằng 0. Tắt thu thập MSSV thì MSSV đã lưu không còn được trả về (SRS 3.5).
+        nội quy (văn bản thuần, tối đa 5000 ký tự), cờ dùng MSSV của thành viên. `contactUrl` chỉ nhận `http://`, `https://`;
+        SĐT 10–11 chữ số bắt đầu bằng 0. Lĩnh vực phải nằm trong danh sách cố định. Tắt cờ dùng MSSV thì MSSV, khoa, lớp
+        (lấy từ hồ sơ tài khoản) không còn được trả về trong dữ liệu của CLB (SRS 3.5).
         Lỗi: 400 `VALIDATION`; 403 `NOT_A_MEMBER`, `FORBIDDEN`; 404 `CLUB_NOT_FOUND`; 409 `VERSION_CONFLICT`.
       security:
         - sessionCookie: []
@@ -988,187 +1084,6 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
-  /clubs/{clubId}/permission-matrix:
-    get:
-      tags: [ORG]
-      operationId: getPermissionMatrix
-      summary: Bảng phân quyền theo chức vụ của CLB (FR-ORG-05)
-      description: |
-        Ban chủ nhiệm xem được. Mỗi ô có trạng thái với người xem: `LOCKED` (BR-ACL-04, 05, kèm lý do), `OWN_ROLE` (chức vụ
-        người xem đang giữ, BR-ACL-03), `NOT_APPLICABLE` (vô nghĩa với phạm vi của chức vụ, BR-ACL-02), `EDITABLE`.
-        `allowedActions` có `EDIT`, `RESET` khi người xem có quyền chỉnh bảng phân quyền. Quyền xem thông tin (SRS 3.5) không nằm ở đây.
-        Lỗi: 403 `NOT_A_MEMBER`, `FORBIDDEN`.
-      parameters:
-        - $ref: '#/components/parameters/ClubId'
-      responses:
-        '200':
-          description: Bảng phân quyền.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/PermissionMatrix' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-    put:
-      tags: [ORG]
-      operationId: updatePermissionMatrix
-      summary: Sửa nhiều ô bảng phân quyền một lần (FR-ORG-05)
-      description: |
-        Tất cả hoặc không gì. Thứ tự kiểm: quyền chỉnh bảng phân quyền (403) → hàng của chức vụ người gọi đang giữ (403 `OWN_ROLE`) →
-        version (409) → ô khóa hoặc không áp dụng (422 `PERMISSION_LOCKED`, `errors[]` theo `changes[i]`). Ô trở về mặc định thì
-        bỏ bản ghi khác mặc định. Mỗi ô đổi ghi nhật ký trước, sau (BR-DATA-03); người đang giữ chức vụ bị đổi nhận một thông báo
-        gộp theo chức vụ (R-02). Có hiệu lực ngay: lần đọc sau mọi `allowedActions` tính theo bảng phân quyền mới.
-        Lỗi: 400 `VALIDATION`; 403 `NOT_A_MEMBER`, `FORBIDDEN`, `OWN_ROLE`; 409 `VERSION_CONFLICT`; 422 `PERMISSION_LOCKED`.
-      security:
-        - sessionCookie: []
-          csrfHeader: []
-      parameters:
-        - $ref: '#/components/parameters/ClubId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/UpdatePermissionMatrixRequest' }
-      responses:
-        '200':
-          description: Bảng phân quyền sau khi sửa.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/PermissionMatrix' }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '409': { $ref: '#/components/responses/Conflict' }
-        '422': { $ref: '#/components/responses/UnprocessableEntity' }
-  /clubs/{clubId}/permission-matrix/reset:
-    post:
-      tags: [ORG]
-      operationId: resetPermissionMatrix
-      summary: Khôi phục bảng phân quyền về mặc định (FR-ORG-05)
-      description: |
-        Đưa mọi ô người gọi sửa được về mặc định; hàng của chức vụ người gọi đang giữ giữ nguyên, số ô còn lệch ở
-        `changedFromDefault`. Ghi nhật ký từng ô, thông báo như khi sửa.
-        Lỗi: 403 `NOT_A_MEMBER`, `FORBIDDEN`; 409 `VERSION_CONFLICT`.
-      security:
-        - sessionCookie: []
-          csrfHeader: []
-      parameters:
-        - $ref: '#/components/parameters/ClubId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/VersionOnly' }
-      responses:
-        '200':
-          description: Bảng phân quyền sau khi khôi phục.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/PermissionMatrix' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '409': { $ref: '#/components/responses/Conflict' }
-  /clubs/{clubId}/permission-matrix/changes:
-    get:
-      tags: [ORG]
-      operationId: listPermissionMatrixChanges
-      summary: Thay đổi gần đây của bảng phân quyền (FR-ORG-05)
-      description: Ban chủ nhiệm xem được; mới nhất trước, giá trị trước và sau của từng ô. Lỗi 403 `NOT_A_MEMBER`, `FORBIDDEN`.
-      parameters:
-        - $ref: '#/components/parameters/ClubId'
-        - $ref: '#/components/parameters/Page'
-        - $ref: '#/components/parameters/Size'
-      responses:
-        '200':
-          description: Trang thay đổi.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/PermissionMatrixChangePage' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-  /clubs/{clubId}/presidency-transfer-request:
-    get:
-      tags: [ACC]
-      operationId: getPresidencyTransferOverview
-      summary: Điều kiện và yêu cầu chuyển quyền Chủ nhiệm của CLB (FR-ACC-08)
-      description: |
-        Mọi thành viên xem được. `boardInactive` khi mọi người giữ chức ban chủ nhiệm không đăng nhập quá 30 ngày (tham số hệ
-        thống) hoặc không còn ai giữ chức. `request` là yêu cầu đang chờ của CLB, không có thì yêu cầu gần nhất của người xem;
-        lý do, ghi chú xử lý chỉ người gửi nhận.
-        Lỗi: 403 `NOT_A_MEMBER`.
-      parameters:
-        - $ref: '#/components/parameters/ClubId'
-      responses:
-        '200':
-          description: Điều kiện và yêu cầu.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/PresidencyTransferOverview' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-  /clubs/{clubId}/presidency-transfer-requests:
-    post:
-      tags: [ACC]
-      operationId: requestPresidencyTransfer
-      summary: Yêu cầu Admin chuyển quyền Chủ nhiệm (FR-ACC-08)
-      description: |
-        Chỉ thành viên Chính thức. Lưu kết quả kiểm ban chủ nhiệm lúc gửi.
-        Lỗi: 400 `VALIDATION` (lý do 10–1000 ký tự); 403 `NOT_A_MEMBER`, `FORBIDDEN`; 409 `TRANSFER_REQUEST_EXISTS`;
-        422 `BOARD_ACTIVE`.
-      security:
-        - sessionCookie: []
-          csrfHeader: []
-      parameters:
-        - $ref: '#/components/parameters/ClubId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [reason]
-              properties:
-                reason: { type: string, minLength: 10, maxLength: 1000 }
-      responses:
-        '201':
-          description: Yêu cầu vừa gửi.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/MemberTransferRequest' }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '409': { $ref: '#/components/responses/Conflict' }
-        '422': { $ref: '#/components/responses/UnprocessableEntity' }
-  /clubs/{clubId}/presidency-transfer-requests/{requestId}/cancellation:
-    post:
-      tags: [ACC]
-      operationId: cancelPresidencyTransfer
-      summary: Hủy yêu cầu chuyển quyền (FR-ACC-08)
-      description: |
-        Chỉ người gửi, chỉ khi yêu cầu còn chờ.
-        Lỗi: 403 `NOT_A_MEMBER`, `FORBIDDEN`; 404 `TRANSFER_REQUEST_NOT_FOUND`; 409 `VERSION_CONFLICT`; 422 `TRANSFER_NOT_PENDING`.
-      security:
-        - sessionCookie: []
-          csrfHeader: []
-      parameters:
-        - $ref: '#/components/parameters/ClubId'
-        - $ref: '#/components/parameters/RequestId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/VersionOnly' }
-      responses:
-        '200':
-          description: Yêu cầu sau khi hủy.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/MemberTransferRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
-        '422': { $ref: '#/components/responses/UnprocessableEntity' }
   /clubs/{clubId}/settings:
     get:
       tags: [CLB]
@@ -1177,7 +1092,7 @@ paths:
       description: |
         Các tham số cấp CLB đang dùng (SRS 9.2): bước thử việc, hạn liên kết mời, hạn hủy đăng ký, hạn xác nhận lại khi dời giờ,
         số phút mở điểm danh trước giờ, chu kỳ đổi mã QR, nhắc hạn công việc, ngưỡng chi bắt buộc chứng từ, hạn quyết toán tạm ứng,
-        mốc học kỳ cho báo cáo. Chỉ người có quyền cấu hình CLB theo bảng phân quyền (mặc định là ban chủ nhiệm).
+        mốc học kỳ cho báo cáo. Chỉ người có quyền cấu hình CLB theo role của CLB (mặc định là ban chủ nhiệm).
         Lỗi: 403 `NOT_A_MEMBER`, `FORBIDDEN`; 404 `CLUB_NOT_FOUND`.
       parameters:
         - $ref: '#/components/parameters/ClubId'
@@ -1444,10 +1359,12 @@ paths:
       operationId: requestToJoin
       summary: Gửi yêu cầu gia nhập (FR-MEM-02)
       description: |
-        Tạo tư cách Chờ duyệt. Lời giới thiệu 10–500 ký tự; MSSV (5–20 chữ hoặc số) bắt buộc khi CLB thu thập.
+        Tạo tư cách Chờ duyệt. Lời giới thiệu 10–500 ký tự. CLB dùng MSSV thì MSSV lấy từ hồ sơ tài khoản; hồ sơ chưa có
+        MSSV thì 422 `STUDENT_INFO_MISSING`.
         Gửi từ trang lời mời thì kèm `invitationToken` (FR-MEM-01): vẫn tạo Chờ duyệt, ghi lại lời mời và tăng số lần dùng.
         Lỗi: 404 `CLUB_NOT_FOUND`; 400 `VALIDATION`; 403 `INVITATION_FOR_OTHER` (lời mời email của tài khoản khác);
-        409 `ALREADY_MEMBER` khi đang có tư cách hoạt động (BR-MEM-01); 422 `INVITATION_NOT_ACTIVE` (mã sai, hết hạn, đã thu hồi, đã dùng).
+        409 `ALREADY_MEMBER` khi đang có tư cách hoạt động (BR-MEM-01); 422 `INVITATION_NOT_ACTIVE` (mã sai, hết hạn, đã thu hồi, đã dùng),
+        `STUDENT_INFO_MISSING`.
       security:
         - sessionCookie: []
           csrfHeader: []
@@ -1495,7 +1412,7 @@ paths:
       operationId: listInvitations
       summary: Lời mời gia nhập của CLB (FR-MEM-01)
       description: |
-        Người có quyền quản lý thành viên theo bảng phân quyền (mặc định ban chủ nhiệm). Mới nhất trước; lọc theo trạng thái suy ra.
+        Người có quyền quản lý thành viên theo role của CLB (mặc định ban chủ nhiệm). Mới nhất trước; lọc theo trạng thái suy ra.
         Lỗi: 400 `VALIDATION` (trạng thái lọc sai); 403 `NOT_A_MEMBER`, `FORBIDDEN`; 404 `CLUB_NOT_FOUND`.
       parameters:
         - $ref: '#/components/parameters/ClubId'
@@ -1669,7 +1586,8 @@ paths:
       summary: Danh sách thành viên (FR-MEM-04)
       description: |
         Mặc định gồm Thử việc, Chính thức, Tạm nghỉ; `status=LEFT` để xem người đã rời (không gồm yêu cầu bị từ chối).
-        `contact`, `studentId` là `null` với người không thuộc ban chủ nhiệm (SRS 3.5). Lỗi 403 `NOT_A_MEMBER`.
+        `contact` cần quyền xem SĐT, email (MEM-04), `studentId` cần quyền xem MSSV (MEM-01): ban chủ nhiệm với mọi thành viên,
+        Trưởng ban, Phó ban với thành viên ban mình (mục 1.6); không đủ quyền thì `null`. Lỗi 403 `NOT_A_MEMBER`.
       parameters:
         - $ref: '#/components/parameters/ClubId'
         - $ref: '#/components/parameters/Q'
@@ -1731,8 +1649,8 @@ paths:
       operationId: updateMemberInfo
       summary: Sửa thông tin thành viên trong CLB (FR-MEM-05)
       description: |
-        Người có quyền quản lý thành viên theo bảng phân quyền (mặc định ban chủ nhiệm). Gửi đủ bốn trường; chuỗi rỗng là xóa.
-        `studentId` bị bỏ qua khi CLB không thu thập MSSV. Mỗi trường đổi ghi một dòng `infoHistory`; không đổi gì thì
+        Người có quyền quản lý thành viên theo role của CLB (mặc định ban chủ nhiệm). Gửi đủ ba trường; chuỗi rỗng là xóa.
+        MSSV nằm ở hồ sơ tài khoản nên không sửa ở đây. Mỗi trường đổi ghi một dòng `infoHistory`; không đổi gì thì
         `version` giữ nguyên.
 
         Ngày gia nhập, chỉ kiểm khi khác giá trị đang lưu: ngày có thật, không sau hôm nay, không trước ngày thành lập CLB,
@@ -1740,9 +1658,9 @@ paths:
         sinh hoạt này (không tính trưởng tiểu ban là nhân sự CLB đồng tổ chức).
 
         Thứ tự kiểm: quyền → tồn tại → `version` → trạng thái → dữ liệu. Lỗi:
-        - 400 `VALIDATION` (lỗi theo ô `displayTitle`, `internalNote`, `studentId`, `joinedOn`; thiếu trường nào thì lỗi ở
+        - 400 `VALIDATION` (lỗi theo ô `displayTitle`, `internalNote`, `joinedOn`; thiếu trường nào thì lỗi ở
           trường đó, không coi là xóa).
-        - 403 `NOT_A_MEMBER`, `FORBIDDEN`.
+        - 403 `NOT_A_MEMBER`, `FORBIDDEN`, `LEVEL_TOO_HIGH` (người được sửa có cấp không thấp hơn thẩm quyền của người gọi, BR-ACL-04, 06).
         - 404 `MEMBER_NOT_FOUND`.
         - 409 `VERSION_CONFLICT`.
         - 422 `MEMBER_LEFT` (hồ sơ người đã rời giữ nguyên, BR-DATA-02).
@@ -1781,13 +1699,13 @@ paths:
 
         Lỗi:
         - 400 `VALIDATION`.
-        - 403 `NOT_A_MEMBER`, `FORBIDDEN`.
+        - 403 `NOT_A_MEMBER`, `FORBIDDEN`, `LEVEL_TOO_HIGH` (đổi trạng thái hoặc đưa ra người có cấp không thấp hơn thẩm quyền, BR-ACL-04, 06).
         - 404 `MEMBER_NOT_FOUND`.
         - 409 `VERSION_CONFLICT`.
         - 422 `INVALID_TRANSITION` (ngoài bảng ST-MEM), `SELF_TRANSITION` (tự chuyển cho mình),
           `HOLDS_STANDING_POSITION` (cho tạm nghỉ khi còn chức vụ thường trực, BR-MEM-05),
           `HANDOVER_APPOINTEE` (cho tạm nghỉ người có trong kết quả bầu của phiên bàn giao đang mở, BR-MEM-05),
-          `LAST_PRESIDENT` (đưa Chủ nhiệm cuối cùng ra, BR-ORG-02).
+          `LAST_PRESIDENT` (đưa ra người cuối cùng giữ role có quyền Sửa role và Gán chức vụ, BR-ORG-02).
       security:
         - sessionCookie: []
           csrfHeader: []
@@ -1938,7 +1856,7 @@ paths:
       operationId: listLeaveRequests
       summary: Yêu cầu tạm nghỉ (FR-MEM-07)
       description: |
-        Người có quyền quản lý thành viên theo bảng phân quyền (mặc định ban chủ nhiệm). `status=PENDING` (mặc định, cũ trước)
+        Người có quyền quản lý thành viên theo role của CLB (mặc định ban chủ nhiệm). `status=PENDING` (mặc định, cũ trước)
         hoặc `DECIDED` (đã xử lý, mới nhất trước). Lỗi 403 `NOT_A_MEMBER`, `FORBIDDEN`.
       parameters:
         - $ref: '#/components/parameters/ClubId'
@@ -2002,7 +1920,7 @@ paths:
       operationId: transferDepartment
       summary: Chuyển ban chính (FR-MEM-10)
       description: |
-        Người có quyền quản lý thành viên theo bảng phân quyền (mặc định ban chủ nhiệm). Chuyển 1–50 người sang một ban đang
+        Người có quyền quản lý thành viên theo role của CLB (mặc định ban chủ nhiệm). Chuyển 1–50 người sang một ban đang
         hoạt động, tất cả hoặc không ai. Ban cũ kết thúc ngày hôm qua, ban mới bắt đầu hôm nay (BR-MEM-06); công việc ở ban
         cũ giữ nguyên. Người được chuyển nhận thông báo `MEMBERSHIP`.
 
@@ -2115,14 +2033,14 @@ paths:
         - `REASSIGN` (việc): việc đang làm đổi người làm (người đó thôi là người phối hợp của việc), việc chờ nghiệm thu đổi người giao;
           ghi lịch sử việc "Giao lại cho … (thay … đã rời CLB)", báo người nhận (FR-NOT-02).
         - `APPOINT` (chức vụ): chức thường trực được cấp từ hôm nay tới hết nhiệm kỳ; đang bàn giao thì 422 `HANDOVER_IN_PROGRESS`,
-          nhiệm kỳ quá hạn thì 422 `TERM_OVERDUE`, Chủ nhiệm, Phó chủ nhiệm chỉ Chủ nhiệm, Phó chủ nhiệm chỉ định (403). Trưởng BTC thì thay
+          nhiệm kỳ quá hạn thì 422 `TERM_OVERDUE`, role không có cấp thấp hơn hẳn thẩm quyền Gán chức vụ thì 403 `LEVEL_TOO_HIGH`. Trưởng BTC thì thay
           từ hôm nay; trưởng tiểu ban thì thêm vào tiểu ban nếu chưa có, đã làm trưởng tiểu ban khác thì 422 `LEAD_TAKEN`.
         - `DISMISS` (chỉ chức vụ): không cần thay, bắt buộc `reason` 5–500 ký tự.
         Người được chọn phải thuộc danh sách ứng viên (`userId`, 400).
 
         Lỗi:
         - 400 `VALIDATION`.
-        - 403 `NOT_A_MEMBER`, `FORBIDDEN`.
+        - 403 `NOT_A_MEMBER`, `FORBIDDEN`, `LEVEL_TOO_HIGH`.
         - 404 `BACKLOG_NOT_FOUND`; dữ liệu gốc của mục không còn: `TASK_NOT_FOUND`, `POSITION_NOT_FOUND`, `EVENT_NOT_FOUND`, `NOT_FOUND`
           (tiểu ban).
         - 409 `VERSION_CONFLICT`.
@@ -2273,6 +2191,46 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/UnprocessableEntity' }
+  /clubs/{clubId}/personnel-changes:
+    get:
+      tags: [ORG]
+      operationId: listPersonnelChanges
+      summary: Lịch sử thay đổi nhân sự trong một nhiệm kỳ (BR-DATA-02, BR-DATA-03)
+      description: |
+        Gán role, thu hồi role, role hết hiệu lực khi đóng nhiệm kỳ, gia nhập, lên chính thức, tạm nghỉ, quay lại, tự rời,
+        bị đưa ra khỏi CLB và chuyển ban. Họ tên, tên role, tên ban lấy theo lúc thay đổi. Không có `termId` thì là nhiệm kỳ đang chạy.
+        Mới nhất trước, mặc định 20 dòng một trang; `people` là những người có thay đổi trong nhiệm kỳ, để lọc theo người.
+        `actor` để trống khi hệ thống tự làm. Cần quyền ORG-03.
+        Lỗi: 400 `VALIDATION` (loại, ngày sai, từ ngày sau đến ngày, nhiệm kỳ Chuẩn bị); 403 `NOT_A_MEMBER`, `FORBIDDEN`; 404 `TERM_NOT_FOUND`.
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - name: termId
+          in: query
+          schema: { type: string }
+        - name: kind
+          in: query
+          schema: { $ref: '#/components/schemas/PersonnelChangeKind' }
+        - name: userId
+          in: query
+          schema: { type: string }
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Trang thay đổi nhân sự.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PersonnelChangeList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /clubs/{clubId}/positions:
     get:
       tags: [ORG]
@@ -2308,6 +2266,15 @@ paths:
           in: query
           description: Tìm theo tên người giữ hoặc tên phạm vi, không phân biệt dấu.
           schema: { type: string }
+        - name: holding
+          in: query
+          description: |
+            Chỉ dùng khi không có `termId` của nhiệm kỳ đã đóng. `CURRENT` (mặc định) là chức vụ đang và sắp có hiệu lực;
+            `ENDED` là chức vụ đã kết thúc hoặc bị thu hồi trong nhiệm kỳ đang chạy, kèm `revokedOn` và lý do cho người được xem; `ALL` gồm cả hai.
+          schema:
+            type: string
+            enum: [CURRENT, ENDED, ALL]
+            default: CURRENT
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Size'
       responses:
@@ -2328,10 +2295,11 @@ paths:
         Chỉ ban chủ nhiệm; riêng chức Chủ nhiệm, Phó chủ nhiệm chỉ Chủ nhiệm, Phó chủ nhiệm đang giữ chức gán được.
         Người được gán phải là thành viên Chính thức; trưởng, phó ban phải thuộc đúng ban (BR-ORG-01).
         `startOn`, `endOn` nằm trong nhiệm kỳ Đang chạy (BR-ORG-03).
-        Lỗi: 400 `VALIDATION`; 403 `NOT_A_MEMBER`, `FORBIDDEN`; 409 `ALREADY_HOLDS`; 422 `NO_RUNNING_TERM`,
+        Role được gán phải có cấp thấp hơn hẳn thẩm quyền Gán chức vụ của người gọi; role cấp 1 chỉ đổi qua bàn giao (BR-ACL-04).
+        Lỗi: 400 `VALIDATION`; 403 `NOT_A_MEMBER`, `FORBIDDEN`, `LEVEL_TOO_HIGH`; 409 `ALREADY_HOLDS`; 422 `NO_RUNNING_TERM`, `ROLE_MISSING` (CLB đã xóa role mẫu),
         `HANDOVER_IN_PROGRESS` (đang bàn giao: người của nhiệm kỳ mới ghi ở kết quả bầu, FR-TERM-03),
         `TERM_OVERDUE` (nhiệm kỳ đã quá ngày kết thúc mà chưa bàn giao: bắt đầu bàn giao, khai báo nhiệm kỳ mới trước nếu chưa có).
-        Thứ tự kiểm: chức vụ hợp lệ, quyền gán Chủ nhiệm/Phó chủ nhiệm, `HANDOVER_IN_PROGRESS`, `TERM_OVERDUE`, rồi mới tới ngày và người.
+        Thứ tự kiểm: chức vụ hợp lệ, cấp của role, `HANDOVER_IN_PROGRESS`, `TERM_OVERDUE`, rồi mới tới ngày và người.
       security:
         - sessionCookie: []
           csrfHeader: []
@@ -2359,18 +2327,23 @@ paths:
       operationId: listPositionCandidates
       summary: Người đủ điều kiện nhận chức vụ (FR-ORG-02)
       description: |
-        Chỉ ban chủ nhiệm; với chức Chủ nhiệm, Phó chủ nhiệm thì chỉ Chủ nhiệm, Phó chủ nhiệm đang giữ chức.
-        Thành viên Chính thức; với trưởng, phó ban phải thuộc đúng ban (BR-ORG-01); bỏ người đang giữ chức vụ đó ở phạm vi đó. Lỗi: 400 `VALIDATION` (chức vụ, phạm vi sai); 403 `NOT_A_MEMBER`, `FORBIDDEN`.
+        Cần quyền Gán chức vụ; role được gán phải có cấp thấp hơn hẳn thẩm quyền của người gọi (BR-ACL-04).
+        Thành viên Chính thức; với trưởng, phó ban phải thuộc đúng ban (BR-ORG-01); bỏ người đang giữ chức vụ đó ở phạm vi đó. Lỗi: 400 `VALIDATION` (chức vụ, phạm vi sai); 403 `NOT_A_MEMBER`, `FORBIDDEN`, `LEVEL_TOO_HIGH`.
       parameters:
         - $ref: '#/components/parameters/ClubId'
         - name: role
           in: query
           required: true
-          schema: { $ref: '#/components/schemas/StandingRole' }
+          schema: { $ref: '#/components/schemas/AssignableRole' }
+        - name: roleId
+          in: query
+          required: false
+          description: Bắt buộc khi `role` là `CUSTOM`.
+          schema: { type: string }
         - name: scopeId
           in: query
           required: true
-          description: '`clubId` với chức vụ ban chủ nhiệm; id ban với trưởng, phó ban.'
+          description: '`clubId` với role phạm vi CLB; id ban với role phạm vi ban.'
           schema: { type: string }
       responses:
         '200':
@@ -2383,6 +2356,287 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /clubs/{clubId}/assignable-roles:
+    get:
+      tags: [ORG]
+      operationId: listAssignableRoles
+      summary: Role gán được ở Cơ cấu (FR-ORG-02)
+      description: |
+        Cần ORG-11. Role phạm vi CLB hoặc ban, gồm role mẫu thường trực và role tự tạo, có cấp thấp hơn hẳn thẩm quyền gán của
+        người gọi (BR-ACL-04). Sắp theo cấp. Lỗi: 403 `NOT_A_MEMBER`, `FORBIDDEN`.
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+      responses:
+        '200':
+          description: Danh sách role gán được.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/AssignableRoleOption' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /permission-catalog:
+    get:
+      tags: [ORG]
+      operationId: getPermissionCatalog
+      summary: Danh mục quyền nhỏ cố định (mục 2.2)
+      description: Mọi người đã đăng nhập xem được. Mỗi quyền có mã, module, thao tác, quyền phụ thuộc và các loại phạm vi gán được (BR-ACL-05).
+      responses:
+        '200':
+          description: Module và quyền theo thứ tự danh mục.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PermissionCatalog' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /clubs/{clubId}/roles:
+    get:
+      tags: [ORG]
+      operationId: listRoles
+      summary: Role của CLB (FR-ORG-05, BR-ACL-09)
+      description: |
+        Người có ORG-04 thấy mọi role kèm `grantable` (quyền người gọi đang có ở phạm vi CLB); thành viên khác chỉ thấy role
+        mình đang giữ. `authority` là thẩm quyền theo từng thao tác (BR-ACL-04). Lỗi: 403 `NOT_A_MEMBER`.
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+      responses:
+        '200':
+          description: Role sắp theo cấp rồi theo tên.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RoleList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [ORG]
+      operationId: createRole
+      summary: Tạo role (FR-ORG-05)
+      description: |
+        Cần ORG-05. Cấp phải thấp hơn hẳn thẩm quyền tạo role (BR-ACL-04); chỉ bật quyền mình đang có (BR-ACL-02); quyền phải
+        gán được ở loại phạm vi (BR-ACL-05) và đủ quyền phụ thuộc (BR-ACL-08). Ghi nhật ký `CREATE_ROLE` (BR-DATA-03).
+        Lỗi: 400 `VALIDATION`; 403 `NOT_A_MEMBER`, `FORBIDDEN`, `LEVEL_TOO_HIGH`.
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RoleRequest' }
+      responses:
+        '201':
+          description: Role vừa tạo.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RoleView' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /clubs/{clubId}/roles/{roleId}:
+    patch:
+      tags: [ORG]
+      operationId: updateRole
+      summary: Sửa role (FR-ORG-05)
+      description: |
+        Cần ORG-06 và cấp role thấp hơn hẳn thẩm quyền sửa role. Role mình đang giữ chỉ được thêm quyền, không tắt quyền, không
+        đổi cấp (BR-ACL-07). Phải còn người giữ role có cả ORG-06 và ORG-11 (BR-ORG-02). Ghi nhật ký `UPDATE_ROLE` với giá trị
+        trước, sau; báo người giữ role khi quyền hoặc cấp đổi. Lỗi: 400 `VALIDATION`; 403 `FORBIDDEN`, `LEVEL_TOO_HIGH`,
+        `OWN_ROLE`; 404 `ROLE_NOT_FOUND`; 409 `VERSION_CONFLICT`; 422 `LAST_ROLE_ADMIN`.
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - name: roleId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateRoleRequest' }
+      responses:
+        '200':
+          description: Role sau khi sửa.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RoleView' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+  /clubs/{clubId}/roles/{roleId}/archiving:
+    post:
+      tags: [ORG]
+      operationId: archiveRole
+      summary: Xóa role (lưu trữ) (FR-ORG-05, BR-ACL-09)
+      description: |
+        Cần ORG-07, cấp role thấp hơn hẳn thẩm quyền, không phải role mình giữ và không còn ai giữ. Role được lưu trữ để chức vụ
+        cũ còn tra cứu được (BR-DATA-01). Ghi nhật ký `ARCHIVE_ROLE`. Lỗi: 403 `FORBIDDEN`, `LEVEL_TOO_HIGH`, `OWN_ROLE`;
+        404 `ROLE_NOT_FOUND`; 409 `VERSION_CONFLICT`; 422 `ROLE_IN_USE`.
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - name: roleId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [version]
+                properties:
+                  version: { type: integer }
+      responses:
+        '204': { description: Đã lưu trữ. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+  /clubs/{clubId}/roles/template-restoration:
+    post:
+      tags: [ORG]
+      operationId: restoreRoleTemplates
+      summary: Khôi phục role mẫu còn thiếu (BR-ACL-09)
+      description: |
+        Cần ORG-07. Tạo lại bản sao role mẫu CLB đang thiếu mà người gọi có thẩm quyền (cấp role mẫu thấp hơn hẳn thẩm quyền).
+        Ghi nhật ký `RESTORE_ROLE_TEMPLATE`. Lỗi: 403 `FORBIDDEN`; 422 `NOTHING_TO_RESTORE`.
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+      responses:
+        '200':
+          description: Danh sách role sau khi khôi phục.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RoleList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+  /clubs/{clubId}/permission-groups:
+    get:
+      tags: [ORG]
+      operationId: listPermissionGroups
+      summary: Nhóm quyền của CLB (FR-ORG-08)
+      description: 'Cần ORG-04. `usableCodes` là các quyền trong nhóm người gọi dùng được khi tạo role. Lỗi: 403 `NOT_A_MEMBER`, `FORBIDDEN`.'
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+      responses:
+        '200':
+          description: Nhóm quyền sắp theo tên.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/PermissionGroupView' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [ORG]
+      operationId: createPermissionGroup
+      summary: Tạo nhóm quyền (FR-ORG-08)
+      description: 'Cần ORG-08; chỉ gom quyền mình đang có (BR-ACL-02). Ghi nhật ký `CREATE_PERMISSION_GROUP`. Lỗi: 400 `VALIDATION`; 403 `FORBIDDEN`.'
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PermissionGroupRequest' }
+      responses:
+        '201':
+          description: Nhóm quyền vừa tạo.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PermissionGroupView' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /clubs/{clubId}/permission-groups/{groupId}:
+    patch:
+      tags: [ORG]
+      operationId: updatePermissionGroup
+      summary: Sửa nhóm quyền (FR-ORG-09)
+      description: 'Cần ORG-09; chỉ thêm, bỏ quyền mình đang có. Ghi nhật ký `UPDATE_PERMISSION_GROUP`. Lỗi: 400 `VALIDATION`; 403 `FORBIDDEN`; 404 `GROUP_NOT_FOUND`; 409 `VERSION_CONFLICT`.'
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - name: groupId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/PermissionGroupRequest'
+                - type: object
+                  required: [version]
+                  properties:
+                    version: { type: integer }
+      responses:
+        '200':
+          description: Nhóm quyền sau khi sửa.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PermissionGroupView' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /clubs/{clubId}/permission-groups/{groupId}/archiving:
+    post:
+      tags: [ORG]
+      operationId: archivePermissionGroup
+      summary: Xóa nhóm quyền (lưu trữ) (FR-ORG-10)
+      description: 'Cần ORG-10. Role đã tạo từ nhóm không đổi. Ghi nhật ký `ARCHIVE_PERMISSION_GROUP`. Lỗi: 403 `FORBIDDEN`; 404 `GROUP_NOT_FOUND`; 409 `VERSION_CONFLICT`.'
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - name: groupId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [version]
+                properties:
+                  version: { type: integer }
+      responses:
+        '204': { description: Đã lưu trữ. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /clubs/{clubId}/effective-permissions:
+    get:
+      tags: [ORG]
+      operationId: getEffectivePermissions
+      summary: Quyền hiệu lực của một thành viên (mục 2.2)
+      description: |
+        Hợp quyền các role đang hiệu lực của người đó; mỗi quyền kèm các role cho quyền. Không có `userId` là của chính người gọi;
+        xem người khác cần ORG-04. Lỗi: 403 `NOT_A_MEMBER`, `FORBIDDEN`; 404 `MEMBER_NOT_FOUND`.
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - name: userId
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        '200':
+          description: Role đang giữ và quyền hiệu lực.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EffectivePermissions' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /clubs/{clubId}/positions/{positionId}/revocation:
     post:
       tags: [ORG]
@@ -2395,11 +2649,12 @@ paths:
 
         Lỗi:
         - 400 `VALIDATION` (lý do từ 5 ký tự; `handoverOn` từ hôm nay đến hết hạn chức vụ).
-        - 403 `NOT_A_MEMBER`, `FORBIDDEN`.
+        - 403 `NOT_A_MEMBER`, `FORBIDDEN`, `LEVEL_TOO_HIGH` (tự thu hồi role không thấp hơn cấp của mình, thu hồi người cấp không thấp hơn thẩm quyền,
+          hoặc role cấp 1 giữa nhiệm kỳ; BR-ACL-04, 07).
         - 404 `POSITION_NOT_FOUND`.
         - 409 `VERSION_CONFLICT`.
         - 422 `EVENT_POSITION` (chức vụ sự kiện đổi ở trang sự kiện), `INVALID_TRANSITION` (đã kết thúc),
-          `LAST_PRESIDENT` (các Chủ nhiệm còn lại không phủ kín mọi ngày đến hết nhiệm kỳ, BR-ORG-02).
+          `LAST_PRESIDENT` (những người còn lại giữ role có quyền Sửa role và Gán chức vụ không phủ kín mọi ngày đến hết nhiệm kỳ, BR-ORG-02).
       security:
         - sessionCookie: []
           csrfHeader: []
@@ -2943,6 +3198,8 @@ paths:
         - $ref: '#/components/parameters/TaskPriorityFilter'
         - $ref: '#/components/parameters/TaskDueFilter'
         - $ref: '#/components/parameters/TaskEventFilter'
+        - $ref: '#/components/parameters/TaskDepartmentFilter'
+        - $ref: '#/components/parameters/TaskAssigneeFilter'
         - $ref: '#/components/parameters/Q'
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Size'
@@ -3001,6 +3258,24 @@ paths:
                 items: { $ref: '#/components/schemas/AssignableScope' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /clubs/{clubId}/task-facets:
+    get:
+      tags: [TASK]
+      operationId: getClubTaskFacets
+      summary: Giá trị lọc Công việc của CLB (FR-TASK-02)
+      description: |
+        Ban, người thực hiện (người chính và người phối hợp) và sự kiện có trong các việc người gọi được xem ở CLB,
+        cùng phạm vi xem với `GET /clubs/{clubId}/tasks`. Lỗi 403 `NOT_A_MEMBER`.
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+      responses:
+        '200':
+          description: Giá trị lọc.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClubTaskFacets' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /clubs/{clubId}/tasks/{taskId}:
     get:
       tags: [TASK]
@@ -3024,7 +3299,7 @@ paths:
       operationId: updateTask
       summary: Đổi người chính, người phối hợp hoặc hạn (FR-TASK-05)
       description: |
-        Chỉ người giao. Đổi người cần thêm quyền giao việc ở phạm vi của việc theo bảng phân quyền và phạm vi còn hoạt động; đổi hạn thì không.
+        Chỉ người giao. Đổi người cần thêm quyền giao việc ở phạm vi của việc theo role của CLB và phạm vi còn hoạt động; đổi hạn thì không.
         Trạng thái việc giữ nguyên. Mỗi trường đổi ghi một `TaskChange` (giá trị cũ, mới, lý do) và báo người liên quan.
         Người chính, người phối hợp mới phải là thành viên đang hoạt động của phạm vi (BR-TASK-01, BR-MEM-05); người phối hợp cũ được giữ.
         Đổi hạn không xóa lịch sử quá hạn đã ghi (BR-TASK-03). Thứ tự kiểm: quyền → version → trạng thái → giá trị.
@@ -3355,7 +3630,8 @@ paths:
         - `APPROVE`: ban chủ nhiệm; `leadUserId` mặc định là người đề xuất (FR-EVT-03). Quỹ sự kiện được tạo từ lúc này.
         - `REJECT`: ban chủ nhiệm, bắt buộc lý do, sự kiện về Dự thảo.
         - `OPEN_REGISTRATION`: Trưởng BTC hoặc ban chủ nhiệm.
-        - `CANCEL`: ban chủ nhiệm, bắt buộc lý do; chỉ trước khi sự kiện diễn ra. Chức vụ sự kiện hết hiệu lực; quỹ sự kiện còn mở để quyết toán.
+        - `CANCEL`: ban chủ nhiệm, bắt buộc lý do; chỉ trước khi sự kiện diễn ra. Chức vụ sự kiện hết hiệu lực; quỹ sự kiện còn mở để quyết toán
+          nhưng chỉ nhận khoản chi `REFUND`, không nhận tạm ứng mới; khoản đã duyệt vẫn ghi sổ hoặc hủy được, tạm ứng vẫn quyết toán được.
         - `CLOSE`: ban chủ nhiệm hoặc Trưởng BTC, khi sự kiện Đã kết thúc và quỹ sự kiện Đã quyết toán (BR-EVT-05; quyết toán
           quỹ qua `POST /clubs/{clubId}/funds/{fundId}/transitions` không đổi trạng thái sự kiện). Mọi chức vụ trong sự kiện
           hết hiệu lực, hồ sơ sự kiện chỉ đọc. Kiểm theo thứ tự: Đã kết thúc, quyền, còn tạm ứng mở ở quỹ sự kiện (422
@@ -3433,6 +3709,43 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+  /clubs/{clubId}/events/{eventId}/cover:
+    post:
+      tags: [EVT]
+      operationId: uploadEventCover
+      summary: Đổi ảnh bìa sự kiện
+      description: |
+        Người có `CHANGE_COVER`: ban chủ nhiệm và Trưởng BTC (mã quyền EVT-02 ở phạm vi sự kiện), khi sự kiện chưa Đã đóng, chưa Đã hủy.
+        Trường `file`: JPG, PNG (đuôi tệp và kiểu khớp nhau), tối đa 15 MB (IF-05). Tăng `version` của sự kiện.
+        Lỗi: 400 `VALIDATION` (thiếu tệp), `INVALID_FILE`; 403 `FORBIDDEN`; 404 `EVENT_NOT_FOUND`; 422 `EVENT_READ_ONLY`.
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - $ref: '#/components/parameters/EventId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  contentMediaType: application/octet-stream
+      responses:
+        '200':
+          description: Sự kiện với ảnh bìa mới.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EventDetail' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/UnprocessableEntity' }
   /clubs/{clubId}/events/{eventId}/report:
     get:
@@ -4268,7 +4581,7 @@ paths:
       tags: [DOC]
       operationId: listDocumentScopes
       summary: Nơi tôi được tải tài liệu lên (FR-DOC-01)
-      description: Theo quyền `MANAGE_DOCUMENTS` của bảng phân quyền và phạm vi chức vụ (CLB, ban đang hoạt động, sự kiện còn hoạt động). Rỗng khi không tải lên được. Lỗi 403 `NOT_A_MEMBER`.
+      description: Theo quyền `MANAGE_DOCUMENTS` của role và phạm vi chức vụ (CLB, ban đang hoạt động, sự kiện còn hoạt động). Rỗng khi không tải lên được. Lỗi 403 `NOT_A_MEMBER`.
       parameters:
         - $ref: '#/components/parameters/ClubId'
       responses:
@@ -4681,8 +4994,8 @@ paths:
       summary: Nộp đơn (FR-REC-02, ST-APP)
       description: |
         Cần đăng nhập. Mỗi đợt một đơn, tính cả đơn đã rút.
-        - 1–3 nguyện vọng khác nhau trong các ban có chỉ tiêu (`choices`), câu hỏi bắt buộc phải trả lời (tối đa 2000 ký tự),
-          MSSV 5–20 chữ hoặc số khi CLB thu thập MSSV (`studentId`). Lỗi câu trả lời dạng `answers[i].text` theo thứ tự câu hỏi.
+        - 1–3 nguyện vọng khác nhau trong các ban có chỉ tiêu (`choices`), câu hỏi bắt buộc phải trả lời (tối đa 2000 ký tự).
+          CLB dùng MSSV mà hồ sơ chưa có MSSV thì 422 `STUDENT_INFO_MISSING`. Lỗi câu trả lời dạng `answers[i].text` theo thứ tự câu hỏi.
 
         Lỗi:
         - 400 `VALIDATION`.
@@ -5376,6 +5689,82 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /clubs/{clubId}/task-timeline:
+    get:
+      tags: [TASK]
+      operationId: getTaskTimeline
+      summary: Timeline tiến độ công việc (FR-TASK-10)
+      description: |
+        Việc trong một phạm vi (cả CLB, một ban hoặc một sự kiện) có khoảng từ `startAt` tới `dueAt` chạm khoảng ngày `from`–`to`
+        (ngày theo giờ Việt Nam, tối đa 92 ngày), mọi trạng thái, xếp theo thời điểm bắt đầu rồi hạn. Bỏ việc của sự kiện đã đóng, hủy
+        và việc người gọi không xem được. `prerequisiteIds` chỉ gồm việc tiền đề có trong danh sách trả về.
+        Phạm vi được xem theo quyền xem timeline (TASK-07): ban chủ nhiệm cả CLB, mọi ban và sự kiện còn hoạt động; Trưởng ban,
+        Phó ban ban mình; Trưởng BTC sự kiện mình. Thiếu `scopeType` thì lấy phạm vi đầu tiên; `scopes` liệt kê mọi phạm vi được xem.
+        Lỗi: 403 `NOT_A_MEMBER`, `FORBIDDEN` (không có phạm vi nào); 400 `VALIDATION` (phạm vi, khoảng ngày); 404 `SCOPE_NOT_FOUND`;
+        403 `FORBIDDEN` (phạm vi không được xem).
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - name: scopeType
+          in: query
+          schema: { type: string, enum: [CLUB, DEPARTMENT, EVENT] }
+        - name: scopeId
+          in: query
+          description: Bắt buộc với `DEPARTMENT`, `EVENT`.
+          schema: { type: string }
+        - name: from
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          required: true
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Timeline của phạm vi.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaskTimeline' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /clubs/{clubId}/task-timeline/export:
+    get:
+      tags: [TASK]
+      operationId: exportTaskTimeline
+      summary: Xuất timeline ra Excel (FR-TASK-10, FR-RPT-07)
+      description: |
+        Cùng quyền, phạm vi, khoảng ngày với `GET /clubs/{clubId}/task-timeline`, thêm bộ lọc đang xem. Sheet có cột Việc, Phạm vi,
+        Người chính, Trạng thái, Bắt đầu, Hạn, Việc tiền đề, rồi mỗi ngày một cột; ô của ngày nằm trong khoảng thực hiện được tô màu
+        theo trạng thái, việc quá hạn tô đỏ. Có họ tên thành viên nên ghi nhật ký xuất (BR-DATA-03).
+        Lỗi như timeline; 400 `VALIDATION` khi `format` khác `xlsx` hoặc `status` sai.
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - name: format
+          in: query
+          required: true
+          schema: { type: string, enum: [xlsx] }
+        - { name: scopeType, in: query, schema: { type: string, enum: [CLUB, DEPARTMENT, EVENT] } }
+        - { name: scopeId, in: query, schema: { type: string } }
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - name: status
+          in: query
+          description: OPEN (mặc định, việc còn làm), ALL, hoặc một trạng thái việc.
+          schema: { type: string, enum: [OPEN, ALL, ASSIGNED, IN_PROGRESS, PENDING_REVIEW, DONE, CANCELLED] }
+        - { name: ownerId, in: query, description: Chỉ việc người này là người chính., schema: { type: string } }
+        - { name: overdue, in: query, description: true thì chỉ việc quá hạn., schema: { type: boolean } }
+      responses:
+        '200':
+          description: Tệp Excel; tên tệp ở `Content-Disposition`.
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /me/notification-preferences:
     get:
       tags: [ACC]
@@ -6042,6 +6431,47 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/UnprocessableEntity' }
+  /clubs/{clubId}/sessions/{sessionId}/attendance/export:
+    get:
+      tags: [ATT]
+      operationId: exportSessionAttendance
+      summary: Xuất danh sách điểm danh của buổi (FR-RPT-07)
+      description: |
+        Người phụ trách buổi có quyền Xuất danh sách điểm danh (ATT-08) ở phạm vi của buổi (CLB hoặc ban). Có trong `allowedActions` của danh sách là `EXPORT`.
+        Lọc `status`: `PRESENT` có mặt (gồm đi muộn), `ABSENT` vắng (có phép và không phép), `ALL` tất cả (kể cả chưa điểm danh).
+        Cột: STT, Họ tên, MSSV, Khoa, Lớp, Ban, Trạng thái, Thời điểm ghi nhận, Phương thức, Ghi chú (người phát sinh, có đơn xin phép, đã sửa sau khi chốt, khách mời).
+        MSSV, khoa, lớp chỉ có khi CLB dùng MSSV và người xuất được xem MSSV (MEM-01) của người đó; không ai được xem thì bỏ ba cột.
+        Đầu tệp: tên hoạt động, CLB, thời gian, địa điểm, bộ lọc, người xuất, thời điểm xuất; chưa chốt thì ghi "Chưa chốt".
+        Mỗi lần xuất ghi nhật ký `EXPORT_ATTENDANCE` (định dạng, bộ lọc, số dòng, có cột MSSV hay không; BR-DATA-03).
+
+        Lỗi:
+        - 400 `VALIDATION` (`format`, `status`).
+        - 403 `FORBIDDEN` (nêu các role có quyền), `NOT_A_MEMBER`.
+        - 404 `SESSION_NOT_FOUND`.
+        - 422 `SESSION_CANCELLED`.
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - $ref: '#/components/parameters/SessionId'
+        - name: status
+          in: query
+          schema: { type: string, enum: [PRESENT, ABSENT, ALL], default: ALL }
+        - name: format
+          in: query
+          required: true
+          schema: { type: string, enum: [xlsx, pdf] }
+      responses:
+        '200':
+          description: Tệp danh sách; tên tệp ở `Content-Disposition`.
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+            application/pdf:
+              schema: { type: string, format: binary }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
   /clubs/{clubId}/sessions/{sessionId}/attendance/records/{userId}:
     put:
       tags: [ATT]
@@ -6254,6 +6684,51 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AttendanceSheet' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+  /clubs/{clubId}/events/{eventId}/attendance/export:
+    get:
+      tags: [ATT]
+      operationId: exportEventAttendance
+      summary: Xuất danh sách điểm danh của một ngày sự kiện (FR-RPT-07)
+      description: |
+        Ban chủ nhiệm và Trưởng BTC (ATT-08 ở phạm vi sự kiện); nhân sự BTC khác xem được nhưng không xuất được. Có trong `allowedActions` của danh sách là `EXPORT`.
+        Lọc `status`: `PRESENT` có mặt (gồm đi muộn), `ABSENT` vắng (có phép và không phép), `ALL` tất cả (kể cả chưa điểm danh). Khách mời đã nhận chỗ đứng sau thành viên, ghi chú "Khách mời".
+        Cột: STT, Họ tên, MSSV, Khoa, Lớp, Ban, Trạng thái, Thời điểm ghi nhận, Phương thức, Ghi chú (người phát sinh, có đơn xin phép, đã sửa sau khi chốt, khách mời).
+        MSSV, khoa, lớp chỉ có khi CLB dùng MSSV và người xuất được xem MSSV (MEM-01) của người đó; không ai được xem thì bỏ ba cột.
+        Đầu tệp: tên hoạt động, CLB, thời gian, địa điểm, bộ lọc, người xuất, thời điểm xuất; chưa chốt thì ghi "Chưa chốt".
+        Mỗi lần xuất ghi nhật ký `EXPORT_ATTENDANCE` (định dạng, bộ lọc, số dòng, có cột MSSV hay không; BR-DATA-03).
+
+        Lỗi:
+        - 400 `VALIDATION` (`format`, `status`, ngày không thuộc sự kiện).
+        - 403 `FORBIDDEN` (nêu các role có quyền), `NOT_A_MEMBER`.
+        - 404 `EVENT_NOT_FOUND`.
+        - 422 `ATTENDANCE_UNAVAILABLE`.
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - $ref: '#/components/parameters/EventId'
+        - name: day
+          in: query
+          description: Ngày của sự kiện; bỏ trống thì chọn như khi xem danh sách.
+          schema: { type: string, format: date }
+        - name: status
+          in: query
+          schema: { type: string, enum: [PRESENT, ABSENT, ALL], default: ALL }
+        - name: format
+          in: query
+          required: true
+          schema: { type: string, enum: [xlsx, pdf] }
+      responses:
+        '200':
+          description: Tệp danh sách; tên tệp ở `Content-Disposition`.
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+            application/pdf:
+              schema: { type: string, format: binary }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -6541,8 +7016,8 @@ paths:
         1.000.000.000 (BR-FIN-04); mục đích 5–500 ký tự; hạng mục chi; hạn quyết toán từ hôm nay tới 90 ngày (giao diện điền
         sẵn hôm nay cộng `advanceSettleDays`). Người đang có tạm ứng quá hạn ở CLB bị chặn (BR-FIN-05), câu báo nêu khoản đó.
         Người duyệt được ở quỹ nhận thông báo, đích `ADVANCE`.
-        Thứ tự kiểm: 400 `fundId`, 403, 422 `FUND_SETTLED`, 422 `ADVANCE_OVERDUE`, 400 các ô khác.
-        Lỗi: 400 `VALIDATION`; 403 `NOT_A_MEMBER`, `FORBIDDEN`; 422 `FUND_SETTLED`, `ADVANCE_OVERDUE`.
+        Thứ tự kiểm: 400 `fundId`, 403, 422 `FUND_SETTLED`, 422 `EVENT_CANCELLED`, 422 `ADVANCE_OVERDUE`, 400 các ô khác.
+        Lỗi: 400 `VALIDATION`; 403 `NOT_A_MEMBER`, `FORBIDDEN`; 422 `FUND_SETTLED`, `EVENT_CANCELLED` (quỹ của sự kiện đã hủy), `ADVANCE_OVERDUE`.
       security:
         - sessionCookie: []
           csrfHeader: []
@@ -6759,7 +7234,7 @@ paths:
       summary: Đợt đóng quỹ của CLB (FR-FIN-09)
       description: |
         Ban chủ nhiệm (SRS 3.5). Mọi route đóng quỹ đều cần thuộc ban chủ nhiệm, kể cả thao tác cần `RECORD_LEDGER`: người
-        được bảng phân quyền cấp `RECORD_LEDGER` mà không thuộc ban chủ nhiệm vẫn nhận 403. Đợt đang mở trước, rồi đợt mới mở
+        được role cấp `RECORD_LEDGER` mà không thuộc ban chủ nhiệm vẫn nhận 403. Đợt đang mở trước, rồi đợt mới mở
         trước. Mỗi đợt kèm tiến độ thu.
         Lỗi: 400 `VALIDATION` (`status`); 403 `NOT_A_MEMBER`, `FORBIDDEN`; 404 `CLUB_NOT_FOUND`.
       parameters:
@@ -7170,7 +7645,7 @@ paths:
       summary: Xem nhật ký thao tác của CLB (FR-RPT-06, NFR-SEC-05)
       description: |
         Chỉ ban chủ nhiệm. Chỉ đọc: không có route sửa hay xóa nhật ký. Mới nhất trước, 50 dòng một trang. Thao tác của Admin chỉ
-        có khi gắn với CLB này (ví dụ duyệt chuyển quyền Chủ nhiệm); thao tác cấp hệ thống như khóa tài khoản không hiện.
+        có khi gắn với CLB này; thao tác cấp hệ thống như khóa tài khoản không hiện.
         `actor.fullName`, `objectLabel` chụp lúc ghi (BR-DATA-02). `names`: họ tên lúc ghi của mã người dùng nằm trong `before`, `after` (BR-DATA-02).
         `from`, `to` là ngày theo giờ Việt Nam, tính cả hai đầu.
         Lỗi: 400 `VALIDATION` (`objectType`, `from`, `to`); 403 `NOT_A_MEMBER`, `FORBIDDEN`; 404 `CLUB_NOT_FOUND`.
@@ -7462,7 +7937,7 @@ paths:
       description: |
         `INCOME`: chỉ Thủ quỹ; quỹ phải đang mở; hạng mục thu; `occurredOn` không sau hôm nay. Ghi thẳng vào Đã ghi sổ.
         `EXPENSE`: ban chủ nhiệm (mọi quỹ), Trưởng ban, Phó ban (Quỹ chung), Trưởng BTC (quỹ sự kiện của mình); hạng mục chi;
-        trên ngưỡng `receiptThreshold` của quỹ phải có chứng từ (BR-FIN-03, lỗi ở ô `attachmentIds`). Tạo ở `PROPOSED` và
+        `amount` là số dự kiến, `attachmentIds` là báo giá, dự toán (không bắt buộc); hóa đơn nộp lúc ghi sổ. Tạo ở `PROPOSED` và
         báo ban chủ nhiệm trừ người đề xuất (FR-NOT-02).
         `ADJUSTMENT`: chỉ Thủ quỹ; `originalTransactionId` là giao dịch Đã ghi sổ của cùng quỹ, không phải chuyển quỹ
         (422 `INVALID_ORIGINAL`); `direction` bắt buộc; `description` là lý do, 5–200 ký tự; hạng mục lấy theo giao dịch gốc
@@ -7474,7 +7949,7 @@ paths:
         - 400 `VALIDATION`.
         - 403 `NOT_A_MEMBER`, `FORBIDDEN`.
         - 404 `FUND_NOT_FOUND`.
-        - 422 `FUND_SETTLED`, `INVALID_ORIGINAL`.
+        - 422 `FUND_SETTLED`, `INVALID_ORIGINAL`, `EVENT_CANCELLED` (khoản chi khác `REFUND` ở quỹ của sự kiện đã hủy, FR-EVT-15).
       security:
         - sessionCookie: []
           csrfHeader: []
@@ -7532,9 +8007,14 @@ paths:
         `allowedActions` có `ADJUST` khi người gọi là Thủ quỹ và giao dịch đã ghi sổ, không phải chuyển quỹ, quỹ đang mở.
         - `WITHDRAW`: chỉ người đề xuất, khi còn `PROPOSED`.
         - `APPROVE`, `REJECT`: thành viên ban chủ nhiệm khác người đề xuất, kể cả Chủ nhiệm (BR-ACL-01, 403 `SELF_APPROVAL`);
-          khi còn `PROPOSED`. `REJECT` bắt buộc lý do 5–500 ký tự. Duyệt khoản trên ngưỡng mà thiếu chứng từ: 422 `RECEIPT_REQUIRED`.
-        - `POST`: Thủ quỹ, khoản chi `APPROVED`. Vượt số dư hiện có của quỹ: 422 `INSUFFICIENT_FUNDS`, `detail` nêu số dư
-          còn lại (BR-FIN-08). `occurredOn` là ngày ghi sổ.
+          khi còn `PROPOSED`. `REJECT` bắt buộc lý do 5–500 ký tự.
+        - `POST`: Thủ quỹ, khoản chi `APPROVED`. Gửi kèm `actualAmount` (số thực chi, mặc định bằng số đã duyệt), `spentOn`
+          (ngày chi, từ ngày đề xuất tới hôm nay, mặc định hôm nay), `receiptIds` (hóa đơn, chứng từ chi; tải trước qua
+          `/transaction-attachments`) và `note`. Số thực chi trên `receiptThreshold` của quỹ mà chưa có hóa đơn: 400 ở ô `receiptIds`
+          (BR-FIN-03). Sổ ghi `min(actualAmount, số đã duyệt)`; chi vượt thì phần vượt thành một khoản chi `PROPOSED` mới đứng tên
+          người đề xuất gốc, cùng hạng mục, liên kết về khoản gốc (`supplementOf`), đi qua duyệt như thường (BR-ACL-01); báo ban
+          chủ nhiệm trừ người đề xuất và báo người đề xuất. Số ghi sổ vượt số dư hiện có của quỹ: 422 `INSUFFICIENT_FUNDS`,
+          `detail` nêu số dư còn lại (BR-FIN-08). `occurredOn` là ngày chi.
         - `CANCEL`: người đề xuất hoặc ban chủ nhiệm, khoản chi `APPROVED` (chưa ghi sổ); bắt buộc lý do 5–500 ký tự.
           Khoản sang `CANCELLED`, không còn chặn quyết toán quỹ sự kiện (`FUND_HAS_PENDING`).
 
@@ -7544,7 +8024,7 @@ paths:
         Duyệt điều chỉnh, ghi sổ khoản chi ở quỹ đã quyết toán: 422 `FUND_SETTLED`.
 
         Lỗi: 400 `VALIDATION`; 403 `NOT_A_MEMBER`, `FORBIDDEN`, `SELF_APPROVAL`; 404 `TRANSACTION_NOT_FOUND`;
-        409 `VERSION_CONFLICT`; 422 `INVALID_TRANSITION`, `RECEIPT_REQUIRED`, `INSUFFICIENT_FUNDS`, `FUND_SETTLED`.
+        409 `VERSION_CONFLICT`; 422 `INVALID_TRANSITION`, `INSUFFICIENT_FUNDS`, `FUND_SETTLED`.
       security:
         - sessionCookie: []
           csrfHeader: []
@@ -7610,7 +8090,7 @@ paths:
       summary: Danh mục tài sản (FR-AST-01)
       description: |
         Mọi thành viên (Thử việc, Chính thức, Tạm nghỉ) xem. `q` tìm theo tên, vị trí; `category` lọc theo loại. Sắp theo tên, 20 dòng một trang.
-        `available` = số chiếc Tốt trừ số đang cho mượn (BR-AST-01). Lỗi 403 `NOT_A_MEMBER`.
+        `available` = số chiếc Tốt trừ số đang bị giữ hôm nay (BR-AST-01); `onLoan` = số chiếc đã giao chưa trả. Lỗi 403 `NOT_A_MEMBER`.
       parameters:
         - $ref: '#/components/parameters/ClubId'
         - $ref: '#/components/parameters/Q'
@@ -7618,6 +8098,7 @@ paths:
           in: query
           schema: { $ref: '#/components/schemas/AssetCategory' }
         - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
       responses:
         '200':
           description: Trang tài sản.
@@ -7727,9 +8208,11 @@ paths:
       operationId: requestAssetLoan
       summary: Xin mượn tài sản (FR-AST-02)
       description: |
-        Chỉ thành viên Thử việc, Chính thức. Số chiếc không vượt số mượn được (BR-AST-01); mục đích 5–500; ngày mượn từ hôm nay, hạn trả
-        không trước ngày mượn và không quá 90 ngày. Tạo lượt Chờ duyệt, báo người có `MANAGE_ASSETS` (đích `ASSET_LOAN`).
-        Lỗi: 403 `NOT_A_MEMBER`, `FORBIDDEN`; 404 `ASSET_NOT_FOUND`; 422 `NOT_ENOUGH_AVAILABLE`, `CLUB_DISSOLVED`; 400 `VALIDATION`.
+        Chỉ thành viên Thử việc, Chính thức. Số chiếc không vượt số chiếc Tốt và số còn mượn được trong khoảng ngày mượn, tính trên các lượt đã duyệt
+        (BR-AST-01); mục đích 5–500; ngày mượn từ hôm nay, hạn trả không trước ngày mượn và không quá 90 ngày. `programType`, `programId` (không bắt buộc)
+        là một lựa chọn của `GET /clubs/{clubId}/asset-loan-programs`; tên chương trình và ban của người mượn chụp lúc gửi (BR-DATA-02).
+        Tạo lượt Chờ duyệt, báo người có `MANAGE_ASSETS` (đích `ASSET_LOAN`).
+        Lỗi: 403 `NOT_A_MEMBER`, `FORBIDDEN`; 404 `ASSET_NOT_FOUND`; 422 `NOT_ENOUGH_AVAILABLE`, `CLUB_DISSOLVED`; 400 `VALIDATION` (gồm `programId`).
       security:
         - sessionCookie: []
           csrfHeader: []
@@ -7759,7 +8242,8 @@ paths:
       summary: Lượt mượn (FR-AST-02, 03)
       description: |
         Người có `MANAGE_ASSETS` thấy mọi lượt (`mine=true` chỉ lượt của mình); người khác luôn chỉ thấy lượt của mình.
-        Chờ duyệt trước, rồi đang mượn quá hạn, đang mượn, còn lại mới nhất trước; 20 dòng một trang. Lỗi 403 `NOT_A_MEMBER`.
+        Chờ duyệt trước (theo thứ tự ưu tiên: mượn cho chương trình, ngày mượn sớm hơn, gửi trước), rồi đang mượn quá hạn, đang mượn,
+        còn lại mới nhất trước; 20 dòng một trang. `kind=PROGRAM` chỉ lượt mượn cho chương trình, `PERSONAL` chỉ việc riêng. Lỗi 403 `NOT_A_MEMBER`.
       parameters:
         - $ref: '#/components/parameters/ClubId'
         - name: status
@@ -7774,6 +8258,9 @@ paths:
         - name: assetId
           in: query
           schema: { type: string }
+        - name: kind
+          in: query
+          schema: { type: string, enum: [PROGRAM, PERSONAL] }
         - $ref: '#/components/parameters/Page'
       responses:
         '200':
@@ -7781,6 +8268,26 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AssetLoanPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /clubs/{clubId}/asset-loan-programs:
+    get:
+      tags: [AST]
+      operationId: listAssetLoanPrograms
+      summary: Chương trình chọn được khi xin mượn (FR-AST-02)
+      description: |
+        Sự kiện của CLB ở Đã duyệt, Đang mở đăng ký, Đang diễn ra chưa kết thúc và buổi sinh hoạt chưa hủy, chưa kết thúc, bắt đầu trong 60 ngày tới.
+        Sắp theo ngày bắt đầu. Lỗi 403 `NOT_A_MEMBER`.
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+      responses:
+        '200':
+          description: Danh sách chương trình.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/LoanProgramOption' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
   /clubs/{clubId}/asset-loans/{loanId}:
@@ -7807,8 +8314,45 @@ paths:
       operationId: approveAssetLoan
       summary: Duyệt và giao (FR-AST-03)
       description: |
-        Chờ duyệt → Đang mượn. Quyền `MANAGE_ASSETS`. Kiểm lại số mượn được lúc giao (BR-AST-01); ghi lịch sử tài sản `LOAN_OUT`, báo người mượn.
-        Lỗi: 403; 404 `LOAN_NOT_FOUND`; 409 `VERSION_CONFLICT`; 422 `LOAN_NOT_PENDING`, `BORROWER_NOT_MEMBER`, `NOT_ENOUGH_AVAILABLE`, `CLUB_DISSOLVED`.
+        Chờ duyệt → Đang mượn. Quyền `MANAGE_ASSETS`. Kiểm lại số còn mượn được trong khoảng ngày của lượt (BR-AST-01); ngày mượn sau hôm nay
+        thì là giữ món cho khoảng đó (`awaitingPickup`). Nếu duyệt làm một lượt chờ ưu tiên hơn thiếu món thì cần `acknowledgeConflicts: true`.
+        Ghi lịch sử tài sản `LOAN_OUT`, báo người mượn.
+        Lỗi: 403; 404 `LOAN_NOT_FOUND`; 409 `VERSION_CONFLICT`; 422 `LOAN_NOT_PENDING`, `BORROWER_NOT_MEMBER`, `NOT_ENOUGH_AVAILABLE`, `PRIORITY_CONFLICT`, `CLUB_DISSOLVED`.
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - $ref: '#/components/parameters/LoanId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties:
+                version: { type: integer }
+                acknowledgeConflicts: { type: boolean }
+      responses:
+        '200':
+          description: Lượt mượn Đang mượn.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssetLoan' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+  /clubs/{clubId}/asset-loans/{loanId}/withdrawal:
+    post:
+      tags: [AST]
+      operationId: withdrawAssetLoan
+      summary: Rút yêu cầu mượn (FR-AST-02)
+      description: |
+        Chờ duyệt → Đã rút, chỉ người mượn. Người khác nhận 404 `LOAN_NOT_FOUND`.
+        Lỗi: 403 `NOT_A_MEMBER`; 404; 409 `VERSION_CONFLICT`; 422 `LOAN_NOT_PENDING`.
       security:
         - sessionCookie: []
           csrfHeader: []
@@ -7822,7 +8366,7 @@ paths:
             schema: { $ref: '#/components/schemas/VersionOnly' }
       responses:
         '200':
-          description: Lượt mượn Đang mượn.
+          description: Lượt mượn Đã rút.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AssetLoan' }
@@ -7938,7 +8482,7 @@ paths:
       operationId: recordAssetIncident
       summary: Ghi sự cố hỏng, mất (FR-AST-04)
       description: |
-        Quyền `MANAGE_ASSETS`. Chuyển `quantity` chiếc Tốt chưa cho mượn sang Hỏng hoặc Mất; chiếc đang cho mượn ghi sự cố lúc nhận trả.
+        Quyền `MANAGE_ASSETS`. Chuyển `quantity` chiếc Tốt chưa cho mượn và chưa giữ cho lượt đã duyệt sang Hỏng hoặc Mất; chiếc đang cho mượn ghi sự cố lúc nhận trả.
         Mô tả 5–500, hướng xử lý bắt buộc, tối đa 3 ảnh đã tải của chính người ghi. Sự cố chỉ ghi thêm, không sửa, không xóa (BR-DATA-01).
         Lỗi: 403 `NOT_A_MEMBER`, `FORBIDDEN`; 404 `ASSET_NOT_FOUND`; 422 `NOT_ENOUGH_AVAILABLE`, `CLUB_DISSOLVED`; 400 `VALIDATION`.
       security:
@@ -8723,6 +9267,16 @@ components:
       name: eventId
       in: query
       schema: { type: string }
+    TaskDepartmentFilter:
+      name: departmentId
+      in: query
+      description: Chỉ việc giao cho ban này; việc của tiểu ban thuộc sự kiện, lọc qua `eventId`.
+      schema: { type: string }
+    TaskAssigneeFilter:
+      name: assigneeId
+      in: query
+      description: Chỉ việc người này là người chính hoặc người phối hợp.
+      schema: { type: string }
   responses:
     BadRequest:
       description: Dữ liệu sai định dạng hoặc thiếu; `errors` gắn lỗi vào từng ô (`code` thường là `VALIDATION`).
@@ -8843,12 +9397,16 @@ components:
         roleTitle: { type: string }
     CurrentUser:
       type: object
-      required: [id, fullName, email, avatarUrl, accountType, memberships, staffEvents]
+      required: [id, fullName, email, avatarUrl, accountType, studentInfo, memberships, staffEvents]
       properties:
         id: { type: string }
         fullName: { type: string }
         email: { type: string, format: email }
         avatarUrl: { $ref: '#/components/schemas/NullableString' }
+        studentInfo:
+          oneOf:
+            - $ref: '#/components/schemas/StudentInfo'
+            - type: 'null'
         accountType:
           type: string
           enum: [USER, ADMIN]
@@ -8878,7 +9436,7 @@ components:
         lastLoginAt:
           type: [string, 'null']
           format: date-time
-        clubCount: { type: integer, minimum: 0, description: Số CLB đang có tư cách hoạt động; không nêu tên CLB. }
+        clubCount: { type: integer, minimum: 0, description: Số CLB đang có tư cách hoạt động. }
         lockReason: { $ref: '#/components/schemas/NullableString' }
         lockedAt:
           type: [string, 'null']
@@ -8889,6 +9447,75 @@ components:
             type: string
             enum: [LOCK, UNLOCK, SEND_PASSWORD_RESET]
         version: { type: integer }
+    AdminAccountDetail:
+      allOf:
+        - $ref: '#/components/schemas/AdminAccount'
+        - type: object
+          required: [pendingEmail, phone, birthDate, avatarUrl, studentInfo, memberships, lockHistory]
+          properties:
+            studentInfo:
+              oneOf:
+                - $ref: '#/components/schemas/StudentInfo'
+                - type: 'null'
+            pendingEmail: { $ref: '#/components/schemas/NullableString' }
+            phone: { $ref: '#/components/schemas/NullableString' }
+            birthDate:
+              type: [string, 'null']
+              format: date
+            avatarUrl: { $ref: '#/components/schemas/NullableString' }
+            memberships:
+              type: array
+              items:
+                type: object
+                required: [clubId, clubName, status, joinedOn, leftOn]
+                properties:
+                  clubId: { type: string }
+                  clubName: { type: string }
+                  status: { $ref: '#/components/schemas/MemberStatus' }
+                  joinedOn:
+                    type: [string, 'null']
+                    format: date
+                  leftOn:
+                    type: [string, 'null']
+                    format: date
+            lockHistory:
+              type: array
+              items:
+                type: object
+                required: [action, at, by, reason]
+                properties:
+                  action:
+                    type: string
+                    enum: [LOCK, UNLOCK]
+                  at: { type: string, format: date-time }
+                  by:
+                    oneOf:
+                      - $ref: '#/components/schemas/PersonRef'
+                      - type: 'null'
+                  reason: { $ref: '#/components/schemas/NullableString' }
+    AdminClub:
+      type: object
+      required: [id, name, shortName, field, status, logoUrl, foundedOn, memberCount]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        shortName: { type: string }
+        field: { type: string }
+        status:
+          type: string
+          enum: [ACTIVE, SUSPENDED, DISSOLVED]
+        logoUrl: { $ref: '#/components/schemas/NullableString' }
+        foundedOn: { type: string, format: date }
+        memberCount: { type: integer, minimum: 0 }
+    AdminClubPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [content]
+          properties:
+            content:
+              type: array
+              items: { $ref: '#/components/schemas/AdminClub' }
     AdminAccountPage:
       allOf:
         - $ref: '#/components/schemas/PageMeta'
@@ -8910,200 +9537,9 @@ components:
     PermissionKey:
       type: string
       enum: [CONFIGURE_CLUB, MANAGE_TERMS, MANAGE_DEPARTMENTS, ASSIGN_POSITIONS, EDIT_PERMISSIONS, MANAGE_MEMBERS, CREATE_EVENT, APPROVE_EVENT, RUN_EVENT, MANAGE_EVENT_STAFF, ASSIGN_TASK, MANAGE_SESSIONS, SEND_ANNOUNCEMENT, MANAGE_DOCUMENTS, MANAGE_ASSETS, PROPOSE_EXPENSE, APPROVE_EXPENSE, RECORD_LEDGER]
-    PermissionMatrixCell:
-      type: object
-      required: [role, permission, enabled, defaultEnabled, state, lockReason]
-      properties:
-        role: { $ref: '#/components/schemas/PositionRole' }
-        permission: { $ref: '#/components/schemas/PermissionKey' }
-        enabled: { type: boolean }
-        defaultEnabled: { type: boolean }
-        state:
-          type: string
-          enum: [EDITABLE, LOCKED, OWN_ROLE, NOT_APPLICABLE]
-        lockReason: { $ref: '#/components/schemas/NullableString' }
-    PermissionMatrix:
-      type: object
-      required: [roles, permissions, cells, changedFromDefault, updatedAt, updatedBy, allowedActions, version]
-      properties:
-        roles:
-          type: array
-          items: { $ref: '#/components/schemas/PositionRole' }
-        permissions:
-          type: array
-          items: { $ref: '#/components/schemas/PermissionKey' }
-        cells:
-          type: array
-          items: { $ref: '#/components/schemas/PermissionMatrixCell' }
-        changedFromDefault: { type: integer }
-        updatedAt:
-          type: [string, 'null']
-          format: date-time
-        updatedBy:
-          oneOf:
-            - $ref: '#/components/schemas/PersonRef'
-            - type: 'null'
-        allowedActions:
-          type: array
-          items: { type: string, enum: [EDIT, RESET] }
-        version: { type: integer }
-    UpdatePermissionMatrixRequest:
-      type: object
-      required: [changes, version]
-      properties:
-        changes:
-          type: array
-          description: Mỗi ô (`role`, `permission`) xuất hiện tối đa một lần; ô lặp trả 400.
-          minItems: 1
-          maxItems: 119
-          items:
-            type: object
-            required: [role, permission, enabled]
-            properties:
-              role: { $ref: '#/components/schemas/PositionRole' }
-              permission: { $ref: '#/components/schemas/PermissionKey' }
-              enabled: { type: boolean }
-        version: { type: integer }
-    PermissionMatrixChange:
-      type: object
-      required: [id, at, actor, role, permission, before, after, reset]
-      properties:
-        id: { type: string }
-        at: { type: string, format: date-time }
-        actor: { $ref: '#/components/schemas/PersonRef' }
-        role: { $ref: '#/components/schemas/PositionRole' }
-        permission: { $ref: '#/components/schemas/PermissionKey' }
-        before: { type: boolean }
-        after: { type: boolean }
-        reset: { type: boolean, description: Đổi do khôi phục mặc định. }
-    PermissionMatrixChangePage:
-      allOf:
-        - $ref: '#/components/schemas/PageMeta'
-        - type: object
-          required: [content]
-          properties:
-            content:
-              type: array
-              items: { $ref: '#/components/schemas/PermissionMatrixChange' }
-    TransferRequestStatus:
-      type: string
-      enum: [PENDING, APPROVED, REJECTED, CANCELLED]
-    BoardActivityCheck:
-      type: object
-      required: [boardInactive, inactiveDays, lastBoardLoginAt, checkedAt]
-      properties:
-        boardInactive: { type: boolean }
-        inactiveDays: { type: integer, description: Số ngày không đăng nhập để coi là không hoạt động (tham số hệ thống). }
-        lastBoardLoginAt:
-          type: [string, 'null']
-          format: date-time
-        checkedAt: { type: string, format: date-time }
-    MemberTransferRequest:
-      type: object
-      required: [id, status, requester, mine, reason, createdAt, handledAt, decisionNote, newPresident, allowedActions, version]
-      properties:
-        id: { type: string }
-        status: { $ref: '#/components/schemas/TransferRequestStatus' }
-        requester: { $ref: '#/components/schemas/PersonRef' }
-        mine: { type: boolean }
-        reason: { $ref: '#/components/schemas/NullableString' }
-        createdAt: { type: string, format: date-time }
-        handledAt:
-          type: [string, 'null']
-          format: date-time
-        decisionNote: { $ref: '#/components/schemas/NullableString' }
-        newPresident:
-          oneOf:
-            - $ref: '#/components/schemas/PersonRef'
-            - type: 'null'
-        allowedActions:
-          type: array
-          items: { type: string, enum: [CANCEL] }
-        version: { type: integer }
-    PresidencyTransferOverview:
-      type: object
-      required: [boardInactive, inactiveDays, request, allowedActions]
-      properties:
-        boardInactive: { type: boolean }
-        inactiveDays: { type: integer }
-        request:
-          oneOf:
-            - $ref: '#/components/schemas/MemberTransferRequest'
-            - type: 'null'
-        allowedActions:
-          type: array
-          items: { type: string, enum: [REQUEST] }
-    AdminTransferRequest:
-      type: object
-      required: [id, club, requester, reason, status, createdAt, checkAtRequest, checkNow, handledBy, handledAt, newPresident, decisionNote, allowedActions, version]
-      properties:
-        id: { type: string }
-        club:
-          type: object
-          required: [id, name, shortName]
-          properties:
-            id: { type: string }
-            name: { type: string }
-            shortName: { type: string }
-        requester: { $ref: '#/components/schemas/PersonRef' }
-        reason: { type: string }
-        status: { $ref: '#/components/schemas/TransferRequestStatus' }
-        createdAt: { type: string, format: date-time }
-        checkAtRequest: { $ref: '#/components/schemas/BoardActivityCheck' }
-        checkNow:
-          oneOf:
-            - $ref: '#/components/schemas/BoardActivityCheck'
-            - type: 'null'
-        handledBy:
-          oneOf:
-            - $ref: '#/components/schemas/PersonRef'
-            - type: 'null'
-        handledAt:
-          type: [string, 'null']
-          format: date-time
-        newPresident:
-          oneOf:
-            - $ref: '#/components/schemas/PersonRef'
-            - type: 'null'
-        decisionNote: { $ref: '#/components/schemas/NullableString' }
-        allowedActions:
-          type: array
-          items: { type: string, enum: [DECIDE] }
-        version: { type: integer }
-    AdminTransferRequestPage:
-      allOf:
-        - $ref: '#/components/schemas/PageMeta'
-        - type: object
-          required: [content]
-          properties:
-            content:
-              type: array
-              items: { $ref: '#/components/schemas/AdminTransferRequest' }
-    TransferCandidate:
-      type: object
-      required: [id, fullName, departmentName, joinedOn]
-      properties:
-        id: { type: string }
-        fullName: { type: string }
-        departmentName: { $ref: '#/components/schemas/NullableString' }
-        joinedOn:
-          type: [string, 'null']
-          format: date
-    TransferDecisionRequest:
-      type: object
-      required: [action, note, version]
-      properties:
-        action:
-          type: string
-          enum: [APPROVE, REJECT]
-        newPresidentId:
-          type: string
-          description: Bắt buộc khi duyệt.
-        note: { type: string, minLength: 5, maxLength: 1000 }
-        version: { type: integer }
     AdminMetrics:
       type: object
-      required: [clubCount, accounts, activeLast30Days, pendingTransferRequests, systemErrorsLast24h, generatedAt]
+      required: [clubCount, accounts, activeLast30Days, systemErrorsLast24h, generatedAt]
       properties:
         clubCount: { type: integer }
         accounts:
@@ -9115,7 +9551,6 @@ components:
             ACTIVE: { type: integer }
             LOCKED: { type: integer }
         activeLast30Days: { type: integer }
-        pendingTransferRequests: { type: integer }
         systemErrorsLast24h: { type: integer }
         generatedAt: { type: string, format: date-time }
     LoginRequest:
@@ -9124,13 +9559,41 @@ components:
       properties:
         email: { type: string, format: email }
         password: { type: string, format: password }
+    StudentInfo:
+      type: object
+      description: MSSV, khoa, lớp ở hồ sơ tài khoản; CLB dùng MSSV thì lấy từ đây.
+      required: [studentId, facultyId, facultyName, className]
+      properties:
+        studentId: { type: string, pattern: '^[A-Za-z0-9]{5,20}$' }
+        facultyId: { type: string }
+        facultyName: { type: string }
+        className: { type: string }
+    Faculty:
+      type: object
+      required: [id, name, classes]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        classes:
+          type: array
+          items: { type: string }
+    SchoolLocation:
+      type: object
+      required: [id, name, area]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        area: { type: string }
     RegisterRequest:
       type: object
-      required: [fullName, email, password]
+      required: [fullName, email, password, studentId, facultyId, className]
       properties:
         fullName: { type: string, minLength: 2 }
         email: { type: string, format: email }
         password: { type: string, format: password, minLength: 8, maxLength: 72 }
+        studentId: { type: string, pattern: '^[A-Za-z0-9]{5,20}$', description: Không trùng với tài khoản khác. }
+        facultyId: { type: string }
+        className: { type: string, description: Một lớp thuộc khoa đã chọn. }
     RegisterResponse:
       type: object
       required: [email]
@@ -9157,7 +9620,7 @@ components:
     Profile:
       type: object
       description: Hồ sơ cá nhân dùng chung cho mọi CLB (FR-ACC-05).
-      required: [fullName, email, pendingEmail, phone, birthDate, avatarUrl, version]
+      required: [fullName, email, pendingEmail, phone, birthDate, avatarUrl, accountType, studentInfo, version]
       properties:
         fullName: { type: string }
         email:
@@ -9171,6 +9634,13 @@ components:
         phone: { $ref: '#/components/schemas/NullableString' }
         birthDate: { $ref: '#/components/schemas/NullableDate' }
         avatarUrl: { $ref: '#/components/schemas/NullableString' }
+        accountType:
+          type: string
+          enum: [USER, ADMIN]
+        studentInfo:
+          oneOf:
+            - $ref: '#/components/schemas/StudentInfo'
+            - type: 'null'
         version: { type: integer }
     UpdateProfileRequest:
       type: object
@@ -9181,6 +9651,12 @@ components:
           type: [string, 'null']
           pattern: '^0\d{9}$'
         birthDate: { $ref: '#/components/schemas/NullableDate' }
+        studentId:
+          type: string
+          pattern: '^[A-Za-z0-9]{5,20}$'
+          description: Bắt buộc với tài khoản người dùng, không trùng tài khoản khác (409 `STUDENT_ID_TAKEN`).
+        facultyId: { type: string, description: Bắt buộc với tài khoản người dùng. }
+        className: { type: string, description: Bắt buộc với tài khoản người dùng; thuộc khoa đã chọn. }
         version: { type: integer }
     EmailChangeRequest:
       type: object
@@ -9203,23 +9679,22 @@ components:
     ClubAction:
       type: string
       description: |
-        Hành động cấp CLB máy chủ cho phép người đang xem. `ASSIGN_PRESIDENCY`: gán được chức Chủ nhiệm, Phó chủ nhiệm
-        (chỉ Chủ nhiệm, Phó chủ nhiệm đang giữ chức). `EDIT_CLUB`: sửa hồ sơ CLB (ban chủ nhiệm, FR-CLB-02).
+        Hành động cấp CLB máy chủ cho phép người đang xem. `ASSIGN_PRESIDENCY`: gán được role cấp 2 (Phó chủ nhiệm, Thủ quỹ),
+        tức thẩm quyền Gán chức vụ ở cấp 1 (BR-ACL-04). `EDIT_CLUB`: sửa hồ sơ CLB (ban chủ nhiệm, FR-CLB-02).
         `SEND_ANNOUNCEMENT`: có ít nhất một nhóm nhận thông báo trong phạm vi chức vụ (FR-NOT-01).
         `CREATE_TERM`: khai báo được nhiệm kỳ mới (ban chủ nhiệm, nhiệm kỳ hiện tại Đang chạy, chưa có nhiệm kỳ Chuẩn bị; FR-TERM-01).
         `ASSIGN_POSITION`: gán được chức vụ thường trực mới (ban chủ nhiệm, nhiệm kỳ Đang chạy và chưa quá ngày kết thúc, không
         đang bàn giao; FR-ORG-02, FR-TERM-03).
-        `REQUEST_PRESIDENCY_TRANSFER`: thành viên Chính thức, mọi người giữ chức ban chủ nhiệm không đăng nhập quá 30 ngày và CLB
-        chưa có yêu cầu chuyển quyền chờ xử lý (FR-ACC-08).
-        `VIEW_PERMISSIONS`: thuộc ban chủ nhiệm, xem được bảng phân quyền (FR-ORG-05).
+        `VIEW_PERMISSIONS`: thuộc ban chủ nhiệm, xem được role và nhóm quyền của CLB (FR-ORG-11).
+        `VIEW_PERSONNEL_HISTORY`: có quyền ORG-03, xem tab Lịch sử thay đổi nhân sự ở Cơ cấu.
         `VIEW_SHARED_EVENTS`: thuộc ban chủ nhiệm, xem và trả lời lời mời đồng tổ chức ở tab Sự kiện chung (FR-EVT-08).
         `VIEW_DUES`: thuộc ban chủ nhiệm, xem tab Đóng quỹ (FR-FIN-09). `OPEN_DUES`: ban chủ nhiệm có `RECORD_LEDGER`, mở đợt đóng quỹ.
         `VIEW_FINANCE_REPORT`: thuộc ban chủ nhiệm, xem tab Báo cáo thu chi (FR-FIN-12).
         `MANAGE_RECRUITMENT`: có quyền Quản lý thành viên, mở và quản lý đợt tuyển (FR-REC-01). `VIEW_JUDGING`: giám khảo của một đợt chưa đóng (FR-REC-06).
         `CHANGE_CLUB_STATUS`, `MANAGE_NEWS`, `EXPORT_MEMBERS`: ban chủ nhiệm (FR-CLB-04, 06, FR-MEM-11). `CREATE_RECRUITMENT`: có quyền Quản lý thành viên và CLB đang Hoạt động.
         CLB Tạm ngừng không có `CREATE_EVENT`, `PROPOSE_EVENT`, `CREATE_RECRUITMENT`; CLB Giải thể chỉ còn các hành động `VIEW_*`.
-        `VIEW_CLUB_REPORT`, `VIEW_AUDIT_LOG`: ban chủ nhiệm (FR-RPT-04, 06). `VIEW_HIDDEN_DOCUMENTS`: ban chủ nhiệm (FR-DOC-04). `VIEW_WORKLOAD`: có ít nhất một phạm vi xem khối lượng việc (FR-TASK-08). `VIEW_DEPARTMENT_REPORTS`: ban chủ nhiệm, trưởng hoặc phó của một ban đang hoạt động (FR-RPT-03).
-      enum: [CREATE_EVENT, PROPOSE_EVENT, ASSIGN_TASK, MANAGE_MEMBERS, MANAGE_ORG, ASSIGN_PRESIDENCY, EDIT_CLUB, SEND_ANNOUNCEMENT, CREATE_TERM, ASSIGN_POSITION, REQUEST_PRESIDENCY_TRANSFER, VIEW_PERMISSIONS, VIEW_SHARED_EVENTS, VIEW_DUES, OPEN_DUES, VIEW_FINANCE_REPORT, MANAGE_RECRUITMENT, VIEW_CLUB_REPORT, VIEW_DEPARTMENT_REPORTS, VIEW_AUDIT_LOG, VIEW_HIDDEN_DOCUMENTS, VIEW_WORKLOAD, CHANGE_CLUB_STATUS, CREATE_RECRUITMENT, MANAGE_NEWS, EXPORT_MEMBERS, MANAGE_ASSETS, MANAGE_CONTRIBUTIONS, VIEW_CONTRIBUTION_LEADERBOARD, VIEW_JUDGING]
+        `VIEW_CLUB_REPORT`, `VIEW_AUDIT_LOG`: ban chủ nhiệm (FR-RPT-04, 06). `VIEW_HIDDEN_DOCUMENTS`: ban chủ nhiệm (FR-DOC-04). `VIEW_WORKLOAD`: có ít nhất một phạm vi xem khối lượng việc (FR-TASK-08). `VIEW_TIMELINE`: có ít nhất một phạm vi xem timeline tiến độ (FR-TASK-10). `VIEW_DEPARTMENT_REPORTS`: ban chủ nhiệm, trưởng hoặc phó của một ban đang hoạt động (FR-RPT-03).
+      enum: [CREATE_EVENT, PROPOSE_EVENT, ASSIGN_TASK, MANAGE_MEMBERS, MANAGE_ORG, ASSIGN_PRESIDENCY, EDIT_CLUB, SEND_ANNOUNCEMENT, CREATE_TERM, ASSIGN_POSITION, VIEW_PERMISSIONS, VIEW_PERSONNEL_HISTORY, VIEW_SHARED_EVENTS, VIEW_DUES, OPEN_DUES, VIEW_FINANCE_REPORT, MANAGE_RECRUITMENT, VIEW_CLUB_REPORT, VIEW_DEPARTMENT_REPORTS, VIEW_AUDIT_LOG, VIEW_HIDDEN_DOCUMENTS, VIEW_WORKLOAD, VIEW_TIMELINE, CHANGE_CLUB_STATUS, CREATE_RECRUITMENT, MANAGE_NEWS, EXPORT_MEMBERS, MANAGE_ASSETS, MANAGE_CONTRIBUTIONS, VIEW_CONTRIBUTION_LEADERBOARD, VIEW_JUDGING]
     TermSummary:
       type: object
       description: Nhiệm kỳ đang phụ trách CLB (Đang chạy hoặc Đang bàn giao).
@@ -9327,7 +9802,9 @@ components:
       properties:
         name: { type: string, minLength: 3, maxLength: 100 }
         shortName: { type: string, minLength: 2, maxLength: 10 }
-        field: { type: string, minLength: 2, maxLength: 50 }
+        field:
+          type: string
+          enum: [Âm nhạc, Ngoại ngữ, Tình nguyện, Thể thao, Học thuật, Công nghệ, Nghệ thuật, Kỹ năng, Truyền thông, Văn hóa, Khác]
         description: { type: string, minLength: 10, maxLength: 1000 }
     UpdateClubRequest:
       allOf:
@@ -9377,7 +9854,7 @@ components:
         attendanceEditHours: { type: integer, minimum: 1, maximum: 720, description: 'Số giờ sau khi chốt mà người chốt còn sửa được điểm danh; quá hạn chỉ ban chủ nhiệm (FR-ATT-08, BR-ATT-04).' }
         taskReminderDays: { type: integer, minimum: 0, maximum: 14, description: 'Nhắc việc trước hạn N ngày tính theo ngày lịch giờ Việt Nam: nhắc khi hạn rơi vào từ hôm nay đến hết N ngày tới (1 là từ đầu ngày trước hạn); 0 là không nhắc (FR-TASK-06, SRS 9.2).' }
         taskOverloadThreshold: { type: integer, minimum: 1, maximum: 30, description: 'Giao thêm việc mà người nhận vượt số việc đang làm này thì cảnh báo, không chặn; mặc định 5 (FR-TASK-09, SRS 9.2).' }
-        expenseReceiptThreshold: { type: integer, minimum: 0, maximum: 100000000, description: Khoản chi trên ngưỡng này phải có chứng từ (BR-FIN-03), VND. }
+        expenseReceiptThreshold: { type: integer, minimum: 0, maximum: 100000000, description: Ghi sổ khoản chi có số thực chi trên ngưỡng này phải có hóa đơn (BR-FIN-03), VND. }
         advanceSettleDays: { type: integer, minimum: 1, maximum: 90, description: Hạn quyết toán tạm ứng gợi ý, tính từ ngày đề xuất (FR-FIN-07). }
         semester1Start:
           type: string
@@ -9490,8 +9967,12 @@ components:
       allOf:
         - $ref: '#/components/schemas/PublicClubCard'
         - type: object
-          required: [openRecruitments, news, guestEvents]
+          required: [openRecruitments, news, guestEvents, ongoingActivities]
           properties:
+            ongoingActivities:
+              type: array
+              description: Sự kiện bật hiện trong hoạt động công khai, đang diễn ra.
+              items: { $ref: '#/components/schemas/PublicActivitySummary' }
             news:
               type: array
               description: 6 tin đã xuất bản mới nhất (FR-CLB-07).
@@ -9519,6 +10000,61 @@ components:
                         id: { type: string }
                         name: { type: string }
                         quota: { type: integer, minimum: 1 }
+    PublicActivitySummary:
+      type: object
+      required: [id, name, startAt, endAt, format, location, excerpt]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        startAt: { type: string, format: date-time }
+        endAt: { type: string, format: date-time }
+        format: { $ref: '#/components/schemas/EventFormat' }
+        location: { $ref: '#/components/schemas/NullableString' }
+        excerpt: { type: string, description: Đoạn đầu của mô tả, tối đa 160 ký tự. }
+    PublicActivityPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [content]
+          properties:
+            content:
+              type: array
+              items: { $ref: '#/components/schemas/PublicActivitySummary' }
+    OpenActivityType:
+      type: string
+      enum: [EVENT, RECRUITMENT]
+    OpenActivity:
+      type: object
+      required: [type, id, clubId, clubName, clubField, name]
+      description: >-
+        Sự kiện mở cho khách đang nhận đăng ký (`type` EVENT, có `startAt`, `endAt`, `format`, `location`, `seatsLeft`,
+        `registrationDeadline`) hoặc đợt tuyển đang nhận đơn (`type` RECRUITMENT, có `closesAt`, `departments`).
+      properties:
+        type: { $ref: '#/components/schemas/OpenActivityType' }
+        id: { type: string }
+        clubId: { type: string }
+        clubName: { type: string }
+        clubField: { type: string }
+        name: { type: string }
+        startAt: { type: string, format: date-time }
+        endAt: { type: string, format: date-time }
+        format: { $ref: '#/components/schemas/EventFormat' }
+        location: { $ref: '#/components/schemas/NullableString' }
+        seatsLeft: { type: [integer, 'null'] }
+        registrationDeadline: { $ref: '#/components/schemas/NullableDateTime' }
+        closesAt: { type: string, format: date-time }
+        departments:
+          type: array
+          items: { type: string }
+    OpenActivityPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [content]
+          properties:
+            content:
+              type: array
+              items: { $ref: '#/components/schemas/OpenActivity' }
     PublicNewsSummary:
       type: object
       required: [id, title, excerpt, imageUrl, publishedAt]
@@ -9627,7 +10163,7 @@ components:
     MemberInfoField:
       type: string
       description: Trường sửa được ở FR-MEM-05.
-      enum: [displayTitle, internalNote, studentId, joinedOn]
+      enum: [displayTitle, internalNote, joinedOn]
     MemberInfoChange:
       type: object
       required: [at, actor, field, from, to]
@@ -9639,7 +10175,7 @@ components:
         to: { $ref: '#/components/schemas/NullableString' }
     UpdateMemberInfoRequest:
       type: object
-      required: [displayTitle, internalNote, studentId, joinedOn, version]
+      required: [displayTitle, internalNote, joinedOn, version]
       properties:
         displayTitle:
           type: [string, 'null']
@@ -9647,9 +10183,6 @@ components:
         internalNote:
           type: [string, 'null']
           maxLength: 1000
-        studentId:
-          type: [string, 'null']
-          description: 5–20 chữ hoặc số; bị bỏ qua khi CLB không thu thập MSSV.
         joinedOn: { type: string, format: date }
         version: { type: integer }
     MembershipExit:
@@ -9675,7 +10208,7 @@ components:
         phone: { $ref: '#/components/schemas/NullableString' }
     MemberSummary:
       type: object
-      required: [membershipId, person, status, department, positionTitles, displayTitle, joinedOn, contact, studentId, version]
+      required: [membershipId, person, status, department, positionTitles, displayTitle, joinedOn, contact, studentId, facultyName, className, version]
       properties:
         membershipId: { type: string }
         person: { $ref: '#/components/schemas/PersonRef' }
@@ -9697,7 +10230,9 @@ components:
             - type: 'null'
         studentId:
           type: [string, 'null']
-          description: Chỉ ban chủ nhiệm của CLB có thu thập MSSV nhận được.
+          description: Lấy từ hồ sơ tài khoản; chỉ khi CLB dùng MSSV và người xem có quyền xem MSSV với thành viên này (MEM-01, mục 1.6).
+        facultyName: { $ref: '#/components/schemas/NullableString' }
+        className: { $ref: '#/components/schemas/NullableString' }
         version:
           type: integer
           description: Gửi kèm khi chuyển ban nhiều người từ danh sách (NFR-REL-03).
@@ -9764,12 +10299,14 @@ components:
             version: { type: integer }
     JoinRequest:
       type: object
-      required: [membershipId, applicant, contact, studentId, introduction, requestedAt, invitedBy, pastMemberships, allowedActions, version]
+      required: [membershipId, applicant, contact, studentId, facultyName, className, introduction, requestedAt, invitedBy, pastMemberships, allowedActions, version, actionRequired]
       properties:
         membershipId: { type: string }
         applicant: { $ref: '#/components/schemas/PersonRef' }
         contact: { $ref: '#/components/schemas/MemberContact' }
         studentId: { $ref: '#/components/schemas/NullableString' }
+        facultyName: { $ref: '#/components/schemas/NullableString' }
+        className: { $ref: '#/components/schemas/NullableString' }
         introduction: { type: string }
         requestedAt: { type: string, format: date-time }
         invitedBy:
@@ -9785,6 +10322,7 @@ components:
           description: '`APPROVE_PROBATION` chỉ có khi CLB bật bước thử việc (SRS 9.2).'
           items: { $ref: '#/components/schemas/MemberTransitionAction' }
         version: { type: integer }
+        actionRequired: { type: boolean, description: 'Mục đang chờ chính người gọi xử lý. Máy chủ tính cùng điều kiện với số ở NavCounts nên số mục có cờ khớp số trên menu.' }
     JoinRequestPage:
       allOf:
         - $ref: '#/components/schemas/PageMeta'
@@ -9802,7 +10340,7 @@ components:
     LeaveRequest:
       type: object
       description: Yêu cầu xin tạm nghỉ (FR-MEM-07). `CLOSED` khi ban chủ nhiệm đưa người gửi ra khỏi CLB trước khi duyệt.
-      required: [id, membershipId, member, department, reason, status, createdAt, decidedBy, decidedAt, decisionNote, blockers, allowedActions, version]
+      required: [id, membershipId, member, department, reason, status, createdAt, decidedBy, decidedAt, decisionNote, blockers, allowedActions, version, actionRequired]
       properties:
         id: { type: string }
         membershipId: { type: string }
@@ -9829,6 +10367,7 @@ components:
           description: Chỉ khi đang chờ, người xem có quyền quản lý thành viên và không phải người gửi.
           items: { type: string, enum: [APPROVE, REJECT] }
         version: { type: integer }
+        actionRequired: { type: boolean, description: 'Mục đang chờ chính người gọi xử lý. Máy chủ tính cùng điều kiện với số ở NavCounts nên số mục có cờ khớp số trên menu.' }
     LeaveRequestPage:
       allOf:
         - $ref: '#/components/schemas/PageMeta'
@@ -9910,7 +10449,7 @@ components:
       enum: [REASSIGN, APPOINT, DISMISS]
     BacklogItem:
       type: object
-      required: [id, kind, formerMember, status, title, task, position, loan, resolution, resolvedNote, appointBlockedReason, createdAt, allowedActions, version]
+      required: [id, kind, formerMember, status, title, task, position, loan, resolution, resolvedNote, appointBlockedReason, createdAt, allowedActions, version, actionRequired]
       properties:
         id: { type: string }
         kind: { $ref: '#/components/schemas/BacklogKind' }
@@ -9975,6 +10514,7 @@ components:
           type: array
           items: { $ref: '#/components/schemas/BacklogAction' }
         version: { type: integer }
+        actionRequired: { type: boolean, description: 'Mục đang chờ chính người gọi xử lý. Máy chủ tính cùng điều kiện với số ở NavCounts nên số mục có cờ khớp số trên menu.' }
     BacklogItemPage:
       allOf:
         - $ref: '#/components/schemas/PageMeta'
@@ -10025,10 +10565,6 @@ components:
       required: [introduction]
       properties:
         introduction: { type: string, minLength: 10, maxLength: 500 }
-        studentId:
-          type: string
-          pattern: '^[A-Za-z0-9]{5,20}$'
-          description: Bắt buộc khi CLB thu thập MSSV.
         invitationToken:
           type: string
           description: Mã lời mời khi gửi từ trang lời mời (FR-MEM-01).
@@ -10128,7 +10664,11 @@ components:
     # Cơ cấu
     PositionRole:
       type: string
-      enum: [PRESIDENT, VICE_PRESIDENT, TREASURER, DEPARTMENT_HEAD, DEPARTMENT_VICE_HEAD, EVENT_LEAD, SUBCOMMITTEE_LEAD]
+      description: '`CUSTOM` là chức vụ gán role tự tạo của CLB; tên, phạm vi lấy theo `roleRef`.'
+      enum: [PRESIDENT, VICE_PRESIDENT, TREASURER, DEPARTMENT_HEAD, DEPARTMENT_VICE_HEAD, EVENT_LEAD, SUBCOMMITTEE_LEAD, CUSTOM]
+    AssignableRole:
+      type: string
+      enum: [PRESIDENT, VICE_PRESIDENT, TREASURER, DEPARTMENT_HEAD, DEPARTMENT_VICE_HEAD, CUSTOM]
     StandingRole:
       type: string
       description: Chức vụ thường trực theo nhiệm kỳ, gán ở màn Cơ cấu; chức vụ sự kiện gán ở module Sự kiện.
@@ -10145,11 +10685,214 @@ components:
           enum: [CLUB, DEPARTMENT, EVENT, SUBCOMMITTEE]
         id: { type: string }
         name: { type: string }
-    Position:
+    RoleRef:
       type: object
-      required: [id, role, scope, holder, startOn, endOn, status, untilHandover, revokedOn, revokeReason, assignedBy, allowedActions, version]
+      description: Role của CLB mà chức vụ này gán; tên, màu, cấp theo role hiện tại.
+      required: [id, name, color, level, templateKey]
       properties:
         id: { type: string }
+        name: { type: string }
+        color:
+          type: string
+          enum: [navy, blue, teal, green, amber, orange, rose, violet, slate]
+        level: { type: integer, minimum: 1 }
+        templateKey:
+          type: [string, 'null']
+          enum: [PRESIDENT, VICE_PRESIDENT, TREASURER, DEPARTMENT_HEAD, DEPARTMENT_VICE_HEAD, EVENT_LEAD, SUBCOMMITTEE_LEAD, null]
+    RoleColor:
+      type: string
+      enum: [navy, blue, teal, green, amber, orange, rose, violet, slate]
+    RoleScopeType:
+      type: string
+      enum: [CLUB, DEPARTMENT, EVENT, SUBCOMMITTEE]
+    AssignableRoleOption:
+      type: object
+      required: [roleId, kind, name, color, level, scopeType]
+      properties:
+        roleId: { type: string }
+        kind: { $ref: '#/components/schemas/AssignableRole' }
+        name: { type: string }
+        color: { $ref: '#/components/schemas/RoleColor' }
+        level: { type: integer, minimum: 1 }
+        scopeType:
+          type: string
+          enum: [CLUB, DEPARTMENT]
+    PermissionDefinition:
+      type: object
+      required: [code, module, action, label, dependsOn, scopes]
+      properties:
+        code: { type: string, example: MEM-01 }
+        module:
+          type: string
+          enum: [CLB, MEM, ORG, TERM, REC, ATT, EVT, TASK, FIN, AST, DOC, NOT, KPI, RPT]
+        action:
+          type: string
+          enum: [VIEW, CREATE, EDIT, DELETE, APPROVE]
+        label: { type: string }
+        dependsOn:
+          type: array
+          items: { type: string }
+        scopes:
+          type: array
+          items: { $ref: '#/components/schemas/RoleScopeType' }
+    PermissionCatalog:
+      type: object
+      required: [modules, permissions]
+      properties:
+        modules:
+          type: array
+          items:
+            type: object
+            required: [key, label]
+            properties:
+              key: { type: string }
+              label: { type: string }
+        permissions:
+          type: array
+          items: { $ref: '#/components/schemas/PermissionDefinition' }
+    RoleView:
+      type: object
+      required: [id, name, color, level, scopeType, templateKey, permissions, holderCount, heldByMe, createdBy, createdAt, allowedActions, version]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        color: { $ref: '#/components/schemas/RoleColor' }
+        level: { type: integer, minimum: 1 }
+        scopeType: { $ref: '#/components/schemas/RoleScopeType' }
+        templateKey:
+          type: [string, 'null']
+          enum: [PRESIDENT, VICE_PRESIDENT, TREASURER, DEPARTMENT_HEAD, DEPARTMENT_VICE_HEAD, EVENT_LEAD, SUBCOMMITTEE_LEAD, null]
+        permissions:
+          type: array
+          items: { type: string }
+        holderCount: { type: integer }
+        heldByMe: { type: boolean }
+        createdBy:
+          oneOf:
+            - $ref: '#/components/schemas/PersonRef'
+            - type: 'null'
+        createdAt: { type: string, format: date-time }
+        allowedActions:
+          type: array
+          items:
+            type: string
+            enum: [EDIT, DELETE]
+        version: { type: integer }
+    RoleList:
+      type: object
+      required: [roles, missingTemplates, grantable, authority, allowedActions, seesAll]
+      properties:
+        roles:
+          type: array
+          items: { $ref: '#/components/schemas/RoleView' }
+        missingTemplates:
+          type: array
+          description: Tên role mẫu đang thiếu mà người gọi khôi phục được.
+          items: { type: string }
+        grantable:
+          type: array
+          description: Quyền người gọi đang có qua role phạm vi CLB; rỗng khi không có ORG-04.
+          items: { type: string }
+        authority:
+          type: object
+          required: [create, edit, delete]
+          properties:
+            create: { type: [integer, 'null'] }
+            edit: { type: [integer, 'null'] }
+            delete: { type: [integer, 'null'] }
+        allowedActions:
+          type: array
+          items:
+            type: string
+            enum: [CREATE_ROLE, RESTORE_TEMPLATES, CREATE_GROUP]
+        seesAll: { type: boolean }
+    RoleRequest:
+      type: object
+      required: [name, color, level, scopeType, permissions]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 50 }
+        color: { $ref: '#/components/schemas/RoleColor' }
+        level: { type: integer, minimum: 1, maximum: 9 }
+        scopeType: { $ref: '#/components/schemas/RoleScopeType' }
+        permissions:
+          type: array
+          items: { type: string }
+    UpdateRoleRequest:
+      type: object
+      required: [name, color, level, permissions, version]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 50 }
+        color: { $ref: '#/components/schemas/RoleColor' }
+        level: { type: integer, minimum: 1, maximum: 9 }
+        permissions:
+          type: array
+          items: { type: string }
+        version: { type: integer }
+    PermissionGroupView:
+      type: object
+      required: [id, name, permissions, createdBy, createdAt, allowedActions, usableCodes, version]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        permissions:
+          type: array
+          items: { type: string }
+        createdBy:
+          oneOf:
+            - $ref: '#/components/schemas/PersonRef'
+            - type: 'null'
+        createdAt: { type: string, format: date-time }
+        allowedActions:
+          type: array
+          items:
+            type: string
+            enum: [EDIT, DELETE]
+        usableCodes:
+          type: array
+          items: { type: string }
+        version: { type: integer }
+    PermissionGroupRequest:
+      type: object
+      required: [name, permissions]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 50 }
+        permissions:
+          type: array
+          minItems: 1
+          items: { type: string }
+    EffectivePermissions:
+      type: object
+      required: [member, roles, permissions]
+      properties:
+        member: { $ref: '#/components/schemas/PersonRef' }
+        roles:
+          type: array
+          items:
+            type: object
+            required: [id, name, color, level, scopeType, scopeName]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              color: { $ref: '#/components/schemas/RoleColor' }
+              level: { type: integer }
+              scopeType: { $ref: '#/components/schemas/RoleScopeType' }
+              scopeName: { type: string }
+        permissions:
+          type: array
+          items:
+            type: object
+            required: [code, roleIds]
+            properties:
+              code: { type: string }
+              roleIds:
+                type: array
+                items: { type: string }
+    Position:
+      type: object
+      required: [id, role, roleRef, scope, holder, startOn, endOn, status, untilHandover, revokedOn, revokeReason, assignedBy, allowedActions, version]
+      properties:
+        id: { type: string }
+        roleRef: { $ref: '#/components/schemas/RoleRef' }
         role: { $ref: '#/components/schemas/PositionRole' }
         scope: { $ref: '#/components/schemas/PositionScope' }
         holder: { $ref: '#/components/schemas/PersonRef' }
@@ -10186,6 +10929,46 @@ components:
             type: string
             enum: [REVOKE]
         version: { type: integer }
+    PersonnelChangeKind:
+      type: string
+      enum: [GRANT_ROLE, REVOKE_ROLE, ROLE_EXPIRED, JOIN, CONFIRM, ON_LEAVE, RETURN, RESIGN, REMOVED, TRANSFER]
+    PersonnelChange:
+      type: object
+      required: [id, at, effectiveOn, kind, person, before, after, actor, reason]
+      properties:
+        id: { type: string }
+        at: { type: string, format: date-time }
+        effectiveOn: { type: string, format: date, description: 'Ngày thay đổi có hiệu lực; lọc nhiệm kỳ và khoảng ngày theo ngày này.' }
+        kind: { $ref: '#/components/schemas/PersonnelChangeKind' }
+        person: { $ref: '#/components/schemas/PersonRef' }
+        before: { type: string, nullable: true, description: 'Tên role, tên ban hoặc trạng thái trước khi đổi.' }
+        after: { type: string, nullable: true }
+        actor:
+          allOf: [{ $ref: '#/components/schemas/PersonRef' }]
+          nullable: true
+        reason: { type: string, nullable: true }
+    PersonnelChangeList:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [content, term, people]
+          properties:
+            content:
+              type: array
+              items: { $ref: '#/components/schemas/PersonnelChange' }
+            term:
+              type: object
+              nullable: true
+              required: [id, name, startOn, endOn, closed]
+              properties:
+                id: { type: string }
+                name: { type: string }
+                startOn: { type: string, format: date }
+                endOn: { type: string, format: date }
+                closed: { type: boolean }
+            people:
+              type: array
+              items: { $ref: '#/components/schemas/PersonRef' }
     PositionPage:
       allOf:
         - $ref: '#/components/schemas/PageMeta'
@@ -10266,10 +11049,13 @@ components:
       required: [userId, role, scopeId, startOn, endOn]
       properties:
         userId: { type: string }
-        role: { $ref: '#/components/schemas/StandingRole' }
+        role: { $ref: '#/components/schemas/AssignableRole' }
+        roleId:
+          type: string
+          description: Role được gán; bắt buộc khi `role` là `CUSTOM`.
         scopeId:
           type: string
-          description: '`clubId` với chức vụ ban chủ nhiệm; id ban với trưởng, phó ban.'
+          description: '`clubId` với role phạm vi CLB; id ban với role phạm vi ban.'
         startOn: { type: string, format: date }
         endOn: { type: string, format: date }
     RevokePositionRequest:
@@ -10506,6 +11292,7 @@ components:
         - completionPreview
         - allowedActions
         - version
+        - actionCounts
       properties:
         id: { type: string }
         fromTerm: { $ref: '#/components/schemas/TermSummary' }
@@ -10548,6 +11335,22 @@ components:
         version:
           type: integer
           description: Tăng mỗi lần sửa kết quả bầu hoặc có lượt xác nhận.
+        actionCounts:
+          type: object
+          description: Số mục bàn giao đang chờ người gọi xác nhận, tổng và theo loại.
+          required: [total, byKind]
+          properties:
+            total: { type: integer, minimum: 0 }
+            byKind:
+              type: object
+              required: [FUND, ADVANCE, EVENT, TASK, DOCUMENTS, ASSETS]
+              properties:
+                FUND: { type: integer, minimum: 0 }
+                ADVANCE: { type: integer, minimum: 0 }
+                EVENT: { type: integer, minimum: 0 }
+                TASK: { type: integer, minimum: 0 }
+                DOCUMENTS: { type: integer, minimum: 0 }
+                ASSETS: { type: integer, minimum: 0 }
     HandoverCompletionPreview:
       type: object
       required:
@@ -10734,7 +11537,7 @@ components:
     HandoverItem:
       type: object
       description: Mục bàn giao kèm sẵn dữ liệu cần xem, vì người được bầu chưa có quyền mở quỹ, sự kiện, công việc.
-      required: [id, kind, status, title, fund, advance, task, event, documents, assets, eventLead, note, confirmedBy, confirmedAt, substitute, allowedActions, version]
+      required: [id, kind, status, title, fund, advance, task, event, documents, assets, eventLead, note, confirmedBy, confirmedAt, substitute, allowedActions, version, actionRequired]
       properties:
         id: { type: string }
         kind: { $ref: '#/components/schemas/HandoverItemKind' }
@@ -10809,6 +11612,7 @@ components:
             type: string
             enum: [CONFIRM, SUBSTITUTE_CONFIRM]
         version: { type: integer }
+        actionRequired: { type: boolean, description: 'Mục đang chờ chính người gọi xử lý. Máy chủ tính cùng điều kiện với số ở NavCounts nên số mục có cờ khớp số trên menu.' }
     HandoverItemPage:
       allOf:
         - $ref: '#/components/schemas/PageMeta'
@@ -10881,13 +11685,14 @@ components:
       enum: [START, SUBMIT, APPROVE, REQUEST_CHANGES, CANCEL]
     TaskAction:
       type: string
-      description: Chuyển trạng thái, cộng `REASSIGN` (đổi người chính, người phối hợp) và `CHANGE_DUE` (đổi hạn) của FR-TASK-05.
-      enum: [START, SUBMIT, APPROVE, REQUEST_CHANGES, CANCEL, REASSIGN, CHANGE_DUE]
+      description: Chuyển trạng thái, cộng `REASSIGN` (đổi người chính, người phối hợp), `CHANGE_DUE` (đổi thời gian bắt đầu và hạn) và `CHANGE_PREREQUISITES` (đổi việc tiền đề) của FR-TASK-05.
+      enum: [START, SUBMIT, APPROVE, REQUEST_CHANGES, CANCEL, REASSIGN, CHANGE_DUE, CHANGE_PREREQUISITES]
     TaskChange:
       type: object
       description: |
-        Một lần đổi người hoặc đổi hạn (FR-TASK-05). `field` là `DUE_AT` thì có `fromDueAt`, `toDueAt`; còn lại có
-        `fromPeople`, `toPeople` là họ tên chụp lúc đổi (BR-DATA-02). `ASSIGNER` chỉ sinh khi xử lý tồn đọng (FR-MEM-09).
+        Một lần đổi người, đổi thời gian hoặc đổi việc tiền đề (FR-TASK-05). `field` là `DUE_AT` thì có `fromDueAt`, `toDueAt`;
+        `START_AT` thì có `fromStartAt`, `toStartAt`; `PREREQUISITES` thì có `fromTasks`, `toTasks` là tên việc chụp lúc đổi;
+        còn lại có `fromPeople`, `toPeople` là họ tên chụp lúc đổi (BR-DATA-02). `ASSIGNER` chỉ sinh khi xử lý tồn đọng (FR-MEM-09).
       required: [id, at, actor, field, reason]
       properties:
         id: { type: string }
@@ -10895,10 +11700,18 @@ components:
         actor: { $ref: '#/components/schemas/PersonRef' }
         field:
           type: string
-          enum: [OWNER, COLLABORATORS, ASSIGNER, DUE_AT]
+          enum: [OWNER, COLLABORATORS, ASSIGNER, DUE_AT, START_AT, PREREQUISITES]
         reason: { type: string }
         fromDueAt: { type: string, format: date-time }
         toDueAt: { type: string, format: date-time }
+        fromStartAt: { type: string, format: date-time }
+        toStartAt: { type: string, format: date-time }
+        fromTasks:
+          type: array
+          items: { type: string }
+        toTasks:
+          type: array
+          items: { type: string }
         fromPeople:
           type: array
           items: { type: string }
@@ -10914,7 +11727,16 @@ components:
         collaboratorIds:
           type: array
           items: { type: string }
+        startAt:
+          type: string
+          format: date-time
+          description: Không được sau hạn (BR-TASK-04).
         dueAt: { type: string, format: date-time }
+        prerequisiteIds:
+          type: array
+          maxItems: 10
+          description: Thay cả danh sách việc tiền đề; cùng CLB, người gọi xem được, chưa hủy, không trỏ vào chính nó, không tạo vòng.
+          items: { type: string }
         reason: { type: string, minLength: 5, maxLength: 500 }
         version: { type: integer }
     TaskScopeType:
@@ -11008,7 +11830,7 @@ components:
         note: { $ref: '#/components/schemas/NullableString' }
     TaskSummary:
       type: object
-      required: [id, clubId, clubName, title, scope, assigner, owner, collaborators, dueAt, priority, status, overdue, dueSoon, allowedActions, version]
+      required: [id, clubId, clubName, title, scope, assigner, owner, collaborators, startAt, dueAt, priority, status, openPrerequisiteCount, overdue, dueSoon, allowedActions, version, actionRequired]
       properties:
         id: { type: string }
         clubId: { type: string }
@@ -11020,9 +11842,13 @@ components:
         collaborators:
           type: array
           items: { $ref: '#/components/schemas/PersonRef' }
+        startAt: { type: string, format: date-time }
         dueAt: { type: string, format: date-time }
         priority: { $ref: '#/components/schemas/TaskPriority' }
         status: { $ref: '#/components/schemas/TaskStatus' }
+        openPrerequisiteCount:
+          type: integer
+          description: Số việc tiền đề còn Mới giao, Đang làm hoặc Chờ nghiệm thu; chỉ để nhắc, không chặn chuyển trạng thái.
         overdue:
           type: boolean
           description: Cờ quá hạn do máy chủ tính, không phải trạng thái (BR-TASK-03). Việc Hoàn thành, Đã hủy, việc của sự kiện Đã đóng, Đã hủy không bị gắn cờ.
@@ -11033,11 +11859,12 @@ components:
           type: array
           items: { $ref: '#/components/schemas/TaskAction' }
         version: { type: integer }
+        actionRequired: { type: boolean, description: 'Việc đang chờ chính người gọi xử lý. Ở /me/tasks chỉ gồm việc người gọi làm chính đang Mới giao (khớp NavCounts.items.myTasks). Ở /clubs/{clubId}/tasks gồm thêm việc người gọi đã giao đang Chờ nghiệm thu (khớp NavCounts.items.tasks).' }
     TaskDetail:
       allOf:
         - $ref: '#/components/schemas/TaskSummary'
         - type: object
-          required: [description, submission, reviewComment, readOnlyReason, cancelReason, history, changes, overdueHistory, createdAt]
+          required: [description, submission, reviewComment, readOnlyReason, cancelReason, history, changes, overdueHistory, prerequisites, dependents, createdAt]
           properties:
             description: { type: string }
             submission:
@@ -11056,7 +11883,7 @@ components:
               items: { $ref: '#/components/schemas/TaskHistoryEntry' }
             changes:
               type: array
-              description: Các lần đổi người, đổi hạn, mới nhất trước.
+              description: Các lần đổi người, đổi thời gian, đổi việc tiền đề, mới nhất trước.
               items: { $ref: '#/components/schemas/TaskChange' }
             overdueHistory:
               type: array
@@ -11067,7 +11894,31 @@ components:
                 properties:
                   dueAt: { type: string, format: date-time }
                   flaggedAt: { type: string, format: date-time }
+            prerequisites:
+              type: array
+              items: { $ref: '#/components/schemas/TaskLink' }
+            dependents:
+              type: array
+              description: Các việc đang nhận việc này làm việc tiền đề.
+              items: { $ref: '#/components/schemas/TaskLink' }
             createdAt: { type: string, format: date-time }
+    TaskLink:
+      type: object
+      description: Người gọi không mở được việc (`canOpen` false) thì chỉ thấy tên và trạng thái; `scopeName`, `owner`, `dueAt` là null, `overdue` là false.
+      required: [id, clubId, title, status, canOpen, scopeName, owner, dueAt, overdue]
+      properties:
+        id: { type: string }
+        clubId: { type: string }
+        title: { type: string }
+        status: { $ref: '#/components/schemas/TaskStatus' }
+        canOpen: { type: boolean, description: Người gọi mở được chi tiết việc này không. }
+        scopeName: { $ref: '#/components/schemas/NullableString' }
+        owner:
+          oneOf:
+            - $ref: '#/components/schemas/PersonRef'
+            - type: 'null'
+        dueAt: { $ref: '#/components/schemas/NullableDateTime' }
+        overdue: { type: boolean }
     TaskPage:
       allOf:
         - $ref: '#/components/schemas/PageMeta'
@@ -11094,7 +11945,7 @@ components:
           items: { type: string }
     CreateTaskRequest:
       type: object
-      required: [title, description, scopeType, scopeId, ownerId, collaboratorIds, dueAt, priority]
+      required: [title, description, scopeType, scopeId, ownerId, collaboratorIds, startAt, dueAt, prerequisiteIds, priority]
       properties:
         title: { type: string, minLength: 3 }
         description: { type: string }
@@ -11104,7 +11955,16 @@ components:
         collaboratorIds:
           type: array
           items: { type: string }
+        startAt:
+          type: string
+          format: date-time
+          description: Không được sau hạn (BR-TASK-04).
         dueAt: { type: string, format: date-time }
+        prerequisiteIds:
+          type: array
+          maxItems: 10
+          description: Việc tiền đề cùng CLB, người gọi xem được, chưa hủy.
+          items: { type: string }
         priority: { $ref: '#/components/schemas/TaskPriority' }
     AssignableMember:
       allOf:
@@ -11127,6 +11987,30 @@ components:
           type: array
           items: { $ref: '#/components/schemas/AssignableMember' }
         overloadThreshold: { type: integer, description: 'Tham số CLB `taskOverloadThreshold`: web cảnh báo khi `openTaskCount + 1` vượt số này.' }
+    ClubTaskFacets:
+      type: object
+      required: [departments, people, events]
+      properties:
+        departments:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id: { type: string }
+              name: { type: string }
+        people:
+          type: array
+          description: Người chính và người phối hợp, xếp theo họ tên.
+          items: { $ref: '#/components/schemas/PersonRef' }
+        events:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id: { type: string }
+              name: { type: string }
     TaskFacets:
       type: object
       required: [clubs, events]
@@ -11170,7 +12054,7 @@ components:
         type:
           type: string
           description: '`MEMBERS` mở trang Thành viên; `id` là tab cần mở (ví dụ `leave`), `null` là tab mặc định. `INVITATION` mở trang lời mời; `id` là mã lời mời.'
-          enum: [CLUB, STRUCTURE, MEMBERS, TASK, EVENT, EVENT_SHARED, SESSION, FINANCE, ADVANCE, DUES, TERM, HANDOVER, DIRECTORY, INVITATION, APPLICATION, RECRUITMENT, ASSET_LOAN, CONTRIBUTION]
+          enum: [CLUB, STRUCTURE, MEMBERS, TASK, EVENT, EVENT_SHARED, SESSION, FINANCE, ADVANCE, DUES, TERM, HANDOVER, DIRECTORY, INVITATION, APPLICATION, RECRUITMENT, ASSET_LOAN, CONTRIBUTION, ROLES]
         clubId: { $ref: '#/components/schemas/NullableString' }
         id: { $ref: '#/components/schemas/NullableString' }
     NotificationSummary:
@@ -11257,6 +12141,44 @@ components:
       required: [count]
       properties:
         count: { type: integer, minimum: 0 }
+    NavCounts:
+      type: object
+      required: [items, clubs, detail]
+      properties:
+        items:
+          type: object
+          required: [members, events, sessions, tasks, assets, finance, recruitments, terms, myTasks]
+          properties:
+            members: { type: integer, minimum: 0, description: 'Yêu cầu gia nhập, đơn xin tạm nghỉ, mục tồn đọng chưa xử lý.' }
+            events: { type: integer, minimum: 0, description: 'Đề xuất sự kiện chờ duyệt, lời mời đồng tổ chức chờ trả lời.' }
+            sessions: { type: integer, minimum: 0, description: 'Đơn xin phép vắng chờ duyệt.' }
+            tasks: { type: integer, minimum: 0, description: 'Việc mới giao cho tôi chưa bắt đầu, việc chờ tôi nghiệm thu.' }
+            assets: { type: integer, minimum: 0, description: 'Lượt mượn chờ duyệt.' }
+            finance: { type: integer, minimum: 0, description: 'Khoản chờ tôi duyệt hoặc ghi sổ, tạm ứng chờ tôi xử lý.' }
+            recruitments: { type: integer, minimum: 0, description: 'Đơn tuyển chờ xét.' }
+            terms: { type: integer, minimum: 0, description: 'Mục bàn giao chờ tôi xác nhận.' }
+            myTasks: { type: integer, minimum: 0, description: 'Việc mới giao cho tôi ở mọi CLB.' }
+        clubs:
+          type: array
+          items:
+            type: object
+            required: [clubId, total]
+            properties:
+              clubId: { type: string }
+              total: { type: integer, minimum: 1 }
+        detail:
+          type: object
+          description: Số theo từng nguồn con của CLB đang chọn, để đặt chấm đỏ ở tab trước khi tab đó tải dữ liệu.
+          required: [joinRequests, leaveRequests, backlog, eventApprovals, coHostInvites, loans, generalFund, eventFunds]
+          properties:
+            joinRequests: { type: integer, minimum: 0, description: 'Yêu cầu gia nhập chờ duyệt.' }
+            leaveRequests: { type: integer, minimum: 0, description: 'Đơn xin tạm nghỉ chờ duyệt.' }
+            backlog: { type: integer, minimum: 0, description: 'Mục tồn đọng chưa xử lý.' }
+            eventApprovals: { type: integer, minimum: 0, description: 'Đề xuất sự kiện chờ duyệt.' }
+            coHostInvites: { type: integer, minimum: 0, description: 'Lời mời đồng tổ chức chờ trả lời.' }
+            loans: { type: integer, minimum: 0, description: 'Lượt mượn chờ duyệt.' }
+            generalFund: { type: integer, minimum: 0, description: 'Khoản chi, tạm ứng của Quỹ chung chờ xử lý.' }
+            eventFunds: { type: integer, minimum: 0, description: 'Khoản chi, tạm ứng của các quỹ sự kiện chờ xử lý.' }
     AnnouncementAudienceRef:
       type: object
       required: [kind, scopeId]
@@ -11313,9 +12235,10 @@ components:
         `DECIDE_STAFF_REQUESTS`: Trưởng BTC duyệt yêu cầu vượt chỉ tiêu (FR-EVT-06).
         Chuyển trạng thái cộng các quyền khác do máy chủ tính: `MANAGE_SUBCOMMITTEES`, `REGISTER`, `RESCHEDULE` (dời thời gian, FR-EVT-14),
         `VIEW_STAFF`, `VIEW_REGISTRATIONS`, `VIEW_FUND`, `VIEW_ATTENDANCE` (dữ liệu BTC, danh sách tham dự, quỹ sự kiện, điểm danh chỉ BTC và ban chủ nhiệm xem, SRS 3.5).
+        `CHANGE_COVER`: đổi ảnh bìa sự kiện (ban chủ nhiệm, Trưởng BTC; sự kiện chưa Đã đóng, chưa Đã hủy).
         `VIEW_REPORT`: báo cáo sự kiện (FR-RPT-05, gồm số việc theo tiểu ban của FR-EVT-09). Ban chủ nhiệm CLB đồng tổ chức (đang Chấp nhận, sự kiện còn hoạt
         động) chỉ có `VIEW_REPORT`, `VIEW_STAFF`, `VIEW_FUND`: không có `VIEW_REGISTRATIONS`, `VIEW_ATTENDANCE` và không thao tác ghi nào.
-      enum: [SUBMIT, APPROVE, REJECT, OPEN_REGISTRATION, CANCEL, CLOSE, MANAGE_SUBCOMMITTEES, REGISTER, RESCHEDULE, VIEW_STAFF, VIEW_REPORT, VIEW_REGISTRATIONS, VIEW_FUND, VIEW_ATTENDANCE, DECIDE_STAFF_REQUESTS]
+      enum: [SUBMIT, APPROVE, REJECT, OPEN_REGISTRATION, CANCEL, CLOSE, MANAGE_SUBCOMMITTEES, REGISTER, RESCHEDULE, VIEW_STAFF, VIEW_REPORT, VIEW_REGISTRATIONS, VIEW_FUND, VIEW_ATTENDANCE, DECIDE_STAFF_REQUESTS, CHANGE_COVER]
     EventFormat:
       type: string
       enum: [OFFLINE, ONLINE]
@@ -11355,6 +12278,7 @@ components:
         - id
         - clubId
         - name
+        - coverUrl
         - startAt
         - endAt
         - format
@@ -11364,13 +12288,19 @@ components:
         - waitlistCount
         - registrationDeadline
         - openToGuests
+        - publicActivity
         - status
+        - attendedCount
         - lead
         - myRegistration
+        - actionRequired
       properties:
         id: { type: string }
         clubId: { type: string }
         name: { type: string }
+        coverUrl:
+          $ref: '#/components/schemas/NullableString'
+          description: Ảnh bìa sự kiện; null thì giao diện dùng màu nền theo mã sự kiện.
         startAt: { type: string, format: date-time }
         endAt: { type: string, format: date-time }
         format: { $ref: '#/components/schemas/EventFormat' }
@@ -11382,7 +12312,11 @@ components:
         waitlistCount: { type: integer }
         registrationDeadline: { $ref: '#/components/schemas/NullableDateTime' }
         openToGuests: { type: boolean }
+        publicActivity: { type: boolean, description: Hiện trên trang công khai của CLB khi Đang diễn ra và sau khi kết thúc (FR-CLB-05). }
         status: { $ref: '#/components/schemas/EventStatus' }
+        attendedCount:
+          type: [integer, 'null']
+          description: Số người Có mặt hoặc Đi muộn; chỉ có khi sự kiện Đã kết thúc hoặc Đã đóng.
         lead:
           oneOf:
             - $ref: '#/components/schemas/PersonRef'
@@ -11391,6 +12325,7 @@ components:
           oneOf:
             - $ref: '#/components/schemas/MyRegistration'
             - type: 'null'
+        actionRequired: { type: boolean, description: 'Mục đang chờ chính người gọi xử lý. Máy chủ tính cùng điều kiện với số ở NavCounts nên số mục có cờ khớp số trên menu.' }
     EventDetail:
       allOf:
         - $ref: '#/components/schemas/EventSummary'
@@ -11703,7 +12638,7 @@ components:
         checkedInAt: { type: [string, 'null'], format: date-time }
     Registration:
       type: object
-      required: [id, attendee, guest, status, waitlistPosition, registeredAt, promotedAt]
+      required: [id, attendee, guest, status, waitlistPosition, registeredAt, promotedAt, studentId]
       properties:
         id: { type: string }
         attendee:
@@ -11717,6 +12652,9 @@ components:
           type: [string, 'null']
           format: date-time
           description: Lúc được đôn từ danh sách chờ (FR-EVT-13).
+        studentId:
+          type: [string, 'null']
+          description: MSSV, chỉ khi CLB dùng MSSV và người xem có quyền xem MSSV ở phạm vi sự kiện (ban chủ nhiệm, Trưởng BTC; mục 1.6). Khách mời luôn null.
     RegistrationPage:
       allOf:
         - $ref: '#/components/schemas/PageMeta'
@@ -11740,6 +12678,7 @@ components:
         capacity: { type: [integer, 'null'], minimum: 1 }
         registrationDeadline: { $ref: '#/components/schemas/NullableDateTime' }
         openToGuests: { type: boolean }
+        publicActivity: { type: boolean, description: 'Không gửi thì lấy theo `openToGuests`.' }
         leadUserId:
           type: [string, 'null']
           description: Ban chủ nhiệm tạo sự kiện thì chỉ định Trưởng BTC (FR-EVT-01); đề xuất thì để `null`.
@@ -11836,7 +12775,7 @@ components:
     SharedEvent:
       type: object
       description: Lời mời đồng tổ chức nhìn từ CLB được mời (tab Sự kiện chung).
-      required: [id, event, status, message, invitedBy, invitedAt, decidedBy, decidedAt, decisionNote, removedAt, removeReason, staffCount, allowedActions, version]
+      required: [id, event, status, message, invitedBy, invitedAt, decidedBy, decidedAt, decisionNote, removedAt, removeReason, staffCount, allowedActions, version, actionRequired]
       properties:
         id: { type: string }
         event:
@@ -11867,6 +12806,7 @@ components:
           type: array
           items: { type: string, enum: [ACCEPT, DECLINE] }
         version: { type: integer }
+        actionRequired: { type: boolean, description: 'Mục đang chờ chính người gọi xử lý. Máy chủ tính cùng điều kiện với số ở NavCounts nên số mục có cờ khớp số trên menu.' }
     InviteCoHostRequest:
       type: object
       required: [clubId, message]
@@ -11917,7 +12857,7 @@ components:
         name: { type: string }
     SessionSummary:
       type: object
-      required: [id, clubId, title, scope, startAt, endAt, location, capacity, registrationDeadline, attendanceClosed, series, cancelled]
+      required: [id, clubId, title, scope, startAt, endAt, location, capacity, registrationDeadline, attendanceClosed, series, cancelled, actionCount]
       properties:
         id: { type: string }
         clubId: { type: string }
@@ -11945,6 +12885,7 @@ components:
                 index: { type: integer, minimum: 1 }
                 count: { type: integer, minimum: 2 }
         cancelled: { type: boolean }
+        actionCount: { type: integer, minimum: 0, description: 'Số đơn xin vắng của buổi đang chờ người gọi duyệt.' }
     SessionDetail:
       allOf:
         - $ref: '#/components/schemas/SessionSummary'
@@ -12113,7 +13054,7 @@ components:
         version: { type: integer }
     AbsenceRequestRow:
       type: object
-      required: [id, requester, status, reason, createdAt, decision, allowedActions, version]
+      required: [id, requester, status, reason, createdAt, decision, allowedActions, version, actionRequired]
       properties:
         id: { type: string }
         requester: { $ref: '#/components/schemas/PersonRef' }
@@ -12125,6 +13066,7 @@ components:
           type: array
           items: { type: string, enum: [DECIDE] }
         version: { type: integer }
+        actionRequired: { type: boolean, description: 'Mục đang chờ chính người gọi xử lý. Máy chủ tính cùng điều kiện với số ở NavCounts nên số mục có cờ khớp số trên menu.' }
     DocumentVisibility:
       type: string
       description: '`CLUB` toàn CLB; `OWNER` ban hoặc BTC của nơi sở hữu (kèm ban chủ nhiệm); `BOARD` chỉ ban chủ nhiệm.'
@@ -12218,6 +13160,34 @@ components:
               open: { type: integer, minimum: 0 }
               overdue: { type: integer, minimum: 0 }
               collaborating: { type: integer, minimum: 0 }
+    TimelineTask:
+      type: object
+      required: [id, clubId, title, scopeName, status, owner, startAt, dueAt, overdue, prerequisiteIds, version, allowedActions]
+      properties:
+        id: { type: string }
+        clubId: { type: string }
+        title: { type: string }
+        scopeName: { type: string }
+        status: { $ref: '#/components/schemas/TaskStatus' }
+        owner: { $ref: '#/components/schemas/PersonRef' }
+        startAt: { type: string, format: date-time }
+        dueAt: { type: string, format: date-time }
+        overdue: { type: boolean }
+        prerequisiteIds: { type: array, items: { type: string } }
+        version: { type: integer, description: Gửi kèm khi đổi thời gian ngay từ timeline (NFR-REL-03). }
+        allowedActions:
+          type: array
+          description: Có `CHANGE_DUE` thì kéo được đầu, cuối thanh để đổi thời gian (FR-TASK-05).
+          items: { $ref: '#/components/schemas/TaskAction' }
+    TaskTimeline:
+      type: object
+      required: [scopes, scope, from, to, tasks]
+      properties:
+        scopes: { type: array, items: { $ref: '#/components/schemas/WorkloadScope' } }
+        scope: { $ref: '#/components/schemas/WorkloadScope' }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        tasks: { type: array, items: { $ref: '#/components/schemas/TimelineTask' } }
     DocumentVersion:
       type: object
       description: Một phiên bản tài liệu (FR-DOC-03); họ tên người tải chụp lúc tải.
@@ -12248,7 +13218,7 @@ components:
       enum: [UPCOMING, OPEN, REVIEWING, RESULTS, CLOSED]
     RecruitmentSummary:
       type: object
-      required: [id, name, opensAt, closesAt, status, quotaTotal, roundCount, applicationCount]
+      required: [id, name, opensAt, closesAt, status, quotaTotal, roundCount, applicationCount, actionCount]
       properties:
         id: { type: string }
         name: { type: string }
@@ -12258,6 +13228,7 @@ components:
         quotaTotal: { type: integer }
         roundCount: { type: integer }
         applicationCount: { type: integer }
+        actionCount: { type: integer, minimum: 0, description: 'Số đơn ứng tuyển của đợt đang chờ người gọi xét.' }
     RecruitmentDetail:
       allOf:
         - $ref: '#/components/schemas/RecruitmentSummary'
@@ -12584,10 +13555,9 @@ components:
             properties:
               questionId: { type: string }
               text: { type: string, maxLength: 2000 }
-        studentId: { $ref: '#/components/schemas/NullableString' }
     ApplicationSummary:
       type: object
-      required: [id, applicant, status, choices, submittedAt, currentRoundId, roundResults, totalScore, outcome, priorHistory, interviews, version]
+      required: [id, applicant, status, choices, submittedAt, currentRoundId, roundResults, totalScore, outcome, priorHistory, interviews, version, actionRequired]
       properties:
         id: { type: string }
         applicant: { $ref: '#/components/schemas/PersonRef' }
@@ -12624,6 +13594,7 @@ components:
           description: FR-REC-05, ca phỏng vấn ứng viên đã chọn theo vòng (chỉ ca chưa hủy).
           items: { $ref: '#/components/schemas/InterviewBookingRef' }
         version: { type: integer }
+        actionRequired: { type: boolean, description: 'Mục đang chờ chính người gọi xử lý. Máy chủ tính cùng điều kiện với số ở NavCounts nên số mục có cờ khớp số trên menu.' }
     ApplicantHistory:
       type: object
       description: FR-REC-04, chỉ ban chủ nhiệm xem cùng đơn.
@@ -12676,13 +13647,15 @@ components:
       allOf:
         - $ref: '#/components/schemas/ApplicationSummary'
         - type: object
-          required: [history, answers, studentId, withdrawnAt]
+          required: [history, answers, studentId, facultyName, className, withdrawnAt]
           properties:
             history: { $ref: '#/components/schemas/ApplicantHistory' }
             answers:
               type: array
               items: { $ref: '#/components/schemas/ApplicationAnswer' }
             studentId: { $ref: '#/components/schemas/NullableString' }
+            facultyName: { $ref: '#/components/schemas/NullableString' }
+            className: { $ref: '#/components/schemas/NullableString' }
             withdrawnAt: { $ref: '#/components/schemas/NullableDateTime' }
     ApplicationPage:
       allOf:
@@ -12936,7 +13909,7 @@ components:
                   edited: { type: boolean }
     AuditObjectType:
       type: string
-      enum: [ACCOUNT, CLUB, POSITION, PERMISSION, TRANSFER_REQUEST, MEMBERSHIP, TRANSACTION, ATTENDANCE, TERM, HANDOVER_ITEM, CONTRIBUTION]
+      enum: [ACCOUNT, CLUB, POSITION, PERMISSION, ROLE, PERMISSION_GROUP, MEMBERSHIP, TRANSACTION, ATTENDANCE, TERM, HANDOVER_ITEM, CONTRIBUTION]
     AuditLogEntry:
       type: object
       required: [id, at, actor, action, objectType, objectId, objectLabel, before, after, reason, names]
@@ -12944,7 +13917,7 @@ components:
         id: { type: string }
         at: { type: string, format: date-time }
         actor: { $ref: '#/components/schemas/PersonRef' }
-        action: { type: string, description: 'Ví dụ `GRANT_POSITION`, `CHANGE_MEMBER_STATUS`, `CHANGE_TRANSACTION_STATUS`, `ATTENDANCE_EDIT`.' }
+        action: { type: string, description: 'Ví dụ `GRANT_POSITION`, `CHANGE_MEMBER_STATUS`, `CHANGE_TRANSACTION_STATUS`, `ATTENDANCE_EDIT`, `EXPORT_ATTENDANCE`.' }
         objectType: { $ref: '#/components/schemas/AuditObjectType' }
         objectId: { type: string }
         objectLabel: { type: string }
@@ -13257,10 +14230,10 @@ components:
         counts: { $ref: '#/components/schemas/AttendanceCounts' }
         allowedActions:
           type: array
-          description: '`MARK` điểm danh tay, `SHOW_QR` mở mã QR, `CLOSE` chốt; sau khi chốt chỉ còn `EDIT` (sửa có lý do) khi người gọi được sửa.'
+          description: '`MARK` điểm danh tay, `SHOW_QR` mở mã QR, `CLOSE` chốt; sau khi chốt chỉ còn `EDIT` (sửa có lý do) khi người gọi được sửa. `EXPORT` xuất danh sách (ATT-08), có cả khi đã chốt hoặc sự kiện đã đóng.'
           items:
             type: string
-            enum: [MARK, SHOW_QR, CLOSE, EDIT]
+            enum: [MARK, SHOW_QR, CLOSE, EDIT, EXPORT]
         version:
           type: integer
           description: Tăng mỗi khi có bản ghi đổi; chốt gửi kèm.
@@ -13370,7 +14343,7 @@ components:
       enum: [PROPOSED, APPROVED, DISBURSED, PARTIALLY_SETTLED, SETTLED, REJECTED]
     AdvanceSummary:
       type: object
-      required: [id, fundId, fundName, requester, amount, purpose, category, settleBy, status, overdue, createdAt]
+      required: [id, fundId, fundName, requester, amount, purpose, category, settleBy, status, overdue, createdAt, actionRequired]
       properties:
         id: { type: string }
         fundId: { type: string }
@@ -13383,6 +14356,7 @@ components:
         status: { $ref: '#/components/schemas/AdvanceStatus' }
         overdue: { type: boolean, description: 'Đã ứng hoặc Quyết toán một phần mà qua hạn (BR-FIN-05), tính lúc đọc.' }
         createdAt: { type: string, format: date-time }
+        actionRequired: { type: boolean, description: 'Mục đang chờ chính người gọi xử lý. Máy chủ tính cùng điều kiện với số ở NavCounts nên số mục có cờ khớp số trên menu.' }
     AdvanceDetail:
       allOf:
         - $ref: '#/components/schemas/AdvanceSummary'
@@ -13793,9 +14767,9 @@ components:
       type: string
       description: |
         Hạng mục cố định. Thu: `MEMBER_DUES`, `SPONSORSHIP`, `EVENT_REVENUE`, `OTHER_INCOME`.
-        Chi: `EQUIPMENT`, `VENUE`, `PRINTING`, `FOOD`, `TRAVEL`, `OTHER_EXPENSE`. `FUND_TRANSFER` (chuyển số dư về Quỹ chung)
+        Chi: `EQUIPMENT`, `VENUE`, `PRINTING`, `FOOD`, `TRAVEL`, `OTHER_EXPENSE`, `REFUND` (hoàn trả, không dùng cho tạm ứng). `FUND_TRANSFER` (chuyển số dư về Quỹ chung)
         và `CO_HOST_SHARE` (khoản chia cho CLB đồng tổ chức) chỉ hệ thống dùng khi quyết toán.
-      enum: [MEMBER_DUES, SPONSORSHIP, EVENT_REVENUE, OTHER_INCOME, EQUIPMENT, VENUE, PRINTING, FOOD, TRAVEL, OTHER_EXPENSE, FUND_TRANSFER, CO_HOST_SHARE]
+      enum: [MEMBER_DUES, SPONSORSHIP, EVENT_REVENUE, OTHER_INCOME, EQUIPMENT, VENUE, PRINTING, FOOD, TRAVEL, OTHER_EXPENSE, REFUND, FUND_TRANSFER, CO_HOST_SHARE]
     FundEventRef:
       type: object
       required: [id, name, status]
@@ -13805,7 +14779,7 @@ components:
         status: { $ref: '#/components/schemas/EventStatus' }
     FundSummary:
       type: object
-      required: [id, kind, name, event, status, balance]
+      required: [id, kind, name, event, status, balance, actionCount]
       properties:
         id: { type: string }
         kind: { $ref: '#/components/schemas/FundKind' }
@@ -13818,15 +14792,19 @@ components:
         balance:
           type: integer
           description: VND, tính từ giao dịch Đã ghi sổ tại thời điểm đọc, không lưu sẵn (BR-FIN-02).
+        actionCount: { type: integer, minimum: 0, description: 'Số khoản chi, điều chỉnh và tạm ứng của quỹ đang chờ người gọi xử lý.' }
     FundDetail:
       allOf:
         - $ref: '#/components/schemas/FundSummary'
         - type: object
-          required: [receiptThreshold, pendingCount, settledAt, settledBy, coHosts, advanceSettleDays, openAdvanceCount, allowedActions, version]
+          required: [receiptThreshold, refundOnly, pendingCount, settledAt, settledBy, coHosts, advanceSettleDays, openAdvanceCount, allowedActions, version, actionCounts]
           properties:
             receiptThreshold:
               type: integer
-              description: Khoản chi trên mức này phải có chứng từ (BR-FIN-03, SRS 9.2).
+              description: Ghi sổ khoản chi có số thực chi trên mức này phải có hóa đơn (BR-FIN-03, SRS 9.2).
+            refundOnly:
+              type: boolean
+              description: Quỹ đang mở của sự kiện đã hủy; chỉ nhận khoản chi `REFUND`, không có `PROPOSE_ADVANCE` (FR-EVT-15).
             pendingCount:
               type: [integer, 'null']
               minimum: 0
@@ -13849,6 +14827,13 @@ components:
               type: array
               items: { $ref: '#/components/schemas/FundAction' }
             version: { type: integer }
+            actionCounts:
+              type: object
+              description: Số mục đang chờ người gọi xử lý ở tab Khoản chi và tab Tạm ứng của quỹ.
+              required: [requests, advances]
+              properties:
+                requests: { type: integer, minimum: 0 }
+                advances: { type: integer, minimum: 0 }
     FundPage:
       allOf:
         - $ref: '#/components/schemas/PageMeta'
@@ -13860,7 +14845,7 @@ components:
               items: { $ref: '#/components/schemas/FundSummary' }
     TransactionSummary:
       type: object
-      required: [id, fundId, fundName, type, flow, amount, category, description, occurredOn, status, proposer, originalId, createdAt]
+      required: [id, fundId, fundName, type, flow, amount, category, description, occurredOn, status, proposer, originalId, createdAt, actionRequired]
       properties:
         id: { type: string }
         fundId: { type: string }
@@ -13882,6 +14867,7 @@ components:
           $ref: '#/components/schemas/NullableString'
           description: Giao dịch gốc của một điều chỉnh (BR-FIN-01).
         createdAt: { type: string, format: date-time }
+        actionRequired: { type: boolean, description: 'Mục đang chờ chính người gọi xử lý. Máy chủ tính cùng điều kiện với số ở NavCounts nên số mục có cờ khớp số trên menu.' }
     TransactionRef:
       type: object
       required: [id, type, flow, amount, description, status]
@@ -13896,7 +14882,7 @@ components:
       allOf:
         - $ref: '#/components/schemas/TransactionSummary'
         - type: object
-          required: [approver, poster, attachments, original, adjustments, counterpartFundName, rejectionReason, decidedAt, postedAt, cancelledBy, cancelledAt, cancellationReason, advanceId, allowedActions, version]
+          required: [approver, poster, attachments, receipts, approvedAmount, actualAmount, postNote, supplementOf, supplements, original, adjustments, counterpartFundName, rejectionReason, decidedAt, postedAt, cancelledBy, cancelledAt, cancellationReason, advanceId, allowedActions, version]
           properties:
             advanceId:
               $ref: '#/components/schemas/NullableString'
@@ -13911,7 +14897,28 @@ components:
                 - type: 'null'
             attachments:
               type: array
+              description: Chứng từ lúc tạo; với khoản chi là báo giá, dự toán.
               items: { $ref: '#/components/schemas/FileRef' }
+            receipts:
+              type: array
+              description: Hóa đơn, chứng từ chi nộp lúc ghi sổ khoản chi.
+              items: { $ref: '#/components/schemas/FileRef' }
+            approvedAmount:
+              type: [integer, 'null']
+              description: Số đã duyệt của khoản chi đã ghi sổ; `null` khi chưa ghi sổ.
+            actualAmount:
+              type: [integer, 'null']
+              description: Số thực chi nhập lúc ghi sổ; `null` khi chưa ghi sổ.
+            postNote: { $ref: '#/components/schemas/NullableString' }
+            supplementOf:
+              description: Khoản chi gốc khi khoản này là phần chi vượt số đã duyệt.
+              oneOf:
+                - $ref: '#/components/schemas/TransactionRef'
+                - type: 'null'
+            supplements:
+              type: array
+              description: Khoản chi bổ sung sinh ra khi ghi sổ khoản này vượt số đã duyệt.
+              items: { $ref: '#/components/schemas/TransactionRef' }
             original:
               oneOf:
                 - $ref: '#/components/schemas/TransactionRef'
@@ -14003,6 +15010,24 @@ components:
           type: string
           maxLength: 500
           description: Bắt buộc từ 5 đến 500 ký tự khi `REJECT` hoặc `CANCEL`.
+        actualAmount:
+          type: integer
+          minimum: 1
+          maximum: 1000000000
+          description: Chỉ dùng khi `POST`; mặc định bằng số đã duyệt.
+        spentOn:
+          type: string
+          format: date
+          description: Chỉ dùng khi `POST`; từ ngày đề xuất tới hôm nay, mặc định hôm nay.
+        receiptIds:
+          type: array
+          maxItems: 5
+          description: Chỉ dùng khi `POST`; hóa đơn do người gọi tải lên, chưa dùng ở giao dịch khác.
+          items: { type: string }
+        note:
+          type: [string, 'null']
+          maxLength: 500
+          description: Chỉ dùng khi `POST`.
     # AST
     AssetCategory:
       type: string
@@ -14100,8 +15125,48 @@ components:
             version: { type: integer }
     AssetLoanStatus:
       type: string
-      description: ST-LOAN. Chờ duyệt → Đang mượn → Đã trả; Chờ duyệt → Bị từ chối. Quá hạn là cờ `overdue`.
-      enum: [PENDING, ON_LOAN, RETURNED, REJECTED]
+      description: ST-LOAN. Chờ duyệt → Đang mượn → Đã trả; Chờ duyệt → Bị từ chối hoặc Đã rút. Quá hạn là cờ `overdue`.
+      enum: [PENDING, ON_LOAN, RETURNED, REJECTED, WITHDRAWN]
+    LoanProgram:
+      type: object
+      required: [type, id, name]
+      properties:
+        type: { type: string, enum: [EVENT, SESSION] }
+        id: { type: string }
+        name: { type: string }
+    LoanProgramOption:
+      allOf:
+        - $ref: '#/components/schemas/LoanProgram'
+        - type: object
+          required: [startOn, endOn]
+          properties:
+            startOn: { type: string, format: date }
+            endOn: { type: string, format: date }
+    LoanBlocker:
+      type: object
+      required: [id, borrower, quantity, borrowOn, dueOn, status, program]
+      properties:
+        id: { type: string }
+        borrower: { $ref: '#/components/schemas/PersonRef' }
+        quantity: { type: integer, minimum: 1 }
+        borrowOn: { type: string, format: date }
+        dueOn: { type: string, format: date }
+        status: { $ref: '#/components/schemas/AssetLoanStatus' }
+        program:
+          oneOf:
+            - $ref: '#/components/schemas/LoanProgram'
+            - type: 'null'
+    LoanPriority:
+      type: object
+      description: Thứ tự xét các lượt chờ của cùng tài sản; `enough` sai khi duyệt lần lượt theo thứ tự này thì lượt không còn đủ món, `blockers` là các lượt đang giữ hoặc ưu tiên hơn.
+      required: [rank, total, enough, blockers]
+      properties:
+        rank: { type: integer, minimum: 1 }
+        total: { type: integer, minimum: 1 }
+        enough: { type: boolean }
+        blockers:
+          type: array
+          items: { $ref: '#/components/schemas/LoanBlocker' }
     ReturnedCounts:
       type: object
       required: [good, damaged, lost]
@@ -14111,7 +15176,7 @@ components:
         lost: { type: integer, minimum: 0 }
     AssetLoan:
       type: object
-      required: [id, asset, borrower, quantity, purpose, borrowOn, dueOn, status, overdue, requestedAt, decidedBy, decidedAt, rejectReason, returnedAt, returnedBy, returned, returnNote, allowedActions, version]
+      required: [id, asset, borrower, borrowerDepartment, program, quantity, purpose, borrowOn, dueOn, status, overdue, awaitingPickup, requestedAt, decidedBy, decidedAt, rejectReason, returnedAt, returnedBy, returned, returnNote, withdrawnAt, priority, approveConflicts, incidentCount, allowedActions, version, actionRequired]
       properties:
         id: { type: string }
         asset:
@@ -14121,12 +15186,18 @@ components:
             id: { type: string }
             name: { type: string }
         borrower: { $ref: '#/components/schemas/PersonRef' }
+        borrowerDepartment: { type: [string, 'null'] }
+        program:
+          oneOf:
+            - $ref: '#/components/schemas/LoanProgram'
+            - type: 'null'
         quantity: { type: integer, minimum: 1 }
         purpose: { type: string }
         borrowOn: { type: string, format: date }
         dueOn: { type: string, format: date }
         status: { $ref: '#/components/schemas/AssetLoanStatus' }
         overdue: { type: boolean }
+        awaitingPickup: { type: boolean, description: Đã duyệt nhưng chưa tới ngày mượn. }
         requestedAt: { type: string, format: date-time }
         decidedBy:
           oneOf:
@@ -14144,12 +15215,24 @@ components:
             - $ref: '#/components/schemas/ReturnedCounts'
             - type: 'null'
         returnNote: { type: [string, 'null'] }
+        withdrawnAt: { type: [string, 'null'], format: date-time }
+        priority:
+          description: Chỉ người duyệt được thấy, chỉ khi Chờ duyệt.
+          oneOf:
+            - $ref: '#/components/schemas/LoanPriority'
+            - type: 'null'
+        approveConflicts:
+          type: array
+          description: Lượt chờ ưu tiên hơn sẽ thiếu món nếu duyệt lượt này; rỗng với người không duyệt được.
+          items: { $ref: '#/components/schemas/LoanBlocker' }
+        incidentCount: { type: integer, minimum: 0, description: Chỉ người quản lý tài sản thấy; người khác nhận 0. }
         allowedActions:
           type: array
           items:
             type: string
-            enum: [APPROVE, REJECT, RECEIVE_RETURN]
+            enum: [APPROVE, REJECT, RECEIVE_RETURN, WITHDRAW]
         version: { type: integer }
+        actionRequired: { type: boolean, description: 'Mục đang chờ chính người gọi xử lý. Máy chủ tính cùng điều kiện với số ở NavCounts nên số mục có cờ khớp số trên menu.' }
     AssetLoanPage:
       allOf:
         - $ref: '#/components/schemas/PageMeta'
@@ -14167,6 +15250,8 @@ components:
         purpose: { type: string, minLength: 5, maxLength: 500 }
         borrowOn: { type: string, format: date }
         dueOn: { type: string, format: date }
+        programType: { type: [string, 'null'], enum: [EVENT, SESSION, null] }
+        programId: { type: [string, 'null'] }
     ReturnLoanRequest:
       allOf:
         - $ref: '#/components/schemas/ReturnedCounts'

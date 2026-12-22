@@ -4,14 +4,17 @@ import { Button } from "@/shared/ui/Button";
 import { Dialog, DialogContent } from "@/shared/ui/Dialog";
 import { FormAlert } from "@/shared/ui/FormAlert";
 import { FormField } from "@/shared/ui/FormField";
-import { Input, Textarea } from "@/shared/ui/Input";
+import { Link } from "react-router";
+import { useSession } from "@/features/account/viewModel/useSession";
+import { Textarea } from "@/shared/ui/Input";
+import { WarningNote } from "@/shared/ui/WarningNote";
 import { INTRODUCTION_MAX } from "../viewModel/joinRequestSchema";
 import {
   useJoinRequestFormViewModel,
   type JoinTarget,
 } from "../viewModel/useJoinRequestFormViewModel";
 
-/** FR-MEM-02: gửi yêu cầu gia nhập kèm lời giới thiệu (và MSSV nếu CLB thu thập). */
+/** FR-MEM-02: gửi yêu cầu gia nhập kèm lời giới thiệu; CLB dùng MSSV thì lấy MSSV từ hồ sơ. */
 export function JoinRequestDialog({
   target,
   onClose,
@@ -21,6 +24,7 @@ export function JoinRequestDialog({
 }) {
   const formId = useId();
   const vm = useJoinRequestFormViewModel(target, onClose);
+  const studentInfo = useSession().data?.studentInfo ?? null;
   const close = () => {
     vm.reset();
     onClose();
@@ -66,20 +70,24 @@ export function JoinRequestDialog({
                 {...register("introduction")}
               />
             </FormField>
-            {target.collectsStudentId && (
-              <FormField
-                label="MSSV"
-                required
-                error={formState.errors.studentId?.message}
-                hint="CLB này có thu thập MSSV; chỉ ban chủ nhiệm xem được."
-              >
-                <Input
-                  autoComplete="off"
-                  maxLength={20}
-                  {...register("studentId")}
-                />
-              </FormField>
-            )}
+            {target.collectsStudentId &&
+              (studentInfo ? (
+                <p className="rounded-xl bg-muted/60 p-3 text-sm">
+                  CLB dùng MSSV {studentInfo.studentId}, lớp{" "}
+                  {studentInfo.className} trong hồ sơ của bạn.
+                </p>
+              ) : (
+                <WarningNote>
+                  <p>
+                    CLB này dùng MSSV của thành viên. Cập nhật MSSV, khoa, lớp
+                    trong{" "}
+                    <Link to="/me/profile" className="font-semibold underline">
+                      hồ sơ
+                    </Link>{" "}
+                    trước khi gửi.
+                  </p>
+                </WarningNote>
+              ))}
             <FormAlert message={vm.errorMessage} />
           </form>
         </DialogContent>

@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { useSearchParams } from 'react-router'
+import { useQueryParams } from '@/shared/hooks/useQueryParams'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { getErrorMessage, isConflict } from '@/api/apiError'
@@ -18,7 +18,7 @@ import { newsQueryKeys } from './newsQueryKeys'
 /** FR-CLB-06: danh sách tin; thành viên chỉ thấy tin đã xuất bản, ban chủ nhiệm lọc được theo trạng thái. */
 export function useNewsListViewModel() {
   const { clubId, club } = useCurrentClub()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useQueryParams()
   const [keyword, setKeyword] = useState('')
   const [status, setStatus] = useState<NewsStatus | null>(null)
   const [page, setPage] = useState(0)

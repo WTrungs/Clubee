@@ -47,7 +47,6 @@ test.describe('Lời mời gia nhập', () => {
     await page.getByRole('button', { name: 'Xin gia nhập' }).click()
     const dialog = page.getByRole('dialog', { name: 'Xin gia nhập CLB Guitar Sinh viên' })
     await dialog.getByRole('textbox', { name: 'Lời giới thiệu' }).fill('Mình chơi guitar được một năm, muốn tham gia các đêm nhạc của CLB.')
-    await dialog.getByRole('textbox', { name: 'MSSV' }).fill('SV26001')
     await dialog.getByRole('button', { name: 'Gửi yêu cầu' }).click()
     await settleToast(page, 'Đã gửi yêu cầu gia nhập CLB Guitar Sinh viên. Ban chủ nhiệm sẽ xem xét.')
     await expect(page.getByText('Yêu cầu của bạn đang chờ duyệt')).toBeVisible()

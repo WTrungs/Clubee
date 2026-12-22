@@ -16,8 +16,8 @@ import { matchesKeyword } from '@/shared/lib/searchText'
 import { db, type DbAttendance, type DbAttendanceSheet, type DbSession } from './db'
 import { newId, paginate } from './mockHttp'
 import { departmentNameOf, eligibleMembers, isActiveMember, personRef, WORKING_STATUSES } from './mockMembers'
-import { can } from './mockAccess'
-import { EVENT_STAFF_ACTIVE, isBoardMember } from './mockPermissions'
+import { can, canAny, type AccessScope } from './mockAccess'
+import { EVENT_STAFF_ACTIVE } from './mockPermissions'
 import { isEventLead, isEventStaff } from './mockStaffEvents'
 import { absenceNoteOf, approvedAbsentees } from './mockAbsence'
 import { holdsSeat } from './mockRegistrations'
@@ -40,17 +40,17 @@ export function sessionScopesFor(userId: string, clubId: string): SessionScopeOp
   if (!isActiveMember(userId, clubId)) return []
   const departments = db.departments
     .filter((department) => department.clubId === clubId && department.status === 'ACTIVE')
-    .filter((department) => can(userId, clubId, 'MANAGE_SESSIONS', { type: 'DEPARTMENT', id: department.id }))
+    .filter((department) => can(userId, clubId, 'ATT-01', { type: 'DEPARTMENT', id: department.id }))
     .toSorted((a, b) => a.name.localeCompare(b.name, 'vi'))
     .map((department): SessionScopeOption => ({ type: 'DEPARTMENT', departmentId: department.id, name: `Ban ${department.name}` }))
-  return can(userId, clubId, 'MANAGE_SESSIONS') ? [{ type: 'CLUB', departmentId: null, name: 'Toàn CLB' }, ...departments] : departments
+  return can(userId, clubId, 'ATT-01') ? [{ type: 'CLUB', departmentId: null, name: 'Toàn CLB' }, ...departments] : departments
 }
 
 /** Người phụ trách buổi: người tạo, ban chủ nhiệm (phạm vi cha, SRS 3.1), Trưởng ban, Phó ban của ban đó; phải còn Thử việc hoặc Chính thức. */
 export function managesSession(userId: string, session: DbSession): boolean {
   if (!isActiveMember(userId, session.clubId)) return false
   if (session.createdBy === userId) return true
-  return can(userId, session.clubId, 'MANAGE_SESSIONS', session.departmentId === null ? { type: 'CLUB' } : { type: 'DEPARTMENT', id: session.departmentId })
+  return canAny(userId, session.clubId, ['ATT-02', 'ATT-03', 'ATT-04', 'ATT-05', 'ATT-06'], session.departmentId === null ? { type: 'CLUB' } : { type: 'DEPARTMENT', id: session.departmentId })
 }
 
 /** Đối tượng của buổi: thành viên Thử việc, Chính thức của CLB hoặc của ban; người Tạm nghỉ không tính (BR-MEM-05). */
@@ -81,6 +81,7 @@ export interface AttendanceActivity {
   absenceOf: (userId: string) => AttendanceAbsenceNote | null
   /** Ban chủ nhiệm CLB chủ trì: sửa được điểm danh đã chốt cả khi quá hạn (FR-ATT-08). */
   board: (userId: string) => boolean
+  exportScope: AccessScope
   forbidden: { view: string; mark: string; qr: string; close: string }
 }
 
@@ -116,8 +117,9 @@ export function sessionActivity(session: DbSession): AttendanceActivity {
         .map((membership) => membership.userId)
     },
     excused: () => approvedAbsentees(session.id),
-    board: (userId) => isBoardMember(userId, session.clubId) && isActiveMember(userId, session.clubId),
+    board: (userId) => can(userId, session.clubId, 'ATT-07') && isActiveMember(userId, session.clubId),
     absenceOf: (userId) => absenceNoteOf(userId, session.id),
+    exportScope: session.departmentId === null ? { type: 'CLUB' } : { type: 'DEPARTMENT', id: session.departmentId },
     forbidden: {
       view: 'Chỉ người phụ trách buổi và ban chủ nhiệm xem được điểm danh.',
       mark: 'Chỉ người phụ trách buổi và ban chủ nhiệm được điểm danh.',
@@ -140,7 +142,7 @@ export const eventAttendanceAvailable = (event: DbEvent) => EVENT_STAFF_ACTIVE.i
 
 export function eventActivity(event: DbEvent): AttendanceActivity {
   const days = activityDays(event.startAt, event.endAt)
-  const board = (userId: string) => isBoardMember(userId, event.clubId)
+  const board = (userId: string) => can(userId, event.clubId, 'EVT-10')
   // Mọi nhân sự BTC đang hoạt động điểm danh được; chỉ Trưởng BTC và ban chủ nhiệm chốt.
   const staff = (userId: string) => board(userId) || isEventLead(userId, event) || isEventStaff(userId, event)
   return {
@@ -164,6 +166,7 @@ export function eventActivity(event: DbEvent): AttendanceActivity {
     excused: () => [],
     absenceOf: () => null,
     board: (userId) => board(userId) && isActiveMember(userId, event.clubId),
+    exportScope: { type: 'EVENT', id: event.id },
     forbidden: {
       view: 'Chỉ ban chủ nhiệm và nhân sự BTC đang hoạt động xem được điểm danh sự kiện.',
       mark: 'Chỉ ban chủ nhiệm và nhân sự BTC đang hoạt động được điểm danh sự kiện.',
@@ -275,6 +278,8 @@ export function attendanceActionsFor(activity: AttendanceActivity, userId: strin
   return [...(activity.canMark(userId) ? (['MARK', 'SHOW_QR'] as const) : []), ...(activity.canClose(userId) ? (['CLOSE'] as const) : [])]
 }
 
+export const canExportAttendance = (activity: AttendanceActivity, userId: string) => activity.canView(userId) && can(userId, activity.clubId, 'ATT-08', activity.exportScope)
+
 const rotateSecondsOf = (clubId: string) => db.clubs.find((club) => club.id === clubId)?.attendanceQrRotateSeconds ?? DEFAULT_QR_ROTATE_SECONDS
 
 function randomCode(): string {
@@ -333,7 +338,7 @@ export function buildSheet(activity: AttendanceActivity, userId: string, day: st
     readOnlyReason: activity.readOnlyReason,
     editableUntil: editableUntil(activity, day),
     counts: countsOf(entries, new Set(activity.excused())),
-    allowedActions: attendanceActionsFor(activity, userId, day),
+    allowedActions: [...attendanceActionsFor(activity, userId, day), ...(canExportAttendance(activity, userId) ? (['EXPORT'] as const) : [])],
     version: state.version,
     rows: { ...page, content: page.content.map(({ entry }) => toAttendanceRow(activity, entry)) },
   }

@@ -13,7 +13,7 @@ test.describe('Sinh hoạt', () => {
     const sheet = page.getByRole('dialog', { name: 'Tạo buổi sinh hoạt' })
     await expect(sheet.getByRole('combobox', { name: 'Phạm vi' })).toHaveValue('d-media')
     await sheet.getByRole('textbox', { name: 'Tên buổi' }).fill('Họp ban Truyền thông tuần 2')
-    await sheet.getByRole('textbox', { name: 'Địa điểm' }).fill('Phòng truyền thông A2')
+    await sheet.getByRole('combobox', { name: 'Địa điểm' }).selectOption('Phòng sinh hoạt CLB')
     await snap(page, testInfo, 'sessionForm', { fullPage: false })
     await sheet.getByRole('button', { name: 'Tạo buổi' }).click()
 
@@ -110,6 +110,36 @@ test.describe('Sinh hoạt', () => {
       await expect(dialog).toBeHidden()
     })
   }
+
+  test('xuất danh sách điểm danh DRL của buổi và từng ngày sự kiện', async ({ page }, testInfo) => {
+    await loginAs(page, 'linh.dang@demo.test')
+    await page.goto('/clubs/c-guitar/sessions/s-media-photo?tab=attendance')
+    await page.getByRole('button', { name: 'Xuất danh sách' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Xuất danh sách điểm danh' })
+    await expect(dialog.getByRole('radio', { name: /^Có mặt/ })).toBeChecked()
+    await expect(dialog.getByText('Điểm danh chưa chốt', { exact: false })).toHaveCount(0)
+    await snap(page, testInfo, 'attendanceExport', { fullPage: false })
+    const sessionFile = page.waitForEvent('download')
+    await dialog.getByRole('button', { name: 'Xuất tệp' }).click()
+    expect((await sessionFile).suggestedFilename()).toMatch(/^diem-danh-workshop-chup-anh-san-khau-co-mat-\d{4}-\d{2}-\d{2}\.xlsx$/)
+    await expect(dialog).toBeHidden()
+
+    await switchUser(page, 'Đặng Khánh Linh', 'kiet.ly@demo.test')
+    await page.goto('/clubs/c-guitar/events/e-livestream?tab=attendance')
+    await page.getByRole('button', { name: 'Xuất danh sách' }).click()
+    await expect(dialog.getByText(/^Xuất ngày \d{2}\/\d{2}\/\d{4} \(ngày 1\/\d+\)/)).toBeVisible()
+    await expect(dialog.getByText(/Điểm danh chưa chốt/)).toBeVisible()
+    await dialog.getByRole('radio', { name: /^Vắng/ }).check()
+    await dialog.getByRole('radio', { name: 'PDF' }).check()
+    const eventFile = page.waitForEvent('download')
+    await dialog.getByRole('button', { name: 'Xuất tệp' }).click()
+    expect((await eventFile).suggestedFilename()).toMatch(/^diem-danh-livestream-.*-ngay-\d{4}-\d{2}-\d{2}-vang-\d{4}-\d{2}-\d{2}\.pdf$/)
+
+    await switchUser(page, 'Lý Tuấn Kiệt', 'ha.le@demo.test')
+    await page.goto('/clubs/c-guitar/events/e-winter?tab=attendance')
+    await expect(page.getByLabel('Tìm người trong danh sách')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Xuất danh sách' })).toHaveCount(0)
+  })
 
   test('xem buổi đã qua và lọc theo ban', async ({ page }, testInfo) => {
     await loginAs(page, 'ha.le@demo.test')

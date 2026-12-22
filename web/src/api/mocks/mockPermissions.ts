@@ -2,10 +2,12 @@ import type { EventStatus } from '@/features/event/model/eventTypes'
 import { positionAuditLabel } from './auditLabels'
 import { db, type DbPosition, type PositionRole } from './db'
 import { audit } from './mockAudit'
+import { recordPositionEnded, recordPositionGranted } from './mockPersonnel'
 import { newId } from './mockHttp'
 import { membershipOf } from './mockMembers'
 import { nowIso, shiftDate, vnToday } from './mockTime'
 import { positionTitles } from './seed/orgSeed'
+import { templateRoleId } from './seed/roleSeed'
 
 export { positionTitles }
 
@@ -13,7 +15,9 @@ export { positionTitles }
 export const BOARD_ROLES: PositionRole[] = ['PRESIDENT', 'VICE_PRESIDENT', 'TREASURER']
 export const DEPARTMENT_ROLES: PositionRole[] = ['DEPARTMENT_HEAD', 'DEPARTMENT_VICE_HEAD']
 /** Chức vụ thường trực theo nhiệm kỳ (BR-ORG-01, BR-MEM-05). */
-export const STANDING_ROLES: PositionRole[] = [...BOARD_ROLES, ...DEPARTMENT_ROLES]
+export const STANDING_ROLES: PositionRole[] = [...BOARD_ROLES, ...DEPARTMENT_ROLES, 'CUSTOM']
+export const isDepartmentPosition = (position: Pick<DbPosition, 'role' | 'scopeId' | 'clubId'>) =>
+  DEPARTMENT_ROLES.includes(position.role) || (position.role === 'CUSTOM' && position.scopeId !== position.clubId)
 /** Chức vụ trong sự kiện có hiệu lực từ Đã duyệt đến trước Đã đóng, Đã hủy (SRS 4.2, BR-ORG-03). */
 export const EVENT_STAFF_ACTIVE: EventStatus[] = ['APPROVED', 'REGISTRATION_OPEN', 'ONGOING', 'ENDED']
 
@@ -64,15 +68,8 @@ export function boardMembersOf(clubId: string): string[] {
   return [...new Set(db.positions.filter((position) => position.clubId === clubId && BOARD_ROLES.includes(position.role) && isPositionEffective(position)).map((position) => position.userId))]
 }
 
-export const PRESIDENCY_ROLES: PositionRole[] = ['PRESIDENT', 'VICE_PRESIDENT']
-
 /** Mốc xa nhất để so ngày dạng yyyy-mm-dd; chức vụ chưa có hạn coi như kéo tới đây. */
 export const NO_END = '9999-12-31'
-
-/** Làm rõ SRS 3.2 cho giữa nhiệm kỳ: chỉ Chủ nhiệm, Phó chủ nhiệm đang giữ chức gán được hai chức này (nhóm chốt ngày 05/11). */
-export function isPresidency(userId: string, clubId: string): boolean {
-  return positionsIn(userId, clubId).some((position) => PRESIDENCY_ROLES.includes(position.role))
-}
 
 export function hasPosition(userId: string, role: PositionRole, scopeId: string): boolean {
   return db.positions.some((position) => position.userId === userId && position.role === role && position.scopeId === scopeId && isPositionEffective(position))
@@ -91,7 +88,8 @@ export function positionHolderOf(role: PositionRole, scopeId: string, { includeE
 /** Tên chức vụ hiển thị, kèm tên ban với chức vụ cấp ban. */
 export function positionTitleOf(position: DbPosition): string {
   const department = db.departments.find((candidate) => candidate.id === position.scopeId)
-  return department ? `${positionTitles[position.role]} ${department.name}` : positionTitles[position.role]
+  const title = db.roles.find((role) => role.id === position.roleId)?.name ?? positionTitles[position.role]
+  return department ? `${title} ${department.name}` : title
 }
 
 export function positionTitlesOf(userId: string, clubId: string): string[] {
@@ -100,7 +98,15 @@ export function positionTitlesOf(userId: string, clubId: string): string[] {
     .map(positionTitleOf)
 }
 
-/** BR-ORG-02: Chủ nhiệm còn lại (bỏ `exclude`, thêm phần còn giữ `extra`) phải phủ kín mọi ngày từ hôm nay đến hết nhiệm kỳ. */
+const ROLE_ADMIN_CODES = ['ORG-06', 'ORG-11']
+
+/** BR-ORG-02: chức vụ có role chứa cả quyền Sửa role và Gán chức vụ. */
+export function holdsRoleAdmin(position: DbPosition): boolean {
+  const role = db.roles.find((candidate) => candidate.id === position.roleId && candidate.archivedAt === null)
+  return role !== undefined && ROLE_ADMIN_CODES.every((code) => role.permissions.includes(code))
+}
+
+/** BR-ORG-02: người giữ role có quyền Sửa role và Gán chức vụ còn lại (bỏ `exclude`, thêm phần còn giữ `extra`) phải phủ kín mọi ngày từ hôm nay đến hết nhiệm kỳ. */
 export function presidentsCoverTerm(clubId: string, exclude: (position: DbPosition) => boolean, extra: Array<{ startOn: string; endOn: string }> = []): boolean {
   const term = currentTermOf(clubId)
   if (!term) return true
@@ -109,7 +115,7 @@ export function presidentsCoverTerm(clubId: string, exclude: (position: DbPositi
   const horizon = today > term.endOn ? NO_END : term.endOn
   const intervals = [
     ...db.positions
-      .filter((position) => position.clubId === clubId && position.role === 'PRESIDENT' && isPositionListed(position) && !exclude(position))
+      .filter((position) => position.clubId === clubId && holdsRoleAdmin(position) && isPositionListed(position) && !exclude(position))
       .map((position) => ({ startOn: position.startOn, endOn: effectiveEndOf(position) ?? NO_END })),
     ...extra.filter((interval) => interval.startOn <= interval.endOn),
   ].toSorted((a, b) => a.startOn.localeCompare(b.startOn))
@@ -132,6 +138,7 @@ export interface GrantPositionInput {
   userId: string
   clubId: string
   role: PositionRole
+  roleId?: string
   scopeId: string
   assignedBy: string
   startOn?: string
@@ -146,6 +153,7 @@ export function grantPosition(input: GrantPositionInput): DbPosition {
     userId: input.userId,
     clubId: input.clubId,
     role: input.role,
+    roleId: input.roleId ?? (input.role === 'CUSTOM' ? '' : templateRoleId(input.clubId, input.role)),
     scopeId: input.scopeId,
     startOn: input.startOn ?? vnToday(),
     endOn: input.endOn === undefined ? defaultEnd : input.endOn,
@@ -166,6 +174,7 @@ export function grantPosition(input: GrantPositionInput): DbPosition {
     after: { startOn: position.startOn, endOn: position.endOn },
     reason: null,
   })
+  recordPositionGranted(position, input.assignedBy)
   return position
 }
 
@@ -178,7 +187,7 @@ export function isPositionOpen(position: DbPosition, day: string = vnToday()): b
 /** Kết thúc các chức vụ chưa hết hạn khớp điều kiện từ ngày chuyển giao; bản ghi giữ lại kèm lý do (BR-DATA-01, BR-DATA-03). */
 export function endPositions(
   matches: (position: DbPosition) => boolean,
-  { reason, actorId, handoverOn = vnToday() }: { reason: string; actorId: string; handoverOn?: string },
+  { reason, actorId, handoverOn = vnToday(), expired = false }: { reason: string; actorId: string; handoverOn?: string; expired?: boolean },
 ): DbPosition[] {
   const ended = db.positions.filter((position) => matches(position) && isPositionOpen(position))
   for (const position of ended) {
@@ -201,6 +210,7 @@ export function endPositions(
       after: { endOn: position.endOn },
       reason,
     })
+    recordPositionEnded(position, expired ? 'ROLE_EXPIRED' : 'REVOKE_ROLE', actorId, reason)
   }
   return ended
 }

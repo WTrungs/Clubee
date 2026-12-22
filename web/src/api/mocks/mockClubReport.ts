@@ -1,4 +1,5 @@
 import type { EventStatus } from '@/features/event/model/eventTypes'
+import { can } from './mockAccess'
 import type { ClubReport, DepartmentReport, ReportDepartmentOption } from '@/features/report/model/clubReportTypes'
 import type { ReportRange } from '@/features/report/model/reportPeriodTypes'
 import { toVnDateKey } from '@/shared/format/formatDate'
@@ -8,7 +9,7 @@ import { isLoanOverdue } from './mockAssets'
 import { fundBalance } from './mockFinance'
 import { buildFinanceReport } from './mockFinanceReport'
 import { ROSTER_STATUSES, personRef } from './mockMembers'
-import { hasPosition, isBoardMember } from './mockPermissions'
+import { hasPosition } from './mockPermissions'
 import { taskTallyOf } from './mockTaskStats'
 
 // FR-RPT-03 (phần ban), FR-RPT-04: báo cáo CLB chỉ ban chủ nhiệm; báo cáo ban thêm trưởng, phó của chính ban đó.
@@ -16,14 +17,14 @@ import { taskTallyOf } from './mockTaskStats'
 const EVENT_ORDER: EventStatus[] = ['PENDING_APPROVAL', 'APPROVED', 'REGISTRATION_OPEN', 'ONGOING', 'ENDED', 'CLOSED', 'CANCELLED']
 const inRange = (day: string | null, range: ReportRange) => day !== null && day >= range.from && day <= range.to
 
-export const canViewClubReport = (userId: string, clubId: string) => isBoardMember(userId, clubId)
+export const canViewClubReport = (userId: string, clubId: string) => can(userId, clubId, 'RPT-01')
 
 export const leadsDepartment = (userId: string, department: DbDepartment) =>
   hasPosition(userId, 'DEPARTMENT_HEAD', department.id) || hasPosition(userId, 'DEPARTMENT_VICE_HEAD', department.id)
 
 /** Ban người dùng xem được báo cáo; ban đã đóng không còn thành viên nên không có trong danh sách. */
 export function reportDepartmentsOf(userId: string, clubId: string): ReportDepartmentOption[] {
-  const board = isBoardMember(userId, clubId)
+  const board = can(userId, clubId, 'RPT-02')
   return db.departments
     .filter((department) => department.clubId === clubId && department.status === 'ACTIVE' && (board || leadsDepartment(userId, department)))
     .toSorted((a, b) => a.name.localeCompare(b.name, 'vi'))

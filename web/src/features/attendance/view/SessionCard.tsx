@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { formatTimeRange } from '@/shared/format/formatDate'
 import { cn } from '@/shared/lib/cn'
 import { itemVariants } from '@/shared/motion/presets'
+import { PendingBadge } from '@/shared/ui/PendingBadge'
 import type { SessionSummary } from '../model/sessionTypes'
 import { sessionScopeLabel, seriesLabel } from '../viewModel/sessionDisplay'
 import { SessionDateBlock, SessionTimingBadge } from './SessionMeta'
@@ -19,6 +20,7 @@ export function SessionCard({ session }: { session: SessionSummary }) {
         <span className="flex min-w-0 flex-1 flex-col gap-2">
           <span className="flex flex-wrap items-center gap-2">
             <SessionTimingBadge session={session} />
+            <PendingBadge count={session.actionCount} />
             <span className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground">
               <UsersRound aria-hidden className="size-3.5" />
               {sessionScopeLabel(session.scope)}

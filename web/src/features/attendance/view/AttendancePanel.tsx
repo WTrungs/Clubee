@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { motion } from 'motion/react'
 import { getErrorMessage } from '@/api/apiError'
-import { Clock, Info, Lock, QrCode, UserPlus, UsersRound } from 'lucide-react'
+import { Clock, Download, Info, Lock, QrCode, UserPlus, UsersRound } from 'lucide-react'
 import { cn } from '@/shared/lib/cn'
 import { listVariants } from '@/shared/motion/presets'
 import { Button } from '@/shared/ui/Button'
@@ -13,9 +13,11 @@ import { Skeleton } from '@/shared/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/StateViews'
 import type { AttendanceActivityRef } from '../model/attendanceTypes'
 import { attendanceFilters, attendanceNotice, closeConfirmText, dayLabel } from '../viewModel/attendanceDisplay'
+import { useAttendanceExportViewModel } from '../viewModel/useAttendanceExportViewModel'
 import { useAttendanceViewModel } from '../viewModel/useAttendanceViewModel'
 import { AddExtraDialog } from './AddExtraDialog'
 import { AttendanceEditDialog } from './AttendanceEditDialog'
+import { AttendanceExportDialog } from './AttendanceExportDialog'
 import { AttendanceHistoryDialog } from './AttendanceHistoryDialog'
 import { AttendanceQrDialog } from './AttendanceQrDialog'
 import { AttendanceListItem } from './AttendanceListItem'
@@ -31,6 +33,7 @@ const noticeStyle = {
 /** `extra`: phần thêm theo ngày đang chọn, ví dụ khách mời của sự kiện (FR-EVT-12). */
 export function AttendancePanel({ activity, extra }: { activity: AttendanceActivityRef; extra?: (day: string | null, canMark: boolean) => ReactNode }) {
   const vm = useAttendanceViewModel(activity)
+  const exporter = useAttendanceExportViewModel(activity, vm.day)
   const sheet = vm.sheet
 
   if (vm.loading) {
@@ -67,7 +70,7 @@ export function AttendancePanel({ activity, extra }: { activity: AttendanceActiv
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <SearchInput label="Tìm người trong danh sách" placeholder="Tìm theo họ tên…" value={vm.keyword} onValueChange={vm.setKeyword} className="sm:max-w-sm sm:flex-1" />
-        {(vm.canMark || vm.canShowQr || vm.canClose || vm.canEdit) && (
+        {(vm.canMark || vm.canShowQr || vm.canClose || vm.canEdit || vm.canExport) && (
           <div className="flex flex-wrap gap-2">
             {vm.canShowQr && (
               <Button variant="outline" onClick={() => vm.setQrOpen(true)}>
@@ -79,6 +82,12 @@ export function AttendancePanel({ activity, extra }: { activity: AttendanceActiv
               <Button variant="outline" onClick={() => vm.setExtraOpen(true)}>
                 <UserPlus aria-hidden />
                 Thêm người phát sinh
+              </Button>
+            )}
+            {vm.canExport && (
+              <Button variant="outline" onClick={() => exporter.setOpen(true)}>
+                <Download aria-hidden />
+                Xuất danh sách
               </Button>
             )}
             {vm.canClose && (
@@ -140,6 +149,7 @@ export function AttendancePanel({ activity, extra }: { activity: AttendanceActiv
       <AttendanceEditDialog vm={vm} />
       {extra?.(vm.day, vm.canMark)}
       <AttendanceHistoryDialog vm={vm} />
+      {vm.canExport && <AttendanceExportDialog vm={exporter} day={vm.day} days={vm.days} closed={sheet.closedAt !== null} />}
       <ConfirmDialog
         open={vm.closeOpen}
         onOpenChange={vm.setCloseOpen}

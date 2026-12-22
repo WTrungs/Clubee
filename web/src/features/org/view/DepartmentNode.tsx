@@ -3,7 +3,7 @@ import { formatDate } from '@/shared/format/formatDate'
 import { cn } from '@/shared/lib/cn'
 import { Badge } from '@/shared/ui/Badge'
 import type { Department } from '../model/orgTypes'
-import { currentHead, departmentHealth, departmentHealthDisplay, positionRoleLabel } from '../viewModel/orgDisplay'
+import { currentHead, departmentHealth, departmentHealthDisplay } from '../viewModel/orgDisplay'
 
 interface DepartmentNodeProps {
   department: Department
@@ -34,7 +34,7 @@ export function DepartmentNode({ department, selected, onSelect }: DepartmentNod
         </span>
       </span>
       <span className={cn('block truncate text-sm', head ? 'text-foreground' : 'text-muted-foreground')}>
-        {head ? `${positionRoleLabel.DEPARTMENT_HEAD}: ${head.holder.fullName}` : department.status === 'CLOSED' ? (department.closeReason ?? '—') : 'Chưa có trưởng ban'}
+        {head ? `${head.roleRef.name}: ${head.holder.fullName}` : department.status === 'CLOSED' ? (department.closeReason ?? '—') : 'Chưa có trưởng ban'}
       </span>
       <span className="flex flex-wrap items-center gap-2">
         <Badge tone={health.tone}>

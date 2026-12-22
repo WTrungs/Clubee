@@ -1,5 +1,5 @@
 import { motion } from 'motion/react'
-import { ArrowLeft, Building2, CalendarClock, CalendarHeart, LogIn, MapPin, Send, UserPlus, Users } from 'lucide-react'
+import { ArrowLeft, Building2, CalendarClock, CalendarHeart, History, LogIn, MapPin, Send, UserPlus, Users } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '@/api/apiError'
 import { formatEventTime, publicSeatsText } from '@/features/event/viewModel/eventDisplay'
@@ -12,6 +12,7 @@ import { Button } from '@/shared/ui/Button'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/StateViews'
 import { usePublicClubViewModel } from '../viewModel/usePublicClubViewModels'
+import { PublicActivityCard } from './ActivityViews'
 import { ClubContactList } from './ClubContactList'
 import { ClubCover } from './ClubCover'
 
@@ -86,6 +87,21 @@ export function PublicClubPage() {
             <ClubContactList contacts={club} emptyText="CLB chưa công bố liên hệ." />
           </section>
 
+          {club.ongoingActivities.length > 0 && (
+            <section aria-labelledby="public-ongoing" className="space-y-3">
+              <h2 id="public-ongoing" className="text-lg font-bold">
+                Đang diễn ra
+              </h2>
+              <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {club.ongoingActivities.map((activity) => (
+                  <li key={activity.id}>
+                    <PublicActivityCard activity={activity} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           <section aria-labelledby="public-guest-events" className="space-y-3">
             <h2 id="public-guest-events" className="text-lg font-bold">
               Sự kiện mở cho khách
@@ -156,6 +172,37 @@ export function PublicClubPage() {
                   </motion.li>
                 ))}
               </motion.ul>
+            )}
+          </section>
+
+          <section aria-labelledby="public-past" className="space-y-3">
+            <h2 id="public-past" className="text-lg font-bold">
+              Đã tổ chức
+              {vm.pastTotal > 0 && <span className="ml-2 text-sm font-semibold text-muted-foreground">{vm.pastTotal} hoạt động</span>}
+            </h2>
+            {vm.pastLoading ? (
+              <div role="status" aria-label="Đang tải hoạt động đã tổ chức">
+                <Skeleton className="h-32 rounded-2xl" />
+              </div>
+            ) : vm.pastError ? (
+              <ErrorState error={vm.pastError} onRetry={vm.retryPast} />
+            ) : vm.past.length === 0 ? (
+              <EmptyState icon={History} title="CLB chưa công bố hoạt động nào đã tổ chức" />
+            ) : (
+              <>
+                <ul aria-label="Hoạt động đã tổ chức" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {vm.past.map((activity) => (
+                    <li key={activity.id}>
+                      <PublicActivityCard activity={activity} />
+                    </li>
+                  ))}
+                </ul>
+                {vm.hasMorePast && (
+                  <Button variant="outline" className="w-full sm:w-auto" disabled={vm.loadingMorePast} onClick={vm.loadMorePast}>
+                    {vm.loadingMorePast ? 'Đang tải…' : 'Xem thêm'}
+                  </Button>
+                )}
+              </>
             )}
           </section>
 

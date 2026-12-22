@@ -79,6 +79,27 @@ describe('session flow', () => {
     expect(queryClient.getQueryData(['clubs', 'c-guitar'])).toBeUndefined()
   })
 
+  it('keeps a guest’s public data when the session check confirms nobody is signed in', async () => {
+    const queryClient = createQueryClient()
+    queryClient.setQueryData(['publicClubs', 'fields'], ['Âm nhạc'])
+    await queryClient.fetchQuery({ queryKey: sessionQueryKey, queryFn: () => Promise.resolve(null) })
+    expect(queryClient.getQueryData(['publicClubs', 'fields'])).toEqual(['Âm nhạc'])
+
+    await queryClient.fetchQuery({ queryKey: sessionQueryKey, queryFn: () => Promise.resolve({ id: 'u-anh' }), staleTime: 0 })
+    await queryClient.fetchQuery({ queryKey: sessionQueryKey, queryFn: () => Promise.resolve(null), staleTime: 0 })
+    expect(queryClient.getQueryData(['publicClubs', 'fields'])).toBeUndefined()
+  })
+
+  it('clears cached data when a session written by the login form later expires', async () => {
+    const queryClient = createQueryClient()
+    await queryClient.fetchQuery({ queryKey: sessionQueryKey, queryFn: () => Promise.resolve(null) })
+    queryClient.setQueryData(sessionQueryKey, { id: 'u-anh' })
+    queryClient.setQueryData(['clubs', 'c-guitar'], { id: 'c-guitar' })
+
+    await queryClient.fetchQuery({ queryKey: sessionQueryKey, queryFn: () => Promise.resolve(null), staleTime: 0 })
+    expect(queryClient.getQueryData(['clubs', 'c-guitar'])).toBeUndefined()
+  })
+
   it('sends a signed-out visitor to the login page and remembers where they were going', async () => {
     renderApp('/clubs/c-guitar')
     expect(await screen.findByText('Trang đăng nhập (từ /clubs/c-guitar)')).toBeInTheDocument()

@@ -140,6 +140,7 @@ export interface HandoverItem {
   substitute: HandoverSubstitute | null
   allowedActions: Array<'CONFIRM' | 'SUBSTITUTE_CONFIRM'>
   version: number
+  actionRequired: boolean
 }
 
 export interface HandoverItemQuery {
@@ -209,6 +210,7 @@ export interface Handover {
   completionPreview: HandoverCompletionPreview | null
   allowedActions: HandoverAction[]
   version: number
+  actionCounts: { total: number; byKind: Record<HandoverItemKind, number> }
 }
 
 /** FR-TERM-03: bắt đầu bàn giao từ nhiệm kỳ đang chạy sang nhiệm kỳ Chuẩn bị. */

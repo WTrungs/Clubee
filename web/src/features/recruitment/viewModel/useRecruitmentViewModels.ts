@@ -2,7 +2,8 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useFieldArray, useForm, type Path } from 'react-hook-form'
-import { useNavigate, useParams, useSearchParams } from 'react-router'
+import { useNavigate, useParams } from 'react-router'
+import { useQueryParams } from '@/shared/hooks/useQueryParams'
 import { toast } from 'sonner'
 import { ApiError, getErrorMessage, isConflict, isForbidden } from '@/api/apiError'
 import { useCurrentClub } from '@/features/club/viewModel/clubContext'
@@ -54,12 +55,12 @@ export function useRecruitmentsViewModel() {
 export function useRecruitmentDetailViewModel() {
   const { clubId, club } = useCurrentClub()
   const { recruitmentId = '' } = useParams()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useQueryParams()
   const [editOpen, setEditOpen] = useState(false)
   const detail = useQuery({ queryKey: recruitmentQueryKeys.detail(clubId, recruitmentId), queryFn: () => recruitmentRepository.get(clubId, recruitmentId) })
   const canViewApplications = detail.data?.allowedActions.includes('VIEW_APPLICATIONS') ?? false
   const boardTabs = [
-    { value: 'applications', label: 'Đơn ứng tuyển' },
+    { value: 'applications', label: 'Đơn ứng tuyển', count: detail.data?.actionCount || undefined },
     { value: 'rounds', label: 'Lọc theo vòng' },
     { value: 'interviews', label: 'Ca phỏng vấn' },
     { value: 'results', label: 'Kết quả' },

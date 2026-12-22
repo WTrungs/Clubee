@@ -1,4 +1,6 @@
 import type { TermStatus } from '@/features/term/model/termTypes'
+import type { RoleTemplateKey } from '@/shared/lib/roleTemplates'
+import { templateRoleId } from './roleSeed'
 import { vnDate, vnDayAt } from '../mockTime'
 
 /** Dòng kế hoạch ban của nhiệm kỳ Chuẩn bị; ban chưa có thì để trống mã ban và được tạo khi hoàn tất bàn giao (FR-TERM-01). */
@@ -63,6 +65,7 @@ export type PositionRole =
   | 'DEPARTMENT_VICE_HEAD'
   | 'EVENT_LEAD'
   | 'SUBCOMMITTEE_LEAD'
+  | 'CUSTOM'
 
 /** Tên chức vụ; đặt ở seed (không đọc `db`) để cả nhãn nhật ký lúc dựng seed cũng dùng được. */
 export const positionTitles: Record<PositionRole, string> = {
@@ -73,6 +76,7 @@ export const positionTitles: Record<PositionRole, string> = {
   DEPARTMENT_VICE_HEAD: 'Phó ban',
   EVENT_LEAD: 'Trưởng BTC',
   SUBCOMMITTEE_LEAD: 'Trưởng tiểu ban',
+  CUSTOM: 'Role tự tạo',
 }
 
 /** Chức vụ được gán (SRS 4.1). Thu hồi hoặc hết hạn chỉ ghi ngày kết thúc, bản ghi giữ nguyên (BR-ORG-03). */
@@ -81,6 +85,7 @@ export interface DbPosition {
   userId: string
   clubId: string
   role: PositionRole
+  roleId: string
   /** CLB, ban, sự kiện hoặc tiểu ban mà chức vụ có hiệu lực (SRS 3.1). */
   scopeId: string
   startOn: string
@@ -129,11 +134,12 @@ export function createTermSeed(): DbTerm[] {
 
 /** Chức vụ thường trực của nhiệm kỳ Guitar đã đóng: có người đã rời CLB và một chức bị thu hồi sớm (FR-ORG-06). */
 function closedTermPositions(): DbPosition[] {
-  const held = (userId: string, role: PositionRole, scopeId: string, startOn: number, endOn: number, revoked?: { at: string; reason: string }): DbPosition => ({
+  const held = (userId: string, role: RoleTemplateKey, scopeId: string, startOn: number, endOn: number, revoked?: { at: string; reason: string }): DbPosition => ({
     id: `p-2025-${role.toLowerCase()}-${scopeId}-${userId.slice(2)}`,
     userId,
     clubId: 'c-guitar',
     role,
+    roleId: templateRoleId('c-guitar', role),
     scopeId,
     startOn: vnDate(startOn),
     endOn: vnDate(endOn),
@@ -188,13 +194,14 @@ export function createDepartmentSeed(): DbDepartment[] {
 
 export function createPositionSeed(): DbPosition[] {
   const terms = createTermSeed()
-  const standing = (userId: string, clubId: string, role: PositionRole, scopeId: string, startOn?: string): DbPosition => {
+  const standing = (userId: string, clubId: string, role: RoleTemplateKey, scopeId: string, startOn?: string): DbPosition => {
     const term = terms.find((candidate) => candidate.clubId === clubId)
     return {
       id: `p-${role.toLowerCase()}-${scopeId}-${userId.slice(2)}`,
       userId,
       clubId,
       role,
+      roleId: templateRoleId(clubId, role),
       scopeId,
       startOn: startOn ?? term?.startOn ?? vnDate(-64),
       endOn: term?.endOn ?? vnDate(300),
@@ -204,7 +211,7 @@ export function createPositionSeed(): DbPosition[] {
       version: 1,
     }
   }
-  const eventRole = (userId: string, clubId: string, role: PositionRole, scopeId: string, assignedBy: string): DbPosition => ({
+  const eventRole = (userId: string, clubId: string, role: RoleTemplateKey, scopeId: string, assignedBy: string): DbPosition => ({
     ...standing(userId, clubId, role, scopeId),
     startOn: vnDate(-14),
     endOn: null,

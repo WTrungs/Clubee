@@ -13,24 +13,25 @@ import type {
   UpdateClubSettingsRequest,
 } from '@/features/club/model/clubTypes'
 import { CLUB_SETTING_MESSAGES, inRange, NUMERIC_CLUB_SETTINGS, semesterErrors } from '@/shared/lib/clubSettingsRules'
+import { isClubField } from '@/shared/lib/clubFields'
 import { isContactPhone, isEmail, normalizePhone, safeHttpUrl } from '@/shared/lib/contactRules'
 import { imageContentType, validateImageFile } from '@/shared/lib/validateImageFile'
+import { templateRolesFor } from '../seed/roleSeed'
 import { db, type DbClub, type DbMembership } from '../db'
 import { announcementAudiences } from '../mockAnnouncements'
-import { createGeneralFund, keepsLedger } from '../mockFinance'
+import { createGeneralFund } from '../mockFinance'
 import { publicClubInfo } from '../mockInvitations'
 import { generalFundId } from '../seed/financeSeed'
 import { defaultClubSettings } from '../seed/clubSeed'
 import { blankMemberInfo } from '../seed/memberSeed'
 import { API, currentUser, fileToDataUrl, matchesKeyword, networkDelay, newId, paginate, problem, writer } from '../mockHttp'
 import { canAccessClub, isActiveMember, memberCountOf, membershipOf, myMembershipIn, personRef, recordMembershipChange } from '../mockMembers'
-import { can, forbidden } from '../mockAccess'
-import { currentTermOf, grantPosition, isBoardMember, isPresidency, positionTitlesOf } from '../mockPermissions'
+import { authorityOf, can, canAny, forbidden, type PermissionRef } from '../mockAccess'
+import { currentTermOf, grantPosition, positionTitlesOf } from '../mockPermissions'
 import { assignableScopes } from '../mockScopes'
 import { isEventGuest } from '../mockStaffEvents'
 import { canAssignStanding, canCreateTerm } from '../mockTerms'
 import { nowIso, vnToday } from '../mockTime'
-import { canRequestTransfer } from '../mockTransfers'
 import { reportDepartmentsOf } from '../mockClubReport'
 import { workloadScopesOf } from '../mockWorkload'
 import { audit } from '../mockAudit'
@@ -44,30 +45,41 @@ import { judgesAnyRecruitment } from '../mockScorecards'
 
 function clubActionsFor(userId: string, clubId: string): ClubAction[] {
   const actions: ClubAction[] = []
-  if (can(userId, clubId, 'CREATE_EVENT')) actions.push('CREATE_EVENT')
-  if (can(userId, clubId, 'MANAGE_MEMBERS')) actions.push('MANAGE_MEMBERS', 'MANAGE_RECRUITMENT')
-  if (can(userId, clubId, 'MANAGE_DEPARTMENTS')) actions.push('MANAGE_ORG')
-  if (can(userId, clubId, 'CONFIGURE_CLUB')) actions.push('EDIT_CLUB')
-  const assigns = can(userId, clubId, 'ASSIGN_POSITIONS')
+  if (can(userId, clubId, 'EVT-01')) actions.push('CREATE_EVENT')
+  if (canAny(userId, clubId, ['MEM-02', 'MEM-03', 'MEM-05', 'MEM-06', 'MEM-07', 'MEM-08', 'MEM-09', 'MEM-10'])) actions.push('MANAGE_MEMBERS')
+  if (can(userId, clubId, 'REC-01')) actions.push('MANAGE_RECRUITMENT')
+  if (canAny(userId, clubId, ['ORG-01', 'ORG-02'])) actions.push('MANAGE_ORG')
+  if (canAny(userId, clubId, ['CLB-01', 'CLB-02'])) actions.push('EDIT_CLUB')
+  const assigns = can(userId, clubId, 'ORG-11')
   if (assigns && canAssignStanding(clubId)) actions.push('ASSIGN_POSITION')
-  // Quy tắc chốt 05/11: chỉ Chủ nhiệm, Phó chủ nhiệm gán được hai chức này, bảng phân quyền không mở rộng được.
-  if (assigns && isPresidency(userId, clubId)) actions.push('ASSIGN_PRESIDENCY')
+  if (assigns && (authorityOf(userId, clubId, 'ORG-11') ?? 99) < 2) actions.push('ASSIGN_PRESIDENCY')
   if (canCreateTerm(userId, clubId)) actions.push('CREATE_TERM')
   if (isActiveMember(userId, clubId)) actions.push('PROPOSE_EVENT')
   // Chỉ hiện nút giao việc khi thật sự có phạm vi để giao (BR-TASK-01); người tạm nghỉ không giữ chức vụ thường trực.
   const canAssign = membershipOf(userId, clubId)?.status !== 'ON_LEAVE' && assignableScopes(userId, clubId).length > 0
   if (canAssign) actions.push('ASSIGN_TASK')
   if (announcementAudiences(userId, clubId).length > 0) actions.push('SEND_ANNOUNCEMENT')
-  if (canRequestTransfer(userId, clubId)) actions.push('REQUEST_PRESIDENCY_TRANSFER')
-  if (isBoardMember(userId, clubId)) actions.push('VIEW_PERMISSIONS', 'VIEW_SHARED_EVENTS', 'VIEW_DUES', 'VIEW_FINANCE_REPORT')
-  if (isBoardMember(userId, clubId) && keepsLedger(userId, clubId)) actions.push('OPEN_DUES')
-  if (isBoardMember(userId, clubId)) actions.push('VIEW_CLUB_REPORT', 'VIEW_AUDIT_LOG', 'VIEW_HIDDEN_DOCUMENTS')
+  const grants = (code: PermissionRef, action: ClubAction) => {
+    if (can(userId, clubId, code)) actions.push(action)
+  }
+  grants('ORG-04', 'VIEW_PERMISSIONS')
+  grants('ORG-03', 'VIEW_PERSONNEL_HISTORY')
+  grants('EVT-13', 'VIEW_SHARED_EVENTS')
+  grants('FIN-14', 'VIEW_DUES')
+  grants('FIN-13', 'VIEW_FINANCE_REPORT')
+  grants('FIN-10', 'OPEN_DUES')
+  grants('RPT-01', 'VIEW_CLUB_REPORT')
+  grants('RPT-04', 'VIEW_AUDIT_LOG')
+  grants('DOC-04', 'VIEW_HIDDEN_DOCUMENTS')
   if (reportDepartmentsOf(userId, clubId).length > 0) actions.push('VIEW_DEPARTMENT_REPORTS')
   if (workloadScopesOf(userId, clubId).length > 0) actions.push('VIEW_WORKLOAD')
-  if (canManageRecruitment(userId, clubId)) actions.push('CREATE_RECRUITMENT')
-  if (isBoardMember(userId, clubId)) actions.push('CHANGE_CLUB_STATUS', 'MANAGE_NEWS', 'EXPORT_MEMBERS')
-  if (can(userId, clubId, 'MANAGE_ASSETS')) actions.push('MANAGE_ASSETS')
-  if (isBoardMember(userId, clubId)) actions.push('MANAGE_CONTRIBUTIONS')
+  if (workloadScopesOf(userId, clubId, 'TASK-07').length > 0) actions.push('VIEW_TIMELINE')
+  if (canManageRecruitment(userId, clubId, 'REC-02')) actions.push('CREATE_RECRUITMENT')
+  grants('CLB-03', 'CHANGE_CLUB_STATUS')
+  grants('CLB-04', 'MANAGE_NEWS')
+  grants('MEM-12', 'EXPORT_MEMBERS')
+  if (canAny(userId, clubId, ['AST-01', 'AST-02', 'AST-03', 'AST-04', 'AST-05'])) actions.push('MANAGE_ASSETS')
+  grants('KPI-03', 'MANAGE_CONTRIBUTIONS')
   if (canViewLeaderboard(userId, clubId)) actions.push('VIEW_CONTRIBUTION_LEADERBOARD')
   if (judgesAnyRecruitment(userId, clubId)) actions.push('VIEW_JUDGING')
   const status = clubStatusOf(clubId)
@@ -143,7 +155,7 @@ function clubErrors(body: Partial<UpdateClubRequest>, full: boolean) {
   const errors = [
     ...(name.length < 3 || name.length > 100 ? [{ field: 'name', message: 'Tên CLB cần từ 3 đến 100 ký tự.' }] : []),
     ...(shortName.length < 2 || shortName.length > 10 ? [{ field: 'shortName', message: 'Tên viết tắt cần 2–10 ký tự.' }] : []),
-    ...(field.length < 2 || field.length > 50 ? [{ field: 'field', message: 'Lĩnh vực cần từ 2 đến 50 ký tự.' }] : []),
+    ...(!isClubField(field) ? [{ field: 'field', message: 'Chọn lĩnh vực trong danh sách.' }] : []),
     ...(description.length < 10 || description.length > 1000 ? [{ field: 'description', message: 'Mô tả cần từ 10 đến 1000 ký tự.' }] : []),
   ]
   if (full) {
@@ -169,12 +181,12 @@ export function firstTermEnd(startOn: string): string {
   return end.toISOString().slice(0, 10)
 }
 
-/** Ghi được hồ sơ CLB: người gọi là thành viên và có quyền cấu hình CLB theo bảng phân quyền (FR-CLB-02). */
-function editableClub(userId: string, clubId: string, what = 'sửa hồ sơ CLB'): { ok: true; club: DbClub } | { ok: false; response: Response } {
+/** Ghi được hồ sơ CLB: người gọi là thành viên và có quyền cấu hình CLB theo role của CLB (FR-CLB-02). */
+function editableClub(userId: string, clubId: string, what = 'sửa hồ sơ CLB', code: `CLB-${string}` = 'CLB-01'): { ok: true; club: DbClub } | { ok: false; response: Response } {
   const club = db.clubs.find((candidate) => candidate.id === clubId)
   if (!club) return { ok: false, response: problem(404, 'Không tìm thấy CLB.', 'CLUB_NOT_FOUND') }
   if (!canAccessClub(userId, clubId)) return { ok: false, response: problem(403, 'Bạn không phải thành viên của CLB này.', 'NOT_A_MEMBER') }
-  if (!can(userId, clubId, 'CONFIGURE_CLUB')) return { ok: false, response: forbidden(clubId, 'CONFIGURE_CLUB', what) }
+  if (!can(userId, clubId, code)) return { ok: false, response: forbidden(clubId, code, what) }
   return { ok: true, club }
 }
 
@@ -277,7 +289,7 @@ export const clubHandlers = [
     const club = db.clubs.find((candidate) => candidate.id === clubId)
     if (!club) return problem(404, 'Không tìm thấy CLB.', 'CLUB_NOT_FOUND')
     if (!canAccessClub(user.value.id, clubId)) return problem(403, 'Bạn không phải thành viên của CLB này.', 'NOT_A_MEMBER')
-    if (!can(user.value.id, clubId, 'CONFIGURE_CLUB')) return forbidden(clubId, 'CONFIGURE_CLUB', 'xem và sửa tham số CLB')
+    if (!can(user.value.id, clubId, 'CLB-02')) return forbidden(clubId, 'CLB-02', 'xem và sửa tham số CLB')
     return HttpResponse.json(toClubSettings(club))
   }),
 
@@ -285,7 +297,7 @@ export const clubHandlers = [
     await networkDelay()
     const user = writer(request)
     if (!user.ok) return user.response
-    const target = editableClub(user.value.id, String(params.clubId), 'sửa tham số CLB')
+    const target = editableClub(user.value.id, String(params.clubId), 'sửa tham số CLB', 'CLB-02')
     if (!target.ok) return target.response
     const club = target.club
     const body = (await request.json()) as Partial<UpdateClubSettingsRequest>
@@ -380,13 +392,13 @@ export const clubHandlers = [
       exitKind: null,
       leaveReason: null,
       introduction: null,
-      studentId: null,
       ...blankMemberInfo(),
       history: [],
       version: 1,
     }
     db.memberships.push(membership)
     recordMembershipChange(membership, { actorId: user.value.id, fromStatus: null, toStatus: 'ACTIVE', reason: null, at: now })
+    db.roles.push(...templateRolesFor(club.id, nowIso(), user.value.id))
     grantPosition({ userId: user.value.id, clubId: club.id, role: 'PRESIDENT', scopeId: club.id, assignedBy: user.value.id })
     return HttpResponse.json(toClubDetail(club, user.value.id), { status: 201 })
   }),
@@ -431,7 +443,7 @@ export const clubHandlers = [
     const club = db.clubs.find((candidate) => candidate.id === clubId)
     if (!club) return problem(404, 'Không tìm thấy CLB.', 'CLUB_NOT_FOUND')
     if (!canAccessClub(user.value.id, clubId)) return problem(403, 'Bạn không phải thành viên của CLB này.', 'NOT_A_MEMBER')
-    if (!isBoardMember(user.value.id, clubId)) return problem(403, 'Chỉ ban chủ nhiệm đổi được trạng thái CLB.', 'FORBIDDEN')
+    if (!can(user.value.id, clubId, 'CLB-03')) return forbidden(clubId, 'CLB-03', 'đổi trạng thái CLB')
     const body = (await request.json()) as Partial<ClubTransitionRequest>
     if (body.version !== club.version) return problem(409, 'CLB vừa được người khác cập nhật. Tải lại rồi thử lại.', 'VERSION_CONFLICT')
     const action = TRANSITION_ACTIONS.find((candidate) => candidate === body.action)

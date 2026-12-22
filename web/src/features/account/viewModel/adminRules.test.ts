@@ -19,7 +19,7 @@ const PASSWORD = 'mat-khau-demo'
 describe('admin routes are for admin accounts only (SRS 3.4)', () => {
   it('refuses a normal account on every admin route', async () => {
     signInAs('u-anh')
-    for (const call of [adminRepository.metrics(), adminRepository.accounts({ email: 'demo' }), adminRepository.sendPasswordReset('u-ha')]) {
+    for (const call of [adminRepository.metrics(), adminRepository.accounts({ q: 'demo' }), adminRepository.account('u-ha'), adminRepository.clubs({}), adminRepository.sendPasswordReset('u-ha')]) {
       expect(await fail(call)).toMatchObject({ status: 403, code: 'ADMIN_ONLY' })
     }
     expect(await fail(adminRepository.transition('u-ha', { action: 'LOCK', reason: 'Thử khóa.', version: 0 }))).toMatchObject({ status: 403, code: 'ADMIN_ONLY' })
@@ -36,16 +36,46 @@ describe('admin routes are for admin accounts only (SRS 3.4)', () => {
   })
 })
 
-describe('searching accounts and metrics (FR-ACC-09)', () => {
-  it('needs at least three characters and returns account data without phone numbers or club names', async () => {
+describe('listing accounts, account detail, clubs and metrics (FR-ACC-09)', () => {
+  it('lists every account without a search, filters by name, email, status and type', async () => {
     signInAs('u-admin')
-    expect(await fail(adminRepository.accounts({ email: 'ha' }))).toMatchObject({ status: 400, fieldErrors: [{ field: 'email', message: 'Nhập ít nhất 3 ký tự.' }] })
-    const found = await adminRepository.accounts({ email: 'HA.LE' })
-    expect(found.content).toHaveLength(1)
-    expect(found.content[0]).toMatchObject({ id: 'u-ha', status: 'ACTIVE', accountType: 'USER', clubCount: 2, allowedActions: ['LOCK', 'SEND_PASSWORD_RESET'] })
-    expect(Object.keys(found.content[0] ?? {})).not.toContain('phone')
-    expect((await adminRepository.accounts({ email: 'khanh.vuong' })).content[0]).toMatchObject({ status: 'LOCKED', allowedActions: ['UNLOCK'] })
-    expect((await adminRepository.accounts({ email: 'admin@' })).content[0]?.allowedActions).toEqual(['SEND_PASSWORD_RESET'])
+    const all = await adminRepository.accounts({ size: 200 })
+    expect(all.totalElements).toBe(db.users.length)
+    expect(all.content.every((row, index, rows) => index === 0 || (rows[index - 1]?.createdAt ?? '') >= row.createdAt)).toBe(true)
+    const byEmail = await adminRepository.accounts({ q: 'HA.LE' })
+    expect(byEmail.content.map((row) => row.id)).toEqual(['u-ha'])
+    expect(byEmail.content[0]).toMatchObject({ status: 'ACTIVE', accountType: 'USER', clubCount: 2, allowedActions: ['LOCK', 'SEND_PASSWORD_RESET'] })
+    const ha = db.users.find((user) => user.id === 'u-ha')
+    expect((await adminRepository.accounts({ q: ha?.fullName.split(' ').at(-1) ?? '' })).content.map((row) => row.id)).toContain('u-ha')
+    expect((await adminRepository.accounts({ status: 'LOCKED' })).content.map((row) => row.id)).toEqual(['u-khanh'])
+    expect((await adminRepository.accounts({ type: 'ADMIN' })).content.every((row) => row.accountType === 'ADMIN')).toBe(true)
+    expect((await adminRepository.accounts({ q: 'admin@' })).content[0]?.allowedActions).toEqual(['SEND_PASSWORD_RESET'])
+    expect(await fail(adminRepository.accounts({ status: 'NOPE' as never }))).toMatchObject({ status: 400 })
+  })
+
+  it('shows every account field except the password, with clubs and lock history, and logs the view', async () => {
+    signInAs('u-admin')
+    const ha = (await adminRepository.accounts({ q: 'ha.le' })).content[0]
+    if (!ha) throw new Error('Thiếu u-ha')
+    await adminRepository.transition('u-ha', { action: 'LOCK', reason: 'Kiểm tra tài khoản.', version: ha.version })
+    const before = db.auditLogs.length
+    const detail = await adminRepository.account('u-ha')
+    expect(Object.keys(detail)).not.toContain('password')
+    expect(detail).toMatchObject({ id: 'u-ha', email: 'ha.le@demo.test', phone: userOf('u-ha').phone, status: 'LOCKED' })
+    expect(detail.memberships.map((membership) => membership.clubName).length).toBeGreaterThanOrEqual(2)
+    expect(detail.lockHistory[0]).toMatchObject({ action: 'LOCK', reason: 'Kiểm tra tài khoản.', by: { id: 'u-admin' } })
+    expect(db.auditLogs).toHaveLength(before + 1)
+    expect(db.auditLogs.at(-1)).toMatchObject({ action: 'VIEW_ACCOUNT', objectId: 'u-ha', clubId: null })
+    expect(await fail(adminRepository.account('u-khong-co'))).toMatchObject({ status: 404 })
+    expect((await adminRepository.account('u-khanh')).lockHistory[0]).toMatchObject({ action: 'LOCK', reason: 'Đăng tin quảng cáo trái phép nhiều lần.', by: { id: 'u-admin' } })
+  })
+
+  it('lists clubs with public data and member counts only', async () => {
+    signInAs('u-admin')
+    const clubs = await adminRepository.clubs({})
+    expect(clubs.totalElements).toBe(db.clubs.length)
+    expect(Object.keys(clubs.content[0] ?? {}).toSorted()).toEqual(['field', 'foundedOn', 'id', 'logoUrl', 'memberCount', 'name', 'shortName', 'status'])
+    expect((await adminRepository.clubs({ q: 'guitar' })).content.map((club) => club.id)).toEqual(['c-guitar'])
   })
 
   it('counts accounts by status and recent logins from the seed', async () => {
@@ -55,7 +85,6 @@ describe('searching accounts and metrics (FR-ACC-09)', () => {
     expect(metrics).toMatchObject({
       clubCount: 3,
       accounts: { ACTIVE: users.length - 2, LOCKED: 1, PENDING_VERIFICATION: 1 },
-      pendingTransferRequests: 0,
       systemErrorsLast24h: 0,
     })
     // Tâm đăng nhập lần cuối 45 ngày trước, Khánh 90 ngày, Lan chưa đăng nhập.
@@ -66,7 +95,7 @@ describe('searching accounts and metrics (FR-ACC-09)', () => {
 describe('locking and unlocking accounts (FR-ACC-09, ST-ACC, NFR-SEC-05)', () => {
   it('locks with a reason, ends the open session, logs before and after, then unlocks', async () => {
     signInAs('u-admin')
-    const ha = (await adminRepository.accounts({ email: 'ha.le' })).content[0]
+    const ha = (await adminRepository.accounts({ q: 'ha.le' })).content[0]
     if (!ha) throw new Error('Thiếu u-ha')
     expect((await fail(adminRepository.transition('u-ha', { action: 'LOCK', reason: 'ab', version: ha.version })))?.fieldErrors).toEqual([
       { field: 'reason', message: 'Nhập từ 5 đến 500 ký tự.' },

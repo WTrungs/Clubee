@@ -20,8 +20,8 @@ export function useTransactionActionsViewModel(clubId: string, transaction: Tran
   const fundId = transaction?.fundId ?? ''
   // Duyệt điều chỉnh giảm quỹ là ghi sổ luôn, nên cũng cần xác nhận kèm số dư như ghi sổ khoản chi.
   const approvalPosts = transaction?.type === 'ADJUSTMENT'
-  const showsBalance = dialog === 'POST' || (dialog === 'APPROVE' && approvalPosts)
-  // Số dư hỏi lại máy chủ mỗi lần mở hộp ghi sổ, không lấy bản cũ trong cache (BR-FIN-08).
+  const showsBalance = dialog === 'APPROVE' && approvalPosts
+  // Số dư hỏi lại máy chủ mỗi lần mở hộp duyệt điều chỉnh giảm, không lấy bản cũ trong cache (BR-FIN-08).
   const fund = useQuery({
     queryKey: financeQueryKeys.fund(clubId, fundId),
     queryFn: () => financeRepository.fund(clubId, fundId),
@@ -85,6 +85,7 @@ export function useTransactionActionsViewModel(clubId: string, transaction: Tran
     balanceError: fund.isError && !fund.isFetching ? getErrorMessage(fund.error) : null,
     retryBalance: () => void fund.refetch(),
     conflict,
+    markConflict: () => setConflict(true),
     reloadAfterConflict: () => {
       setConflict(false)
       void queryClient.invalidateQueries({ queryKey: financeQueryKeys.all })

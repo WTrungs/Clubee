@@ -16,14 +16,17 @@ const membershipIdOf = (userId: string, clubId = 'c-guitar') =>
 describe('join requests (FR-MEM-02, 03, BR-MEM-01)', () => {
   it('creates a pending membership and blocks a second active one', async () => {
     signInAs('u-ha')
+    const ha = db.users.find((user) => user.id === 'u-ha')
+    const savedId = ha?.studentId ?? null
+    if (ha) ha.studentId = null
     const missingId = await fail(memberRepository.requestToJoin('c-volunteer', { introduction: 'Mình muốn tham gia chiến dịch môi trường.' }))
-    expect(missingId?.status).toBe(400)
-    expect(missingId?.fieldErrors.map((error) => error.field)).toEqual(['studentId'])
+    expect(missingId).toMatchObject({ status: 422, code: 'STUDENT_INFO_MISSING' })
+    if (ha) ha.studentId = savedId
 
-    const receipt = await memberRepository.requestToJoin('c-volunteer', { introduction: 'Mình muốn tham gia chiến dịch môi trường.', studentId: '26001003' })
+    const receipt = await memberRepository.requestToJoin('c-volunteer', { introduction: 'Mình muốn tham gia chiến dịch môi trường.' })
     expect(receipt.status).toBe('PENDING')
-    expect((await fail(memberRepository.requestToJoin('c-volunteer', { introduction: 'Gửi lại lần nữa cho chắc.', studentId: '26001003' })))?.status).toBe(409)
-    expect((await fail(memberRepository.requestToJoin('c-guitar', { introduction: 'Mình đã là thành viên rồi.', studentId: '26001003' })))?.status).toBe(409)
+    expect((await fail(memberRepository.requestToJoin('c-volunteer', { introduction: 'Gửi lại lần nữa cho chắc.' })))?.status).toBe(409)
+    expect((await fail(memberRepository.requestToJoin('c-guitar', { introduction: 'Mình đã là thành viên rồi.' })))?.status).toBe(409)
 
     const pendingClub = await fail(clubRepository.getClub('c-volunteer'))
     expect(pendingClub?.code).toBe('MEMBERSHIP_PENDING')
@@ -58,7 +61,7 @@ describe('join requests (FR-MEM-02, 03, BR-MEM-01)', () => {
 
   it('approves straight to Chính thức when the club has no probation step', async () => {
     signInAs('u-ha')
-    const receipt = await memberRepository.requestToJoin('c-volunteer', { introduction: 'Mình muốn tham gia chiến dịch môi trường.', studentId: '26001003' })
+    const receipt = await memberRepository.requestToJoin('c-volunteer', { introduction: 'Mình muốn tham gia chiến dịch môi trường.' })
     signInAs('u-tam')
     const probation = await fail(memberRepository.transition('c-volunteer', receipt.membershipId, { action: 'APPROVE_PROBATION', departmentId: 'd-vol-field', version: 1 }))
     expect(probation?.status).toBe(422)
@@ -76,7 +79,7 @@ describe('join requests (FR-MEM-02, 03, BR-MEM-01)', () => {
 })
 
 describe('member list and status (FR-MEM-04, 06, ST-MEM, SRS 3.5)', () => {
-  it('shows contact and student id to the board only', async () => {
+  it('shows contact and student id to the board, not to an ordinary member', async () => {
     signInAs('u-ha')
     const seenByMember = await memberRepository.list('c-guitar', {})
     expect(seenByMember.content.every((member) => member.contact === null && member.studentId === null)).toBe(true)
@@ -91,6 +94,16 @@ describe('member list and status (FR-MEM-04, 06, ST-MEM, SRS 3.5)', () => {
     expect(seenByBoard.content).toHaveLength(1)
     expect(seenByBoard.content[0]?.contact?.email).toBe('linh.dang@demo.test')
     expect(seenByBoard.content[0]?.studentId).toMatch(/^2600/)
+  })
+
+  it('shows contact and student id to a department head for their own department only (mục 1.6)', async () => {
+    signInAs('u-linh')
+    const seen = await memberRepository.list('c-guitar', { size: 200 })
+    const own = seen.content.filter((member) => member.department?.id === 'd-media')
+    const others = seen.content.filter((member) => member.department?.id !== 'd-media')
+    expect(own.length).toBeGreaterThan(0)
+    expect(own.every((member) => member.contact !== null && member.studentId !== null)).toBe(true)
+    expect(others.every((member) => member.contact === null && member.studentId === null)).toBe(true)
   })
 
   it('filters by status, department, position and join year', async () => {
@@ -164,12 +177,12 @@ describe('removing a member (FR-MEM-08, BR-MEM-04, BR-ORG-02)', () => {
     expect((await fail(clubRepository.getClub('c-guitar')))?.status).toBe(403)
   })
 
-  it('refuses to remove the last president', async () => {
+  it('refuses to remove someone of the same or a higher level (BR-ACL-06)', async () => {
     signInAs('u-huy')
     const anh = membershipIdOf('u-anh')
-    const error = await fail(memberRepository.transition('c-guitar', anh, { action: 'REMOVE', reason: 'Kiểm thử chủ nhiệm cuối.', version: versionOf(anh) }))
-    expect(error?.status).toBe(422)
-    expect(error?.code).toBe('LAST_PRESIDENT')
+    const error = await fail(memberRepository.transition('c-guitar', anh, { action: 'REMOVE', reason: 'Kiểm thử chủ nhiệm.', version: versionOf(anh) }))
+    expect(error).toMatchObject({ status: 403, code: 'LEVEL_TOO_HIGH' })
+    expect((await memberRepository.get('c-guitar', anh)).allowedActions).not.toContain('REMOVE')
   })
 })
 

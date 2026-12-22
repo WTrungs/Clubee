@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { closeFilters, loginAs, openFilters, openNavLink, openNotification, settleToast, snap, switchUser, useDarkTheme } from './helpers.ts'
+import { closeFilters, expectNoHorizontalScroll, loginAs, openFilters, openNavLink, openNotification, settleToast, snap, switchUser, useDarkTheme } from './helpers.ts'
 
 test.describe('Sự kiện', () => {
   test('danh sách và tổng quan CLB', async ({ page }, testInfo) => {
@@ -14,6 +14,26 @@ test.describe('Sự kiện', () => {
     await snap(page, testInfo, 'eventList')
   })
 
+  test('xem sự kiện dạng danh sách và mở từ một dòng', async ({ page }, testInfo) => {
+    await loginAs(page, 'anh.nguyen@demo.test')
+    await page.goto('/clubs/c-guitar/events')
+    const toggle = page.getByRole('group', { name: 'Kiểu hiển thị' })
+    await toggle.getByRole('button', { name: 'Danh sách' }).click()
+    await expect(toggle.getByRole('button', { name: 'Danh sách' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page).toHaveURL(/layout=list/)
+    if (testInfo.project.name === 'desktop1440') {
+      const table = page.getByRole('table')
+      await expect(table.getByRole('columnheader', { name: 'Trưởng BTC' })).toBeVisible()
+      await expect(table.getByRole('row', { name: /Đêm nhạc Mùa đông/ })).toBeVisible()
+    }
+    await expectNoHorizontalScroll(page)
+    await snap(page, testInfo, 'eventListRows')
+    await page.getByRole('link', { name: /Đêm nhạc Mùa đông/ }).click()
+    await expect(page.getByRole('heading', { name: 'Đêm nhạc Mùa đông' })).toBeVisible()
+    await page.goBack()
+    await expect(page.getByRole('group', { name: 'Kiểu hiển thị' }).getByRole('button', { name: 'Danh sách' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
   test('ban chủ nhiệm duyệt đề xuất, người đề xuất thành Trưởng BTC', async ({ page }, testInfo) => {
     await loginAs(page, 'anh.nguyen@demo.test')
     await page.goto('/clubs/c-guitar/events')
@@ -26,6 +46,27 @@ test.describe('Sự kiện', () => {
     await dialog.getByRole('button', { name: 'Duyệt sự kiện' }).click()
     await expect(page.getByText('Đã duyệt sự kiện.')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Mở đăng ký' })).toBeVisible()
+  })
+
+  test('hủy sự kiện có tóm tắt quỹ, sau đó quỹ chỉ nhận khoản hoàn trả', async ({ page }, testInfo) => {
+    await loginAs(page, 'anh.nguyen@demo.test')
+    await page.goto('/clubs/c-guitar/events/e-winter')
+    await page.getByRole('button', { name: 'Hủy sự kiện' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Hủy sự kiện' })
+    const fund = dialog.getByRole('region', { name: 'Quỹ sự kiện' })
+    await expect(fund.getByText('Số dư', { exact: true })).toBeVisible()
+    await expect(fund.getByText('Tạm ứng đang mở')).toBeVisible()
+    await expect(fund.getByText(/trừ khoản Hoàn trả/)).toBeVisible()
+    await dialog.getByRole('textbox', { name: /Lý do hủy/ }).fill('Hội trường bị thu hồi để sửa chữa.')
+    await snap(page, testInfo, 'cancelEventFund', { fullPage: false })
+    await dialog.getByRole('button', { name: 'Hủy sự kiện' }).click()
+    await expect(page.getByText('Đã hủy sự kiện, người đăng ký và BTC sẽ được thông báo.')).toBeVisible()
+    await expect(dialog).toHaveCount(0)
+
+    await page.getByRole('tab', { name: 'Quỹ' }).click()
+    const checklist = page.getByRole('region', { name: 'Việc cần xong trước khi quyết toán' })
+    await expect(checklist.getByRole('button', { name: 'Ghi hoàn trả' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Đề xuất tạm ứng' })).toHaveCount(0)
   })
 
   test('từ chối bắt buộc lý do', async ({ page }) => {
@@ -159,7 +200,7 @@ test.describe('Sự kiện', () => {
     await page.getByRole('button', { name: 'Tạo sự kiện' }).click()
     const sheet = page.getByRole('dialog', { name: 'Tạo sự kiện' })
     await sheet.getByRole('textbox', { name: 'Tên sự kiện' }).fill('Buổi tập mở cho tân thành viên')
-    await sheet.getByRole('textbox', { name: 'Địa điểm' }).fill('Phòng tập B1')
+    await sheet.getByRole('combobox', { name: 'Địa điểm' }).selectOption('Phòng tập nhạc tầng 1')
     await sheet.getByRole('textbox', { name: 'Số chỗ' }).fill('20')
     await sheet.getByRole('combobox', { name: 'Trưởng BTC' }).selectOption({ label: 'Lý Tuấn Kiệt - Ban Chuyên môn' })
     await snap(page, testInfo, 'eventForm')
@@ -176,6 +217,26 @@ test.describe('Sự kiện', () => {
     await expect(page.getByText('Sự kiện hiện không nhận đăng ký.')).toBeVisible()
     await expect(page.getByText('Danh sách tham dự')).toHaveCount(0)
     await snap(page, testInfo, 'eventMemberView')
+  })
+
+  test('Trưởng BTC đổi ảnh bìa, thành viên thường không thấy nút', async ({ page }, testInfo) => {
+    const onePixelPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+    await loginAs(page, 'bao.tran@demo.test')
+    await page.goto('/clubs/c-guitar/events/e-winter')
+    await expect(page.locator('img[src="/mockMedia/events/winter.jpg"]')).toHaveCount(1)
+    await snap(page, testInfo, 'eventCover', { fullPage: false })
+    await page.getByLabel('Chọn ảnh bìa sự kiện').setInputFiles({ name: 'bia.png', mimeType: 'image/png', buffer: onePixelPng })
+    await expect(page.getByText('Đã cập nhật ảnh bìa sự kiện.')).toBeVisible()
+    await expect(page.locator('img[src^="data:image/png"]')).toHaveCount(1)
+    await expect(page.locator('img[src="/mockMedia/events/winter.jpg"]')).toHaveCount(0)
+
+    await page.getByLabel('Chọn ảnh bìa sự kiện').setInputFiles({ name: 'bia.gif', mimeType: 'image/gif', buffer: onePixelPng })
+    await expect(page.getByText('Ảnh bìa sự kiện chỉ nhận tệp JPG hoặc PNG.')).toBeVisible()
+
+    await switchUser(page, 'Trần Quốc Bảo', 'ha.le@demo.test')
+    await page.goto('/clubs/c-guitar/events/e-winter')
+    await expect(page.getByRole('heading', { name: 'Đêm nhạc Mùa đông' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Đổi ảnh bìa' })).toHaveCount(0)
   })
 
   test('giao diện tối', async ({ page }, testInfo) => {

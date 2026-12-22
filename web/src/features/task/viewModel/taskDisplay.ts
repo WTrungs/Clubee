@@ -19,10 +19,13 @@ export function historyActionText(entry: Pick<TaskHistoryEntry, 'fromStatus' | '
 }
 
 const peopleText = (names: string[]) => (names.length === 0 ? 'không có ai' : names.join(', '))
+const tasksText = (titles: string[]) => (titles.length === 0 ? 'không có việc nào' : titles.map((title) => `“${title}”`).join(', '))
 
-/** Một lần đổi người, đổi hạn (FR-TASK-05), ví dụ "đổi hạn từ 21:00 01/12/2026 thành 21:00 05/12/2026". */
+/** Một lần đổi người, đổi thời gian, đổi việc tiền đề (FR-TASK-05), ví dụ "đổi hạn từ 21:00 01/12/2026 thành 21:00 05/12/2026". */
 export function changeText(change: TaskChange): string {
   if (change.field === 'DUE_AT') return `đổi hạn từ ${formatDateTime(change.fromDueAt)} thành ${formatDateTime(change.toDueAt)}`
+  if (change.field === 'START_AT') return `đổi thời điểm bắt đầu từ ${formatDateTime(change.fromStartAt)} thành ${formatDateTime(change.toStartAt)}`
+  if (change.field === 'PREREQUISITES') return `đổi việc tiền đề từ ${tasksText(change.fromTasks)} thành ${tasksText(change.toTasks)}`
   const what = { OWNER: 'người chính', ASSIGNER: 'người nghiệm thu', COLLABORATORS: 'người phối hợp' }[change.field]
   return `đổi ${what} từ ${peopleText(change.fromPeople)} thành ${peopleText(change.toPeople)}`
 }
@@ -115,16 +118,28 @@ export function transitionActions(task: Pick<TaskSummary, 'allowedActions'>): Ta
   return task.allowedActions.filter(isTransition)
 }
 
-/** Nút ở chân sheet: các bước tiến của việc; hủy, đổi người, đổi hạn nằm trong menu Thao tác khác. */
+/** Nút ở chân sheet: các bước tiến của việc; hủy, đổi người, đổi thời gian, đổi việc tiền đề nằm trong menu Thao tác khác. */
 export function footerActions(task: Pick<TaskSummary, 'allowedActions'>): TaskTransitionAction[] {
   return transitionActions(task).filter((action) => action !== 'CANCEL')
 }
 
-export type TaskMenuAction = 'REASSIGN' | 'CHANGE_DUE' | 'CANCEL'
+export type TaskMenuAction = 'REASSIGN' | 'CHANGE_DUE' | 'CHANGE_PREREQUISITES' | 'CANCEL'
 
 /** Mục của menu Thao tác khác, theo thứ tự hiện. */
 export function menuActions(task: Pick<TaskSummary, 'allowedActions'>): TaskMenuAction[] {
-  return (['REASSIGN', 'CHANGE_DUE', 'CANCEL'] as const).filter((action) => task.allowedActions.includes(action))
+  return (['REASSIGN', 'CHANGE_DUE', 'CHANGE_PREREQUISITES', 'CANCEL'] as const).filter((action) => task.allowedActions.includes(action))
+}
+
+export const openPrerequisiteLabel = (count: number) => `Còn ${count} việc tiền đề chưa xong`
+
+export function prerequisiteWarning(count: number, action: TaskTransitionAction): string | null {
+  if (count === 0 || (action !== 'START' && action !== 'SUBMIT')) return null
+  const verb = action === 'START' ? 'bắt đầu' : 'nộp kết quả'
+  return `${openPrerequisiteLabel(count)}. Bạn vẫn ${verb} được, nhưng nên xem lại các việc đó trước.`
+}
+
+export function needsDialog(task: Pick<TaskSummary, 'openPrerequisiteCount'>, action: TaskTransitionAction): boolean {
+  return actionInput[action] !== 'none' || prerequisiteWarning(task.openPrerequisiteCount, action) !== null
 }
 
 /** Nhóm thẻ theo trạng thái; trong cột, việc quá hạn rồi gần hạn lên trước. */

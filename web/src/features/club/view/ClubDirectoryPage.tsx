@@ -1,6 +1,6 @@
 import { motion } from 'motion/react'
 import { ArrowRight, Clock, SearchX, UserPlus } from 'lucide-react'
-import { useSearchParams } from 'react-router'
+import { useQueryParams } from '@/shared/hooks/useQueryParams'
 import { ClubMonogram } from '@/features/account/view/ClubMonogram'
 import { JoinRequestDialog } from '@/features/member/view/JoinRequestDialog'
 import { MyApplicationsPanel, OpenRecruitmentsPanel } from '@/features/recruitment/view/ApplicantPanels'
@@ -14,6 +14,8 @@ import { EmptyState, ErrorState } from '@/shared/ui/StateViews'
 import { Tabs, TabsBar, TabsContent } from '@/shared/ui/Tabs'
 import type { ClubDirectoryEntry } from '../model/clubTypes'
 import { directoryState, useClubDirectoryViewModel } from '../viewModel/useClubDirectoryViewModel'
+import { useOpenActivitiesViewModel } from '../viewModel/usePublicClubViewModels'
+import { OpenActivitiesPanel } from './ActivityViews'
 import { ClubContactList } from './ClubContactList'
 import { ClubCover } from './ClubCover'
 
@@ -104,14 +106,16 @@ function DirectoryPanel() {
 
 const TABS = [
   { value: 'directory', label: 'Danh sách CLB' },
+  { value: 'activities', label: 'Hoạt động đang mở' },
   { value: 'recruitments', label: 'Đợt tuyển đang mở' },
   { value: 'applications', label: 'Đơn của tôi' },
 ]
 
 /** Tìm CLB: danh bạ, đợt tuyển đang mở và đơn ứng tuyển của tôi (FR-MEM-02, FR-REC-02); tab giữ trên URL. */
 export function ClubDirectoryPage() {
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useQueryParams()
   const tab = TABS.find((candidate) => candidate.value === searchParams.get('tab'))?.value ?? 'directory'
+  const activities = useOpenActivitiesViewModel('member', tab === 'activities')
   return (
     <div>
       <PageHeader title="Tìm CLB" />
@@ -119,6 +123,9 @@ export function ClubDirectoryPage() {
         <TabsBar aria-label="Tìm CLB" active={tab} items={TABS} />
         <TabsContent value="directory" className="pt-5">
           <DirectoryPanel />
+        </TabsContent>
+        <TabsContent value="activities" className="pt-5">
+          <OpenActivitiesPanel vm={activities} />
         </TabsContent>
         <TabsContent value="recruitments" className="pt-5">
           <OpenRecruitmentsPanel active={tab === 'recruitments'} />

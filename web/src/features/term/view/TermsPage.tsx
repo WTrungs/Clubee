@@ -30,13 +30,19 @@ function StatusBadge({ term }: { term: Term }) {
   )
 }
 
-function HandoverLink({ path }: { path: string | null }) {
+function HandoverLink({ path, pendingCount }: { path: string | null; pendingCount: number | undefined }) {
   if (!path) return null
   return (
     <Button asChild>
       <Link to={path}>
         <ArrowRightLeft aria-hidden />
         Mở phiên bàn giao
+        {pendingCount !== undefined && (
+          <span className="rounded-full bg-primary-foreground/20 px-1.5 py-0.5 text-2xs leading-none font-semibold tabular-nums">
+            {pendingCount}
+            <span className="sr-only"> chờ bạn xử lý</span>
+          </span>
+        )}
       </Link>
     </Button>
   )
@@ -72,11 +78,12 @@ interface CurrentTermCardProps {
   term: Term
   overdueHint: string | null
   handoverPath: string | null
+  handoverPendingCount: number | undefined
   canExtend: boolean
   onExtend: () => void
 }
 
-function CurrentTermCard({ term, overdueHint, handoverPath, canExtend, onExtend }: CurrentTermCardProps) {
+function CurrentTermCard({ term, overdueHint, handoverPath, handoverPendingCount, canExtend, onExtend }: CurrentTermCardProps) {
   const now = useNow()
   const overdue = isTermOverdue(term, new Date(now))
   const handingOver = term.status === 'HANDING_OVER'
@@ -84,7 +91,7 @@ function CurrentTermCard({ term, overdueHint, handoverPath, canExtend, onExtend 
     <section aria-labelledby="current-term-title" className="space-y-4 rounded-2xl border bg-card p-5 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
-          <p className="text-xs font-bold tracking-wider text-muted-foreground uppercase">Nhiệm kỳ hiện tại</p>
+          <p className="text-sm font-semibold text-muted-foreground">Nhiệm kỳ hiện tại</p>
           <div className="flex items-center gap-1">
             <h2 id="current-term-title" className="text-lg font-bold tracking-tight">
               {term.name}
@@ -119,7 +126,7 @@ function CurrentTermCard({ term, overdueHint, handoverPath, canExtend, onExtend 
         </div>
       )}
       <ExtensionHistory term={term} />
-      {handingOver && <HandoverLink path={handoverPath} />}
+      {handingOver && <HandoverLink path={handoverPath} pendingCount={handoverPendingCount} />}
       {canExtend && (
         <Button variant="outline" onClick={onExtend} className="w-full sm:w-auto">
           <CalendarClock aria-hidden />
@@ -145,7 +152,7 @@ function PreparingTermCard({ term, canEdit, canStartHandover, onEdit, onEditPlan
     <section aria-labelledby="preparing-term-title" className="space-y-4 rounded-2xl border bg-card p-5 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
-          <p className="text-xs font-bold tracking-wider text-muted-foreground uppercase">Nhiệm kỳ kế tiếp</p>
+          <p className="text-sm font-semibold text-muted-foreground">Nhiệm kỳ kế tiếp</p>
           <h2 id="preparing-term-title" className="text-lg font-bold tracking-tight">
             {term.name}
           </h2>
@@ -285,6 +292,7 @@ export function TermsPage() {
               term={vm.current}
               overdueHint={vm.overdueHint}
               handoverPath={vm.handoverPath(vm.current)}
+              handoverPendingCount={vm.handoverPendingCount}
               canExtend={vm.canExtend}
               onExtend={vm.openExtend}
             />

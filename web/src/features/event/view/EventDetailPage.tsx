@@ -5,16 +5,20 @@ import { Link } from 'react-router'
 import { AttendancePanel } from '@/features/attendance/view/AttendancePanel'
 import { GuestCheckInSection } from './GuestCheckInSection'
 import { FundPanel } from '@/features/finance/view/FundPanel'
+import { cn } from '@/shared/lib/cn'
 import { duration, easeOut } from '@/shared/motion/presets'
 import { Button } from '@/shared/ui/Button'
 import { ConflictBanner } from '@/shared/ui/ConflictBanner'
+import { FormAlert } from '@/shared/ui/FormAlert'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { ErrorState } from '@/shared/ui/StateViews'
 import { Tabs, TabsBar, TabsContent } from '@/shared/ui/Tabs'
 import type { EventTransitionAction } from '../model/eventTypes'
 import { eventActionLabel, formatEventTime } from '../viewModel/eventDisplay'
 import { useEventDetailViewModel, type EventDetailViewModel } from '../viewModel/useEventDetailViewModel'
+import { useEventCoverUpload } from '../viewModel/useEventCoverUpload'
 import { useRescheduleViewModel } from '../viewModel/useRescheduleViewModel'
+import { ChangeEventCoverButton } from './ChangeEventCoverButton'
 import { EventCover } from './EventCover'
 import { EventLifecycle } from './EventLifecycle'
 import { EventPlace, EventStatusBadge } from './EventMeta'
@@ -62,6 +66,7 @@ export function EventDetailPage() {
   const vm = useEventDetailViewModel()
   const event = vm.event
   const reschedule = useRescheduleViewModel(vm.clubId, event)
+  const cover = useEventCoverUpload(vm.clubId, vm.eventId)
 
   if (vm.loading) {
     return (
@@ -73,6 +78,7 @@ export function EventDetailPage() {
     )
   }
   if (vm.error || !event) return <ErrorState error={vm.error} onRetry={vm.refetch} />
+  const cancelled = event.status === 'CANCELLED'
 
   return (
     <div className="space-y-5">
@@ -85,26 +91,41 @@ export function EventDetailPage() {
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: duration.slow, ease: easeOut }}
-        className="relative overflow-hidden rounded-3xl text-brand-foreground"
+        className={cn('relative overflow-hidden rounded-3xl text-brand-foreground', event.coverUrl && 'flex min-h-64 flex-col justify-end sm:min-h-80')}
       >
-        <EventCover seed={event.id} muted={event.status === 'CANCELLED'} className="absolute inset-0" />
+        <EventCover seed={event.id} coverUrl={event.coverUrl} muted={cancelled} loading="eager" className="absolute inset-0" />
+        {event.coverUrl && (
+          <span
+            aria-hidden
+            className={cn(
+              'absolute inset-0 bg-linear-to-t',
+              cancelled ? 'from-banner-muted via-banner-muted/80 to-banner-muted/30' : 'from-banner-1 via-banner-1/75 to-banner-1/20',
+            )}
+          />
+        )}
         <div className="relative space-y-3 p-6 sm:p-8">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-card px-1 py-0.5">
-              <EventStatusBadge status={event.status} />
-            </span>
-          </div>
+          <span className="flex w-fit rounded-full dark:bg-card">
+            <EventStatusBadge status={event.status} />
+          </span>
           <h1 className="text-2xl font-extrabold tracking-tight text-balance sm:text-4xl">{event.name}</h1>
-          <div className="flex flex-col gap-1.5 text-sm font-medium sm:flex-row sm:flex-wrap sm:gap-x-5">
-            <span className="inline-flex items-center gap-1.5">
-              <CalendarClock aria-hidden className="size-4 shrink-0" />
-              {formatEventTime(event)}
-            </span>
-            <EventPlace event={event} />
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div className="flex min-w-0 flex-col gap-1.5 text-sm font-medium sm:flex-row sm:flex-wrap sm:gap-x-5">
+              <span className="inline-flex items-center gap-1.5">
+                <CalendarClock aria-hidden className="size-4 shrink-0" />
+                {formatEventTime(event)}
+              </span>
+              <EventPlace event={event} />
+            </div>
+            {event.allowedActions.includes('CHANGE_COVER') && (
+              <div className="ml-auto shrink-0">
+                <ChangeEventCoverButton pending={cover.pending} onPick={cover.upload} />
+              </div>
+            )}
           </div>
         </div>
       </motion.header>
 
+      <FormAlert message={cover.errorMessage} />
       <ConflictBanner show={vm.conflict} onReload={vm.reloadAfterConflict} />
 
       {event.viewingAsCoHost && (

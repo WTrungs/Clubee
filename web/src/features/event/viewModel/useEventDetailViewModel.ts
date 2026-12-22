@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useParams, useSearchParams } from 'react-router'
+import { useParams } from 'react-router'
+import { useQueryParams } from '@/shared/hooks/useQueryParams'
 import { toast } from 'sonner'
 import { ApiError, getErrorMessage, isConflict, isForbidden } from '@/api/apiError'
 import { attendanceQueryKeys } from '@/features/attendance/viewModel/attendanceQueryKeys'
@@ -23,7 +24,7 @@ export function useEventDetailViewModel() {
   const { clubId } = useCurrentClub()
   const { eventId = '' } = useParams()
   const queryClient = useQueryClient()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useQueryParams()
   const [dialog, setDialog] = useState<EventTransitionAction | null>(null)
   const [conflict, setConflict] = useState(false)
   const [justRegistered, setJustRegistered] = useState(false)
@@ -35,6 +36,12 @@ export function useEventDetailViewModel() {
     queryKey: eventQueryKeys.leadCandidates(clubId),
     queryFn: () => eventRepository.leadCandidates(clubId),
     enabled: dialog === 'APPROVE',
+  })
+  const cancelReport = useQuery({
+    queryKey: eventQueryKeys.report(clubId, eventId),
+    queryFn: () => eventRepository.report(clubId, eventId),
+    enabled: dialog === 'CANCEL' && allowed.includes('VIEW_REPORT') && Boolean(event?.fundId),
+    staleTime: 0,
   })
 
   const refreshAfterWrite = async ({ detail = true }: { detail?: boolean } = {}) => {
@@ -149,6 +156,10 @@ export function useEventDetailViewModel() {
     confirmTransition: (input: Omit<TransitionInput, 'action'>) => {
       if (dialog) transition.mutate({ action: dialog, ...input })
     },
+    cancelFund: dialog === 'CANCEL' && cancelReport.isSuccess && !cancelReport.isFetching ? cancelReport.data.fund : null,
+    cancelFundLoading: dialog === 'CANCEL' && cancelReport.isFetching,
+    cancelFundError: dialog === 'CANCEL' && cancelReport.isError && !cancelReport.isFetching ? getErrorMessage(cancelReport.error) : null,
+    retryCancelFund: () => void cancelReport.refetch(),
     transitionPending: transition.isPending,
     pendingAction: transition.isPending ? (transition.variables?.action ?? null) : null,
     conflict,

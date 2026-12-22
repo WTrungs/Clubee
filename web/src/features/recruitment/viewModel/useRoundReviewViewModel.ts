@@ -59,6 +59,7 @@ export function useRoundReviewViewModel(clubId: string, recruitment: Recruitment
     Promise.all([
       queryClient.invalidateQueries({ queryKey: recruitmentQueryKeys.applications(clubId, recruitment.id) }),
       queryClient.invalidateQueries({ queryKey: recruitmentQueryKeys.detail(clubId, recruitment.id) }),
+      queryClient.invalidateQueries({ queryKey: recruitmentQueryKeys.lists(clubId) }),
       queryClient.invalidateQueries({ queryKey: recruitmentQueryKeys.application(clubId, applicationId) }),
     ])
 

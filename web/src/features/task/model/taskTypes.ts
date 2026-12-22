@@ -10,13 +10,13 @@ export type TaskPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT'
 /** Chuyển trạng thái của FR-TASK-03, 04 và hủy việc của FR-TASK-05. */
 export type TaskTransitionAction = 'START' | 'SUBMIT' | 'APPROVE' | 'REQUEST_CHANGES' | 'CANCEL'
 
-/** Sửa việc mà trạng thái giữ nguyên (FR-TASK-05): đổi người chính, người phối hợp, đổi hạn. */
-export type TaskEditAction = 'REASSIGN' | 'CHANGE_DUE'
+/** Sửa việc mà trạng thái giữ nguyên (FR-TASK-05): đổi người chính, người phối hợp, đổi thời gian, đổi việc tiền đề. */
+export type TaskEditAction = 'REASSIGN' | 'CHANGE_DUE' | 'CHANGE_PREREQUISITES'
 
 export type TaskAction = TaskTransitionAction | TaskEditAction
 
 /** Trường được đổi; người nghiệm thu chỉ đổi khi xử lý tồn đọng của người đã rời CLB (FR-MEM-09). */
-export type TaskChangeField = 'OWNER' | 'COLLABORATORS' | 'ASSIGNER' | 'DUE_AT'
+export type TaskChangeField = 'OWNER' | 'COLLABORATORS' | 'ASSIGNER' | 'DUE_AT' | 'START_AT' | 'PREREQUISITES'
 
 interface TaskChangeBase {
   id: string
@@ -25,9 +25,14 @@ interface TaskChangeBase {
   reason: string
 }
 
-/** Một lần đổi người hoặc đổi hạn; họ tên chụp lúc đổi (BR-DATA-02). */
+/** Một lần đổi người, đổi thời gian hoặc đổi việc tiền đề; họ tên và tên việc chụp lúc đổi (BR-DATA-02). */
 export type TaskChange = TaskChangeBase &
-  ({ field: 'DUE_AT'; fromDueAt: string; toDueAt: string } | { field: Exclude<TaskChangeField, 'DUE_AT'>; fromPeople: string[]; toPeople: string[] })
+  (
+    | { field: 'DUE_AT'; fromDueAt: string; toDueAt: string }
+    | { field: 'START_AT'; fromStartAt: string; toStartAt: string }
+    | { field: 'PREREQUISITES'; fromTasks: string[]; toTasks: string[] }
+    | { field: 'OWNER' | 'COLLABORATORS' | 'ASSIGNER'; fromPeople: string[]; toPeople: string[] }
+  )
 
 export type TaskScopeType = 'DEPARTMENT' | 'SUBCOMMITTEE'
 
@@ -65,15 +70,18 @@ export interface TaskSummary {
   assigner: PersonRef
   owner: PersonRef
   collaborators: PersonRef[]
+  startAt: string
   dueAt: string
   priority: TaskPriority
   status: TaskStatus
+  openPrerequisiteCount: number
   /** BR-TASK-03: cờ quá hạn do máy chủ tính, không phải trạng thái. */
   overdue: boolean
   /** Còn trong khoảng nhắc trước hạn mà CLB cấu hình (FR-TASK-06). */
   dueSoon: boolean
   allowedActions: TaskAction[]
   version: number
+  actionRequired: boolean
 }
 
 export interface TaskDetail extends TaskSummary {
@@ -89,7 +97,23 @@ export interface TaskDetail extends TaskSummary {
   changes: TaskChange[]
   /** Các lần hệ thống ghi nhận quá hạn, mỗi hạn một lần, mới nhất trước; đổi hạn không xóa (BR-TASK-03). */
   overdueHistory: OverdueMark[]
+  prerequisites: TaskLink[]
+  dependents: TaskLink[]
   createdAt: string
+}
+
+export const MAX_PREREQUISITES = 10
+
+export interface TaskLink {
+  id: string
+  clubId: string
+  title: string
+  status: TaskStatus
+  canOpen: boolean
+  scopeName: string | null
+  owner: PersonRef | null
+  dueAt: string | null
+  overdue: boolean
 }
 
 export interface OverdueMark {
@@ -101,7 +125,9 @@ export interface OverdueMark {
 export interface UpdateTaskRequest {
   ownerId?: string
   collaboratorIds?: string[]
+  startAt?: string
   dueAt?: string
+  prerequisiteIds?: string[]
   reason: string
   version: number
 }
@@ -123,7 +149,9 @@ export interface CreateTaskRequest {
   scopeId: string
   ownerId: string
   collaboratorIds: string[]
+  startAt: string
   dueAt: string
+  prerequisiteIds: string[]
   priority: TaskPriority
 }
 
@@ -150,6 +178,8 @@ export interface TaskQuery {
   due?: DueFilter
   clubId?: string
   eventId?: string
+  departmentId?: string
+  assigneeId?: string
   q?: string
   page?: number
   size?: number
@@ -159,6 +189,13 @@ export interface TaskQuery {
 export interface TaskFacets {
   clubs: Array<{ id: string; name: string }>
   events: Array<{ id: string; name: string; clubName: string }>
+}
+
+/** FR-TASK-02: giá trị lọc Công việc của CLB, lấy từ các việc người gọi được xem. */
+export interface ClubTaskFacets {
+  departments: Array<{ id: string; name: string }>
+  people: PersonRef[]
+  events: Array<{ id: string; name: string }>
 }
 
 /** FR-TASK-08: phạm vi xem khối lượng việc: toàn CLB (ban chủ nhiệm), một ban, một sự kiện. */
@@ -185,6 +222,42 @@ export interface WorkloadRow {
 export interface Workload {
   scope: WorkloadScope
   rows: WorkloadRow[]
+}
+
+export interface TimelineTask {
+  id: string
+  clubId: string
+  title: string
+  scopeName: string
+  status: TaskStatus
+  owner: PersonRef
+  startAt: string
+  dueAt: string
+  overdue: boolean
+  prerequisiteIds: string[]
+  version: number
+  allowedActions: TaskAction[]
+}
+
+export interface TaskTimeline {
+  scopes: WorkloadScope[]
+  scope: WorkloadScope
+  from: string
+  to: string
+  tasks: TimelineTask[]
+}
+
+export interface TimelineQuery {
+  scopeType?: WorkloadScopeType
+  scopeId?: string | null
+  from: string
+  to: string
+}
+
+export interface TimelineExportQuery extends TimelineQuery {
+  status: 'OPEN' | 'ALL' | TaskStatus
+  ownerId?: string
+  overdue?: boolean
 }
 
 /** FR-TASK-07: người viết hoặc người giao ẩn được bình luận, không xóa. */

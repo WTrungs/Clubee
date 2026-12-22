@@ -1,6 +1,7 @@
 import { ASSET_CONDITION_KEYS, ASSET_CONDITION_LABELS, type AssetConditionKey } from '@/shared/lib/assetRules'
 import type { Tone } from '@/shared/ui/tone'
-import type { AssetCategory, AssetHistoryKind, AssetLoan, AssetLoanStatus, AssetQuantities, IncidentKind, IncidentResolution } from '../model/assetTypes'
+import { formatDate } from '@/shared/format/formatDate'
+import type { AssetCategory, AssetHistoryKind, AssetLoan, AssetLoanStatus, AssetQuantities, IncidentKind, IncidentResolution, LoanBlocker, LoanKind, LoanProgram } from '../model/assetTypes'
 
 export const ASSET_CATEGORY_OPTIONS: Array<{ value: AssetCategory; label: string }> = [
   { value: 'INSTRUMENT', label: 'Nhạc cụ' },
@@ -44,13 +45,36 @@ export const LOAN_STATUS_DISPLAY: Record<AssetLoanStatus, { label: string; tone:
   ON_LOAN: { label: 'Đang mượn', tone: 'progress' },
   RETURNED: { label: 'Đã trả', tone: 'success' },
   REJECTED: { label: 'Bị từ chối', tone: 'neutral' },
+  WITHDRAWN: { label: 'Đã rút', tone: 'neutral' },
 }
 
-export const LOAN_STATUS_FILTERS: AssetLoanStatus[] = ['PENDING', 'ON_LOAN', 'RETURNED', 'REJECTED']
+export const LOAN_STATUS_FILTERS: AssetLoanStatus[] = ['PENDING', 'ON_LOAN', 'RETURNED', 'REJECTED', 'WITHDRAWN']
 
-/** Trạng thái hiện cho người dùng: lượt đang mượn đã quá hạn hiện thẳng là Quá hạn. */
-export function loanBadge(loan: Pick<AssetLoan, 'status' | 'overdue'>): { label: string; tone: Tone } {
-  return loan.overdue ? { label: 'Quá hạn', tone: 'danger' } : LOAN_STATUS_DISPLAY[loan.status]
+export const LOAN_KIND_FILTERS: Array<{ value: LoanKind; label: string }> = [
+  { value: 'PROGRAM', label: 'Cho chương trình' },
+  { value: 'PERSONAL', label: 'Việc riêng' },
+]
+
+export const REJECT_NOT_ENOUGH = 'Không đủ số lượng trong khoảng ngày này.'
+
+/** Trạng thái hiện cho người dùng: quá hạn hiện thẳng là Quá hạn; đã duyệt chưa tới ngày nhận hiện là Chờ nhận. */
+export function loanBadge(loan: Pick<AssetLoan, 'status' | 'overdue'> & Partial<Pick<AssetLoan, 'awaitingPickup'>>): { label: string; tone: Tone } {
+  if (loan.overdue) return { label: 'Quá hạn', tone: 'danger' }
+  if (loan.awaitingPickup) return { label: 'Đã duyệt, chờ nhận', tone: 'info' }
+  return LOAN_STATUS_DISPLAY[loan.status]
+}
+
+export const approveLabel = (loan: Pick<AssetLoan, 'borrowOn'>, today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' })) => (loan.borrowOn > today ? 'Duyệt, giữ món' : 'Duyệt và giao')
+
+export function loanProgramText(program: LoanProgram | null): string {
+  if (!program) return 'Việc riêng'
+  return `${program.type === 'EVENT' ? 'Sự kiện' : 'Buổi sinh hoạt'}: ${program.name}`
+}
+
+export function blockerText(blocker: LoanBlocker): string {
+  const range = `${formatDate(blocker.borrowOn)} đến ${formatDate(blocker.dueOn)}`
+  const status = blocker.status === 'PENDING' ? 'chờ duyệt, ưu tiên hơn' : 'đã duyệt'
+  return `${blocker.borrower.fullName} - ${blocker.quantity} chiếc, ${range}, ${status}${blocker.program ? ` (${blocker.program.name})` : ''}`
 }
 
 /** Tóm tắt lúc trả, ví dụ "Tốt 1, Hỏng 1". */

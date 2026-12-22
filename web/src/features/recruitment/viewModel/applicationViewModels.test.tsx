@@ -16,36 +16,32 @@ const questions = [
   { id: 'q1', text: 'Vì sao?', required: true },
   { id: 'q2', text: 'Thời gian?', required: false },
 ]
-const recruitment = { questions, collectsStudentId: true }
+const recruitment = { questions }
 const issuesOf = (values: ReturnType<typeof emptyApplication>) => {
   const result = applicationFormSchema(recruitment).safeParse(values)
   return result.success ? {} : Object.fromEntries(result.error.issues.map((issue) => [issue.path.join('.'), issue.message]))
 }
 
 describe('application form (FR-REC-02)', () => {
-  it('needs a first choice, ordered distinct choices, required answers and the student id', () => {
-    expect(issuesOf({ choices: ['', '', ''], answers: ['', ''], studentId: '' })).toEqual({
+  it('needs a first choice, ordered distinct choices and required answers', () => {
+    expect(issuesOf({ choices: ['', '', ''], answers: ['', ''] })).toEqual({
       'choices.0': 'Chọn nguyện vọng 1.',
       'answers.0': 'Câu này bắt buộc trả lời.',
-      studentId: 'MSSV gồm 5–20 chữ hoặc số.',
     })
-    expect(issuesOf({ choices: ['d-a', 'd-a', ''], answers: ['Có', ''], studentId: '23520001' })).toEqual({ 'choices.1': 'Ban này đã chọn ở nguyện vọng trước.' })
-    expect(issuesOf({ choices: ['d-a', '', 'd-b'], answers: ['Có', ''], studentId: '23520001' })).toEqual({ 'choices.2': 'Chọn nguyện vọng 2 trước.' })
+    expect(issuesOf({ choices: ['d-a', 'd-a', ''], answers: ['Có', ''] })).toEqual({ 'choices.1': 'Ban này đã chọn ở nguyện vọng trước.' })
+    expect(issuesOf({ choices: ['d-a', '', 'd-b'], answers: ['Có', ''] })).toEqual({ 'choices.2': 'Chọn nguyện vọng 2 trước.' })
   })
 
   it('sends choices in order and answers by question, and maps server fields back', () => {
-    expect(toSubmitRequest(recruitment, { choices: ['d-a', 'd-b', ''], answers: [' Có ', ''], studentId: ' 23520001 ' })).toEqual({
+    expect(toSubmitRequest(recruitment, { choices: ['d-a', 'd-b', ''], answers: [' Có ', ''] })).toEqual({
       choices: ['d-a', 'd-b'],
       answers: [
         { questionId: 'q1', text: 'Có' },
         { questionId: 'q2', text: '' },
       ],
-      studentId: '23520001',
     })
-    expect(toSubmitRequest({ questions, collectsStudentId: false }, { choices: ['d-a', '', ''], answers: ['Có', ''], studentId: 'x' }).studentId).toBeNull()
     expect(applicationFieldPath('answers[1].text')).toBe('answers.1')
     expect(applicationFieldPath('choices')).toBe('choices.0')
-    expect(applicationFieldPath('studentId')).toBe('studentId')
   })
 })
 
@@ -72,7 +68,6 @@ describe('applicant view models (FR-REC-02)', () => {
       result.current.form.setValue('choices.0', 'd-music')
       result.current.form.setValue('answers.0', 'Muốn học đàn.')
       result.current.form.setValue('answers.1', 'Chưa.')
-      result.current.form.setValue('studentId', '23520123')
     })
     await act(() => result.current.submit())
     await waitFor(() => expect(result.current.form.getFieldState('answers.2').error?.message).toBe('Câu này bắt buộc trả lời.'))
@@ -112,6 +107,6 @@ describe('applicant view models (FR-REC-02)', () => {
     act(() => result.current.setDepartmentId('d-logistics'))
     await waitFor(() => expect(result.current.rows.map((row) => row.id)).toEqual(['ap-dat']))
     act(() => result.current.openDetail('ap-dat'))
-    await waitFor(() => expect(result.current.detail?.studentId).toBe('21520099'))
+    await waitFor(() => expect(result.current.detail?.studentId).toBe('26001022'))
   })
 })

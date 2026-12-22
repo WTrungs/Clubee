@@ -9,11 +9,13 @@ import { formatDate } from '@/shared/format/formatDate'
 import { createTestWrapper, signInAs } from '@/testUtils'
 import { taskRepository } from '../model/taskRepository'
 import type { TaskDetail } from '../model/taskTypes'
-import { TaskDetailSheet } from '../view/TaskDetailSheet'
+import { Route, Routes } from 'react-router'
+import { ClubLayout } from '@/app/layouts/ClubLayout'
+import { TaskDetailPage } from '../view/TaskDetailPage'
 import { changeDueSchema, reassignChanged, reassignDefaults } from './taskEditSchemas'
 import { taskQueryKeys } from './taskQueryKeys'
 import { useTaskEditViewModel } from './useTaskEditViewModel'
-import { useTaskTransition } from './useTaskTransition'
+import { setTemplatePermission } from '@/api/mocks/mockAccess'
 
 // Menu Radix đo kích thước bằng ResizeObserver, jsdom không có.
 beforeAll(() => {
@@ -44,10 +46,13 @@ async function setup(userId: string, taskId: string) {
 
 describe('task edit schemas (FR-TASK-05)', () => {
   it('needs a future due date and a reason, and knows when nothing changed', () => {
-    const past = changeDueSchema.safeParse({ dueDate: formatDate(inDays(-1)), dueTime: '09:00', reason: 'Đổi hạn.' })
+    const start = { startDate: formatDate(inDays(-3)), startTime: '08:00' }
+    const past = changeDueSchema.safeParse({ ...start, dueDate: formatDate(inDays(-1)), dueTime: '09:00', reason: 'Đổi hạn.' })
     expect(past.success ? [] : past.error.issues.map((issue) => issue.path.join('.'))).toEqual(['dueDate'])
-    const short = changeDueSchema.safeParse({ dueDate: formatDate(inDays(3)), dueTime: '09:00', reason: 'Gấp' })
+    const short = changeDueSchema.safeParse({ ...start, dueDate: formatDate(inDays(3)), dueTime: '09:00', reason: 'Gấp' })
     expect(short.success ? [] : short.error.issues.map((issue) => issue.path.join('.'))).toEqual(['reason'])
+    const late = changeDueSchema.safeParse({ startDate: formatDate(inDays(5)), startTime: '08:00', dueDate: formatDate(inDays(3)), dueTime: '09:00', reason: 'Đổi thời gian.' })
+    expect(late.success ? [] : late.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`)).toEqual(['startDate: Thời điểm bắt đầu không được sau hạn.'])
     const task = { owner: { id: 'a', fullName: 'A' }, collaborators: [{ id: 'b', fullName: 'B' }] }
     expect(reassignDefaults(task)).toEqual({ ownerId: 'a', collaboratorIds: ['b'], reason: '' })
     expect(reassignChanged(task, { ownerId: 'a', collaboratorIds: ['b'] })).toBe(false)
@@ -131,11 +136,10 @@ describe('useTaskEditViewModel (FR-TASK-05, NFR-REL-03)', () => {
       result.current.selectOwner('u-vy')
       result.current.reassignForm.setValue('reason', 'Hà đang làm poster.')
     })
-    db.permissionOverrides.push({ clubId: 'c-guitar', role: 'DEPARTMENT_HEAD', permission: 'ASSIGN_TASK', enabled: false, updatedBy: 'u-anh', updatedAt: '2026-11-16T10:00:00+07:00' })
+    setTemplatePermission('c-guitar', 'DEPARTMENT_HEAD', ['TASK-01', 'TASK-02', 'TASK-03', 'TASK-04', 'TASK-05', 'TASK-06', 'TASK-07'], false)
     await act(() => result.current.submitReassign())
     await waitFor(() => expect(result.current.errorMessage).toMatch(/^Chỉ .+ được đổi người làm việc trong phạm vi này\.$/))
     expect(result.current.mode).toBe('reassign')
-    db.permissionOverrides.length = 0
 
     act(() => result.current.close())
     act(() => result.current.open('due'))
@@ -152,36 +156,44 @@ describe('useTaskEditViewModel (FR-TASK-05, NFR-REL-03)', () => {
   })
 })
 
-describe('TaskDetailSheet menu (FR-TASK-05)', () => {
-  function Host({ taskId }: { taskId: string }) {
-    const transition = useTaskTransition()
-    return <TaskDetailSheet selection={{ clubId: 'c-guitar', taskId }} onClose={() => {}} transition={transition} />
-  }
-
+describe('TaskDetailPage menu (FR-TASK-05)', () => {
   async function renderSheet(userId: string, taskId: string) {
     signInAs(userId)
-    const { wrapper: Base, queryClient } = createTestWrapper()
+    const { wrapper: Base, queryClient } = createTestWrapper(`/clubs/c-guitar/tasks/${taskId}`)
     queryClient.setQueryData(sessionQueryKey, await accountRepository.getMe())
     const wrapper = ({ children }: { children: ReactNode }) => <Base>{children}</Base>
-    return render(<Host taskId={taskId} />, { wrapper })
+    return render(
+      <Routes>
+        <Route path="/clubs/:clubId" element={<ClubLayout />}>
+          <Route path="tasks/:taskId" element={<TaskDetailPage />} />
+        </Route>
+      </Routes>,
+      { wrapper },
+    )
   }
 
-  it('gives the assigner a menu to reassign, change the due date or cancel, kept out of the footer', async () => {
+  async function findPage(title: string) {
+    await screen.findByRole('heading', { level: 1, name: title })
+    return document.body
+  }
+
+  it('gives the assigner a menu to reassign, change the schedule or prerequisites, or cancel, kept out of the footer', async () => {
     const user = userEvent.setup()
     await renderSheet('u-linh', 't-cover')
-    const sheet = await screen.findByRole('dialog', { name: 'Cập nhật ảnh bìa fanpage' })
+    const sheet = await findPage('Cập nhật ảnh bìa fanpage')
     expect(within(sheet).getByRole('button', { name: 'Nghiệm thu đạt' })).toBeInTheDocument()
     expect(within(sheet).queryByRole('button', { name: 'Hủy việc' })).not.toBeInTheDocument()
     await user.click(within(sheet).getByRole('button', { name: 'Thao tác khác' }))
-    expect((await screen.findAllByRole('menuitem')).map((item) => item.textContent)).toEqual(['Đổi người làm', 'Đổi hạn', 'Hủy việc'])
-    await user.click(screen.getByRole('menuitem', { name: 'Đổi hạn' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Đổi hạn' })
+    expect((await screen.findAllByRole('menuitem')).map((item) => item.textContent)).toEqual(['Đổi người làm', 'Đổi thời gian', 'Đổi việc tiền đề', 'Hủy việc'])
+    await user.click(screen.getByRole('menuitem', { name: 'Đổi thời gian' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Đổi thời gian' })
     expect(within(dialog).getByRole('textbox', { name: 'Hạn mới' })).toHaveValue(formatDate(stored('t-cover').dueAt))
+    expect(within(dialog).getByRole('textbox', { name: 'Bắt đầu' })).toHaveValue(formatDate(stored('t-cover').startAt))
   })
 
   it('shows no menu to a collaborator', async () => {
     await renderSheet('u-vy', 't-poster')
-    const sheet = await screen.findByRole('dialog', { name: 'Thiết kế poster Đêm nhạc Mùa đông' })
+    const sheet = await findPage('Thiết kế poster Đêm nhạc Mùa đông')
     expect(within(sheet).queryByRole('button', { name: 'Thao tác khác' })).not.toBeInTheDocument()
   })
 
@@ -189,7 +201,7 @@ describe('TaskDetailSheet menu (FR-TASK-05)', () => {
     const { changes } = stored('t-old-banner')
     changes.push({ id: 'tc-1', at: '2026-11-01T09:00:00+07:00', actorId: 'u-linh', actorName: 'Đặng Khánh Linh', field: 'OWNER', from: ['Lê Thu Hà'], to: ['Hoàng Thảo Vy'], reason: 'Hà bận thi.' })
     await renderSheet('u-linh', 't-old-banner')
-    const sheet = await screen.findByRole('dialog', { name: 'In lại băng rôn khai giảng' })
+    const sheet = await findPage('In lại băng rôn khai giảng')
     expect(within(sheet).getByRole('heading', { name: 'Lý do hủy' })).toBeInTheDocument()
     expect(within(sheet).getAllByText('Thay đổi kế hoạch, không cần làm nữa.').length).toBeGreaterThan(0)
     expect(within(sheet).getByText('đổi người chính từ Lê Thu Hà thành Hoàng Thảo Vy', { exact: false })).toBeInTheDocument()
