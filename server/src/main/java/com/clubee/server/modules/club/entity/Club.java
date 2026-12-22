@@ -7,6 +7,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
+import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -57,6 +58,12 @@ public class Club extends BaseEntity {
 	@Column(name = "search_directory", nullable = false)
 	private String searchDirectory;
 
+	@Column(name = "logo_file_id")
+	private UUID logoFileId;
+
+	@Column(name = "cover_file_id")
+	private UUID coverFileId;
+
 	public static Club found(String name, String shortName, String field, String description, LocalDate foundedOn) {
 		Club club = new Club();
 		club.foundedOn = foundedOn;
@@ -78,6 +85,18 @@ public class Club extends BaseEntity {
 
 	public void changeStatus(ClubStatus target) {
 		status = target;
+	}
+
+	public void changeLogo(UUID fileId) {
+		logoFileId = fileId;
+	}
+
+	public void changeCover(UUID fileId) {
+		coverFileId = fileId;
+	}
+
+	public boolean isActive() {
+		return status == ClubStatus.ACTIVE;
 	}
 
 	public boolean isDissolved() {

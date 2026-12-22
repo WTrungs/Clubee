@@ -2,6 +2,7 @@ package com.clubee.server.modules.club.service;
 
 import com.clubee.server.modules.account.api.ClubMembershipSummary;
 import com.clubee.server.modules.account.api.ClubMembershipSummaryProvider;
+import com.clubee.server.modules.club.dto.ClubImageUrls;
 import com.clubee.server.modules.club.entity.Club;
 import com.clubee.server.modules.club.repository.ClubRepository;
 import com.clubee.server.modules.member.api.MembershipQuery;
@@ -53,8 +54,8 @@ class ClubMembershipSummaryService implements ClubMembershipSummaryProvider {
 			club.getId(),
 			club.getName(),
 			club.getShortName(),
-			null,
-			null,
+			ClubImageUrls.logo(club, membership.canAccessClub()),
+			ClubImageUrls.cover(club, membership.canAccessClub()),
 			club.getField(),
 			membership.status().name(),
 			null,
