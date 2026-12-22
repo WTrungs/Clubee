@@ -8,6 +8,7 @@ import com.clubee.server.modules.org.api.ClubAccess;
 import com.clubee.server.modules.org.api.PermissionKey;
 import com.clubee.server.modules.org.api.PositionRole;
 import com.clubee.server.modules.org.api.PositionView;
+import com.clubee.server.modules.org.entity.ClubRole;
 import com.clubee.server.modules.org.entity.PositionAssignment;
 import com.clubee.server.modules.org.repository.PositionAssignmentRepository;
 import com.clubee.server.modules.org.repository.ClubRoleRepository;
@@ -15,9 +16,13 @@ import com.clubee.server.modules.term.api.TermApi;
 import com.clubee.server.modules.term.api.TermView;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -82,19 +87,38 @@ class ClubAccessService implements ClubAccess {
 		}
 		LocalDate today = LocalDate.now(clock);
 		Optional<LocalDate> currentTermEnd = termApi.findCurrent(clubId).map(TermView::endOn);
+		List<UUID> customRoleIds = positions.stream().filter(position -> position.getRole() == PositionRole.CUSTOM)
+			.map(PositionAssignment::getClubRoleId).distinct().toList();
+		Map<UUID, String> customNames = new HashMap<>();
+		if (!customRoleIds.isEmpty()) {
+			for (ClubRole role : clubRoles.findByClubIdAndIdInAndArchivedAtIsNull(clubId, customRoleIds)) {
+				if (role.getTemplateKey() == null) {
+					customNames.put(role.getId(), role.getName());
+				}
+			}
+		}
 		Set<PositionRole> roles = EnumSet.noneOf(PositionRole.class);
+		Set<String> customTitles = new HashSet<>();
 		for (PositionAssignment position : positions) {
 			if (eligible(position.getRole(), status) && inEffect(position, today, currentTermEnd)) {
+				if (position.getRole() == PositionRole.CUSTOM) {
+					String name = customNames.get(position.getClubRoleId());
+					if (name == null) {
+						continue;
+					}
+					customTitles.add(name);
+				}
 				roles.add(position.getRole());
 			}
 		}
 		if (roles.isEmpty()) {
 			return AccessView.NONE;
 		}
-		List<String> titles = roles.stream()
-			.filter(PositionRole::isStanding)
+		List<String> titles = new ArrayList<>(roles.stream()
+			.filter(role -> role.isStanding() && role != PositionRole.CUSTOM)
 			.map(PositionRole::title)
-			.toList();
+			.toList());
+		customTitles.stream().sorted().forEach(titles::add);
 		Set<PermissionKey> permissions = EnumSet.noneOf(PermissionKey.class);
 		for (PermissionKey permission : PermissionKey.values()) {
 			if (roles.stream().anyMatch(role -> PositionRole.BOARD.contains(role)

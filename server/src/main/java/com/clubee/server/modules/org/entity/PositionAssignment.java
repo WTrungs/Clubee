@@ -9,6 +9,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Objects;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -57,6 +58,9 @@ public class PositionAssignment extends BaseEntity {
 
 	public static PositionAssignment clubPosition(UUID clubId, UUID accountId, PositionRole role, LocalDate startOn,
 		LocalDate endOn, UUID assignedBy, UUID clubRoleId) {
+		if (role == PositionRole.CUSTOM) {
+			throw new IllegalArgumentException("Custom positions require a custom role");
+		}
 		PositionAssignment position = new PositionAssignment();
 		position.clubId = clubId;
 		position.clubRoleId = clubRoleId;
@@ -64,6 +68,35 @@ public class PositionAssignment extends BaseEntity {
 		position.role = role;
 		position.scopeType = ScopeType.CLUB;
 		position.scopeId = clubId;
+		position.startOn = startOn;
+		position.endOn = endOn;
+		position.assignedBy = assignedBy;
+		return position;
+	}
+
+	public static PositionAssignment customStanding(UUID clubId, UUID accountId, ClubRole clubRole,
+		ScopeType scopeType, UUID scopeId, LocalDate startOn, LocalDate endOn, UUID assignedBy) {
+		Objects.requireNonNull(clubId);
+		Objects.requireNonNull(accountId);
+		Objects.requireNonNull(clubRole);
+		Objects.requireNonNull(scopeType);
+		Objects.requireNonNull(scopeId);
+		Objects.requireNonNull(startOn);
+		Objects.requireNonNull(endOn);
+		Objects.requireNonNull(assignedBy);
+		if (clubRole.getId() == null || !clubId.equals(clubRole.getClubId()) || clubRole.getTemplateKey() != null
+			|| clubRole.getArchivedAt() != null || clubRole.getScopeType() != scopeType
+			|| (scopeType != ScopeType.CLUB && scopeType != ScopeType.DEPARTMENT)
+			|| (scopeType == ScopeType.CLUB && !clubId.equals(scopeId)) || endOn.isBefore(startOn)) {
+			throw new IllegalArgumentException("Invalid custom standing position");
+		}
+		PositionAssignment position = new PositionAssignment();
+		position.clubId = clubId;
+		position.clubRoleId = clubRole.getId();
+		position.accountId = accountId;
+		position.role = PositionRole.CUSTOM;
+		position.scopeType = scopeType;
+		position.scopeId = scopeId;
 		position.startOn = startOn;
 		position.endOn = endOn;
 		position.assignedBy = assignedBy;

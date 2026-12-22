@@ -1,6 +1,7 @@
 package com.clubee.server.modules.org.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -15,6 +16,7 @@ import com.clubee.server.modules.org.api.PositionRole;
 import com.clubee.server.modules.org.api.PositionView;
 import com.clubee.server.modules.org.entity.PositionAssignment;
 import com.clubee.server.modules.org.entity.ClubRole;
+import com.clubee.server.modules.org.entity.ScopeType;
 import com.clubee.server.modules.org.repository.ClubRoleRepository;
 import com.clubee.server.modules.org.repository.PositionAssignmentRepository;
 import com.clubee.server.modules.term.api.TermApi;
@@ -58,6 +60,68 @@ class ClubAccessServiceTest {
 
 	@Mock
 	private ClubRoleRepository clubRoles;
+
+	@Test
+	void customRoleRequiresValidClubActiveCustomRoleAndScope() {
+		ClubRole role = customRole("Điều phối", ScopeType.CLUB);
+		assertThatThrownBy(() -> PositionAssignment.customStanding(UUID.randomUUID(), ACCOUNT_ID, role, ScopeType.CLUB,
+			CLUB_ID, TERM_START, TERM_END, ACCOUNT_ID)).isInstanceOf(IllegalArgumentException.class);
+		assertThatThrownBy(() -> PositionAssignment.customStanding(CLUB_ID, ACCOUNT_ID, role, ScopeType.CLUB,
+			UUID.randomUUID(), TERM_START, TERM_END, ACCOUNT_ID)).isInstanceOf(IllegalArgumentException.class);
+		assertThatThrownBy(() -> PositionAssignment.customStanding(CLUB_ID, ACCOUNT_ID, role, ScopeType.DEPARTMENT,
+			UUID.randomUUID(), TERM_START, TERM_END, ACCOUNT_ID)).isInstanceOf(IllegalArgumentException.class);
+		assertThatThrownBy(() -> PositionAssignment.customStanding(CLUB_ID, ACCOUNT_ID, customRole("Sự kiện", ScopeType.EVENT), ScopeType.EVENT,
+			UUID.randomUUID(), TERM_START, TERM_END, ACCOUNT_ID)).isInstanceOf(IllegalArgumentException.class);
+		ClubRole template = ClubRole.template(CLUB_ID, PositionRole.PRESIDENT, 1, ScopeType.CLUB, "navy");
+		ReflectionTestUtils.setField(template, "id", UUID.randomUUID());
+		assertThatThrownBy(() -> PositionAssignment.customStanding(CLUB_ID, ACCOUNT_ID, template, ScopeType.CLUB,
+			CLUB_ID, TERM_START, TERM_END, ACCOUNT_ID)).isInstanceOf(IllegalArgumentException.class);
+		role.archive(java.time.Instant.now());
+		assertThatThrownBy(() -> PositionAssignment.customStanding(CLUB_ID, ACCOUNT_ID, role, ScopeType.CLUB,
+			CLUB_ID, TERM_START, TERM_END, ACCOUNT_ID)).isInstanceOf(IllegalArgumentException.class);
+		assertThatThrownBy(() -> PositionAssignment.clubPosition(CLUB_ID, ACCOUNT_ID, PositionRole.CUSTOM,
+			TERM_START, TERM_END, ACCOUNT_ID, UUID.randomUUID())).isInstanceOf(IllegalArgumentException.class);
+	}
+
+	@Test
+	void customRoleDisplaysItsOwnNameWithoutClubPermissions() {
+		ClubRole first = customRole("Điều phối", ScopeType.CLUB);
+		ClubRole second = customRole("Hậu cần", ScopeType.DEPARTMENT);
+		givenPositions(customPosition(first, CLUB_ID, TERM_END), customPosition(second, UUID.randomUUID(), TERM_END));
+		givenMember(MemberStatus.ACTIVE);
+		givenCurrentTerm();
+		when(clubRoles.findByClubIdAndIdInAndArchivedAtIsNull(any(), any())).thenReturn(List.of(first, second));
+
+		AccessView access = serviceOn(TERM_START).accessOf(CLUB_ID, ACCOUNT_ID);
+
+		assertThat(access.roles()).containsExactly(PositionRole.CUSTOM);
+		assertThat(access.positionTitles()).containsExactlyInAnyOrder("Điều phối", "Hậu cần");
+		assertThat(access.clubPermissions()).isEmpty();
+		assertThat(access.isBoardMember()).isFalse();
+	}
+
+	@Test
+	void customStandingPositionRetainsAccessUntilHandoverAndNeedsActiveMember() {
+		ClubRole role = customRole("Điều phối", ScopeType.CLUB);
+		givenPositions(customPosition(role, CLUB_ID, TERM_END));
+		givenMember(MemberStatus.ACTIVE);
+		givenCurrentTerm();
+		when(clubRoles.findByClubIdAndIdInAndArchivedAtIsNull(any(), any())).thenReturn(List.of(role));
+		assertThat(serviceOn(TERM_END.plusDays(1)).accessOf(CLUB_ID, ACCOUNT_ID).positionTitles()).containsExactly("Điều phối");
+		givenMember(MemberStatus.PROBATION);
+		assertThat(serviceOn(TERM_START).accessOf(CLUB_ID, ACCOUNT_ID)).isEqualTo(AccessView.NONE);
+	}
+
+	@Test
+	void endedOrArchivedCustomRoleGivesNoAccess() {
+		ClubRole role = customRole("Điều phối", ScopeType.CLUB);
+		givenPositions(customPosition(role, CLUB_ID, TERM_END.minusDays(1)));
+		givenMember(MemberStatus.ACTIVE);
+		givenCurrentTerm();
+		when(clubRoles.findByClubIdAndIdInAndArchivedAtIsNull(any(), any())).thenReturn(List.of(role), List.of());
+		assertThat(serviceOn(TERM_END).accessOf(CLUB_ID, ACCOUNT_ID)).isEqualTo(AccessView.NONE);
+		assertThat(serviceOn(TERM_START).accessOf(CLUB_ID, ACCOUNT_ID)).isEqualTo(AccessView.NONE);
+	}
 
 	@Test
 	void assignFounderCreatesClubScopedPresidentAssignedBySelf() {
@@ -246,6 +310,17 @@ class ClubAccessServiceTest {
 
 	private static PositionAssignment president(LocalDate startOn, LocalDate endOn) {
 		return position(PositionRole.PRESIDENT, startOn, endOn);
+	}
+
+	private static ClubRole customRole(String name, ScopeType scope) {
+		ClubRole role = ClubRole.custom(CLUB_ID, name, 3, scope, "blue", ACCOUNT_ID);
+		ReflectionTestUtils.setField(role, "id", UUID.randomUUID());
+		return role;
+	}
+
+	private static PositionAssignment customPosition(ClubRole role, UUID scopeId, LocalDate endOn) {
+		return withId(PositionAssignment.customStanding(CLUB_ID, ACCOUNT_ID, role, role.getScopeType(), scopeId,
+			TERM_START, endOn, ACCOUNT_ID));
 	}
 
 	private static PositionAssignment position(PositionRole role, LocalDate startOn, LocalDate endOn) {

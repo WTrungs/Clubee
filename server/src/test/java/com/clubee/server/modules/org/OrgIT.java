@@ -12,8 +12,10 @@ import com.clubee.server.modules.org.api.PermissionKey;
 import com.clubee.server.modules.org.api.PositionRole;
 import com.clubee.server.modules.org.api.PositionView;
 import com.clubee.server.modules.org.entity.ClubRole;
+import com.clubee.server.modules.org.entity.PositionAssignment;
 import com.clubee.server.modules.org.entity.ScopeType;
 import com.clubee.server.modules.org.repository.ClubRoleRepository;
+import com.clubee.server.modules.org.repository.PositionAssignmentRepository;
 import com.clubee.server.modules.term.api.TermApi;
 import com.clubee.server.modules.term.api.TermView;
 import java.time.Clock;
@@ -48,6 +50,34 @@ class OrgIT {
 
 	@Autowired
 	private ClubRoleRepository clubRoles;
+
+	@Autowired
+	private PositionAssignmentRepository positions;
+
+	@Test
+	void customPositionsPersistWithRoleAndScope() {
+		UUID clubId = UUID.randomUUID();
+		UUID person = UUID.randomUUID();
+		UUID department = UUID.randomUUID();
+		LocalDate today = LocalDate.now(clock);
+		membershipProvisioning.addFounder(clubId, person, today);
+		TermView term = termApi.startFirstTerm(clubId, today, person);
+		ClubRole clubRole = clubRoles.saveAndFlush(ClubRole.custom(clubId, "Điều phối", 3, ScopeType.CLUB, "blue", person));
+		ClubRole departmentRole = clubRoles.saveAndFlush(ClubRole.custom(clubId, "Hậu cần", 3, ScopeType.DEPARTMENT, "green", person));
+		PositionAssignment first = positions.saveAndFlush(PositionAssignment.customStanding(clubId, person, clubRole,
+			ScopeType.CLUB, clubId, today, term.endOn(), person));
+		PositionAssignment second = positions.saveAndFlush(PositionAssignment.customStanding(clubId, person, departmentRole,
+			ScopeType.DEPARTMENT, department, today, term.endOn(), person));
+
+		assertThat(jdbcTemplate.queryForObject("SELECT club_role_id FROM position_assignment WHERE id = ?", UUID.class, first.getId())).isEqualTo(clubRole.getId());
+		assertThat(jdbcTemplate.queryForObject("SELECT scope_id FROM position_assignment WHERE id = ?", UUID.class, second.getId())).isEqualTo(department);
+		assertThat(clubAccess.accessOf(clubId, person).positionTitles()).containsExactlyInAnyOrder("Điều phối", "Hậu cần");
+		assertThat(clubAccess.accessOf(clubId, person).clubPermissions()).isEmpty();
+		assertThatThrownBy(() -> jdbcTemplate.update("UPDATE position_assignment SET scope_type = 'EVENT' WHERE id = ?", first.getId()))
+			.isInstanceOf(DataIntegrityViolationException.class);
+		assertThatThrownBy(() -> jdbcTemplate.update("UPDATE position_assignment SET scope_id = ? WHERE id = ?", UUID.randomUUID(), first.getId()))
+			.isInstanceOf(DataIntegrityViolationException.class);
+	}
 
 	@Test
 	void customRolesCanCoexistAndRetainCreator() {
