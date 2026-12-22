@@ -5,6 +5,7 @@ import com.clubee.server.common.exception.ErrorCode;
 import com.clubee.server.common.response.PageResponse;
 import com.clubee.server.modules.attendance.dto.AttendanceAbsenceNoteResponse;
 import com.clubee.server.modules.attendance.dto.AttendanceActivityRefResponse;
+import com.clubee.server.modules.attendance.dto.AttendanceCandidateResponse;
 import com.clubee.server.modules.attendance.dto.AttendanceChangeResponse;
 import com.clubee.server.modules.attendance.dto.AttendanceCountsResponse;
 import com.clubee.server.modules.attendance.dto.AttendancePersonRef;
@@ -90,6 +91,39 @@ public class SessionAttendanceService {
 				.withFieldError("status", "validation.attendance.status.invalid");
 		}
 		return buildSheet(session, viewerId, q, normalizedFilter, page, size, Instant.now(clock));
+	}
+
+	@Transactional(readOnly = true)
+	public List<AttendanceCandidateResponse> listCandidates(UUID clubId, UUID sessionId, UUID actorId, String q) {
+		guard.requireRosterMember(clubId, actorId);
+		Session session = sessionRepository.findByIdAndClubId(sessionId, clubId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.SESSION_NOT_FOUND));
+		guard.requireSessionManager(session, actorId);
+		if (session.isCancelled()) {
+			throw new BusinessException(ErrorCode.SESSION_CANCELLED);
+		}
+		Set<UUID> excluded = new HashSet<>();
+		if (!session.isAttendanceClosed()) {
+			List<SessionRegistration> confirmed = registrationRepository
+				.findBySessionIdAndStatusOrderByRegisteredAtAscIdAsc(sessionId, RegistrationStatus.CONFIRMED);
+			excluded.addAll(guard.expectedAccountIds(session, confirmed));
+		}
+		for (SessionAttendanceRecord rec : recordRepository.findBySessionId(sessionId)) {
+			excluded.add(rec.getAccountId());
+		}
+		List<UUID> candidateIds = guard.rosterMemberIds(clubId).stream()
+			.filter(id -> !excluded.contains(id))
+			.toList();
+		Map<UUID, AttendancePersonRef> names = guard.personRefsOf(candidateIds);
+		String keyword = q == null ? "" : AttendanceSearchText.normalize(q);
+		Collator collator = Collator.getInstance(Locale.forLanguageTag("vi-VN"));
+		return candidateIds.stream()
+			.map(id -> names.getOrDefault(id, new AttendancePersonRef(id, "")))
+			.filter(p -> keyword.isEmpty() || AttendanceSearchText.normalize(p.fullName()).contains(keyword))
+			.sorted(Comparator.comparing(AttendancePersonRef::fullName, collator))
+			.limit(20)
+			.map(p -> new AttendanceCandidateResponse(p.id(), p.fullName(), null))
+			.toList();
 	}
 
 	@Transactional

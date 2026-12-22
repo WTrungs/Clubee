@@ -23,6 +23,7 @@ import com.clubee.server.modules.event.entity.EventFormat;
 import com.clubee.server.modules.event.entity.EventRegistration;
 import com.clubee.server.modules.event.entity.EventRegistrationStatus;
 import com.clubee.server.modules.event.entity.EventStatus;
+import com.clubee.server.modules.event.repository.EventCoHostRepository;
 import com.clubee.server.modules.event.repository.EventRegistrationRepository;
 import com.clubee.server.modules.event.repository.EventRepository;
 import com.clubee.server.modules.event.repository.EventScheduleChangeRepository;
@@ -74,6 +75,9 @@ class EventServiceTest {
 	private EventRegistrationRepository registrationRepository;
 
 	@Mock
+	private EventCoHostRepository coHostRepository;
+
+	@Mock
 	private EventStaffRepository staffRepository;
 
 	@Mock
@@ -104,7 +108,7 @@ class EventServiceTest {
 		EventGuard guard = new EventGuard(
 			membershipQuery, clubAccess, accountDirectory, clubSettingsQuery, clubSummaryProvider, staffRepository);
 		eventService = new EventService(
-			eventRepository, scheduleChangeRepository, registrationRepository, fileStorage, guard, clock);
+			eventRepository, scheduleChangeRepository, registrationRepository, coHostRepository, fileStorage, guard, clock);
 	}
 
 	@Test

@@ -13,4 +13,6 @@ public interface TermRepository extends Repository<Term, UUID> {
 
 	Optional<Term> findByClubIdAndStatusIn(UUID clubId, Collection<TermStatus> statuses);
 
+	Optional<Term> findByIdAndClubId(UUID id, UUID clubId);
+
 }

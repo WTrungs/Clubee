@@ -1,6 +1,7 @@
 package com.clubee.server.modules.attendance.controller;
 
 import com.clubee.server.common.security.CurrentUser;
+import com.clubee.server.modules.attendance.dto.AttendanceCandidateResponse;
 import com.clubee.server.modules.attendance.dto.AttendanceCheckInRequest;
 import com.clubee.server.modules.attendance.dto.AttendanceCheckInResponse;
 import com.clubee.server.modules.attendance.dto.AttendanceCodeResponse;
@@ -10,6 +11,7 @@ import com.clubee.server.modules.attendance.dto.CloseAttendanceRequest;
 import com.clubee.server.modules.attendance.dto.MarkAttendanceRequest;
 import com.clubee.server.modules.attendance.service.SessionAttendanceService;
 import com.clubee.server.modules.attendance.service.SessionQrService;
+import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
@@ -63,6 +65,15 @@ public class SessionAttendanceController {
 			@PathVariable UUID sessionId,
 			@RequestBody CloseAttendanceRequest request) {
 		return attendanceService.closeAttendance(clubId, sessionId, user.id(), request);
+	}
+
+	@GetMapping("/candidates")
+	List<AttendanceCandidateResponse> candidates(
+			@AuthenticationPrincipal CurrentUser user,
+			@PathVariable UUID clubId,
+			@PathVariable UUID sessionId,
+			@RequestParam(required = false) String q) {
+		return attendanceService.listCandidates(clubId, sessionId, user.id(), q);
 	}
 
 	@GetMapping("/code")

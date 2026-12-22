@@ -83,6 +83,13 @@ class SessionGuard {
 			.toList();
 	}
 
+	List<UUID> rosterMemberIds(UUID clubId) {
+		return membershipQuery.findRosterByClub(clubId).stream()
+			.map(MembershipView::accountId)
+			.distinct()
+			.toList();
+	}
+
 	boolean managesClubSessions(UUID clubId, UUID accountId) {
 		return clubAccess.accessOf(clubId, accountId).can(PermissionKey.MANAGE_SESSIONS);
 	}

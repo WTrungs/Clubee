@@ -53,8 +53,9 @@ public class EventSubcommitteeController {
 			@AuthenticationPrincipal CurrentUser user,
 			@PathVariable UUID clubId,
 			@PathVariable UUID eventId,
-			@RequestParam(required = false) String q) {
-		return subcommitteeService.listStaffCandidates(clubId, eventId, user.id(), q);
+			@RequestParam(required = false) String q,
+			@RequestParam(required = false) UUID coHostId) {
+		return subcommitteeService.listStaffCandidates(clubId, eventId, user.id(), q, coHostId);
 	}
 
 	@PostMapping("/subcommittees/{subcommitteeId}/members")

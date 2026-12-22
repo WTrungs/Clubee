@@ -9,9 +9,12 @@ import com.clubee.server.modules.event.dto.EventRegistrationRowResponse;
 import com.clubee.server.modules.event.dto.MyEventRegistrationResponse;
 import com.clubee.server.modules.event.entity.CancelKind;
 import com.clubee.server.modules.event.entity.Event;
+import com.clubee.server.modules.event.entity.EventCoHost;
+import com.clubee.server.modules.event.entity.EventCoHostStatus;
 import com.clubee.server.modules.event.entity.EventRegistration;
 import com.clubee.server.modules.event.entity.EventRegistrationStatus;
 import com.clubee.server.modules.event.entity.EventSearchText;
+import com.clubee.server.modules.event.repository.EventCoHostRepository;
 import com.clubee.server.modules.event.repository.EventRegistrationRepository;
 import com.clubee.server.modules.event.repository.EventRepository;
 import java.time.Clock;
@@ -34,6 +37,8 @@ public class EventRegistrationService {
 
 	private final EventRegistrationRepository registrationRepository;
 
+	private final EventCoHostRepository coHostRepository;
+
 	private final EventService eventService;
 
 	private final EventGuard guard;
@@ -48,10 +53,13 @@ public class EventRegistrationService {
 				guard.requireRosterMember(clubId, viewerId);
 				return new BusinessException(ErrorCode.EVENT_NOT_FOUND);
 			});
-		if (!guard.isRosterMember(clubId, viewerId) && !guard.isEventStaff(eventId, viewerId)) {
+		boolean coHostBoard = coHostRepository.findByEventIdAndStatus(eventId, EventCoHostStatus.ACCEPTED).stream()
+			.anyMatch(ch -> guard.isActiveMember(ch.getCoHostClubId(), viewerId)
+				&& guard.accessOf(ch.getCoHostClubId(), viewerId).isBoardMember());
+		if (!coHostBoard && !guard.isRosterMember(clubId, viewerId) && !guard.isEventStaff(eventId, viewerId)) {
 			throw new BusinessException(ErrorCode.NOT_A_MEMBER);
 		}
-		if (!guard.isOrganizer(event, viewerId)) {
+		if (!coHostBoard && !guard.isOrganizer(event, viewerId)) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.event.forbidden.staff");
 		}
 		List<EventRegistration> active = registrationRepository.findActiveByEventId(eventId);
