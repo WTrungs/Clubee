@@ -10,11 +10,13 @@ import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipView;
 import com.clubee.server.modules.org.api.EventRoleHolderQuery;
 import com.clubee.server.modules.org.api.EventRoleHolderView;
+import com.clubee.server.modules.org.api.EventRoleScope;
 import com.clubee.server.modules.org.api.PositionRole;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -47,7 +49,7 @@ class EventRoleHolderQueryImpl implements EventRoleHolderQuery {
 		List<EventRoleHolderView> result = new ArrayList<>();
 		for (var event : active) {
 			if (working.contains(event.getLeadAccountId())) {
-				result.add(new EventRoleHolderView(PositionRole.EVENT_LEAD, event.getLeadAccountId()));
+				result.add(new EventRoleHolderView(PositionRole.EVENT_LEAD, event.getLeadAccountId(), event.getId(), null));
 			}
 		}
 		var ids = active.stream().map(event -> event.getId()).toList();
@@ -59,9 +61,22 @@ class EventRoleHolderQueryImpl implements EventRoleHolderQuery {
 				&& sub.getId().equals(person.getSubcommitteeId())).toList();
 			if (candidates.size() != 1) throw new BusinessException(ErrorCode.FORBIDDEN);
 			if (eligibility.canLead(clubId, sub.getEventId(), candidates.getFirst())) {
-				result.add(new EventRoleHolderView(PositionRole.SUBCOMMITTEE_LEAD, lead));
+				result.add(new EventRoleHolderView(PositionRole.SUBCOMMITTEE_LEAD, lead, sub.getEventId(), sub.getId()));
 			}
 		}
 		return List.copyOf(result);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public Optional<EventRoleScope> findScope(UUID clubId, String scopeType, UUID scopeId) {
+		if ("EVENT".equals(scopeType)) {
+			return events.findByIdAndClubId(scopeId, clubId)
+				.map(event -> new EventRoleScope(event.getId(), event.effectiveStatus(Instant.now(clock)).isStaffActive()));
+		}
+		if (!"SUBCOMMITTEE".equals(scopeType)) return Optional.empty();
+		return subcommittees.findByIdAndClubId(scopeId, clubId)
+			.flatMap(sub -> events.findByIdAndClubId(sub.getEventId(), clubId))
+			.map(event -> new EventRoleScope(event.getId(), event.effectiveStatus(Instant.now(clock)).isStaffActive()));
 	}
 }

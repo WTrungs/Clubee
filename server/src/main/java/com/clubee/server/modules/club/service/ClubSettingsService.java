@@ -59,7 +59,7 @@ public class ClubSettingsService {
 	}
 
 	private void requireConfigure(UUID clubId, UUID accountId, String detailKey) {
-		if (!clubAccess.accessOf(clubId, accountId).can(PermissionKey.CONFIGURE_CLUB)) {
+		if (!clubAccess.accessOf(clubId, accountId).canCode("CLB-02")) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail(detailKey);
 		}
 	}

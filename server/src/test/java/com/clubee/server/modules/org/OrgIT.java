@@ -100,8 +100,8 @@ class OrgIT {
 		ClubRole second = clubRoles.saveAndFlush(ClubRole.custom(club, "Gán role", 3, ScopeType.CLUB, "green", person));
 		rolePermissions.save(ClubRolePermission.of(first.getId(), "ORG-06"));
 		rolePermissions.save(ClubRolePermission.of(second.getId(), "ORG-11"));
-		positions.saveAndFlush(PositionAssignment.customStanding(club, person, first, ScopeType.CLUB, club, today, term.endOn(), person));
-		positions.saveAndFlush(PositionAssignment.customStanding(club, person, second, ScopeType.CLUB, club, today, term.endOn(), person));
+		positions.saveAndFlush(PositionAssignment.customStanding(club, person, first, ScopeType.CLUB, club, today, term.endOn(), person, term.id()));
+		positions.saveAndFlush(PositionAssignment.customStanding(club, person, second, ScopeType.CLUB, club, today, term.endOn(), person, term.id()));
 
 		var result = clubPermissionQuery.permissionsOf(club, person);
 		assertThat(result.status()).isEqualTo(Status.RESOLVED);
@@ -137,9 +137,9 @@ class OrgIT {
 		ClubRole clubRole = clubRoles.saveAndFlush(ClubRole.custom(clubId, "Điều phối", 3, ScopeType.CLUB, "blue", person));
 		ClubRole departmentRole = clubRoles.saveAndFlush(ClubRole.custom(clubId, "Hậu cần", 3, ScopeType.DEPARTMENT, "green", person));
 		PositionAssignment first = positions.saveAndFlush(PositionAssignment.customStanding(clubId, person, clubRole,
-			ScopeType.CLUB, clubId, today, term.endOn(), person));
+			ScopeType.CLUB, clubId, today, term.endOn(), person, term.id()));
 		PositionAssignment second = positions.saveAndFlush(PositionAssignment.customStanding(clubId, person, departmentRole,
-			ScopeType.DEPARTMENT, department, today, term.endOn(), person));
+			ScopeType.DEPARTMENT, department, today, term.endOn(), person, term.id()));
 
 		assertThat(jdbcTemplate.queryForObject("SELECT club_role_id FROM position_assignment WHERE id = ?", UUID.class, first.getId())).isEqualTo(clubRole.getId());
 		assertThat(jdbcTemplate.queryForObject("SELECT scope_id FROM position_assignment WHERE id = ?", UUID.class, second.getId())).isEqualTo(department);

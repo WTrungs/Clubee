@@ -94,7 +94,7 @@ public class EventSubcommitteeService {
 		guard.requireRosterMember(clubId, actorId);
 		Event event = eventRepository.findByIdAndClubIdForUpdate(eventId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.EVENT_NOT_FOUND));
-		if (!guard.canManageEventStaff(event, actorId)) {
+		if (!guard.can(event, actorId, "EVT-06")) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.event.forbidden.staff");
 		}
 		Instant now = Instant.now(clock);
@@ -153,11 +153,11 @@ public class EventSubcommitteeService {
 
 	@Transactional(readOnly = true)
 	public List<StaffCandidateResponse> listStaffCandidates(UUID clubId, UUID eventId, UUID viewerId, String q, UUID coHostId) {
-		guard.requireRosterMember(clubId, viewerId);
+		if (!guard.isRosterMember(clubId, viewerId) && !guard.isEventStaff(eventId, viewerId)) throw new BusinessException(ErrorCode.NOT_A_MEMBER);
 		Event event = eventRepository.findByIdAndClubId(eventId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.EVENT_NOT_FOUND));
 		boolean leadsAnySub = subcommitteeRepository.findByEventIdOrderByCreatedAtAscIdAsc(eventId).stream()
-			.anyMatch(s -> viewerId.equals(s.getLeadAccountId()) && guard.isActiveMember(clubId, viewerId));
+			.anyMatch(s -> guard.canScope(clubId, viewerId, "EVT-07", "SUBCOMMITTEE", s.getId()));
 		if (!guard.canManageEventStaff(event, viewerId) && !leadsAnySub) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.event.forbidden.staff");
 		}
@@ -172,7 +172,7 @@ public class EventSubcommitteeService {
 	public SubcommitteeResponse addMember(
 			UUID clubId, UUID eventId, UUID subcommitteeId, UUID actorId, AddSubcommitteeMemberRequest request) {
 		locks.acquire(clubId);
-		guard.requireRosterMember(clubId, actorId);
+		if (!guard.isRosterMember(clubId, actorId) && !guard.isEventStaff(eventId, actorId)) throw new BusinessException(ErrorCode.NOT_A_MEMBER);
 		Event event = eventRepository.findByIdAndClubIdForUpdate(eventId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.EVENT_NOT_FOUND));
 		EventSubcommittee sub = subcommitteeRepository.findByIdAndEventId(subcommitteeId, eventId)
@@ -243,7 +243,7 @@ public class EventSubcommitteeService {
 			.orElseThrow(() -> new BusinessException(ErrorCode.EVENT_NOT_FOUND));
 		EventSubcommittee sub = subcommitteeRepository.findByIdAndEventId(subcommitteeId, eventId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.SUBCOMMITTEE_NOT_FOUND));
-		if (!guard.canManageEventStaff(event, actorId)) {
+		if (!guard.can(event, actorId, "EVT-06")) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.event.forbidden.staff");
 		}
 		Instant now = Instant.now(clock);
@@ -346,11 +346,11 @@ public class EventSubcommitteeService {
 		}
 		if (active && guard.canManageEventStaff(event, viewerId)) {
 			actions.add("ADD_COLLABORATOR");
-			actions.add("SET_LEAD");
 			if (!coHosts.findByEventIdInAndStatus(List.of(event.getId()), CoHostStatus.ACCEPTED).isEmpty()) {
 				actions.add("ADD_CO_HOST_STAFF");
 			}
 		}
+		if (active && guard.can(event, viewerId, "EVT-06")) actions.add("SET_LEAD");
 		return new SubcommitteeResponse(
 			sub.getId(), sub.getName(), sub.getDescription(), sub.getQuota(), lead, members, List.copyOf(actions));
 	}

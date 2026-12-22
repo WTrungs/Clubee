@@ -102,7 +102,14 @@ class EventServiceTest {
 		lenient().when(clubSettingsQuery.activitySettingsOf(CLUB_ID)).thenReturn(ClubActivitySettings.DEFAULTS);
 		lenient().when(staffRepository.existsByEventIdAndAccountIdAndLeftAtIsNull(any(), any())).thenReturn(false);
 		EventGuard guard = new EventGuard(
-			membershipQuery, clubAccess, accountDirectory, clubSettingsQuery, clubSummaryProvider, staffRepository);
+			membershipQuery, clubAccess, accountDirectory, clubSettingsQuery, clubSummaryProvider, staffRepository,
+			(club, actor, type, scope) -> {
+				var access = clubAccess.accessOf(club, actor);
+				var codes = new java.util.HashMap<String, Set<UUID>>();
+				if (access != null) access.permissionCodes().forEach(code -> codes.put(code, Set.of(actor)));
+				return new com.clubee.server.modules.org.api.ClubPermissionResult(
+					com.clubee.server.modules.org.api.ClubPermissionResult.Status.RESOLVED, codes);
+			});
 		eventService = new EventService(
 			eventRepository, scheduleChangeRepository, registrationRepository, fileStorage, guard, clock);
 	}
@@ -111,7 +118,8 @@ class EventServiceTest {
 	void createByBoardAutoApprovesAndAllowsOpenRegistration() {
 		mockMember(BOARD_ID, new AccessView(
 			Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"),
-			Set.of(PermissionKey.CREATE_EVENT, PermissionKey.APPROVE_EVENT, PermissionKey.RUN_EVENT)));
+			Set.of(PermissionKey.CREATE_EVENT, PermissionKey.APPROVE_EVENT, PermissionKey.RUN_EVENT),
+			Set.of("EVT-01", "EVT-03", "EVT-04", "EVT-05")));
 		when(accountDirectory.namesOf(any())).thenReturn(Map.of(BOARD_ID, new PersonName(BOARD_ID, "Chủ nhiệm")));
 		when(eventRepository.saveAndFlush(any(Event.class))).thenAnswer(inv -> {
 			Event e = inv.getArgument(0);

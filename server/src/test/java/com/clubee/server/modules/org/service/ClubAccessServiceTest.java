@@ -42,6 +42,8 @@ class ClubAccessServiceTest {
 	private static final UUID CLUB_ID = UUID.randomUUID();
 
 	private static final UUID ACCOUNT_ID = UUID.randomUUID();
+	private static final UUID TERM_ID = UUID.randomUUID();
+	private List<PositionAssignment> fixturePositions = List.of();
 
 	private static final LocalDate TERM_START = LocalDate.of(2026, 12, 7);
 
@@ -228,12 +230,12 @@ class ClubAccessServiceTest {
 	}
 
 	@Test
-	void openEndedPositionStaysInEffect() {
+	void openEndedStandingPositionDoesNotGrantAccess() {
 		givenPositions(president(TERM_START, null));
 		givenMember(MemberStatus.ACTIVE);
 		givenCurrentTerm();
 
-		assertThat(serviceOn(TERM_END.plusYears(3)).accessOf(CLUB_ID, ACCOUNT_ID).isPresidency()).isTrue();
+		assertThat(serviceOn(TERM_END.plusYears(3)).accessOf(CLUB_ID, ACCOUNT_ID)).isEqualTo(AccessView.NONE);
 	}
 
 	@Test
@@ -246,14 +248,14 @@ class ClubAccessServiceTest {
 	}
 
 	@Test
-	void eventLeadMayBeOnProbation() {
+	void eventLeadDoesNotGrantClubWideAccess() {
 		givenPositions(position(PositionRole.EVENT_LEAD, TERM_START, null));
 		givenMember(MemberStatus.PROBATION);
 		givenCurrentTerm();
 
 		AccessView access = serviceOn(TERM_START).accessOf(CLUB_ID, ACCOUNT_ID);
 
-		assertThat(access.roles()).containsExactly(PositionRole.EVENT_LEAD);
+		assertThat(access.roles()).isEmpty();
 		assertThat(access.positionTitles()).isEmpty();
 		assertThat(access.clubPermissions()).isEmpty();
 	}
@@ -305,11 +307,23 @@ class ClubAccessServiceTest {
 
 	private ClubAccessService serviceOn(LocalDate today) {
 		Clock clock = Clock.fixed(today.atStartOfDay(ClockConfig.ZONE).plusHours(9).toInstant(), ClockConfig.ZONE);
-		return new ClubAccessService(positionRepository, membershipQuery, termApi, clock, roleProvisioning, clubRoles, clubMutationLock);
+		com.clubee.server.modules.org.api.ClubPermissionQuery query = (club, account) -> {
+			var codes = new java.util.HashMap<String, java.util.Set<UUID>>();
+			for (var position : fixturePositions) {
+				if (!PositionRole.BOARD.contains(position.getRole())) continue;
+				RoleTemplates.ALL.stream().filter(template -> template.key() == position.getRole())
+					.flatMap(template -> template.permissions().stream())
+					.forEach(code -> codes.computeIfAbsent(code, ignored -> new java.util.HashSet<>()).add(position.getClubRoleId()));
+			}
+			return new com.clubee.server.modules.org.api.ClubPermissionResult(
+				com.clubee.server.modules.org.api.ClubPermissionResult.Status.RESOLVED, codes);
+		};
+		return new ClubAccessService(positionRepository, membershipQuery, termApi, clock, roleProvisioning, clubRoles, clubMutationLock, query);
 	}
 
 	private void givenPositions(PositionAssignment... positions) {
-		when(positionRepository.findByClubIdAndAccountIdAndRevokedAtIsNull(CLUB_ID, ACCOUNT_ID))
+		fixturePositions = List.of(positions);
+		when(positionRepository.findByClubIdAndAccountId(CLUB_ID, ACCOUNT_ID))
 			.thenReturn(List.of(positions));
 	}
 
@@ -320,7 +334,7 @@ class ClubAccessServiceTest {
 
 	private void givenCurrentTerm() {
 		when(termApi.findCurrent(CLUB_ID)).thenReturn(Optional.of(
-			new TermView(UUID.randomUUID(), CLUB_ID, "Nhiệm kỳ đầu tiên", TERM_START, TERM_END, TermStatus.RUNNING)));
+			new TermView(TERM_ID, CLUB_ID, "Nhiệm kỳ đầu tiên", TERM_START, TERM_END, TermStatus.RUNNING)));
 	}
 
 	private static PositionAssignment president(LocalDate startOn, LocalDate endOn) {
@@ -343,6 +357,7 @@ class ClubAccessServiceTest {
 	}
 
 	private static PositionAssignment withId(PositionAssignment position) {
+		if (position.getRole().isStanding()) position.bindTerm(TERM_ID);
 		ReflectionTestUtils.setField(position, "id", UUID.randomUUID());
 		return position;
 	}

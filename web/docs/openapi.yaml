@@ -4259,7 +4259,7 @@ paths:
       operationId: setSubcommitteeLead
       summary: Chọn hoặc đổi trưởng tiểu ban (FR-EVT-08)
       description: |
-        Cần `MANAGE_EVENT_STAFF` ở phạm vi sự kiện (trưởng tiểu ban không tự đổi). Người được chọn là nhân sự hiện có của tiểu
+        Cần `EVT-06` ở phạm vi sự kiện (trưởng tiểu ban không tự đổi). Người được chọn là nhân sự hiện có của tiểu
         ban: thành viên Thử việc, Chính thức của CLB chủ trì hoặc nhân sự CLB đồng tổ chức; CTV không làm trưởng (BR-ORG-01);
         không đang là trưởng tiểu ban khác (BR-ORG-04). Đang có trưởng thì `reason` bắt buộc; trưởng cũ kết thúc chức kèm lý
         do, vẫn ở lại tiểu ban, và nhận thông báo. Chức còn mở của trưởng đang Tạm nghỉ (không còn hiệu lực, thẻ hiện chưa có
@@ -4318,9 +4318,9 @@ paths:
       operationId: inviteCoHost
       summary: Mời CLB đồng tổ chức (FR-EVT-08, ST-COH)
       description: |
-        Cần `MANAGE_EVENT_STAFF` ở phạm vi sự kiện (Trưởng BTC, ban chủ nhiệm); sự kiện còn hoạt động (Đã duyệt tới Đã kết
+        Cần `EVT-12` ở phạm vi sự kiện; sự kiện còn hoạt động (Đã duyệt tới Đã kết
         thúc). CLB được mời phải tồn tại và khác CLB chủ trì. Mỗi CLB chỉ có một lời mời Đã gửi hoặc Chấp nhận; lời mời đã
-        từ chối hoặc đã gỡ thì mời lại bằng lời mời mới. Người có `APPROVE_EVENT` ở CLB được mời nhận thông báo, đích
+        từ chối hoặc đã gỡ thì mời lại bằng lời mời mới. Người có `EVT-13` ở CLB được mời nhận thông báo, đích
         `EVENT_SHARED`.
         Lỗi: 400 `VALIDATION` (`clubId`, `message` quá 500 ký tự); 403 `FORBIDDEN`; 404 `EVENT_NOT_FOUND`; 409
         `CO_HOST_EXISTS`; 422 `EVENT_READ_ONLY`.
@@ -4393,7 +4393,7 @@ paths:
       summary: Lời mời đồng tổ chức gửi tới CLB (FR-EVT-08)
       description: |
         Ban chủ nhiệm CLB được mời (tab Sự kiện chung). Mọi lời mời, mới trước; `allowedActions` có `ACCEPT`, `DECLINE` khi
-        lời mời Đã gửi, sự kiện còn hoạt động và người xem có `APPROVE_EVENT`.
+        lời mời Đã gửi, sự kiện còn hoạt động và người xem có `EVT-13`.
         Lỗi: 403 `NOT_A_MEMBER`, `FORBIDDEN`.
       parameters:
         - $ref: '#/components/parameters/ClubId'
@@ -4413,7 +4413,7 @@ paths:
       operationId: decideCoHostInvitation
       summary: Chấp nhận hoặc từ chối lời mời đồng tổ chức (FR-EVT-08, ST-COH)
       description: |
-        Cần `APPROVE_EVENT` ở CLB được mời. Chỉ khi lời mời Đã gửi; lời mời đã từ chối không chấp nhận lại được. Từ chối cần
+        Cần `EVT-13` ở CLB được mời. Chỉ khi lời mời Đã gửi; lời mời đã từ chối không chấp nhận lại được. Từ chối cần
         ghi chú 5–500 ký tự. Người mời và Trưởng BTC nhận thông báo.
         Thứ tự kiểm: 404 (không thuộc ban chủ nhiệm CLB này), 403, 409, 422, 400.
         Lỗi: 400 `VALIDATION`; 403 `FORBIDDEN`; 404 `CO_HOST_NOT_FOUND`; 409 `VERSION_CONFLICT`; 422 `CO_HOST_NOT_PENDING`,

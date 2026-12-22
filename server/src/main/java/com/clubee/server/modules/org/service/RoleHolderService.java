@@ -63,6 +63,7 @@ class RoleHolderService {
 			var departmentMap = departments.findByClubIdAndIdIn(clubId, departmentIds).stream()
 				.collect(Collectors.toMap(department -> department.getId(), Function.identity()));
 			for (var position : candidates) {
+				if (position.getTermId() != null && !term.id().equals(position.getTermId())) continue;
 				var role = byId.get(position.getClubRoleId());
 				if (role == null) {
 					continue;
@@ -71,12 +72,15 @@ class RoleHolderService {
 				if (end == null || end.isBefore(position.getStartOn())) {
 					throw new BusinessException(ErrorCode.FORBIDDEN);
 				}
-				if (position.getRevokedAt() != null) {
+				if (position.getRevokedAt() != null && position.getRevokedOn() == null) {
 					if (!end.isBefore(today)) {
 						throw new BusinessException(ErrorCode.FORBIDDEN);
 					}
 					continue;
 				}
+				if (!StandingPositionPeriod.consistent(position, term)) throw new BusinessException(ErrorCode.FORBIDDEN);
+				if (position.getRevokedOn() != null && (position.getRevokedOn().isBefore(today)
+						|| position.getRevokedOn().isBefore(position.getStartOn()))) continue;
 				if (end.isBefore(today) && !end.equals(term.endOn())) {
 					continue;
 				}
@@ -101,7 +105,7 @@ class RoleHolderService {
 					throw new BusinessException(ErrorCode.FORBIDDEN);
 				}
 				listed.computeIfAbsent(role.getId(), ignored -> new HashSet<>()).add(position.getAccountId());
-				if (!position.getStartOn().isAfter(today)) {
+				if (StandingPositionPeriod.effective(position, term, today)) {
 					effective.computeIfAbsent(role.getId(), ignored -> new HashSet<>()).add(position.getAccountId());
 				}
 			}

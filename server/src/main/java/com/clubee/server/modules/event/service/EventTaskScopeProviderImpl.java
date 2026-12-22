@@ -67,12 +67,12 @@ class EventTaskScopeProviderImpl implements EventTaskScopeProvider {
 			if (!eff.isStaffActive()) {
 				continue;
 			}
-			boolean managesEvent = clubWideAssign || Objects.equals(event.getLeadAccountId(), accountId);
+			boolean managesEvent = guard.can(event, accountId, "TASK-01");
 			if (managesEvent) {
 				scopes.add(toEventScope(event, now));
 			}
 			for (EventSubcommittee sub : subcommitteeRepository.findByEventIdOrderByCreatedAtAscIdAsc(event.getId())) {
-				if (managesEvent || Objects.equals(sub.getLeadAccountId(), accountId)) {
+				if (guard.canScope(clubId, accountId, "TASK-01", "SUBCOMMITTEE", sub.getId())) {
 					scopes.add(toSubcommitteeScope(event, sub, now));
 				}
 			}
@@ -90,7 +90,7 @@ class EventTaskScopeProviderImpl implements EventTaskScopeProvider {
 			if (eff == EventStatus.DRAFT || eff == EventStatus.PENDING_APPROVAL) {
 				continue;
 			}
-			if (isBoard || Objects.equals(event.getLeadAccountId(), accountId)) {
+			if (guard.can(event, accountId, "TASK-06")) {
 				result.add(toEventScope(event, now));
 			}
 		}
@@ -100,14 +100,7 @@ class EventTaskScopeProviderImpl implements EventTaskScopeProvider {
 	@Override
 	@Transactional(readOnly = true)
 	public boolean canManageEventScope(UUID clubId, String scopeType, UUID scopeId, UUID accountId, boolean clubWide) {
-		if (clubWide) {
-			return true;
-		}
-		return findScope(clubId, scopeType, scopeId)
-			.map(info -> Objects.equals(info.leadAccountId(), accountId)
-				|| ("SUBCOMMITTEE".equals(scopeType) && eventRepository.findByIdAndClubId(info.eventId(), clubId)
-					.map(e -> Objects.equals(e.getLeadAccountId(), accountId)).orElse(false)))
-			.orElse(false);
+		return guard.canScope(clubId, accountId, "TASK-01", scopeType, scopeId);
 	}
 
 	@Override

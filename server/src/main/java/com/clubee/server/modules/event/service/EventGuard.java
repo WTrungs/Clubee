@@ -17,6 +17,8 @@ import com.clubee.server.modules.member.api.MembershipView;
 import com.clubee.server.modules.org.api.AccessView;
 import com.clubee.server.modules.org.api.ClubAccess;
 import com.clubee.server.modules.org.api.PermissionKey;
+import com.clubee.server.modules.org.api.ScopedPermissionQuery;
+import com.clubee.server.modules.org.api.ClubPermissionResult;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -42,6 +44,7 @@ class EventGuard {
 	private final ObjectProvider<ClubMembershipSummaryProvider> clubSummaryProvider;
 
 	private final EventStaffRepository staffRepository;
+	private final ScopedPermissionQuery permissions;
 
 	ClubActivitySettings activitySettingsOf(UUID clubId) {
 		return clubSettingsQuery.activitySettingsOf(clubId);
@@ -94,25 +97,24 @@ class EventGuard {
 	}
 
 	boolean canRunEvent(Event event, UUID accountId) {
-		if (!isActiveMember(event.getClubId(), accountId)) {
-			return false;
-		}
-		return isEventLead(event, accountId) || accessOf(event.getClubId(), accountId).can(PermissionKey.RUN_EVENT);
+		return can(event, accountId, "EVT-04");
 	}
 
 	boolean canManageEventStaff(Event event, UUID accountId) {
-		if (!isActiveMember(event.getClubId(), accountId)) {
-			return false;
-		}
-		return isEventLead(event, accountId)
-			|| accessOf(event.getClubId(), accountId).can(PermissionKey.MANAGE_EVENT_STAFF);
+		return can(event, accountId, "EVT-08");
+	}
+
+	boolean can(Event event, UUID accountId, String code) {
+		return canScope(event.getClubId(), accountId, code, "EVENT", event.getId());
+	}
+
+	boolean canScope(UUID clubId, UUID accountId, String code, String scopeType, UUID scopeId) {
+		var result = permissions.permissionsOf(clubId, accountId, scopeType, scopeId);
+		return result.status() == ClubPermissionResult.Status.RESOLVED && result.roleIdsByPermission().containsKey(code);
 	}
 
 	boolean canInviteToSubcommittee(Event event, EventSubcommittee sub, UUID accountId) {
-		if (canManageEventStaff(event, accountId)) {
-			return true;
-		}
-		return Objects.equals(sub.getLeadAccountId(), accountId) && isActiveMember(event.getClubId(), accountId);
+		return canScope(event.getClubId(), accountId, "EVT-07", "SUBCOMMITTEE", sub.getId());
 	}
 
 	boolean isEventStaff(UUID eventId, UUID accountId) {
@@ -120,8 +122,8 @@ class EventGuard {
 	}
 
 	boolean isOrganizer(Event event, UUID accountId) {
-		return isEventLead(event, accountId)
-			|| accessOf(event.getClubId(), accountId).isBoardMember()
+		return can(event, accountId, "MEM-01")
+			|| accessOf(event.getClubId(), accountId).canCode("MEM-01")
 			|| isEventStaff(event.getId(), accountId);
 	}
 

@@ -6,6 +6,8 @@ import com.clubee.server.modules.member.api.MembershipQuery;
 import com.clubee.server.modules.member.api.MembershipView;
 import com.clubee.server.modules.org.api.AccessView;
 import com.clubee.server.modules.org.api.ClubAccess;
+import com.clubee.server.modules.org.api.ClubPermissionQuery;
+import com.clubee.server.modules.org.api.ClubPermissionResult;
 import com.clubee.server.modules.org.api.PermissionKey;
 import com.clubee.server.modules.org.api.PositionRole;
 import com.clubee.server.modules.org.api.PositionView;
@@ -45,10 +47,11 @@ class ClubAccessService implements ClubAccess {
 	private final ClubRoleRepository clubRoles;
 
 	private final ClubMutationLock clubMutationLock;
+	private final ClubPermissionQuery permissionQuery;
 
 	ClubAccessService(PositionAssignmentRepository positionRepository, MembershipQuery membershipQuery,
 		TermApi termApi, Clock clock, RoleProvisioningService roleProvisioning, ClubRoleRepository clubRoles,
-		ClubMutationLock clubMutationLock) {
+		ClubMutationLock clubMutationLock, ClubPermissionQuery permissionQuery) {
 		this.positionRepository = positionRepository;
 		this.membershipQuery = membershipQuery;
 		this.termApi = termApi;
@@ -56,6 +59,7 @@ class ClubAccessService implements ClubAccess {
 		this.roleProvisioning = roleProvisioning;
 		this.clubRoles = clubRoles;
 		this.clubMutationLock = clubMutationLock;
+		this.permissionQuery = permissionQuery;
 	}
 
 	@Override
@@ -83,7 +87,7 @@ class ClubAccessService implements ClubAccess {
 	@Override
 	@Transactional(readOnly = true)
 	public AccessView accessOf(UUID clubId, UUID accountId) {
-		List<PositionAssignment> positions = positionRepository.findByClubIdAndAccountIdAndRevokedAtIsNull(clubId,
+		List<PositionAssignment> positions = positionRepository.findByClubIdAndAccountId(clubId,
 			accountId);
 		if (positions.isEmpty()) {
 			return AccessView.NONE;
@@ -95,7 +99,7 @@ class ClubAccessService implements ClubAccess {
 			return AccessView.NONE;
 		}
 		LocalDate today = LocalDate.now(clock);
-		Optional<LocalDate> currentTermEnd = termApi.findCurrent(clubId).map(TermView::endOn);
+		Optional<TermView> currentTerm = termApi.findCurrent(clubId);
 		List<UUID> customRoleIds = positions.stream().filter(position -> position.getRole() == PositionRole.CUSTOM)
 			.map(PositionAssignment::getClubRoleId).distinct().toList();
 		Map<UUID, String> customNames = new HashMap<>();
@@ -109,7 +113,7 @@ class ClubAccessService implements ClubAccess {
 		Set<PositionRole> roles = EnumSet.noneOf(PositionRole.class);
 		Set<String> customTitles = new HashSet<>();
 		for (PositionAssignment position : positions) {
-			if (eligible(position.getRole(), status) && inEffect(position, today, currentTermEnd)) {
+			if (eligible(position.getRole(), status) && inEffect(position, today, currentTerm)) {
 				if (position.getRole() == PositionRole.CUSTOM) {
 					String name = customNames.get(position.getClubRoleId());
 					if (name == null) {
@@ -129,13 +133,14 @@ class ClubAccessService implements ClubAccess {
 			.toList());
 		customTitles.stream().sorted().forEach(titles::add);
 		Set<PermissionKey> permissions = EnumSet.noneOf(PermissionKey.class);
+		var granted = permissionQuery.permissionsOf(clubId, accountId);
+		if (granted.status() != ClubPermissionResult.Status.RESOLVED) return AccessView.NONE;
 		for (PermissionKey permission : PermissionKey.values()) {
-			if (roles.stream().anyMatch(role -> PositionRole.BOARD.contains(role)
-				&& DefaultPermissionMatrix.allows(role, permission))) {
+			if (permission.codes().stream().anyMatch(granted.roleIdsByPermission()::containsKey)) {
 				permissions.add(permission);
 			}
 		}
-		return new AccessView(roles, titles, permissions);
+		return new AccessView(roles, titles, permissions, granted.roleIdsByPermission().keySet());
 	}
 
 	private static boolean eligible(PositionRole role, MemberStatus status) {
@@ -145,15 +150,9 @@ class ClubAccessService implements ClubAccess {
 		return status == MemberStatus.ACTIVE || status == MemberStatus.PROBATION;
 	}
 
-	private static boolean inEffect(PositionAssignment position, LocalDate today, Optional<LocalDate> currentTermEnd) {
-		if (position.getStartOn().isAfter(today)) {
-			return false;
-		}
-		LocalDate endOn = position.getEndOn();
-		if (endOn == null || !today.isAfter(endOn)) {
-			return true;
-		}
-		return position.getRole().isStanding() && currentTermEnd.filter(endOn::equals).isPresent();
+	private static boolean inEffect(PositionAssignment position, LocalDate today, Optional<TermView> currentTerm) {
+		return position.getRole().isStanding() && currentTerm
+			.filter(term -> StandingPositionPeriod.effective(position, term, today)).isPresent();
 	}
 
 }

@@ -15,10 +15,11 @@ final class ClubActions {
 
 	private static final Set<ClubAction> NEW_ACTIVITY = EnumSet.of(ClubAction.CREATE_EVENT, ClubAction.PROPOSE_EVENT);
 
-	private static final Set<ClubAction> BOARD_ACTIONS = EnumSet.of(ClubAction.VIEW_PERMISSIONS,
-		ClubAction.VIEW_SHARED_EVENTS, ClubAction.VIEW_DUES, ClubAction.VIEW_FINANCE_REPORT,
-		ClubAction.VIEW_CLUB_REPORT, ClubAction.VIEW_AUDIT_LOG, ClubAction.VIEW_HIDDEN_DOCUMENTS,
-		ClubAction.CHANGE_CLUB_STATUS);
+	private static final java.util.Map<ClubAction, String> BOARD_ACTIONS = java.util.Map.of(
+		ClubAction.VIEW_PERMISSIONS, "ORG-04", ClubAction.VIEW_SHARED_EVENTS, "EVT-13",
+		ClubAction.VIEW_DUES, "FIN-14", ClubAction.VIEW_FINANCE_REPORT, "FIN-13",
+		ClubAction.VIEW_CLUB_REPORT, "RPT-01", ClubAction.VIEW_AUDIT_LOG, "RPT-04",
+		ClubAction.VIEW_HIDDEN_DOCUMENTS, "DOC-04", ClubAction.CHANGE_CLUB_STATUS, "CLB-03");
 
 	private ClubActions() {
 	}
@@ -49,9 +50,7 @@ final class ClubActions {
 		if (memberStatus == MemberStatus.ACTIVE || memberStatus == MemberStatus.PROBATION) {
 			actions.add(ClubAction.PROPOSE_EVENT);
 		}
-		if (access.isBoardMember()) {
-			actions.addAll(BOARD_ACTIONS);
-		}
+		BOARD_ACTIONS.forEach((action, code) -> { if (access.canCode(code)) actions.add(action); });
 		return actions.stream()
 			.filter(action -> allowedWhen(clubStatus, action))
 			.map(ClubAction::name)

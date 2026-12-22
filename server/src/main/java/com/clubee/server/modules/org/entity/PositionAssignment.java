@@ -101,6 +101,13 @@ public class PositionAssignment extends BaseEntity {
 	}
 
 	public static PositionAssignment customStanding(UUID clubId, UUID accountId, ClubRole clubRole,
+			ScopeType scopeType, UUID scopeId, LocalDate startOn, LocalDate endOn, UUID assignedBy, UUID termId) {
+		var result = customStanding(clubId, accountId, clubRole, scopeType, scopeId, startOn, endOn, assignedBy);
+		result.bindTerm(termId);
+		return result;
+	}
+
+	public static PositionAssignment customStanding(UUID clubId, UUID accountId, ClubRole clubRole,
 		ScopeType scopeType, UUID scopeId, LocalDate startOn, LocalDate endOn, UUID assignedBy) {
 		Objects.requireNonNull(clubId);
 		Objects.requireNonNull(accountId);

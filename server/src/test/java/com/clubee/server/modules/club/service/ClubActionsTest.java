@@ -20,7 +20,10 @@ class ClubActionsTest {
 	private static final LocalDate TODAY = LocalDate.of(2026, 3, 1);
 
 	private static final AccessView PRESIDENT = new AccessView(Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"),
-		Set.of(PermissionKey.values()));
+		Set.of(PermissionKey.values()), java.util.stream.Stream.concat(
+			java.util.Arrays.stream(PermissionKey.values()).flatMap(permission -> permission.codes().stream()),
+			java.util.stream.Stream.of("ORG-04", "EVT-13", "FIN-14", "FIN-13", "RPT-01", "RPT-04", "DOC-04", "CLB-03"))
+			.collect(java.util.stream.Collectors.toSet()));
 
 	@Test
 	void presidentOfActiveClubGetsEveryAction() {

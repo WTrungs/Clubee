@@ -109,6 +109,16 @@ class RoleHolderServiceTest {
 		assertThatThrownBy(() -> service().find(club, List.of(role))).isInstanceOf(BusinessException.class);
 	}
 
+	@Test
+	void canceledUpcomingPositionDoesNotCountAsAHeldRole() {
+		setup();
+		var role = role(ScopeType.CLUB);
+		var canceled = position(role, club, today.plusDays(1), term.endOn());
+		canceled.revoke(today, Instant.parse("2026-06-01T05:00:00Z"), "Hủy chức vụ trước khi bắt đầu");
+		when(positions.findByClubId(club)).thenReturn(List.of(canceled));
+		assertThat(service().find(club, List.of(role)).listed()).isEmpty();
+	}
+
 	private void setup() {
 		when(terms.findCurrent(club)).thenReturn(Optional.of(term));
 		when(memberships.findActiveByClub(club)).thenReturn(List.of(
@@ -122,7 +132,9 @@ class RoleHolderServiceTest {
 	}
 
 	private PositionAssignment position(ClubRole role, UUID scopeId, LocalDate start, LocalDate end) {
-		return PositionAssignment.customStanding(club, person, role, role.getScopeType(), scopeId, start, end, person);
+		var position = PositionAssignment.customStanding(club, person, role, role.getScopeType(), scopeId, start, end, person);
+		position.bindTerm(term.id());
+		return position;
 	}
 
 	private RoleHolderService service() {

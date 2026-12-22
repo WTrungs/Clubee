@@ -112,7 +112,7 @@ class SessionAttendanceServiceTest {
 	@Test
 	void closeAttendanceMarksExcusedAndAbsentAndLocksSession() {
 		mockMember(BOARD_ID, new AccessView(
-			Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"), Set.of(PermissionKey.MANAGE_SESSIONS)));
+			Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"), Set.of(PermissionKey.MANAGE_SESSIONS), Set.of("ATT-01", "ATT-07")));
 		Session session = sessionStartingAt(NOW.minus(Duration.ofMinutes(5)), BOARD_ID);
 		when(sessionRepository.findByIdAndClubIdForUpdate(session.getId(), CLUB_ID)).thenReturn(Optional.of(session));
 		when(membershipQuery.findWorkingByClub(CLUB_ID)).thenReturn(List.of(
@@ -150,7 +150,7 @@ class SessionAttendanceServiceTest {
 	void editClosedAttendanceRequiresReasonEnforcesEditWindowAndRecordsHistory() {
 		mockMember(CREATOR_ID, AccessView.NONE);
 		mockMember(BOARD_ID, new AccessView(
-			Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"), Set.of(PermissionKey.MANAGE_SESSIONS)));
+			Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"), Set.of(PermissionKey.MANAGE_SESSIONS), Set.of("ATT-01", "ATT-07")));
 		when(clubSettingsQuery.attendanceSettingsOf(CLUB_ID))
 			.thenReturn(new ClubAttendanceSettings(24, 15, 30, 12));
 

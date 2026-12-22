@@ -79,7 +79,7 @@ public class EventCoHostService {
 	@Transactional(readOnly = true)
 	public List<SharedEventResponse> incoming(UUID clubId, UUID actorId) {
 		guard.requireRosterMember(clubId, actorId);
-		if (!guard.accessOf(clubId, actorId).isBoardMember()) throw new BusinessException(ErrorCode.FORBIDDEN);
+		if (!guard.canScope(clubId, actorId, "EVT-13", "CLUB", clubId)) throw new BusinessException(ErrorCode.FORBIDDEN);
 		return invitations.findByGuestClubIdOrderByInvitedAtDescIdDesc(clubId).stream()
 			.map(invitation -> shared(eventOf(invitation), invitation, actorId)).toList();
 	}
@@ -87,8 +87,8 @@ public class EventCoHostService {
 	@Transactional
 	public SharedEventResponse decide(UUID clubId, UUID invitationId, UUID actorId, CoHostDecisionRequest request) {
 		locks.acquire(clubId);
-		if (!guard.accessOf(clubId, actorId).isBoardMember()) throw new BusinessException(ErrorCode.CO_HOST_NOT_FOUND);
-		if (!guard.canApproveEvent(clubId, actorId)) throw new BusinessException(ErrorCode.FORBIDDEN);
+		if (!guard.isRosterMember(clubId, actorId)) throw new BusinessException(ErrorCode.CO_HOST_NOT_FOUND);
+		if (!guard.canScope(clubId, actorId, "EVT-13", "CLUB", clubId)) throw new BusinessException(ErrorCode.CO_HOST_NOT_FOUND);
 		var invitation = invitations.findByIdAndGuestClubId(invitationId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.CO_HOST_NOT_FOUND));
 		var event = events.findByIdForUpdate(invitation.getEventId())
@@ -147,7 +147,7 @@ public class EventCoHostService {
 
 	private CoHostResponse response(Event event, EventCoHost invitation, UUID viewerId) {
 		var actions = invitation.getStatus() == CoHostStatus.ACCEPTED
-			&& event.effectiveStatus(Instant.now(clock)).isStaffActive() && guard.canManageEventStaff(event, viewerId)
+			&& event.effectiveStatus(Instant.now(clock)).isStaffActive() && guard.can(event, viewerId, "EVT-12")
 			? List.of("REMOVE") : List.<String>of();
 		return new CoHostResponse(invitation.getId(), new CoHostClubRef(invitation.getGuestClubId(), invitation.getGuestClubName()),
 			invitation.getStatus(), invitation.getMessage(), person(invitation.getInvitedBy()),
@@ -157,7 +157,8 @@ public class EventCoHostService {
 
 	private SharedEventResponse shared(Event event, EventCoHost invitation, UUID viewerId) {
 		var actions = invitation.getStatus() == CoHostStatus.SENT && event.effectiveStatus(Instant.now(clock)).isStaffActive()
-			&& guard.canApproveEvent(invitation.getGuestClubId(), viewerId) ? List.of("ACCEPT", "DECLINE") : List.<String>of();
+			&& guard.canScope(invitation.getGuestClubId(), viewerId, "EVT-13", "CLUB", invitation.getGuestClubId())
+			? List.of("ACCEPT", "DECLINE") : List.<String>of();
 		return new SharedEventResponse(invitation.getId(), new SharedEventResponse.EventRef(event.getId(), event.getName(),
 			event.getClubId(), event.getClubName(), event.getStartAt(), event.getEndAt(), event.effectiveStatus(Instant.now(clock))),
 			invitation.getStatus(), invitation.getMessage(), person(invitation.getInvitedBy()),
@@ -182,7 +183,7 @@ public class EventCoHostService {
 	}
 
 	private void requireManage(Event event, UUID actorId) {
-		if (!guard.canManageEventStaff(event, actorId)) throw new BusinessException(ErrorCode.FORBIDDEN);
+		if (!guard.can(event, actorId, "EVT-12")) throw new BusinessException(ErrorCode.FORBIDDEN);
 	}
 
 	private void requireActive(Event event) {

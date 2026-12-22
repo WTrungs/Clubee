@@ -300,7 +300,7 @@ public class EventService {
 				event.openRegistration();
 			}
 			case "CANCEL" -> {
-				if (!guard.canCreateEvent(clubId, actorId)) {
+				if (!guard.can(event, actorId, "EVT-03")) {
 					throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.event.forbidden.create");
 				}
 				if (!current.isCancellable()) {
@@ -310,7 +310,7 @@ public class EventService {
 				event.cancel(request.reason());
 			}
 			case "CLOSE" -> {
-				if (!guard.canRunEvent(event, actorId)) {
+				if (!guard.can(event, actorId, "EVT-09")) {
 					throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.event.forbidden.run");
 				}
 				if (current != EventStatus.ENDED) {
@@ -392,7 +392,7 @@ public class EventService {
 		Event event = eventRepository.findByIdAndClubIdForUpdate(eventId, clubId)
 			.filter(e -> canViewEvent(e, actorId, now))
 			.orElseThrow(() -> new BusinessException(ErrorCode.EVENT_NOT_FOUND));
-		if (!guard.canRunEvent(event, actorId) && !guard.canCreateEvent(clubId, actorId)) {
+		if (!guard.can(event, actorId, "EVT-02")) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.event.forbidden.run");
 		}
 		if (event.effectiveStatus(now).isLocked()) {
@@ -582,7 +582,7 @@ public class EventService {
 			Event event, EventStatus eff, UUID viewerId, MyEventRegistrationResponse myReg, Instant now) {
 		List<String> actions = new ArrayList<>();
 		boolean runs = guard.canRunEvent(event, viewerId);
-		boolean lead = guard.isEventLead(event, viewerId);
+		boolean lead = guard.can(event, viewerId, "EVT-11");
 		if (eff == EventStatus.DRAFT && event.getProposerId().equals(viewerId)) {
 			actions.add("SUBMIT");
 		}
@@ -596,16 +596,16 @@ public class EventService {
 		if ((eff == EventStatus.APPROVED || eff == EventStatus.REGISTRATION_OPEN) && runs) {
 			actions.add("RESCHEDULE");
 		}
-		if (eff.isCancellable() && guard.canCreateEvent(event.getClubId(), viewerId)) {
+		if (eff.isCancellable() && guard.can(event, viewerId, "EVT-03")) {
 			actions.add("CANCEL");
 		}
-		if (eff == EventStatus.ENDED && runs) {
+		if (eff == EventStatus.ENDED && guard.can(event, viewerId, "EVT-09")) {
 			actions.add("CLOSE");
 		}
-		if (eff.isStaffActive() && guard.canManageEventStaff(event, viewerId)) {
+		if (eff.isStaffActive() && (guard.can(event, viewerId, "EVT-06") || guard.canManageEventStaff(event, viewerId))) {
 			actions.add("MANAGE_SUBCOMMITTEES");
 		}
-		if (!eff.isLocked() && (runs || guard.canCreateEvent(event.getClubId(), viewerId))) {
+		if (!eff.isLocked() && guard.can(event, viewerId, "EVT-02")) {
 			actions.add("CHANGE_COVER");
 		}
 		if (eff.isStaffActive() && lead) {

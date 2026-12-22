@@ -169,7 +169,9 @@ class ClubPermissionServiceTest {
 
 	private void setup(List<PositionAssignment> assignments, List<ClubRole> clubRoles, TermStatus status) {
 		member(MemberStatus.ACTIVE);
-		when(terms.findCurrent(CLUB)).thenReturn(Optional.of(new TermView(UUID.randomUUID(), CLUB, "Nhiệm kỳ", START, END, status)));
+		UUID termId = UUID.randomUUID();
+		assignments.forEach(position -> position.bindTerm(termId));
+		when(terms.findCurrent(CLUB)).thenReturn(Optional.of(new TermView(termId, CLUB, "Nhiệm kỳ", START, END, status)));
 		when(positions.findByClubIdAndAccountId(CLUB, PERSON)).thenReturn(assignments);
 		when(roles.findByClubIdAndIdIn(eq(CLUB), any())).thenReturn(clubRoles);
 	}

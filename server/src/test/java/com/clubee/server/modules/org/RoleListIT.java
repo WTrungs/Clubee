@@ -53,7 +53,7 @@ class RoleListIT {
 		var department = departments.saveAndFlush(Department.create(club, term.id(), "Ban học tập", ""));
 		var role = roles.saveAndFlush(ClubRole.custom(club, "Cố vấn học tập", 4, ScopeType.DEPARTMENT, "blue", person));
 		positions.saveAndFlush(PositionAssignment.customStanding(club, person, role, ScopeType.DEPARTMENT,
-			department.getId(), today, term.endOn(), person));
+			department.getId(), today, term.endOn(), person, term.id()));
 		var result = queries.list(club, person);
 		assertThat(result.seesAll()).isTrue();
 		assertThat(result.roles()).hasSize(8);

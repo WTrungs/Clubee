@@ -16,6 +16,7 @@ import com.clubee.server.modules.org.repository.ClubRoleRepository;
 import com.clubee.server.modules.org.repository.PositionAssignmentRepository;
 import com.clubee.server.modules.term.api.TermApi;
 import com.clubee.server.modules.term.api.TermView;
+import com.clubee.server.modules.term.api.TermStatus;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.HashMap;
@@ -63,7 +64,8 @@ class ClubPermissionService implements ClubPermissionQuery {
 		}
 		TermView term = currentTerm.get();
 		LocalDate today = LocalDate.now(clock);
-		if (!term.clubId().equals(clubId) || term.startOn().isAfter(today) || term.endOn().isBefore(term.startOn())) {
+		if (!term.clubId().equals(clubId) || !TermStatus.CURRENT.contains(term.status())
+				|| term.startOn().isAfter(today) || !term.endOn().isAfter(term.startOn())) {
 			return empty(Status.INCONSISTENT_DATA);
 		}
 		List<PositionAssignment> candidates = positions.findByClubIdAndAccountId(clubId, accountId).stream()
@@ -78,6 +80,7 @@ class ClubPermissionService implements ClubPermissionQuery {
 			.collect(Collectors.toMap(ClubRole::getId, Function.identity()));
 		Set<UUID> effectiveRoles = new HashSet<>();
 		for (PositionAssignment position : candidates) {
+			if (position.getTermId() != null && !term.id().equals(position.getTermId())) continue;
 			ClubRole role = byId.get(position.getClubRoleId());
 			if (role == null) {
 				return empty(Status.INCONSISTENT_DATA);
@@ -90,22 +93,10 @@ class ClubPermissionService implements ClubPermissionQuery {
 					: position.getRole() != role.getTemplateKey())) {
 				return empty(Status.INCONSISTENT_DATA);
 			}
-			LocalDate end = position.getEndOn();
-			if (end == null || end.isBefore(position.getStartOn())) {
-				return empty(Status.INCONSISTENT_DATA);
-			}
-			if (position.getRevokedAt() != null) {
-				if (!end.isBefore(today)) {
-					return empty(Status.INCONSISTENT_DATA);
-				}
-				continue;
-			}
-			if (end.isBefore(today) && !end.equals(term.endOn())) {
-				continue;
-			}
-			if (position.getStartOn().isBefore(term.startOn()) || end.isAfter(term.endOn())) {
-				return empty(Status.INCONSISTENT_DATA);
-			}
+			if (position.getRevokedAt() != null && position.getRevokedOn() == null
+					&& position.getEndOn() != null && position.getEndOn().isBefore(today)) continue;
+			if (!StandingPositionPeriod.consistent(position, term)) return empty(Status.INCONSISTENT_DATA);
+			if (!StandingPositionPeriod.effective(position, term, today)) continue;
 			effectiveRoles.add(role.getId());
 		}
 		if (effectiveRoles.isEmpty()) {

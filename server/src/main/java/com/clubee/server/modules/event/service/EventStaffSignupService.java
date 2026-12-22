@@ -134,7 +134,7 @@ public class EventStaffSignupService {
 		guard.requireRosterMember(clubId, viewerId);
 		Event event = eventRepository.findByIdAndClubId(eventId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.EVENT_NOT_FOUND));
-		if (!guard.isEventLead(event, viewerId)) {
+		if (!guard.can(event, viewerId, "EVT-11")) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.event.forbidden.lead");
 		}
 		List<StaffSignupRequest> pending = requestRepository
@@ -152,7 +152,7 @@ public class EventStaffSignupService {
 			.orElseThrow(() -> new BusinessException(ErrorCode.EVENT_NOT_FOUND));
 		StaffSignupRequest req = requestRepository.findByIdAndEventId(requestId, eventId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
-		if (!guard.isEventLead(event, actorId)) {
+		if (!guard.can(event, actorId, "EVT-11")) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.event.forbidden.lead");
 		}
 		Instant now = Instant.now(clock);
@@ -183,7 +183,7 @@ public class EventStaffSignupService {
 			.orElseThrow(() -> new BusinessException(ErrorCode.EVENT_NOT_FOUND));
 		StaffSignupRequest req = requestRepository.findByIdAndEventId(requestId, eventId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
-		if (!guard.isEventLead(event, actorId)) {
+		if (!guard.can(event, actorId, "EVT-11")) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.event.forbidden.lead");
 		}
 		Instant now = Instant.now(clock);
