@@ -66,4 +66,12 @@ public class PositionAssignment extends BaseEntity {
 		return position;
 	}
 
+	public static PositionAssignment scopedPosition(UUID clubId, UUID accountId, PositionRole role,
+		ScopeType scopeType, UUID scopeId, LocalDate startOn, LocalDate endOn, UUID assignedBy) {
+		PositionAssignment position = clubPosition(clubId, accountId, role, startOn, endOn, assignedBy);
+		position.scopeType = scopeType;
+		position.scopeId = scopeId;
+		return position;
+	}
+
 }

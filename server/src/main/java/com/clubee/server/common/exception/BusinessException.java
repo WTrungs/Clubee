@@ -14,6 +14,8 @@ public class BusinessException extends RuntimeException {
 
 	private String detailKey;
 
+	private transient Object[] detailArgs = new Object[0];
+
 	private HttpStatus status;
 
 	public BusinessException(ErrorCode errorCode, Object... args) {
@@ -27,9 +29,14 @@ public class BusinessException extends RuntimeException {
 		return this;
 	}
 
-	public BusinessException withDetail(String messageKey) {
+	public BusinessException withDetail(String messageKey, Object... args) {
 		detailKey = messageKey;
+		detailArgs = args == null ? new Object[0] : args.clone();
 		return this;
+	}
+
+	public Object[] getDetailArgs() {
+		return detailArgs.clone();
 	}
 
 	public BusinessException withStatus(HttpStatus override) {

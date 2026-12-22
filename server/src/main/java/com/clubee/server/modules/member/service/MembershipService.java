@@ -1,5 +1,6 @@
 package com.clubee.server.modules.member.service;
 
+import com.clubee.server.modules.member.api.JoinedMembershipView;
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipProvisioning;
 import com.clubee.server.modules.member.api.MembershipQuery;
@@ -10,6 +11,7 @@ import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -70,6 +72,32 @@ class MembershipService implements MembershipQuery, MembershipProvisioning {
 	@Transactional(readOnly = true)
 	public long countRoster(UUID clubId) {
 		return membershipRepository.countByClubIdAndStatusIn(clubId, MemberStatus.ROSTER);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public List<MembershipView> findByStatuses(UUID clubId, Set<MemberStatus> statuses) {
+		if (statuses.isEmpty()) {
+			return List.of();
+		}
+		return membershipRepository.findByClubIdAndStatusIn(clubId, statuses).stream()
+			.map(MembershipService::toView)
+			.toList();
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public boolean hasJoined(UUID clubId, UUID accountId) {
+		return membershipRepository.existsByClubIdAndAccountIdAndJoinedOnIsNotNull(clubId, accountId);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public List<JoinedMembershipView> findJoinedByAccount(UUID accountId) {
+		return membershipRepository.findByAccountIdAndJoinedOnIsNotNull(accountId).stream()
+			.map(membership -> new JoinedMembershipView(membership.getClubId(), membership.getStatus(),
+				membership.getJoinedOn(), membership.getLeftOn()))
+			.toList();
 	}
 
 	@Override

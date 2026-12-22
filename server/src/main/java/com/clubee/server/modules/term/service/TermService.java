@@ -6,6 +6,7 @@ import com.clubee.server.modules.term.api.TermView;
 import com.clubee.server.modules.term.entity.Term;
 import com.clubee.server.modules.term.repository.TermRepository;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -30,6 +31,12 @@ class TermService implements TermApi {
 	@Transactional(readOnly = true)
 	public Optional<TermView> findCurrent(UUID clubId) {
 		return termRepository.findByClubIdAndStatusIn(clubId, TermStatus.CURRENT).map(TermService::toView);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public List<TermView> listByClub(UUID clubId) {
+		return termRepository.findByClubIdOrderByStartOnDesc(clubId).stream().map(TermService::toView).toList();
 	}
 
 	@Override
