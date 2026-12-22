@@ -132,6 +132,9 @@ class EventReportQueryServiceTest {
 	@Mock
 	private ObjectProvider<ClubMembershipSummaryProvider> clubSummaryProvider;
 
+	@Mock
+	private EventNotices notices;
+
 	private EventService eventService;
 
 	private EventReportQueryService service;
@@ -143,7 +146,7 @@ class EventReportQueryServiceTest {
 			clubSummaryProvider, staffRepository);
 		eventService = new EventService(eventRepository, scheduleChangeRepository, registrationRepository,
 			coHostRepository, fileStorage, guard, new EventRolePoints(staffRepository, subcommitteeRepository, ledger),
-			clock);
+			notices, clock);
 		service = new EventReportQueryService(eventRepository, statisticsRepository, staffRepository,
 			subcommitteeRepository, eventService, guard, clock);
 		when(clubSettingsQuery.activitySettingsOf(CLUB_ID)).thenReturn(ClubActivitySettings.DEFAULTS);

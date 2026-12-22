@@ -9,7 +9,6 @@ public record Notice(UUID clubId, NotificationCategory category, String title, S
 	public Notice {
 		Objects.requireNonNull(category, "category");
 		Objects.requireNonNull(title, "title");
-		Objects.requireNonNull(actorId, "actorId");
 		body = body == null ? "" : body;
 	}
 

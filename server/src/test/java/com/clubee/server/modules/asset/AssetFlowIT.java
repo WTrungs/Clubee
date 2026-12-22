@@ -7,6 +7,7 @@ import com.clubee.server.common.config.ClockConfig;
 import com.clubee.server.common.text.DateText;
 import com.clubee.server.modules.account.entity.Account;
 import com.clubee.server.modules.account.repository.AccountRepository;
+import com.clubee.server.modules.asset.service.AssetOverdueScheduler;
 import com.clubee.server.modules.member.entity.Membership;
 import com.clubee.server.modules.member.repository.MembershipRepository;
 import java.net.CookieManager;
@@ -19,6 +20,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,6 +47,9 @@ class AssetFlowIT {
 
 	@Autowired
 	private JdbcTemplate jdbcTemplate;
+
+	@Autowired
+	private AssetOverdueScheduler overdueScheduler;
 
 	@Autowired
 	private JsonMapper jsonMapper;
@@ -234,6 +240,65 @@ class AssetFlowIT {
 		}
 	}
 
+	@Test
+	void loanNoticesReachTheRightPeopleAndOverdueIsReportedOnce() throws Exception {
+		String marker = UUID.randomUUID().toString().substring(0, 8);
+		String memberEmail = "overdue-member-" + marker + "@example.com";
+		Session founder = signUp("overdue-founder-" + marker + "@example.com", "Lê Hà");
+		Session member = signUp(memberEmail, "Đỗ Khánh");
+		String clubId = json(founder.send("POST", "/clubs", """
+			{"name": "CLB Quá hạn %s", "shortName": "QH", "field": "Nghệ thuật", "description": "CLB kịch sinh viên."}
+			""".formatted(marker))).path("id").asString();
+		UUID memberId = accountRepository.findByEmailIgnoreCase(memberEmail).orElseThrow().getId();
+		membershipRepository.saveAndFlush(
+			Membership.founder(UUID.fromString(clubId), memberId, LocalDate.now(ClockConfig.ZONE)));
+		String club = "/clubs/" + clubId;
+		LocalDate today = LocalDate.now(ClockConfig.ZONE);
+		String assetId = created(founder, club + "/assets", """
+			{"name": "Loa kéo", "category": "OTHER", "unitValue": 3000000, "location": "Kho", "note": "",
+			 "quantities": {"good": 2, "damaged": 0, "lost": 0, "disposed": 0}}
+			""").path("id").asString();
+		String loans = club + "/assets/" + assetId + "/loans";
+
+		JsonNode refused = created(member, loans, loan(today, today.plusDays(1), "null", "null"));
+		assertThat(titlesOf(founder, "ASSET")).containsExactly("Đỗ Khánh xin mượn 1 Loa kéo");
+		assertThat(json(openNotice(founder, "Đỗ Khánh xin mượn 1 Loa kéo")).path("body").asString())
+			.isEqualTo("Mượn loa cho buổi diễn");
+		assertThat(founder.send("POST", club + "/asset-loans/" + refused.path("id").asString() + "/rejection", """
+			{"version": %d, "reason": "Loa đang bảo trì"}
+			""".formatted(refused.path("version").asLong())).statusCode()).isEqualTo(200);
+		JsonNode loan = created(member, loans, loan(today, today.plusDays(1), "null", "null"));
+		String loanPath = club + "/asset-loans/" + loan.path("id").asString();
+		JsonNode approved = json(founder.send("POST", loanPath + "/approval", """
+			{"version": %d, "acknowledgeConflicts": false}
+			""".formatted(loan.path("version").asLong())));
+
+		overdueScheduler.sweep();
+		assertThat(titlesOf(member, "ASSET")).containsExactly(
+			"Đã giao 1 Loa kéo cho bạn", "Yêu cầu mượn Loa kéo bị từ chối");
+		jdbcTemplate.update("UPDATE asset_loan SET borrow_on = ?, due_on = ? WHERE id = ?",
+			today.minusDays(3), today.minusDays(1), UUID.fromString(loan.path("id").asString()));
+		overdueScheduler.sweep();
+		overdueScheduler.sweep();
+
+		assertThat(titlesOf(member, "ASSET")).filteredOn("Đã quá hạn trả 1 Loa kéo"::equals).hasSize(1);
+		assertThat(titlesOf(founder, "ASSET")).filteredOn("Đỗ Khánh quá hạn trả 1 Loa kéo"::equals).hasSize(1);
+		assertThat(json(openNotice(founder, "Đỗ Khánh quá hạn trả 1 Loa kéo")).path("body").asString())
+			.isEqualTo("Hạn trả là ngày " + DateText.date(today.minusDays(1)) + ".");
+		assertThat(json(founder.send("GET", loanPath, null)).path("version").asLong())
+			.isEqualTo(approved.path("version").asLong());
+		assertThat(founder.send("POST", loanPath + "/return", """
+			{"good": 1, "damaged": 0, "lost": 0, "note": "", "incident": null, "version": %d}
+			""".formatted(approved.path("version").asLong())).statusCode()).isEqualTo(200);
+		assertThat(titlesOf(member, "ASSET")).contains("CLB đã nhận lại 1 Loa kéo");
+
+		jdbcTemplate.update("UPDATE membership SET status = 'LEFT', left_on = ? WHERE club_id = ? AND account_id = ?",
+			today, UUID.fromString(clubId), memberId);
+		HttpResponse<String> hidden = openNotice(member, "CLB đã nhận lại 1 Loa kéo");
+		assertThat(hidden.statusCode()).isEqualTo(403);
+		assertThat(json(hidden).path("detail").asString()).startsWith("Bạn không còn quyền xem lượt mượn này");
+	}
+
 	private void moveIntoThePast(String table, String id) {
 		Instant now = Instant.now();
 		assertThat(jdbcTemplate.update("UPDATE " + table + " SET start_at = ?, end_at = ? WHERE id = ?",
@@ -284,6 +349,22 @@ class AssetFlowIT {
 			""".formatted(email));
 		assertThat(login.statusCode()).isEqualTo(200);
 		return session;
+	}
+
+	private List<String> titlesOf(Session reader, String category) throws Exception {
+		List<String> titles = new ArrayList<>();
+		json(reader.send("GET", "/me/notifications?size=50&category=" + category, null)).path("content")
+			.forEach(item -> titles.add(item.path("title").asString()));
+		return titles;
+	}
+
+	private HttpResponse<String> openNotice(Session reader, String title) throws Exception {
+		for (JsonNode item : json(reader.send("GET", "/me/notifications?size=50", null)).path("content")) {
+			if (item.path("title").asString().equals(title)) {
+				return reader.send("GET", "/me/notifications/" + item.path("id").asString(), null);
+			}
+		}
+		throw new AssertionError("No notice titled " + title);
 	}
 
 	private JsonNode json(HttpResponse<String> response) throws Exception {

@@ -97,6 +97,8 @@ public class TaskService {
 
 	private final ContributionLedger contributionLedger;
 
+	private final TaskNotices notices;
+
 	private final Clock clock;
 
 	@Transactional(readOnly = true)
@@ -301,9 +303,11 @@ public class TaskService {
 		}
 
 		String clubName = guard.resolveClubName(clubId, actorId);
-		Task saved = taskRepository.save(Task.create(
+		Task draft = Task.create(
 			clubId, clubName, scopeType, scopeType == TaskScopeType.CLUB ? null : request.scopeId(),
-			request.title(), request.description(), actorId, request.ownerId(), startAt, request.dueAt(), priority));
+			request.title(), request.description(), actorId, request.ownerId(), startAt, request.dueAt(), priority);
+		skipReminderIfDueSoon(draft, now);
+		Task saved = taskRepository.save(draft);
 
 		for (UUID collabId : collabs) {
 			collaboratorRepository.save(TaskCollaborator.of(saved.getId(), collabId));
@@ -312,6 +316,7 @@ public class TaskService {
 			prerequisiteRepository.save(TaskPrerequisite.of(saved.getId(), prereqId));
 		}
 		historyRepository.save(TaskHistory.of(saved.getId(), actorId, null, TaskStatus.ASSIGNED, null, now));
+		notices.assigned(saved, collabs, actorId);
 		return toDetail(saved, actorId, now);
 	}
 
@@ -419,8 +424,14 @@ public class TaskService {
 				taskId, actorId, TaskChangeField.PREREQUISITES,
 				currentPrereqs.toString(), newPrereqs.toString(), request.reason(), now));
 		}
+		TaskBefore before = new TaskBefore(
+			task.getOwnerId(), currentCollabs, task.getStartAt(), task.getDueAt(), changesPrereqs);
 		task.updateAssignment(newOwner, newStart, newDue);
+		if (changesDue) {
+			skipReminderIfDueSoon(task, now);
+		}
 		taskRepository.save(task);
+		notices.updated(task, newCollabs, before, request.reason(), actorId);
 		return toDetail(task, actorId, now);
 	}
 
@@ -519,6 +530,7 @@ public class TaskService {
 				}
 				task.requestChanges(comment);
 				historyRepository.save(TaskHistory.of(taskId, actorId, from, TaskStatus.IN_PROGRESS, comment, now));
+				notices.changesRequested(task, actorId);
 			}
 			case "CANCEL" -> {
 				if (!from.isOpen()) {
@@ -532,6 +544,7 @@ public class TaskService {
 				recordOverdueIfNeeded(task, now);
 				task.cancel(request.reason());
 				historyRepository.save(TaskHistory.of(taskId, actorId, from, TaskStatus.CANCELLED, request.reason(), now));
+				notices.cancelled(task, activeCollaboratorsOf(taskId), actorId);
 			}
 			default -> throw new BusinessException(ErrorCode.VALIDATION).withDetail("error.task.validation");
 		}
@@ -723,9 +736,16 @@ public class TaskService {
 			task.getCreatedAt());
 	}
 
-	private void recordOverdueIfNeeded(Task task, Instant now) {
+	void recordOverdueIfNeeded(Task task, Instant now) {
 		if (task.isOverdue(now) && !overdueRecordRepository.existsByTaskIdAndDueAt(task.getId(), task.getDueAt())) {
 			overdueRecordRepository.save(TaskOverdueRecord.of(task.getId(), task.getDueAt(), now));
+		}
+	}
+
+	private void skipReminderIfDueSoon(Task task, Instant now) {
+		int reminderDays = guard.activitySettingsOf(task.getClubId()).taskReminderDays();
+		if (TaskDeadlines.isDueSoon(task.getDueAt(), reminderDays, now)) {
+			task.markReminded();
 		}
 	}
 
@@ -740,8 +760,8 @@ public class TaskService {
 		ClubActivitySettings settings = guard.activitySettingsOf(task.getClubId());
 		boolean locked = guard.lockReasonOf(task) != null;
 		boolean overdue = !locked && task.isOverdue(now);
-		boolean dueSoon = !locked && task.getStatus().isOpen() && !overdue && settings.taskReminderDays() > 0
-			&& !task.getDueAt().isAfter(now.plus(Duration.ofDays(settings.taskReminderDays())));
+		boolean dueSoon = !locked && task.getStatus().isOpen()
+			&& TaskDeadlines.isDueSoon(task.getDueAt(), settings.taskReminderDays(), now);
 		int openPrereqs = (int) prereqs.stream()
 			.map(prereqTasks::get)
 			.filter(t -> t != null && t.getStatus().isOpen())

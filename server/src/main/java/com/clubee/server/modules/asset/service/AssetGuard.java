@@ -8,7 +8,9 @@ import com.clubee.server.modules.asset.dto.AssetPersonRef;
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipQuery;
 import com.clubee.server.modules.member.api.MembershipView;
+import com.clubee.server.modules.org.api.AccessScope;
 import com.clubee.server.modules.org.api.ClubAccess;
+import com.clubee.server.modules.org.api.Permission;
 import com.clubee.server.modules.org.api.PermissionKey;
 import java.util.Collection;
 import java.util.List;
@@ -36,6 +38,10 @@ class AssetGuard {
 			.orElseThrow(() -> new BusinessException(ErrorCode.NOT_A_MEMBER));
 	}
 
+	boolean isRosterMember(UUID clubId, UUID accountId) {
+		return membershipQuery.findCurrent(clubId, accountId).filter(MembershipView::canAccessClub).isPresent();
+	}
+
 	boolean isActiveMember(UUID clubId, UUID accountId) {
 		return membershipQuery.findCurrent(clubId, accountId)
 			.map(view -> view.status() == MemberStatus.ACTIVE || view.status() == MemberStatus.PROBATION)
@@ -50,6 +56,10 @@ class AssetGuard {
 
 	List<UUID> workingMemberIds(UUID clubId) {
 		return membershipQuery.findWorkingByClub(clubId).stream().map(MembershipView::accountId).toList();
+	}
+
+	Set<UUID> assetManagerIds(UUID clubId) {
+		return clubAccess.holdersOf(clubId, Permission.AST_02, AccessScope.club());
 	}
 
 	boolean managesAssets(UUID clubId, UUID accountId) {

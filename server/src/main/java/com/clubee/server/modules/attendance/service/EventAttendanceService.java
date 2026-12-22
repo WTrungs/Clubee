@@ -94,6 +94,8 @@ public class EventAttendanceService {
 
 	private final AttendancePoints points;
 
+	private final AttendanceEdits edits;
+
 	private final Clock clock;
 
 	private final byte[] secretKey;
@@ -106,6 +108,7 @@ public class EventAttendanceService {
 			EventGuestCheckInRepository guestCheckInRepository,
 			SessionGuard guard,
 			AttendancePoints points,
+			AttendanceEdits edits,
 			Clock clock,
 			@Value("${clubee.attendance.qr-secret:}") String secret,
 			@Value("${clubee.attendance.require-qr-secret:false}") boolean requireQrSecret) {
@@ -116,6 +119,7 @@ public class EventAttendanceService {
 		this.guestCheckInRepository = guestCheckInRepository;
 		this.guard = guard;
 		this.points = points;
+		this.edits = edits;
 		this.clock = clock;
 		if (secret == null || secret.isBlank()) {
 			if (requireQrSecret) {
@@ -254,6 +258,8 @@ public class EventAttendanceService {
 			}
 			changeRepository.save(EventAttendanceChange.of(saved.getId(), fromStatus, newStatus, reason, actorId, now));
 			points.edited(event, day, targetUserId, fromStatus, newStatus, dayState.getClosedAt(), now);
+			edits.edited(event, day, targetUserId,
+				new AttendanceEdits.Edit(saved.getId(), fromStatus, newStatus, reason, actorId));
 			dayState.bumpSheetVersion();
 			dayRepository.saveAndFlush(dayState);
 			return toRow(targetUserId, saved);

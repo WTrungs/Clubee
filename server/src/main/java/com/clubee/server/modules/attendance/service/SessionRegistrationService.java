@@ -36,6 +36,8 @@ public class SessionRegistrationService {
 
 	private final SessionViewAssembler assembler;
 
+	private final SessionNotices notices;
+
 	private final Clock clock;
 
 	@Transactional(readOnly = true)
@@ -148,6 +150,7 @@ public class SessionRegistrationService {
 					SessionRegistration next = waitlist.getFirst();
 					next.promote(now);
 					registrationRepository.save(next);
+					notices.promoted(session, next.getAccountId(), accountId);
 				}
 			}
 		}

@@ -3,9 +3,12 @@ package com.clubee.server.modules.attendance;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.clubee.server.TestcontainersConfig;
+import com.clubee.server.common.config.ClockConfig;
 import com.clubee.server.common.export.ExportedSheet;
 import com.clubee.server.modules.account.entity.Account;
 import com.clubee.server.modules.account.repository.AccountRepository;
+import com.clubee.server.modules.member.entity.Membership;
+import com.clubee.server.modules.member.repository.MembershipRepository;
 import java.net.CookieManager;
 import java.net.HttpCookie;
 import java.net.URI;
@@ -17,12 +20,16 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -35,6 +42,12 @@ class AttendanceFlowIT {
 
 	@Autowired
 	private AccountRepository accountRepository;
+
+	@Autowired
+	private MembershipRepository membershipRepository;
+
+	@Autowired
+	private JdbcTemplate jdbcTemplate;
 
 	@Autowired
 	private JsonMapper jsonMapper;
@@ -250,6 +263,119 @@ class AttendanceFlowIT {
 		JsonNode logs = json(founder.send("GET", "/clubs/" + clubId + "/audit-logs", null)).path("content");
 		assertThat(logs.size()).isEqualTo(1);
 		assertThat(logs.get(0).toString()).contains("EXPORT_ATTENDANCE", "Điểm danh Đêm nhạc xuất tệp ngày");
+	}
+
+	@Test
+	void sessionNoticesAndClosedAttendanceEditsReachTheMember() throws Exception {
+		String marker = UUID.randomUUID().toString().substring(0, 8);
+		String memberEmail = "att-notice-member-" + marker + "@example.com";
+		Session founder = signUp("att-notice-" + marker + "@example.com");
+		Session member = signUp(memberEmail);
+		UUID memberId = accountRepository.findByEmailIgnoreCase(memberEmail).orElseThrow().getId();
+		String clubId = createClub(founder, "CLB Thông báo buổi " + marker);
+		membershipRepository.saveAndFlush(
+			Membership.founder(UUID.fromString(clubId), memberId, LocalDate.now(ClockConfig.ZONE)));
+		Instant startAt = Instant.now().plus(Duration.ofMinutes(10)).truncatedTo(ChronoUnit.SECONDS);
+		String schedule = """
+			"title": "Tập đàn", "description": "%s", "startAt": "%s", "endAt": "%s", "location": "%s",
+			"capacity": null, "registrationDeadline": null
+			""";
+		Instant endAt = startAt.plus(Duration.ofHours(2));
+		JsonNode created = json(founder.send("POST", "/clubs/" + clubId + "/sessions",
+			"{\"scopeType\": \"CLUB\", \"departmentId\": null, "
+				+ schedule.formatted("", startAt, endAt, "Phòng A") + "}"));
+		String base = "/clubs/" + clubId + "/sessions/" + created.path("id").asString();
+		assertThat(founder.send("PATCH", base, "{\"version\": %d, ".formatted(created.path("version").asLong())
+			+ schedule.formatted("Mang theo đàn", startAt, endAt, "Phòng A") + "}").statusCode()).isEqualTo(200);
+		assertThat(titlesOf(member, "SESSION")).containsExactly("Buổi sinh hoạt mới: Tập đàn");
+		long version = json(founder.send("GET", base, null)).path("version").asLong();
+		JsonNode moved = json(founder.send("PATCH", base, "{\"version\": %d, ".formatted(version)
+			+ schedule.formatted("Mang theo đàn", startAt, endAt, "Phòng B") + "}"));
+		assertThat(json(founder.send("GET", base, null)).path("version").asLong())
+			.isEqualTo(moved.path("version").asLong());
+		assertThat(titlesOf(member, "SESSION")).containsExactly(
+			"Buổi sinh hoạt đổi giờ hoặc địa điểm: Tập đàn", "Buổi sinh hoạt mới: Tập đàn");
+
+		assertThat(member.send("POST", base + "/absence-requests", """
+			{"reason": "Trùng lịch thi cuối kỳ"}
+			""").statusCode()).isEqualTo(201);
+		assertThat(titlesOf(founder, "SESSION")).containsExactly("Đơn xin phép vắng: Tập đàn");
+		JsonNode request = json(founder.send("GET", base + "/absence-requests", null)).get(0);
+		JsonNode decided = json(founder.send("POST",
+			base + "/absence-requests/" + request.path("id").asString() + "/decision", """
+			{"decision": "REJECT", "note": "Buổi này bắt buộc", "version": %d}
+			""".formatted(request.path("version").asLong())));
+		assertThat(decided.path("status").asString()).isEqualTo("REJECTED");
+		assertThat(titlesOf(member, "SESSION").getFirst()).isEqualTo("Đơn xin phép bị từ chối: Tập đàn");
+
+		long sheetVersion = json(founder.send("GET", base + "/attendance", null)).path("version").asLong();
+		assertThat(founder.send("POST", base + "/attendance/transitions", """
+			{"action": "CLOSE", "version": %d}
+			""".formatted(sheetVersion)).statusCode()).isEqualTo(200);
+		assertThat(founder.send("PUT", base + "/attendance/records/" + memberId, """
+			{"status": "LATE", "version": 1, "reason": "Đến sau 15 phút"}
+			""").statusCode()).isEqualTo(200);
+		assertThat(titlesOf(member, "SESSION").getFirst()).isEqualTo("Điểm danh của bạn được sửa: Tập đàn");
+		String noticeId = json(member.send("GET", "/me/notifications?category=SESSION", null)).path("content").get(0)
+			.path("id").asString();
+		JsonNode notice = json(member.send("GET", "/me/notifications/" + noticeId, null));
+		assertThat(notice.path("body").asString()).isEqualTo("Vắng không phép → Đi muộn. Lý do: Đến sau 15 phút");
+		assertThat(notice.path("target").path("type").asString()).isEqualTo("SESSION");
+
+		JsonNode logs = json(founder.send("GET", "/clubs/" + clubId + "/audit-logs", null)).path("content");
+		assertThat(logs.size()).isEqualTo(1);
+		JsonNode log = logs.get(0);
+		assertThat(log.path("action").asString()).isEqualTo("ATTENDANCE_EDIT");
+		assertThat(log.path("before").path("status").asString()).isEqualTo("ABSENT");
+		assertThat(log.path("after").path("status").asString()).isEqualTo("LATE");
+		assertThat(log.path("reason").asString()).isEqualTo("Đến sau 15 phút");
+		assertThat(log.toString()).contains("Điểm danh Tập đàn: Nguyễn Văn B");
+
+		jdbcTemplate.update("UPDATE membership SET status = 'LEFT', left_on = ? WHERE club_id = ? AND account_id = ?",
+			LocalDate.now(ClockConfig.ZONE), UUID.fromString(clubId), memberId);
+		assertThat(member.send("GET", "/me/notifications/" + noticeId, null).statusCode()).isEqualTo(403);
+	}
+
+	@Test
+	void closedEventAttendanceEditIsLoggedWithItsDay() throws Exception {
+		String marker = UUID.randomUUID().toString().substring(0, 8);
+		String memberEmail = "att-day-member-" + marker + "@example.com";
+		Session founder = signUp("att-day-" + marker + "@example.com");
+		Session member = signUp(memberEmail);
+		UUID memberId = accountRepository.findByEmailIgnoreCase(memberEmail).orElseThrow().getId();
+		String clubId = createClub(founder, "CLB Sửa sự kiện " + marker);
+		membershipRepository.saveAndFlush(
+			Membership.founder(UUID.fromString(clubId), memberId, LocalDate.now(ClockConfig.ZONE)));
+		Instant startAt = Instant.now().plus(Duration.ofMinutes(10));
+		JsonNode event = json(founder.send("POST", "/clubs/" + clubId + "/events", """
+			{
+				"name": "Đêm nhạc", "description": "Đêm nhạc của CLB", "startAt": "%s", "endAt": "%s",
+				"format": "OFFLINE", "location": "Hội trường lớn", "capacity": 20, "openToGuests": false
+			}
+			""".formatted(startAt, startAt.plus(Duration.ofMinutes(30)))));
+		String base = "/clubs/" + clubId + "/events/" + event.path("id").asString();
+		LocalDate day = LocalDate.ofInstant(startAt, ClockConfig.ZONE);
+		JsonNode sheet = json(founder.send("GET", base + "/attendance?day=" + day, null));
+		assertThat(founder.send("POST", base + "/attendance/transitions", """
+			{"action": "CLOSE", "version": %d, "day": "%s"}
+			""".formatted(sheet.path("version").asLong(), day)).statusCode()).isEqualTo(200);
+		assertThat(founder.send("PUT", base + "/attendance/records/" + memberId, """
+			{"status": "PRESENT", "version": 0, "day": "%s", "reason": "Quên quét mã"}
+			""".formatted(day)).statusCode()).isEqualTo(200);
+
+		assertThat(titlesOf(member, "EVENT")).containsExactly("Điểm danh của bạn được sửa: Đêm nhạc");
+		JsonNode log = json(founder.send("GET", "/clubs/" + clubId + "/audit-logs", null)).path("content").get(0);
+		assertThat(log.path("action").asString()).isEqualTo("ATTENDANCE_EDIT");
+		assertThat(log.path("before").isNull()).isTrue();
+		assertThat(log.path("after").path("status").asString()).isEqualTo("PRESENT");
+		assertThat(log.toString()).contains("Điểm danh Đêm nhạc ngày " + day + ": Nguyễn Văn B");
+	}
+
+	private List<String> titlesOf(Session reader, String category) throws Exception {
+		List<String> titles = new ArrayList<>();
+		json(reader.send("GET", "/me/notifications?size=50&category=" + category, null)).path("content")
+			.forEach(item -> titles.add(item.path("title").asString()));
+		return titles;
 	}
 
 	private String createClub(Session founder, String name) throws Exception {

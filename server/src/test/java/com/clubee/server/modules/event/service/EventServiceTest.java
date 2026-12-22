@@ -3,8 +3,10 @@ package com.clubee.server.modules.event.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.clubee.server.common.exception.BusinessException;
@@ -27,6 +29,7 @@ import com.clubee.server.modules.event.entity.Event;
 import com.clubee.server.modules.event.entity.EventFormat;
 import com.clubee.server.modules.event.entity.EventRegistration;
 import com.clubee.server.modules.event.entity.EventRegistrationStatus;
+import com.clubee.server.modules.event.entity.EventScheduleChange;
 import com.clubee.server.modules.event.entity.EventStaff;
 import com.clubee.server.modules.event.entity.EventStaffKind;
 import com.clubee.server.modules.event.entity.EventStatus;
@@ -113,6 +116,9 @@ class EventServiceTest {
 	@Mock
 	private ObjectProvider<ClubMembershipSummaryProvider> clubSummaryProvider;
 
+	@Mock
+	private EventNotices notices;
+
 	private EventService eventService;
 
 	@BeforeEach
@@ -124,7 +130,7 @@ class EventServiceTest {
 			membershipQuery, clubAccess, accountDirectory, clubSettingsQuery, clubSummaryProvider, staffRepository);
 		eventService = new EventService(
 			eventRepository, scheduleChangeRepository, registrationRepository, coHostRepository, fileStorage, guard,
-			new EventRolePoints(staffRepository, subcommitteeRepository, ledger), clock);
+			new EventRolePoints(staffRepository, subcommitteeRepository, ledger), notices, clock);
 	}
 
 	@Test
@@ -150,6 +156,7 @@ class EventServiceTest {
 
 		assertThat(created.status()).isEqualTo("APPROVED");
 		assertThat(created.allowedActions()).contains("OPEN_REGISTRATION", "RESCHEDULE", "CANCEL");
+		verify(notices).leadChosen(any(Event.class), eq(BOARD_ID));
 	}
 
 	@Test
@@ -167,9 +174,11 @@ class EventServiceTest {
 
 		EventRegistration reg = EventRegistration.forMember(
 			eventId, CLUB_ID, MEMBER_ID, EventRegistrationStatus.CONFIRMED, NOW.minusSeconds(100));
+		EventRegistration mine = EventRegistration.forMember(
+			eventId, CLUB_ID, BOARD_ID, EventRegistrationStatus.CONFIRMED, NOW.minusSeconds(200));
 		when(eventRepository.findByIdAndClubIdForUpdate(eventId, CLUB_ID)).thenReturn(Optional.of(event));
 		when(eventRepository.saveAndFlush(any(Event.class))).thenAnswer(inv -> inv.getArgument(0));
-		when(registrationRepository.findActiveByEventId(eventId)).thenReturn(List.of(reg));
+		when(registrationRepository.findActiveByEventId(eventId)).thenReturn(List.of(mine, reg));
 		when(accountDirectory.namesOf(any())).thenReturn(Map.of(BOARD_ID, new PersonName(BOARD_ID, "Chủ nhiệm")));
 		when(scheduleChangeRepository.findTopByEventIdOrderByChangedAtDescIdDesc(eventId)).thenReturn(Optional.empty());
 
@@ -179,7 +188,10 @@ class EventServiceTest {
 
 		assertThat(reg.getStatus()).isEqualTo(EventRegistrationStatus.RECONFIRM_PENDING);
 		assertThat(reg.getReconfirmDeadline()).isEqualTo(NOW.plus(Duration.ofHours(48)));
+		assertThat(mine.getStatus()).isEqualTo(EventRegistrationStatus.CONFIRMED);
+		assertThat(mine.getReconfirmDeadline()).isNull();
 		verify(scheduleChangeRepository).save(any());
+		verify(notices).rescheduled(eq(event), any(EventScheduleChange.class), eq(List.of(mine, reg)));
 	}
 
 	@Test
@@ -200,6 +212,17 @@ class EventServiceTest {
 			.isInstanceOf(BusinessException.class)
 			.extracting(ex -> ((BusinessException) ex).getErrorCode())
 			.isEqualTo(ErrorCode.VERSION_CONFLICT);
+		verifyNoInteractions(notices);
+
+		EventRegistration reg = EventRegistration.forMember(
+			eventId, CLUB_ID, MEMBER_ID, EventRegistrationStatus.CONFIRMED, NOW.minusSeconds(100));
+		when(eventRepository.saveAndFlush(any(Event.class))).thenAnswer(inv -> inv.getArgument(0));
+		when(registrationRepository.findActiveByEventId(eventId)).thenReturn(List.of(reg));
+		when(accountDirectory.namesOf(any())).thenReturn(Map.of(BOARD_ID, new PersonName(BOARD_ID, "Chủ nhiệm")));
+		when(scheduleChangeRepository.findTopByEventIdOrderByChangedAtDescIdDesc(eventId)).thenReturn(Optional.empty());
+		eventService.transition(
+			CLUB_ID, eventId, BOARD_ID, new EventTransitionRequest("CANCEL", 0L, null, "Hội trường sửa chữa"));
+		verify(notices).cancelled(event, List.of(reg), "Hội trường sửa chữa", BOARD_ID);
 	}
 
 	@Test

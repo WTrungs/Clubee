@@ -93,6 +93,24 @@ class SessionGuard {
 			.toList();
 	}
 
+	List<UUID> workingMemberIds(UUID clubId) {
+		return membershipQuery.findWorkingByClub(clubId).stream()
+			.map(MembershipView::accountId)
+			.distinct()
+			.toList();
+	}
+
+	Collection<UUID> absenceReviewersOf(Session session) {
+		return managesSession(session, session.getCreatedBy())
+			? List.of(session.getCreatedBy())
+			: clubAccess.holdersOf(session.getClubId(), Permission.ATT_03, scopeOf(session));
+	}
+
+	String fullNameOf(UUID accountId) {
+		AttendancePersonRef person = personRefsOf(Set.of(accountId)).get(accountId);
+		return person == null ? "" : person.fullName();
+	}
+
 	boolean managesClubSessions(UUID clubId, UUID accountId) {
 		return clubAccess.accessOf(clubId, accountId).can(PermissionKey.MANAGE_SESSIONS);
 	}
@@ -109,10 +127,7 @@ class SessionGuard {
 	}
 
 	boolean canExportSession(Session session, UUID accountId) {
-		AccessScope scope = session.getScopeType() == SessionScopeType.DEPARTMENT
-			? AccessScope.department(session.getDepartmentId())
-			: AccessScope.club();
-		return clubAccess.can(session.getClubId(), accountId, Permission.ATT_08, scope);
+		return clubAccess.can(session.getClubId(), accountId, Permission.ATT_08, scopeOf(session));
 	}
 
 	Map<UUID, AttendancePersonRef> personRefsOf(Collection<UUID> accountIds) {
@@ -123,6 +138,12 @@ class SessionGuard {
 			.collect(Collectors.toMap(
 				Map.Entry::getKey,
 				entry -> new AttendancePersonRef(entry.getKey(), entry.getValue().fullName())));
+	}
+
+	private static AccessScope scopeOf(Session session) {
+		return session.getScopeType() == SessionScopeType.DEPARTMENT
+			? AccessScope.department(session.getDepartmentId())
+			: AccessScope.club();
 	}
 
 	static void requireVersion(Long requested, long current, String detailKey) {

@@ -74,6 +74,8 @@ public class SessionAttendanceService {
 
 	private final AttendancePoints points;
 
+	private final AttendanceEdits edits;
+
 	private final Clock clock;
 
 	@Transactional(readOnly = true)
@@ -279,6 +281,8 @@ public class SessionAttendanceService {
 		changeRepository.save(SessionAttendanceChange.of(
 			saved.getId(), actorId, now, previousStatus, newStatus, reason));
 		points.edited(session, targetUserId, previousStatus, newStatus, now);
+		edits.edited(session, targetUserId,
+			new AttendanceEdits.Edit(saved.getId(), previousStatus, newStatus, reason, actorId));
 		session.bumpAttendanceSheetVersion();
 		sessionRepository.save(session);
 		return buildSingleRow(session, targetUserId, saved);

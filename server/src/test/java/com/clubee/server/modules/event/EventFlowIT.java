@@ -3,8 +3,12 @@ package com.clubee.server.modules.event;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.clubee.server.TestcontainersConfig;
+import com.clubee.server.common.config.ClockConfig;
 import com.clubee.server.modules.account.entity.Account;
 import com.clubee.server.modules.account.repository.AccountRepository;
+import com.clubee.server.modules.event.service.EventReconfirmExpiryScheduler;
+import com.clubee.server.modules.member.entity.Membership;
+import com.clubee.server.modules.member.repository.MembershipRepository;
 import java.net.CookieManager;
 import java.net.HttpCookie;
 import java.net.URI;
@@ -13,12 +17,17 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -31,6 +40,15 @@ class EventFlowIT {
 
 	@Autowired
 	private AccountRepository accountRepository;
+
+	@Autowired
+	private MembershipRepository membershipRepository;
+
+	@Autowired
+	private JdbcTemplate jdbcTemplate;
+
+	@Autowired
+	private EventReconfirmExpiryScheduler reconfirmScheduler;
 
 	@Autowired
 	private JsonMapper jsonMapper;
@@ -150,6 +168,210 @@ class EventFlowIT {
 		HttpResponse<String> regsAfterCancel = founder.send("GET", "/clubs/" + clubId + "/events/" + eventId + "/registrations", null);
 		assertThat(regsAfterCancel.statusCode()).isEqualTo(200);
 		assertThat(json(regsAfterCancel).path("totalElements").asInt()).isGreaterThanOrEqualTo(1);
+	}
+
+	@Test
+	void eventNoticesReachMembersGuestsAndCoHosts() throws Exception {
+		String marker = UUID.randomUUID().toString().substring(0, 8);
+		String guestEmail = "notice-guest-" + marker + "@example.com";
+		Session founder = signUp("notice-founder-" + marker + "@example.com");
+		Session an = signUp("notice-an-" + marker + "@example.com");
+		Session binh = signUp("notice-binh-" + marker + "@example.com");
+		Session partner = signUp("notice-partner-" + marker + "@example.com");
+		String clubId = createClub(founder, "CLB Chủ trì " + marker);
+		String partnerClubId = createClub(partner, "CLB Bạn " + marker);
+		join(clubId, "notice-an-" + marker + "@example.com");
+		join(clubId, "notice-binh-" + marker + "@example.com");
+		Instant startAt = Instant.now().plus(Duration.ofDays(6)).truncatedTo(ChronoUnit.SECONDS);
+		JsonNode event = json(founder.send("POST", "/clubs/" + clubId + "/events", """
+			{
+				"name": "Đêm nhạc", "description": "Đêm nhạc của CLB", "startAt": "%s", "endAt": "%s",
+				"format": "OFFLINE", "location": "Hội trường lớn", "capacity": 2, "openToGuests": true
+			}
+			""".formatted(startAt, startAt.plus(Duration.ofHours(3)))));
+		String base = "/clubs/" + clubId + "/events/" + event.path("id").asString();
+		assertThat(founder.send("POST", base + "/transitions", """
+			{"action": "OPEN_REGISTRATION", "version": %d}
+			""".formatted(event.path("version").asLong())).statusCode()).isEqualTo(200);
+		assertThat(json(founder.send("POST", base + "/registrations", null)).path("status").asString())
+			.isEqualTo("CONFIRMED");
+		JsonNode seatOfAn = json(an.send("POST", base + "/registrations", null));
+		assertThat(seatOfAn.path("status").asString()).isEqualTo("CONFIRMED");
+		assertThat(json(binh.send("POST", base + "/registrations", null)).path("status").asString())
+			.isEqualTo("WAITLISTED");
+		Session guest = new Session();
+		guest.send("GET", "/me", null);
+		assertThat(guest.send("POST", "/public/events/" + event.path("id").asString() + "/guest-registrations", """
+			{"fullName": "Lê Khách Mời", "email": "%s", "phone": "0912345678"}
+			""".formatted(guestEmail)).statusCode()).isEqualTo(201);
+
+		assertThat(founder.send("POST", base + "/co-hosts", """
+			{"clubId": "%s", "message": "Cùng làm đêm nhạc nhé"}
+			""".formatted(partnerClubId)).statusCode()).isEqualTo(201);
+		String invited = "CLB Chủ trì " + marker + " mời CLB đồng tổ chức Đêm nhạc";
+		assertThat(titlesOf(partner)).containsExactly(invited);
+		JsonNode opened = json(openNotice(partner, invited));
+		assertThat(opened.path("body").asString()).isEqualTo("Cùng làm đêm nhạc nhé");
+		assertThat(opened.path("target").path("type").asString()).isEqualTo("EVENT_SHARED");
+		JsonNode invitation = json(partner.send("GET", "/clubs/" + partnerClubId + "/co-host-invitations", null))
+			.get(0);
+		assertThat(partner.send("POST", "/clubs/" + partnerClubId + "/co-host-invitations/"
+			+ invitation.path("id").asString() + "/decision", """
+			{"decision": "ACCEPT", "note": "", "version": %d}
+			""".formatted(invitation.path("version").asLong())).statusCode()).isEqualTo(200);
+		assertThat(titlesOf(founder)).containsExactly("CLB Bạn " + marker + " nhận lời đồng tổ chức Đêm nhạc");
+
+		Instant movedTo = startAt.plus(Duration.ofDays(1));
+		long version = json(founder.send("GET", base, null)).path("version").asLong();
+		JsonNode moved = json(founder.send("POST", base + "/reschedule", """
+			{"startAt": "%s", "endAt": "%s", "registrationDeadline": null, "reason": "Trùng lịch thi", "version": %d}
+			""".formatted(movedTo, movedTo.plus(Duration.ofHours(3)), version)));
+		assertThat(moved.path("myRegistration").path("status").asString()).isEqualTo("CONFIRMED");
+		assertThat(titlesOf(an)).containsExactly("Sự kiện dời thời gian: Đêm nhạc");
+		assertThat(titlesOf(binh)).containsExactly("Sự kiện dời thời gian: Đêm nhạc");
+		assertThat(titlesOf(founder)).hasSize(1);
+		assertThat(json(openNotice(an, "Sự kiện dời thời gian: Đêm nhạc")).path("body").asString())
+			.contains("Hãy xác nhận tham dự trước").endsWith("Lý do: Trùng lịch thi");
+		assertThat(subjectsTo(guestEmail)).contains("Sự kiện Đêm nhạc đổi thời gian");
+
+		assertThat(an.send("POST", base + "/registrations/" + seatOfAn.path("id").asString() + "/cancellation", null)
+			.statusCode()).isEqualTo(200);
+		assertThat(titlesOf(binh).getFirst()).isEqualTo("Bạn đã được nhận chỗ: Đêm nhạc");
+
+		JsonNode beforeCancel = json(founder.send("GET", base, null));
+		assertThat(founder.send("POST", base + "/transitions", """
+			{"action": "CANCEL", "version": %d, "reason": "Hội trường sửa chữa"}
+			""".formatted(beforeCancel.path("version").asLong())).statusCode()).isEqualTo(200);
+		assertThat(titlesOf(binh).getFirst()).isEqualTo("Sự kiện Đêm nhạc đã bị hủy");
+		assertThat(titlesOf(an)).hasSize(1);
+		assertThat(titlesOf(founder)).hasSize(1);
+		assertThat(subjectsTo(guestEmail)).contains("Sự kiện Đêm nhạc đã bị hủy");
+		assertThat(json(openNotice(binh, "Sự kiện Đêm nhạc đã bị hủy")).path("body").asString())
+			.isEqualTo("Lý do: Hội trường sửa chữa");
+	}
+
+	@Test
+	void staffNoticesFollowEachStepAndUnconfirmedSeatsAreReleasedOnce() throws Exception {
+		String marker = UUID.randomUUID().toString().substring(0, 8);
+		String anEmail = "staff-an-" + marker + "@example.com";
+		String binhEmail = "staff-binh-" + marker + "@example.com";
+		Session founder = signUp("staff-founder-" + marker + "@example.com");
+		Session an = signUp(anEmail);
+		Session binh = signUp(binhEmail);
+		String clubId = createClub(founder, "CLB Nhân sự " + marker);
+		join(clubId, anEmail);
+		join(clubId, binhEmail);
+		String anId = accountRepository.findByEmailIgnoreCase(anEmail).orElseThrow().getId().toString();
+		String binhId = accountRepository.findByEmailIgnoreCase(binhEmail).orElseThrow().getId().toString();
+		Instant startAt = Instant.now().plus(Duration.ofDays(6)).truncatedTo(ChronoUnit.SECONDS);
+		JsonNode event = json(founder.send("POST", "/clubs/" + clubId + "/events", """
+			{
+				"name": "Đêm nhạc", "description": "Đêm nhạc của CLB", "startAt": "%s", "endAt": "%s",
+				"format": "OFFLINE", "location": "Hội trường lớn", "capacity": 5
+			}
+			""".formatted(startAt, startAt.plus(Duration.ofHours(3)))));
+		String base = "/clubs/" + clubId + "/events/" + event.path("id").asString();
+
+		String mediaId = subcommittee(founder, base, "Truyền thông", "\"" + anId + "\"");
+		assertThat(titlesOf(an)).containsExactly("Bạn được chọn làm Trưởng tiểu ban Truyền thông của Đêm nhạc");
+		String logisticsId = subcommittee(founder, base, "Hậu cần", "null");
+		assertThat(founder.send("POST", base + "/subcommittees/" + logisticsId + "/members", """
+			{"userId": "%s"}
+			""".formatted(binhId)).statusCode()).isEqualTo(200);
+		assertThat(titlesOf(binh)).containsExactly("Bạn được mời vào tiểu ban Hậu cần của Đêm nhạc");
+		assertThat(founder.send("PUT", base + "/subcommittees/" + logisticsId + "/lead", """
+			{"userId": "%s", "reason": ""}
+			""".formatted(binhId)).statusCode()).isEqualTo(200);
+		assertThat(titlesOf(binh).getFirst()).isEqualTo("Bạn được chọn làm Trưởng tiểu ban Hậu cần của Đêm nhạc");
+
+		String techId = subcommittee(founder, base, "Kỹ thuật", "null");
+		long version = json(founder.send("GET", base, null)).path("version").asLong();
+		assertThat(founder.send("PUT", base + "/staff-signup", """
+			{"open": true, "version": %d}
+			""".formatted(version)).statusCode()).isEqualTo(200);
+		assertThat(signUpForStaff(an, base, techId)).isEqualTo(201);
+		assertThat(titlesOf(founder)).containsExactly("Nguyễn Sự Kiện tự đăng ký vào tiểu ban Kỹ thuật");
+		assertThat(signUpForStaff(binh, base, techId)).isEqualTo(201);
+		assertThat(titlesOf(founder).getFirst()).isEqualTo("Yêu cầu vào tiểu ban Kỹ thuật vượt chỉ tiêu");
+		assertThat(founder.send("POST", base + "/staff-signup-requests/" + pendingRequestId(founder, base)
+			+ "/approval", null).statusCode()).isEqualTo(200);
+		assertThat(titlesOf(binh).getFirst()).isEqualTo("Trưởng BTC đã nhận bạn vào tiểu ban Kỹ thuật");
+		assertThat(signUpForStaff(binh, base, mediaId)).isEqualTo(201);
+		assertThat(founder.send("POST", base + "/staff-signup-requests/" + pendingRequestId(founder, base)
+			+ "/rejection", """
+			{"reason": "Tiểu ban đã đủ người"}
+			""").statusCode()).isEqualTo(200);
+		assertThat(titlesOf(binh).getFirst()).isEqualTo("Yêu cầu vào tiểu ban Truyền thông không được duyệt");
+
+		version = json(founder.send("GET", base, null)).path("version").asLong();
+		assertThat(founder.send("POST", base + "/transitions", """
+			{"action": "OPEN_REGISTRATION", "version": %d}
+			""".formatted(version)).statusCode()).isEqualTo(200);
+		assertThat(an.send("POST", base + "/registrations", null).statusCode()).isEqualTo(201);
+		version = json(founder.send("GET", base, null)).path("version").asLong();
+		assertThat(founder.send("POST", base + "/reschedule", """
+			{"startAt": "%s", "endAt": "%s", "registrationDeadline": null, "reason": "Trùng lịch thi", "version": %d}
+			""".formatted(startAt.plus(Duration.ofDays(1)), startAt.plus(Duration.ofDays(1)).plus(Duration.ofHours(3)),
+			version)).statusCode()).isEqualTo(200);
+		assertThat(jdbcTemplate.update("""
+			UPDATE event_registration SET reconfirm_deadline = now() - interval '1 minute'
+			WHERE event_id = ? AND account_id = ?
+			""", UUID.fromString(event.path("id").asString()), UUID.fromString(anId))).isEqualTo(1);
+		reconfirmScheduler.expirePendingReconfirmations();
+		reconfirmScheduler.expirePendingReconfirmations();
+		assertThat(titlesOf(an)).filteredOn("Đăng ký đã bị hủy: Đêm nhạc"::equals).hasSize(1);
+	}
+
+	private String subcommittee(Session founder, String base, String name, String leadUserId) throws Exception {
+		HttpResponse<String> created = founder.send("POST", base + "/subcommittees", """
+			{"name": "%s", "description": "", "quota": 1, "leadUserId": %s}
+			""".formatted(name, leadUserId));
+		assertThat(created.statusCode()).isEqualTo(201);
+		return json(created).path("id").asString();
+	}
+
+	private int signUpForStaff(Session member, String base, String subcommitteeId) throws Exception {
+		return member.send("POST", base + "/staff-signups", """
+			{"subcommitteeId": "%s", "note": "Em muốn tham gia"}
+			""".formatted(subcommitteeId)).statusCode();
+	}
+
+	private String pendingRequestId(Session founder, String base) throws Exception {
+		return json(founder.send("GET", base + "/staff-signup-requests", null)).get(0).path("id").asString();
+	}
+
+	private String createClub(Session founder, String name) throws Exception {
+		HttpResponse<String> created = founder.send("POST", "/clubs", """
+			{"name": "%s", "shortName": "SK", "field": "Văn nghệ", "description": "CLB văn nghệ sinh viên."}
+			""".formatted(name));
+		assertThat(created.statusCode()).isEqualTo(201);
+		return json(created).path("id").asString();
+	}
+
+	private void join(String clubId, String email) {
+		UUID accountId = accountRepository.findByEmailIgnoreCase(email).orElseThrow().getId();
+		membershipRepository.saveAndFlush(
+			Membership.founder(UUID.fromString(clubId), accountId, LocalDate.now(ClockConfig.ZONE)));
+	}
+
+	private List<String> titlesOf(Session reader) throws Exception {
+		List<String> titles = new ArrayList<>();
+		json(reader.send("GET", "/me/notifications?size=50&category=EVENT", null)).path("content")
+			.forEach(item -> titles.add(item.path("title").asString()));
+		return titles;
+	}
+
+	private HttpResponse<String> openNotice(Session reader, String title) throws Exception {
+		for (JsonNode item : json(reader.send("GET", "/me/notifications?size=50", null)).path("content")) {
+			if (item.path("title").asString().equals(title)) {
+				return reader.send("GET", "/me/notifications/" + item.path("id").asString(), null);
+			}
+		}
+		throw new AssertionError("No notice titled " + title);
+	}
+
+	private List<String> subjectsTo(String email) {
+		return jdbcTemplate.queryForList("SELECT subject FROM mail_outbox WHERE recipient = ?", String.class, email);
 	}
 
 	private Session signUp(String email) throws Exception {

@@ -108,6 +108,9 @@ class SessionAttendanceServiceTest {
 	@Mock
 	private ContributionLedger ledger;
 
+	@Mock
+	private AttendanceEdits edits;
+
 	private SessionAttendanceService service;
 
 	@BeforeEach
@@ -117,7 +120,7 @@ class SessionAttendanceServiceTest {
 		SessionGuard guard = new SessionGuard(membershipQuery, clubAccess, accountDirectory, clubSettingsQuery);
 		service = new SessionAttendanceService(
 			sessionRepository, recordRepository, changeRepository, registrationRepository, absenceRepository, guard,
-			new AttendancePoints(ledger), clock);
+			new AttendancePoints(ledger), edits, clock);
 	}
 
 	@Test
@@ -220,6 +223,8 @@ class SessionAttendanceServiceTest {
 		verify(changeRepository).save(any(SessionAttendanceChange.class));
 		verify(ledger).recordAttendanceEdit(refOf(session), null, MEMBER_ABSENT, AttendanceMark.ABSENT,
 			AttendanceMark.PRESENT, NOW.minus(Duration.ofHours(13)), NOW);
+		verify(edits).edited(session, MEMBER_ABSENT, new AttendanceEdits.Edit(recordId, AttendanceStatus.ABSENT,
+			AttendanceStatus.PRESENT, "Có mặt nhưng điện thoại hết pin", BOARD_ID));
 	}
 
 	@Test

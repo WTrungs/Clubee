@@ -2,10 +2,13 @@ package com.clubee.server.modules.asset.repository;
 
 import com.clubee.server.modules.asset.entity.AssetLoan;
 import com.clubee.server.modules.asset.entity.AssetLoanStatus;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
@@ -35,5 +38,19 @@ public interface AssetLoanRepository extends Repository<AssetLoan, UUID> {
 		@Param("borrowerId") UUID borrowerId,
 		@Param("status") AssetLoanStatus status,
 		@Param("assetId") UUID assetId);
+
+	@Query("""
+		SELECT l FROM AssetLoan l
+		WHERE l.status = 'ON_LOAN' AND l.dueOn < :today AND l.overdueNotifiedAt IS NULL
+		ORDER BY l.dueOn, l.id
+		""")
+	List<AssetLoan> findOverdueNotNotified(@Param("today") LocalDate today);
+
+	@Modifying
+	@Query("""
+		UPDATE AssetLoan l SET l.overdueNotifiedAt = :now
+		WHERE l.id = :id AND l.status = 'ON_LOAN' AND l.dueOn < :today AND l.overdueNotifiedAt IS NULL
+		""")
+	int markOverdueNotified(@Param("id") UUID id, @Param("today") LocalDate today, @Param("now") Instant now);
 
 }

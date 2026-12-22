@@ -117,6 +117,9 @@ class AssetLoanServiceTest {
 	@Mock
 	private SessionProgramQuery sessionPrograms;
 
+	@Mock
+	private AssetNotices notices;
+
 	private AssetLoanService loanService;
 
 	@BeforeEach
@@ -128,7 +131,7 @@ class AssetLoanServiceTest {
 			incidentRepository, photoRepository, fileStorage, schedules, guard, clock);
 		loanService = new AssetLoanService(assetRepository, loanRepository, historyRepository, incidentService,
 			new LoanPrograms(eventPrograms, sessionPrograms, clock), schedules,
-			new AssetLoanViews(incidentRepository, schedules, guard, clock), guard, clock);
+			new AssetLoanViews(incidentRepository, schedules, guard, clock), guard, notices, clock);
 	}
 
 	@Test
@@ -242,6 +245,7 @@ class AssetLoanServiceTest {
 		assertThat(approved.priority()).isNull();
 		assertThat(approved.allowedActions()).containsExactly("RECEIVE_RETURN");
 		assertThat(lastHistorySummary()).isEqualTo("Cho Lê Hà mượn 2 chiếc");
+		verify(notices).approved(loan, TODAY);
 
 		when(incidentRepository.countByLoanIds(List.of(loanId))).thenReturn(List.of(new LoanIncidentCount(loanId, 1L)));
 
@@ -257,6 +261,7 @@ class AssetLoanServiceTest {
 		assertThat(asset.getGoodQty()).isEqualTo(2);
 		assertThat(asset.getDamagedQty()).isEqualTo(1);
 		verify(incidentRepository).save(any(AssetIncident.class));
+		verify(notices).returned(loan);
 	}
 
 	@Test
@@ -356,7 +361,7 @@ class AssetLoanServiceTest {
 		assertThat(withdrawn.status()).isEqualTo("WITHDRAWN");
 		assertThat(withdrawn.withdrawnAt()).isEqualTo(NOW);
 		assertThat(withdrawn.allowedActions()).isEmpty();
-		verifyNoInteractions(historyRepository);
+		verifyNoInteractions(historyRepository, notices);
 
 		BusinessException again = refusal(() -> loanService.withdraw(
 			CLUB_ID, loan.getId(), MEMBER_ID, new WithdrawLoanRequest(0L)));
@@ -455,6 +460,7 @@ class AssetLoanServiceTest {
 		AssetLoanResponse rejected = loanService.reject(
 			CLUB_ID, loanId, MANAGER_ID, new LoanDecisionRequest(0L, "CLB cần dùng cho buổi sinh hoạt"));
 		assertThat(rejected.status()).isEqualTo(AssetLoanStatus.REJECTED.name());
+		verify(notices).rejected(loan);
 	}
 
 	private PageResponse<AssetLoanResponse> managerList(boolean overdue, String kind) {

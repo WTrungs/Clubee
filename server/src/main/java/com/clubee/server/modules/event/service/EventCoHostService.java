@@ -59,6 +59,8 @@ public class EventCoHostService {
 
 	private final EventGuard guard;
 
+	private final EventNotices notices;
+
 	private final Clock clock;
 
 	@Transactional(readOnly = true)
@@ -127,6 +129,7 @@ public class EventCoHostService {
 
 		EventCoHost saved = coHostRepository.saveAndFlush(EventCoHost.invite(
 			eventId, clubId, targetClub.id(), targetClub.name(), message, actorId, now));
+		notices.coHostInvited(event, saved, actorId);
 		return toCoHostResponse(saved, staffCountsByClub(eventId), peopleOf(List.of(saved)), true);
 	}
 
@@ -177,6 +180,7 @@ public class EventCoHostService {
 			}
 		}
 
+		notices.coHostRemoved(event, coHost, removedAccountIds, actorId);
 		return toCoHostResponse(coHost, staffCountsByClub(eventId), peopleOf(List.of(coHost)), false);
 	}
 
@@ -267,6 +271,7 @@ public class EventCoHostService {
 			inv.decline(actorId, note, now);
 		}
 		inv = coHostRepository.saveAndFlush(inv);
+		notices.coHostDecided(event, inv, actorId);
 		int staffCount = staffCountsByClub(event.getId()).getOrDefault(inv.getCoHostClubId(), 0);
 		return toSharedEvent(inv, event, peopleOf(List.of(inv)), true, staffCount, now);
 	}

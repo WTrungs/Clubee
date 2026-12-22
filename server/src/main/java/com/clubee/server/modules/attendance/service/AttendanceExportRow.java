@@ -3,12 +3,12 @@ package com.clubee.server.modules.attendance.service;
 import com.clubee.server.common.text.DateText;
 import com.clubee.server.modules.attendance.dto.AttendanceRecordDetailResponse;
 import com.clubee.server.modules.attendance.dto.AttendanceRowResponse;
+import com.clubee.server.modules.attendance.entity.AttendanceStatus;
 import com.clubee.server.modules.event.api.EventGuestSummary;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 
 record AttendanceExportRow(
 		String fullName,
@@ -19,13 +19,6 @@ record AttendanceExportRow(
 		List<String> notes) {
 
 	static final String UNMARKED = "UNMARKED";
-
-	private static final Map<String, String> STATUS_LABELS = Map.of(
-		"PRESENT", "Có mặt",
-		"LATE", "Đi muộn",
-		"EXCUSED", "Vắng có phép",
-		"ABSENT", "Vắng không phép",
-		UNMARKED, "Chưa điểm danh");
 
 	static AttendanceExportRow ofMember(AttendanceRowResponse row) {
 		AttendanceRecordDetailResponse record = row.record();
@@ -61,7 +54,7 @@ record AttendanceExportRow(
 			number,
 			fullName,
 			departmentName,
-			STATUS_LABELS.get(status),
+			UNMARKED.equals(status) ? "Chưa điểm danh" : AttendanceStatusText.of(AttendanceStatus.valueOf(status)),
 			recordedAt == null ? null : DateText.dateTime(recordedAt),
 			method,
 			notes.isEmpty() ? null : String.join("; ", notes));

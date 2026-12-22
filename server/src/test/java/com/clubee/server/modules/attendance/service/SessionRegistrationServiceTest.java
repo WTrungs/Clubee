@@ -75,6 +75,9 @@ class SessionRegistrationServiceTest {
 	@Mock
 	private ClubSettingsQuery clubSettingsQuery;
 
+	@Mock
+	private SessionNotices notices;
+
 	private SessionRegistrationService registrationService;
 
 	@BeforeEach
@@ -85,7 +88,7 @@ class SessionRegistrationServiceTest {
 		SessionViewAssembler assembler = new SessionViewAssembler(
 			sessionRepository, registrationRepository, absenceRepository, guard, clock);
 		registrationService = new SessionRegistrationService(
-			sessionRepository, registrationRepository, guard, assembler, clock);
+			sessionRepository, registrationRepository, guard, assembler, notices, clock);
 	}
 
 	@Test
@@ -141,6 +144,7 @@ class SessionRegistrationServiceTest {
 		assertThat(confirmed.getStatus()).isEqualTo(RegistrationStatus.CANCELLED);
 		assertThat(waitlisted.getStatus()).isEqualTo(RegistrationStatus.CONFIRMED);
 		assertThat(waitlisted.getPromotedAt()).isEqualTo(NOW);
+		verify(notices).promoted(session, MEMBER_B, MEMBER_A);
 
 		Session soonSession = limitedSession(NOW.plus(Duration.ofHours(6)), 1);
 		SessionRegistration soonReg = SessionRegistration.create(

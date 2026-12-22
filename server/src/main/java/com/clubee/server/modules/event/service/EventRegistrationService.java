@@ -43,6 +43,8 @@ public class EventRegistrationService {
 
 	private final EventGuard guard;
 
+	private final EventNotices notices;
+
 	private final Clock clock;
 
 	@Transactional(readOnly = true)
@@ -182,8 +184,7 @@ public class EventRegistrationService {
 			throw new BusinessException(ErrorCode.REGISTRATION_LOCKED);
 		}
 		if (reg.getReconfirmDeadline() != null && !now.isBefore(reg.getReconfirmDeadline())) {
-			reg.cancel(CancelKind.RECONFIRM_EXPIRED, now);
-			registrationRepository.save(reg);
+			expireReconfirmation(event, reg, now);
 			promoteNextWaitlisted(event, now);
 			throw new BusinessException(ErrorCode.RECONFIRM_EXPIRED);
 		}
@@ -200,6 +201,12 @@ public class EventRegistrationService {
 			.count();
 	}
 
+	void expireReconfirmation(Event event, EventRegistration reg, Instant now) {
+		reg.cancel(CancelKind.RECONFIRM_EXPIRED, now);
+		registrationRepository.save(reg);
+		notices.reconfirmExpired(event, reg);
+	}
+
 	void promoteNextWaitlisted(Event event, Instant now) {
 		if (event.getCapacity() == null) {
 			return;
@@ -213,6 +220,7 @@ public class EventRegistrationService {
 			EventRegistration next = waitlist.getFirst();
 			next.promote(now);
 			registrationRepository.save(next);
+			notices.promoted(event, next);
 		}
 	}
 

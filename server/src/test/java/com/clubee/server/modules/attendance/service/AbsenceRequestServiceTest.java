@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.clubee.server.common.exception.BusinessException;
@@ -78,6 +80,9 @@ class AbsenceRequestServiceTest {
 	@Mock
 	private ClubSettingsQuery clubSettingsQuery;
 
+	@Mock
+	private SessionNotices notices;
+
 	private AbsenceRequestService absenceService;
 
 	@BeforeEach
@@ -88,7 +93,7 @@ class AbsenceRequestServiceTest {
 		SessionViewAssembler assembler = new SessionViewAssembler(
 			sessionRepository, registrationRepository, absenceRepository, guard, clock);
 		absenceService = new AbsenceRequestService(
-			sessionRepository, registrationRepository, absenceRepository, guard, assembler, clock);
+			sessionRepository, registrationRepository, absenceRepository, guard, assembler, notices, clock);
 	}
 
 	@Test
@@ -106,6 +111,7 @@ class AbsenceRequestServiceTest {
 			.isInstanceOf(BusinessException.class)
 			.extracting(ex -> ((BusinessException) ex).getErrorCode())
 			.isEqualTo(ErrorCode.INVALID_TRANSITION);
+		verifyNoInteractions(notices);
 	}
 
 	@Test
@@ -139,6 +145,7 @@ class AbsenceRequestServiceTest {
 		AbsenceRequestRowResponse approved = absenceService.decide(
 			CLUB_ID, sessionId, reqId, MANAGER_ID, new AbsenceDecisionRequest("APPROVE", "Đã xác nhận", 0L));
 		assertThat(approved.status()).isEqualTo("APPROVED");
+		verify(notices).absenceDecided(session, req);
 		assertThat(approved.allowedActions()).isEmpty();
 	}
 

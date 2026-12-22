@@ -69,6 +69,8 @@ public class AssetLoanService {
 
 	private final AssetGuard guard;
 
+	private final AssetNotices notices;
+
 	private final Clock clock;
 
 	@Transactional
@@ -121,6 +123,7 @@ public class AssetLoanService {
 			quantity, request.purpose(), borrowOn, dueOn, now);
 		program.ifPresent(option -> loan.forProgram(option.type(), option.id(), option.name()));
 		AssetLoan saved = loanRepository.saveAndFlush(loan);
+		notices.requested(saved);
 		return views.one(saved, accountId, guard.managesAssets(clubId, accountId));
 	}
 
@@ -194,6 +197,7 @@ public class AssetLoanService {
 			loanOutSummary(loan, LocalDate.now(clock)),
 			null,
 			now));
+		notices.approved(loan, LocalDate.now(clock));
 
 		return views.one(loan, accountId, true);
 	}
@@ -221,7 +225,9 @@ public class AssetLoanService {
 		}
 
 		loan.reject(accountId, Instant.now(clock), request.reason());
-		return views.one(loanRepository.saveAndFlush(loan), accountId, true);
+		loan = loanRepository.saveAndFlush(loan);
+		notices.rejected(loan);
+		return views.one(loan, accountId, true);
 	}
 
 	@Transactional
@@ -311,6 +317,7 @@ public class AssetLoanService {
 				asset, loan, IncidentKind.LOST, lost, note, resolution, resolutionNote,
 				photosAttached ? List.of() : photoIds, null, accountId, actorName, now);
 		}
+		notices.returned(loan);
 
 		return views.one(loan, accountId, true);
 	}

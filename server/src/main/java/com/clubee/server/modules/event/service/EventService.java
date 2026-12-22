@@ -82,6 +82,8 @@ public class EventService {
 
 	private final EventRolePoints rolePoints;
 
+	private final EventNotices notices;
+
 	private final Clock clock;
 
 	@Transactional(readOnly = true)
@@ -250,6 +252,9 @@ public class EventService {
 			request.capacity(), request.registrationDeadline(),
 			Boolean.TRUE.equals(request.openToGuests()), Boolean.TRUE.equals(request.publicActivity()),
 			initialStatus, actorId, approverId, leadId));
+		if (initialStatus == EventStatus.APPROVED) {
+			notices.leadChosen(saved, actorId);
+		}
 		return toDetail(saved, actorId, now);
 	}
 
@@ -289,6 +294,7 @@ public class EventService {
 						.withFieldError("leadUserId", "Chọn Trưởng BTC là thành viên đang hoạt động.");
 				}
 				event.approve(actorId, leadId);
+				notices.leadChosen(event, actorId);
 			}
 			case "REJECT" -> {
 				if (!guard.canApproveEvent(clubId, actorId)) {
@@ -318,6 +324,8 @@ public class EventService {
 				}
 				requireReason(request.reason());
 				event.cancel(request.reason());
+				notices.cancelled(
+					event, registrationRepository.findActiveByEventId(eventId), request.reason(), actorId);
 			}
 			case "CLOSE" -> {
 				if (!guard.canRunEvent(event, actorId)) {
@@ -383,16 +391,24 @@ public class EventService {
 		List<EventRegistration> active = registrationRepository.findActiveByEventId(eventId);
 		boolean hasConfirmed = false;
 		for (EventRegistration reg : active) {
-			if (reg.getStatus().holdsSeat() && !reg.isGuest()) {
+			if (!reg.getStatus().holdsSeat() || reg.isGuest()) {
+				continue;
+			}
+			if (actorId.equals(reg.getAccountId())) {
+				reg.reconfirm();
+			}
+			else {
 				reg.requireReconfirmation(reconfirmDeadline);
-				registrationRepository.save(reg);
 				hasConfirmed = true;
 			}
+			registrationRepository.save(reg);
 		}
 
-		scheduleChangeRepository.save(EventScheduleChange.record(
+		EventScheduleChange change = EventScheduleChange.record(
 			eventId, oldStart, oldEnd, event.getStartAt(), event.getEndAt(),
-			request.reason(), actorId, guard.fullNameOf(actorId), now, hasConfirmed ? reconfirmDeadline : null));
+			request.reason(), actorId, guard.fullNameOf(actorId), now, hasConfirmed ? reconfirmDeadline : null);
+		scheduleChangeRepository.save(change);
+		notices.rescheduled(event, change, active);
 		return toDetail(event, actorId, now);
 	}
 
@@ -516,7 +532,7 @@ public class EventService {
 			: List.of("VIEW_STAFF", "VIEW_REGISTRATIONS");
 	}
 
-	private CoHostClubRef findCoHostBoardClub(UUID eventId, UUID viewerId) {
+	CoHostClubRef findCoHostBoardClub(UUID eventId, UUID viewerId) {
 		for (EventCoHost ch : coHostRepository.findByEventIdAndStatus(eventId, EventCoHostStatus.ACCEPTED)) {
 			if (guard.isActiveMember(ch.getCoHostClubId(), viewerId)
 					&& guard.accessOf(ch.getCoHostClubId(), viewerId).isBoardMember()) {

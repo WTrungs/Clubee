@@ -93,6 +93,9 @@ public class AssetLoan extends BaseEntity {
 	@Column(name = "withdrawn_at")
 	private Instant withdrawnAt;
 
+	@Column(name = "overdue_notified_at")
+	private Instant overdueNotifiedAt;
+
 	public static AssetLoan request(
 			UUID clubId,
 			UUID assetId,

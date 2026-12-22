@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import com.clubee.server.common.exception.BusinessException;
@@ -106,6 +107,9 @@ class EventAttendanceServiceTest {
 	@Mock
 	private ContributionLedger ledger;
 
+	@Mock
+	private AttendanceEdits edits;
+
 	private EventAttendanceService service;
 
 	@BeforeEach
@@ -115,7 +119,7 @@ class EventAttendanceServiceTest {
 		SessionGuard guard = new SessionGuard(membershipQuery, clubAccess, accountDirectory, clubSettingsQuery);
 		service = new EventAttendanceService(
 			eventQuery, dayRepository, recordRepository, changeRepository, guestCheckInRepository,
-			guard, new AttendancePoints(ledger), clock, "test-secret", false);
+			guard, new AttendancePoints(ledger), edits, clock, "test-secret", false);
 		lenient().when(membershipQuery.findCurrent(CLUB_ID, LEAD_ID)).thenReturn(Optional.of(
 			new MembershipView(UUID.randomUUID(), CLUB_ID, LEAD_ID, MemberStatus.ACTIVE, LocalDate.of(2026, 1, 1))));
 		lenient().when(membershipQuery.findCurrent(CLUB_ID, MEMBER_ID)).thenReturn(Optional.of(
@@ -199,6 +203,9 @@ class EventAttendanceServiceTest {
 		ReflectionTestUtils.setField(openDay, "closedAt", closedAt);
 		service.markOrEdit(CLUB_ID, EVENT_ID, MEMBER_ID, LEAD_ID,
 			new MarkAttendanceRequest("LATE", 1L, "Vào sau khi khai mạc", "2026-11-10"));
+		verify(edits).edited(info, day1, MEMBER_ID, new AttendanceEdits.Edit(presentRec.getId(),
+			AttendanceStatus.PRESENT, AttendanceStatus.LATE, "Vào sau khi khai mạc", LEAD_ID));
+		verifyNoMoreInteractions(edits);
 		verify(ledger).recordAttendanceEdit(event, day1, MEMBER_ID, AttendanceMark.PRESENT, AttendanceMark.LATE,
 			closedAt, NOW);
 
