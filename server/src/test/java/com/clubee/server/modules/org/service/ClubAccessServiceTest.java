@@ -65,6 +65,8 @@ class ClubAccessServiceTest {
 	private ClubRoleRepository clubRoles;
 
 	@Mock private ClubMutationLock clubMutationLock;
+	@Mock private PositionSnapshots snapshots;
+	@Mock private PositionJournal journal;
 
 	@Test
 	void customRoleRequiresValidClubActiveCustomRoleAndScope() {
@@ -318,7 +320,7 @@ class ClubAccessServiceTest {
 			return new com.clubee.server.modules.org.api.ClubPermissionResult(
 				com.clubee.server.modules.org.api.ClubPermissionResult.Status.RESOLVED, codes);
 		};
-		return new ClubAccessService(positionRepository, membershipQuery, termApi, clock, roleProvisioning, clubRoles, clubMutationLock, query);
+		return new ClubAccessService(positionRepository, membershipQuery, termApi, clock, roleProvisioning, clubRoles, clubMutationLock, query, snapshots, journal);
 	}
 
 	private void givenPositions(PositionAssignment... positions) {

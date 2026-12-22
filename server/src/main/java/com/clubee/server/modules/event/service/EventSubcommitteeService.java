@@ -59,6 +59,7 @@ public class EventSubcommitteeService {
 	private final EventCoHostRepository coHosts;
 	private final EventStaffEligibility eligibility;
 	private final ClubMutationLock locks;
+	private final com.clubee.server.modules.org.api.EventPositionRecorder positionRecorder;
 
 	@Transactional(readOnly = true)
 	public List<SubcommitteeResponse> list(UUID clubId, UUID eventId, UUID viewerId) {
@@ -142,6 +143,8 @@ public class EventSubcommitteeService {
 			}
 			members = staffRepository.findBySubcommitteeIdAndLeftAtIsNull(saved.getId());
 			people = guard.personRefsOf(List.of(leadId));
+			positionRecorder.grant(clubId, actorId, leadId, com.clubee.server.modules.org.api.PositionRole.SUBCOMMITTEE_LEAD,
+				eventId, saved.getId(), clubId, "Phân công trưởng tiểu ban");
 		}
 		return toResponse(event, saved, members, people, actorId, now);
 	}
@@ -279,6 +282,9 @@ public class EventSubcommitteeService {
 		}
 		sub.assignLead(targetId);
 		subcommitteeRepository.save(sub);
+		UUID sourceClub = targetStaff.getCoHostId() == null ? clubId : accepted(eventId, targetStaff.getCoHostId()).getGuestClubId();
+		positionRecorder.grant(clubId, actorId, targetId, com.clubee.server.modules.org.api.PositionRole.SUBCOMMITTEE_LEAD,
+			eventId, subcommitteeId, sourceClub, request.reason().isBlank() ? "Phân công trưởng tiểu ban" : request.reason());
 		Map<UUID, EventPersonRef> people = guard.personRefsOf(
 			members.stream().map(EventStaff::getAccountId).collect(Collectors.toSet()));
 		return toResponse(event, sub, members, people, actorId, now);

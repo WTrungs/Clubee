@@ -62,6 +62,54 @@ public class PositionAssignment extends BaseEntity {
 	@Column(name = "revoked_on")
 	private LocalDate revokedOn;
 
+	@Column(name = "event_id", updatable = false)
+	private UUID eventId;
+
+	@Column(name = "assignment_snapshot", updatable = false, columnDefinition = "TEXT")
+	private String assignmentSnapshot;
+
+	public void captureSnapshot(String snapshot) {
+		if (assignmentSnapshot != null) throw new IllegalStateException("Assignment snapshot cannot be changed");
+		assignmentSnapshot = Objects.requireNonNull(snapshot);
+	}
+
+	public static PositionAssignment assigned(UUID clubId, UUID accountId, ClubRole definition, UUID scopeId,
+			LocalDate startOn, LocalDate endOn, UUID actorId, UUID termId, UUID eventId) {
+		Objects.requireNonNull(definition);
+		var kind = definition.getTemplateKey() == null ? PositionRole.CUSTOM : definition.getTemplateKey();
+		boolean standing = kind.isStanding();
+		if (definition.getId() == null || !clubId.equals(definition.getClubId()) || definition.getArchivedAt() != null
+				|| (standing && (termId == null || endOn == null || endOn.isBefore(startOn)
+					|| (definition.getScopeType() != ScopeType.CLUB && definition.getScopeType() != ScopeType.DEPARTMENT)))
+				|| (!standing && (eventId == null || endOn != null))
+				|| (definition.getScopeType() == ScopeType.CLUB && !clubId.equals(scopeId))) {
+			throw new IllegalArgumentException("Invalid position assignment");
+		}
+		var result = new PositionAssignment();
+		result.clubId = Objects.requireNonNull(clubId);
+		result.accountId = Objects.requireNonNull(accountId);
+		result.clubRoleId = definition.getId();
+		result.role = kind;
+		result.scopeType = definition.getScopeType();
+		result.scopeId = Objects.requireNonNull(scopeId);
+		result.startOn = Objects.requireNonNull(startOn);
+		result.endOn = endOn;
+		result.assignedBy = Objects.requireNonNull(actorId);
+		result.termId = termId;
+		result.eventId = eventId;
+		return result;
+	}
+
+	public void finishEvent(LocalDate day, Instant now, String reason) {
+		if (role.isStanding() || revokedAt != null || day.isBefore(startOn) || reason == null || reason.isBlank()) {
+			throw new IllegalArgumentException("Invalid event position ending");
+		}
+		endOn = day;
+		revokedOn = day;
+		revokedAt = now;
+		revokeReason = reason;
+	}
+
 	public void bindTerm(UUID termId) {
 		if (!role.isStanding() || this.termId != null) {
 			throw new IllegalStateException("Position term cannot be changed");

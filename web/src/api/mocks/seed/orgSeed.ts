@@ -86,6 +86,7 @@ export interface DbPosition {
   clubId: string
   role: PositionRole
   roleId: string
+  assignmentSnapshot?: Pick<import('@/features/org/model/orgTypes').Position, 'roleRef' | 'scope' | 'holder' | 'assignedBy'>
   /** CLB, ban, sự kiện hoặc tiểu ban mà chức vụ có hiệu lực (SRS 3.1). */
   scopeId: string
   startOn: string

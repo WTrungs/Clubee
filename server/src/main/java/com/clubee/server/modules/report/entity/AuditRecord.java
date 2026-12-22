@@ -8,8 +8,10 @@ import jakarta.persistence.Table;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
+import lombok.Getter;
 
 @Entity
+@Getter
 @Table(name = "business_audit_log")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class AuditRecord extends BaseEntity {

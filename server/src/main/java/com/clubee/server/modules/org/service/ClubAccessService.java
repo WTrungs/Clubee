@@ -48,10 +48,12 @@ class ClubAccessService implements ClubAccess {
 
 	private final ClubMutationLock clubMutationLock;
 	private final ClubPermissionQuery permissionQuery;
+	private final PositionSnapshots snapshots;
+	private final PositionJournal journal;
 
 	ClubAccessService(PositionAssignmentRepository positionRepository, MembershipQuery membershipQuery,
 		TermApi termApi, Clock clock, RoleProvisioningService roleProvisioning, ClubRoleRepository clubRoles,
-		ClubMutationLock clubMutationLock, ClubPermissionQuery permissionQuery) {
+		ClubMutationLock clubMutationLock, ClubPermissionQuery permissionQuery, PositionSnapshots snapshots, PositionJournal journal) {
 		this.positionRepository = positionRepository;
 		this.membershipQuery = membershipQuery;
 		this.termApi = termApi;
@@ -60,6 +62,8 @@ class ClubAccessService implements ClubAccess {
 		this.clubRoles = clubRoles;
 		this.clubMutationLock = clubMutationLock;
 		this.permissionQuery = permissionQuery;
+		this.snapshots = snapshots;
+		this.journal = journal;
 	}
 
 	@Override
@@ -73,13 +77,15 @@ class ClubAccessService implements ClubAccess {
 	@Transactional
 	public PositionView assignFounder(UUID clubId, UUID accountId, LocalDate startOn, LocalDate endOn) {
 		clubMutationLock.acquire(clubId);
-		UUID roleId = clubRoles.findByClubIdAndTemplateKeyAndArchivedAtIsNull(clubId, PositionRole.PRESIDENT)
-			.orElseThrow(() -> new IllegalStateException("Missing president role"))
-			.getId();
+		var definition = clubRoles.findByClubIdAndTemplateKeyAndArchivedAtIsNull(clubId, PositionRole.PRESIDENT)
+			.orElseThrow(() -> new IllegalStateException("Missing president role"));
+		UUID roleId = definition.getId();
 		PositionAssignment position = PositionAssignment.clubPosition(clubId, accountId, PositionRole.PRESIDENT,
 			startOn, endOn, accountId, roleId);
 		termApi.findCurrent(clubId).ifPresent(term -> position.bindTerm(term.id()));
+		snapshots.capture(position, definition);
 		positionRepository.saveAndFlush(position);
+		journal.founder(position, definition);
 		return new PositionView(position.getId(), position.getClubId(), position.getAccountId(), position.getRole(),
 			position.getStartOn(), position.getEndOn());
 	}

@@ -2357,7 +2357,7 @@ paths:
       operationId: listPositions
       summary: Tra cứu ai đang giữ chức gì, chức vụ của nhiệm kỳ đã qua (FR-ORG-02, 06)
       description: |
-        Mọi thành viên xem được tên, chức vụ, phạm vi, thời hạn (SRS 3.5); `revokeReason` chỉ ban chủ nhiệm nhận.
+        Mọi thành viên xem được tên, chức vụ, phạm vi, thời hạn (SRS 3.5); `revokeReason` cần quyền ORG-03.
         Không có `termId` (hoặc `termId` của nhiệm kỳ đang phụ trách): chức vụ đang và sắp có hiệu lực mà người giữ còn đủ tư cách.
         `termId` của nhiệm kỳ Đã đóng: chức vụ thường trực từng có hiệu lực trong khoảng nhiệm kỳ đó, kể cả người đã rời CLB và
         chức bị thu hồi sớm; tên ban theo lúc nhiệm kỳ đóng (BR-DATA-02).
@@ -2365,6 +2365,7 @@ paths:
         `allowedActions: [REVOKE]` với người có quyền gán chức vụ, chỉ ở chức vụ thường trực chưa kết thúc; chức vụ sự kiện đổi ở trang sự kiện.
         Sắp xếp theo chức vụ (Chủ nhiệm trước), tên phạm vi, ngày bắt đầu. Mặc định 50 dòng một trang.
         Lỗi: 400 `VALIDATION` (`scopeType` sai, nhiệm kỳ Chuẩn bị); 403 `NOT_A_MEMBER`; 404 `TERM_NOT_FOUND` (nhiệm kỳ không thuộc CLB).
+        Backend trả 422 `ORG_DATA_INCONSISTENT` nếu dữ liệu cũ thiếu nguồn gán chức vụ sự kiện hoặc ảnh chụp lịch sử; không suy đoán ngày và tên cũ.
       parameters:
         - $ref: '#/components/parameters/ClubId'
         - name: termId
@@ -2412,7 +2413,7 @@ paths:
       operationId: assignPosition
       summary: Gán chức vụ thường trực (FR-ORG-02)
       description: |
-        Chỉ ban chủ nhiệm; riêng chức Chủ nhiệm, Phó chủ nhiệm chỉ Chủ nhiệm, Phó chủ nhiệm đang giữ chức gán được.
+        Cần quyền ORG-11; toàn bộ quyền của role phải nằm trong quyền hiệu lực của người gọi ở phạm vi được gán.
         Người được gán phải là thành viên Chính thức; trưởng, phó ban phải thuộc đúng ban (BR-ORG-01).
         `startOn`, `endOn` nằm trong nhiệm kỳ Đang chạy (BR-ORG-03).
         Role được gán phải có cấp thấp hơn hẳn thẩm quyền Gán chức vụ của người gọi; role cấp 1 chỉ đổi qua bàn giao (BR-ACL-04).
@@ -2764,7 +2765,7 @@ paths:
       operationId: revokePosition
       summary: Thu hồi chức vụ (FR-ORG-03)
       description: |
-        Chỉ ban chủ nhiệm. Chức vụ hết hiệu lực từ `handoverOn` (`endOn` thành ngày trước đó), không xóa bản ghi.
+        Cần quyền ORG-12. Chức vụ hết hiệu lực từ `handoverOn` (`endOn` thành ngày trước đó), không xóa bản ghi.
         Chức vụ chưa bắt đầu mà `handoverOn` không muộn hơn `startOn` thì bị hủy hẳn, không còn được liệt kê; muộn hơn thì
         vẫn có hiệu lực từ `startOn` đến trước `handoverOn`.
 
@@ -10807,7 +10808,7 @@ components:
         name: { type: string }
     RoleRef:
       type: object
-      description: Role của CLB mà chức vụ này gán; tên, màu, cấp theo role hiện tại.
+      description: Role của CLB mà chức vụ này gán; chức vụ còn hiệu lực dùng role hiện tại, chức vụ đã kết thúc dùng ảnh chụp khi gán.
       required: [id, name, color, level, templateKey]
       properties:
         id: { type: string }

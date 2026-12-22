@@ -4,7 +4,7 @@ import { db, type DbPosition, type PositionRole } from './db'
 import { audit } from './mockAudit'
 import { recordPositionEnded, recordPositionGranted } from './mockPersonnel'
 import { newId } from './mockHttp'
-import { membershipOf } from './mockMembers'
+import { membershipOf, personRef } from './mockMembers'
 import { nowIso, shiftDate, vnToday } from './mockTime'
 import { positionTitles } from './seed/orgSeed'
 import { templateRoleId } from './seed/roleSeed'
@@ -163,6 +163,19 @@ export function grantPosition(input: GrantPositionInput): DbPosition {
     version: 1,
   }
   db.positions.push(position)
+  const role = db.roles.find((candidate) => candidate.id === position.roleId)
+  if (role) {
+    const scopeName = role.scopeType === 'CLUB' ? db.clubs.find((club) => club.id === position.clubId)?.name
+      : role.scopeType === 'DEPARTMENT' ? db.departments.find((department) => department.id === position.scopeId)?.name
+        : role.scopeType === 'EVENT' ? db.events.find((event) => event.id === position.scopeId)?.name
+          : db.subcommittees.find((subcommittee) => subcommittee.id === position.scopeId)?.name
+    position.assignmentSnapshot = {
+      roleRef: { id: role.id, name: role.name, color: role.color, level: role.level, templateKey: role.templateKey },
+      scope: { type: role.scopeType, id: position.scopeId, name: scopeName ?? 'Không xác định phạm vi' },
+      holder: personRef(position.userId),
+      assignedBy: personRef(input.assignedBy),
+    }
+  }
   audit({
     actorId: input.assignedBy,
     clubId: input.clubId,

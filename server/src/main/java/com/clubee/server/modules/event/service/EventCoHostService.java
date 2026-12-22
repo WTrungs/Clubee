@@ -45,6 +45,7 @@ public class EventCoHostService {
 	private final AuditLog audit;
 	private final JsonMapper json;
 	private final Clock clock;
+	private final com.clubee.server.modules.org.api.EventPositionRecorder positionRecorder;
 
 	@Transactional(readOnly = true)
 	public List<CoHostResponse> list(UUID clubId, UUID eventId, UUID actorId) {
@@ -137,6 +138,7 @@ public class EventCoHostService {
 						"leadName", guard.fullNameOf(sub.getLeadAccountId()), "name", sub.getName())), "{}"));
 				sub.assignLead(null);
 				subcommittees.save(sub);
+				positionRecorder.finishScope(clubId, actorId, sub.getId(), request.reason());
 			}
 		}
 		invitation.remove(request.reason(), now);

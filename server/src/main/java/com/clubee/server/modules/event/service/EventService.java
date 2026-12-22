@@ -77,6 +77,7 @@ public class EventService {
 
 	private final Clock clock;
 	private final ClubMutationLock locks;
+	private final com.clubee.server.modules.org.api.EventPositionRecorder positionRecorder;
 
 	@Transactional(readOnly = true)
 	public PageResponse<EventSummaryResponse> list(
@@ -243,6 +244,8 @@ public class EventService {
 			request.capacity(), request.registrationDeadline(),
 			Boolean.TRUE.equals(request.openToGuests()), Boolean.TRUE.equals(request.publicActivity()),
 			initialStatus, actorId, approverId, leadId));
+		if (initialStatus == EventStatus.APPROVED) positionRecorder.grant(clubId, actorId, leadId,
+			com.clubee.server.modules.org.api.PositionRole.EVENT_LEAD, saved.getId(), saved.getId(), clubId, "Phân công Trưởng BTC");
 		return toDetail(saved, actorId, now);
 	}
 
@@ -325,6 +328,10 @@ public class EventService {
 			default -> throw new BusinessException(ErrorCode.VALIDATION).withDetail("error.event.validation");
 		}
 		event = eventRepository.saveAndFlush(event);
+		if ("APPROVE".equals(request.action())) positionRecorder.grant(clubId, actorId, event.getLeadAccountId(),
+			com.clubee.server.modules.org.api.PositionRole.EVENT_LEAD, eventId, eventId, clubId, "Duyệt phân công Trưởng BTC");
+		if ("CLOSE".equals(request.action()) || "CANCEL".equals(request.action())) positionRecorder.finishEvent(clubId, actorId, eventId,
+			request.reason() == null || request.reason().isBlank() ? "Đóng sự kiện" : request.reason());
 		return toDetail(event, actorId, now);
 	}
 
