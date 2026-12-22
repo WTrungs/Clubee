@@ -15,6 +15,8 @@ public interface MembershipQuery {
 
 	List<MembershipView> findCurrentByAccountInClubs(UUID accountId, Collection<UUID> clubIds);
 
+	List<MembershipView> findWorkingByClub(UUID clubId);
+
 	long countRoster(UUID clubId);
 
 }
