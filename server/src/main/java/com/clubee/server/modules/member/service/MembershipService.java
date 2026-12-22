@@ -69,6 +69,14 @@ class MembershipService implements MembershipQuery, MembershipProvisioning {
 
 	@Override
 	@Transactional(readOnly = true)
+	public List<MembershipView> findActiveByClub(UUID clubId) {
+		return membershipRepository.findByClubIdAndStatusIn(clubId, java.util.Set.of(MemberStatus.ACTIVE)).stream()
+			.map(MembershipService::toView)
+			.toList();
+	}
+
+	@Override
+	@Transactional(readOnly = true)
 	public long countRoster(UUID clubId) {
 		return membershipRepository.countByClubIdAndStatusIn(clubId, MemberStatus.ROSTER);
 	}
