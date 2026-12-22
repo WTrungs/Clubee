@@ -8,7 +8,7 @@ import { Card } from '@/shared/ui/Card'
 import { LogoMark } from '@/shared/ui/Logo'
 import { HiveStage } from './HiveStage'
 import { LandingHeader } from './LandingHeader'
-import { audiences, features, moreModules, steps, type LandingItem } from './landingContent'
+import { features, type LandingItem } from './landingContent'
 import { Wordmark } from './Wordmark'
 
 const sectionAnchor = 'scroll-mt-28 outline-none lg:scroll-mt-16'
@@ -33,7 +33,7 @@ function IconCard({ item }: { item: LandingItem }) {
         <span className="inline-flex size-11 items-center justify-center rounded-xl bg-primary-soft text-on-primary-soft">
           <Icon aria-hidden className="size-5" />
         </span>
-        {item.label && <span className="text-sm font-semibold text-muted-foreground">{item.label}</span>}
+        <span className="text-sm font-semibold text-muted-foreground">{item.label}</span>
       </div>
       <h3 className="mt-4 text-lg font-bold tracking-tight text-balance">{item.title}</h3>
       <p className="mt-1.5 text-base text-muted-foreground">{item.text}</p>
@@ -67,12 +67,9 @@ export function LandingPage() {
               <motion.div variants={itemVariants} className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <Button asChild size="lg">
                   <Link to="/register">
-                    Tạo tài khoản
+                    Bắt đầu
                     <ArrowRight aria-hidden />
                   </Link>
-                </Button>
-                <Button asChild size="lg" variant="outline">
-                  <Link to="/explore">Xem danh sách CLB</Link>
                 </Button>
               </motion.div>
             </motion.div>
@@ -95,58 +92,6 @@ export function LandingPage() {
                 </li>
               ))}
             </ul>
-            <div className="mt-8 flex flex-wrap items-center gap-2">
-              <span className="text-sm font-semibold text-muted-foreground">Ngoài ra, Clubee còn có:</span>
-              <ul aria-label="Các mảng việc khác" className="flex flex-wrap gap-2">
-                {moreModules.map((name) => (
-                  <li key={name} className="rounded-full border bg-background px-3 py-1 text-sm font-medium">
-                    {name}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </section>
-
-        <section id="steps" tabIndex={-1} aria-labelledby="landing-steps" className={sectionAnchor}>
-          <div className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 lg:py-24">
-            <SectionHeading
-              id="landing-steps"
-              eyebrow="Cách bắt đầu"
-              title="Bắt đầu dùng Clubee cùng CLB của bạn"
-              text="Bạn có thể lập CLB mới hoặc vào CLB đang có. Dù chọn cách nào, bạn cũng bắt đầu bằng việc tạo tài khoản."
-            />
-            <ol className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-3">
-              {steps.map((step, index) => (
-                <li key={step.title} className="flex gap-4 md:flex-col">
-                  <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand text-lg font-extrabold text-brand-foreground">
-                    {index + 1}
-                  </span>
-                  <span>
-                    <span className="block text-lg font-bold tracking-tight">{step.title}</span>
-                    <span className="mt-1 block text-base text-muted-foreground">{step.text}</span>
-                  </span>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </section>
-
-        <section id="audiences" tabIndex={-1} aria-labelledby="landing-audiences" className={cn('border-t bg-card', sectionAnchor)}>
-          <div className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 lg:py-24">
-            <SectionHeading
-              id="landing-audiences"
-              eyebrow="Dành cho ai"
-              title="Mỗi người mở ra đúng phần của mình"
-              text="Quyền xem và làm đi theo chức vụ trong CLB, vì vậy chủ nhiệm, thành viên và khách không thấy cùng một nội dung."
-            />
-            <ul className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-3">
-              {audiences.map((item) => (
-                <li key={item.title}>
-                  <IconCard item={item} />
-                </li>
-              ))}
-            </ul>
           </div>
         </section>
 
@@ -162,7 +107,7 @@ export function LandingPage() {
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <Button asChild size="lg">
                   <Link to="/register">
-                    Tạo tài khoản
+                    Bắt đầu
                     <ArrowRight aria-hidden />
                   </Link>
                 </Button>

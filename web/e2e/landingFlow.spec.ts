@@ -12,8 +12,6 @@ function collectPageErrors(page: Page): string[] {
 const sections = [
   { id: 'intro', label: 'Giới thiệu' },
   { id: 'features', label: 'Tính năng' },
-  { id: 'steps', label: 'Cách bắt đầu' },
-  { id: 'audiences', label: 'Dành cho ai' },
 ]
 
 const sectionBar = (page: Page) => page.getByRole('navigation', { name: 'Các phần của trang' })
@@ -41,7 +39,7 @@ async function hiveMoves(page: Page): Promise<boolean> {
 }
 
 test.describe('Landing page ở trang gốc', () => {
-  test('khách xem giới thiệu rồi sang trang đăng ký và danh sách CLB', async ({ page }, testInfo) => {
+  test('khách xem giới thiệu rồi sang trang đăng ký', async ({ page }, testInfo) => {
     const errors = collectPageErrors(page)
     await page.goto('/')
     await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
@@ -52,15 +50,15 @@ test.describe('Landing page ở trang gốc', () => {
     await page.getByRole('navigation', { name: 'Tài khoản' }).getByRole('link', { name: 'Đăng ký' }).click()
     await page.waitForURL('**/register')
     await page.goBack()
-    await page.getByRole('link', { name: 'Xem danh sách CLB' }).click()
-    await expect(page.getByRole('heading', { name: 'Danh sách CLB', level: 1 })).toBeVisible()
+    await page.getByRole('region', { name: title }).getByRole('link', { name: 'Bắt đầu' }).click()
+    await page.waitForURL('**/register')
     expect(errors).toEqual([])
   })
 
   test('thanh trên cùng nhảy theo phần đang xem khi cuộn', async ({ page }) => {
     await page.goto('/')
     await expectCurrentSection(page, 'Giới thiệu')
-    for (const { id, label } of [...sections.slice(1), ...sections.slice(0, 3).reverse()]) {
+    for (const { id, label } of [...sections.slice(1), ...sections.slice(0, -1).reverse()]) {
       await page.evaluate((target) => {
         const top = document.getElementById(target)?.getBoundingClientRect().top ?? 0
         window.scrollBy({ top: top - 160, behavior: 'smooth' })
@@ -68,7 +66,7 @@ test.describe('Landing page ở trang gốc', () => {
       await expectCurrentSection(page, label)
     }
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
-    await expectCurrentSection(page, 'Dành cho ai')
+    await expectCurrentSection(page, sections.at(-1)?.label ?? '')
   })
 
   test('bấm một mục thì tới đúng phần và tiêu đề không bị thanh che', async ({ page }) => {
@@ -85,29 +83,23 @@ test.describe('Landing page ở trang gốc', () => {
         expect(heading.y).toBeLessThan((page.viewportSize()?.height ?? 0) / 2)
       }).toPass({ timeout: 5000 })
     }
-    await page.goto('/#steps')
+    await page.goto('/#features')
     await page.reload()
-    await expectCurrentSection(page, 'Cách bắt đầu')
+    await expectCurrentSection(page, 'Tính năng')
     await expect(async () => {
       const header = await page.locator('header').boundingBox()
-      const section = await page.locator('#steps').boundingBox()
+      const section = await page.locator('#features').boundingBox()
       if (!header || !section) throw new Error('Thiếu thanh trên hoặc phần cần xem')
       expect(Math.abs(section.y - header.y - header.height)).toBeLessThanOrEqual(8)
     }).toPass({ timeout: 5000 })
   })
 
-  test('hình 3D tự chuyển động và dừng được', async ({ page }) => {
+  test('hình 3D tự chuyển động, không có nút dừng', async ({ page }) => {
     await page.goto('/')
-    const stop = page.getByRole('button', { name: 'Dừng chuyển động' })
-    await expect(stop).toBeVisible()
+    await expect(page.locator('canvas')).toBeVisible()
     await page.waitForTimeout(1500)
     expect(await hiveMoves(page)).toBe(true)
-    await stop.click()
-    await page.mouse.move(0, 0)
-    await expect(page.getByRole('button', { name: 'Phát chuyển động' })).toBeVisible()
-    await expect(async () => expect(await hiveMoves(page)).toBe(false)).toPass({ timeout: 15_000 })
-    await page.getByRole('button', { name: 'Phát chuyển động' }).click()
-    await expect(async () => expect(await hiveMoves(page)).toBe(true)).toPass({ timeout: 15_000 })
+    await expect(page.getByRole('main').getByRole('button')).toHaveCount(0)
   })
 
   test('người đã đăng nhập mở trang gốc thì vào thẳng CLB của tôi', async ({ page }) => {
@@ -130,8 +122,7 @@ test.describe('Landing page ở trang gốc', () => {
     await page.goto('/')
     await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
     await expect(page.locator('canvas')).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Tạo tài khoản' }).first()).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Dừng chuyển động' })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Bắt đầu' }).first()).toBeVisible()
     await snap(page, testInfo, 'landingDarkReduced')
     expect(await hiveMoves(page)).toBe(false)
     expect(errors).toEqual([])

@@ -38,15 +38,13 @@ const MOTION_KEYS: readonly (keyof Motion)[] = ['scroll', 'tiltX', 'tiltY']
 
 interface HiveHandle {
   setColors(colors: SceneColors): void
-  setPaused(paused: boolean): void
 }
 
-export default function HiveScene({ paused, onFail }: { paused: boolean; onFail: () => void }) {
+export default function HiveScene({ onFail }: { onFail: () => void }) {
   const containerRef = useRef<HTMLDivElement>(null)
   const handleRef = useRef<HiveHandle | null>(null)
   const colors = useSceneColors()
   const colorsRef = useRef(colors)
-  const pausedRef = useRef(paused)
   const onFailRef = useRef(onFail)
 
   useEffect(() => {
@@ -57,11 +55,6 @@ export default function HiveScene({ paused, onFail }: { paused: boolean; onFail:
     colorsRef.current = colors
     if (colors) handleRef.current?.setColors(colors)
   }, [colors])
-
-  useEffect(() => {
-    pausedRef.current = paused
-    handleRef.current?.setPaused(paused)
-  }, [paused])
 
   useEffect(() => {
     const container = containerRef.current
@@ -119,7 +112,6 @@ export default function HiveScene({ paused, onFail }: { paused: boolean; onFail:
     let hovered = -1
     let hovering = false
     let lastPointer: { x: number; y: number } | null = null
-    let idlePaused = pausedRef.current
     let idleTime = 0
     let idleWeight = 0
     let frame = 0
@@ -146,7 +138,7 @@ export default function HiveScene({ paused, onFail }: { paused: boolean; onFail:
         else moving = true
       }
 
-      const idleTarget = introDone && !reduced && !idlePaused && !hovering ? 1 : 0
+      const idleTarget = introDone && !reduced && !hovering ? 1 : 0
       idleWeight = reduced ? 0 : damp(idleWeight, idleTarget, IDLE_LAMBDA, dt)
       if (isSettled(idleWeight, idleTarget)) idleWeight = idleTarget
       if (idleWeight > 0 || idleTarget > 0) {
@@ -202,11 +194,7 @@ export default function HiveScene({ paused, onFail }: { paused: boolean; onFail:
       lineMaterial.color.setHex(next.edge)
       requestRender()
     }
-    const setPaused = (next: boolean) => {
-      idlePaused = next
-      requestRender()
-    }
-    handleRef.current = { setColors, setPaused }
+    handleRef.current = { setColors }
     if (colorsRef.current) setColors(colorsRef.current)
 
     const followPointer = (x: number, y: number) => {

@@ -1,11 +1,8 @@
 import {
   CalendarCheck2,
-  Globe,
   KanbanSquare,
   Newspaper,
   QrCode,
-  UserCog,
-  UserRound,
   UsersRound,
   Wallet,
   type LucideIcon,
@@ -13,7 +10,7 @@ import {
 
 export interface LandingItem {
   icon: LucideIcon
-  label?: string
+  label: string
   title: string
   text: string
 }
@@ -21,8 +18,6 @@ export interface LandingItem {
 export const landingSections = [
   { id: 'intro', label: 'Giới thiệu' },
   { id: 'features', label: 'Tính năng' },
-  { id: 'steps', label: 'Cách bắt đầu' },
-  { id: 'audiences', label: 'Dành cho ai' },
 ] as const
 
 export const features: readonly LandingItem[] = [
@@ -61,49 +56,5 @@ export const features: readonly LandingItem[] = [
     label: 'Tin tức',
     title: 'Giới thiệu CLB với người ngoài',
     text: 'CLB có trang công khai riêng để đăng tin, sự kiện mở cho khách và đợt tuyển thành viên. Nhờ vậy, người quan tâm hiểu CLB trước khi xin vào.',
-  },
-]
-
-export const moreModules: readonly string[] = [
-  'Tài liệu',
-  'Tài sản',
-  'Tuyển thành viên',
-  'Nhiệm kỳ và bàn giao',
-  'Điểm đóng góp',
-  'Báo cáo',
-  'Lịch hoạt động',
-  'Thông báo',
-]
-
-export const steps: readonly Pick<LandingItem, 'title' | 'text'>[] = [
-  {
-    title: 'Tạo tài khoản',
-    text: 'Bạn điền thông tin và đăng ký bằng email. Sau đó, bạn bấm liên kết xác thực trong hộp thư là dùng được tài khoản.',
-  },
-  {
-    title: 'Lập hoặc gia nhập CLB',
-    text: 'Nếu lập CLB mới, bạn thành chủ nhiệm và có sẵn các chức vụ mẫu để chỉnh. Nếu CLB đã có trên Clubee, bạn gửi yêu cầu gia nhập, nhận lời mời hoặc nộp đơn tuyển.',
-  },
-  {
-    title: 'Vận hành hằng ngày',
-    text: 'Khi đã có thành viên, CLB mở buổi sinh hoạt, giao việc và ghi sổ quỹ ngay trên Clubee. Đến kỳ báo cáo, số liệu được tổng hợp từ chính những việc đó.',
-  },
-]
-
-export const audiences: readonly LandingItem[] = [
-  {
-    icon: UserCog,
-    title: 'Ban chủ nhiệm, trưởng ban',
-    text: 'Ban chủ nhiệm duyệt thành viên, sự kiện và khoản chi, còn trưởng ban giao việc và theo dõi ban mình. Khi cần báo cáo, số liệu đã có sẵn để xuất ra Excel hoặc PDF.',
-  },
-  {
-    icon: UserRound,
-    title: 'Thành viên',
-    text: 'Việc được giao và lịch hoạt động từ mọi CLB bạn tham gia nằm chung một chỗ. Đến buổi sinh hoạt, bạn quét mã QR để điểm danh, sau đó xem được điểm đóng góp của mình.',
-  },
-  {
-    icon: Globe,
-    title: 'Khách',
-    text: 'Bạn xem được trang công khai của các CLB mà không cần tài khoản. Nếu muốn dự sự kiện mở cho khách, bạn chỉ cần để lại họ tên cùng email hoặc số điện thoại.',
   },
 ]
