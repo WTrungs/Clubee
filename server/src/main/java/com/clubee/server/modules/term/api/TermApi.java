@@ -13,4 +13,6 @@ public interface TermApi {
 
 	List<TermView> listByClub(UUID clubId);
 
+	Optional<TermView> findById(UUID clubId, UUID termId);
+
 }

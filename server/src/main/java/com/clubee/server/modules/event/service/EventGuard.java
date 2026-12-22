@@ -121,7 +121,7 @@ class EventGuard {
 
 	boolean isOrganizer(Event event, UUID accountId) {
 		return isEventLead(event, accountId)
-			|| accessOf(event.getClubId(), accountId).isBoardMember()
+			|| (isActiveMember(event.getClubId(), accountId) && accessOf(event.getClubId(), accountId).isBoardMember())
 			|| isEventStaff(event.getId(), accountId);
 	}
 

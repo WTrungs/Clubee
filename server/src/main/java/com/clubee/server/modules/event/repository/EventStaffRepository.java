@@ -23,6 +23,8 @@ public interface EventStaffRepository extends Repository<EventStaff, UUID> {
 
 	List<EventStaff> findByAccountIdAndLeftAtIsNull(UUID accountId);
 
+	List<EventStaff> findByEventIdAndSourceClubIdAndLeftAtIsNull(UUID eventId, UUID sourceClubId);
+
 	long countBySubcommitteeIdAndLeftAtIsNull(UUID subcommitteeId);
 
 }

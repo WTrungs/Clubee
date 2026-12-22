@@ -31,6 +31,9 @@ public class EventStaff extends BaseEntity {
 	@Column(name = "kind", nullable = false, length = 20, updatable = false)
 	private EventStaffKind kind;
 
+	@Column(name = "source_club_id", updatable = false)
+	private UUID sourceClubId;
+
 	@Column(name = "over_quota", nullable = false, updatable = false)
 	private boolean overQuota;
 
@@ -57,8 +60,24 @@ public class EventStaff extends BaseEntity {
 		return staff;
 	}
 
+	public static EventStaff joinCoHost(
+			UUID eventId,
+			UUID subcommitteeId,
+			UUID accountId,
+			UUID sourceClubId,
+			boolean overQuota,
+			Instant joinedAt) {
+		EventStaff staff = join(eventId, subcommitteeId, accountId, EventStaffKind.CO_HOST, overQuota, joinedAt);
+		staff.sourceClubId = sourceClubId;
+		return staff;
+	}
+
 	public boolean isActive() {
 		return leftAt == null;
+	}
+
+	public void leave(Instant at) {
+		this.leftAt = at;
 	}
 
 }

@@ -39,6 +39,12 @@ class TermService implements TermApi {
 		return termRepository.findByClubIdOrderByStartOnDesc(clubId).stream().map(TermService::toView).toList();
 	}
 
+	@Override
+	@Transactional(readOnly = true)
+	public Optional<TermView> findById(UUID clubId, UUID termId) {
+		return termRepository.findByIdAndClubId(termId, clubId).map(TermService::toView);
+	}
+
 	private static TermView toView(Term term) {
 		return new TermView(term.getId(), term.getClubId(), term.getName(), term.getStartOn(), term.getEndOn(),
 			term.getStatus());

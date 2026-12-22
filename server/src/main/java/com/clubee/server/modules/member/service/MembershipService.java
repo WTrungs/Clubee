@@ -62,6 +62,14 @@ class MembershipService implements MembershipQuery, MembershipProvisioning {
 
 	@Override
 	@Transactional(readOnly = true)
+	public List<MembershipView> findRosterByClub(UUID clubId) {
+		return membershipRepository.findByClubIdAndStatusIn(clubId, MemberStatus.ROSTER).stream()
+			.map(MembershipService::toView)
+			.toList();
+	}
+
+	@Override
+	@Transactional(readOnly = true)
 	public long countRoster(UUID clubId) {
 		return membershipRepository.countByClubIdAndStatusIn(clubId, MemberStatus.ROSTER);
 	}
