@@ -7,6 +7,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.clubee.server.common.config.ClockConfig;
+import com.clubee.server.common.security.ClubMutationLock;
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipQuery;
 import com.clubee.server.modules.member.api.MembershipView;
@@ -60,6 +61,8 @@ class ClubAccessServiceTest {
 
 	@Mock
 	private ClubRoleRepository clubRoles;
+
+	@Mock private ClubMutationLock clubMutationLock;
 
 	@Test
 	void customRoleRequiresValidClubActiveCustomRoleAndScope() {
@@ -132,6 +135,10 @@ class ClubAccessServiceTest {
 		when(clubRoles.findByClubIdAndTemplateKeyAndArchivedAtIsNull(CLUB_ID, PositionRole.PRESIDENT)).thenReturn(Optional.of(role));
 
 		PositionView view = serviceOn(TERM_START).assignFounder(CLUB_ID, ACCOUNT_ID, TERM_START, TERM_END);
+		var order = org.mockito.Mockito.inOrder(clubMutationLock, clubRoles, positionRepository);
+		order.verify(clubMutationLock).acquire(CLUB_ID);
+		order.verify(clubRoles).findByClubIdAndTemplateKeyAndArchivedAtIsNull(CLUB_ID, PositionRole.PRESIDENT);
+		order.verify(positionRepository).saveAndFlush(any());
 
 		ArgumentCaptor<PositionAssignment> saved = ArgumentCaptor.forClass(PositionAssignment.class);
 		verify(positionRepository).saveAndFlush(saved.capture());
@@ -140,6 +147,14 @@ class ClubAccessServiceTest {
 		assertThat(saved.getValue().getAssignedBy()).isEqualTo(ACCOUNT_ID);
 		assertThat(view.id()).isNotNull();
 		assertThat(view.endOn()).isEqualTo(TERM_END);
+	}
+
+	@Test
+	void initializeRolesAcquiresClubLockFirst() {
+		serviceOn(TERM_START).initializeRoles(CLUB_ID);
+		var order = org.mockito.Mockito.inOrder(clubMutationLock, roleProvisioning);
+		order.verify(clubMutationLock).acquire(CLUB_ID);
+		order.verify(roleProvisioning).initialize(CLUB_ID);
 	}
 
 	@Test
@@ -290,7 +305,7 @@ class ClubAccessServiceTest {
 
 	private ClubAccessService serviceOn(LocalDate today) {
 		Clock clock = Clock.fixed(today.atStartOfDay(ClockConfig.ZONE).plusHours(9).toInstant(), ClockConfig.ZONE);
-		return new ClubAccessService(positionRepository, membershipQuery, termApi, clock, roleProvisioning, clubRoles);
+		return new ClubAccessService(positionRepository, membershipQuery, termApi, clock, roleProvisioning, clubRoles, clubMutationLock);
 	}
 
 	private void givenPositions(PositionAssignment... positions) {

@@ -1,0 +1,63 @@
+package com.clubee.server.modules.org.controller;
+
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.clubee.server.common.config.SecurityConfig;
+import com.clubee.server.common.exception.ProblemFactory;
+import com.clubee.server.common.security.CurrentUser;
+import com.clubee.server.common.security.ProblemAccessDeniedHandler;
+import com.clubee.server.common.security.ProblemAuthenticationEntryPoint;
+import com.clubee.server.common.security.ProblemResponseWriter;
+import com.clubee.server.common.security.SessionAuthenticator;
+import com.clubee.server.modules.org.service.RoleManagementService;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+
+@WebMvcTest(RoleController.class)
+@Import({SecurityConfig.class, ProblemFactory.class, ProblemResponseWriter.class,
+	ProblemAuthenticationEntryPoint.class, ProblemAccessDeniedHandler.class, SessionAuthenticator.class})
+class RoleControllerTest {
+
+	@Autowired private MockMvc mvc;
+	@MockitoBean private RoleManagementService service;
+	private final UUID clubId = UUID.randomUUID();
+
+	@Test
+	void rejectsAnonymousAndMissingCsrf() throws Exception {
+		mvc.perform(post("/api/v1/clubs/{clubId}/roles", clubId).with(csrf()))
+			.andExpect(status().isUnauthorized());
+		mvc.perform(post("/api/v1/clubs/{clubId}/roles", clubId).with(user()))
+			.andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CSRF"));
+		verifyNoInteractions(service);
+	}
+
+	@Test
+	void validatesRequest() throws Exception {
+		mvc.perform(post("/api/v1/clubs/{clubId}/roles", clubId).with(user()).with(csrf())
+			.contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"x\",\"color\":\"red\",\"level\":0}"))
+			.andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION"));
+		mvc.perform(post("/api/v1/clubs/{clubId}/roles", clubId).with(user()).with(csrf())
+			.contentType(MediaType.APPLICATION_JSON)
+			.content("{\"name\":\"Cố vấn\",\"color\":\"blue\",\"level\":3,\"scopeType\":\"INVALID\",\"permissions\":[]}"))
+			.andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION"));
+		verifyNoInteractions(service);
+	}
+
+	private RequestPostProcessor user() {
+		CurrentUser principal = new CurrentUser(UUID.randomUUID(), "USER");
+		return authentication(new UsernamePasswordAuthenticationToken(principal, null, principal.authorities()));
+	}
+}

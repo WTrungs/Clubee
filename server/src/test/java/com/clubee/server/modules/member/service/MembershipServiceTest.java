@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.clubee.server.modules.member.api.MemberStatus;
+import com.clubee.server.common.security.ClubMutationLock;
 import com.clubee.server.modules.member.api.MembershipView;
 import com.clubee.server.modules.member.entity.Membership;
 import com.clubee.server.modules.member.repository.MembershipRepository;
@@ -36,12 +37,13 @@ class MembershipServiceTest {
 
 	@Mock
 	private MembershipRepository membershipRepository;
+	@Mock private ClubMutationLock clubMutationLock;
 
 	private MembershipService service;
 
 	@BeforeEach
 	void setUp() {
-		service = new MembershipService(membershipRepository);
+		service = new MembershipService(membershipRepository, clubMutationLock);
 	}
 
 	@Test
@@ -49,6 +51,9 @@ class MembershipServiceTest {
 		when(membershipRepository.saveAndFlush(any())).thenAnswer(invocation -> withId(invocation.getArgument(0)));
 
 		MembershipView view = service.addFounder(CLUB_ID, ACCOUNT_ID, TODAY);
+		var order = org.mockito.Mockito.inOrder(clubMutationLock, membershipRepository);
+		order.verify(clubMutationLock).acquire(CLUB_ID);
+		order.verify(membershipRepository).saveAndFlush(any());
 
 		ArgumentCaptor<Membership> saved = ArgumentCaptor.forClass(Membership.class);
 		verify(membershipRepository).saveAndFlush(saved.capture());

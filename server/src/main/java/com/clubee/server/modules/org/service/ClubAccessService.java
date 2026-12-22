@@ -1,5 +1,6 @@
 package com.clubee.server.modules.org.service;
 
+import com.clubee.server.common.security.ClubMutationLock;
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipQuery;
 import com.clubee.server.modules.member.api.MembershipView;
@@ -43,25 +44,31 @@ class ClubAccessService implements ClubAccess {
 
 	private final ClubRoleRepository clubRoles;
 
+	private final ClubMutationLock clubMutationLock;
+
 	ClubAccessService(PositionAssignmentRepository positionRepository, MembershipQuery membershipQuery,
-		TermApi termApi, Clock clock, RoleProvisioningService roleProvisioning, ClubRoleRepository clubRoles) {
+		TermApi termApi, Clock clock, RoleProvisioningService roleProvisioning, ClubRoleRepository clubRoles,
+		ClubMutationLock clubMutationLock) {
 		this.positionRepository = positionRepository;
 		this.membershipQuery = membershipQuery;
 		this.termApi = termApi;
 		this.clock = clock;
 		this.roleProvisioning = roleProvisioning;
 		this.clubRoles = clubRoles;
+		this.clubMutationLock = clubMutationLock;
 	}
 
 	@Override
 	@Transactional
 	public void initializeRoles(UUID clubId) {
+		clubMutationLock.acquire(clubId);
 		roleProvisioning.initialize(clubId);
 	}
 
 	@Override
 	@Transactional
 	public PositionView assignFounder(UUID clubId, UUID accountId, LocalDate startOn, LocalDate endOn) {
+		clubMutationLock.acquire(clubId);
 		UUID roleId = clubRoles.findByClubIdAndTemplateKeyAndArchivedAtIsNull(clubId, PositionRole.PRESIDENT)
 			.orElseThrow(() -> new IllegalStateException("Missing president role"))
 			.getId();

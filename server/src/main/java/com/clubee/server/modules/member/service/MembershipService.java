@@ -1,5 +1,6 @@
 package com.clubee.server.modules.member.service;
 
+import com.clubee.server.common.security.ClubMutationLock;
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipProvisioning;
 import com.clubee.server.modules.member.api.MembershipQuery;
@@ -19,9 +20,11 @@ import org.springframework.transaction.annotation.Transactional;
 class MembershipService implements MembershipQuery, MembershipProvisioning {
 
 	private final MembershipRepository membershipRepository;
+	private final ClubMutationLock clubMutationLock;
 
-	MembershipService(MembershipRepository membershipRepository) {
+	MembershipService(MembershipRepository membershipRepository, ClubMutationLock clubMutationLock) {
 		this.membershipRepository = membershipRepository;
+		this.clubMutationLock = clubMutationLock;
 	}
 
 	@Override
@@ -84,6 +87,7 @@ class MembershipService implements MembershipQuery, MembershipProvisioning {
 	@Override
 	@Transactional
 	public MembershipView addFounder(UUID clubId, UUID accountId, LocalDate joinedOn) {
+		clubMutationLock.acquire(clubId);
 		return toView(membershipRepository.saveAndFlush(Membership.founder(clubId, accountId, joinedOn)));
 	}
 

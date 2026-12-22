@@ -17,6 +17,8 @@ import com.clubee.server.modules.org.entity.ClubRole;
 import com.clubee.server.modules.org.entity.ClubRolePermission;
 import com.clubee.server.modules.org.entity.PositionAssignment;
 import com.clubee.server.modules.org.entity.ScopeType;
+import com.clubee.server.modules.org.dto.CreateRoleRequest;
+import com.clubee.server.modules.org.service.RoleManagementService;
 import com.clubee.server.modules.org.repository.ClubRoleRepository;
 import com.clubee.server.modules.org.repository.ClubRolePermissionRepository;
 import com.clubee.server.modules.org.repository.PositionAssignmentRepository;
@@ -26,6 +28,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Set;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -64,6 +67,27 @@ class OrgIT {
 
 	@Autowired
 	private ClubPermissionQuery clubPermissionQuery;
+
+	@Autowired
+	private RoleManagementService roleManagementService;
+
+	@Test
+	void createsCustomRoleAndAuditInDatabase() {
+		UUID club = UUID.randomUUID();
+		UUID person = UUID.randomUUID();
+		LocalDate today = LocalDate.now(clock);
+		membershipProvisioning.addFounder(club, person, today);
+		TermView term = termApi.startFirstTerm(club, today, person);
+		clubAccess.initializeRoles(club);
+		clubAccess.assignFounder(club, person, today, term.endOn());
+		var result = roleManagementService.create(club, person,
+			new CreateRoleRequest("Cố vấn", "blue", 3, "CLUB", List.of("MEM-01")));
+		assertThat(clubRoles.findByClubIdAndIdIn(club, Set.of(result.id()))).hasSize(1);
+		assertThat(rolePermissions.findByRoleIdIn(Set.of(result.id()))).extracting(ClubRolePermission::getPermissionCode)
+			.containsExactly("MEM-01");
+		assertThat(jdbcTemplate.queryForObject("select count(*) from business_audit_log where target_id = ? and action = ?",
+			Integer.class, result.id(), "CREATE_ROLE")).isEqualTo(1);
+	}
 
 	@Test
 	void storedRolesGivePermissionSourcesForActiveMember() {
