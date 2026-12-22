@@ -2,7 +2,6 @@ package com.clubee.server.modules.event.service;
 
 import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.common.exception.ErrorCode;
-import com.clubee.server.modules.event.entity.EventStaffKind;
 import com.clubee.server.modules.event.repository.EventRepository;
 import com.clubee.server.modules.event.repository.EventSubcommitteeRepository;
 import com.clubee.server.modules.event.repository.EventStaffRepository;
@@ -31,6 +30,7 @@ class EventRoleHolderQueryImpl implements EventRoleHolderQuery {
 	private final EventStaffRepository staff;
 	private final MembershipQuery memberships;
 	private final Clock clock;
+	private final EventStaffEligibility eligibility;
 
 	@Override
 	@Transactional(readOnly = true)
@@ -54,15 +54,11 @@ class EventRoleHolderQueryImpl implements EventRoleHolderQuery {
 		var currentStaff = staff.findByEventIdInAndLeftAtIsNull(ids);
 		for (var sub : subcommittees.findByEventIdInOrderByCreatedAtAscIdAsc(ids)) {
 			UUID lead = sub.getLeadAccountId();
-			if (lead != null && !working.contains(lead) && currentStaff.stream().anyMatch(person ->
-				lead.equals(person.getAccountId()) && sub.getId().equals(person.getSubcommitteeId())
-					&& person.getKind() == EventStaffKind.MEMBER)
-				&& memberships.findCurrent(clubId, lead).isEmpty()) {
-				throw new BusinessException(ErrorCode.FORBIDDEN);
-			}
-			if (lead != null && working.contains(lead) && currentStaff.stream().anyMatch(person ->
-				lead.equals(person.getAccountId()) && sub.getId().equals(person.getSubcommitteeId())
-					&& person.getKind() == EventStaffKind.MEMBER)) {
+			if (lead == null) continue;
+			var candidates = currentStaff.stream().filter(person -> lead.equals(person.getAccountId())
+				&& sub.getId().equals(person.getSubcommitteeId())).toList();
+			if (candidates.size() != 1) throw new BusinessException(ErrorCode.FORBIDDEN);
+			if (eligibility.canLead(clubId, sub.getEventId(), candidates.getFirst())) {
 				result.add(new EventRoleHolderView(PositionRole.SUBCOMMITTEE_LEAD, lead));
 			}
 		}

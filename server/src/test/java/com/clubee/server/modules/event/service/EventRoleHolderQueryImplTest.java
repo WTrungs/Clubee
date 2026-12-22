@@ -15,6 +15,7 @@ import com.clubee.server.modules.event.entity.EventStaffKind;
 import com.clubee.server.modules.event.repository.EventRepository;
 import com.clubee.server.modules.event.repository.EventSubcommitteeRepository;
 import com.clubee.server.modules.event.repository.EventStaffRepository;
+import com.clubee.server.modules.event.repository.EventCoHostRepository;
 import com.clubee.server.modules.member.api.MembershipQuery;
 import com.clubee.server.modules.member.api.MembershipView;
 import com.clubee.server.modules.member.api.MemberStatus;
@@ -37,6 +38,7 @@ class EventRoleHolderQueryImplTest {
 	@Mock EventSubcommitteeRepository subcommittees;
 	@Mock EventStaffRepository staff;
 	@Mock MembershipQuery memberships;
+	@Mock EventCoHostRepository invitations;
 	private final UUID club = UUID.randomUUID();
 	private final UUID person = UUID.randomUUID();
 	private final Instant now = Instant.parse("2026-06-01T05:00:00Z");
@@ -61,12 +63,18 @@ class EventRoleHolderQueryImplTest {
 			new MembershipView(UUID.randomUUID(), club, person, MemberStatus.PROBATION, LocalDate.of(2026, 1, 1))));
 		when(staff.findByEventIdInAndLeftAtIsNull(any())).thenReturn(List.of(
 			EventStaff.join(event.getId(), sub.getId(), person, EventStaffKind.MEMBER, false, now)));
+		when(memberships.findCurrent(club, person)).thenReturn(java.util.Optional.of(
+			new MembershipView(UUID.randomUUID(), club, person, MemberStatus.PROBATION, LocalDate.of(2026, 1, 1))));
 		assertThat(service().findByClub(club)).extracting(item -> item.role())
 			.containsExactly(PositionRole.EVENT_LEAD, PositionRole.SUBCOMMITTEE_LEAD);
 		when(staff.findByEventIdInAndLeftAtIsNull(any())).thenReturn(List.of(
 			EventStaff.join(event.getId(), sub.getId(), person, EventStaffKind.COLLABORATOR, false, now)));
 		assertThat(service().findByClub(club)).extracting(item -> item.role()).containsExactly(PositionRole.EVENT_LEAD);
 		when(memberships.findWorkingByClub(club)).thenReturn(List.of());
+		when(staff.findByEventIdInAndLeftAtIsNull(any())).thenReturn(List.of(
+			EventStaff.join(event.getId(), sub.getId(), person, EventStaffKind.MEMBER, false, now)));
+		when(memberships.findCurrent(club, person)).thenReturn(java.util.Optional.of(
+			new MembershipView(UUID.randomUUID(), club, person, MemberStatus.ON_LEAVE, LocalDate.of(2026, 1, 1))));
 		assertThat(service().findByClub(club)).isEmpty();
 	}
 
@@ -92,6 +100,7 @@ class EventRoleHolderQueryImplTest {
 	}
 
 	private EventRoleHolderQueryImpl service() {
-		return new EventRoleHolderQueryImpl(events, subcommittees, staff, memberships, Clock.fixed(now, ZoneOffset.UTC));
+		return new EventRoleHolderQueryImpl(events, subcommittees, staff, memberships, Clock.fixed(now, ZoneOffset.UTC),
+			new EventStaffEligibility(invitations, memberships));
 	}
 }

@@ -2,6 +2,7 @@ package com.clubee.server.modules.event.service;
 
 import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.common.exception.ErrorCode;
+import com.clubee.server.common.security.ClubMutationLock;
 import com.clubee.server.modules.event.dto.AddCollaboratorRequest;
 import com.clubee.server.modules.event.dto.AddSubcommitteeMemberRequest;
 import com.clubee.server.modules.event.dto.CreateSubcommitteeRequest;
@@ -14,6 +15,9 @@ import com.clubee.server.modules.event.entity.Event;
 import com.clubee.server.modules.event.entity.EventStaff;
 import com.clubee.server.modules.event.entity.EventStaffKind;
 import com.clubee.server.modules.event.entity.EventSubcommittee;
+import com.clubee.server.modules.event.entity.EventCoHost;
+import com.clubee.server.modules.event.entity.CoHostStatus;
+import com.clubee.server.modules.event.repository.EventCoHostRepository;
 import com.clubee.server.modules.event.repository.EventRepository;
 import com.clubee.server.modules.event.repository.EventStaffRepository;
 import com.clubee.server.modules.event.repository.EventSubcommitteeRepository;
@@ -52,6 +56,9 @@ public class EventSubcommitteeService {
 	private final EventGuard guard;
 
 	private final Clock clock;
+	private final EventCoHostRepository coHosts;
+	private final EventStaffEligibility eligibility;
+	private final ClubMutationLock locks;
 
 	@Transactional(readOnly = true)
 	public List<SubcommitteeResponse> list(UUID clubId, UUID eventId, UUID viewerId) {
@@ -83,6 +90,7 @@ public class EventSubcommitteeService {
 
 	@Transactional
 	public SubcommitteeResponse create(UUID clubId, UUID eventId, UUID actorId, CreateSubcommitteeRequest request) {
+		locks.acquire(clubId);
 		guard.requireRosterMember(clubId, actorId);
 		Event event = eventRepository.findByIdAndClubIdForUpdate(eventId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.EVENT_NOT_FOUND));
@@ -140,6 +148,11 @@ public class EventSubcommitteeService {
 
 	@Transactional(readOnly = true)
 	public List<StaffCandidateResponse> listStaffCandidates(UUID clubId, UUID eventId, UUID viewerId, String q) {
+		return listStaffCandidates(clubId, eventId, viewerId, q, null);
+	}
+
+	@Transactional(readOnly = true)
+	public List<StaffCandidateResponse> listStaffCandidates(UUID clubId, UUID eventId, UUID viewerId, String q, UUID coHostId) {
 		guard.requireRosterMember(clubId, viewerId);
 		Event event = eventRepository.findByIdAndClubId(eventId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.EVENT_NOT_FOUND));
@@ -148,12 +161,17 @@ public class EventSubcommitteeService {
 		if (!guard.canManageEventStaff(event, viewerId) && !leadsAnySub) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.event.forbidden.staff");
 		}
-		return eventService.searchWorkingMembers(clubId, q);
+		if (coHostId == null) return eventService.searchWorkingMembers(clubId, q);
+		if (!guard.canManageEventStaff(event, viewerId)) throw new BusinessException(ErrorCode.FORBIDDEN);
+		var invitation = accepted(eventId, coHostId);
+		return eventService.searchWorkingMembers(invitation.getGuestClubId(), q).stream()
+			.filter(person -> !guard.hasCurrentMembership(clubId, person.id())).toList();
 	}
 
 	@Transactional
 	public SubcommitteeResponse addMember(
 			UUID clubId, UUID eventId, UUID subcommitteeId, UUID actorId, AddSubcommitteeMemberRequest request) {
+		locks.acquire(clubId);
 		guard.requireRosterMember(clubId, actorId);
 		Event event = eventRepository.findByIdAndClubIdForUpdate(eventId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.EVENT_NOT_FOUND));
@@ -172,6 +190,14 @@ public class EventSubcommitteeService {
 				.withDetail("error.event.validation")
 				.withFieldError("userId", "Chọn người cần thêm.");
 		}
+		if (request.coHostId() != null) {
+			if (!guard.canManageEventStaff(event, actorId)) throw new BusinessException(ErrorCode.FORBIDDEN);
+			var invitation = accepted(eventId, request.coHostId());
+			if (guard.hasCurrentMembership(clubId, targetId) || !guard.isActiveMember(invitation.getGuestClubId(), targetId)) {
+				throw new BusinessException(ErrorCode.NOT_ELIGIBLE);
+			}
+			return saveStaffAndBuildResponse(event, sub, targetId, EventStaffKind.CO_HOST, actorId, now, invitation);
+		}
 		if (!guard.isActiveMember(clubId, targetId)) {
 			throw new BusinessException(ErrorCode.NOT_ELIGIBLE);
 		}
@@ -181,6 +207,7 @@ public class EventSubcommitteeService {
 	@Transactional
 	public SubcommitteeResponse addCollaborator(
 			UUID clubId, UUID eventId, UUID subcommitteeId, UUID actorId, AddCollaboratorRequest request) {
+		locks.acquire(clubId);
 		guard.requireRosterMember(clubId, actorId);
 		Event event = eventRepository.findByIdAndClubIdForUpdate(eventId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.EVENT_NOT_FOUND));
@@ -210,6 +237,7 @@ public class EventSubcommitteeService {
 	@Transactional
 	public SubcommitteeResponse setLead(
 			UUID clubId, UUID eventId, UUID subcommitteeId, UUID actorId, SetSubcommitteeLeadRequest request) {
+		locks.acquire(clubId);
 		guard.requireRosterMember(clubId, actorId);
 		Event event = eventRepository.findByIdAndClubIdForUpdate(eventId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.EVENT_NOT_FOUND));
@@ -241,7 +269,7 @@ public class EventSubcommitteeService {
 			.filter(m -> m.getAccountId().equals(targetId))
 			.findFirst()
 			.orElse(null);
-		if (targetStaff == null || targetStaff.getKind() != EventStaffKind.MEMBER || !guard.isActiveMember(clubId, targetId)) {
+		if (targetStaff == null || !eligibility.canLead(clubId, eventId, targetStaff)) {
 			throw new BusinessException(ErrorCode.NOT_ELIGIBLE);
 		}
 		boolean leadsOther = subcommitteeRepository.findByEventIdOrderByCreatedAtAscIdAsc(eventId).stream()
@@ -258,16 +286,33 @@ public class EventSubcommitteeService {
 
 	private SubcommitteeResponse saveStaffAndBuildResponse(
 			Event event, EventSubcommittee sub, UUID targetId, EventStaffKind kind, UUID actorId, Instant now) {
+		return saveStaffAndBuildResponse(event, sub, targetId, kind, actorId, now, null);
+	}
+
+	private SubcommitteeResponse saveStaffAndBuildResponse(
+			Event event, EventSubcommittee sub, UUID targetId, EventStaffKind kind, UUID actorId, Instant now, EventCoHost invitation) {
 		if (staffRepository.findBySubcommitteeIdAndAccountIdAndLeftAtIsNull(sub.getId(), targetId).isPresent()) {
 			throw new BusinessException(ErrorCode.ALREADY_STAFF);
 		}
 		long currentCount = staffRepository.countBySubcommitteeIdAndLeftAtIsNull(sub.getId());
 		boolean overQuota = sub.getQuota() != null && currentCount >= sub.getQuota();
-		staffRepository.save(EventStaff.join(event.getId(), sub.getId(), targetId, kind, overQuota, now));
+		staffRepository.save(invitation == null ? EventStaff.join(event.getId(), sub.getId(), targetId, kind, overQuota, now)
+			: EventStaff.coHost(event.getId(), sub.getId(), targetId, invitation, overQuota, now));
 		List<EventStaff> members = staffRepository.findBySubcommitteeIdAndLeftAtIsNull(sub.getId());
 		Map<UUID, EventPersonRef> people = guard.personRefsOf(
 			members.stream().map(EventStaff::getAccountId).collect(Collectors.toSet()));
 		return toResponse(event, sub, members, people, actorId, now);
+	}
+
+	private EventCoHost accepted(UUID eventId, UUID coHostId) {
+		return coHosts.findByIdAndEventId(coHostId, eventId)
+			.filter(invitation -> invitation.getStatus() == CoHostStatus.ACCEPTED)
+			.orElseThrow(() -> new BusinessException(ErrorCode.CO_HOST_NOT_ACTIVE));
+	}
+
+	private String homeClubName(EventStaff person) {
+		return person.getCoHostId() == null ? null : coHosts.findByIdAndEventId(person.getCoHostId(), person.getEventId())
+			.map(EventCoHost::getGuestClubName).orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN));
 	}
 
 	private SubcommitteeResponse toResponse(
@@ -283,7 +328,7 @@ public class EventSubcommitteeService {
 				people.getOrDefault(s.getAccountId(), new EventPersonRef(s.getAccountId(), "")).fullName(),
 				null,
 				s.getKind().name(),
-				null,
+				homeClubName(s),
 				s.isOverQuota()))
 			.toList();
 
@@ -302,6 +347,9 @@ public class EventSubcommitteeService {
 		if (active && guard.canManageEventStaff(event, viewerId)) {
 			actions.add("ADD_COLLABORATOR");
 			actions.add("SET_LEAD");
+			if (!coHosts.findByEventIdInAndStatus(List.of(event.getId()), CoHostStatus.ACCEPTED).isEmpty()) {
+				actions.add("ADD_CO_HOST_STAFF");
+			}
 		}
 		return new SubcommitteeResponse(
 			sub.getId(), sub.getName(), sub.getDescription(), sub.getQuota(), lead, members, List.copyOf(actions));
