@@ -34,14 +34,23 @@ public class StoredFile extends BaseEntity {
 	@Column(name = "object_key", nullable = false, updatable = false, length = 200)
 	private String objectKey;
 
+	@Column(name = "original_name", updatable = false, length = 255)
+	private String originalName;
+
 	public static StoredFile of(FileCategory category, UUID ownerAccountId, String contentType, long sizeBytes,
 			String objectKey) {
+		return of(category, ownerAccountId, contentType, sizeBytes, objectKey, null);
+	}
+
+	public static StoredFile of(FileCategory category, UUID ownerAccountId, String contentType, long sizeBytes,
+			String objectKey, String originalName) {
 		StoredFile file = new StoredFile();
 		file.category = category;
 		file.ownerAccountId = ownerAccountId;
 		file.contentType = contentType;
 		file.sizeBytes = sizeBytes;
 		file.objectKey = objectKey;
+		file.originalName = originalName;
 		return file;
 	}
 
