@@ -2,11 +2,17 @@ package com.clubee.server.modules.asset.controller;
 
 import com.clubee.server.common.response.PageResponse;
 import com.clubee.server.common.security.CurrentUser;
+import com.clubee.server.modules.asset.dto.ApproveLoanRequest;
 import com.clubee.server.modules.asset.dto.AssetLoanResponse;
+import com.clubee.server.modules.asset.dto.AssetMemberOptionResponse;
 import com.clubee.server.modules.asset.dto.CreateLoanRequest;
 import com.clubee.server.modules.asset.dto.LoanDecisionRequest;
+import com.clubee.server.modules.asset.dto.LoanProgramOptionResponse;
 import com.clubee.server.modules.asset.dto.ReturnLoanRequest;
+import com.clubee.server.modules.asset.dto.WithdrawLoanRequest;
 import com.clubee.server.modules.asset.service.AssetLoanService;
+import com.clubee.server.modules.asset.service.AssetOptionService;
+import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -27,6 +33,23 @@ public class AssetLoanController {
 
 	private final AssetLoanService loanService;
 
+	private final AssetOptionService optionService;
+
+	@GetMapping("/asset-custodian-candidates")
+	List<AssetMemberOptionResponse> custodianCandidates(
+			@AuthenticationPrincipal CurrentUser user,
+			@PathVariable UUID clubId,
+			@RequestParam(required = false) String q) {
+		return optionService.custodianCandidates(clubId, user.id(), q);
+	}
+
+	@GetMapping("/asset-loan-programs")
+	List<LoanProgramOptionResponse> loanPrograms(
+			@AuthenticationPrincipal CurrentUser user,
+			@PathVariable UUID clubId) {
+		return optionService.loanPrograms(clubId, user.id());
+	}
+
 	@PostMapping("/assets/{assetId}/loans")
 	@ResponseStatus(HttpStatus.CREATED)
 	AssetLoanResponse requestLoan(
@@ -45,9 +68,10 @@ public class AssetLoanController {
 			@RequestParam(required = false) String status,
 			@RequestParam(defaultValue = "false") boolean overdue,
 			@RequestParam(required = false) UUID assetId,
+			@RequestParam(required = false) String kind,
 			@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "20") int size) {
-		return loanService.list(clubId, user.id(), mine, status, overdue, assetId, page, size);
+		return loanService.list(clubId, user.id(), mine, status, overdue, assetId, kind, page, size);
 	}
 
 	@GetMapping("/asset-loans/{loanId}")
@@ -63,8 +87,17 @@ public class AssetLoanController {
 			@AuthenticationPrincipal CurrentUser user,
 			@PathVariable UUID clubId,
 			@PathVariable UUID loanId,
-			@RequestBody LoanDecisionRequest request) {
+			@RequestBody ApproveLoanRequest request) {
 		return loanService.approve(clubId, loanId, user.id(), request);
+	}
+
+	@PostMapping("/asset-loans/{loanId}/withdrawal")
+	AssetLoanResponse withdraw(
+			@AuthenticationPrincipal CurrentUser user,
+			@PathVariable UUID clubId,
+			@PathVariable UUID loanId,
+			@RequestBody WithdrawLoanRequest request) {
+		return loanService.withdraw(clubId, loanId, user.id(), request);
 	}
 
 	@PostMapping("/asset-loans/{loanId}/rejection")

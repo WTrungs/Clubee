@@ -13,8 +13,10 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -105,9 +107,23 @@ class EventActivityQueryIT {
 		List<Event> expected = matching(
 			event -> event.getStatus() != EventStatus.CLOSED && event.getStatus() != EventStatus.CANCELLED);
 
-		assertThat(repository.findUnclosedNames(clubId))
+		assertThat(repository.findUnclosedNames(clubId, Set.of()))
 			.containsExactlyElementsOf(expected.stream().map(Event::getName).toList());
-		assertThat(repository.findUnclosedNames(UUID.randomUUID())).isEmpty();
+		assertThat(repository.findUnclosedNames(UUID.randomUUID(), Set.of())).isEmpty();
+	}
+
+	@Test
+	void unclosedNamesKeepCancelledEventsWhoseFundIsNotSettled() {
+		Set<UUID> unsettled = matching(event -> event.getStatus() == EventStatus.CANCELLED).stream()
+			.limit(1)
+			.map(Event::getId)
+			.collect(Collectors.toSet());
+		List<Event> expected = matching(event -> unsettled.contains(event.getId())
+			|| (event.getStatus() != EventStatus.CLOSED && event.getStatus() != EventStatus.CANCELLED));
+
+		assertThat(unsettled).hasSize(1);
+		assertThat(repository.findUnclosedNames(clubId, unsettled))
+			.containsExactlyElementsOf(expected.stream().map(Event::getName).toList());
 	}
 
 	@Test

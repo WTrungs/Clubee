@@ -5,6 +5,7 @@ import com.clubee.server.common.exception.ErrorCode;
 import com.clubee.server.common.exception.FieldErrors;
 import com.clubee.server.common.response.PageResponse;
 import com.clubee.server.common.response.Pages;
+import com.clubee.server.modules.finance.api.FundEvent;
 import com.clubee.server.modules.finance.dto.FundDetailResponse;
 import com.clubee.server.modules.finance.dto.FundSummaryResponse;
 import com.clubee.server.modules.finance.dto.FundTransitionRequest;
@@ -13,8 +14,11 @@ import com.clubee.server.modules.finance.entity.FundKind;
 import com.clubee.server.modules.finance.entity.FundStatus;
 import com.clubee.server.modules.finance.repository.FundRepository;
 import com.clubee.server.modules.org.api.Permission;
+import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -34,6 +38,10 @@ public class FundService {
 
 	private final FinanceViews views;
 
+	private final FundEvents fundEvents;
+
+	private final FundSettlement settlement;
+
 	@Transactional(readOnly = true)
 	public PageResponse<FundSummaryResponse> list(UUID clubId, UUID accountId, String kind, String status, int page,
 		int size) {
@@ -46,24 +54,28 @@ public class FundService {
 			.filter(viewer::canViewFund)
 			.filter(fund -> kindFilter == null || fund.getKind() == kindFilter)
 			.filter(fund -> statusFilter == null || fund.getStatus() == statusFilter)
-			.sorted(Comparator.comparing((Fund fund) -> fund.isGeneral() ? 0 : 1)
-				.thenComparing(Fund::getCreatedAt, Comparator.reverseOrder()))
 			.toList();
-		return Pages.slice(visible, page, size, DEFAULT_PAGE_SIZE, fund -> views.fundSummary(viewer, fund));
+		Map<UUID, FundEvent> events = fundEvents.eventsOf(visible);
+		List<Fund> ordered = visible.stream()
+			.sorted(Comparator.comparing((Fund fund) -> fund.isGeneral() ? 0 : 1)
+				.thenComparing(fund -> startOf(fund, events), Comparator.reverseOrder())
+				.thenComparing(Fund::getId))
+			.toList();
+		return Pages.slice(ordered, page, size, DEFAULT_PAGE_SIZE,
+			fund -> views.fundSummary(viewer, fund, eventOf(fund, events)));
 	}
 
 	@Transactional(readOnly = true)
 	public FundDetailResponse get(UUID clubId, UUID fundId, UUID accountId) {
 		FinanceViewer viewer = gate.enter(clubId, accountId);
 		generalFunds.ensure(clubId);
-		Fund fund = visibleFund(viewer, fundId);
-		return views.fundDetail(viewer, fund);
+		return views.fundDetail(viewer, requireVisible(viewer, fundRepository.findByIdAndClubId(fundId, clubId)));
 	}
 
 	@Transactional
 	public FundDetailResponse transition(UUID clubId, UUID fundId, UUID accountId, FundTransitionRequest request) {
 		FinanceViewer viewer = gate.enterForWrite(clubId, accountId);
-		Fund fund = visibleFund(viewer, fundId);
+		Fund fund = requireVisible(viewer, fundRepository.lockByIdAndClubId(fundId, clubId));
 		if (!"SETTLE".equals(request.action())) {
 			new FieldErrors().add("action", "validation.finance.action.invalid").throwIfAny();
 		}
@@ -71,15 +83,22 @@ public class FundService {
 			FinanceGate.forbid("error.finance.forbidden.settle");
 		}
 		FinanceGate.requireVersion(request.version(), fund.getVersion(), "error.finance.version.fund");
-		String detail = fund.isGeneral() ? "error.finance.settle.generalFund" : "error.finance.settle.noEvent";
-		throw new BusinessException(ErrorCode.INVALID_TRANSITION).withDetail(detail);
+		return views.fundDetail(viewer, settlement.settle(viewer, fund, request.shares()));
 	}
 
-	Fund visibleFund(FinanceViewer viewer, UUID fundId) {
-		Fund fund = fundRepository.findByIdAndClubId(fundId, viewer.clubId())
-			.orElseThrow(() -> new BusinessException(ErrorCode.FUND_NOT_FOUND));
+	private static FundEvent eventOf(Fund fund, Map<UUID, FundEvent> events) {
+		return fund.isGeneral() ? null : events.get(fund.getEventId());
+	}
+
+	private static Instant startOf(Fund fund, Map<UUID, FundEvent> events) {
+		FundEvent event = eventOf(fund, events);
+		return event == null ? Instant.EPOCH : event.startAt();
+	}
+
+	private static Fund requireVisible(FinanceViewer viewer, Optional<Fund> found) {
+		Fund fund = found.orElseThrow(() -> new BusinessException(ErrorCode.FUND_NOT_FOUND));
 		if (!viewer.canViewFund(fund)) {
-			FinanceGate.forbid("error.finance.forbidden.viewEventFund");
+			FinanceGate.forbidFund(fund);
 		}
 		return fund;
 	}

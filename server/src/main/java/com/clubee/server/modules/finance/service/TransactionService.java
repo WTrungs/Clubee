@@ -22,6 +22,8 @@ import com.clubee.server.modules.finance.entity.TransactionType;
 import com.clubee.server.modules.finance.repository.FinanceTransactionRepository;
 import com.clubee.server.modules.finance.repository.FundRepository;
 import com.clubee.server.modules.org.api.Permission;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.Expression;
 import jakarta.persistence.criteria.Predicate;
 import java.time.Clock;
 import java.time.Instant;
@@ -68,27 +70,29 @@ public class TransactionService {
 
 	private final FinanceNotices notices;
 
+	private final FundEvents fundEvents;
+
 	private final Clock clock;
 
 	@Transactional(readOnly = true)
 	public PageResponse<TransactionSummaryResponse> list(UUID clubId, UUID accountId, TransactionFilter filter,
 		int page, int size) {
 		FinanceViewer viewer = gate.enter(clubId, accountId);
-		Fund general = generalFunds.ensure(clubId);
+		generalFunds.ensure(clubId);
 		UUID fundId = null;
 		if (filter.fundId() != null) {
 			Fund fund = Inputs.uuid(filter.fundId())
 				.flatMap(id -> fundRepository.findByIdAndClubId(id, clubId))
 				.orElseThrow(() -> new BusinessException(ErrorCode.FUND_NOT_FOUND));
 			if (!viewer.canViewFund(fund)) {
-				FinanceGate.forbid("error.finance.forbidden.viewEventFund");
+				FinanceGate.forbidFund(fund);
 			}
 			fundId = fund.getId();
 		}
 		String keyword = SearchText.normalize(filter.q());
 		Set<UUID> namedProposers = keyword.isEmpty() ? Set.of() : proposersNamed(clubId, keyword);
-		Optional<Specification<FinanceTransaction>> specification = specificationOf(viewer, general, fundId, filter,
-			keyword, namedProposers);
+		Optional<Specification<FinanceTransaction>> specification = specificationOf(viewer,
+			fundRepository.findByClubId(clubId), fundId, filter, keyword, namedProposers);
 		PageRequest pageRequest = Pages.request(page, size, LEDGER_ORDER);
 		if (specification.isEmpty()) {
 			return new PageResponse<>(List.of(), pageRequest.getPageNumber(), pageRequest.getPageSize(), 0, 0);
@@ -109,9 +113,10 @@ public class TransactionService {
 	@Transactional
 	public TransactionDetailResponse create(UUID clubId, UUID accountId, CreateTransactionRequest request) {
 		FinanceViewer viewer = gate.enterForWrite(clubId, accountId);
-		generalFunds.ensure(clubId);
+		Fund general = generalFunds.ensure(clubId);
 		Fund fund = Inputs.uuid(request.fundId())
-			.flatMap(id -> fundRepository.findByIdAndClubId(id, clubId))
+			.flatMap(id -> id.equals(general.getId()) ? Optional.of(general)
+				: fundRepository.lockByIdAndClubId(id, clubId))
 			.orElseThrow(() -> new BusinessException(ErrorCode.FUND_NOT_FOUND));
 		Optional<TransactionType> type = Inputs.enumOf(TransactionType.class, request.type())
 			.filter(candidate -> candidate != TransactionType.TRANSFER);
@@ -134,8 +139,10 @@ public class TransactionService {
 		Fund target = transaction.getTargetFundId() == null ? null
 			: fundRepository.findByIdAndClubId(transaction.getTargetFundId(), viewer.clubId()).orElse(null);
 		if (!viewer.canViewTransaction(transaction, fund, target)) {
-			FinanceGate.forbid(transaction.isPosted() ? "error.finance.forbidden.viewEventFund"
-				: "error.finance.forbidden.viewPending");
+			if (transaction.isPosted()) {
+				FinanceGate.forbidFund(fund);
+			}
+			FinanceGate.forbid("error.finance.forbidden.viewPending");
 		}
 		return transaction;
 	}
@@ -163,7 +170,8 @@ public class TransactionService {
 
 	private FinanceTransaction proposeExpense(FinanceViewer viewer, Fund fund, CreateTransactionRequest request) {
 		if (!viewer.canPropose(fund, Permission.FIN_01)) {
-			FinanceGate.forbid("error.finance.forbidden.proposeExpense");
+			FinanceGate.forbid(!fund.isGeneral() && viewer.leadPermissions().contains(Permission.FIN_01)
+				? "error.finance.forbidden.proposeEventExpense" : "error.finance.forbidden.proposeExpense");
 		}
 		requireOpen(fund);
 		FieldErrors errors = new FieldErrors();
@@ -172,6 +180,9 @@ public class TransactionService {
 			.filter(FinanceCategory.EXPENSE::contains);
 		errors.addIf(category.isEmpty(), "category", "validation.finance.category.expense");
 		errors.throwIfAny();
+		if (category.orElseThrow() != FinanceCategory.REFUND && fundEvents.refundOnly(fund)) {
+			throw new BusinessException(ErrorCode.EVENT_CANCELLED);
+		}
 		FinanceTransaction transaction = transactionRepository.saveAndFlush(FinanceTransaction.expenseProposal(fund,
 			request.amount(), category.orElseThrow(), Inputs.trim(request.description()), viewer.accountId(),
 			LocalDate.now(clock), Instant.now(clock)));
@@ -230,7 +241,7 @@ public class TransactionService {
 			.collect(Collectors.toSet());
 	}
 
-	private static Optional<Specification<FinanceTransaction>> specificationOf(FinanceViewer viewer, Fund general,
+	private static Optional<Specification<FinanceTransaction>> specificationOf(FinanceViewer viewer, List<Fund> funds,
 		UUID fundId, TransactionFilter filter, String keyword, Set<UUID> namedProposers) {
 		List<TransactionStatus> statuses = parsed(TransactionStatus.class, filter.statuses());
 		List<TransactionType> types = parsed(TransactionType.class, filter.types());
@@ -240,7 +251,8 @@ public class TransactionService {
 		}
 		LocalDate from = Inputs.date(filter.from()).orElse(null);
 		LocalDate to = Inputs.date(filter.to()).orElse(null);
-		boolean seesPending = viewer.canViewRequests(general);
+		Set<UUID> readable = idsOf(funds, viewer::canViewFund);
+		Set<UUID> reviewable = idsOf(funds, viewer::canViewRequests);
 		UUID me = viewer.accountId();
 		return Optional.of((root, query, builder) -> {
 			List<Predicate> predicates = new ArrayList<>();
@@ -270,12 +282,25 @@ public class TransactionService {
 				predicates.add(namedProposers.isEmpty() ? described
 					: builder.or(described, root.get("proposerId").in(namedProposers)));
 			}
-			if (!seesPending) {
-				predicates.add(builder.or(builder.equal(root.get("status"), TransactionStatus.POSTED),
-					builder.equal(root.get("proposerId"), me)));
+			if (!viewer.has(Permission.FIN_15)) {
+				Predicate ledger = builder.and(builder.equal(root.get("status"), TransactionStatus.POSTED),
+					builder.or(within(builder, root.get("fundId"), readable),
+						within(builder, root.get("targetFundId"), readable)));
+				Predicate own = viewer.member() ? builder.equal(root.get("proposerId"), me) : builder.disjunction();
+				Predicate requests = builder.and(builder.notEqual(root.get("status"), TransactionStatus.POSTED),
+					builder.or(within(builder, root.get("fundId"), reviewable), own));
+				predicates.add(builder.or(ledger, requests));
 			}
 			return builder.and(predicates.toArray(Predicate[]::new));
 		});
+	}
+
+	private static Set<UUID> idsOf(List<Fund> funds, java.util.function.Predicate<Fund> allowed) {
+		return funds.stream().filter(allowed).map(Fund::getId).collect(Collectors.toSet());
+	}
+
+	private static Predicate within(CriteriaBuilder builder, Expression<UUID> column, Set<UUID> ids) {
+		return ids.isEmpty() ? builder.disjunction() : column.in(ids);
 	}
 
 	private static <E extends Enum<E>> List<E> parsed(Class<E> type, List<String> values) {

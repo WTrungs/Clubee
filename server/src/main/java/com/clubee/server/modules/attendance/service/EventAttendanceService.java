@@ -94,6 +94,8 @@ public class EventAttendanceService {
 
 	private final AttendancePoints points;
 
+	private final AttendanceEdits edits;
+
 	private final Clock clock;
 
 	private final byte[] secretKey;
@@ -106,6 +108,7 @@ public class EventAttendanceService {
 			EventGuestCheckInRepository guestCheckInRepository,
 			SessionGuard guard,
 			AttendancePoints points,
+			AttendanceEdits edits,
 			Clock clock,
 			@Value("${clubee.attendance.qr-secret:}") String secret,
 			@Value("${clubee.attendance.require-qr-secret:false}") boolean requireQrSecret) {
@@ -116,6 +119,7 @@ public class EventAttendanceService {
 		this.guestCheckInRepository = guestCheckInRepository;
 		this.guard = guard;
 		this.points = points;
+		this.edits = edits;
 		this.clock = clock;
 		if (secret == null || secret.isBlank()) {
 			if (requireQrSecret) {
@@ -143,7 +147,14 @@ public class EventAttendanceService {
 				.withDetail("error.attendance.validation.filter")
 				.withFieldError("status", "Bộ lọc trạng thái không hợp lệ.");
 		}
-		return buildSheet(event, days, day, viewerId, q, normalizedFilter, page, size, now);
+		return buildSheet(event, days, day, viewerId, q, normalizedFilter, page, Math.clamp(size, 1, 200), now);
+	}
+
+	AttendanceSheetResponse fullSheet(EventAttendanceInfo event, UUID viewerId, String rawDay) {
+		Instant now = Instant.now(clock);
+		List<LocalDate> days = daysOf(event);
+		LocalDate day = resolveReadDay(rawDay, days, now);
+		return buildSheet(event, days, day, viewerId, null, null, 0, Integer.MAX_VALUE, now);
 	}
 
 	@Transactional(readOnly = true)
@@ -247,6 +258,8 @@ public class EventAttendanceService {
 			}
 			changeRepository.save(EventAttendanceChange.of(saved.getId(), fromStatus, newStatus, reason, actorId, now));
 			points.edited(event, day, targetUserId, fromStatus, newStatus, dayState.getClosedAt(), now);
+			edits.edited(event, day, targetUserId,
+				new AttendanceEdits.Edit(saved.getId(), fromStatus, newStatus, reason, actorId));
 			dayState.bumpSheetVersion();
 			dayRepository.saveAndFlush(dayState);
 			return toRow(targetUserId, saved);
@@ -483,7 +496,7 @@ public class EventAttendanceService {
 		return toGuestRow(guest, saved.getCheckedInAt());
 	}
 
-	private EventAttendanceInfo requireEventForOrganizer(UUID clubId, UUID eventId, UUID viewerId) {
+	EventAttendanceInfo requireEventForOrganizer(UUID clubId, UUID eventId, UUID viewerId) {
 		EventAttendanceInfo event = eventQuery.findEvent(clubId, eventId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.EVENT_NOT_FOUND));
 		if (!eventQuery.isOrganizer(clubId, eventId, viewerId)) {
@@ -592,11 +605,10 @@ public class EventAttendanceService {
 			.toList();
 
 		int safePage = Math.max(0, page);
-		int safeSize = Math.clamp(size, 1, 200);
 		int total = filtered.size();
-		int from = Math.min(safePage * safeSize, total);
-		int to = Math.min(from + safeSize, total);
-		int totalPages = total == 0 ? 0 : (int) Math.ceil((double) total / safeSize);
+		int from = Math.min(safePage * size, total);
+		int to = Math.min(from + size, total);
+		int totalPages = total == 0 ? 0 : (int) Math.ceil((double) total / size);
 
 		ClubAttendanceSettings settings = guard.attendanceSettingsOf(event.clubId());
 		Instant opensAt = opensAtOf(event, day, settings);
@@ -608,22 +620,25 @@ public class EventAttendanceService {
 		Instant editableUntil = isClosedDay ? closedAt.plus(Duration.ofHours(settings.attendanceEditHours())) : null;
 		String readOnlyReason = event.closed() ? "Sự kiện đã đóng nên danh sách điểm danh chỉ xem được." : null;
 
+		boolean isLeadOrBoard = eventQuery.isEventLeadOrBoard(event.clubId(), event.id(), viewerId);
 		List<String> actions = new ArrayList<>();
 		if (!event.closed()) {
 			if (!isClosedDay && !now.isBefore(opensAt)) {
 				actions.add("MARK");
 				actions.add("SHOW_QR");
-				if (eventQuery.isEventLeadOrBoard(event.clubId(), event.id(), viewerId)) {
+				if (isLeadOrBoard) {
 					actions.add("CLOSE");
 				}
 			}
 			else if (isClosedDay) {
 				boolean isBoard = guard.isBoardMember(event.clubId(), viewerId);
-				boolean isLeadOrBoard = eventQuery.isEventLeadOrBoard(event.clubId(), event.id(), viewerId);
 				if (isBoard || (isLeadOrBoard && editableUntil != null && !now.isAfter(editableUntil))) {
 					actions.add("EDIT");
 				}
 			}
+		}
+		if (isLeadOrBoard) {
+			actions.add("EXPORT");
 		}
 
 		return new AttendanceSheetResponse(
@@ -638,7 +653,7 @@ public class EventAttendanceService {
 			new AttendanceCountsResponse(expected, present, late, excused, absent, unmarked, 0, extraCount),
 			List.copyOf(actions),
 			dayState == null ? 0L : dayState.getSheetVersion(),
-			new PageResponse<>(filtered.subList(from, to), safePage, safeSize, total, totalPages));
+			new PageResponse<>(filtered.subList(from, to), safePage, size, total, totalPages));
 	}
 
 	private AttendanceRowResponse toRow(UUID userId, EventAttendanceRecord rec) {

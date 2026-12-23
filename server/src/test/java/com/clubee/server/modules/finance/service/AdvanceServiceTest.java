@@ -50,7 +50,15 @@ class AdvanceServiceTest {
 
 	private final UUID presidentId = UUID.randomUUID();
 
+	private final UUID eventId = UUID.randomUUID();
+
+	private final UUID runningEventId = UUID.randomUUID();
+
 	private final Fund fund = FinanceFixtures.generalFund();
+
+	private final Fund cancelledEventFund = FinanceFixtures.eventFund(eventId);
+
+	private final Fund runningEventFund = FinanceFixtures.eventFund(runningEventId);
 
 	@Mock
 	private FinanceGate gate;
@@ -78,12 +86,18 @@ class AdvanceServiceTest {
 	@BeforeEach
 	void setUp() {
 		service = new AdvanceService(gate, generalFunds, fundRepository, advanceRepository, advanceViews, views,
-			notices, Clock.fixed(NOW, ClockConfig.ZONE));
+			notices, FinanceFixtures.fundEvents(FinanceFixtures.event(eventId, "Đêm nhạc", "CANCELLED"),
+				FinanceFixtures.event(runningEventId, "Workshop", "ONGOING")),
+			Clock.fixed(NOW, ClockConfig.ZONE));
 		givenViewer(FinanceFixtures.viewer(leadId, Set.of(), FinanceFixtures.departmentLead()));
 		givenViewer(FinanceFixtures.viewer(memberId, Set.of()));
 		givenViewer(FinanceFixtures.viewer(presidentId, FinanceFixtures.president()));
 		when(generalFunds.ensure(CLUB_ID)).thenReturn(fund);
 		when(fundRepository.findByIdAndClubId(fund.getId(), CLUB_ID)).thenReturn(Optional.of(fund));
+		when(fundRepository.findByClubId(CLUB_ID)).thenReturn(List.of(fund, cancelledEventFund, runningEventFund));
+		for (Fund eventFund : List.of(cancelledEventFund, runningEventFund)) {
+			when(fundRepository.lockByIdAndClubId(eventFund.getId(), CLUB_ID)).thenReturn(Optional.of(eventFund));
+		}
 		when(advanceRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
 		when(views.people(anyCollection())).thenAnswer(invocation -> {
 			Collection<UUID> ids = invocation.getArgument(0);
@@ -160,6 +174,61 @@ class AdvanceServiceTest {
 			new AdvanceFilter(UUID.randomUUID().toString(), null, false, false, null), 0, 20))
 			.extracting(error -> ((BusinessException) error).getErrorCode())
 			.isEqualTo(ErrorCode.FUND_NOT_FOUND);
+	}
+
+	@Test
+	void eventLeadProposesFromTheirOwnFundWhichIsLockedFirst() {
+		UUID eventLeadId = UUID.randomUUID();
+		givenViewer(FinanceFixtures.eventLead(eventLeadId, runningEventId));
+
+		service.propose(CLUB_ID, eventLeadId, request(runningEventFund, 300_000L));
+
+		ArgumentCaptor<Advance> saved = ArgumentCaptor.forClass(Advance.class);
+		verify(advanceRepository).saveAndFlush(saved.capture());
+		assertThat(saved.getValue().getFundId()).isEqualTo(runningEventFund.getId());
+		verify(fundRepository).lockByIdAndClubId(runningEventFund.getId(), CLUB_ID);
+		assertThatThrownBy(() -> service.propose(CLUB_ID, leadId, request(runningEventFund, 300_000L)))
+			.isInstanceOfSatisfying(BusinessException.class,
+				error -> assertThat(error.getDetailKey()).isEqualTo("error.finance.forbidden.proposeAdvance"));
+	}
+
+	@Test
+	void cancelledEventTakesNoNewAdvanceEvenBeforeTheOverdueCheck() {
+		Advance late = FinanceFixtures.advance(fund, presidentId, 120_000);
+		late.approve(leadId, NOW);
+		late.disburse(leadId, TODAY.minusDays(30), UUID.randomUUID());
+		ReflectionTestUtils.setField(late, "settleBy", TODAY.minusDays(1));
+		when(advanceRepository.findByClubIdAndRequesterIdAndStatusIn(CLUB_ID, presidentId, AdvanceStatus.HELD))
+			.thenReturn(List.of(late));
+
+		assertThatThrownBy(() -> service.propose(CLUB_ID, presidentId, request(cancelledEventFund, 0L)))
+			.isInstanceOfSatisfying(BusinessException.class, error -> {
+				assertThat(error.getErrorCode()).isEqualTo(ErrorCode.EVENT_CANCELLED);
+				assertThat(error.getDetailKey()).isEqualTo("error.finance.advance.eventCancelled");
+			});
+
+		cancelledEventFund.settle(presidentId, NOW);
+		assertThatThrownBy(() -> service.propose(CLUB_ID, presidentId, request(cancelledEventFund, 0L)))
+			.extracting(error -> ((BusinessException) error).getErrorCode())
+			.isEqualTo(ErrorCode.FUND_SETTLED);
+	}
+
+	@Test
+	void eventLeadSeesEveryAdvanceOfTheirFundOnly() {
+		UUID eventLeadId = UUID.randomUUID();
+		givenViewer(FinanceFixtures.eventLead(eventLeadId, runningEventId));
+		Advance ofEvent = FinanceFixtures.advance(runningEventFund, memberId, 100_000);
+		Advance general = FinanceFixtures.advance(fund, memberId, 50_000);
+		when(advanceRepository.findByClubId(CLUB_ID)).thenReturn(List.of(ofEvent, general));
+
+		service.list(CLUB_ID, eventLeadId, new AdvanceFilter(null, null, false, false, null), 0, 20);
+
+		verify(advanceViews).summaries(any(), eq(List.of(ofEvent)));
+	}
+
+	private ProposeAdvanceRequest request(Fund target, long amount) {
+		return new ProposeAdvanceRequest(target.getId().toString(), amount, "Mua loa cho đêm nhạc", "EQUIPMENT",
+			TODAY.plusDays(7).toString());
 	}
 
 	private ProposeAdvanceRequest request(long amount) {

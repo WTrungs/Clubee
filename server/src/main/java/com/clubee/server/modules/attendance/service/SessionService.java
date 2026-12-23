@@ -68,6 +68,8 @@ public class SessionService {
 
 	private final SessionViewAssembler assembler;
 
+	private final SessionNotices notices;
+
 	private final Clock clock;
 
 	@Transactional(readOnly = true)
@@ -146,6 +148,7 @@ public class SessionService {
 			request.capacity(),
 			request.registrationDeadline(),
 			accountId));
+		notices.created(saved, accountId);
 		return assembler.toDetail(saved, accountId);
 	}
 
@@ -211,6 +214,7 @@ public class SessionService {
 		}
 
 		List<Session> saved = sessionRepository.saveAll(toCreate);
+		notices.seriesCreated(saved, frequency, accountId);
 		Map<UUID, List<Session>> seriesCache = new HashMap<>();
 		seriesCache.put(seriesId, saved);
 		List<SessionSummaryResponse> summaries = saved.stream()
@@ -258,6 +262,9 @@ public class SessionService {
 			}
 		}
 
+		boolean moved = !session.getStartAt().equals(request.startAt())
+			|| !session.getEndAt().equals(request.endAt())
+			|| !session.getLocation().equals(request.location());
 		session.update(
 			request.title(),
 			request.description(),
@@ -276,7 +283,11 @@ public class SessionService {
 				SessionRegistration next = queue.get(i);
 				next.promote(now);
 				registrationRepository.save(next);
+				notices.promoted(session, next.getAccountId(), accountId);
 			}
+		}
+		if (moved) {
+			notices.moved(session, accountId);
 		}
 
 		return assembler.toDetail(session, accountId);
@@ -304,6 +315,7 @@ public class SessionService {
 
 		session.cancel(accountId, now, request.reason());
 		session = sessionRepository.save(session);
+		notices.cancelled(session, accountId);
 		return assembler.toDetail(session, accountId);
 	}
 

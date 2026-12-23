@@ -3,8 +3,11 @@ package com.clubee.server.modules.event.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.clubee.server.common.exception.BusinessException;
@@ -24,9 +27,12 @@ import com.clubee.server.modules.event.dto.EventDetailResponse;
 import com.clubee.server.modules.event.dto.EventTransitionRequest;
 import com.clubee.server.modules.event.dto.RescheduleEventRequest;
 import com.clubee.server.modules.event.entity.Event;
+import com.clubee.server.modules.event.entity.EventCoHost;
+import com.clubee.server.modules.event.entity.EventCoHostStatus;
 import com.clubee.server.modules.event.entity.EventFormat;
 import com.clubee.server.modules.event.entity.EventRegistration;
 import com.clubee.server.modules.event.entity.EventRegistrationStatus;
+import com.clubee.server.modules.event.entity.EventScheduleChange;
 import com.clubee.server.modules.event.entity.EventStaff;
 import com.clubee.server.modules.event.entity.EventStaffKind;
 import com.clubee.server.modules.event.entity.EventStatus;
@@ -38,6 +44,8 @@ import com.clubee.server.modules.event.repository.EventScheduleChangeRepository;
 import com.clubee.server.modules.event.repository.EventStaffRepository;
 import com.clubee.server.modules.event.repository.EventSubcommitteeRepository;
 import com.clubee.server.modules.file.api.FileStorage;
+import com.clubee.server.modules.finance.api.EventFundState;
+import com.clubee.server.modules.finance.api.EventFunds;
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipQuery;
 import com.clubee.server.modules.member.api.MembershipView;
@@ -113,6 +121,12 @@ class EventServiceTest {
 	@Mock
 	private ObjectProvider<ClubMembershipSummaryProvider> clubSummaryProvider;
 
+	@Mock
+	private EventNotices notices;
+
+	@Mock
+	private EventFunds eventFunds;
+
 	private EventService eventService;
 	@Mock private com.clubee.server.common.security.ClubMutationLock locks;
 	@Mock private com.clubee.server.modules.org.api.EventPositionRecorder positionRecorder;
@@ -133,7 +147,8 @@ class EventServiceTest {
 			});
 		eventService = new EventService(
 			eventRepository, scheduleChangeRepository, registrationRepository, coHostRepository, fileStorage, guard,
-			new EventRolePoints(staffRepository, subcommitteeRepository, ledger), clock, locks, positionRecorder);
+			new EventRolePoints(staffRepository, subcommitteeRepository, ledger), notices, eventFunds,
+			clock, locks, positionRecorder);
 	}
 
 	@Test
@@ -160,6 +175,8 @@ class EventServiceTest {
 
 		assertThat(created.status()).isEqualTo("APPROVED");
 		assertThat(created.allowedActions()).contains("OPEN_REGISTRATION", "RESCHEDULE", "CANCEL");
+		verify(eventFunds).ensure(CLUB_ID, created.id());
+		verify(notices).leadChosen(any(Event.class), eq(BOARD_ID));
 	}
 
 	@Test
@@ -177,9 +194,11 @@ class EventServiceTest {
 
 		EventRegistration reg = EventRegistration.forMember(
 			eventId, CLUB_ID, MEMBER_ID, EventRegistrationStatus.CONFIRMED, NOW.minusSeconds(100));
+		EventRegistration mine = EventRegistration.forMember(
+			eventId, CLUB_ID, BOARD_ID, EventRegistrationStatus.CONFIRMED, NOW.minusSeconds(200));
 		when(eventRepository.findByIdAndClubIdForUpdate(eventId, CLUB_ID)).thenReturn(Optional.of(event));
 		when(eventRepository.saveAndFlush(any(Event.class))).thenAnswer(inv -> inv.getArgument(0));
-		when(registrationRepository.findActiveByEventId(eventId)).thenReturn(List.of(reg));
+		when(registrationRepository.findActiveByEventId(eventId)).thenReturn(List.of(mine, reg));
 		when(accountDirectory.namesOf(any())).thenReturn(Map.of(BOARD_ID, new PersonName(BOARD_ID, "Chủ nhiệm")));
 		when(scheduleChangeRepository.findTopByEventIdOrderByChangedAtDescIdDesc(eventId)).thenReturn(Optional.empty());
 
@@ -189,13 +208,16 @@ class EventServiceTest {
 
 		assertThat(reg.getStatus()).isEqualTo(EventRegistrationStatus.RECONFIRM_PENDING);
 		assertThat(reg.getReconfirmDeadline()).isEqualTo(NOW.plus(Duration.ofHours(48)));
+		assertThat(mine.getStatus()).isEqualTo(EventRegistrationStatus.CONFIRMED);
+		assertThat(mine.getReconfirmDeadline()).isNull();
 		verify(scheduleChangeRepository).save(any());
+		verify(notices).rescheduled(eq(event), any(EventScheduleChange.class), eq(List.of(mine, reg)));
 	}
 
 	@Test
 	void cancelRequiresReasonAndChecksVersion() {
 		mockMember(BOARD_ID, new AccessView(
-			Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"), Set.of(PermissionKey.CREATE_EVENT)));
+			Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"), Set.of(PermissionKey.CREATE_EVENT), Set.of("EVT-03")));
 		Event event = Event.create(
 			CLUB_ID, "CLB Guitar", "Workshop", "Nội dung",
 			NOW.plus(Duration.ofDays(5)), NOW.plus(Duration.ofDays(5)).plus(Duration.ofHours(2)),
@@ -210,6 +232,126 @@ class EventServiceTest {
 			.isInstanceOf(BusinessException.class)
 			.extracting(ex -> ((BusinessException) ex).getErrorCode())
 			.isEqualTo(ErrorCode.VERSION_CONFLICT);
+		verifyNoInteractions(notices);
+
+		EventRegistration reg = EventRegistration.forMember(
+			eventId, CLUB_ID, MEMBER_ID, EventRegistrationStatus.CONFIRMED, NOW.minusSeconds(100));
+		when(eventRepository.saveAndFlush(any(Event.class))).thenAnswer(inv -> inv.getArgument(0));
+		when(registrationRepository.findActiveByEventId(eventId)).thenReturn(List.of(reg));
+		when(accountDirectory.namesOf(any())).thenReturn(Map.of(BOARD_ID, new PersonName(BOARD_ID, "Chủ nhiệm")));
+		when(scheduleChangeRepository.findTopByEventIdOrderByChangedAtDescIdDesc(eventId)).thenReturn(Optional.empty());
+		eventService.transition(
+			CLUB_ID, eventId, BOARD_ID, new EventTransitionRequest("CANCEL", 0L, null, "Hội trường sửa chữa"));
+		verify(notices).cancelled(event, List.of(reg), "Hội trường sửa chữa", BOARD_ID);
+	}
+
+	@Test
+	void approvingCreatesTheFundButDraftsHaveNone() {
+		mockMember(BOARD_ID, new AccessView(
+			Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"), Set.of(PermissionKey.APPROVE_EVENT)));
+		mockMember(MEMBER_ID, AccessView.NONE);
+		Event event = givenEvent(EventStatus.PENDING_APPROVAL, Duration.ofDays(5));
+
+		EventDetailResponse draft = eventService.create(CLUB_ID, MEMBER_ID, new CreateEventRequest(
+			"Đêm nhạc Acoustic", "", NOW.plus(Duration.ofDays(5)), NOW.plus(Duration.ofDays(6)), "OFFLINE",
+			"Hội trường A", null, 100, null, true, false, null));
+		assertThat(draft.status()).isEqualTo("DRAFT");
+		assertThat(draft.fundId()).isNull();
+		assertThat(draft.fundStatus()).isNull();
+		assertThat(draft.openAdvanceCount()).isNull();
+		verify(eventFunds, never()).ensure(any(), any());
+
+		eventService.transition(CLUB_ID, event.getId(), BOARD_ID,
+			new EventTransitionRequest("APPROVE", 0L, null, null));
+		verify(eventFunds).ensure(CLUB_ID, event.getId());
+	}
+
+	@Test
+	void closingWaitsForOpenAdvancesThenForTheSettlement() {
+		mockMember(BOARD_ID, new AccessView(
+			Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"), Set.of(PermissionKey.RUN_EVENT), Set.of("EVT-09")));
+		mockMember(MEMBER_ID, AccessView.NONE);
+		Event event = givenEvent(EventStatus.APPROVED, Duration.ofDays(-1));
+		EventTransitionRequest close = new EventTransitionRequest("CLOSE", 0L, null, null);
+		UUID fundId = UUID.randomUUID();
+		when(eventFunds.find(event.getId())).thenReturn(Optional.of(new EventFundState(fundId, "OPEN", false, 2)));
+		Event running = givenEvent(EventStatus.APPROVED, Duration.ofDays(1));
+
+		assertThatThrownBy(() -> eventService.transition(CLUB_ID, running.getId(), MEMBER_ID, close))
+			.isInstanceOfSatisfying(BusinessException.class,
+				error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.INVALID_TRANSITION));
+		assertThatThrownBy(() -> eventService.transition(CLUB_ID, event.getId(), MEMBER_ID, close))
+			.isInstanceOfSatisfying(BusinessException.class,
+				error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+		assertThatThrownBy(() -> eventService.transition(CLUB_ID, event.getId(), BOARD_ID, close))
+			.isInstanceOfSatisfying(BusinessException.class, error -> {
+				assertThat(error.getErrorCode()).isEqualTo(ErrorCode.EVENT_HAS_OPEN_ADVANCES);
+				assertThat(error.getArgs()).containsExactly("2");
+			});
+		for (Optional<EventFundState> unsettled : List.of(Optional.<EventFundState>empty(),
+			Optional.of(new EventFundState(fundId, "OPEN", false, 0)))) {
+			when(eventFunds.find(event.getId())).thenReturn(unsettled);
+			assertThatThrownBy(() -> eventService.transition(CLUB_ID, event.getId(), BOARD_ID, close))
+				.isInstanceOfSatisfying(BusinessException.class,
+					error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.FUND_NOT_SETTLED));
+		}
+		assertThat(event.getStatus()).isEqualTo(EventStatus.APPROVED);
+		verifyNoInteractions(ledger);
+	}
+
+	@Test
+	void fundIsShownToTheBoardAndCloseWaitsForTheSettlement() {
+		mockMember(BOARD_ID, new AccessView(
+			Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"), Set.of(PermissionKey.RUN_EVENT), Set.of("EVT-09")));
+		mockMember(MEMBER_ID, AccessView.NONE);
+		Event event = givenEvent(EventStatus.APPROVED, Duration.ofDays(-1));
+		when(eventRepository.findByIdAndClubId(event.getId(), CLUB_ID)).thenReturn(Optional.of(event));
+		UUID fundId = UUID.randomUUID();
+		when(eventFunds.find(event.getId())).thenReturn(Optional.of(new EventFundState(fundId, "OPEN", false, 1)));
+
+		EventDetailResponse board = eventService.get(CLUB_ID, event.getId(), BOARD_ID);
+		assertThat(board.fundId()).isEqualTo(fundId);
+		assertThat(board.fundStatus()).isEqualTo("OPEN");
+		assertThat(board.openAdvanceCount()).isEqualTo(1);
+		assertThat(board.allowedActions()).contains("VIEW_FUND").doesNotContain("CLOSE");
+
+		EventDetailResponse member = eventService.get(CLUB_ID, event.getId(), MEMBER_ID);
+		assertThat(member.fundId()).isEqualTo(fundId);
+		assertThat(member.fundStatus()).isNull();
+		assertThat(member.openAdvanceCount()).isNull();
+		assertThat(member.allowedActions()).doesNotContain("VIEW_FUND");
+
+		when(eventFunds.find(event.getId())).thenReturn(Optional.of(new EventFundState(fundId, "SETTLED", true, 0)));
+		assertThat(eventService.get(CLUB_ID, event.getId(), BOARD_ID).allowedActions()).contains("VIEW_FUND", "CLOSE");
+	}
+
+	@Test
+	void coHostBoardSeesTheFundOnlyWhileTheEventIsActive() {
+		UUID partnerClubId = UUID.randomUUID();
+		UUID partnerId = UUID.randomUUID();
+		lenient().when(membershipQuery.findCurrent(CLUB_ID, partnerId)).thenReturn(Optional.empty());
+		lenient().when(membershipQuery.findCurrent(partnerClubId, partnerId)).thenReturn(Optional.of(
+			new MembershipView(UUID.randomUUID(), partnerClubId, partnerId, MemberStatus.ACTIVE,
+				LocalDate.of(2026, 1, 1))));
+		lenient().when(clubAccess.accessOf(partnerClubId, partnerId)).thenReturn(new AccessView(
+			Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"), Set.of()));
+		Event event = givenEvent(EventStatus.APPROVED, Duration.ofDays(-1));
+		when(eventRepository.findByIdAndClubId(event.getId(), CLUB_ID)).thenReturn(Optional.of(event));
+		EventCoHost coHost = EventCoHost.invite(event.getId(), CLUB_ID, partnerClubId, "CLB Nhảy", "", BOARD_ID, NOW);
+		coHost.accept(partnerId, null, NOW);
+		when(coHostRepository.findByEventIdAndStatus(event.getId(), EventCoHostStatus.ACCEPTED))
+			.thenReturn(List.of(coHost));
+		when(eventFunds.find(event.getId()))
+			.thenReturn(Optional.of(new EventFundState(UUID.randomUUID(), "SETTLED", true, 0)));
+
+		EventDetailResponse active = eventService.get(CLUB_ID, event.getId(), partnerId);
+		assertThat(active.fundStatus()).isEqualTo("SETTLED");
+		assertThat(active.allowedActions()).contains("VIEW_FUND").doesNotContain("CLOSE");
+
+		event.close();
+		EventDetailResponse closed = eventService.get(CLUB_ID, event.getId(), partnerId);
+		assertThat(closed.fundStatus()).isNull();
+		assertThat(closed.allowedActions()).doesNotContain("VIEW_FUND");
 	}
 
 	@Test
@@ -240,6 +382,9 @@ class EventServiceTest {
 			EventStaff.join(eventId, mediaId, collaboratorId, EventStaffKind.COLLABORATOR, false, NOW),
 			EventStaff.joinCoHost(eventId, mediaId, UUID.randomUUID(), UUID.randomUUID(), false, NOW)));
 
+		when(eventFunds.find(eventId))
+			.thenReturn(Optional.of(new EventFundState(UUID.randomUUID(), "SETTLED", true, 0)));
+
 		EventDetailResponse closed = eventService.transition(
 			CLUB_ID, eventId, BOARD_ID, new EventTransitionRequest("CLOSE", 0L, null, null));
 
@@ -269,6 +414,58 @@ class EventServiceTest {
 			.isInstanceOf(BusinessException.class)
 			.extracting(ex -> ((BusinessException) ex).getErrorCode())
 			.isEqualTo(ErrorCode.EVENT_NOT_FOUND);
+	}
+
+	@Test
+	void organizersSeeTheAttendanceTabOnceTheEventIsApproved() {
+		mockMember(BOARD_ID,
+			new AccessView(Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"), Set.of(), Set.of("MEM-01")));
+		mockMember(MEMBER_ID, AccessView.NONE);
+		when(accountDirectory.namesOf(any())).thenReturn(Map.of(BOARD_ID, new PersonName(BOARD_ID, "Chủ nhiệm")));
+		when(registrationRepository.findActiveByEventId(any())).thenReturn(List.of());
+		when(scheduleChangeRepository.findTopByEventIdOrderByChangedAtDescIdDesc(any())).thenReturn(Optional.empty());
+		for (EventStatus status : EventStatus.values()) {
+			Event event = Event.create(
+				CLUB_ID, "CLB Guitar", "Workshop", "Nội dung",
+				NOW.plus(Duration.ofDays(5)), NOW.plus(Duration.ofDays(5)).plus(Duration.ofHours(2)),
+				EventFormat.OFFLINE, "Phòng A", null, 50, null, false, false, status, BOARD_ID, BOARD_ID, BOARD_ID);
+			UUID eventId = UUID.randomUUID();
+			ReflectionTestUtils.setField(event, "id", eventId);
+			when(eventRepository.findByIdAndClubId(eventId, CLUB_ID)).thenReturn(Optional.of(event));
+
+			boolean hasSheet = !Set.of(EventStatus.DRAFT, EventStatus.PENDING_APPROVAL, EventStatus.CANCELLED)
+				.contains(status);
+			List<String> actions = eventService.get(CLUB_ID, eventId, BOARD_ID).allowedActions();
+			assertThat(actions.contains("VIEW_ATTENDANCE")).as(status.name()).isEqualTo(hasSheet);
+			if (hasSheet) {
+				assertThat(actions.getLast()).isEqualTo("VIEW_ATTENDANCE");
+				assertThat(eventService.get(CLUB_ID, eventId, MEMBER_ID).allowedActions())
+					.doesNotContain("VIEW_ATTENDANCE");
+			}
+		}
+	}
+
+	private Event givenEvent(EventStatus status, Duration startsIn) {
+		Event event = Event.create(
+			CLUB_ID, "CLB Guitar", "Workshop", "Nội dung",
+			NOW.plus(startsIn), NOW.plus(startsIn).plus(Duration.ofHours(2)),
+			EventFormat.OFFLINE, "Phòng A", null, 50, null, false, false, status, BOARD_ID, BOARD_ID, BOARD_ID);
+		ReflectionTestUtils.setField(event, "id", UUID.randomUUID());
+		lenient().when(eventRepository.findByIdAndClubIdForUpdate(event.getId(), CLUB_ID))
+			.thenReturn(Optional.of(event));
+		lenient().when(eventRepository.saveAndFlush(any(Event.class))).thenAnswer(inv -> {
+			Event saved = inv.getArgument(0);
+			if (saved.getId() == null) {
+				ReflectionTestUtils.setField(saved, "id", UUID.randomUUID());
+			}
+			return saved;
+		});
+		lenient().when(registrationRepository.findActiveByEventId(any())).thenReturn(List.of());
+		lenient().when(scheduleChangeRepository.findTopByEventIdOrderByChangedAtDescIdDesc(any()))
+			.thenReturn(Optional.empty());
+		lenient().when(accountDirectory.namesOf(any()))
+			.thenReturn(Map.of(BOARD_ID, new PersonName(BOARD_ID, "Chủ nhiệm")));
+		return event;
 	}
 
 	private void mockMember(UUID accountId, AccessView access) {

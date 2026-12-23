@@ -4,8 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import com.clubee.server.common.exception.BusinessException;
@@ -18,6 +23,7 @@ import com.clubee.server.modules.attendance.dto.CreateSessionSeriesRequest;
 import com.clubee.server.modules.attendance.dto.CreateSessionSeriesResponse;
 import com.clubee.server.modules.attendance.dto.RecurrenceInput;
 import com.clubee.server.modules.attendance.dto.SessionDetailResponse;
+import com.clubee.server.modules.attendance.dto.UpdateSessionRequest;
 import com.clubee.server.modules.attendance.entity.RecurrenceFrequency;
 import com.clubee.server.modules.attendance.entity.Session;
 import com.clubee.server.modules.attendance.entity.SessionScopeType;
@@ -79,6 +85,9 @@ class SessionServiceTest {
 	@Mock
 	private ClubSettingsQuery clubSettingsQuery;
 
+	@Mock
+	private SessionNotices notices;
+
 	private SessionService sessionService;
 
 	@BeforeEach
@@ -88,7 +97,8 @@ class SessionServiceTest {
 		SessionGuard guard = new SessionGuard(membershipQuery, clubAccess, accountDirectory, clubSettingsQuery);
 		SessionViewAssembler assembler = new SessionViewAssembler(
 			sessionRepository, registrationRepository, absenceRepository, guard, clock);
-		sessionService = new SessionService(sessionRepository, registrationRepository, guard, assembler, clock);
+		sessionService = new SessionService(
+			sessionRepository, registrationRepository, guard, assembler, notices, clock);
 	}
 
 	@Test
@@ -110,6 +120,7 @@ class SessionServiceTest {
 			NOW.plusSeconds(7200), NOW.plusSeconds(14400), "Phòng A203", null, null));
 
 		assertThat(detail.title()).isEqualTo("Sinh hoạt tuần 12");
+		verify(notices).created(any(Session.class), eq(MANAGER_ID));
 		assertThat(detail.allowedActions()).contains("VIEW_ATTENDANCE", "VIEW_ABSENCE_REQUESTS", "EDIT", "CANCEL", "REQUEST_ABSENCE");
 	}
 
@@ -132,6 +143,9 @@ class SessionServiceTest {
 		assertThat(response.sessions()).hasSize(3);
 		assertThat(response.sessions().get(0).series().index()).isEqualTo(1);
 		assertThat(response.sessions().get(2).series().index()).isEqualTo(3);
+		verify(notices).seriesCreated(argThat(sessions -> sessions.size() == 3), eq(RecurrenceFrequency.WEEKLY),
+			eq(MANAGER_ID));
+		verifyNoMoreInteractions(notices);
 	}
 
 	@Test
@@ -164,6 +178,40 @@ class SessionServiceTest {
 			.isInstanceOf(BusinessException.class)
 			.extracting(ex -> ((BusinessException) ex).getErrorCode())
 			.isEqualTo(ErrorCode.VALIDATION);
+		verifyNoInteractions(notices);
+
+		when(sessionRepository.save(any(Session.class))).thenAnswer(inv -> inv.getArgument(0));
+		when(accountDirectory.namesOf(any()))
+			.thenReturn(Map.of(MANAGER_ID, new PersonName(MANAGER_ID, "Nguyễn Anh")));
+		sessionService.cancel(
+			CLUB_ID, sessionId, MANAGER_ID, new CancelSessionRequest("Mưa lớn không họp được", 2L));
+		verify(notices).cancelled(session, MANAGER_ID);
+	}
+
+	@Test
+	void onlyANewTimeOrPlaceIsAnnounced() {
+		mockManager();
+		Session session = Session.create(
+			CLUB_ID, SessionScopeType.CLUB, null, null, "Buổi họp", "",
+			NOW.plusSeconds(7200), NOW.plusSeconds(14400), "Phòng B", null, null, MANAGER_ID);
+		UUID sessionId = UUID.randomUUID();
+		ReflectionTestUtils.setField(session, "id", sessionId);
+		when(sessionRepository.findByIdAndClubIdForUpdate(sessionId, CLUB_ID)).thenReturn(Optional.of(session));
+		when(sessionRepository.save(any(Session.class))).thenAnswer(inv -> inv.getArgument(0));
+		when(accountDirectory.namesOf(any()))
+			.thenReturn(Map.of(MANAGER_ID, new PersonName(MANAGER_ID, "Nguyễn Anh")));
+
+		sessionService.update(CLUB_ID, sessionId, MANAGER_ID, update("Họp kế hoạch", "Phòng B", 7200));
+		verifyNoInteractions(notices);
+
+		sessionService.update(CLUB_ID, sessionId, MANAGER_ID, update("Họp kế hoạch", "Phòng C", 7200));
+		sessionService.update(CLUB_ID, sessionId, MANAGER_ID, update("Họp kế hoạch", "Phòng C", 9000));
+		verify(notices, times(2)).moved(session, MANAGER_ID);
+	}
+
+	private static UpdateSessionRequest update(String title, String location, long startsIn) {
+		return new UpdateSessionRequest(title, "", NOW.plusSeconds(startsIn), NOW.plusSeconds(14400), location, null,
+			null, 0L);
 	}
 
 	private void mockManager() {

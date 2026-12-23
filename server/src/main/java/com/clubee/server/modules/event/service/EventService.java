@@ -32,6 +32,8 @@ import com.clubee.server.modules.event.repository.EventScheduleChangeRepository;
 import com.clubee.server.modules.file.api.FileCategory;
 import com.clubee.server.modules.file.api.FileStorage;
 import com.clubee.server.modules.file.api.StoredFileContent;
+import com.clubee.server.modules.finance.api.EventFundState;
+import com.clubee.server.modules.finance.api.EventFunds;
 import com.clubee.server.modules.member.api.MembershipView;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -48,6 +50,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -82,6 +85,10 @@ public class EventService {
 	private final EventGuard guard;
 
 	private final EventRolePoints rolePoints;
+
+	private final EventNotices notices;
+
+	private final EventFunds eventFunds;
 
 	private final Clock clock;
 	private final ClubMutationLock locks;
@@ -254,8 +261,12 @@ public class EventService {
 			request.capacity(), request.registrationDeadline(),
 			Boolean.TRUE.equals(request.openToGuests()), Boolean.TRUE.equals(request.publicActivity()),
 			initialStatus, actorId, approverId, leadId));
-		if (initialStatus == EventStatus.APPROVED) positionRecorder.grant(clubId, actorId, leadId,
-			com.clubee.server.modules.org.api.PositionRole.EVENT_LEAD, saved.getId(), saved.getId(), clubId, "Phân công Trưởng BTC");
+		if (initialStatus == EventStatus.APPROVED) {
+			eventFunds.ensure(clubId, saved.getId());
+			positionRecorder.grant(clubId, actorId, leadId, com.clubee.server.modules.org.api.PositionRole.EVENT_LEAD,
+				saved.getId(), saved.getId(), clubId, "Phân công Trưởng BTC");
+			notices.leadChosen(saved, actorId);
+		}
 		return toDetail(saved, actorId, now);
 	}
 
@@ -296,6 +307,8 @@ public class EventService {
 						.withFieldError("leadUserId", "Chọn Trưởng BTC là thành viên đang hoạt động.");
 				}
 				event.approve(actorId, leadId);
+				eventFunds.ensure(clubId, eventId);
+				notices.leadChosen(event, actorId);
 			}
 			case "REJECT" -> {
 				if (!guard.canApproveEvent(clubId, actorId)) {
@@ -325,14 +338,17 @@ public class EventService {
 				}
 				requireReason(request.reason());
 				event.cancel(request.reason());
+				notices.cancelled(
+					event, registrationRepository.findActiveByEventId(eventId), request.reason(), actorId);
 			}
 			case "CLOSE" -> {
-				if (!guard.can(event, actorId, "EVT-09")) {
-					throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.event.forbidden.run");
-				}
 				if (current != EventStatus.ENDED) {
 					throw new BusinessException(ErrorCode.INVALID_TRANSITION);
 				}
+				if (!guard.can(event, actorId, "EVT-09")) {
+					throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.event.forbidden.run");
+				}
+				requireSettledFund(eventId);
 				event.close();
 				rolePoints.closed(event, now);
 			}
@@ -395,16 +411,24 @@ public class EventService {
 		List<EventRegistration> active = registrationRepository.findActiveByEventId(eventId);
 		boolean hasConfirmed = false;
 		for (EventRegistration reg : active) {
-			if (reg.getStatus().holdsSeat() && !reg.isGuest()) {
+			if (!reg.getStatus().holdsSeat() || reg.isGuest()) {
+				continue;
+			}
+			if (actorId.equals(reg.getAccountId())) {
+				reg.reconfirm();
+			}
+			else {
 				reg.requireReconfirmation(reconfirmDeadline);
-				registrationRepository.save(reg);
 				hasConfirmed = true;
 			}
+			registrationRepository.save(reg);
 		}
 
-		scheduleChangeRepository.save(EventScheduleChange.record(
+		EventScheduleChange change = EventScheduleChange.record(
 			eventId, oldStart, oldEnd, event.getStartAt(), event.getEndAt(),
-			request.reason(), actorId, guard.fullNameOf(actorId), now, hasConfirmed ? reconfirmDeadline : null));
+			request.reason(), actorId, guard.fullNameOf(actorId), now, hasConfirmed ? reconfirmDeadline : null);
+		scheduleChangeRepository.save(change);
+		notices.rescheduled(event, change, active);
 		return toDetail(event, actorId, now);
 	}
 
@@ -491,9 +515,12 @@ public class EventService {
 		EventSummaryResponse summary = toSummary(event, viewerId, active, people, settings, now);
 
 		EventStatus eff = event.effectiveStatus(now);
+		EventFundState fund = eventFunds.find(event.getId()).orElse(null);
+		boolean viewsFund = fund != null
+			&& (viewingAsCoHost != null ? eff.isStaffActive() : canViewReport(event, eff, viewerId));
 		List<String> actions = viewingAsCoHost != null
-			? coHostActions(eff)
-			: computeAllowedActions(event, eff, viewerId, summary.myRegistration(), now);
+			? coHostActions(eff, viewsFund)
+			: computeAllowedActions(event, eff, viewerId, summary.myRegistration(), fund, now);
 		ScheduleChangeResponse lastChange = scheduleChangeRepository
 			.findTopByEventIdOrderByChangedAtDescIdDesc(event.getId())
 			.map(ch -> new ScheduleChangeResponse(
@@ -514,7 +541,8 @@ public class EventService {
 			event.getRejectionReason(), event.getCancellationReason(),
 			event.isStaffSignupOpen(), actions, event.getVersion(), event.getCreatedAt(),
 			event.getStatusBeforeCancel() == null ? null : event.getStatusBeforeCancel().name(),
-			null, null, null, lastChange, viewingAsCoHost);
+			fund == null ? null : fund.fundId(), viewsFund ? fund.status() : null,
+			viewsFund ? Math.toIntExact(fund.openAdvances()) : null, lastChange, viewingAsCoHost);
 	}
 
 	boolean canViewReport(Event event, EventStatus status, UUID viewerId) {
@@ -523,13 +551,26 @@ public class EventService {
 				|| findCoHostBoardClub(event.getId(), viewerId) != null));
 	}
 
-	private static List<String> coHostActions(EventStatus status) {
-		return status.isStaffActive()
-			? List.of("VIEW_STAFF", "VIEW_REGISTRATIONS", "VIEW_REPORT")
-			: List.of("VIEW_STAFF", "VIEW_REGISTRATIONS");
+	private static List<String> coHostActions(EventStatus status, boolean viewsFund) {
+		if (!status.isStaffActive()) {
+			return List.of("VIEW_STAFF", "VIEW_REGISTRATIONS");
+		}
+		return viewsFund ? List.of("VIEW_STAFF", "VIEW_REGISTRATIONS", "VIEW_REPORT", "VIEW_FUND")
+			: List.of("VIEW_STAFF", "VIEW_REGISTRATIONS", "VIEW_REPORT");
 	}
 
-	private CoHostClubRef findCoHostBoardClub(UUID eventId, UUID viewerId) {
+	private void requireSettledFund(UUID eventId) {
+		Optional<EventFundState> fund = eventFunds.find(eventId);
+		long openAdvances = fund.map(EventFundState::openAdvances).orElse(0L);
+		if (openAdvances > 0) {
+			throw new BusinessException(ErrorCode.EVENT_HAS_OPEN_ADVANCES, String.valueOf(openAdvances));
+		}
+		if (fund.isEmpty() || !fund.get().settled()) {
+			throw new BusinessException(ErrorCode.FUND_NOT_SETTLED);
+		}
+	}
+
+	CoHostClubRef findCoHostBoardClub(UUID eventId, UUID viewerId) {
 		for (EventCoHost ch : coHostRepository.findByEventIdAndStatus(eventId, EventCoHostStatus.ACCEPTED)) {
 			if (guard.isActiveMember(ch.getCoHostClubId(), viewerId)
 					&& guard.accessOf(ch.getCoHostClubId(), viewerId).isBoardMember()) {
@@ -634,7 +675,8 @@ public class EventService {
 	}
 
 	private List<String> computeAllowedActions(
-			Event event, EventStatus eff, UUID viewerId, MyEventRegistrationResponse myReg, Instant now) {
+			Event event, EventStatus eff, UUID viewerId, MyEventRegistrationResponse myReg, EventFundState fund,
+			Instant now) {
 		List<String> actions = new ArrayList<>();
 		boolean runs = guard.canRunEvent(event, viewerId);
 		boolean lead = guard.can(event, viewerId, "EVT-11");
@@ -654,7 +696,8 @@ public class EventService {
 		if (eff.isCancellable() && guard.can(event, viewerId, "EVT-03")) {
 			actions.add("CANCEL");
 		}
-		if (eff == EventStatus.ENDED && guard.can(event, viewerId, "EVT-09")) {
+		if (eff == EventStatus.ENDED && guard.can(event, viewerId, "EVT-09")
+				&& fund != null && fund.settled() && fund.openAdvances() == 0) {
 			actions.add("CLOSE");
 		}
 		if (eff.isStaffActive() && (guard.can(event, viewerId, "EVT-06") || guard.canManageEventStaff(event, viewerId))) {
@@ -675,6 +718,12 @@ public class EventService {
 		}
 		if (canViewReport(event, eff, viewerId)) {
 			actions.add("VIEW_REPORT");
+			if (fund != null) {
+				actions.add("VIEW_FUND");
+			}
+		}
+		if (guard.isOrganizer(event, viewerId) && eff.hasAttendance()) {
+			actions.add("VIEW_ATTENDANCE");
 		}
 		return List.copyOf(actions);
 	}

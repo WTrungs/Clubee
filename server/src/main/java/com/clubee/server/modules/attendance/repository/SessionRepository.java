@@ -78,4 +78,17 @@ public interface SessionRepository extends Repository<Session, UUID> {
 		@Param("rangeStart") Instant rangeStart,
 		@Param("rangeEnd") Instant rangeEnd);
 
+	@Query("""
+		SELECT s FROM Session s
+		WHERE s.clubId = :clubId
+			AND s.cancelledAt IS NULL
+			AND s.endAt >= :now
+			AND s.startAt < :startBefore
+		ORDER BY s.startAt ASC, s.id ASC
+		""")
+	List<Session> findUnfinished(
+		@Param("clubId") UUID clubId,
+		@Param("now") Instant now,
+		@Param("startBefore") Instant startBefore);
+
 }

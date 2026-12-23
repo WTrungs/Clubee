@@ -50,6 +50,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -75,6 +76,10 @@ class FinanceReportServiceTest {
 	private final UUID treasurerId = UUID.randomUUID();
 
 	private final Fund fund = FinanceFixtures.generalFund();
+
+	private final UUID eventId = UUID.randomUUID();
+
+	private final Fund eventFund = FinanceFixtures.eventFund(eventId);
 
 	@Mock
 	private FinanceGate gate;
@@ -116,7 +121,8 @@ class FinanceReportServiceTest {
 		Clock clock = Clock.fixed(NOW, ClockConfig.ZONE);
 		service = new FinanceReportService(gate, new ReportPeriodService(clubQuery, termApi, membershipQuery, clock),
 			transactionRepository, fundRepository, advanceRepository, campaignRepository, itemRepository, views,
-			new ReportExporter(), auditTrail, clock);
+			FinanceFixtures.fundEvents(FinanceFixtures.event(eventId, "Đêm nhạc", "ENDED")), new ReportExporter(),
+			auditTrail, clock);
 		when(clubQuery.find(CLUB_ID)).thenReturn(Optional.of(new ClubSnapshot(CLUB_ID, "CLB Guitar",
 			LocalDate.of(2020, 9, 1), false)));
 		givenViewer(presidentId, FinanceFixtures.president());
@@ -195,6 +201,43 @@ class FinanceReportServiceTest {
 			new ReportQuery("CUSTOM", null, "2026-11-01", "2026-12-31", "EQUIPMENT", null));
 		assertThat(equipment.totalIncome()).isEqualTo(50_000);
 		assertThat(equipment.category()).isEqualTo(FinanceCategory.EQUIPMENT);
+	}
+
+	@Test
+	void eventFilterKeepsOnlyTheFundOfThatEvent() {
+		FinanceTransaction general = posted(FinanceTransaction.income(fund, 100_000, FinanceCategory.SPONSORSHIP,
+			"Tài trợ", TODAY, treasurerId, NOW));
+		FinanceTransaction ofEvent = posted(FinanceTransaction.income(eventFund, 700_000, FinanceCategory.SPONSORSHIP,
+			"Tài trợ đêm nhạc", TODAY, treasurerId, NOW));
+		when(transactionRepository.findReportable(CLUB_ID, TODAY, TODAY)).thenReturn(List.of(general, ofEvent));
+		when(fundRepository.findByIdIn(any())).thenReturn(List.of(fund, eventFund));
+		when(fundRepository.findByEventId(eventId)).thenReturn(Optional.of(eventFund));
+
+		FinanceReportResponse all = service.report(CLUB_ID, presidentId, custom(TODAY.toString(), TODAY.toString()));
+		FinanceReportResponse filtered = service.report(CLUB_ID, presidentId,
+			new ReportQuery("CUSTOM", null, TODAY.toString(), TODAY.toString(), null, eventId.toString()));
+
+		assertThat(all.event()).isNull();
+		assertThat(all.byFund()).extracting(FinanceReportResponse.FundRow::fundName)
+			.containsExactly("Quỹ chung", "Quỹ Đêm nhạc");
+		assertThat(filtered.event()).isEqualTo(new FinanceReportResponse.EventRef(eventId, "Đêm nhạc"));
+		assertThat(filtered.totalIncome()).isEqualTo(700_000);
+		assertThat(filtered.byFund()).containsExactly(
+			new FinanceReportResponse.FundRow(eventFund.getId(), "Quỹ Đêm nhạc", eventId, 700_000, 0));
+	}
+
+	@Test
+	void eventOfAnotherClubIsRejected() {
+		UUID foreignEventId = UUID.randomUUID();
+		when(fundRepository.findByEventId(foreignEventId))
+			.thenReturn(Optional.of(Fund.event(UUID.randomUUID(), foreignEventId)));
+
+		for (UUID id : List.of(foreignEventId, UUID.randomUUID())) {
+			assertThatThrownBy(() -> service.report(CLUB_ID, presidentId,
+				new ReportQuery("CUSTOM", null, TODAY.toString(), TODAY.toString(), null, id.toString())))
+				.isInstanceOfSatisfying(BusinessException.class, error -> assertThat(error.getFieldErrorKeys())
+					.containsOnly(Map.entry("eventId", "validation.finance.report.eventId")));
+		}
 	}
 
 	@Test

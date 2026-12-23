@@ -3,7 +3,11 @@ package com.clubee.server.modules.event.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.clubee.server.common.exception.BusinessException;
@@ -99,6 +103,9 @@ class EventCoHostServiceTest {
 	@Mock
 	private ObjectProvider<ClubMembershipSummaryProvider> clubSummaryProvider;
 
+	@Mock
+	private EventNotices notices;
+
 	private EventCoHostService service;
 	@Mock private com.clubee.server.common.security.ClubMutationLock locks;
 	@Mock private com.clubee.server.modules.org.api.EventPositionRecorder positionRecorder;
@@ -116,7 +123,8 @@ class EventCoHostServiceTest {
 				return new com.clubee.server.modules.org.api.ClubPermissionResult(com.clubee.server.modules.org.api.ClubPermissionResult.Status.RESOLVED, codes);
 			});
 		service = new EventCoHostService(
-			eventRepository, coHostRepository, staffRepository, subcommitteeRepository, clubDirectoryQuery, guard, clock, locks, positionRecorder, audit);
+			eventRepository, coHostRepository, staffRepository, subcommitteeRepository, clubDirectoryQuery, guard,
+			notices, clock, locks, positionRecorder, audit);
 
 		lenient().when(membershipQuery.findCurrent(HOST_CLUB_ID, HOST_LEAD_ID)).thenReturn(Optional.of(
 			new MembershipView(UUID.randomUUID(), HOST_CLUB_ID, HOST_LEAD_ID, MemberStatus.ACTIVE, LocalDate.of(2026, 1, 1))));
@@ -163,11 +171,13 @@ class EventCoHostServiceTest {
 			HOST_CLUB_ID, eventId, HOST_LEAD_ID, new InviteCoHostRequest(COHOST_CLUB_ID, "Mời phối hợp truyền thông"));
 		assertThat(invited.status()).isEqualTo("SENT");
 		assertThat(invited.club().name()).isEqualTo("CLB Truyền thông");
+		verify(notices).coHostInvited(event, holder[0], HOST_LEAD_ID);
 
 		when(coHostRepository.findByIdAndCoHostClubId(coHostId, COHOST_CLUB_ID)).thenAnswer(inv -> Optional.of(holder[0]));
 		SharedEventResponse accepted = service.decideInvitation(
 			COHOST_CLUB_ID, coHostId, COHOST_BOARD_ID, new CoHostDecisionRequest("ACCEPT", "Đồng ý phối hợp", 0L));
 		assertThat(accepted.status()).isEqualTo("ACCEPTED");
+		verify(notices).coHostDecided(event, holder[0], COHOST_BOARD_ID);
 
 		assertThatThrownBy(() -> service.decideInvitation(
 			COHOST_CLUB_ID, coHostId, COHOST_BOARD_ID, new CoHostDecisionRequest("DECLINE", "Đổi ý không tham gia", 0L)))
@@ -192,6 +202,8 @@ class EventCoHostServiceTest {
 		assertThat(removed.status()).isEqualTo("REMOVED");
 		assertThat(coHostStaff.isActive()).isFalse();
 		assertThat(sub.getLeadAccountId()).isNull();
+		verify(notices).coHostRemoved(eq(event), same(holder[0]),
+			argThat(staffIds -> List.copyOf(staffIds).equals(List.of(COHOST_STAFF_ID))), eq(HOST_LEAD_ID));
 	}
 
 }

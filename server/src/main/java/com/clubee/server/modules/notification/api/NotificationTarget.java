@@ -17,6 +17,22 @@ public record NotificationTarget(NotificationTargetType type, UUID clubId, Strin
 		return new NotificationTarget(NotificationTargetType.EVENT, clubId, eventId.toString());
 	}
 
+	public static NotificationTarget eventShared(UUID clubId) {
+		return new NotificationTarget(NotificationTargetType.EVENT_SHARED, clubId, null);
+	}
+
+	public static NotificationTarget session(UUID clubId, UUID sessionId) {
+		return new NotificationTarget(NotificationTargetType.SESSION, clubId, sessionId.toString());
+	}
+
+	public static NotificationTarget task(UUID clubId, UUID taskId) {
+		return new NotificationTarget(NotificationTargetType.TASK, clubId, taskId.toString());
+	}
+
+	public static NotificationTarget assetLoan(UUID clubId, UUID loanId) {
+		return new NotificationTarget(NotificationTargetType.ASSET_LOAN, clubId, loanId.toString());
+	}
+
 	public static NotificationTarget finance(UUID clubId, UUID transactionId) {
 		return new NotificationTarget(NotificationTargetType.FINANCE, clubId, transactionId.toString());
 	}

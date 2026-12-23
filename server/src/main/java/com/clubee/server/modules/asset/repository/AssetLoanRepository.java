@@ -2,30 +2,29 @@ package com.clubee.server.modules.asset.repository;
 
 import com.clubee.server.modules.asset.entity.AssetLoan;
 import com.clubee.server.modules.asset.entity.AssetLoanStatus;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
 public interface AssetLoanRepository extends Repository<AssetLoan, UUID> {
 
-	AssetLoan save(AssetLoan loan);
+	AssetLoan saveAndFlush(AssetLoan loan);
 
 	Optional<AssetLoan> findByIdAndClubId(UUID id, UUID clubId);
 
-	@Query("SELECT COALESCE(SUM(l.quantity), 0) FROM AssetLoan l WHERE l.assetId = :assetId AND l.status = 'ON_LOAN'")
-	int sumOnLoanByAssetId(@Param("assetId") UUID assetId);
-
 	@Query("""
-		SELECT l.assetId, COALESCE(SUM(l.quantity), 0)
-		FROM AssetLoan l
-		WHERE l.assetId IN :assetIds AND l.status = 'ON_LOAN'
-		GROUP BY l.assetId
+		SELECT l FROM AssetLoan l
+		WHERE l.assetId IN :assetIds AND l.status IN ('PENDING', 'ON_LOAN')
+		ORDER BY l.requestedAt, l.id
 		""")
-	List<Object[]> sumOnLoanByAssetIds(@Param("assetIds") Collection<UUID> assetIds);
+	List<AssetLoan> findActiveByAssetIds(@Param("assetIds") Collection<UUID> assetIds);
 
 	@Query("""
 		SELECT l FROM AssetLoan l
@@ -39,5 +38,19 @@ public interface AssetLoanRepository extends Repository<AssetLoan, UUID> {
 		@Param("borrowerId") UUID borrowerId,
 		@Param("status") AssetLoanStatus status,
 		@Param("assetId") UUID assetId);
+
+	@Query("""
+		SELECT l FROM AssetLoan l
+		WHERE l.status = 'ON_LOAN' AND l.dueOn < :today AND l.overdueNotifiedAt IS NULL
+		ORDER BY l.dueOn, l.id
+		""")
+	List<AssetLoan> findOverdueNotNotified(@Param("today") LocalDate today);
+
+	@Modifying
+	@Query("""
+		UPDATE AssetLoan l SET l.overdueNotifiedAt = :now
+		WHERE l.id = :id AND l.status = 'ON_LOAN' AND l.dueOn < :today AND l.overdueNotifiedAt IS NULL
+		""")
+	int markOverdueNotified(@Param("id") UUID id, @Param("today") LocalDate today, @Param("now") Instant now);
 
 }

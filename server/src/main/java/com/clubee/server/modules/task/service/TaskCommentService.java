@@ -68,6 +68,8 @@ public class TaskCommentService {
 
 	private final TaskGuard guard;
 
+	private final TaskNotices notices;
+
 	private final Clock clock;
 
 	@Transactional(readOnly = true)
@@ -157,6 +159,8 @@ public class TaskCommentService {
 			refs.add(new TaskFileRef(att.getId(), att.getFileName(), att.getSizeBytes(), att.getContentType()));
 		}
 		Map<UUID, TaskPersonRef> people = guard.personRefsOf(List.of(actorId));
+		notices.commented(task, collabs, people.getOrDefault(actorId, new TaskPersonRef(actorId, "")).fullName(),
+			request.body(), actorId);
 		return toResponse(saved, task, actorId, null, refs, people);
 	}
 

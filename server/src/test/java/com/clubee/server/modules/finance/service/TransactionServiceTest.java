@@ -4,6 +4,7 @@ import static com.clubee.server.modules.finance.service.FinanceFixtures.CLUB_ID;
 import static com.clubee.server.modules.finance.service.FinanceFixtures.NOW;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -49,7 +50,15 @@ class TransactionServiceTest {
 
 	private final UUID treasurerId = UUID.randomUUID();
 
+	private final UUID cancelledEventId = UUID.randomUUID();
+
+	private final UUID runningEventId = UUID.randomUUID();
+
 	private final Fund fund = FinanceFixtures.generalFund();
+
+	private final Fund cancelledEventFund = FinanceFixtures.eventFund(cancelledEventId);
+
+	private final Fund runningEventFund = FinanceFixtures.eventFund(runningEventId);
 
 	@Mock
 	private FinanceGate gate;
@@ -83,7 +92,13 @@ class TransactionServiceTest {
 	@BeforeEach
 	void setUp() {
 		service = new TransactionService(gate, generalFunds, fundRepository, transactionRepository, vouchers, views,
-			accountDirectory, financeAudit, notices, Clock.fixed(NOW, ClockConfig.ZONE));
+			accountDirectory, financeAudit, notices,
+			FinanceFixtures.fundEvents(FinanceFixtures.event(cancelledEventId, "Đêm nhạc", "CANCELLED"),
+				FinanceFixtures.event(runningEventId, "Workshop", "ONGOING")),
+			Clock.fixed(NOW, ClockConfig.ZONE));
+		for (Fund eventFund : List.of(cancelledEventFund, runningEventFund)) {
+			when(fundRepository.lockByIdAndClubId(eventFund.getId(), CLUB_ID)).thenReturn(Optional.of(eventFund));
+		}
 		when(generalFunds.ensure(CLUB_ID)).thenReturn(fund);
 		when(fundRepository.findByIdAndClubId(fund.getId(), CLUB_ID)).thenReturn(Optional.of(fund));
 		when(vouchers.resolve(any(), any(), anyInt(), anyString(), any())).thenReturn(List.of());
@@ -143,6 +158,56 @@ class TransactionServiceTest {
 	}
 
 	@Test
+	void eventLeadProposesExpenseFromTheirOwnFundOnly() {
+		UUID leadId = UUID.randomUUID();
+		givenViewer(FinanceFixtures.eventLead(leadId, runningEventId));
+
+		service.create(CLUB_ID, leadId, expense(runningEventFund, "PRINTING", 80_000L));
+
+		ArgumentCaptor<FinanceTransaction> saved = ArgumentCaptor.forClass(FinanceTransaction.class);
+		verify(transactionRepository).saveAndFlush(saved.capture());
+		assertThat(saved.getValue().getFundId()).isEqualTo(runningEventFund.getId());
+		verify(notices).expenseProposed(saved.getValue(), runningEventFund, leadId);
+		assertThat(refusalOf(leadId, expense(cancelledEventFund, "REFUND", 80_000L)).getDetailKey())
+			.isEqualTo("error.finance.forbidden.proposeExpense");
+		assertThat(refusalOf(leadId, expense(fund, "PRINTING", 80_000L)).getErrorCode())
+			.isEqualTo(ErrorCode.FORBIDDEN);
+	}
+
+	@Test
+	void departmentLeadIsToldThatEventFundsAreNotTheirs() {
+		UUID departmentLeadId = UUID.randomUUID();
+		givenViewer(FinanceFixtures.viewer(departmentLeadId, Set.of(), FinanceFixtures.departmentLead()));
+
+		assertThat(refusalOf(departmentLeadId, expense(runningEventFund, "PRINTING", 80_000L)).getDetailKey())
+			.isEqualTo("error.finance.forbidden.proposeEventExpense");
+	}
+
+	@Test
+	void cancelledEventFundTakesOnlyRefundsAfterTheFieldChecks() {
+		UUID presidentId = UUID.randomUUID();
+		givenViewer(presidentId, FinanceFixtures.president());
+
+		assertThat(refusalOf(presidentId, expense(cancelledEventFund, "PRINTING", 0L)).getErrorCode())
+			.isEqualTo(ErrorCode.VALIDATION);
+		assertThat(refusalOf(presidentId, expense(cancelledEventFund, "PRINTING", 80_000L)).getErrorCode())
+			.isEqualTo(ErrorCode.EVENT_CANCELLED);
+		verify(transactionRepository, never()).saveAndFlush(any());
+
+		service.create(CLUB_ID, presidentId, expense(cancelledEventFund, "REFUND", 80_000L));
+		verify(transactionRepository).saveAndFlush(any());
+	}
+
+	@Test
+	void settledFundTakesNothing() {
+		givenViewer(treasurerId, FinanceFixtures.treasurer());
+		cancelledEventFund.settle(treasurerId, NOW);
+
+		assertThat(refusalOf(treasurerId, expense(cancelledEventFund, "REFUND", 80_000L)).getErrorCode())
+			.isEqualTo(ErrorCode.FUND_SETTLED);
+	}
+
+	@Test
 	void adjustmentNeedsPostedOriginalOfSameFund() {
 		givenViewer(treasurerId, FinanceFixtures.treasurer());
 		FinanceTransaction pending = FinanceFixtures.proposal(fund, UUID.randomUUID(), 10_000);
@@ -197,6 +262,15 @@ class TransactionServiceTest {
 	private CreateTransactionRequest income(Long amount, String category, String occurredOn) {
 		return new CreateTransactionRequest(fund.getId().toString(), "INCOME", amount, category, "Tài trợ in áo",
 			occurredOn, List.of(), null, null);
+	}
+
+	private static CreateTransactionRequest expense(Fund fund, String category, Long amount) {
+		return new CreateTransactionRequest(fund.getId().toString(), "EXPENSE", amount, category, "In poster", null,
+			List.of(), null, null);
+	}
+
+	private BusinessException refusalOf(UUID accountId, CreateTransactionRequest request) {
+		return catchThrowableOfType(BusinessException.class, () -> service.create(CLUB_ID, accountId, request));
 	}
 
 	private void givenViewer(UUID accountId, Set<Permission> permissions) {

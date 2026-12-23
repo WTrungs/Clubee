@@ -83,6 +83,7 @@ class FinanceNoticeGuardTest {
 	void advanceIsVisibleOnlyToRequesterOrBoard() {
 		Advance advance = FinanceFixtures.advance(fund, proposerId, 200_000);
 		when(advanceRepository.findByIdAndClubId(advance.getId(), CLUB_ID)).thenReturn(Optional.of(advance));
+		when(fundRepository.findByIdAndClubId(fund.getId(), CLUB_ID)).thenReturn(Optional.of(fund));
 		when(gate.tryEnter(CLUB_ID, memberId))
 			.thenReturn(Optional.of(FinanceFixtures.viewer(memberId, Set.of())));
 		UUID presidentId = UUID.randomUUID();
@@ -93,6 +94,26 @@ class FinanceNoticeGuardTest {
 
 		assertThat(guard.denialOf(memberId, target)).contains(FinanceNoticeGuard.ADVANCE_HIDDEN);
 		assertThat(guard.denialOf(presidentId, target)).isEmpty();
+	}
+
+	@Test
+	void eventLeadOpensPendingItemsOfTheirOwnFund() {
+		UUID eventId = UUID.randomUUID();
+		Fund eventFund = FinanceFixtures.eventFund(eventId);
+		FinanceTransaction proposal = FinanceFixtures.proposal(eventFund, proposerId, 50_000);
+		Advance advance = FinanceFixtures.advance(eventFund, proposerId, 200_000);
+		when(transactionRepository.findByIdAndClubId(proposal.getId(), CLUB_ID)).thenReturn(Optional.of(proposal));
+		when(advanceRepository.findByIdAndClubId(advance.getId(), CLUB_ID)).thenReturn(Optional.of(advance));
+		when(fundRepository.findByIdAndClubId(eventFund.getId(), CLUB_ID)).thenReturn(Optional.of(eventFund));
+		when(gate.tryEnter(CLUB_ID, memberId))
+			.thenReturn(Optional.of(FinanceFixtures.eventLead(memberId, eventId)))
+			.thenReturn(Optional.of(FinanceFixtures.eventLead(memberId, eventId)))
+			.thenReturn(Optional.of(FinanceFixtures.eventLead(memberId, UUID.randomUUID())));
+
+		assertThat(guard.denialOf(memberId, NotificationTarget.finance(CLUB_ID, proposal.getId()))).isEmpty();
+		assertThat(guard.denialOf(memberId, NotificationTarget.advance(CLUB_ID, advance.getId()))).isEmpty();
+		assertThat(guard.denialOf(memberId, NotificationTarget.advance(CLUB_ID, advance.getId())))
+			.contains(FinanceNoticeGuard.ADVANCE_HIDDEN);
 	}
 
 	@Test

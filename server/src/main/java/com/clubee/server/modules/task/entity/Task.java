@@ -72,6 +72,12 @@ public class Task extends BaseEntity {
 	@Column(name = "search_text", nullable = false)
 	private String searchText;
 
+	@Column(name = "reminded_for")
+	private Instant remindedFor;
+
+	@Column(name = "overdue_handled_for")
+	private Instant overdueHandledFor;
+
 	public static Task create(
 			UUID clubId,
 			String clubName,
@@ -131,6 +137,10 @@ public class Task extends BaseEntity {
 	public void cancel(String reason) {
 		this.status = TaskStatus.CANCELLED;
 		this.cancelReason = reason;
+	}
+
+	public void markReminded() {
+		this.remindedFor = this.dueAt;
 	}
 
 	public boolean isOverdue(Instant now) {

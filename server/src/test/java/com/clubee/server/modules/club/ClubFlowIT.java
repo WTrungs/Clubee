@@ -3,11 +3,18 @@ package com.clubee.server.modules.club;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.clubee.server.TestcontainersConfig;
+import com.clubee.server.common.config.ClockConfig;
 import com.clubee.server.modules.account.entity.Account;
 import com.clubee.server.modules.account.repository.AccountRepository;
 import com.clubee.server.modules.file.service.InMemoryObjectStoreConfig;
 import com.clubee.server.modules.member.entity.Membership;
 import com.clubee.server.modules.member.repository.MembershipRepository;
+import com.clubee.server.modules.org.TestPositionFixtures;
+import com.clubee.server.modules.org.api.PositionRole;
+import com.clubee.server.modules.org.entity.ScopeType;
+import com.clubee.server.modules.org.repository.ClubRoleRepository;
+import com.clubee.server.modules.org.repository.PositionAssignmentRepository;
+import com.clubee.server.modules.term.api.TermApi;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.net.CookieManager;
@@ -54,7 +61,16 @@ class ClubFlowIT {
 	private MembershipRepository membershipRepository;
 
 	@Autowired
+	private PositionAssignmentRepository positionRepository;
+
+	@Autowired
 	private JdbcTemplate jdbcTemplate;
+
+	@Autowired
+	private ClubRoleRepository roleRepository;
+
+	@Autowired
+	private TermApi termApi;
 
 	@Autowired
 	private JsonMapper jsonMapper;
@@ -407,6 +423,21 @@ class ClubFlowIT {
 		assertThat(founder.send("POST", eventPath + "/transitions", """
 			{"action": "CANCEL", "version": %d, "reason": "CLB dừng hoạt động"}
 			""".formatted(event.path("version").asLong())).statusCode()).isEqualTo(200);
+		HttpResponse<String> unsettled = founder.send("POST", transitions, """
+			{"action": "DISSOLVE", "reason": "", "version": %d}
+			""".formatted(club.path("version").asLong()));
+		assertThat(json(unsettled).path("code").asString()).isEqualTo("CLUB_HAS_OPEN_EVENTS");
+		assertThat(json(unsettled).path("detail").asString()).endsWith("Hội chợ hoa.");
+		UUID founderId = accountRepository.findByEmailIgnoreCase("end-" + marker + "@example.com").orElseThrow()
+			.getId();
+		positionRepository.saveAndFlush(TestPositionFixtures.standing(jdbcTemplate, roleRepository, termApi,
+			UUID.fromString(clubId), founderId, PositionRole.TREASURER, ScopeType.CLUB, UUID.fromString(clubId),
+			LocalDate.now(ClockConfig.ZONE)));
+		String fundPath = "/clubs/" + clubId + "/funds/"
+			+ json(founder.send("GET", eventPath, null)).path("fundId").asString();
+		assertThat(json(founder.send("GET", fundPath, null)).path("refundOnly").asBoolean()).isTrue();
+		assertThat(founder.send("POST", fundPath + "/transitions", "{\"action\": \"SETTLE\", \"version\": 0}")
+			.statusCode()).isEqualTo(200);
 		JsonNode dissolved = transition(founder, clubId, "DISSOLVE", club.path("version").asLong());
 		assertThat(dissolved.path("status").asString()).isEqualTo("DISSOLVED");
 

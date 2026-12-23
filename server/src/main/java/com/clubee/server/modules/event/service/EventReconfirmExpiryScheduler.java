@@ -1,6 +1,5 @@
 package com.clubee.server.modules.event.service;
 
-import com.clubee.server.modules.event.entity.CancelKind;
 import com.clubee.server.modules.event.entity.Event;
 import com.clubee.server.modules.event.entity.EventRegistration;
 import com.clubee.server.modules.event.repository.EventRegistrationRepository;
@@ -10,10 +9,12 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class EventReconfirmExpiryScheduler {
@@ -33,7 +34,12 @@ public class EventReconfirmExpiryScheduler {
 		Instant now = Instant.now(clock);
 		List<UUID> eventIds = registrationRepository.findExpiredReconfirmEventIds(now);
 		for (UUID eventId : eventIds) {
-			transactionTemplate.executeWithoutResult(status -> expireForEvent(eventId, now));
+			try {
+				transactionTemplate.executeWithoutResult(status -> expireForEvent(eventId, now));
+			}
+			catch (RuntimeException ex) {
+				log.warn("Reconfirm expiry sweep failed for event {}: {}", eventId, ex.getClass().getName());
+			}
 		}
 	}
 
@@ -45,8 +51,7 @@ public class EventReconfirmExpiryScheduler {
 		boolean beforeStart = now.isBefore(event.getStartAt());
 		List<EventRegistration> expired = registrationRepository.findExpiredReconfirmByEventId(eventId, now);
 		for (EventRegistration reg : expired) {
-			reg.cancel(CancelKind.RECONFIRM_EXPIRED, now);
-			registrationRepository.save(reg);
+			registrationService.expireReconfirmation(event, reg, now);
 			if (beforeStart) {
 				registrationService.promoteNextWaitlisted(event, now);
 			}

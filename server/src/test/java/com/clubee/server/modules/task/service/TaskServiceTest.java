@@ -3,6 +3,7 @@ package com.clubee.server.modules.task.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -111,6 +112,9 @@ class TaskServiceTest {
 	@Mock
 	private ContributionLedger ledger;
 
+	@Mock
+	private TaskNotices notices;
+
 	private TaskService taskService;
 
 	@BeforeEach
@@ -122,7 +126,8 @@ class TaskServiceTest {
 			membershipQuery, clubAccess, accountDirectory, clubSettingsQuery, eventScopeProvider, clubSummaryProvider);
 		taskService = new TaskService(
 			taskRepository, collaboratorRepository, prerequisiteRepository, historyRepository,
-			changeRepository, overdueRecordRepository, attachmentRepository, eventScopeProvider, guard, ledger, clock);
+			changeRepository, overdueRecordRepository, attachmentRepository, eventScopeProvider, guard, ledger,
+			notices, clock);
 	}
 
 	@Test
@@ -154,6 +159,7 @@ class TaskServiceTest {
 			"CLUB", null, "Thiết kế poster", "Poster chương trình tháng 11",
 			OWNER_ID, List.of(), NOW, NOW.plus(Duration.ofDays(3)), List.of(), "HIGH"));
 		assertThat(created.status()).isEqualTo("ASSIGNED");
+		verify(notices).assigned(any(Task.class), eq(Set.of()), eq(ASSIGNER_ID));
 
 		Task entity = Task.create(CLUB_ID, "CLB", TaskScopeType.CLUB, null, "Thiết kế poster",
 			"Poster chương trình tháng 11", ASSIGNER_ID, OWNER_ID, NOW, NOW.plus(Duration.ofDays(3)), TaskPriority.HIGH);
@@ -169,6 +175,13 @@ class TaskServiceTest {
 		assertThat(submitted.status()).isEqualTo("PENDING_REVIEW");
 		verifyNoInteractions(ledger);
 
+		TaskDetailResponse returned = taskService.transition(CLUB_ID, taskId, ASSIGNER_ID,
+			new TaskTransitionRequest("REQUEST_CHANGES", 0L, null, "Đổi màu nền", null, List.of()));
+		assertThat(returned.status()).isEqualTo("IN_PROGRESS");
+		verify(notices).changesRequested(entity, ASSIGNER_ID);
+		taskService.transition(CLUB_ID, taskId, OWNER_ID,
+			new TaskTransitionRequest("SUBMIT", 0L, "Đã đổi màu nền", null, null, List.of()));
+
 		TaskDetailResponse approved = taskService.transition(
 			CLUB_ID, taskId, ASSIGNER_ID, new TaskTransitionRequest("APPROVE", 0L, null, "Tốt lắm", null, List.of()));
 		assertThat(approved.status()).isEqualTo("DONE");
@@ -181,6 +194,27 @@ class TaskServiceTest {
 			.isInstanceOf(BusinessException.class)
 			.extracting(ex -> ((BusinessException) ex).getErrorCode())
 			.isEqualTo(ErrorCode.INVALID_TRANSITION);
+	}
+
+	@Test
+	void cancellingTellsThePeopleInvolved() {
+		mockMember(ASSIGNER_ID, new AccessView(
+			Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"), Set.of(PermissionKey.ASSIGN_TASK)));
+		when(accountDirectory.namesOf(any())).thenReturn(Map.of(
+			ASSIGNER_ID, new PersonName(ASSIGNER_ID, "Chủ nhiệm"),
+			OWNER_ID, new PersonName(OWNER_ID, "Minh")));
+		UUID taskId = UUID.randomUUID();
+		Task entity = Task.create(CLUB_ID, "CLB", TaskScopeType.CLUB, null, "Thiết kế poster",
+			"Poster chương trình tháng 11", ASSIGNER_ID, OWNER_ID, NOW, NOW.plus(Duration.ofDays(3)),
+			TaskPriority.HIGH);
+		ReflectionTestUtils.setField(entity, "id", taskId);
+		when(taskRepository.findByIdAndClubIdForUpdate(taskId, CLUB_ID)).thenReturn(Optional.of(entity));
+
+		TaskDetailResponse cancelled = taskService.transition(CLUB_ID, taskId, ASSIGNER_ID,
+			new TaskTransitionRequest("CANCEL", 0L, null, null, "Không in poster nữa", List.of()));
+
+		assertThat(cancelled.status()).isEqualTo("CANCELLED");
+		verify(notices).cancelled(entity, Set.of(), ASSIGNER_ID);
 	}
 
 	private void mockMember(UUID accountId, AccessView access) {

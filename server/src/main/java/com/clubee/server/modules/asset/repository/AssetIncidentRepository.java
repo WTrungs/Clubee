@@ -1,6 +1,8 @@
 package com.clubee.server.modules.asset.repository;
 
 import com.clubee.server.modules.asset.entity.AssetIncident;
+import java.util.Collection;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -22,5 +24,13 @@ public interface AssetIncidentRepository extends Repository<AssetIncident, UUID>
 		@Param("clubId") UUID clubId,
 		@Param("assetId") UUID assetId,
 		Pageable pageable);
+
+	@Query("""
+		SELECT new com.clubee.server.modules.asset.repository.LoanIncidentCount(i.loanId, COUNT(i))
+		FROM AssetIncident i
+		WHERE i.loanId IN :loanIds
+		GROUP BY i.loanId
+		""")
+	List<LoanIncidentCount> countByLoanIds(@Param("loanIds") Collection<UUID> loanIds);
 
 }

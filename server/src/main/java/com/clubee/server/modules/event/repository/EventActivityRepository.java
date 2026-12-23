@@ -45,11 +45,21 @@ public interface EventActivityRepository extends Repository<Event, UUID> {
 	Page<Event> findPastPublic(@Param("clubId") UUID clubId, @Param("now") Instant now, Pageable pageable);
 
 	@Query("""
-		select e.name from Event e
-		where e.clubId = :clubId and e.status not in ('CLOSED', 'CANCELLED')
+		select e from Event e
+		where e.clubId = :clubId and e.endAt > :now
 		order by e.startAt, e.id
 		""")
-	List<String> findUnclosedNames(@Param("clubId") UUID clubId);
+	List<Event> findUnfinished(@Param("clubId") UUID clubId, @Param("now") Instant now);
+
+	@Query("""
+		select e.name from Event e
+		where e.clubId = :clubId
+			and (e.status not in ('CLOSED', 'CANCELLED')
+				or (e.status = 'CANCELLED' and e.id in :unsettledEventIds))
+		order by e.startAt, e.id
+		""")
+	List<String> findUnclosedNames(@Param("clubId") UUID clubId,
+		@Param("unsettledEventIds") Collection<UUID> unsettledEventIds);
 
 	@Query("""
 		select new com.clubee.server.modules.event.repository.EventSeatCount(r.eventId, count(r))

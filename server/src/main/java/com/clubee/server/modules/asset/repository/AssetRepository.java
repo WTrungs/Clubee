@@ -3,6 +3,8 @@ package com.clubee.server.modules.asset.repository;
 import com.clubee.server.modules.asset.entity.Asset;
 import com.clubee.server.modules.asset.entity.AssetCategory;
 import jakarta.persistence.LockModeType;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
@@ -17,6 +19,8 @@ public interface AssetRepository extends Repository<Asset, UUID> {
 	Asset save(Asset asset);
 
 	Optional<Asset> findByIdAndClubId(UUID id, UUID clubId);
+
+	List<Asset> findByIdIn(Collection<UUID> ids);
 
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("SELECT a FROM Asset a WHERE a.id = :id AND a.clubId = :clubId")

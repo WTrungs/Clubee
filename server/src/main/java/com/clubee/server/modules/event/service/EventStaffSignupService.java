@@ -52,6 +52,8 @@ public class EventStaffSignupService {
 
 	private final EventGuard guard;
 
+	private final EventNotices notices;
+
 	private final Clock clock;
 
 	@Transactional(readOnly = true)
@@ -120,6 +122,7 @@ public class EventStaffSignupService {
 		boolean full = sub.getQuota() != null && count >= sub.getQuota();
 		if (!full) {
 			staffRepository.save(EventStaff.join(eventId, sub.getId(), actorId, EventStaffKind.MEMBER, false, now));
+			notices.signedUp(event, sub, actorId);
 		}
 		else {
 			String note = request.note();
@@ -129,6 +132,7 @@ public class EventStaffSignupService {
 					.withFieldError("note", "Tiểu ban đã đủ chỉ tiêu: nhập lời nhắn từ 5 đến 500 ký tự gửi Trưởng BTC.");
 			}
 			requestRepository.save(StaffSignupRequest.create(eventId, sub.getId(), actorId, note));
+			notices.signupOverQuota(event, sub, note, actorId);
 		}
 		return buildInfo(event, actorId, now);
 	}
@@ -177,7 +181,10 @@ public class EventStaffSignupService {
 		requestRepository.save(req);
 		staffRepository.save(EventStaff.join(
 			eventId, req.getSubcommitteeId(), req.getAccountId(), EventStaffKind.MEMBER, true, now));
-		return toRow(req, subMapOf(eventId), countBySubOf(eventId), peopleOf(List.of(req)));
+		StaffSignupRequestRowResponse row = toRow(
+			req, subMapOf(eventId), countBySubOf(eventId), peopleOf(List.of(req)));
+		notices.signupApproved(event, req, row.subcommitteeName(), actorId);
+		return row;
 	}
 
 	@Transactional
@@ -207,7 +214,10 @@ public class EventStaffSignupService {
 		}
 		req.reject(actorId, now, reason);
 		requestRepository.save(req);
-		return toRow(req, subMapOf(eventId), countBySubOf(eventId), peopleOf(List.of(req)));
+		StaffSignupRequestRowResponse row = toRow(
+			req, subMapOf(eventId), countBySubOf(eventId), peopleOf(List.of(req)));
+		notices.signupRejected(event, req, row.subcommitteeName(), actorId);
+		return row;
 	}
 
 	private StaffSignupInfoResponse buildInfo(Event event, UUID viewerId, Instant now) {

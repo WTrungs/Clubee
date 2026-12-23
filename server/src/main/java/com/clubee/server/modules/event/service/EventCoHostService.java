@@ -59,6 +59,8 @@ public class EventCoHostService {
 
 	private final EventGuard guard;
 
+	private final EventNotices notices;
+
 	private final Clock clock;
 	private final com.clubee.server.common.security.ClubMutationLock locks;
 	private final com.clubee.server.modules.org.api.EventPositionRecorder positionRecorder;
@@ -132,6 +134,7 @@ public class EventCoHostService {
 		EventCoHost saved = coHostRepository.saveAndFlush(EventCoHost.invite(
 			eventId, clubId, targetClub.id(), targetClub.name(), message, actorId, now));
 		audit.record(new com.clubee.server.modules.audit.api.AuditRecord(clubId, actorId, "INVITE_CO_HOST", com.clubee.server.modules.audit.api.AuditObjectType.CLUB, saved.getId().toString(), saved.getCoHostClubName(), null, Map.of("status", saved.getStatus().name()), null));
+		notices.coHostInvited(event, saved, actorId);
 		return toCoHostResponse(saved, staffCountsByClub(eventId), peopleOf(List.of(saved)), true);
 	}
 
@@ -187,6 +190,7 @@ public class EventCoHostService {
 		coHost = coHostRepository.saveAndFlush(coHost);
 		audit.record(new com.clubee.server.modules.audit.api.AuditRecord(clubId, actorId, "REMOVE_CO_HOST", com.clubee.server.modules.audit.api.AuditObjectType.CLUB, coHost.getId().toString(), coHost.getCoHostClubName(), Map.of("status", "ACCEPTED"), Map.of("status", "REMOVED"), reason));
 
+		notices.coHostRemoved(event, coHost, removedAccountIds, actorId);
 		return toCoHostResponse(coHost, staffCountsByClub(eventId), peopleOf(List.of(coHost)), false);
 	}
 
@@ -279,6 +283,7 @@ public class EventCoHostService {
 		}
 		inv = coHostRepository.saveAndFlush(inv);
 		audit.record(new com.clubee.server.modules.audit.api.AuditRecord(inv.getHostClubId(), actorId, "DECIDE_CO_HOST", com.clubee.server.modules.audit.api.AuditObjectType.CLUB, inv.getId().toString(), inv.getCoHostClubName(), Map.of("status", "SENT"), Map.of("status", inv.getStatus().name()), note));
+		notices.coHostDecided(event, inv, actorId);
 		int staffCount = staffCountsByClub(event.getId()).getOrDefault(inv.getCoHostClubId(), 0);
 		return toSharedEvent(inv, event, peopleOf(List.of(inv)), true, staffCount, now);
 	}

@@ -57,6 +57,8 @@ public class EventSubcommitteeService {
 
 	private final EventGuard guard;
 
+	private final EventNotices notices;
+
 	private final Clock clock;
 	private final EventStaffEligibility eligibility;
 	private final ClubMutationLock locks;
@@ -147,6 +149,7 @@ public class EventSubcommitteeService {
 			people = guard.personRefsOf(List.of(leadId));
 			positionRecorder.grant(clubId, actorId, leadId, com.clubee.server.modules.org.api.PositionRole.SUBCOMMITTEE_LEAD,
 				eventId, saved.getId(), clubId, "Phân công trưởng tiểu ban");
+			notices.subcommitteeLeadChosen(event, saved, null, null, actorId);
 		}
 		return toResponse(event, saved, members, people, actorId, now);
 	}
@@ -300,11 +303,13 @@ public class EventSubcommitteeService {
 		if (leadsOther) {
 			throw new BusinessException(ErrorCode.LEAD_TAKEN);
 		}
+		UUID previousLeadId = sub.getLeadAccountId();
 		sub.assignLead(targetId);
 		subcommitteeRepository.save(sub);
 		UUID sourceClub = targetStaff.getSourceClubId() == null ? clubId : targetStaff.getSourceClubId();
 		positionRecorder.grant(clubId, actorId, targetId, com.clubee.server.modules.org.api.PositionRole.SUBCOMMITTEE_LEAD,
 			eventId, subcommitteeId, sourceClub, request.reason().isBlank() ? "Phân công trưởng tiểu ban" : request.reason());
+		notices.subcommitteeLeadChosen(event, sub, previousLeadId, request.reason(), actorId);
 		Map<UUID, EventPersonRef> people = guard.personRefsOf(
 			members.stream().map(EventStaff::getAccountId).collect(Collectors.toSet()));
 		return toResponse(event, sub, members, people, actorId, now);
@@ -321,6 +326,7 @@ public class EventSubcommitteeService {
 			? EventStaff.joinCoHost(event.getId(), sub.getId(), targetId, sourceClubId, overQuota, now)
 			: EventStaff.join(event.getId(), sub.getId(), targetId, kind, overQuota, now);
 		staffRepository.save(created);
+		notices.staffAdded(event, sub, targetId, kind, actorId);
 		List<EventStaff> members = staffRepository.findBySubcommitteeIdAndLeftAtIsNull(sub.getId());
 		Map<UUID, EventPersonRef> people = guard.personRefsOf(
 			members.stream().map(EventStaff::getAccountId).collect(Collectors.toSet()));

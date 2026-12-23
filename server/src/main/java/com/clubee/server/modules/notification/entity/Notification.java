@@ -12,6 +12,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.util.Objects;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -82,7 +83,7 @@ public class Notification extends BaseEntity {
 		UUID audienceScopeId, String audienceLabel) {
 		Notification notification = of(notice);
 		notification.kind = NotificationKind.MANUAL;
-		notification.senderId = notice.actorId();
+		notification.senderId = Objects.requireNonNull(notice.actorId(), "actorId");
 		notification.sendEmail = sendEmail;
 		notification.audienceKind = audienceKind;
 		notification.audienceScopeId = audienceScopeId;

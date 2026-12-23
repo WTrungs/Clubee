@@ -6,6 +6,7 @@ import com.clubee.server.modules.club.api.PublicActivity;
 import com.clubee.server.modules.event.entity.Event;
 import com.clubee.server.modules.event.entity.EventStatus;
 import com.clubee.server.modules.event.repository.EventActivityRepository;
+import com.clubee.server.modules.finance.api.EventFunds;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -21,6 +22,8 @@ import org.springframework.transaction.annotation.Transactional;
 class ClubEventQueryService implements ClubEventQuery {
 
 	private final EventActivityRepository repository;
+
+	private final EventFunds eventFunds;
 
 	private final Clock clock;
 
@@ -44,7 +47,7 @@ class ClubEventQueryService implements ClubEventQuery {
 	@Override
 	@Transactional(readOnly = true)
 	public List<String> unclosedEventNames(UUID clubId) {
-		return repository.findUnclosedNames(clubId);
+		return repository.findUnclosedNames(clubId, eventFunds.unsettledEventIds(clubId));
 	}
 
 	private static PublicActivity toActivity(Event event) {

@@ -46,6 +46,8 @@ public class AbsenceRequestService {
 
 	private final SessionViewAssembler assembler;
 
+	private final SessionNotices notices;
+
 	private final Clock clock;
 
 	@Transactional(readOnly = true)
@@ -106,7 +108,8 @@ public class AbsenceRequestService {
 				.withFieldError("reason", "validation.session.reason.size");
 		}
 
-		absenceRepository.save(AbsenceRequest.submit(sessionId, clubId, accountId, request.reason()));
+		notices.absenceRequested(session,
+			absenceRepository.save(AbsenceRequest.submit(sessionId, clubId, accountId, request.reason())));
 		return assembler.toDetail(session, accountId);
 	}
 
@@ -185,6 +188,7 @@ public class AbsenceRequestService {
 			req.reject(accountId, now, note);
 		}
 		req = absenceRepository.save(req);
+		notices.absenceDecided(session, req);
 
 		Map<UUID, AttendancePersonRef> people = guard.personRefsOf(Set.of(req.getAccountId(), accountId));
 		return toRow(session, req, people);

@@ -34,6 +34,7 @@ import com.clubee.server.modules.event.repository.EventStatisticsRepository;
 import com.clubee.server.modules.event.repository.EventSubcommitteeRepository;
 import com.clubee.server.modules.event.repository.RegistrationStatusCount;
 import com.clubee.server.modules.file.api.FileStorage;
+import com.clubee.server.modules.finance.api.EventFunds;
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipQuery;
 import com.clubee.server.modules.member.api.MembershipView;
@@ -132,6 +133,12 @@ class EventReportQueryServiceTest {
 	@Mock
 	private ObjectProvider<ClubMembershipSummaryProvider> clubSummaryProvider;
 
+	@Mock
+	private EventNotices notices;
+
+	@Mock
+	private EventFunds eventFunds;
+
 	private EventService eventService;
 
 	private EventReportQueryService service;
@@ -150,7 +157,7 @@ class EventReportQueryServiceTest {
 			});
 		eventService = new EventService(eventRepository, scheduleChangeRepository, registrationRepository,
 			coHostRepository, fileStorage, guard, new EventRolePoints(staffRepository, subcommitteeRepository, ledger),
-			clock, locks, positionRecorder);
+			notices, eventFunds, clock, locks, positionRecorder);
 		service = new EventReportQueryService(eventRepository, statisticsRepository, staffRepository,
 			subcommitteeRepository, eventService, guard, clock);
 		when(clubSettingsQuery.activitySettingsOf(CLUB_ID)).thenReturn(ClubActivitySettings.DEFAULTS);

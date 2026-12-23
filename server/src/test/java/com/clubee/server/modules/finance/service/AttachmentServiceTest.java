@@ -68,6 +68,16 @@ class AttachmentServiceTest {
 	}
 
 	@Test
+	void eventLeadMayUploadButTheOutsideCrewMayNot() {
+		UUID eventId = UUID.randomUUID();
+		when(gate.enterForWrite(CLUB_ID, accountId)).thenReturn(FinanceFixtures.outsider(accountId, eventId))
+			.thenReturn(FinanceFixtures.eventLead(accountId, eventId));
+
+		assertCode(() -> service.upload(CLUB_ID, accountId, null), ErrorCode.FORBIDDEN);
+		assertCode(() -> service.upload(CLUB_ID, accountId, null), ErrorCode.VALIDATION);
+	}
+
+	@Test
 	void departmentLeadMayUploadQuotation() {
 		when(gate.enterForWrite(CLUB_ID, accountId)).thenReturn(FinanceFixtures.viewer(accountId, Set.of()));
 		when(gate.permissionsAnywhere(CLUB_ID, accountId)).thenReturn(Set.of(Permission.FIN_01));

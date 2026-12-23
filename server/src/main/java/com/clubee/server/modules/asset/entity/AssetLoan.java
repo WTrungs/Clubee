@@ -80,6 +80,22 @@ public class AssetLoan extends BaseEntity {
 	@Column(name = "return_note", length = 500)
 	private String returnNote;
 
+	@Enumerated(EnumType.STRING)
+	@Column(name = "program_type", updatable = false, length = 20)
+	private LoanProgramType programType;
+
+	@Column(name = "program_id", updatable = false)
+	private UUID programId;
+
+	@Column(name = "program_name", updatable = false, length = 200)
+	private String programName;
+
+	@Column(name = "withdrawn_at")
+	private Instant withdrawnAt;
+
+	@Column(name = "overdue_notified_at")
+	private Instant overdueNotifiedAt;
+
 	public static AssetLoan request(
 			UUID clubId,
 			UUID assetId,
@@ -106,6 +122,13 @@ public class AssetLoan extends BaseEntity {
 		return loan;
 	}
 
+	public AssetLoan forProgram(LoanProgramType type, UUID id, String name) {
+		this.programType = type;
+		this.programId = id;
+		this.programName = name;
+		return this;
+	}
+
 	public void approve(UUID actorId, Instant at) {
 		this.status = AssetLoanStatus.ON_LOAN;
 		this.decidedBy = actorId;
@@ -129,8 +152,17 @@ public class AssetLoan extends BaseEntity {
 		this.returnNote = note;
 	}
 
+	public void withdraw(Instant at) {
+		this.status = AssetLoanStatus.WITHDRAWN;
+		this.withdrawnAt = at;
+	}
+
 	public boolean isOverdue(LocalDate today) {
 		return status == AssetLoanStatus.ON_LOAN && dueOn.isBefore(today);
+	}
+
+	public boolean isAwaitingPickup(LocalDate today) {
+		return status == AssetLoanStatus.ON_LOAN && borrowOn.isAfter(today);
 	}
 
 }

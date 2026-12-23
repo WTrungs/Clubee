@@ -62,10 +62,31 @@ class FinanceNoticesTest {
 
 	@BeforeEach
 	void setUp() {
-		notices = new FinanceNotices(notifier, clubAccess, views);
+		notices = new FinanceNotices(notifier, clubAccess, views, FinanceFixtures.fundEvents());
 		lenient().when(views.person(proposerId)).thenReturn(new PersonRefResponse(proposerId, "Nguyễn An"));
 		lenient().when(views.person(presidentId)).thenReturn(new PersonRefResponse(presidentId, "Lê Chủ Nhiệm"));
 		lenient().when(views.person(treasurerId)).thenReturn(new PersonRefResponse(treasurerId, "Trần Thủ Quỹ"));
+	}
+
+	@Test
+	void sharedMoneyIsAnnouncedToTheBoardOfTheReceivingClub() {
+		UUID partnerClubId = UUID.randomUUID();
+		UUID partnerPresidentId = UUID.randomUUID();
+		when(clubAccess.holdersOf(partnerClubId, Permission.EVT_13, AccessScope.club()))
+			.thenReturn(Set.of(partnerPresidentId));
+
+		notices.shareReceived(partnerClubId, "CLB Guitar chia 300.000 đ cho CLB bạn", "Công hậu cần", treasurerId);
+		notices.shareReceived(partnerClubId, "CLB Guitar chia 300.000 đ cho CLB bạn", "", treasurerId);
+
+		List<Sent> sent = sent(2);
+		assertThat(sent.getFirst().recipients()).containsExactly(partnerPresidentId);
+		Notice notice = sent.getFirst().notice();
+		assertThat(notice.clubId()).isEqualTo(partnerClubId);
+		assertThat(notice.category()).isEqualTo(NotificationCategory.FINANCE);
+		assertThat(notice.body()).isEqualTo("Công hậu cần");
+		assertThat(notice.target()).isEqualTo(NotificationTarget.eventShared(partnerClubId));
+		assertThat(notice.actorId()).isEqualTo(treasurerId);
+		assertThat(sent.getLast().notice().body()).isEmpty();
 	}
 
 	@Test

@@ -47,11 +47,11 @@ public class FinanceTransaction extends BaseEntity {
 	@Column(nullable = false, updatable = false, length = 30)
 	private FinanceCategory category;
 
-	@Column(nullable = false, updatable = false, length = 200)
+	@Column(nullable = false, updatable = false, length = 500)
 	private String description;
 
 	@Getter(AccessLevel.NONE)
-	@Column(name = "search_text", nullable = false, updatable = false, length = 400)
+	@Column(name = "search_text", nullable = false, updatable = false, length = 1000)
 	private String searchText;
 
 	@Column(name = "occurred_on")
@@ -160,6 +160,23 @@ public class FinanceTransaction extends BaseEntity {
 		FinanceTransaction transaction = expenseProposal(fund, amount, advance.getCategory(), truncate(description),
 			advance.getRequesterId(), today, now);
 		transaction.advanceId = advance.getId();
+		return transaction;
+	}
+
+	public static FinanceTransaction coHostShare(Fund fund, long amount, String description, UUID actorId,
+		LocalDate today, Instant now) {
+		FinanceTransaction transaction = base(fund, TransactionType.EXPENSE, Flow.OUT, amount,
+			FinanceCategory.CO_HOST_SHARE, description, actorId, today, now);
+		transaction.markPosted(actorId, today, now);
+		return transaction;
+	}
+
+	public static FinanceTransaction transfer(Fund fund, Fund target, long amount, String description, UUID actorId,
+		LocalDate today, Instant now) {
+		FinanceTransaction transaction = base(fund, TransactionType.TRANSFER, Flow.OUT, amount,
+			FinanceCategory.FUND_TRANSFER, description, actorId, today, now);
+		transaction.targetFundId = target.getId();
+		transaction.markPosted(actorId, today, now);
 		return transaction;
 	}
 

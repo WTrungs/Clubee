@@ -19,7 +19,6 @@ import com.clubee.server.modules.asset.entity.IncidentResolution;
 import com.clubee.server.modules.asset.repository.AssetHistoryRepository;
 import com.clubee.server.modules.asset.repository.AssetIncidentPhotoRepository;
 import com.clubee.server.modules.asset.repository.AssetIncidentRepository;
-import com.clubee.server.modules.asset.repository.AssetLoanRepository;
 import com.clubee.server.modules.asset.repository.AssetRepository;
 import com.clubee.server.modules.file.api.FileCategory;
 import com.clubee.server.modules.file.api.FileStorage;
@@ -65,8 +64,6 @@ public class AssetIncidentService {
 
 	private final AssetRepository assetRepository;
 
-	private final AssetLoanRepository loanRepository;
-
 	private final AssetHistoryRepository historyRepository;
 
 	private final AssetIncidentRepository incidentRepository;
@@ -74,6 +71,8 @@ public class AssetIncidentService {
 	private final AssetIncidentPhotoRepository photoRepository;
 
 	private final FileStorage fileStorage;
+
+	private final LoanSchedules schedules;
 
 	private final AssetGuard guard;
 
@@ -128,13 +127,13 @@ public class AssetIncidentService {
 		IncidentResolution resolution = validateIncidentExtras(
 			clubId, accountId, request.resolution(), request.resolutionNote(), request.photoIds(), "", errors);
 
-		int available = Math.max(0, asset.getGoodQty() - loanRepository.sumOnLoanByAssetId(asset.getId()));
-		if (!errors.containsKey("quantity") && quantity > available) {
-			if (available == 0) {
+		int room = schedules.of(asset).incidentRoom();
+		if (!errors.containsKey("quantity") && quantity > room) {
+			if (room == 0) {
 				throw new BusinessException(ErrorCode.NOT_ENOUGH_AVAILABLE).withDetail("error.asset.notEnoughIncidentZero");
 			}
-			throw new BusinessException(ErrorCode.NOT_ENOUGH_AVAILABLE, available)
-				.withDetail("error.asset.notEnoughIncident");
+			throw new BusinessException(ErrorCode.NOT_ENOUGH_AVAILABLE)
+				.withDetail("error.asset.notEnoughIncident", room);
 		}
 		if (!errors.isEmpty()) {
 			BusinessException ex = new BusinessException(ErrorCode.VALIDATION).withDetail("error.asset.incident.validation");

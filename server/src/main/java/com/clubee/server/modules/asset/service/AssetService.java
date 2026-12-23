@@ -16,7 +16,6 @@ import com.clubee.server.modules.asset.entity.AssetHistory;
 import com.clubee.server.modules.asset.entity.AssetHistoryKind;
 import com.clubee.server.modules.asset.entity.AssetSearchText;
 import com.clubee.server.modules.asset.repository.AssetHistoryRepository;
-import com.clubee.server.modules.asset.repository.AssetLoanRepository;
 import com.clubee.server.modules.asset.repository.AssetRepository;
 import java.time.Clock;
 import java.time.Instant;
@@ -58,7 +57,7 @@ public class AssetService {
 
 	private final AssetHistoryRepository historyRepository;
 
-	private final AssetLoanRepository loanRepository;
+	private final LoanSchedules schedules;
 
 	private final AssetGuard guard;
 
@@ -79,8 +78,7 @@ public class AssetService {
 		int safeSize = Math.clamp(size, 1, 100);
 		Page<Asset> result = assetRepository.search(clubId, category, normalized, PageRequest.of(safePage, safeSize));
 
-		List<UUID> assetIds = result.getContent().stream().map(Asset::getId).toList();
-		Map<UUID, Integer> onLoanMap = loadOnLoanMap(assetIds);
+		Map<UUID, LoanSchedule> scheduleByAsset = schedules.ofAll(result.getContent());
 		Set<UUID> custodianIds = new HashSet<>();
 		for (Asset asset : result.getContent()) {
 			if (asset.getCustodianId() != null) {
@@ -92,9 +90,8 @@ public class AssetService {
 		boolean activeMember = guard.isActiveMember(clubId, accountId);
 
 		Page<AssetSummaryResponse> mapped = result.map(asset -> {
-			int onLoan = onLoanMap.getOrDefault(asset.getId(), 0);
 			AssetPersonRef custodian = asset.getCustodianId() == null ? null : people.get(asset.getCustodianId());
-			return toSummary(asset, onLoan, custodian, manages, activeMember);
+			return toSummary(asset, scheduleByAsset.get(asset.getId()), custodian, manages, activeMember);
 		});
 		return PageResponse.from(mapped);
 	}
@@ -171,9 +168,9 @@ public class AssetService {
 			request.note(),
 			request.quantities());
 
-		int onLoan = loanRepository.sumOnLoanByAssetId(asset.getId());
-		if (parsed.fieldErrors().isEmpty() && parsed.good() < onLoan) {
-			throw new BusinessException(ErrorCode.QUANTITY_BELOW_ON_LOAN, onLoan);
+		int committed = schedules.of(asset).committed();
+		if (parsed.fieldErrors().isEmpty() && parsed.good() < committed) {
+			throw new BusinessException(ErrorCode.QUANTITY_BELOW_ON_LOAN, committed);
 		}
 
 		boolean quantitiesChanged = asset.getGoodQty() != parsed.good()
@@ -246,13 +243,12 @@ public class AssetService {
 	}
 
 	private AssetDetailResponse toDetail(Asset asset, UUID clubId, UUID accountId) {
-		int onLoan = loanRepository.sumOnLoanByAssetId(asset.getId());
 		boolean manages = guard.managesAssets(clubId, accountId);
 		boolean activeMember = guard.isActiveMember(clubId, accountId);
 		AssetPersonRef custodian = asset.getCustodianId() == null
 			? null
 			: guard.personRefsOf(Set.of(asset.getCustodianId())).get(asset.getCustodianId());
-		AssetSummaryResponse summary = toSummary(asset, onLoan, custodian, manages, activeMember);
+		AssetSummaryResponse summary = toSummary(asset, schedules.of(asset), custodian, manages, activeMember);
 
 		Long unitValue = manages ? asset.getUnitValue() : null;
 		Long totalValue = manages && asset.getUnitValue() != null
@@ -291,19 +287,18 @@ public class AssetService {
 
 	private AssetSummaryResponse toSummary(
 			Asset asset,
-			int onLoan,
+			LoanSchedule schedule,
 			AssetPersonRef custodian,
 			boolean manages,
 			boolean activeMember) {
-		int available = Math.max(0, asset.getGoodQty() - onLoan);
 		List<String> actions = new ArrayList<>();
 		if (manages) {
 			actions.add("EDIT");
 		}
-		if (activeMember && available > 0) {
+		if (activeMember && asset.getGoodQty() > 0) {
 			actions.add("REQUEST_LOAN");
 		}
-		if (manages && available > 0) {
+		if (manages && schedule.incidentRoom() > 0) {
 			actions.add("RECORD_INCIDENT");
 		}
 		return new AssetSummaryResponse(
@@ -312,22 +307,11 @@ public class AssetService {
 			asset.getCategory().name(),
 			new AssetQuantitiesDto(asset.getGoodQty(), asset.getDamagedQty(), asset.getLostQty(), asset.getDisposedQty()),
 			asset.totalQuantity(),
-			onLoan,
-			available,
+			schedule.onLoan(),
+			schedule.available(),
 			asset.getLocation(),
 			custodian,
 			List.copyOf(actions));
-	}
-
-	private Map<UUID, Integer> loadOnLoanMap(List<UUID> assetIds) {
-		if (assetIds.isEmpty()) {
-			return Map.of();
-		}
-		Map<UUID, Integer> map = new HashMap<>();
-		for (Object[] row : loanRepository.sumOnLoanByAssetIds(assetIds)) {
-			map.put((UUID) row[0], ((Number) row[1]).intValue());
-		}
-		return map;
 	}
 
 	private ParsedAsset validateAsset(

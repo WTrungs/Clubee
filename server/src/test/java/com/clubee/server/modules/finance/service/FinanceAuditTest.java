@@ -33,7 +33,7 @@ class FinanceAuditTest {
 	void creationIsLoggedWithKindAmountFundAndDescription() {
 		FinanceTransaction proposal = FinanceFixtures.proposal(fund, proposerId, 400_000);
 
-		new FinanceAudit(auditTrail).created(proposal, fund, proposerId);
+		new FinanceAudit(auditTrail, FinanceFixtures.fundEvents()).created(proposal, fund, proposerId);
 
 		AuditRecord record = logged();
 		assertThat(record.clubId()).isEqualTo(FinanceFixtures.CLUB_ID);
@@ -46,9 +46,20 @@ class FinanceAuditTest {
 	}
 
 	@Test
+	void eventFundIsLoggedUnderTheEventName() {
+		UUID eventId = UUID.randomUUID();
+		Fund eventFund = FinanceFixtures.eventFund(eventId);
+
+		new FinanceAudit(auditTrail, FinanceFixtures.fundEvents(FinanceFixtures.event(eventId, "Đêm nhạc", "ENDED")))
+			.created(FinanceFixtures.income(eventFund, proposerId, 150_000), eventFund, proposerId);
+
+		assertThat(logged().objectLabel()).isEqualTo("Khoản thu 150.000 đ ở Quỹ Đêm nhạc: Tài trợ");
+	}
+
+	@Test
 	void statusChangeIsLoggedOnlyWhenStatusMoves() {
 		FinanceTransaction income = FinanceFixtures.income(fund, proposerId, 150_000);
-		FinanceAudit audit = new FinanceAudit(auditTrail);
+		FinanceAudit audit = new FinanceAudit(auditTrail, FinanceFixtures.fundEvents());
 
 		audit.statusChanged(income, fund, TransactionStatus.POSTED, proposerId, null);
 		verify(auditTrail, never()).record(any());

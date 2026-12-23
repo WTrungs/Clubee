@@ -36,16 +36,18 @@ class FinanceNotices {
 
 	private final FinanceViews views;
 
+	private final FundEvents fundEvents;
+
 	void expenseProposed(FinanceTransaction transaction, Fund fund, UUID actorId) {
 		transaction(holders(transaction.getClubId(), Permission.FIN_04), transaction,
 			"Khoản chi cần duyệt: " + transaction.getDescription(), actorId, MoneyText.format(transaction.getAmount())
-				+ " từ " + FinanceViews.fundName(fund) + ", đề xuất bởi " + name(actorId) + ".");
+				+ " từ " + fundEvents.nameOf(fund) + ", đề xuất bởi " + name(actorId) + ".");
 	}
 
 	void decreaseProposed(FinanceTransaction adjustment, FinanceTransaction original, Fund fund, UUID actorId) {
 		transaction(holders(adjustment.getClubId(), Permission.FIN_06), adjustment,
 			"Điều chỉnh giảm quỹ cần duyệt: " + original.getDescription(), actorId,
-			"Giảm " + MoneyText.format(adjustment.getAmount()) + " ở " + FinanceViews.fundName(fund) + ". Lý do: "
+			"Giảm " + MoneyText.format(adjustment.getAmount()) + " ở " + fundEvents.nameOf(fund) + ". Lý do: "
 				+ adjustment.getDescription());
 	}
 
@@ -97,7 +99,7 @@ class FinanceNotices {
 	void advanceProposed(Advance advance, Fund fund, UUID actorId) {
 		advance(holders(advance.getClubId(), Permission.FIN_08), advance,
 			"Tạm ứng chờ duyệt: " + advance.getPurpose(), actorId, name(advance.getRequesterId()) + " đề xuất "
-				+ MoneyText.format(advance.getAmount()) + " từ " + FinanceViews.fundName(fund) + ".");
+				+ MoneyText.format(advance.getAmount()) + " từ " + fundEvents.nameOf(fund) + ".");
 	}
 
 	void advanceApproved(Advance advance, Fund fund, UUID actorId) {
@@ -105,7 +107,7 @@ class FinanceNotices {
 			actorId, "Chờ Thủ quỹ ghi đã ứng.");
 		advance(holders(advance.getClubId(), Permission.FIN_09), advance,
 			"Tạm ứng chờ ghi đã ứng: " + advance.getPurpose(), actorId,
-			MoneyText.format(advance.getAmount()) + " từ " + FinanceViews.fundName(fund) + ".");
+			MoneyText.format(advance.getAmount()) + " từ " + fundEvents.nameOf(fund) + ".");
 	}
 
 	void advanceRejected(Advance advance, UUID actorId, String reason) {
@@ -135,7 +137,7 @@ class FinanceNotices {
 	void topUpProposed(Advance advance, FinanceTransaction topUp, Fund fund, UUID actorId) {
 		transaction(without(holders(advance.getClubId(), Permission.FIN_08), advance.getRequesterId()), topUp,
 			"Khoản chi cần duyệt: " + topUp.getDescription(), actorId, MoneyText.format(topUp.getAmount()) + " từ "
-				+ FinanceViews.fundName(fund) + ", phần chi vượt tạm ứng.");
+				+ fundEvents.nameOf(fund) + ", phần chi vượt tạm ứng.");
 	}
 
 	void advanceSettled(Advance advance, long difference, UUID actorId) {
@@ -161,6 +163,12 @@ class FinanceNotices {
 		dues(item.getAccountId(), campaign, "Đã ghi nhận nộp quỹ: " + campaign.getName(), actorId,
 			left > 0 ? "Đã nhận " + MoneyText.format(amount) + ", còn thiếu " + MoneyText.format(left) + "."
 				: "Đã nhận " + MoneyText.format(amount) + ". Bạn đã nộp đủ.");
+	}
+
+	void shareReceived(UUID receivingClubId, String title, String note, UUID actorId) {
+		notifier.notify(holders(receivingClubId, Permission.EVT_13), new Notice(receivingClubId,
+			NotificationCategory.FINANCE, title, note.isEmpty() ? null : note,
+			NotificationTarget.eventShared(receivingClubId), actorId));
 	}
 
 	private void transaction(Collection<UUID> recipients, FinanceTransaction transaction, String title, UUID actorId,

@@ -62,13 +62,63 @@ class FinanceActionsTest {
 	@Test
 	void fundActionsFollowRoles() {
 		assertThat(FinanceActions.fundActions(FinanceFixtures.viewer(UUID.randomUUID(), FinanceFixtures.treasurer()),
-			fund, true)).containsExactly("RECORD_INCOME", "PROPOSE_EXPENSE", "PROPOSE_ADVANCE", "VIEW_REQUESTS",
-				"VIEW_ADVANCES");
+			fund, true, false, false)).containsExactly("RECORD_INCOME", "PROPOSE_EXPENSE", "PROPOSE_ADVANCE",
+				"VIEW_REQUESTS", "VIEW_ADVANCES");
 		assertThat(FinanceActions.fundActions(
-			FinanceFixtures.viewer(UUID.randomUUID(), Set.of(), FinanceFixtures.departmentLead()), fund, true))
+			FinanceFixtures.viewer(UUID.randomUUID(), Set.of(), FinanceFixtures.departmentLead()), fund, true,
+			false, false))
 			.containsExactly("PROPOSE_EXPENSE", "PROPOSE_ADVANCE", "VIEW_REQUESTS", "VIEW_ADVANCES");
-		assertThat(FinanceActions.fundActions(FinanceFixtures.viewer(UUID.randomUUID(), Set.of()), fund, false))
-			.isEmpty();
+		assertThat(FinanceActions.fundActions(FinanceFixtures.viewer(UUID.randomUUID(), Set.of()), fund, false,
+			false, false)).isEmpty();
+	}
+
+	@Test
+	void eventFundIsRunByTheLeadAndSettledByTheTreasurer() {
+		UUID eventId = UUID.randomUUID();
+		Fund eventFund = FinanceFixtures.eventFund(eventId);
+		FinanceViewer treasurer = FinanceFixtures.viewer(UUID.randomUUID(), FinanceFixtures.treasurer());
+		FinanceViewer president = FinanceFixtures.viewer(UUID.randomUUID(), FinanceFixtures.president());
+		FinanceViewer lead = FinanceFixtures.eventLead(UUID.randomUUID(), eventId);
+		FinanceViewer staff = FinanceFixtures.outsider(UUID.randomUUID(), eventId);
+		FinanceViewer departmentLead = FinanceFixtures.viewer(UUID.randomUUID(), Set.of(),
+			FinanceFixtures.departmentLead());
+
+		assertThat(FinanceActions.fundActions(lead, eventFund, true, false, true))
+			.containsExactly("PROPOSE_EXPENSE", "PROPOSE_ADVANCE", "VIEW_REQUESTS", "VIEW_ADVANCES");
+		assertThat(FinanceActions.fundActions(lead, eventFund, true, true, true))
+			.containsExactly("PROPOSE_EXPENSE", "VIEW_REQUESTS", "VIEW_ADVANCES");
+		assertThat(FinanceActions.fundActions(staff, eventFund, false, false, true)).isEmpty();
+		assertThat(FinanceActions.fundActions(departmentLead, eventFund, false, false, true)).isEmpty();
+		assertThat(FinanceActions.fundActions(president, eventFund, true, false, true)).doesNotContain("SETTLE");
+		assertThat(FinanceActions.fundActions(treasurer, eventFund, true, false, true)).endsWith("SETTLE");
+		assertThat(FinanceActions.fundActions(treasurer, eventFund, true, false, false)).doesNotContain("SETTLE");
+	}
+
+	@Test
+	void eventFundIsVisibleToBoardAndCrewOnly() {
+		UUID eventId = UUID.randomUUID();
+		Fund eventFund = FinanceFixtures.eventFund(eventId);
+		Fund otherFund = FinanceFixtures.eventFund(UUID.randomUUID());
+		FinanceViewer president = FinanceFixtures.viewer(UUID.randomUUID(), FinanceFixtures.president());
+		FinanceViewer lead = FinanceFixtures.eventLead(UUID.randomUUID(), eventId);
+		FinanceViewer staff = FinanceFixtures.outsider(proposerId, eventId);
+		FinanceViewer member = FinanceFixtures.viewer(UUID.randomUUID(), Set.of());
+		FinanceTransaction income = FinanceFixtures.income(eventFund, UUID.randomUUID(), 10_000);
+		FinanceTransaction proposal = FinanceFixtures.proposal(eventFund, proposerId, 50_000);
+
+		assertThat(president.canViewFund(eventFund)).isTrue();
+		assertThat(lead.canViewFund(eventFund)).isTrue();
+		assertThat(lead.canViewFund(otherFund)).isFalse();
+		assertThat(lead.canViewFund(fund)).isTrue();
+		assertThat(staff.canViewFund(eventFund)).isTrue();
+		assertThat(staff.canViewFund(fund)).isFalse();
+		assertThat(member.canViewFund(eventFund)).isFalse();
+		assertThat(member.canViewTransaction(income, eventFund, null)).isFalse();
+		assertThat(member.canViewTransaction(income, eventFund, fund)).isTrue();
+		assertThat(staff.canViewTransaction(income, eventFund, null)).isTrue();
+		assertThat(staff.canViewTransaction(proposal, eventFund, null)).isFalse();
+		assertThat(lead.canViewTransaction(proposal, eventFund, null)).isTrue();
+		assertThat(lead.canViewTransaction(FinanceFixtures.proposal(fund, proposerId, 50_000), fund, null)).isFalse();
 	}
 
 	@Test
@@ -79,7 +129,8 @@ class FinanceActionsTest {
 		FinanceTransaction proposal = FinanceFixtures.proposal(fund, proposerId, 50_000);
 		FinanceTransaction income = FinanceFixtures.income(fund, UUID.randomUUID(), 10_000);
 
-		assertThat(FinanceActions.fundActions(treasurer, fund, true)).containsExactly("VIEW_REQUESTS", "VIEW_ADVANCES");
+		assertThat(FinanceActions.fundActions(treasurer, fund, true, false, true))
+			.containsExactly("VIEW_REQUESTS", "VIEW_ADVANCES");
 		assertThat(FinanceActions.transactionActions(treasurer, approved, fund)).isEmpty();
 		assertThat(FinanceActions.transactionActions(treasurer, proposal, fund)).isEmpty();
 		assertThat(FinanceActions.transactionActions(treasurer, income, fund)).isEmpty();
