@@ -2,6 +2,7 @@ package com.clubee.server.modules.term.service;
 
 import com.clubee.server.common.security.ClubMutationLock;
 import com.clubee.server.modules.term.api.TermApi;
+import com.clubee.server.modules.term.api.TermProvisioning;
 import com.clubee.server.modules.term.api.TermStatus;
 import com.clubee.server.modules.term.api.TermView;
 import com.clubee.server.modules.term.entity.Term;
@@ -14,7 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-class TermService implements TermApi {
+class TermService implements TermApi, TermProvisioning {
 
 	private final TermRepository termRepository;
 	private final ClubMutationLock clubMutationLock;
@@ -29,6 +30,33 @@ class TermService implements TermApi {
 	public TermView startFirstTerm(UUID clubId, LocalDate startOn, UUID createdBy) {
 		clubMutationLock.acquire(clubId);
 		return toView(termRepository.saveAndFlush(Term.firstTerm(clubId, startOn, createdBy)));
+	}
+
+	@Override
+	@Transactional
+	public UUID configureRunningTerm(UUID clubId, String name, LocalDate startOn, LocalDate endOn) {
+		clubMutationLock.acquire(clubId);
+		Term current = termRepository.findByClubIdAndStatusIn(clubId, TermStatus.CURRENT)
+			.orElseThrow(() -> new IllegalStateException("Club has no current term: " + clubId));
+		if (Term.FIRST_TERM_NAME.equals(current.getName())) {
+			current.updatePeriod(name, startOn, endOn);
+			termRepository.saveAndFlush(current);
+		}
+		return current.getId();
+	}
+
+	@Override
+	@Transactional
+	public UUID createClosedTermIfMissing(UUID clubId, String name, LocalDate startOn, LocalDate endOn, UUID createdBy) {
+		clubMutationLock.acquire(clubId);
+		Optional<Term> existing = termRepository.findByClubIdOrderByStartOnDesc(clubId).stream()
+			.filter(term -> term.getName().equals(name))
+			.findFirst();
+		if (existing.isPresent()) {
+			return existing.get().getId();
+		}
+		Term created = termRepository.saveAndFlush(Term.of(clubId, name, startOn, endOn, TermStatus.CLOSED, createdBy));
+		return created.getId();
 	}
 
 	@Override

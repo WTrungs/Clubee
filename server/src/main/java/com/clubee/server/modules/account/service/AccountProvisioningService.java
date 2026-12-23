@@ -45,6 +45,12 @@ class AccountProvisioningService implements AccountProvisioning {
 			case UNVERIFIED_USER -> {
 			}
 		}
+		if (newAccount.phone() != null || newAccount.birthDate() != null) {
+			account.updateProfile(newAccount.fullName().trim(), newAccount.phone(), newAccount.birthDate());
+		}
+		if (newAccount.lastLoginAt() != null) {
+			account.recordLogin(newAccount.lastLoginAt());
+		}
 		accountRepository.saveAndFlush(account);
 		return true;
 	}

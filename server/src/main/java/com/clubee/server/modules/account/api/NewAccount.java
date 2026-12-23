@@ -1,6 +1,20 @@
 package com.clubee.server.modules.account.api;
 
-public record NewAccount(String email, String fullName, String rawPassword, Kind kind) {
+import java.time.Instant;
+import java.time.LocalDate;
+
+public record NewAccount(
+	String email,
+	String fullName,
+	String rawPassword,
+	Kind kind,
+	String phone,
+	LocalDate birthDate,
+	Instant lastLoginAt) {
+
+	public NewAccount(String email, String fullName, String rawPassword, Kind kind) {
+		this(email, fullName, rawPassword, kind, null, null, null);
+	}
 
 	public enum Kind {
 		ACTIVE_USER,

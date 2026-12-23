@@ -53,4 +53,22 @@ public class Term extends BaseEntity {
 		return term;
 	}
 
+	public static Term of(UUID clubId, String name, LocalDate startOn, LocalDate endOn, TermStatus status,
+		UUID createdBy) {
+		Term term = new Term();
+		term.clubId = clubId;
+		term.name = name;
+		term.startOn = startOn;
+		term.endOn = endOn;
+		term.status = status;
+		term.createdBy = createdBy;
+		return term;
+	}
+
+	public void updatePeriod(String name, LocalDate startOn, LocalDate endOn) {
+		this.name = name;
+		this.startOn = startOn;
+		this.endOn = endOn;
+	}
+
 }
