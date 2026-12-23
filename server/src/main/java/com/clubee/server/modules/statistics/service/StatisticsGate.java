@@ -27,11 +27,16 @@ class StatisticsGate {
 
 	private final ClubAccess clubAccess;
 
-	ClubSnapshot requireClubReport(UUID clubId, UUID accountId) {
+	ClubSnapshot requireMember(UUID clubId, UUID accountId) {
 		ClubSnapshot club = clubQuery.find(clubId).orElseThrow(() -> new BusinessException(ErrorCode.CLUB_NOT_FOUND));
 		membershipQuery.findCurrent(clubId, accountId)
 			.filter(MembershipView::canAccessClub)
 			.orElseThrow(() -> new BusinessException(ErrorCode.NOT_A_MEMBER));
+		return club;
+	}
+
+	ClubSnapshot requireClubReport(UUID clubId, UUID accountId) {
+		ClubSnapshot club = requireMember(clubId, accountId);
 		if (!clubAccess.can(clubId, accountId, Permission.RPT_01, AccessScope.club())) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.report.forbidden.club");
 		}

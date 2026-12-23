@@ -26,6 +26,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
@@ -385,6 +386,95 @@ class StatisticsFlowIT {
 		assertThat(error(activities.binh, report)).isEqualTo("403 FORBIDDEN");
 		assertThat(error(activities.an, report)).isEqualTo("403 FORBIDDEN");
 		assertThat(error(partner, report)).isEqualTo("404 EVENT_NOT_FOUND");
+	}
+
+	@Test
+	void departmentReportRepeatsEachMembersOwnNumbers() throws Exception {
+		Activities activities = runActivities();
+		planTask(activities, "Việc còn hạn");
+		makeOverdue(planTask(activities, "Việc quá hạn"));
+		UUID club = UUID.fromString(activities.clubId);
+		LocalDate today = LocalDate.now(ClockConfig.ZONE);
+		String base = "/clubs/" + activities.clubId;
+		String content = created(activities.president, base + "/departments", """
+			{"name": "Nội dung", "description": ""}
+			""");
+		String support = created(activities.president, base + "/departments", """
+			{"name": "Hậu cần", "description": ""}
+			""");
+		assertThat(jdbcTemplate.update(
+			"UPDATE membership SET main_department_id = ? WHERE club_id = ? AND account_id IN (?, ?)",
+			UUID.fromString(content), club, accountId(activities.an), accountId(activities.binh))).isEqualTo(2);
+		created(activities.president, base + "/positions", """
+			{"userId": "%s", "role": "DEPARTMENT_HEAD", "scopeId": "%s", "startOn": "%s", "endOn": "%s"}
+			""".formatted(accountId(activities.an), content, today, fixtureTerms.findCurrent(club).orElseThrow().endOn()));
+		String range = "period=CUSTOM&from=" + today.minusDays(3) + "&to=" + today.plusDays(1);
+		String report = base + "/departments/" + content + "/report";
+
+		JsonNode body = ok(activities.an, "GET", report + "?" + range, null);
+		assertThat(body.path("department").path("name").asString()).isEqualTo("Nội dung");
+		List<String> rows = new ArrayList<>();
+		body.path("rows").forEach(row -> rows.add(row.path("person").path("fullName").asString() + " "
+			+ row.path("status").asString() + " " + row.path("positionTitle").asString("-")));
+		assertThat(rows).containsExactly("Nguyễn Văn An ACTIVE Trưởng ban", "Đỗ Thị Bình ACTIVE -");
+		String own = "/me/report?clubId=" + activities.clubId + "&" + range;
+		List<Session> members = List.of(activities.an, activities.binh);
+		for (int index = 0; index < members.size(); index++) {
+			JsonNode personal = ok(members.get(index), "GET", own, null);
+			assertThat(body.path("rows").get(index).path("tasks")).isEqualTo(personal.path("tasks"));
+			assertThat(body.path("rows").get(index).path("attendance")).isEqualTo(personal.path("attendance"));
+		}
+		assertThat(numbers(body.path("rows").get(0).path("tasks"), "doneOnTime", "doneLate", "open", "overdue"))
+			.containsExactly(1L, 1L, 2L, 1L);
+		assertThat(ok(activities.president, "GET", report + "?" + range, null)).isEqualTo(body);
+
+		assertThat(departmentNames(activities.president, base)).containsExactly("Hậu cần", "Nội dung");
+		assertThat(departmentNames(activities.an, base)).containsExactly("Nội dung");
+		assertThat(departmentNames(activities.binh, base)).isEmpty();
+		assertThat(error(activities.an, base + "/departments/" + support + "/report?" + range))
+			.isEqualTo("403 FORBIDDEN");
+		assertThat(error(activities.binh, report + "?" + range)).isEqualTo("403 FORBIDDEN");
+		assertThat(error(activities.binh, base + "/departments/" + UUID.randomUUID() + "/report?" + range))
+			.isEqualTo("404 DEPARTMENT_NOT_FOUND");
+		assertThat(error(activities.an, report + "?period=YEAR")).isEqualTo("400 VALIDATION");
+		assertThat(error(activities.an, report + "/export?format=docx&" + range)).isEqualTo("400 VALIDATION");
+		Session outsider = signUp("stat-outsider-" + UUID.randomUUID() + "@example.com", "Hoàng Người Ngoài");
+		assertThat(error(outsider, base + "/report-departments")).isEqualTo("403 NOT_A_MEMBER");
+		assertThat(error(outsider, "/clubs/" + UUID.randomUUID() + "/report-departments"))
+			.isEqualTo("404 CLUB_NOT_FOUND");
+		String otherClub = created(outsider, "/clubs", """
+			{"name": "CLB Khác %s", "shortName": "CK", "field": "Học thuật", "description": "Câu lạc bộ đối chiếu."}
+			""".formatted(UUID.randomUUID().toString().substring(0, 8)));
+		String foreign = created(outsider, "/clubs/" + otherClub + "/departments", """
+			{"name": "Nội dung", "description": ""}
+			""");
+		assertThat(error(activities.president, base + "/departments/" + foreign + "/report?" + range))
+			.isEqualTo("404 DEPARTMENT_NOT_FOUND");
+		ok(activities.president, "POST", base + "/departments/" + support + "/transitions", """
+			{"action": "CLOSE", "reason": "Sáp nhập hai ban", "version": 0}
+			""");
+		assertThat(departmentNames(activities.president, base)).containsExactly("Nội dung");
+		assertThat(ok(activities.president, "GET", base + "/departments/" + support + "/report?" + range, null)
+			.path("rows").size()).isZero();
+		assertThat(exportAudits(club)).isZero();
+
+		HttpResponse<byte[]> sheet = activities.an.download(report + "/export?format=xlsx&" + range);
+		assertThat(sheet.statusCode()).isEqualTo(200);
+		assertThat(sheet.headers().firstValue("Content-Disposition").orElseThrow()).contains("bao-cao-ban-noi-dung-");
+		assertThat(ExportReader.table(sheet.body(), "Thành viên").subList(1, 3)).containsExactly(
+			List.of("Nguyễn Văn An", "Chính thức", "Trưởng ban", "1", "1", "2", "1", "2", "0", "0", "1", "67%"),
+			List.of("Đỗ Thị Bình", "Chính thức", "", "0", "0", "0", "0", "0", "1", "0", "0", "100%"));
+		HttpResponse<byte[]> document = activities.president.download(report + "/export?format=pdf&" + range);
+		assertThat(document.statusCode()).isEqualTo(200);
+		assertThat(document.headers().firstValue("Content-Type").orElseThrow()).startsWith("application/pdf");
+		assertThat(new String(document.body(), 0, 4, StandardCharsets.US_ASCII)).isEqualTo("%PDF");
+		assertThat(exportAudits(club)).isEqualTo(2);
+	}
+
+	private List<String> departmentNames(Session session, String base) throws Exception {
+		List<String> names = new ArrayList<>();
+		ok(session, "GET", base + "/report-departments", null).forEach(row -> names.add(row.path("name").asString()));
+		return names;
 	}
 
 	private void addPendingEventMoney(Activities activities) {

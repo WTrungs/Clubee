@@ -20,11 +20,13 @@ import java.text.Collator;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
@@ -64,11 +66,24 @@ class AttendanceStatisticsService implements AttendanceStatistics {
 	@Override
 	@Transactional(readOnly = true)
 	public AttendanceTally tallyOf(UUID clubId, UUID accountId, LocalDate from, LocalDate to) {
+		return talliesOf(clubId, List.of(accountId), from, to).get(accountId);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public Map<UUID, AttendanceTally> talliesOf(UUID clubId, Collection<UUID> accountIds, LocalDate from,
+		LocalDate to) {
+		if (accountIds.isEmpty()) {
+			return Map.of();
+		}
 		DayRange range = DayRange.of(from, to);
-		return tallyOf(Stream.concat(
-			repository.countSessionStatuses(clubId, accountId, range.start(), range.end()).stream(),
-			repository.countEventStatuses(clubId, accountId, from, to).stream())
-			.collect(Collectors.toMap(StatusCount::status, StatusCount::count, Long::sum)));
+		Map<UUID, Map<AttendanceStatus, Long>> counts = Stream.concat(
+			repository.countSessionStatuses(clubId, accountIds, range.start(), range.end()).stream(),
+			repository.countEventStatuses(clubId, accountIds, from, to).stream())
+			.collect(Collectors.groupingBy(StatusCount::accountId,
+				Collectors.toMap(StatusCount::status, StatusCount::count, Long::sum)));
+		return accountIds.stream().distinct().collect(Collectors.toMap(Function.identity(),
+			accountId -> tallyOf(counts.getOrDefault(accountId, Map.of()))));
 	}
 
 	@Override

@@ -38,13 +38,20 @@ public class Department extends BaseEntity {
 		Department department = new Department();
 		department.clubId = Objects.requireNonNull(clubId);
 		department.termId = Objects.requireNonNull(termId);
-		department.name = Objects.requireNonNull(name).trim();
-		department.description = Objects.requireNonNull(description).trim();
-		if (department.name.length() < 2 || department.name.length() > 80 || department.description.length() > 500) {
+		department.status = DepartmentStatus.ACTIVE;
+		department.change(name, description);
+		return department;
+	}
+
+	public void change(String name, String description) {
+		String newName = Objects.requireNonNull(name).trim();
+		String newDescription = Objects.requireNonNull(description).trim();
+		if (status != DepartmentStatus.ACTIVE || newName.length() < 2 || newName.length() > 80
+				|| newDescription.length() > 500) {
 			throw new IllegalArgumentException("Invalid department details");
 		}
-		department.status = DepartmentStatus.ACTIVE;
-		return department;
+		this.name = newName;
+		this.description = newDescription;
 	}
 
 	public void close(LocalDate day, String reason) {

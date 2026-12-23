@@ -33,6 +33,14 @@ class TaskStatisticsServiceTest {
 
 	private static final Instant NOW = Instant.parse("2026-12-18T03:00:00Z");
 
+	private static final Instant MONTH_START = Instant.parse("2026-11-30T17:00:00Z");
+
+	private static final Instant MONTH_END = Instant.parse("2026-12-31T17:00:00Z");
+
+	private static final LocalDate FROM = LocalDate.of(2026, 12, 1);
+
+	private static final LocalDate TO = LocalDate.of(2026, 12, 31);
+
 	@Mock
 	private TaskStatisticsRepository repository;
 
@@ -40,15 +48,39 @@ class TaskStatisticsServiceTest {
 	void completionsSplitAtTheDueMoment() {
 		TaskStatisticsService service = new TaskStatisticsService(repository, Clock.fixed(NOW, ClockConfig.ZONE));
 		Instant due = Instant.parse("2026-12-10T10:00:00Z");
-		when(repository.findCompletions(CLUB_ID, OWNER_ID, Instant.parse("2026-11-30T17:00:00Z"),
-			Instant.parse("2026-12-31T17:00:00Z"))).thenReturn(List.of(
-				new TaskCompletion(UUID.randomUUID(), due, due.minusSeconds(60)),
-				new TaskCompletion(UUID.randomUUID(), due, due),
-				new TaskCompletion(UUID.randomUUID(), due, due.plusSeconds(1))));
-		when(repository.countOpen(CLUB_ID, OWNER_ID, TaskStatus.OPEN, NOW)).thenReturn(new OpenTaskTotals(4, 1));
+		when(repository.findCompletions(CLUB_ID, List.of(OWNER_ID), MONTH_START, MONTH_END)).thenReturn(List.of(
+			new TaskCompletion(UUID.randomUUID(), OWNER_ID, due, due.minusSeconds(60)),
+			new TaskCompletion(UUID.randomUUID(), OWNER_ID, due, due),
+			new TaskCompletion(UUID.randomUUID(), OWNER_ID, due, due.plusSeconds(1))));
+		when(repository.countOpen(CLUB_ID, List.of(OWNER_ID), TaskStatus.OPEN, NOW))
+			.thenReturn(List.of(new OpenTaskTotals(OWNER_ID, 4, 1)));
 
-		assertThat(service.tallyOf(CLUB_ID, OWNER_ID, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31)))
-			.isEqualTo(new TaskTally(2, 1, 4, 1));
+		assertThat(service.tallyOf(CLUB_ID, OWNER_ID, FROM, TO)).isEqualTo(new TaskTally(2, 1, 4, 1));
+	}
+
+	@Test
+	void talliesCoverEveryRequestedPersonWithOneQueryEach() {
+		TaskStatisticsService service = new TaskStatisticsService(repository, Clock.fixed(NOW, ClockConfig.ZONE));
+		Instant due = Instant.parse("2026-12-10T10:00:00Z");
+		UUID busy = UUID.randomUUID();
+		UUID idle = UUID.randomUUID();
+		List<UUID> people = List.of(OWNER_ID, busy, idle);
+		when(repository.findCompletions(CLUB_ID, people, MONTH_START, MONTH_END)).thenReturn(List.of(
+			new TaskCompletion(UUID.randomUUID(), OWNER_ID, due, due),
+			new TaskCompletion(UUID.randomUUID(), OWNER_ID, due, due.plusSeconds(1))));
+		when(repository.countOpen(CLUB_ID, people, TaskStatus.OPEN, NOW))
+			.thenReturn(List.of(new OpenTaskTotals(busy, 3, 2)));
+
+		assertThat(service.talliesOf(CLUB_ID, people, FROM, TO)).isEqualTo(Map.of(OWNER_ID, new TaskTally(1, 1, 0, 0),
+			busy, new TaskTally(0, 0, 3, 2), idle, new TaskTally(0, 0, 0, 0)));
+	}
+
+	@Test
+	void nobodyNeedsNoTallyQuery() {
+		TaskStatisticsService service = new TaskStatisticsService(repository, Clock.fixed(NOW, ClockConfig.ZONE));
+
+		assertThat(service.talliesOf(CLUB_ID, List.of(), FROM, TO)).isEmpty();
+		verifyNoInteractions(repository);
 	}
 
 	@Test
