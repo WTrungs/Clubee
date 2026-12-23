@@ -34,11 +34,25 @@ class TaskStatisticsService implements TaskStatistics {
 	@Override
 	@Transactional(readOnly = true)
 	public TaskTally tallyOf(UUID clubId, UUID ownerId, LocalDate from, LocalDate to) {
+		return talliesOf(clubId, List.of(ownerId), from, to).get(ownerId);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public Map<UUID, TaskTally> talliesOf(UUID clubId, Collection<UUID> ownerIds, LocalDate from, LocalDate to) {
+		if (ownerIds.isEmpty()) {
+			return Map.of();
+		}
 		DayRange range = DayRange.of(from, to);
-		List<TaskCompletion> completions = repository.findCompletions(clubId, ownerId, range.start(), range.end());
-		long late = completions.stream().filter(done -> done.doneAt().isAfter(done.dueAt())).count();
-		OpenTaskTotals open = repository.countOpen(clubId, ownerId, TaskStatus.OPEN, Instant.now(clock));
-		return new TaskTally(completions.size() - late, late, open.open(), open.overdue());
+		Map<UUID, List<TaskCompletion>> completions = repository
+			.findCompletions(clubId, ownerIds, range.start(), range.end()).stream()
+			.collect(Collectors.groupingBy(TaskCompletion::ownerId));
+		Map<UUID, OpenTaskTotals> open = repository
+			.countOpen(clubId, ownerIds, TaskStatus.OPEN, Instant.now(clock)).stream()
+			.collect(Collectors.toMap(OpenTaskTotals::ownerId, Function.identity()));
+		return ownerIds.stream().distinct().collect(Collectors.toMap(Function.identity(),
+			ownerId -> tallyOf(completions.getOrDefault(ownerId, List.of()),
+				open.getOrDefault(ownerId, new OpenTaskTotals(ownerId, 0, 0)))));
 	}
 
 	@Override
@@ -51,6 +65,11 @@ class TaskStatisticsService implements TaskStatistics {
 			Instant.now(clock));
 		return new SubcommitteeTasks(progressBy(counts, SubcommitteeTaskCount::subcommitteeId),
 			progressBy(counts, SubcommitteeTaskCount::ownerId));
+	}
+
+	private static TaskTally tallyOf(List<TaskCompletion> completions, OpenTaskTotals open) {
+		long late = completions.stream().filter(done -> done.doneAt().isAfter(done.dueAt())).count();
+		return new TaskTally(completions.size() - late, late, open.open(), open.overdue());
 	}
 
 	private static Map<UUID, TaskProgress> progressBy(List<SubcommitteeTaskCount> counts,

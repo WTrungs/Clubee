@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.clubee.server.common.config.ClockConfig;
@@ -126,12 +127,35 @@ class AttendanceStatisticsServiceTest {
 	@Test
 	void tallyAddsSessionsAndEventDaysTogether() {
 		UUID accountId = UUID.randomUUID();
-		when(repository.countSessionStatuses(CLUB_ID, accountId, MONTH_START, MONTH_END)).thenReturn(List.of(
-			new StatusCount(AttendanceStatus.PRESENT, 3), new StatusCount(AttendanceStatus.LATE, 1)));
-		when(repository.countEventStatuses(CLUB_ID, accountId, FROM, TO)).thenReturn(List.of(
-			new StatusCount(AttendanceStatus.PRESENT, 2), new StatusCount(AttendanceStatus.ABSENT, 1)));
+		when(repository.countSessionStatuses(CLUB_ID, List.of(accountId), MONTH_START, MONTH_END)).thenReturn(List.of(
+			new StatusCount(accountId, AttendanceStatus.PRESENT, 3),
+			new StatusCount(accountId, AttendanceStatus.LATE, 1)));
+		when(repository.countEventStatuses(CLUB_ID, List.of(accountId), FROM, TO)).thenReturn(List.of(
+			new StatusCount(accountId, AttendanceStatus.PRESENT, 2),
+			new StatusCount(accountId, AttendanceStatus.ABSENT, 1)));
 
 		assertThat(service.tallyOf(CLUB_ID, accountId, FROM, TO)).isEqualTo(AttendanceTally.of(5, 1, 0, 1));
+	}
+
+	@Test
+	void talliesKeepPeopleApartAndIncludeThoseWithoutRecords() {
+		UUID first = UUID.randomUUID();
+		UUID second = UUID.randomUUID();
+		UUID absentee = UUID.randomUUID();
+		List<UUID> people = List.of(first, second, absentee);
+		when(repository.countSessionStatuses(CLUB_ID, people, MONTH_START, MONTH_END)).thenReturn(List.of(
+			new StatusCount(first, AttendanceStatus.PRESENT, 3), new StatusCount(second, AttendanceStatus.PRESENT, 1)));
+		when(repository.countEventStatuses(CLUB_ID, people, FROM, TO)).thenReturn(List.of(
+			new StatusCount(first, AttendanceStatus.PRESENT, 2), new StatusCount(second, AttendanceStatus.EXCUSED, 4)));
+
+		assertThat(service.talliesOf(CLUB_ID, people, FROM, TO)).isEqualTo(Map.of(first,
+			AttendanceTally.of(5, 0, 0, 0), second, AttendanceTally.of(1, 0, 4, 0), absentee, AttendanceTally.EMPTY));
+	}
+
+	@Test
+	void nobodyNeedsNoTallyQuery() {
+		assertThat(service.talliesOf(CLUB_ID, List.of(), FROM, TO)).isEmpty();
+		verifyNoInteractions(repository);
 	}
 
 	private static Session session(String title, SessionScopeType scope, Instant startAt) {
