@@ -14,10 +14,10 @@ import com.clubee.server.modules.club.api.ClubProvisioning;
 import com.clubee.server.modules.club.api.NewClub;
 import java.util.Optional;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -30,20 +30,24 @@ class ClubSeederTest {
 	@Mock
 	private ClubProvisioning clubProvisioning;
 
-	@InjectMocks
 	private ClubSeeder clubSeeder;
+
+	@BeforeEach
+	void setUp() {
+		clubSeeder = new ClubSeeder(accountProvisioning, clubProvisioning);
+	}
 
 	@Test
 	void createsEachDemoClubForItsFounder() {
-		UUID anh = founder("anh.nguyen@demo.test");
-		UUID bao = founder("bao.tran@demo.test");
-		UUID ha = founder("ha.le@demo.test");
+		UUID anh = founder(SeedKeys.EMAIL_ANH);
+		UUID tu = founder(SeedKeys.EMAIL_TU);
+		UUID tam = founder(SeedKeys.EMAIL_TAM);
 
 		clubSeeder.seed();
 
 		assertThat(clubOf(anh).name()).isEqualTo("CLB Guitar Sinh viên");
-		assertThat(clubOf(bao).name()).isEqualTo("CLB Tiếng Anh Giao tiếp");
-		assertThat(clubOf(ha).name()).isEqualTo("Đội Tình nguyện Xanh");
+		assertThat(clubOf(tu).name()).isEqualTo("CLB Tiếng Anh Giao tiếp");
+		assertThat(clubOf(tam).name()).isEqualTo("Đội Tình nguyện Xanh");
 	}
 
 	@Test
@@ -57,14 +61,14 @@ class ClubSeederTest {
 
 	@Test
 	void stillCreatesOtherClubsWhenOneFounderIsMissing() {
-		UUID anh = founder("anh.nguyen@demo.test");
-		when(accountProvisioning.findIdByEmail("bao.tran@demo.test")).thenReturn(Optional.empty());
-		UUID ha = founder("ha.le@demo.test");
+		UUID anh = founder(SeedKeys.EMAIL_ANH);
+		when(accountProvisioning.findIdByEmail(SeedKeys.EMAIL_TU)).thenReturn(Optional.empty());
+		UUID tam = founder(SeedKeys.EMAIL_TAM);
 
 		clubSeeder.seed();
 
 		assertThat(clubOf(anh).shortName()).isEqualTo("GSV");
-		assertThat(clubOf(ha).shortName()).isEqualTo("ĐTN");
+		assertThat(clubOf(tam).shortName()).isEqualTo("ĐTN");
 		verify(clubProvisioning, times(2)).createIfMissing(any(), any());
 	}
 
