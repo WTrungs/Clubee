@@ -68,16 +68,16 @@ class RoleListIT {
 	}
 
 	@Test
-	void migratesFromV22WithoutInventingDepartmentsOrChangingPositions() {
+	void migratesFromV35WithoutInventingDepartmentsOrChangingPositions() {
 		String schema = "department_migration_" + UUID.randomUUID().toString().replace("-", "");
-		Flyway.configure().dataSource(dataSource).schemas(schema).target("22").load().migrate();
+		Flyway.configure().dataSource(dataSource).schemas(schema).target("35").load().migrate();
 		UUID club = UUID.randomUUID();
 		UUID person = UUID.randomUUID();
 		UUID role = UUID.randomUUID();
 		jdbc.update("INSERT INTO " + schema + ".org_club_role (id,club_id,template_key,name,role_level,scope_type,color,created_at,updated_at,version) VALUES (?,?,'PRESIDENT','Chủ nhiệm',1,'CLUB','navy',now(),now(),0)", role, club);
 		jdbc.update("INSERT INTO " + schema + ".position_assignment (id,club_id,account_id,role,scope_type,scope_id,start_on,end_on,assigned_by,club_role_id,created_at,updated_at,version) VALUES (?, ?, ?, 'PRESIDENT', 'CLUB', ?, CURRENT_DATE, CURRENT_DATE, ?, ?, now(), now(), 0)", UUID.randomUUID(), club, person, club, person, role);
 		var before = jdbc.queryForList("SELECT * FROM " + schema + ".position_assignment");
-		Flyway.configure().dataSource(dataSource).schemas(schema).target("23").load().migrate();
+		Flyway.configure().dataSource(dataSource).schemas(schema).target("36").load().migrate();
 		assertThat(jdbc.queryForList("SELECT * FROM " + schema + ".position_assignment")).isEqualTo(before);
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM " + schema + ".org_department", Integer.class)).isZero();
 	}

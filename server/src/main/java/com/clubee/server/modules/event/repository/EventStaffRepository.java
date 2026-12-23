@@ -13,6 +13,8 @@ public interface EventStaffRepository extends Repository<EventStaff, UUID> {
 
 	List<EventStaff> findByEventIdAndLeftAtIsNull(UUID eventId);
 
+	List<EventStaff> findByEventIdAndAccountIdAndLeftAtIsNull(UUID eventId, UUID accountId);
+
 	List<EventStaff> findByEventIdInAndLeftAtIsNull(Collection<UUID> eventIds);
 
 	List<EventStaff> findBySubcommitteeIdAndLeftAtIsNull(UUID subcommitteeId);
@@ -22,6 +24,8 @@ public interface EventStaffRepository extends Repository<EventStaff, UUID> {
 	Optional<EventStaff> findBySubcommitteeIdAndAccountIdAndLeftAtIsNull(UUID subcommitteeId, UUID accountId);
 
 	List<EventStaff> findByAccountIdAndLeftAtIsNull(UUID accountId);
+
+	List<EventStaff> findByEventIdAndSourceClubIdAndLeftAtIsNull(UUID eventId, UUID sourceClubId);
 
 	long countBySubcommitteeIdAndLeftAtIsNull(UUID subcommitteeId);
 

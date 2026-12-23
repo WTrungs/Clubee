@@ -51,6 +51,7 @@ final class ClubActions {
 			actions.add(ClubAction.PROPOSE_EVENT);
 		}
 		BOARD_ACTIONS.forEach((action, code) -> { if (access.canCode(code)) actions.add(action); });
+		if (access.canCode("CLB-04") || access.canCode("CLB-05") || access.canCode("CLB-06") || access.canCode("CLB-07")) actions.add(ClubAction.MANAGE_NEWS);
 		return actions.stream()
 			.filter(action -> allowedWhen(clubStatus, action))
 			.map(ClubAction::name)

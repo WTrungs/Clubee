@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.clubee.server.modules.account.api.AccountContact;
 import com.clubee.server.modules.account.api.PersonName;
 import com.clubee.server.modules.account.entity.Account;
 import com.clubee.server.modules.account.repository.AccountRepository;
@@ -53,6 +54,24 @@ class AccountDirectoryServiceTest {
 	void emptyInputSkipsQuery() {
 		assertThat(new AccountDirectoryService(accountRepository).namesOf(List.of())).isEmpty();
 		verifyNoInteractions(accountRepository);
+	}
+
+	@Test
+	void activeContactsOfSkipsUnverifiedAndLockedAccounts() {
+		Account an = account("an@example.com", "Nguyễn An");
+		an.activate();
+		Account pending = account("binh@example.com", "Đỗ Bình");
+		Account locked = account("chi@example.com", "Lê Chi");
+		locked.activate();
+		locked.lock();
+		List<UUID> ids = List.of(an.getId(), pending.getId(), locked.getId());
+		when(accountRepository.findByIdIn(ids)).thenReturn(List.of(an, pending, locked));
+
+		Map<UUID, AccountContact> contacts = new AccountDirectoryService(accountRepository).activeContactsOf(ids);
+
+		assertThat(contacts).containsExactly(Map.entry(an.getId(),
+			new AccountContact(an.getId(), "Nguyễn An", "an@example.com")));
+		assertThat(new AccountDirectoryService(accountRepository).activeContactsOf(List.of())).isEmpty();
 	}
 
 	private static Account account(String email, String fullName) {

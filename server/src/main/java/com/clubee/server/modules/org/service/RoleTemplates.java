@@ -7,6 +7,13 @@ import java.util.List;
 final class RoleTemplates {
 
 	record Template(PositionRole key, int level, ScopeType scope, String color, List<String> permissions) {
+		com.clubee.server.modules.org.api.AccessScope.Kind scopeKind() {
+			return com.clubee.server.modules.org.api.AccessScope.Kind.valueOf(scope.name());
+		}
+
+		boolean grants(com.clubee.server.modules.org.api.Permission permission) {
+			return permissions.contains(permission.code());
+		}
 	}
 
 	static final List<Template> ALL = List.of(
@@ -71,6 +78,10 @@ final class RoleTemplates {
 			"EVT-07", "TASK-01", "TASK-02", "TASK-03", "TASK-04", "TASK-05", "TASK-06", "TASK-07")));
 
 	private RoleTemplates() {
+	}
+
+	static Template of(PositionRole role) {
+		return ALL.stream().filter(template -> template.key() == role).findFirst().orElse(null);
 	}
 
 }

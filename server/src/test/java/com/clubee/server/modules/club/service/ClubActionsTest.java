@@ -22,7 +22,7 @@ class ClubActionsTest {
 	private static final AccessView PRESIDENT = new AccessView(Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"),
 		Set.of(PermissionKey.values()), java.util.stream.Stream.concat(
 			java.util.Arrays.stream(PermissionKey.values()).flatMap(permission -> permission.codes().stream()),
-			java.util.stream.Stream.of("ORG-04", "EVT-13", "FIN-14", "FIN-13", "RPT-01", "RPT-04", "DOC-04", "CLB-03"))
+			java.util.stream.Stream.of("ORG-04", "EVT-13", "FIN-14", "FIN-13", "RPT-01", "RPT-04", "DOC-04", "CLB-03", "CLB-04", "CLB-05", "CLB-06", "CLB-07"))
 			.collect(java.util.stream.Collectors.toSet()));
 
 	@Test
@@ -31,13 +31,13 @@ class ClubActionsTest {
 			.containsExactlyInAnyOrder("CREATE_EVENT", "MANAGE_MEMBERS", "MANAGE_ORG", "EDIT_CLUB", "ASSIGN_POSITION",
 				"ASSIGN_PRESIDENCY", "PROPOSE_EVENT", "VIEW_PERMISSIONS", "VIEW_SHARED_EVENTS", "VIEW_DUES",
 				"VIEW_FINANCE_REPORT", "VIEW_CLUB_REPORT", "VIEW_AUDIT_LOG", "VIEW_HIDDEN_DOCUMENTS",
-				"CHANGE_CLUB_STATUS");
+				"CHANGE_CLUB_STATUS", "MANAGE_NEWS");
 	}
 
 	@Test
 	void suspendedClubBlocksNewActivities() {
 		assertThat(actions(ClubStatus.SUSPENDED, MemberStatus.ACTIVE, PRESIDENT, term(TermStatus.RUNNING, TODAY)))
-			.contains("EDIT_CLUB", "CHANGE_CLUB_STATUS")
+			.contains("EDIT_CLUB", "CHANGE_CLUB_STATUS", "MANAGE_NEWS")
 			.doesNotContain("CREATE_EVENT", "PROPOSE_EVENT");
 	}
 

@@ -20,7 +20,7 @@ import com.clubee.server.modules.org.entity.ClubRole;
 import com.clubee.server.modules.org.entity.ScopeType;
 import com.clubee.server.modules.org.repository.ClubRolePermissionRepository;
 import com.clubee.server.modules.org.repository.ClubRoleRepository;
-import com.clubee.server.modules.report.api.AuditLog;
+import com.clubee.server.modules.org.api.AuditLog;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;

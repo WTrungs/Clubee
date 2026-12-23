@@ -13,6 +13,8 @@ public interface AccountDirectory {
 		return false;
 	}
 
+	Map<UUID, AccountContact> activeContactsOf(Collection<UUID> accountIds);
+
 	default Optional<UUID> findActiveUserIdByEmail(String email) {
 		return Optional.empty();
 	}

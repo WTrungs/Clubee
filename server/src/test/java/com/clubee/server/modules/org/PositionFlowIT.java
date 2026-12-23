@@ -19,7 +19,7 @@ import com.clubee.server.modules.org.service.PositionQueryService;
 import com.clubee.server.modules.org.service.PositionService;
 import com.clubee.server.modules.org.service.RoleLifecycleService;
 import com.clubee.server.modules.org.service.RoleManagementService;
-import com.clubee.server.modules.report.api.AuditLog;
+import com.clubee.server.modules.org.api.AuditLog;
 import com.clubee.server.modules.term.api.TermApi;
 import com.clubee.server.modules.term.api.TermView;
 import java.time.Clock;

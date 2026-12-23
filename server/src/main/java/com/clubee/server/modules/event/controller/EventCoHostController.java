@@ -24,35 +24,51 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/clubs/{clubId}")
 @RequiredArgsConstructor
 public class EventCoHostController {
-	private final EventCoHostService service;
+
+	private final EventCoHostService coHostService;
 
 	@GetMapping("/events/{eventId}/co-hosts")
-	List<CoHostResponse> list(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID clubId,
-			@PathVariable UUID eventId) {
-		return service.list(clubId, eventId, user.id());
+	List<CoHostResponse> listCoHosts(
+			@PathVariable UUID clubId,
+			@PathVariable UUID eventId,
+			@AuthenticationPrincipal CurrentUser user) {
+		return coHostService.listCoHosts(clubId, eventId, user.id());
 	}
 
 	@PostMapping("/events/{eventId}/co-hosts")
 	@ResponseStatus(HttpStatus.CREATED)
-	CoHostResponse invite(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID clubId,
-			@PathVariable UUID eventId, @RequestBody InviteCoHostRequest request) {
-		return service.invite(clubId, eventId, user.id(), request);
+	CoHostResponse invite(
+			@PathVariable UUID clubId,
+			@PathVariable UUID eventId,
+			@RequestBody(required = false) InviteCoHostRequest request,
+			@AuthenticationPrincipal CurrentUser user) {
+		return coHostService.invite(clubId, eventId, user.id(), request);
 	}
 
 	@PostMapping("/events/{eventId}/co-hosts/{coHostId}/removal")
-	CoHostResponse remove(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID clubId,
-			@PathVariable UUID eventId, @PathVariable UUID coHostId, @RequestBody RemoveCoHostRequest request) {
-		return service.remove(clubId, eventId, coHostId, user.id(), request);
+	CoHostResponse remove(
+			@PathVariable UUID clubId,
+			@PathVariable UUID eventId,
+			@PathVariable UUID coHostId,
+			@RequestBody(required = false) RemoveCoHostRequest request,
+			@AuthenticationPrincipal CurrentUser user) {
+		return coHostService.remove(clubId, eventId, coHostId, user.id(), request);
 	}
 
 	@GetMapping("/co-host-invitations")
-	List<SharedEventResponse> incoming(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID clubId) {
-		return service.incoming(clubId, user.id());
+	List<SharedEventResponse> listInvitations(
+			@PathVariable UUID clubId,
+			@AuthenticationPrincipal CurrentUser user) {
+		return coHostService.listInvitations(clubId, user.id());
 	}
 
 	@PostMapping("/co-host-invitations/{invitationId}/decision")
-	SharedEventResponse decide(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID clubId,
-			@PathVariable UUID invitationId, @RequestBody CoHostDecisionRequest request) {
-		return service.decide(clubId, invitationId, user.id(), request);
+	SharedEventResponse decideInvitation(
+			@PathVariable UUID clubId,
+			@PathVariable UUID invitationId,
+			@RequestBody(required = false) CoHostDecisionRequest request,
+			@AuthenticationPrincipal CurrentUser user) {
+		return coHostService.decideInvitation(clubId, invitationId, user.id(), request);
 	}
+
 }

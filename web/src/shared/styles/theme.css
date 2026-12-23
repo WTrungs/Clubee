@@ -72,6 +72,11 @@
   --role-slate: #475569;
   --role-slate-soft: #e2e8f0;
 
+  --hive-core: var(--brand);
+  --hive-inner: var(--primary);
+  --hive-outer: var(--muted);
+  --hive-edge: var(--border);
+
   --overlay: rgb(15 27 51 / 0.5);
 
   --shadow-color: 15 27 51;
@@ -148,6 +153,10 @@
   --role-violet-soft: rgb(139 92 246 / 0.2);
   --role-slate: #cbd5e1;
   --role-slate-soft: rgb(148 163 184 / 0.18);
+
+  --hive-core: var(--foreground);
+  --hive-outer: #4a6593;
+  --hive-edge: var(--background);
 
   --overlay: rgb(2 6 23 / 0.65);
 
@@ -295,6 +304,10 @@
   --color-banner-muted: var(--banner-muted);
   --color-qr-surface: var(--qr-surface);
   --color-qr-ink: var(--qr-ink);
+  --color-hive-core: var(--hive-core);
+  --color-hive-inner: var(--hive-inner);
+  --color-hive-outer: var(--hive-outer);
+  --color-hive-edge: var(--hive-edge);
   --color-overlay: var(--overlay);
   --color-shell: var(--shell);
   --color-swatch-blue: var(--swatch-blue);

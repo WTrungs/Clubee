@@ -47,4 +47,8 @@ public class EventSubcommittee extends BaseEntity {
 		this.leadAccountId = leadAccountId;
 	}
 
+	public void clearLead() {
+		this.leadAccountId = null;
+	}
+
 }

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.clubee.server.common.config.ClockConfig;
@@ -11,7 +12,10 @@ import com.clubee.server.common.security.ClubMutationLock;
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipQuery;
 import com.clubee.server.modules.member.api.MembershipView;
+import com.clubee.server.modules.org.api.AccessScope;
 import com.clubee.server.modules.org.api.AccessView;
+import com.clubee.server.modules.org.api.EventRoleHolderView;
+import com.clubee.server.modules.org.api.Permission;
 import com.clubee.server.modules.org.api.PermissionKey;
 import com.clubee.server.modules.org.api.PositionRole;
 import com.clubee.server.modules.org.api.PositionView;
@@ -27,7 +31,9 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -67,6 +73,10 @@ class ClubAccessServiceTest {
 	@Mock private ClubMutationLock clubMutationLock;
 	@Mock private PositionSnapshots snapshots;
 	@Mock private PositionJournal journal;
+	@Mock private com.clubee.server.modules.org.api.ScopedPermissionQuery scoped;
+	@Mock private RoleHolderService holders;
+	@Mock private com.clubee.server.modules.org.repository.ClubRolePermissionRepository rolePermissions;
+	@Mock private com.clubee.server.modules.org.api.EventRoleHolderQuery eventHolders;
 
 	@Test
 	void customRoleRequiresValidClubActiveCustomRoleAndScope() {
@@ -307,6 +317,57 @@ class ClubAccessServiceTest {
 		assertThat(serviceOn(TERM_END.plusDays(1)).accessOf(CLUB_ID, ACCOUNT_ID)).isEqualTo(AccessView.NONE);
 	}
 
+	@Test
+	void scopedPermissionUsesActualRoleGrantsAndRejectsUnresolvedData() {
+		UUID department = UUID.randomUUID();
+		var grants = new com.clubee.server.modules.org.api.ClubPermissionResult(
+			com.clubee.server.modules.org.api.ClubPermissionResult.Status.RESOLVED, Map.of("TASK-01", Set.of(UUID.randomUUID())));
+		when(scoped.permissionsOf(CLUB_ID, ACCOUNT_ID, "DEPARTMENT", department)).thenReturn(grants);
+		var service = serviceOn(TERM_START);
+		assertThat(service.can(CLUB_ID, ACCOUNT_ID, Permission.TASK_01, AccessScope.department(department))).isTrue();
+		assertThat(service.can(CLUB_ID, ACCOUNT_ID, Permission.FIN_02, AccessScope.department(department))).isFalse();
+		when(scoped.permissionsOf(CLUB_ID, ACCOUNT_ID, "CLUB", CLUB_ID)).thenReturn(new com.clubee.server.modules.org.api.ClubPermissionResult(
+			com.clubee.server.modules.org.api.ClubPermissionResult.Status.INCONSISTENT_DATA, Map.of()));
+		assertThat(service.permissionsAt(CLUB_ID, ACCOUNT_ID, AccessScope.club())).isEmpty();
+	}
+
+	@Test
+	void permissionsAnywhereIncludesOnlyEffectiveRolesRequestedByCaller() {
+		var role = customRole("Điều phối", ScopeType.CLUB);
+		when(clubRoles.findByClubIdAndArchivedAtIsNull(CLUB_ID)).thenReturn(List.of(role));
+		when(holders.find(CLUB_ID, List.of(role))).thenReturn(new RoleHolderService.Holders(Map.of(), Map.of(role.getId(), Set.of(ACCOUNT_ID))));
+		when(rolePermissions.findByRoleIdIn(List.of(role.getId()))).thenReturn(List.of(
+			com.clubee.server.modules.org.entity.ClubRolePermission.of(role.getId(), "TASK-01")));
+		assertThat(serviceOn(TERM_START).permissionsAnywhere(CLUB_ID, ACCOUNT_ID, Set.of(PositionRole.CUSTOM))).containsExactly(Permission.TASK_01);
+	}
+
+	@Test
+	void holdersOfChecksWorkingMembersAndEventHoldersAgainstScopedGrants() {
+		UUID eventHolder = UUID.randomUUID();
+		UUID denied = UUID.randomUUID();
+		UUID event = UUID.randomUUID();
+		when(membershipQuery.findWorkingByClub(CLUB_ID)).thenReturn(List.of(
+			memberView(ACCOUNT_ID, MemberStatus.ACTIVE), memberView(denied, MemberStatus.ACTIVE)));
+		when(eventHolders.findByClub(CLUB_ID)).thenReturn(List.of(
+			new EventRoleHolderView(PositionRole.EVENT_LEAD, eventHolder)));
+		var granted = new com.clubee.server.modules.org.api.ClubPermissionResult(
+			com.clubee.server.modules.org.api.ClubPermissionResult.Status.RESOLVED, Map.of("TASK-01", Set.of(UUID.randomUUID())));
+		var empty = new com.clubee.server.modules.org.api.ClubPermissionResult(
+			com.clubee.server.modules.org.api.ClubPermissionResult.Status.RESOLVED, Map.of());
+		when(scoped.permissionsOf(CLUB_ID, ACCOUNT_ID, "EVENT", event)).thenReturn(granted);
+		when(scoped.permissionsOf(CLUB_ID, eventHolder, "EVENT", event)).thenReturn(granted);
+		when(scoped.permissionsOf(CLUB_ID, denied, "EVENT", event)).thenReturn(empty);
+
+		assertThat(serviceOn(TERM_START).holdersOf(CLUB_ID, Permission.TASK_01, AccessScope.event(event)))
+			.containsExactlyInAnyOrder(ACCOUNT_ID, eventHolder);
+	}
+
+	@Test
+	void holdersOfSkipsPermissionLookupWhenThereAreNoCandidates() {
+		assertThat(serviceOn(TERM_START).holdersOf(CLUB_ID, Permission.TASK_01, AccessScope.club())).isEmpty();
+		verifyNoInteractions(scoped);
+	}
+
 	private ClubAccessService serviceOn(LocalDate today) {
 		Clock clock = Clock.fixed(today.atStartOfDay(ClockConfig.ZONE).plusHours(9).toInstant(), ClockConfig.ZONE);
 		com.clubee.server.modules.org.api.ClubPermissionQuery query = (club, account) -> {
@@ -320,7 +381,7 @@ class ClubAccessServiceTest {
 			return new com.clubee.server.modules.org.api.ClubPermissionResult(
 				com.clubee.server.modules.org.api.ClubPermissionResult.Status.RESOLVED, codes);
 		};
-		return new ClubAccessService(positionRepository, membershipQuery, termApi, clock, roleProvisioning, clubRoles, clubMutationLock, query, snapshots, journal);
+		return new ClubAccessService(positionRepository, membershipQuery, termApi, clock, roleProvisioning, clubRoles, clubMutationLock, query, snapshots, journal, scoped, holders, rolePermissions, eventHolders);
 	}
 
 	private void givenPositions(PositionAssignment... positions) {
@@ -356,6 +417,10 @@ class ClubAccessServiceTest {
 
 	private static PositionAssignment position(PositionRole role, LocalDate startOn, LocalDate endOn) {
 		return withId(PositionAssignment.clubPosition(CLUB_ID, ACCOUNT_ID, role, startOn, endOn, ACCOUNT_ID, UUID.randomUUID()));
+	}
+
+	private static MembershipView memberView(UUID accountId, MemberStatus status) {
+		return new MembershipView(UUID.randomUUID(), CLUB_ID, accountId, status, TERM_START);
 	}
 
 	private static PositionAssignment withId(PositionAssignment position) {

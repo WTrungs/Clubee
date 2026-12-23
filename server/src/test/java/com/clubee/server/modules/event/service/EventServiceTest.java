@@ -14,6 +14,11 @@ import com.clubee.server.modules.account.api.ClubMembershipSummaryProvider;
 import com.clubee.server.modules.account.api.PersonName;
 import com.clubee.server.modules.club.api.ClubActivitySettings;
 import com.clubee.server.modules.club.api.ClubSettingsQuery;
+import com.clubee.server.modules.contribution.api.ActivityRef;
+import com.clubee.server.modules.contribution.api.ContributionLedger;
+import com.clubee.server.modules.contribution.api.ContributionRefType;
+import com.clubee.server.modules.contribution.api.EventRole;
+import com.clubee.server.modules.contribution.api.EventStaffRole;
 import com.clubee.server.modules.event.dto.CreateEventRequest;
 import com.clubee.server.modules.event.dto.EventDetailResponse;
 import com.clubee.server.modules.event.dto.EventTransitionRequest;
@@ -22,11 +27,16 @@ import com.clubee.server.modules.event.entity.Event;
 import com.clubee.server.modules.event.entity.EventFormat;
 import com.clubee.server.modules.event.entity.EventRegistration;
 import com.clubee.server.modules.event.entity.EventRegistrationStatus;
+import com.clubee.server.modules.event.entity.EventStaff;
+import com.clubee.server.modules.event.entity.EventStaffKind;
 import com.clubee.server.modules.event.entity.EventStatus;
+import com.clubee.server.modules.event.entity.EventSubcommittee;
+import com.clubee.server.modules.event.repository.EventCoHostRepository;
 import com.clubee.server.modules.event.repository.EventRegistrationRepository;
 import com.clubee.server.modules.event.repository.EventRepository;
 import com.clubee.server.modules.event.repository.EventScheduleChangeRepository;
 import com.clubee.server.modules.event.repository.EventStaffRepository;
+import com.clubee.server.modules.event.repository.EventSubcommitteeRepository;
 import com.clubee.server.modules.file.api.FileStorage;
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipQuery;
@@ -74,7 +84,16 @@ class EventServiceTest {
 	private EventRegistrationRepository registrationRepository;
 
 	@Mock
+	private EventCoHostRepository coHostRepository;
+
+	@Mock
 	private EventStaffRepository staffRepository;
+
+	@Mock
+	private EventSubcommitteeRepository subcommitteeRepository;
+
+	@Mock
+	private ContributionLedger ledger;
 
 	@Mock
 	private FileStorage fileStorage;
@@ -113,7 +132,8 @@ class EventServiceTest {
 					com.clubee.server.modules.org.api.ClubPermissionResult.Status.RESOLVED, codes);
 			});
 		eventService = new EventService(
-			eventRepository, scheduleChangeRepository, registrationRepository, fileStorage, guard, clock, locks, positionRecorder);
+			eventRepository, scheduleChangeRepository, registrationRepository, coHostRepository, fileStorage, guard,
+			new EventRolePoints(staffRepository, subcommitteeRepository, ledger), clock, locks, positionRecorder);
 	}
 
 	@Test
@@ -190,6 +210,47 @@ class EventServiceTest {
 			.isInstanceOf(BusinessException.class)
 			.extracting(ex -> ((BusinessException) ex).getErrorCode())
 			.isEqualTo(ErrorCode.VERSION_CONFLICT);
+	}
+
+	@Test
+	void closingRecordsRolesOfHostStaffOnly() {
+		mockMember(BOARD_ID, new AccessView(
+			Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"), Set.of(PermissionKey.RUN_EVENT), Set.of("EVT-04", "EVT-09")));
+		Event event = Event.create(
+			CLUB_ID, "CLB Guitar", "Workshop", "Nội dung",
+			NOW.minus(Duration.ofDays(1)), NOW.minus(Duration.ofHours(2)),
+			EventFormat.OFFLINE, "Phòng A", null, 50, null, false, false,
+			EventStatus.APPROVED, BOARD_ID, BOARD_ID, BOARD_ID);
+		UUID eventId = UUID.randomUUID();
+		ReflectionTestUtils.setField(event, "id", eventId);
+		UUID subLeadId = UUID.randomUUID();
+		UUID collaboratorId = UUID.randomUUID();
+		EventSubcommittee media = EventSubcommittee.create(eventId, CLUB_ID, "Truyền thông", "", null);
+		media.assignLead(subLeadId);
+		UUID mediaId = UUID.randomUUID();
+		when(eventRepository.findByIdAndClubIdForUpdate(eventId, CLUB_ID)).thenReturn(Optional.of(event));
+		when(eventRepository.saveAndFlush(any(Event.class))).thenAnswer(inv -> inv.getArgument(0));
+		when(registrationRepository.findActiveByEventId(eventId)).thenReturn(List.of());
+		when(accountDirectory.namesOf(any())).thenReturn(Map.of(BOARD_ID, new PersonName(BOARD_ID, "Chủ nhiệm")));
+		when(scheduleChangeRepository.findTopByEventIdOrderByChangedAtDescIdDesc(eventId)).thenReturn(Optional.empty());
+		when(subcommitteeRepository.findByEventIdOrderByCreatedAtAscIdAsc(eventId)).thenReturn(List.of(
+			media, EventSubcommittee.create(eventId, CLUB_ID, "Hậu cần", "", null)));
+		when(staffRepository.findByEventIdAndLeftAtIsNull(eventId)).thenReturn(List.of(
+			EventStaff.join(eventId, mediaId, MEMBER_ID, EventStaffKind.MEMBER, false, NOW),
+			EventStaff.join(eventId, mediaId, collaboratorId, EventStaffKind.COLLABORATOR, false, NOW),
+			EventStaff.joinCoHost(eventId, mediaId, UUID.randomUUID(), UUID.randomUUID(), false, NOW)));
+
+		EventDetailResponse closed = eventService.transition(
+			CLUB_ID, eventId, BOARD_ID, new EventTransitionRequest("CLOSE", 0L, null, null));
+
+		assertThat(closed.status()).isEqualTo("CLOSED");
+		verify(ledger).recordEventRoles(
+			new ActivityRef(CLUB_ID, ContributionRefType.EVENT, eventId, "Workshop"),
+			List.of(new EventStaffRole(BOARD_ID, EventRole.EVENT_LEAD),
+				new EventStaffRole(subLeadId, EventRole.SUBCOMMITTEE_LEAD),
+				new EventStaffRole(MEMBER_ID, EventRole.MEMBER),
+				new EventStaffRole(collaboratorId, EventRole.COLLABORATOR)),
+			NOW);
 	}
 
 	@Test

@@ -73,7 +73,7 @@ class RoleConcurrencyIT {
 					.satisfies(error -> assertThat(((BusinessException) error.getCause()).getErrorCode()).isEqualTo(ErrorCode.VALIDATION));
 				assertThat(jdbc.queryForObject("select count(*) from org_club_role where club_id = ? and name = ?",
 					Integer.class, fixture.club(), "Cố vấn")).isEqualTo(1);
-				assertThat(jdbc.queryForObject("select count(*) from business_audit_log where club_id = ? and action = ?",
+				assertThat(jdbc.queryForObject("select count(*) from audit_log where club_id = ? and action = ?",
 					Integer.class, fixture.club(), "CREATE_ROLE")).isEqualTo(1);
 			}
 			finally {

@@ -85,7 +85,7 @@ class OrgIT {
 		assertThat(clubRoles.findByClubIdAndIdIn(club, Set.of(result.id()))).hasSize(1);
 		assertThat(rolePermissions.findByRoleIdIn(Set.of(result.id()))).extracting(ClubRolePermission::getPermissionCode)
 			.containsExactly("MEM-01");
-		assertThat(jdbcTemplate.queryForObject("select count(*) from business_audit_log where target_id = ? and action = ?",
+		assertThat(jdbcTemplate.queryForObject("select count(*) from audit_log where object_id = cast(? as text) and action = ?",
 			Integer.class, result.id(), "CREATE_ROLE")).isEqualTo(1);
 	}
 

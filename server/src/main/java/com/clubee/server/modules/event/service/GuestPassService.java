@@ -3,6 +3,8 @@ package com.clubee.server.modules.event.service;
 import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.common.exception.ErrorCode;
 import com.clubee.server.modules.club.api.ClubActivitySettings;
+import com.clubee.server.modules.club.api.ClubBrand;
+import com.clubee.server.modules.club.api.ClubDirectoryQuery;
 import com.clubee.server.modules.event.dto.GuestPassResponse;
 import com.clubee.server.modules.event.dto.GuestRegistrationRequest;
 import com.clubee.server.modules.event.dto.PublicEventDetailResponse;
@@ -46,6 +48,8 @@ public class GuestPassService {
 
 	private final EventGuard guard;
 
+	private final ClubDirectoryQuery clubDirectoryQuery;
+
 	private final MailOutbox mailOutbox;
 
 	private final Clock clock;
@@ -60,6 +64,8 @@ public class GuestPassService {
 				return eff == EventStatus.REGISTRATION_OPEN || eff == EventStatus.ONGOING;
 			})
 			.orElseThrow(() -> new BusinessException(ErrorCode.EVENT_NOT_FOUND));
+		ClubBrand club = clubDirectoryQuery.findBrand(event.getClubId())
+			.orElseThrow(() -> new BusinessException(ErrorCode.EVENT_NOT_FOUND));
 
 		List<EventRegistration> active = registrationRepository.findActiveByEventId(eventId);
 		int confirmed = (int) active.stream().filter(r -> r.getStatus().holdsSeat()).count();
@@ -69,10 +75,10 @@ public class GuestPassService {
 			? null
 			: "/api/v1/public/events/" + event.getId() + "/cover?v=" + event.getCoverFileId();
 		return new PublicEventDetailResponse(
-			event.getId(), event.getClubId(), event.getClubName(), null, null, event.getName(), event.getDescription(),
-			coverUrl, event.getStartAt(), event.getEndAt(), event.getFormat().name(), event.getLocation(),
-			event.getOnlineUrl(), event.getCapacity(), seatsLeft, confirmed, waitlist, event.getRegistrationDeadline(),
-			event.effectiveStatus(now).name(), event.isRegistrationOpen(now));
+			event.getId(), event.getClubId(), event.getClubName(), club.shortName(), club.logoUrl(), event.getName(),
+			event.getDescription(), coverUrl, event.getStartAt(), event.getEndAt(), event.getFormat().name(),
+			event.getLocation(), event.getOnlineUrl(), event.getCapacity(), seatsLeft, confirmed, waitlist,
+			event.getRegistrationDeadline(), event.effectiveStatus(now).name(), event.isRegistrationOpen(now));
 	}
 
 	@Transactional

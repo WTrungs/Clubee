@@ -120,8 +120,7 @@ class EventTaskScopeProviderImpl implements EventTaskScopeProvider {
 			members.add(event.getLeadAccountId());
 		}
 		for (EventStaff staff : staffRepository.findByEventIdAndLeftAtIsNull(event.getId())) {
-			if (staff.getKind() == EventStaffKind.COLLABORATOR
-					|| guard.isActiveMember(event.getClubId(), staff.getAccountId())) {
+			if (isAssignableStaff(event.getClubId(), staff)) {
 				members.add(staff.getAccountId());
 			}
 		}
@@ -137,14 +136,23 @@ class EventTaskScopeProviderImpl implements EventTaskScopeProvider {
 			members.add(sub.getLeadAccountId());
 		}
 		for (EventStaff staff : staffRepository.findBySubcommitteeIdAndLeftAtIsNull(sub.getId())) {
-			if (staff.getKind() == EventStaffKind.COLLABORATOR
-					|| guard.isActiveMember(event.getClubId(), staff.getAccountId())) {
+			if (isAssignableStaff(event.getClubId(), staff)) {
 				members.add(staff.getAccountId());
 			}
 		}
 		return new EventScopeInfo(
 			"SUBCOMMITTEE", sub.getId(), sub.getName(), event.getId(), event.getName(),
 			eff.name(), eff.isLocked(), lockReason(eff), sub.getLeadAccountId(), List.copyOf(members));
+	}
+
+	private boolean isAssignableStaff(UUID hostClubId, EventStaff staff) {
+		if (staff.getKind() == EventStaffKind.COLLABORATOR) {
+			return true;
+		}
+		if (staff.getKind() == EventStaffKind.CO_HOST) {
+			return staff.getSourceClubId() != null && guard.isActiveMember(staff.getSourceClubId(), staff.getAccountId());
+		}
+		return guard.isActiveMember(hostClubId, staff.getAccountId());
 	}
 
 	private static String lockReason(EventStatus status) {

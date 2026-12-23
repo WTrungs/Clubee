@@ -13,74 +13,93 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 @Entity
-@Table(name = "event_co_host")
+@Table(name = "event_cohost")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class EventCoHost extends BaseEntity {
+
 	@Column(name = "event_id", nullable = false, updatable = false)
 	private UUID eventId;
+
 	@Column(name = "host_club_id", nullable = false, updatable = false)
 	private UUID hostClubId;
-	@Column(name = "guest_club_id", nullable = false, updatable = false)
-	private UUID guestClubId;
-	@Column(name = "guest_club_name", nullable = false, updatable = false, length = 150)
-	private String guestClubName;
+
+	@Column(name = "cohost_club_id", nullable = false, updatable = false)
+	private UUID coHostClubId;
+
+	@Column(name = "cohost_club_name", nullable = false, length = 150)
+	private String coHostClubName;
+
 	@Enumerated(EnumType.STRING)
-	@Column(nullable = false, length = 20)
-	private CoHostStatus status;
-	@Column(nullable = false, updatable = false, length = 500)
+	@Column(name = "status", nullable = false, length = 20)
+	private EventCoHostStatus status;
+
+	@Column(name = "message", nullable = false, length = 500)
 	private String message;
+
 	@Column(name = "invited_by", nullable = false, updatable = false)
 	private UUID invitedBy;
+
 	@Column(name = "invited_at", nullable = false, updatable = false)
 	private Instant invitedAt;
+
 	@Column(name = "decided_by")
 	private UUID decidedBy;
+
 	@Column(name = "decided_at")
 	private Instant decidedAt;
+
 	@Column(name = "decision_note", length = 500)
 	private String decisionNote;
+
+	@Column(name = "removed_by")
+	private UUID removedBy;
+
 	@Column(name = "removed_at")
 	private Instant removedAt;
+
 	@Column(name = "remove_reason", length = 500)
 	private String removeReason;
 
-	public static EventCoHost invite(UUID eventId, UUID host, UUID guest, String guestName,
-			UUID actorId, String message, Instant now) {
-		if (eventId == null || host == null || guest == null || host.equals(guest) || actorId == null
-				|| guestName == null || message == null || message.length() > 500 || now == null) {
-			throw new IllegalArgumentException("Invalid co-host invitation");
-		}
-		var result = new EventCoHost();
-		result.eventId = eventId;
-		result.hostClubId = host;
-		result.guestClubId = guest;
-		result.guestClubName = guestName;
-		result.invitedBy = actorId;
-		result.message = message;
-		result.invitedAt = now;
-		result.status = CoHostStatus.SENT;
-		return result;
+	public static EventCoHost invite(
+			UUID eventId,
+			UUID hostClubId,
+			UUID coHostClubId,
+			String coHostClubName,
+			String message,
+			UUID invitedBy,
+			Instant invitedAt) {
+		EventCoHost ch = new EventCoHost();
+		ch.eventId = eventId;
+		ch.hostClubId = hostClubId;
+		ch.coHostClubId = coHostClubId;
+		ch.coHostClubName = coHostClubName;
+		ch.status = EventCoHostStatus.SENT;
+		ch.message = message == null ? "" : message;
+		ch.invitedBy = invitedBy;
+		ch.invitedAt = invitedAt;
+		return ch;
 	}
 
-	public void decide(boolean accept, UUID actorId, String note, Instant now) {
-		if (status != CoHostStatus.SENT || actorId == null || now == null
-				|| (note != null && note.length() > 500) || (!accept && (note == null || note.length() < 5))) {
-			throw new IllegalArgumentException("Invalid co-host decision");
-		}
-		status = accept ? CoHostStatus.ACCEPTED : CoHostStatus.DECLINED;
-		decidedBy = actorId;
-		decidedAt = now;
-		decisionNote = note;
+	public void accept(UUID actorId, String note, Instant at) {
+		this.status = EventCoHostStatus.ACCEPTED;
+		this.decidedBy = actorId;
+		this.decidedAt = at;
+		this.decisionNote = note == null || note.isBlank() ? null : note;
 	}
 
-	public void remove(String reason, Instant now) {
-		if (status != CoHostStatus.ACCEPTED || reason == null || reason.length() < 5
-				|| reason.length() > 500 || now == null) {
-			throw new IllegalArgumentException("Invalid co-host removal");
-		}
-		status = CoHostStatus.REMOVED;
-		removedAt = now;
-		removeReason = reason;
+	public void decline(UUID actorId, String note, Instant at) {
+		this.status = EventCoHostStatus.DECLINED;
+		this.decidedBy = actorId;
+		this.decidedAt = at;
+		this.decisionNote = note;
 	}
+
+	public void remove(UUID actorId, String reason, Instant at) {
+		this.status = EventCoHostStatus.REMOVED;
+		this.removedBy = actorId;
+		this.removedAt = at;
+		this.removeReason = reason;
+	}
+
 }

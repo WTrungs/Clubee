@@ -29,17 +29,17 @@ class RoleMigrationIT {
 	@Test
 	void migratesExistingClubAndPreservesPositionHistory() {
 		String schema = "org_migration_" + UUID.randomUUID().toString().replace("-", "");
-		Flyway.configure().dataSource(dataSource).schemas(schema).target("19").load().migrate();
+		Flyway.configure().dataSource(dataSource).schemas(schema).target("30").load().migrate();
 		UUID club = UUID.randomUUID();
 		UUID person = UUID.randomUUID();
 		UUID position = UUID.randomUUID();
 		jdbc.update("INSERT INTO " + schema + ".club (id,name,short_name,field,description,founded_on,rules,collects_student_id,status,search_name,search_directory,created_at,updated_at,version) VALUES (?, 'CLB', 'CLB', 'Lĩnh vực', 'Mô tả', CURRENT_DATE, '', false, 'ACTIVE', 'clb', 'clb', now(), now(), 0)", club);
 		jdbc.update("INSERT INTO " + schema + ".position_assignment (id,club_id,account_id,role,scope_type,scope_id,start_on,end_on,assigned_by,created_at,updated_at,version) VALUES (?, ?, ?, 'PRESIDENT', 'CLUB', ?, CURRENT_DATE, CURRENT_DATE, ?, now(), now(), 0)", position, club, person, club, person);
-		Flyway.configure().dataSource(dataSource).schemas(schema).target("20").load().migrate();
+		Flyway.configure().dataSource(dataSource).schemas(schema).target("33").load().migrate();
 		var rolesBefore = jdbc.queryForList("SELECT * FROM " + schema + ".org_club_role WHERE club_id = ? ORDER BY id", club);
 		var permissionsBefore = jdbc.queryForList("SELECT p.* FROM " + schema + ".org_role_permission p JOIN " + schema + ".org_club_role r ON r.id = p.role_id WHERE r.club_id = ? ORDER BY p.id", club);
 		UUID roleBefore = jdbc.queryForObject("SELECT club_role_id FROM " + schema + ".position_assignment WHERE id = ?", UUID.class, position);
-		Flyway.configure().dataSource(dataSource).schemas(schema).target("21").load().migrate();
+		Flyway.configure().dataSource(dataSource).schemas(schema).target("34").load().migrate();
 		var positionBefore = jdbc.queryForMap("SELECT * FROM " + schema + ".position_assignment WHERE id = ?", position);
 		Flyway.configure().dataSource(dataSource).schemas(schema).load().migrate();
 		assertThat(jdbc.queryForMap("SELECT * FROM " + schema + ".position_assignment WHERE id = ?", position))

@@ -22,7 +22,7 @@ import com.clubee.server.modules.org.repository.ClubRolePermissionRepository;
 import com.clubee.server.modules.org.repository.ClubRoleRepository;
 import com.clubee.server.modules.org.repository.PositionAssignmentRepository;
 import com.clubee.server.modules.org.service.PersonnelHistoryService;
-import com.clubee.server.modules.report.api.AuditLog;
+import com.clubee.server.modules.org.api.AuditLog;
 import com.clubee.server.modules.term.api.TermApi;
 import com.clubee.server.modules.term.api.TermView;
 import java.time.Clock;
@@ -96,7 +96,7 @@ class ClubGovernanceIT {
 		assertThat(governance.findHolders(f.club()).president().accountId()).isEqualTo(f.other());
 		assertThat(positions.findByIdAndClubId(extra.getId(), f.club()).orElseThrow().getRevokedAt()).isNull();
 		assertThat(positions.findByIdAndClubId(result.previousPositionId(), f.club()).orElseThrow().getRevokedAt()).isNotNull();
-		assertThat(jdbc.queryForObject("select count(*) from business_audit_log where club_id = ? and action = 'FORCE_TRANSFER_PRESIDENT' and actor_id = ? and reason = ?", Integer.class,
+		assertThat(jdbc.queryForObject("select count(*) from audit_log where club_id = ? and action = 'FORCE_TRANSFER_PRESIDENT' and actor_id = ? and reason = ?", Integer.class,
 			f.club(), f.admin(), "Khôi phục điều hành CLB")).isEqualTo(1);
 		assertThat(history.list(f.club(), f.other(), null, "GRANT_ROLE", f.other(), null, null, 0, 20).content()).hasSize(1);
 	}
@@ -155,7 +155,7 @@ class ClubGovernanceIT {
 		assertThatThrownBy(() -> governance.forceTransfer(f.club(), command(f, f.admin(), f.other(), state))).isInstanceOf(IllegalStateException.class);
 		assertThat(governance.findHolders(f.club()).president()).isEqualTo(state.president());
 		assertThat(positions.findByClubId(f.club())).hasSize(1);
-		assertThat(jdbc.queryForObject("select count(*) from business_audit_log where club_id = ? and action = 'FORCE_TRANSFER_PRESIDENT'", Integer.class, f.club())).isZero();
+		assertThat(jdbc.queryForObject("select count(*) from audit_log where club_id = ? and action = 'FORCE_TRANSFER_PRESIDENT'", Integer.class, f.club())).isZero();
 	}
 
 	@Test

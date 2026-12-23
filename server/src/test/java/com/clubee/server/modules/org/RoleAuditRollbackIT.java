@@ -10,7 +10,7 @@ import com.clubee.server.modules.member.api.MembershipProvisioning;
 import com.clubee.server.modules.org.api.ClubAccess;
 import com.clubee.server.modules.org.dto.CreateRoleRequest;
 import com.clubee.server.modules.org.service.RoleManagementService;
-import com.clubee.server.modules.report.api.AuditLog;
+import com.clubee.server.modules.org.api.AuditLog;
 import com.clubee.server.modules.term.api.TermApi;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -21,7 +21,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 @SpringBootTest
 @Import(TestcontainersConfig.class)
@@ -33,7 +33,7 @@ class RoleAuditRollbackIT {
 	@Autowired private Clock clock;
 	@Autowired private RoleManagementService service;
 	@Autowired private JdbcTemplate jdbc;
-	@MockitoBean private AuditLog audit;
+	@MockitoSpyBean private AuditLog audit;
 
 	@Test
 	void rollsBackRoleAndPermissionsWhenAuditFails() {
@@ -44,7 +44,8 @@ class RoleAuditRollbackIT {
 		var term = terms.startFirstTerm(club, today, person);
 		clubAccess.initializeRoles(club);
 		clubAccess.assignFounder(club, person, today, term.endOn());
-		doThrow(new IllegalStateException("audit failed")).when(audit).record(any());
+		AuditLog auditTarget = org.springframework.test.util.AopTestUtils.getUltimateTargetObject(audit);
+		doThrow(new IllegalStateException("audit failed")).when(auditTarget).record(any());
 		assertThatThrownBy(() -> service.create(club, person,
 			new CreateRoleRequest("Vai trò thử", "blue", 3, "CLUB", List.of("MEM-01"))))
 			.isInstanceOf(IllegalStateException.class);

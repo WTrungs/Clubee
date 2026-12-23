@@ -31,8 +31,8 @@ public class EventStaff extends BaseEntity {
 	@Column(name = "kind", nullable = false, length = 20, updatable = false)
 	private EventStaffKind kind;
 
-	@Column(name = "co_host_id", updatable = false)
-	private UUID coHostId;
+	@Column(name = "source_club_id", updatable = false)
+	private UUID sourceClubId;
 
 	@Column(name = "over_quota", nullable = false, updatable = false)
 	private boolean overQuota;
@@ -63,26 +63,25 @@ public class EventStaff extends BaseEntity {
 		return staff;
 	}
 
-	public static EventStaff coHost(UUID eventId, UUID subcommitteeId, UUID accountId,
-			EventCoHost invitation, boolean overQuota, Instant joinedAt) {
-		if (!eventId.equals(invitation.getEventId()) || invitation.getStatus() != CoHostStatus.ACCEPTED) {
-			throw new IllegalArgumentException("Co-host invitation is not active for this event");
-		}
-		var result = join(eventId, subcommitteeId, accountId, EventStaffKind.MEMBER, overQuota, joinedAt);
-		result.kind = EventStaffKind.CO_HOST;
-		result.coHostId = java.util.Objects.requireNonNull(invitation.getId());
-		return result;
-	}
-
-	public void leave(Instant now) {
-		if (leftAt != null) {
-			throw new IllegalStateException("Staff member has already left");
-		}
-		leftAt = java.util.Objects.requireNonNull(now);
+	public static EventStaff joinCoHost(
+			UUID eventId,
+			UUID subcommitteeId,
+			UUID accountId,
+			UUID sourceClubId,
+			boolean overQuota,
+			Instant joinedAt) {
+		EventStaff staff = join(eventId, subcommitteeId, accountId, EventStaffKind.MEMBER, overQuota, joinedAt);
+		staff.kind = EventStaffKind.CO_HOST;
+		staff.sourceClubId = java.util.Objects.requireNonNull(sourceClubId);
+		return staff;
 	}
 
 	public boolean isActive() {
 		return leftAt == null;
+	}
+
+	public void leave(Instant at) {
+		this.leftAt = at;
 	}
 
 }

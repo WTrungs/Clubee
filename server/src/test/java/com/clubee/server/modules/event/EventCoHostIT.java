@@ -14,7 +14,7 @@ import com.clubee.server.modules.event.dto.CoHostDecisionRequest;
 import com.clubee.server.modules.event.dto.InviteCoHostRequest;
 import com.clubee.server.modules.event.dto.RemoveCoHostRequest;
 import com.clubee.server.modules.event.dto.SetSubcommitteeLeadRequest;
-import com.clubee.server.modules.event.entity.CoHostStatus;
+
 import com.clubee.server.modules.event.entity.Event;
 import com.clubee.server.modules.event.entity.EventFormat;
 import com.clubee.server.modules.event.entity.EventStatus;
@@ -29,7 +29,7 @@ import com.clubee.server.modules.org.api.ClubAccess;
 import com.clubee.server.modules.org.api.EventRoleHolderQuery;
 import com.clubee.server.modules.org.api.PositionRole;
 import com.clubee.server.modules.term.api.TermApi;
-import com.clubee.server.modules.report.api.AuditLog;
+import com.clubee.server.modules.org.api.AuditLog;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -66,9 +66,9 @@ class EventCoHostIT {
 			new InviteCoHostRequest(f.guest(), "Lặp"))).isInstanceOf(BusinessException.class);
 		assertThatThrownBy(() -> subService.addMember(f.host(), f.event().getId(), f.sub().getId(), f.hostActor(),
 			new AddSubcommitteeMemberRequest(f.guestActor(), invited.id()))).isInstanceOf(BusinessException.class);
-		var accepted = service.decide(f.guest(), invited.id(), f.guestActor(), new CoHostDecisionRequest("ACCEPT", null, invited.version()));
-		assertThat(accepted.status()).isEqualTo(CoHostStatus.ACCEPTED);
-		assertThatThrownBy(() -> service.decide(f.guest(), invited.id(), f.guestActor(),
+		var accepted = service.decideInvitation(f.guest(), invited.id(), f.guestActor(), new CoHostDecisionRequest("ACCEPT", null, invited.version()));
+		assertThat(accepted.status()).isEqualTo("ACCEPTED");
+		assertThatThrownBy(() -> service.decideInvitation(f.guest(), invited.id(), f.guestActor(),
 			new CoHostDecisionRequest("ACCEPT", null, invited.version()))).isInstanceOf(BusinessException.class);
 		subService.addMember(f.host(), f.event().getId(), f.sub().getId(), f.hostActor(),
 			new AddSubcommitteeMemberRequest(f.guestActor(), invited.id()));
@@ -80,24 +80,24 @@ class EventCoHostIT {
 		});
 		var removed = service.remove(f.host(), f.event().getId(), invited.id(), f.hostActor(),
 			new RemoveCoHostRequest("Kết thúc hợp tác", accepted.version()));
-		assertThat(removed.status()).isEqualTo(CoHostStatus.REMOVED);
+		assertThat(removed.status()).isEqualTo("REMOVED");
 		assertThat(removed.staffCount()).isZero();
 		assertThat(staff.findByEventIdAndLeftAtIsNull(f.event().getId())).isEmpty();
 		assertThat(subs.findByIdAndEventId(f.sub().getId(), f.event().getId()).orElseThrow().getLeadAccountId()).isNull();
 		assertThat(jdbc.queryForObject("select count(*) from event_staff where event_id = ? and left_at is not null", Integer.class, f.event().getId())).isEqualTo(1);
-		assertThat(jdbc.queryForObject("select count(*) from business_audit_log where club_id = ? and action = 'REVOKE_SUBCOMMITTEE_LEAD'", Integer.class, f.host())).isEqualTo(1);
+		assertThat(jdbc.queryForObject("select count(*) from audit_log where club_id = ? and action = 'REVOKE_SUBCOMMITTEE_LEAD'", Integer.class, f.host())).isEqualTo(1);
 	}
 
 	@Test
 	void decisionIsRestrictedToInvitedClubAndDeclinedInvitationCanBeReplaced() {
 		var f = fixture();
 		var invitation = service.invite(f.host(), f.event().getId(), f.hostActor(), new InviteCoHostRequest(f.guest(), ""));
-		assertThatThrownBy(() -> service.decide(f.host(), invitation.id(), f.hostActor(),
+		assertThatThrownBy(() -> service.decideInvitation(f.host(), invitation.id(), f.hostActor(),
 			new CoHostDecisionRequest("ACCEPT", null, invitation.version()))).isInstanceOf(BusinessException.class);
-		assertThatThrownBy(() -> service.decide(f.guest(), invitation.id(), f.guestActor(),
+		assertThatThrownBy(() -> service.decideInvitation(f.guest(), invitation.id(), f.guestActor(),
 			new CoHostDecisionRequest("DECLINE", "ngắn", invitation.version()))).isInstanceOf(BusinessException.class);
-		var declined = service.decide(f.guest(), invitation.id(), f.guestActor(), new CoHostDecisionRequest("DECLINE", "Chưa phù hợp", invitation.version()));
-		assertThat(declined.status()).isEqualTo(CoHostStatus.DECLINED);
+		var declined = service.decideInvitation(f.guest(), invitation.id(), f.guestActor(), new CoHostDecisionRequest("DECLINE", "Chưa phù hợp", invitation.version()));
+		assertThat(declined.status()).isEqualTo("DECLINED");
 		assertThat(service.invite(f.host(), f.event().getId(), f.hostActor(), new InviteCoHostRequest(f.guest(), "Mời lại")).id()).isNotEqualTo(invitation.id());
 	}
 
@@ -105,14 +105,14 @@ class EventCoHostIT {
 	void auditFailureRollsBackRemovalStaffAndSubcommitteeLeadTogether() {
 		var f = fixture();
 		var invited = service.invite(f.host(), f.event().getId(), f.hostActor(), new InviteCoHostRequest(f.guest(), ""));
-		var accepted = service.decide(f.guest(), invited.id(), f.guestActor(), new CoHostDecisionRequest("ACCEPT", null, invited.version()));
+		var accepted = service.decideInvitation(f.guest(), invited.id(), f.guestActor(), new CoHostDecisionRequest("ACCEPT", null, invited.version()));
 		subService.addMember(f.host(), f.event().getId(), f.sub().getId(), f.hostActor(), new AddSubcommitteeMemberRequest(f.guestActor(), invited.id()));
 		subService.setLead(f.host(), f.event().getId(), f.sub().getId(), f.hostActor(), new SetSubcommitteeLeadRequest(f.guestActor(), ""));
 		AuditLog auditTarget = org.springframework.test.util.AopTestUtils.getUltimateTargetObject(audit);
 		doThrow(new IllegalStateException("Audit unavailable")).when(auditTarget).record(any());
 		assertThatThrownBy(() -> service.remove(f.host(), f.event().getId(), invited.id(), f.hostActor(),
 			new RemoveCoHostRequest("Kết thúc hợp tác", accepted.version()))).isInstanceOf(IllegalStateException.class);
-		assertThat(service.list(f.host(), f.event().getId(), f.hostActor()).getFirst().status()).isEqualTo(CoHostStatus.ACCEPTED);
+		assertThat(service.listCoHosts(f.host(), f.event().getId(), f.hostActor()).getFirst().status()).isEqualTo("ACCEPTED");
 		assertThat(staff.findByEventIdAndLeftAtIsNull(f.event().getId())).hasSize(1);
 		assertThat(subs.findByIdAndEventId(f.sub().getId(), f.event().getId()).orElseThrow().getLeadAccountId()).isEqualTo(f.guestActor());
 	}

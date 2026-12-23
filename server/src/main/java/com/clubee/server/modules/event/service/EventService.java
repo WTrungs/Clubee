@@ -5,6 +5,7 @@ import com.clubee.server.common.exception.ErrorCode;
 import com.clubee.server.common.response.PageResponse;
 import com.clubee.server.common.security.ClubMutationLock;
 import com.clubee.server.modules.club.api.ClubActivitySettings;
+import com.clubee.server.modules.event.dto.CoHostClubRef;
 import com.clubee.server.modules.event.dto.CreateEventRequest;
 import com.clubee.server.modules.event.dto.EventDetailResponse;
 import com.clubee.server.modules.event.dto.EventPersonRef;
@@ -16,12 +17,15 @@ import com.clubee.server.modules.event.dto.ScheduleChangeResponse;
 import com.clubee.server.modules.event.dto.StaffCandidateResponse;
 import com.clubee.server.modules.event.entity.CancelKind;
 import com.clubee.server.modules.event.entity.Event;
+import com.clubee.server.modules.event.entity.EventCoHost;
+import com.clubee.server.modules.event.entity.EventCoHostStatus;
 import com.clubee.server.modules.event.entity.EventFormat;
 import com.clubee.server.modules.event.entity.EventRegistration;
 import com.clubee.server.modules.event.entity.EventRegistrationStatus;
 import com.clubee.server.modules.event.entity.EventScheduleChange;
 import com.clubee.server.modules.event.entity.EventSearchText;
 import com.clubee.server.modules.event.entity.EventStatus;
+import com.clubee.server.modules.event.repository.EventCoHostRepository;
 import com.clubee.server.modules.event.repository.EventRegistrationRepository;
 import com.clubee.server.modules.event.repository.EventRepository;
 import com.clubee.server.modules.event.repository.EventScheduleChangeRepository;
@@ -71,9 +75,13 @@ public class EventService {
 
 	private final EventRegistrationRepository registrationRepository;
 
+	private final EventCoHostRepository coHostRepository;
+
 	private final FileStorage fileStorage;
 
 	private final EventGuard guard;
+
+	private final EventRolePoints rolePoints;
 
 	private final Clock clock;
 	private final ClubMutationLock locks;
@@ -151,13 +159,15 @@ public class EventService {
 				guard.requireRosterMember(clubId, viewerId);
 				return new BusinessException(ErrorCode.EVENT_NOT_FOUND);
 			});
-		if (!guard.isRosterMember(clubId, viewerId) && !guard.isEventStaff(eventId, viewerId)) {
+		boolean rosterOrStaff = guard.isRosterMember(clubId, viewerId) || guard.isEventStaff(eventId, viewerId);
+		CoHostClubRef coHostClub = rosterOrStaff ? null : findCoHostBoardClub(eventId, viewerId);
+		if (!rosterOrStaff && coHostClub == null) {
 			throw new BusinessException(ErrorCode.NOT_A_MEMBER);
 		}
 		if (!canViewEvent(event, viewerId, now)) {
 			throw new BusinessException(ErrorCode.EVENT_NOT_FOUND);
 		}
-		return toDetail(event, viewerId, now);
+		return toDetail(event, viewerId, now, coHostClub);
 	}
 
 	@Transactional(readOnly = true)
@@ -324,6 +334,7 @@ public class EventService {
 					throw new BusinessException(ErrorCode.INVALID_TRANSITION);
 				}
 				event.close();
+				rolePoints.closed(event, now);
 			}
 			default -> throw new BusinessException(ErrorCode.VALIDATION).withDetail("error.event.validation");
 		}
@@ -434,9 +445,12 @@ public class EventService {
 		boolean publiclyAccessible = event.isOpenToGuests()
 			&& (eff == EventStatus.REGISTRATION_OPEN || eff == EventStatus.ONGOING);
 		if (!publiclyAccessible) {
-			if (viewerId == null
-					|| (!guard.isRosterMember(event.getClubId(), viewerId) && !guard.isEventStaff(eventId, viewerId))
-					|| !canViewEvent(event, viewerId, now)) {
+			boolean allowedViewer = viewerId != null
+				&& (guard.isRosterMember(event.getClubId(), viewerId)
+					|| guard.isEventStaff(eventId, viewerId)
+					|| findCoHostBoardClub(eventId, viewerId) != null)
+				&& canViewEvent(event, viewerId, now);
+			if (!allowedViewer) {
 				throw new BusinessException(ErrorCode.EVENT_NOT_FOUND);
 			}
 		}
@@ -459,6 +473,10 @@ public class EventService {
 	}
 
 	EventDetailResponse toDetail(Event event, UUID viewerId, Instant now) {
+		return toDetail(event, viewerId, now, null);
+	}
+
+	private EventDetailResponse toDetail(Event event, UUID viewerId, Instant now, CoHostClubRef viewingAsCoHost) {
 		List<EventRegistration> active = registrationRepository.findActiveByEventId(event.getId());
 		Set<UUID> peopleIds = new HashSet<>();
 		peopleIds.add(event.getProposerId());
@@ -473,7 +491,9 @@ public class EventService {
 		EventSummaryResponse summary = toSummary(event, viewerId, active, people, settings, now);
 
 		EventStatus eff = event.effectiveStatus(now);
-		List<String> actions = computeAllowedActions(event, eff, viewerId, summary.myRegistration(), now);
+		List<String> actions = viewingAsCoHost != null
+			? coHostActions(eff)
+			: computeAllowedActions(event, eff, viewerId, summary.myRegistration(), now);
 		ScheduleChangeResponse lastChange = scheduleChangeRepository
 			.findTopByEventIdOrderByChangedAtDescIdDesc(event.getId())
 			.map(ch -> new ScheduleChangeResponse(
@@ -494,7 +514,29 @@ public class EventService {
 			event.getRejectionReason(), event.getCancellationReason(),
 			event.isStaffSignupOpen(), actions, event.getVersion(), event.getCreatedAt(),
 			event.getStatusBeforeCancel() == null ? null : event.getStatusBeforeCancel().name(),
-			null, null, null, lastChange, null);
+			null, null, null, lastChange, viewingAsCoHost);
+	}
+
+	boolean canViewReport(Event event, EventStatus status, UUID viewerId) {
+		return guard.isBoardMember(event.getClubId(), viewerId)
+			|| (status.isStaffActive() && (guard.isEventLead(event, viewerId) || guard.isCurrentStaff(event, viewerId)
+				|| findCoHostBoardClub(event.getId(), viewerId) != null));
+	}
+
+	private static List<String> coHostActions(EventStatus status) {
+		return status.isStaffActive()
+			? List.of("VIEW_STAFF", "VIEW_REGISTRATIONS", "VIEW_REPORT")
+			: List.of("VIEW_STAFF", "VIEW_REGISTRATIONS");
+	}
+
+	private CoHostClubRef findCoHostBoardClub(UUID eventId, UUID viewerId) {
+		for (EventCoHost ch : coHostRepository.findByEventIdAndStatus(eventId, EventCoHostStatus.ACCEPTED)) {
+			if (guard.isActiveMember(ch.getCoHostClubId(), viewerId)
+					&& guard.accessOf(ch.getCoHostClubId(), viewerId).isBoardMember()) {
+				return new CoHostClubRef(ch.getCoHostClubId(), ch.getCoHostClubName());
+			}
+		}
+		return null;
 	}
 
 	MyEventRegistrationResponse toMyRegistration(
@@ -630,6 +672,9 @@ public class EventService {
 		if (guard.isOrganizer(event, viewerId)) {
 			actions.add("VIEW_STAFF");
 			actions.add("VIEW_REGISTRATIONS");
+		}
+		if (canViewReport(event, eff, viewerId)) {
+			actions.add("VIEW_REPORT");
 		}
 		return List.copyOf(actions);
 	}

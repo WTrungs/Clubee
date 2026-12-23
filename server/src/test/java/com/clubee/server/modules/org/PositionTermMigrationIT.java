@@ -21,7 +21,7 @@ class PositionTermMigrationIT {
 	@Test
 	void backfillsOnlyUniqueContainingTermAndPreservesUnresolvedHistory() {
 		String schema = "position_term_" + UUID.randomUUID().toString().replace("-", "");
-		Flyway.configure().dataSource(dataSource).schemas(schema).target("23").load().migrate();
+		Flyway.configure().dataSource(dataSource).schemas(schema).target("36").load().migrate();
 		UUID club = UUID.randomUUID();
 		UUID term = UUID.randomUUID();
 		UUID role = UUID.randomUUID();
@@ -33,7 +33,7 @@ class PositionTermMigrationIT {
 		UUID ambiguous = insert(schema, club, person, role, "2026-06-01");
 		jdbc.update("INSERT INTO " + schema + ".term (id,club_id,name,start_on,end_on,status,created_by,created_at,updated_at,version) VALUES (?,?,'Lịch sử trùng','2026-06-01','2026-12-31','CLOSED',?,now(),now(),0)", UUID.randomUUID(), club, person);
 		var before = jdbc.queryForMap("SELECT * FROM " + schema + ".position_assignment WHERE id = ?", resolved);
-		Flyway.configure().dataSource(dataSource).schemas(schema).target("24").load().migrate();
+		Flyway.configure().dataSource(dataSource).schemas(schema).target("37").load().migrate();
 		assertThat(jdbc.queryForMap("SELECT * FROM " + schema + ".position_assignment WHERE id = ?", resolved))
 			.containsAllEntriesOf(before).containsEntry("term_id", term).containsEntry("revoked_on", null);
 		assertThat(jdbc.queryForObject("SELECT term_id FROM " + schema + ".position_assignment WHERE id = ?", UUID.class, missing)).isNull();

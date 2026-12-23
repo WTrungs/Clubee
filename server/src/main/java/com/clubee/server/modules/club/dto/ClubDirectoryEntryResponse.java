@@ -22,10 +22,11 @@ public record ClubDirectoryEntryResponse(
 		allowedActions = List.copyOf(allowedActions);
 	}
 
-	public static ClubDirectoryEntryResponse from(Club club, MyClubMembershipResponse myMembership,
+	public static ClubDirectoryEntryResponse from(Club club, boolean member, MyClubMembershipResponse myMembership,
 		List<String> allowedActions) {
 		return new ClubDirectoryEntryResponse(club.getId().toString(), club.getName(), club.getShortName(),
-			club.getField(), club.getDescription(), null, null, club.getContactEmail(), club.getContactPhone(),
+			club.getField(), club.getDescription(), ClubImageUrls.logo(club, member),
+			ClubImageUrls.cover(club, member), club.getContactEmail(), club.getContactPhone(),
 			club.getContactUrl(), club.isCollectsStudentId(), myMembership, allowedActions);
 	}
 

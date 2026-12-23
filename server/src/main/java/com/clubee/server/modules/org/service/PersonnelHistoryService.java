@@ -6,7 +6,7 @@ import com.clubee.server.modules.org.dto.PersonnelChangeListResponse;
 import com.clubee.server.modules.org.dto.PersonnelChangeResponse;
 import com.clubee.server.modules.org.dto.PositionAuditSnapshot;
 import com.clubee.server.modules.org.dto.PositionResponse;
-import com.clubee.server.modules.report.api.AuditHistoryQuery;
+import com.clubee.server.modules.org.api.AuditHistoryQuery;
 import com.clubee.server.modules.term.api.TermApi;
 import com.clubee.server.modules.term.api.TermStatus;
 import java.time.LocalDate;
