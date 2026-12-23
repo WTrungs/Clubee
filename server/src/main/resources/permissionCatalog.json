@@ -1,0 +1,1200 @@
+[
+  {
+    "code": "CLB-01",
+    "module": "CLB",
+    "action": "EDIT",
+    "label": "Sửa hồ sơ, logo, ảnh bìa CLB",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "CLB-02",
+    "module": "CLB",
+    "action": "EDIT",
+    "label": "Sửa tham số CLB",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "CLB-03",
+    "module": "CLB",
+    "action": "EDIT",
+    "label": "Đổi trạng thái CLB",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "CLB-04",
+    "module": "CLB",
+    "action": "VIEW",
+    "label": "Xem tin nháp, tin đã ẩn",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "CLB-05",
+    "module": "CLB",
+    "action": "CREATE",
+    "label": "Viết tin tức",
+    "dependsOn": [
+      "CLB-04"
+    ],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "CLB-06",
+    "module": "CLB",
+    "action": "EDIT",
+    "label": "Sửa tin tức",
+    "dependsOn": [
+      "CLB-04"
+    ],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "CLB-07",
+    "module": "CLB",
+    "action": "APPROVE",
+    "label": "Xuất bản, ẩn tin tức",
+    "dependsOn": [
+      "CLB-04"
+    ],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "MEM-01",
+    "module": "MEM",
+    "action": "VIEW",
+    "label": "Xem MSSV",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB",
+      "DEPARTMENT",
+      "EVENT"
+    ]
+  },
+  {
+    "code": "MEM-02",
+    "module": "MEM",
+    "action": "CREATE",
+    "label": "Tạo, thu hồi lời mời gia nhập",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "MEM-03",
+    "module": "MEM",
+    "action": "APPROVE",
+    "label": "Duyệt yêu cầu gia nhập",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "MEM-04",
+    "module": "MEM",
+    "action": "VIEW",
+    "label": "Xem SĐT, email",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB",
+      "DEPARTMENT"
+    ]
+  },
+  {
+    "code": "MEM-05",
+    "module": "MEM",
+    "action": "APPROVE",
+    "label": "Duyệt xin tạm nghỉ",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "MEM-06",
+    "module": "MEM",
+    "action": "EDIT",
+    "label": "Sửa thông tin thành viên",
+    "dependsOn": [
+      "MEM-11"
+    ],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "MEM-07",
+    "module": "MEM",
+    "action": "EDIT",
+    "label": "Đổi trạng thái thành viên",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "MEM-08",
+    "module": "MEM",
+    "action": "DELETE",
+    "label": "Đưa thành viên ra khỏi CLB",
+    "dependsOn": [
+      "MEM-07"
+    ],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "MEM-09",
+    "module": "MEM",
+    "action": "EDIT",
+    "label": "Xử lý tồn đọng",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "MEM-10",
+    "module": "MEM",
+    "action": "EDIT",
+    "label": "Chuyển ban chính",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "MEM-11",
+    "module": "MEM",
+    "action": "VIEW",
+    "label": "Xem ghi chú nội bộ, lịch sử thành viên",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "MEM-12",
+    "module": "MEM",
+    "action": "VIEW",
+    "label": "Xuất danh sách thành viên",
+    "dependsOn": [
+      "MEM-04"
+    ],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "ORG-01",
+    "module": "ORG",
+    "action": "CREATE",
+    "label": "Tạo, sửa ban chuyên môn",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "ORG-02",
+    "module": "ORG",
+    "action": "DELETE",
+    "label": "Đóng ban chuyên môn",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "ORG-03",
+    "module": "ORG",
+    "action": "VIEW",
+    "label": "Xem lịch sử thay đổi nhân sự",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "ORG-04",
+    "module": "ORG",
+    "action": "VIEW",
+    "label": "Xem role, nhóm quyền",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "ORG-05",
+    "module": "ORG",
+    "action": "CREATE",
+    "label": "Tạo role",
+    "dependsOn": [
+      "ORG-04"
+    ],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "ORG-06",
+    "module": "ORG",
+    "action": "EDIT",
+    "label": "Sửa role",
+    "dependsOn": [
+      "ORG-04"
+    ],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "ORG-07",
+    "module": "ORG",
+    "action": "DELETE",
+    "label": "Xóa role",
+    "dependsOn": [
+      "ORG-04"
+    ],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "ORG-08",
+    "module": "ORG",
+    "action": "CREATE",
+    "label": "Tạo nhóm quyền",
+    "dependsOn": [
+      "ORG-04"
+    ],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "ORG-09",
+    "module": "ORG",
+    "action": "EDIT",
+    "label": "Sửa nhóm quyền",
+    "dependsOn": [
+      "ORG-04"
+    ],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "ORG-10",
+    "module": "ORG",
+    "action": "DELETE",
+    "label": "Xóa nhóm quyền",
+    "dependsOn": [
+      "ORG-04"
+    ],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "ORG-11",
+    "module": "ORG",
+    "action": "CREATE",
+    "label": "Gán chức vụ",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "ORG-12",
+    "module": "ORG",
+    "action": "DELETE",
+    "label": "Thu hồi chức vụ",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "TERM-01",
+    "module": "TERM",
+    "action": "CREATE",
+    "label": "Khai báo nhiệm kỳ mới",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "TERM-02",
+    "module": "TERM",
+    "action": "EDIT",
+    "label": "Gia hạn nhiệm kỳ",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "TERM-03",
+    "module": "TERM",
+    "action": "CREATE",
+    "label": "Bắt đầu bàn giao, ghi kết quả bầu",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "TERM-04",
+    "module": "TERM",
+    "action": "APPROVE",
+    "label": "Xác nhận mục bàn giao",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "TERM-05",
+    "module": "TERM",
+    "action": "APPROVE",
+    "label": "Hoàn tất bàn giao",
+    "dependsOn": [
+      "TERM-04"
+    ],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "TERM-06",
+    "module": "TERM",
+    "action": "APPROVE",
+    "label": "Hoàn tất thay người không bàn giao",
+    "dependsOn": [
+      "TERM-04"
+    ],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "REC-01",
+    "module": "REC",
+    "action": "VIEW",
+    "label": "Xem đợt tuyển, đơn ứng tuyển",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "REC-02",
+    "module": "REC",
+    "action": "CREATE",
+    "label": "Tạo đợt tuyển",
+    "dependsOn": [
+      "REC-01"
+    ],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "REC-03",
+    "module": "REC",
+    "action": "EDIT",
+    "label": "Sửa, đóng đợt tuyển",
+    "dependsOn": [
+      "REC-01"
+    ],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "REC-04",
+    "module": "REC",
+    "action": "APPROVE",
+    "label": "Xét đơn theo vòng",
+    "dependsOn": [
+      "REC-01"
+    ],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "REC-05",
+    "module": "REC",
+    "action": "EDIT",
+    "label": "Quản lý ca phỏng vấn",
+    "dependsOn": [
+      "REC-01"
+    ],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "REC-06",
+    "module": "REC",
+    "action": "EDIT",
+    "label": "Phân công giám khảo",
+    "dependsOn": [
+      "REC-01"
+    ],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "REC-07",
+    "module": "REC",
+    "action": "APPROVE",
+    "label": "Chốt kết quả tuyển",
+    "dependsOn": [
+      "REC-04"
+    ],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "REC-08",
+    "module": "REC",
+    "action": "APPROVE",
+    "label": "Gọi người dự bị",
+    "dependsOn": [
+      "REC-07"
+    ],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "ATT-01",
+    "module": "ATT",
+    "action": "CREATE",
+    "label": "Tạo buổi sinh hoạt",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB",
+      "DEPARTMENT"
+    ]
+  },
+  {
+    "code": "ATT-02",
+    "module": "ATT",
+    "action": "EDIT",
+    "label": "Sửa, hủy buổi sinh hoạt",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB",
+      "DEPARTMENT"
+    ]
+  },
+  {
+    "code": "ATT-03",
+    "module": "ATT",
+    "action": "APPROVE",
+    "label": "Duyệt xin phép vắng",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB",
+      "DEPARTMENT"
+    ]
+  },
+  {
+    "code": "ATT-04",
+    "module": "ATT",
+    "action": "CREATE",
+    "label": "Mở điểm danh bằng QR",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB",
+      "DEPARTMENT"
+    ]
+  },
+  {
+    "code": "ATT-05",
+    "module": "ATT",
+    "action": "EDIT",
+    "label": "Điểm danh thủ công",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB",
+      "DEPARTMENT"
+    ]
+  },
+  {
+    "code": "ATT-06",
+    "module": "ATT",
+    "action": "APPROVE",
+    "label": "Chốt điểm danh",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB",
+      "DEPARTMENT"
+    ]
+  },
+  {
+    "code": "ATT-07",
+    "module": "ATT",
+    "action": "EDIT",
+    "label": "Sửa điểm danh sau khi chốt",
+    "dependsOn": [
+      "ATT-06"
+    ],
+    "scopes": [
+      "CLUB",
+      "DEPARTMENT"
+    ]
+  },
+  {
+    "code": "ATT-08",
+    "module": "ATT",
+    "action": "VIEW",
+    "label": "Xuất danh sách điểm danh",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB",
+      "DEPARTMENT",
+      "EVENT"
+    ]
+  },
+  {
+    "code": "EVT-01",
+    "module": "EVT",
+    "action": "CREATE",
+    "label": "Tạo sự kiện",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "EVT-02",
+    "module": "EVT",
+    "action": "EDIT",
+    "label": "Sửa thông tin sự kiện",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB",
+      "EVENT"
+    ]
+  },
+  {
+    "code": "EVT-03",
+    "module": "EVT",
+    "action": "DELETE",
+    "label": "Hủy sự kiện",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "EVT-04",
+    "module": "EVT",
+    "action": "EDIT",
+    "label": "Mở đăng ký, dời thời gian sự kiện",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB",
+      "EVENT"
+    ]
+  },
+  {
+    "code": "EVT-05",
+    "module": "EVT",
+    "action": "APPROVE",
+    "label": "Duyệt đề xuất sự kiện",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "EVT-06",
+    "module": "EVT",
+    "action": "CREATE",
+    "label": "Lập tiểu ban",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB",
+      "EVENT"
+    ]
+  },
+  {
+    "code": "EVT-07",
+    "module": "EVT",
+    "action": "CREATE",
+    "label": "Mời nhân sự vào ban tổ chức",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB",
+      "EVENT",
+      "SUBCOMMITTEE"
+    ]
+  },
+  {
+    "code": "EVT-08",
+    "module": "EVT",
+    "action": "CREATE",
+    "label": "Thêm cộng tác viên",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB",
+      "EVENT"
+    ]
+  },
+  {
+    "code": "EVT-09",
+    "module": "EVT",
+    "action": "APPROVE",
+    "label": "Đóng sự kiện",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB",
+      "EVENT"
+    ]
+  },
+  {
+    "code": "EVT-10",
+    "module": "EVT",
+    "action": "EDIT",
+    "label": "Điểm danh sự kiện, khách mời",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB",
+      "EVENT"
+    ]
+  },
+  {
+    "code": "EVT-11",
+    "module": "EVT",
+    "action": "APPROVE",
+    "label": "Duyệt tự đăng ký vượt chỉ tiêu",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB",
+      "EVENT"
+    ]
+  },
+  {
+    "code": "EVT-12",
+    "module": "EVT",
+    "action": "CREATE",
+    "label": "Mời CLB đồng tổ chức",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB",
+      "EVENT"
+    ]
+  },
+  {
+    "code": "EVT-13",
+    "module": "EVT",
+    "action": "APPROVE",
+    "label": "Trả lời lời mời đồng tổ chức",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "TASK-01",
+    "module": "TASK",
+    "action": "CREATE",
+    "label": "Giao việc",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB",
+      "DEPARTMENT",
+      "EVENT",
+      "SUBCOMMITTEE"
+    ]
+  },
+  {
+    "code": "TASK-02",
+    "module": "TASK",
+    "action": "EDIT",
+    "label": "Đổi người, hạn, việc tiền đề",
+    "dependsOn": [
+      "TASK-01"
+    ],
+    "scopes": [
+      "CLUB",
+      "DEPARTMENT",
+      "EVENT",
+      "SUBCOMMITTEE"
+    ]
+  },
+  {
+    "code": "TASK-03",
+    "module": "TASK",
+    "action": "DELETE",
+    "label": "Hủy việc",
+    "dependsOn": [
+      "TASK-01"
+    ],
+    "scopes": [
+      "CLUB",
+      "DEPARTMENT",
+      "EVENT",
+      "SUBCOMMITTEE"
+    ]
+  },
+  {
+    "code": "TASK-04",
+    "module": "TASK",
+    "action": "DELETE",
+    "label": "Ẩn bình luận của người khác",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB",
+      "DEPARTMENT",
+      "EVENT",
+      "SUBCOMMITTEE"
+    ]
+  },
+  {
+    "code": "TASK-05",
+    "module": "TASK",
+    "action": "VIEW",
+    "label": "Xem mọi việc trong phạm vi",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB",
+      "DEPARTMENT",
+      "EVENT",
+      "SUBCOMMITTEE"
+    ]
+  },
+  {
+    "code": "TASK-06",
+    "module": "TASK",
+    "action": "VIEW",
+    "label": "Xem khối lượng việc theo người",
+    "dependsOn": [
+      "TASK-05"
+    ],
+    "scopes": [
+      "CLUB",
+      "DEPARTMENT",
+      "EVENT",
+      "SUBCOMMITTEE"
+    ]
+  },
+  {
+    "code": "TASK-07",
+    "module": "TASK",
+    "action": "VIEW",
+    "label": "Xem timeline tiến độ",
+    "dependsOn": [
+      "TASK-05"
+    ],
+    "scopes": [
+      "CLUB",
+      "DEPARTMENT",
+      "EVENT",
+      "SUBCOMMITTEE"
+    ]
+  },
+  {
+    "code": "FIN-01",
+    "module": "FIN",
+    "action": "CREATE",
+    "label": "Đề xuất chi",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB",
+      "DEPARTMENT",
+      "EVENT"
+    ]
+  },
+  {
+    "code": "FIN-02",
+    "module": "FIN",
+    "action": "CREATE",
+    "label": "Ghi khoản thu",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "FIN-03",
+    "module": "FIN",
+    "action": "EDIT",
+    "label": "Ghi sổ khoản chi",
+    "dependsOn": [
+      "FIN-15"
+    ],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "FIN-04",
+    "module": "FIN",
+    "action": "APPROVE",
+    "label": "Duyệt chi",
+    "dependsOn": [
+      "FIN-15"
+    ],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "FIN-05",
+    "module": "FIN",
+    "action": "CREATE",
+    "label": "Tạo giao dịch điều chỉnh",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "FIN-06",
+    "module": "FIN",
+    "action": "APPROVE",
+    "label": "Duyệt điều chỉnh giảm quỹ",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "FIN-07",
+    "module": "FIN",
+    "action": "CREATE",
+    "label": "Đề xuất tạm ứng",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB",
+      "DEPARTMENT",
+      "EVENT"
+    ]
+  },
+  {
+    "code": "FIN-08",
+    "module": "FIN",
+    "action": "APPROVE",
+    "label": "Duyệt tạm ứng",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "FIN-09",
+    "module": "FIN",
+    "action": "EDIT",
+    "label": "Ghi đã ứng, quyết toán tạm ứng",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "FIN-10",
+    "module": "FIN",
+    "action": "CREATE",
+    "label": "Mở đợt đóng quỹ",
+    "dependsOn": [
+      "FIN-14"
+    ],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "FIN-11",
+    "module": "FIN",
+    "action": "EDIT",
+    "label": "Xác nhận đã nộp quỹ",
+    "dependsOn": [
+      "FIN-14"
+    ],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "FIN-12",
+    "module": "FIN",
+    "action": "APPROVE",
+    "label": "Quyết toán quỹ sự kiện",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "FIN-13",
+    "module": "FIN",
+    "action": "VIEW",
+    "label": "Xem báo cáo thu chi",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "FIN-14",
+    "module": "FIN",
+    "action": "VIEW",
+    "label": "Xem các đợt đóng quỹ",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "FIN-15",
+    "module": "FIN",
+    "action": "VIEW",
+    "label": "Xem khoản chi chưa ghi sổ",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB",
+      "EVENT"
+    ]
+  },
+  {
+    "code": "AST-01",
+    "module": "AST",
+    "action": "CREATE",
+    "label": "Thêm, sửa tài sản",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "AST-02",
+    "module": "AST",
+    "action": "APPROVE",
+    "label": "Duyệt, giao lượt mượn",
+    "dependsOn": [
+      "AST-05"
+    ],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "AST-03",
+    "module": "AST",
+    "action": "EDIT",
+    "label": "Nhận trả tài sản",
+    "dependsOn": [
+      "AST-05"
+    ],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "AST-04",
+    "module": "AST",
+    "action": "EDIT",
+    "label": "Ghi, xử lý sự cố tài sản",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "AST-05",
+    "module": "AST",
+    "action": "VIEW",
+    "label": "Xem mọi lượt mượn",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "DOC-01",
+    "module": "DOC",
+    "action": "CREATE",
+    "label": "Tải lên tài liệu",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB",
+      "DEPARTMENT",
+      "EVENT"
+    ]
+  },
+  {
+    "code": "DOC-02",
+    "module": "DOC",
+    "action": "EDIT",
+    "label": "Tải phiên bản mới",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB",
+      "DEPARTMENT",
+      "EVENT"
+    ]
+  },
+  {
+    "code": "DOC-03",
+    "module": "DOC",
+    "action": "DELETE",
+    "label": "Ẩn tài liệu",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB",
+      "DEPARTMENT",
+      "EVENT"
+    ]
+  },
+  {
+    "code": "DOC-04",
+    "module": "DOC",
+    "action": "VIEW",
+    "label": "Xem, khôi phục tài liệu đã ẩn",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "NOT-01",
+    "module": "NOT",
+    "action": "CREATE",
+    "label": "Gửi thông báo",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB",
+      "DEPARTMENT",
+      "EVENT"
+    ]
+  },
+  {
+    "code": "NOT-02",
+    "module": "NOT",
+    "action": "EDIT",
+    "label": "Ghim thông báo, xem ai đã đọc",
+    "dependsOn": [
+      "NOT-01"
+    ],
+    "scopes": [
+      "CLUB",
+      "DEPARTMENT",
+      "EVENT"
+    ]
+  },
+  {
+    "code": "KPI-01",
+    "module": "KPI",
+    "action": "EDIT",
+    "label": "Cấu hình quy tắc điểm",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "KPI-02",
+    "module": "KPI",
+    "action": "EDIT",
+    "label": "Điều chỉnh điểm thủ công",
+    "dependsOn": [
+      "KPI-03"
+    ],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "KPI-03",
+    "module": "KPI",
+    "action": "VIEW",
+    "label": "Xem, xuất điểm toàn CLB",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "KPI-04",
+    "module": "KPI",
+    "action": "EDIT",
+    "label": "Bật, tắt bảng xếp hạng",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "RPT-01",
+    "module": "RPT",
+    "action": "VIEW",
+    "label": "Xem, xuất báo cáo CLB",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB"
+    ]
+  },
+  {
+    "code": "RPT-02",
+    "module": "RPT",
+    "action": "VIEW",
+    "label": "Xem báo cáo ban",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB",
+      "DEPARTMENT"
+    ]
+  },
+  {
+    "code": "RPT-03",
+    "module": "RPT",
+    "action": "VIEW",
+    "label": "Xem báo cáo sự kiện",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB",
+      "EVENT"
+    ]
+  },
+  {
+    "code": "RPT-04",
+    "module": "RPT",
+    "action": "VIEW",
+    "label": "Xem nhật ký thao tác",
+    "dependsOn": [],
+    "scopes": [
+      "CLUB"
+    ]
+  }
+]

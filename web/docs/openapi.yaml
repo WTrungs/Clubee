@@ -4,11 +4,11 @@ info:
   version: 0.1.0-draft
   summary: Bản nháp hợp đồng REST giữa web và backend Spring Boot.
   description: |
-    Viết theo mock MSW ở `src/api/mocks/handlers/`. Test `src/api/mocks/openapiSync.test.ts` kiểm tra mọi route mock
-    đều có ở đây và ngược lại.
+    Test `src/api/mocks/openapiSync.test.ts` kiểm tra route mock khớp các operation đã triển khai trong hợp đồng.
+    Operation đánh dấu `x-planned: true` là hợp đồng dự kiến, chưa có mock hoặc backend.
 
     Quy ước chung (phân trang, Problem Details, CSRF, `version` + 409, `allowedActions`): `docs/apiConventions.md`.
-    Khi backend có spec do springdoc sinh thì spec đó là nguồn chuẩn; chỗ nào khác thì sửa mock và client trong `src/api/`.
+    Tài liệu yêu cầu dự án là nguồn chuẩn; OpenAPI, backend, mock và client cần được đối chiếu với tài liệu đó.
 
     - Ngày giờ ISO 8601 có offset (`2026-11-02T18:30:00+07:00`); ngày không có giờ dạng `2026-11-02`.
     - Không có `DELETE` cho dữ liệu nghiệp vụ (BR-DATA-01): ẩn, đóng, hủy là chuyển trạng thái.
@@ -278,6 +278,125 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/SchoolLocation' }
+  /clubs/{clubId}/presidency-transfer-requests:
+    post:
+      x-planned: true
+      tags: [ACC]
+      operationId: requestPresidencyTransfer
+      summary: Yêu cầu chuyển quyền chủ nhiệm cưỡng chế (FR-ACC-08)
+      description: |
+        Thành viên Chính thức của CLB gửi yêu cầu kèm lý do. Chỉ đủ điều kiện khi mọi người đang giữ role có cả quyền
+        Sửa role và Gán chức vụ không đăng nhập quá 30 ngày; người chưa từng đăng nhập được tính từ lúc tạo tài khoản.
+        Không xác định được người giữ quyền thì chặn và yêu cầu kiểm tra dữ liệu. Phần thực thi chờ MEM, ORG và NOT.
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - name: clubId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 1 }
+      responses:
+        '201':
+          description: Yêu cầu đã được ghi nhận và chờ admin xử lý.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PresidencyTransferRequest' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+  /admin/presidency-transfer-requests:
+    get:
+      x-planned: true
+      tags: [ACC]
+      operationId: listPresidencyTransferRequests
+      summary: Yêu cầu chuyển quyền chủ nhiệm chờ xử lý (FR-ACC-08)
+      description: Chỉ admin; không trả dữ liệu nội bộ CLB ngoài thông tin của yêu cầu.
+      responses:
+        '200':
+          description: Các yêu cầu chờ xử lý.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/PresidencyTransferRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/presidency-transfer-requests/{requestId}/candidates:
+    get:
+      x-planned: true
+      tags: [ACC]
+      operationId: listPresidencyTransferCandidates
+      summary: Thành viên chính thức được chọn làm Chủ nhiệm (FR-ACC-08)
+      description: Chỉ admin đang xử lý yêu cầu; chỉ trả thành viên Chính thức của CLB thuộc yêu cầu đó.
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Danh sách ứng viên, chỉ gồm mã tài khoản và họ tên.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [accountId, fullName]
+                  properties:
+                    accountId: { type: string, format: uuid }
+                    fullName: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/presidency-transfer-requests/{requestId}/completion:
+    post:
+      x-planned: true
+      tags: [ACC]
+      operationId: completePresidencyTransfer
+      summary: Chuyển quyền chủ nhiệm cưỡng chế (FR-ACC-08)
+      description: |
+        Chỉ admin xử lý yêu cầu đang chờ. Kiểm tra lại điều kiện 30 ngày và tư cách Chính thức của người được chọn
+        ngay trước khi gán Chủ nhiệm. Ghi nhật ký trước, sau và lý do; thông báo trong hệ thống cho toàn CLB.
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [accountId]
+              properties:
+                accountId: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Yêu cầu đã xử lý.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PresidencyTransferRequest' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
   /admin/metrics:
     get:
       tags: [ACC]
@@ -285,7 +404,8 @@ paths:
       summary: Số liệu vận hành cho quản trị hệ thống (FR-ACC-09)
       description: |
         Chỉ tài khoản Admin. Số CLB, số tài khoản người dùng theo trạng thái, số người đăng nhập trong 30 ngày,
-        số lỗi hệ thống 24 giờ qua. Không có dữ liệu nội bộ của CLB (SRS 3.4).
+        số log mức lỗi của máy chủ trong 24 giờ qua; khi chưa có đủ 24 giờ ghi nhận thì trả `null`.
+        Không có dữ liệu nội bộ của CLB (SRS 3.4).
         Lỗi: 403 `ADMIN_ONLY`.
       responses:
         '200':
@@ -332,8 +452,8 @@ paths:
       operationId: getAdminAccount
       summary: Mọi thông tin của một tài khoản trừ mật khẩu (FR-ACC-09)
       description: |
-        Chỉ tài khoản Admin. Gồm hồ sơ, các CLB đã và đang tham gia (tên CLB, trạng thái tư cách, ngày vào, ngày rời) và
-        lịch sử khóa, mở khóa. Mỗi lần xem ghi nhật ký `VIEW_ACCOUNT`.
+        Chỉ tài khoản Admin. Gồm hồ sơ và lịch sử khóa, mở khóa; không trả danh sách CLB đã tham gia.
+        Mỗi lần xem ghi nhật ký `VIEW_ACCOUNT`.
         Lỗi: 403 `ADMIN_ONLY`; 404 `ACCOUNT_NOT_FOUND`.
       parameters:
         - name: userId
@@ -2237,7 +2357,7 @@ paths:
       operationId: listPositions
       summary: Tra cứu ai đang giữ chức gì, chức vụ của nhiệm kỳ đã qua (FR-ORG-02, 06)
       description: |
-        Mọi thành viên xem được tên, chức vụ, phạm vi, thời hạn (SRS 3.5); `revokeReason` chỉ ban chủ nhiệm nhận.
+        Mọi thành viên xem được tên, chức vụ, phạm vi, thời hạn (SRS 3.5); `revokeReason` cần quyền ORG-03.
         Không có `termId` (hoặc `termId` của nhiệm kỳ đang phụ trách): chức vụ đang và sắp có hiệu lực mà người giữ còn đủ tư cách.
         `termId` của nhiệm kỳ Đã đóng: chức vụ thường trực từng có hiệu lực trong khoảng nhiệm kỳ đó, kể cả người đã rời CLB và
         chức bị thu hồi sớm; tên ban theo lúc nhiệm kỳ đóng (BR-DATA-02).
@@ -2245,6 +2365,7 @@ paths:
         `allowedActions: [REVOKE]` với người có quyền gán chức vụ, chỉ ở chức vụ thường trực chưa kết thúc; chức vụ sự kiện đổi ở trang sự kiện.
         Sắp xếp theo chức vụ (Chủ nhiệm trước), tên phạm vi, ngày bắt đầu. Mặc định 50 dòng một trang.
         Lỗi: 400 `VALIDATION` (`scopeType` sai, nhiệm kỳ Chuẩn bị); 403 `NOT_A_MEMBER`; 404 `TERM_NOT_FOUND` (nhiệm kỳ không thuộc CLB).
+        Backend trả 422 `ORG_DATA_INCONSISTENT` nếu dữ liệu cũ thiếu nguồn gán chức vụ sự kiện hoặc ảnh chụp lịch sử; không suy đoán ngày và tên cũ.
       parameters:
         - $ref: '#/components/parameters/ClubId'
         - name: termId
@@ -2287,12 +2408,13 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
     post:
       tags: [ORG]
       operationId: assignPosition
       summary: Gán chức vụ thường trực (FR-ORG-02)
       description: |
-        Chỉ ban chủ nhiệm; riêng chức Chủ nhiệm, Phó chủ nhiệm chỉ Chủ nhiệm, Phó chủ nhiệm đang giữ chức gán được.
+        Cần quyền ORG-11; toàn bộ quyền của role phải nằm trong quyền hiệu lực của người gọi ở phạm vi được gán.
         Người được gán phải là thành viên Chính thức; trưởng, phó ban phải thuộc đúng ban (BR-ORG-01).
         `startOn`, `endOn` nằm trong nhiệm kỳ Đang chạy (BR-ORG-03).
         Role được gán phải có cấp thấp hơn hẳn thẩm quyền Gán chức vụ của người gọi; role cấp 1 chỉ đổi qua bàn giao (BR-ACL-04).
@@ -2481,13 +2603,13 @@ paths:
           schema: { type: string }
       requestBody:
         required: true
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [version]
-                properties:
-                  version: { type: integer }
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties:
+                version: { type: integer }
       responses:
         '204': { description: Đã lưu trữ. }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -2502,7 +2624,7 @@ paths:
       summary: Khôi phục role mẫu còn thiếu (BR-ACL-09)
       description: |
         Cần ORG-07. Tạo lại bản sao role mẫu CLB đang thiếu mà người gọi có thẩm quyền (cấp role mẫu thấp hơn hẳn thẩm quyền).
-        Ghi nhật ký `RESTORE_ROLE_TEMPLATE`. Lỗi: 403 `FORBIDDEN`; 422 `NOTHING_TO_RESTORE`.
+        Ghi nhật ký `RESTORE_ROLE_TEMPLATE`. Lỗi: 400 `VALIDATION` (tên mẫu trùng tên role đang có); 403 `FORBIDDEN`; 422 `NOTHING_TO_RESTORE`.
       parameters:
         - $ref: '#/components/parameters/ClubId'
       responses:
@@ -2511,6 +2633,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/RoleList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/UnprocessableEntity' }
@@ -2601,13 +2724,13 @@ paths:
           schema: { type: string }
       requestBody:
         required: true
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [version]
-                properties:
-                  version: { type: integer }
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties:
+                version: { type: integer }
       responses:
         '204': { description: Đã lưu trữ. }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -2643,7 +2766,7 @@ paths:
       operationId: revokePosition
       summary: Thu hồi chức vụ (FR-ORG-03)
       description: |
-        Chỉ ban chủ nhiệm. Chức vụ hết hiệu lực từ `handoverOn` (`endOn` thành ngày trước đó), không xóa bản ghi.
+        Cần quyền ORG-12. Chức vụ hết hiệu lực từ `handoverOn` (`endOn` thành ngày trước đó), không xóa bản ghi.
         Chức vụ chưa bắt đầu mà `handoverOn` không muộn hơn `startOn` thì bị hủy hẳn, không còn được liệt kê; muộn hơn thì
         vẫn có hiệu lực từ `startOn` đến trước `handoverOn`.
 
@@ -4139,7 +4262,7 @@ paths:
       operationId: setSubcommitteeLead
       summary: Chọn hoặc đổi trưởng tiểu ban (FR-EVT-08)
       description: |
-        Cần `MANAGE_EVENT_STAFF` ở phạm vi sự kiện (trưởng tiểu ban không tự đổi). Người được chọn là nhân sự hiện có của tiểu
+        Cần `EVT-06` ở phạm vi sự kiện (trưởng tiểu ban không tự đổi). Người được chọn là nhân sự hiện có của tiểu
         ban: thành viên Thử việc, Chính thức của CLB chủ trì hoặc nhân sự CLB đồng tổ chức; CTV không làm trưởng (BR-ORG-01);
         không đang là trưởng tiểu ban khác (BR-ORG-04). Đang có trưởng thì `reason` bắt buộc; trưởng cũ kết thúc chức kèm lý
         do, vẫn ở lại tiểu ban, và nhận thông báo. Chức còn mở của trưởng đang Tạm nghỉ (không còn hiệu lực, thẻ hiện chưa có
@@ -4198,9 +4321,9 @@ paths:
       operationId: inviteCoHost
       summary: Mời CLB đồng tổ chức (FR-EVT-08, ST-COH)
       description: |
-        Cần `MANAGE_EVENT_STAFF` ở phạm vi sự kiện (Trưởng BTC, ban chủ nhiệm); sự kiện còn hoạt động (Đã duyệt tới Đã kết
+        Cần `EVT-12` ở phạm vi sự kiện; sự kiện còn hoạt động (Đã duyệt tới Đã kết
         thúc). CLB được mời phải tồn tại và khác CLB chủ trì. Mỗi CLB chỉ có một lời mời Đã gửi hoặc Chấp nhận; lời mời đã
-        từ chối hoặc đã gỡ thì mời lại bằng lời mời mới. Người có `APPROVE_EVENT` ở CLB được mời nhận thông báo, đích
+        từ chối hoặc đã gỡ thì mời lại bằng lời mời mới. Người có `EVT-13` ở CLB được mời nhận thông báo, đích
         `EVENT_SHARED`.
         Lỗi: 400 `VALIDATION` (`clubId`, `message` quá 500 ký tự); 403 `FORBIDDEN`; 404 `EVENT_NOT_FOUND`; 409
         `CO_HOST_EXISTS`; 422 `EVENT_READ_ONLY`.
@@ -4273,7 +4396,7 @@ paths:
       summary: Lời mời đồng tổ chức gửi tới CLB (FR-EVT-08)
       description: |
         Ban chủ nhiệm CLB được mời (tab Sự kiện chung). Mọi lời mời, mới trước; `allowedActions` có `ACCEPT`, `DECLINE` khi
-        lời mời Đã gửi, sự kiện còn hoạt động và người xem có `APPROVE_EVENT`.
+        lời mời Đã gửi, sự kiện còn hoạt động và người xem có `EVT-13`.
         Lỗi: 403 `NOT_A_MEMBER`, `FORBIDDEN`.
       parameters:
         - $ref: '#/components/parameters/ClubId'
@@ -4293,7 +4416,7 @@ paths:
       operationId: decideCoHostInvitation
       summary: Chấp nhận hoặc từ chối lời mời đồng tổ chức (FR-EVT-08, ST-COH)
       description: |
-        Cần `APPROVE_EVENT` ở CLB được mời. Chỉ khi lời mời Đã gửi; lời mời đã từ chối không chấp nhận lại được. Từ chối cần
+        Cần `EVT-13` ở CLB được mời. Chỉ khi lời mời Đã gửi; lời mời đã từ chối không chấp nhận lại được. Từ chối cần
         ghi chú 5–500 ký tự. Người mời và Trưởng BTC nhận thông báo.
         Thứ tự kiểm: 404 (không thuộc ban chủ nhiệm CLB này), 403, 409, 422, 400.
         Lỗi: 400 `VALIDATION`; 403 `FORBIDDEN`; 404 `CO_HOST_NOT_FOUND`; 409 `VERSION_CONFLICT`; 422 `CO_HOST_NOT_PENDING`,
@@ -5771,7 +5894,7 @@ paths:
       operationId: getNotificationPreferences
       summary: Tùy chọn thông báo (FR-ACC-07)
       description: |
-        Email và push theo từng loại thông báo (9 loại của hộp thông báo). Chưa lưu lần nào thì bật hết, `version` 0.
+        Email và push theo từng loại thông báo (10 loại của hộp thông báo). Chưa lưu lần nào thì bật hết, `version` 0.
         Thông báo trong hệ thống luôn bật, không có trong tùy chọn. Push chỉ gửi tới ứng dụng Android (FR-NOT-04).
       responses:
         '200':
@@ -5785,7 +5908,7 @@ paths:
       operationId: updateNotificationPreferences
       summary: Lưu tùy chọn thông báo (FR-ACC-07)
       description: |
-        Gửi đủ 9 loại, mỗi loại một lần. Từ đó mỗi thông báo mới ghi kênh sẽ gửi cho từng người nhận theo tùy chọn của họ;
+        Gửi đủ 10 loại, mỗi loại một lần. Khi module thông báo tích hợp, mỗi thông báo mới ghi kênh sẽ gửi cho từng người nhận theo tùy chọn của họ;
         thông báo gửi tay chỉ có email khi người gửi chọn gửi kèm email và người nhận bật email.
         Lỗi theo thứ tự: 403 `CSRF`; 409 `VERSION_CONFLICT`; 400 `VALIDATION` (`categories`).
       security:
@@ -9314,6 +9437,19 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    PresidencyTransferRequest:
+      type: object
+      required: [id, clubId, requestedBy, reason, status, createdAt, resolvedBy, successorId, resolvedAt]
+      properties:
+        id: { type: string, format: uuid }
+        clubId: { type: string, format: uuid }
+        requestedBy: { type: string, format: uuid }
+        reason: { type: string }
+        status: { type: string, enum: [PENDING, COMPLETED] }
+        createdAt: { type: string, format: date-time }
+        resolvedBy: { type: [string, 'null'], format: uuid }
+        successorId: { type: [string, 'null'], format: uuid }
+        resolvedAt: { type: [string, 'null'], format: date-time }
     Problem:
       type: object
       description: RFC 9457 Problem Details. `detail` là câu tiếng Việt hiện thẳng cho người dùng.
@@ -9451,7 +9587,7 @@ components:
       allOf:
         - $ref: '#/components/schemas/AdminAccount'
         - type: object
-          required: [pendingEmail, phone, birthDate, avatarUrl, studentInfo, memberships, lockHistory]
+          required: [pendingEmail, phone, birthDate, avatarUrl, studentInfo, lockHistory]
           properties:
             studentInfo:
               oneOf:
@@ -9463,21 +9599,6 @@ components:
               type: [string, 'null']
               format: date
             avatarUrl: { $ref: '#/components/schemas/NullableString' }
-            memberships:
-              type: array
-              items:
-                type: object
-                required: [clubId, clubName, status, joinedOn, leftOn]
-                properties:
-                  clubId: { type: string }
-                  clubName: { type: string }
-                  status: { $ref: '#/components/schemas/MemberStatus' }
-                  joinedOn:
-                    type: [string, 'null']
-                    format: date
-                  leftOn:
-                    type: [string, 'null']
-                    format: date
             lockHistory:
               type: array
               items:
@@ -9551,7 +9672,8 @@ components:
             ACTIVE: { type: integer }
             LOCKED: { type: integer }
         activeLast30Days: { type: integer }
-        systemErrorsLast24h: { type: integer }
+        systemErrorsLast24h: { type: [integer, 'null'], description: 'null nếu chưa thu thập đủ 24 giờ.' }
+        errorObservationStartedAt: { type: string, format: date-time, description: Thời điểm bắt đầu ghi nhận lỗi. }
         generatedAt: { type: string, format: date-time }
     LoginRequest:
       type: object
@@ -10529,7 +10651,7 @@ components:
       required: [action, version]
       properties:
         action: { $ref: '#/components/schemas/BacklogAction' }
-        userId: { type: string, description: Bắt buộc với `REASSIGN`, `APPOINT`. }
+        userId: { type: string, description: 'Bắt buộc với `REASSIGN`, `APPOINT`.' }
         reason: { type: string, description: 'Bắt buộc với `DISMISS`, 5–500 ký tự.' }
         version: { type: integer }
     MemberTransitionRequest:
@@ -10582,7 +10704,7 @@ components:
       properties:
         id: { type: string }
         kind: { $ref: '#/components/schemas/InvitationKind' }
-        token: { type: string, description: Chỉ người quản lý lời mời nhận; web ghép thành `/invite/{token}`. }
+        token: { type: string, description: 'Chỉ người quản lý lời mời nhận; web ghép thành `/invite/{token}`.' }
         email: { $ref: '#/components/schemas/NullableString' }
         status: { $ref: '#/components/schemas/InvitationStatus' }
         createdBy: { $ref: '#/components/schemas/PersonRef' }
@@ -10687,7 +10809,7 @@ components:
         name: { type: string }
     RoleRef:
       type: object
-      description: Role của CLB mà chức vụ này gán; tên, màu, cấp theo role hiện tại.
+      description: Role của CLB mà chức vụ này gán; chức vụ còn hiệu lực dùng role hiện tại, chức vụ đã kết thúc dùng ảnh chụp khi gán.
       required: [id, name, color, level, templateKey]
       properties:
         id: { type: string }
@@ -14643,7 +14765,7 @@ components:
       properties:
         kind: { type: string, enum: [EXEMPT, REDUCED, NONE] }
         amount: { type: integer, description: Mức sau giảm khi `REDUCED`. }
-        reason: { type: string, description: Bắt buộc 5–500 ký tự khi `EXEMPT`, `REDUCED`. }
+        reason: { type: string, description: 'Bắt buộc 5–500 ký tự khi `EXEMPT`, `REDUCED`.' }
         version: { type: integer, description: Phiên bản của dòng. }
     ReportPeriodOption:
       type: object

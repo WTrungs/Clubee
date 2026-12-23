@@ -54,6 +54,18 @@ describe('position validity (BR-ORG-03)', () => {
     expect(granted.endOn).toBe(db.terms.find((term) => term.id === 't-guitar-2026')?.endOn)
   })
 
+  it('keeps the recorded role and person names after later edits', () => {
+    const granted = grantPosition({ userId: 'u-vy', clubId: 'c-guitar', role: 'DEPARTMENT_VICE_HEAD', scopeId: 'd-media', assignedBy: 'u-anh' })
+    const snapshot = structuredClone(granted.assignmentSnapshot)
+    const role = db.roles.find((candidate) => candidate.id === granted.roleId)
+    const person = db.users.find((candidate) => candidate.id === granted.userId)
+    if (role) role.name = 'Tên role đã thay đổi'
+    if (person) person.fullName = 'Tên mới thử nghiệm'
+    expect(granted.assignmentSnapshot).toEqual(snapshot)
+    expect(granted.assignmentSnapshot?.roleRef.name).not.toBe('Tên role đã thay đổi')
+    expect(granted.assignmentSnapshot?.holder.fullName).not.toBe('Tên mới thử nghiệm')
+  })
+
   it('never activates a position that is ended before its start date', () => {
     const upcoming = position({ id: 'p-upcoming', startOn: vnDate(5) })
     db.positions.push(upcoming)

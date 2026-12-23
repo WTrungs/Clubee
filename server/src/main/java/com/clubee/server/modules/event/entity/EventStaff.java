@@ -51,6 +51,9 @@ public class EventStaff extends BaseEntity {
 			boolean overQuota,
 			Instant joinedAt) {
 		EventStaff staff = new EventStaff();
+		if (kind == EventStaffKind.CO_HOST) {
+			throw new IllegalArgumentException("Co-host staff require an invitation");
+		}
 		staff.eventId = eventId;
 		staff.subcommitteeId = subcommitteeId;
 		staff.accountId = accountId;
@@ -67,8 +70,9 @@ public class EventStaff extends BaseEntity {
 			UUID sourceClubId,
 			boolean overQuota,
 			Instant joinedAt) {
-		EventStaff staff = join(eventId, subcommitteeId, accountId, EventStaffKind.CO_HOST, overQuota, joinedAt);
-		staff.sourceClubId = sourceClubId;
+		EventStaff staff = join(eventId, subcommitteeId, accountId, EventStaffKind.MEMBER, overQuota, joinedAt);
+		staff.kind = EventStaffKind.CO_HOST;
+		staff.sourceClubId = java.util.Objects.requireNonNull(sourceClubId);
 		return staff;
 	}
 

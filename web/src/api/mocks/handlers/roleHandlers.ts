@@ -254,6 +254,9 @@ export const roleHandlers = [
     const present = new Set(clubRoles(clubId).map((role) => role.templateKey))
     const missing = ROLE_TEMPLATES.filter((template) => !present.has(template.key) && outranksRole(userId, clubId, 'ORG-07', template.level))
     if (missing.length === 0) return problem(422, 'CLB đang có đủ role mẫu bạn khôi phục được.', 'NOTHING_TO_RESTORE')
+    if (missing.some((template) => clubRoles(clubId).some((role) => role.name.localeCompare(template.name, 'vi', { sensitivity: 'base' }) === 0))) {
+      return problem(400, 'Tên role mẫu trùng với role đang có.', 'VALIDATION', [{ field: 'name', message: 'CLB đã có tên này.' }])
+    }
     const at = nowIso()
     const restored = missing.map((template): DbRole => {
       const baseId = templateRoleId(clubId, template.key)

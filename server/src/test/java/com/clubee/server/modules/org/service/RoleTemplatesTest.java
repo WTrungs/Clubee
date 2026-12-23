@@ -12,6 +12,7 @@ class RoleTemplatesTest {
 	@Test
 	void everyRoleHasTemplateWithWebLevelsAndScopes() {
 		for (PositionRole role : PositionRole.values()) {
+			if (role == PositionRole.CUSTOM) continue;
 			assertThat(RoleTemplates.of(role)).isNotNull();
 		}
 		assertThat(RoleTemplates.of(PositionRole.PRESIDENT).level()).isEqualTo(1);
@@ -47,8 +48,10 @@ class RoleTemplatesTest {
 	@Test
 	void everyTemplatePermissionIsUsableAtTemplateScope() {
 		for (PositionRole role : PositionRole.values()) {
+			if (role == PositionRole.CUSTOM) continue;
 			RoleTemplates.Template template = RoleTemplates.of(role);
-			for (Permission permission : template.permissions()) {
+			for (String code : template.permissions()) {
+				Permission permission = Permission.fromCode(code).orElseThrow();
 				assertThat(permission.scopes()).as("%s on %s", permission, role).contains(template.scopeKind());
 			}
 		}
@@ -57,10 +60,11 @@ class RoleTemplatesTest {
 	@Test
 	void approvalsStayWithClubWideRoles() {
 		for (PositionRole role : PositionRole.values()) {
+			if (role == PositionRole.CUSTOM) continue;
 			RoleTemplates.Template template = RoleTemplates.of(role);
 			if (template.scopeKind() != AccessScope.Kind.CLUB) {
-				assertThat(template.permissions()).doesNotContain(Permission.FIN_04, Permission.FIN_06,
-					Permission.FIN_08);
+				assertThat(template.permissions()).doesNotContain("FIN-04", "FIN-06",
+					"FIN-08");
 			}
 		}
 	}

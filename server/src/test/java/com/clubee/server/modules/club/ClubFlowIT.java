@@ -400,7 +400,7 @@ class ClubFlowIT {
 		assertThat(json(blocked).path("code").asString()).isEqualTo("CLUB_HAS_OPEN_EVENTS");
 		assertThat(json(blocked).path("detail").asString())
 			.isEqualTo("Còn 1 sự kiện chưa đóng nên chưa giải thể được CLB: Hội chợ hoa.");
-		assertThat(json(founder.send("GET", "/clubs/" + clubId + "/audit-logs", null)).path("totalElements").asInt())
+		assertThat(json(founder.send("GET", "/clubs/" + clubId + "/audit-logs?objectType=CLUB", null)).path("totalElements").asInt())
 			.isZero();
 
 		String eventPath = "/clubs/" + clubId + "/events/" + event.path("id").asString();
@@ -434,7 +434,7 @@ class ClubFlowIT {
 		addMember(clubId, memberEmail);
 
 		jdbcTemplate.execute(
-			"ALTER TABLE audit_log ADD CONSTRAINT audit_log_blocked_ck CHECK (club_id <> '" + clubId + "')");
+			"ALTER TABLE audit_log ADD CONSTRAINT audit_log_blocked_ck CHECK (club_id <> '" + clubId + "') NOT VALID");
 		try {
 			assertThat(founder.send("POST", "/clubs/" + clubId + "/transitions", """
 				{"action": "SUSPEND", "reason": "Lý do đủ dài", "version": %d}

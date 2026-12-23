@@ -26,6 +26,8 @@ public interface ClubRepository extends Repository<Club, UUID> {
 
 	List<Club> findByIdIn(Collection<UUID> ids);
 
+	List<Club> findAll();
+
 	List<Club> findByStatus(ClubStatus status);
 
 	boolean existsByName(String name);

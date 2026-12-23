@@ -36,6 +36,8 @@ class TermIT {
 
 		assertThat(termApi.findCurrent(clubId)).contains(term);
 		assertThat(termApi.findCurrent(UUID.randomUUID())).isEmpty();
+		assertThat(termApi.findById(clubId, term.id())).contains(term);
+		assertThat(termApi.findById(UUID.randomUUID(), term.id())).isEmpty();
 	}
 
 	@Test
@@ -60,6 +62,7 @@ class TermIT {
 		jdbcTemplate.update("UPDATE term SET status = 'CLOSED' WHERE id = ?", first.id());
 
 		assertThat(termApi.findCurrent(clubId)).isEmpty();
+		assertThat(termApi.findById(clubId, first.id())).map(TermView::status).contains(TermStatus.CLOSED);
 
 		TermView next = termApi.startFirstTerm(clubId, TODAY, UUID.randomUUID());
 

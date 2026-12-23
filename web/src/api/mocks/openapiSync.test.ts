@@ -10,21 +10,31 @@ function readSpecPaths(yaml: string): { paths: string[]; operations: string[] } 
   const operations: string[] = []
   let inPaths = false
   let currentPath: string | null = null
+  let currentOperation: string | null = null
   for (const line of yaml.split(/\r?\n/)) {
     if (/^\S/.test(line)) {
       inPaths = line.startsWith('paths:')
       currentPath = null
+      currentOperation = null
       continue
     }
     if (!inPaths) continue
     const path = /^ {2}(\/\S*):\s*$/.exec(line)
     if (path) {
       currentPath = path[1] ?? null
+      currentOperation = null
       if (currentPath) paths.push(currentPath)
       continue
     }
     const method = /^ {4}([a-z]+):\s*$/.exec(line)
-    if (method && currentPath && METHODS.includes(method[1] ?? '')) operations.push(`${method[1]?.toUpperCase()} ${currentPath}`)
+    if (method) {
+      currentOperation = currentPath && METHODS.includes(method[1] ?? '') ? `${method[1]?.toUpperCase()} ${currentPath}` : null
+      if (currentOperation) operations.push(currentOperation)
+    }
+    if (/^ {6}x-planned:\s*true\s*$/.test(line) && currentOperation) {
+      operations.splice(operations.indexOf(currentOperation), 1)
+      currentOperation = null
+    }
   }
   return { paths, operations: operations.sort() }
 }
@@ -65,6 +75,13 @@ describe('docs/openapi.yaml khớp với mock MSW', () => {
 
   it('đổi route MSW sang dạng spec', () => {
     expect(mockOperation('POST', '*/api/v1/clubs/:clubId/events/:eventId/transitions')).toBe('POST /clubs/{clubId}/events/{eventId}/transitions')
+  })
+
+  it('không yêu cầu mock cho operation được đánh dấu chưa triển khai', () => {
+    expect(readSpecPaths('paths:\n  /example:\n    get:\n      x-planned: true\n    post:\n      summary: x\ncomponents:')).toEqual({
+      paths: ['/example'],
+      operations: ['POST /example'],
+    })
   })
 
   it('mọi route mock có trong spec và spec không có route thừa', () => {

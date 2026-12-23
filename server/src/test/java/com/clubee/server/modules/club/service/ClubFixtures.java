@@ -26,7 +26,7 @@ final class ClubFixtures {
 	static final Clock CLOCK = Clock.fixed(Instant.parse("2026-03-01T03:00:00Z"), ZoneId.of("Asia/Ho_Chi_Minh"));
 
 	static final AccessView BOARD = new AccessView(Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"),
-		Set.of(PermissionKey.CONFIGURE_CLUB));
+		Set.of(PermissionKey.CONFIGURE_CLUB), Set.of("CLB-01", "CLB-02", "CLB-03"));
 
 	private ClubFixtures() {
 	}

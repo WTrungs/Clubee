@@ -9,6 +9,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Objects;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -22,6 +23,12 @@ public class PositionAssignment extends BaseEntity {
 
 	@Column(name = "club_id", nullable = false, updatable = false)
 	private UUID clubId;
+
+	@Column(name = "club_role_id", nullable = false, updatable = false)
+	private UUID clubRoleId;
+
+	@Column(name = "term_id", updatable = false)
+	private UUID termId;
 
 	@Column(name = "account_id", nullable = false, updatable = false)
 	private UUID accountId;
@@ -52,10 +59,97 @@ public class PositionAssignment extends BaseEntity {
 	@Column(name = "revoke_reason", length = 500)
 	private String revokeReason;
 
+	@Column(name = "revoked_on")
+	private LocalDate revokedOn;
+
+	@Column(name = "event_id", updatable = false)
+	private UUID eventId;
+
+	@Column(name = "assignment_snapshot", columnDefinition = "TEXT")
+	private String assignmentSnapshot;
+
+	public void captureSnapshot(String snapshot) {
+		if (assignmentSnapshot != null) throw new IllegalStateException("Assignment snapshot cannot be changed");
+		assignmentSnapshot = Objects.requireNonNull(snapshot);
+	}
+
+	public static PositionAssignment assigned(UUID clubId, UUID accountId, ClubRole definition, UUID scopeId,
+			LocalDate startOn, LocalDate endOn, UUID actorId, UUID termId, UUID eventId) {
+		Objects.requireNonNull(definition);
+		var kind = definition.getTemplateKey() == null ? PositionRole.CUSTOM : definition.getTemplateKey();
+		boolean standing = kind.isStanding();
+		if (definition.getId() == null || !clubId.equals(definition.getClubId()) || definition.getArchivedAt() != null
+				|| (standing && (termId == null || endOn == null || endOn.isBefore(startOn)
+					|| (definition.getScopeType() != ScopeType.CLUB && definition.getScopeType() != ScopeType.DEPARTMENT)))
+				|| (!standing && (eventId == null || endOn != null))
+				|| (definition.getScopeType() == ScopeType.CLUB && !clubId.equals(scopeId))) {
+			throw new IllegalArgumentException("Invalid position assignment");
+		}
+		var result = new PositionAssignment();
+		result.clubId = Objects.requireNonNull(clubId);
+		result.accountId = Objects.requireNonNull(accountId);
+		result.clubRoleId = definition.getId();
+		result.role = kind;
+		result.scopeType = definition.getScopeType();
+		result.scopeId = Objects.requireNonNull(scopeId);
+		result.startOn = Objects.requireNonNull(startOn);
+		result.endOn = endOn;
+		result.assignedBy = Objects.requireNonNull(actorId);
+		result.termId = termId;
+		result.eventId = eventId;
+		return result;
+	}
+
+	public void finishEvent(LocalDate day, Instant now, String reason) {
+		if (role.isStanding() || revokedAt != null || day.isBefore(startOn) || reason == null || reason.isBlank()) {
+			throw new IllegalArgumentException("Invalid event position ending");
+		}
+		endOn = day;
+		revokedOn = day;
+		revokedAt = now;
+		revokeReason = reason;
+	}
+
+	public void bindTerm(UUID termId) {
+		if (!role.isStanding() || this.termId != null) {
+			throw new IllegalStateException("Position term cannot be changed");
+		}
+		this.termId = Objects.requireNonNull(termId);
+	}
+
+	public void revoke(LocalDate lastEffectiveOn, Instant recordedAt, String reason) {
+		Objects.requireNonNull(lastEffectiveOn);
+		Objects.requireNonNull(recordedAt);
+		if (revokedAt != null || endOn == null || lastEffectiveOn.isAfter(endOn)
+				|| lastEffectiveOn.isBefore(startOn.minusDays(1)) || reason == null || reason.isBlank()
+				|| reason.trim().length() > 500) {
+			throw new IllegalArgumentException("Invalid position revocation");
+		}
+		revokedOn = lastEffectiveOn;
+		revokedAt = recordedAt;
+		revokeReason = reason.trim();
+	}
+
+	public void forceRevoke(LocalDate lastEffectiveOn, Instant recordedAt, String reason) {
+		if (!role.isStanding() || endOn == null || lastEffectiveOn == null || recordedAt == null
+				|| lastEffectiveOn.isBefore(startOn.minusDays(1)) || lastEffectiveOn.isAfter(endOn)
+				|| revokedOn != null && lastEffectiveOn.isAfter(revokedOn)
+				|| reason == null || reason.strip().length() < 5 || reason.strip().length() > 500) {
+			throw new IllegalArgumentException("Invalid forced position ending");
+		}
+		revokedOn = lastEffectiveOn;
+		revokedAt = recordedAt;
+		revokeReason = reason.strip();
+	}
+
 	public static PositionAssignment clubPosition(UUID clubId, UUID accountId, PositionRole role, LocalDate startOn,
-		LocalDate endOn, UUID assignedBy) {
+		LocalDate endOn, UUID assignedBy, UUID clubRoleId) {
+		if (role == PositionRole.CUSTOM) {
+			throw new IllegalArgumentException("Custom positions require a custom role");
+		}
 		PositionAssignment position = new PositionAssignment();
 		position.clubId = clubId;
+		position.clubRoleId = clubRoleId;
 		position.accountId = accountId;
 		position.role = role;
 		position.scopeType = ScopeType.CLUB;
@@ -66,11 +160,39 @@ public class PositionAssignment extends BaseEntity {
 		return position;
 	}
 
-	public static PositionAssignment scopedPosition(UUID clubId, UUID accountId, PositionRole role,
+	public static PositionAssignment customStanding(UUID clubId, UUID accountId, ClubRole clubRole,
+			ScopeType scopeType, UUID scopeId, LocalDate startOn, LocalDate endOn, UUID assignedBy, UUID termId) {
+		var result = customStanding(clubId, accountId, clubRole, scopeType, scopeId, startOn, endOn, assignedBy);
+		result.bindTerm(termId);
+		return result;
+	}
+
+	public static PositionAssignment customStanding(UUID clubId, UUID accountId, ClubRole clubRole,
 		ScopeType scopeType, UUID scopeId, LocalDate startOn, LocalDate endOn, UUID assignedBy) {
-		PositionAssignment position = clubPosition(clubId, accountId, role, startOn, endOn, assignedBy);
+		Objects.requireNonNull(clubId);
+		Objects.requireNonNull(accountId);
+		Objects.requireNonNull(clubRole);
+		Objects.requireNonNull(scopeType);
+		Objects.requireNonNull(scopeId);
+		Objects.requireNonNull(startOn);
+		Objects.requireNonNull(endOn);
+		Objects.requireNonNull(assignedBy);
+		if (clubRole.getId() == null || !clubId.equals(clubRole.getClubId()) || clubRole.getTemplateKey() != null
+			|| clubRole.getArchivedAt() != null || clubRole.getScopeType() != scopeType
+			|| (scopeType != ScopeType.CLUB && scopeType != ScopeType.DEPARTMENT)
+			|| (scopeType == ScopeType.CLUB && !clubId.equals(scopeId)) || endOn.isBefore(startOn)) {
+			throw new IllegalArgumentException("Invalid custom standing position");
+		}
+		PositionAssignment position = new PositionAssignment();
+		position.clubId = clubId;
+		position.clubRoleId = clubRole.getId();
+		position.accountId = accountId;
+		position.role = PositionRole.CUSTOM;
 		position.scopeType = scopeType;
 		position.scopeId = scopeId;
+		position.startOn = startOn;
+		position.endOn = endOn;
+		position.assignedBy = assignedBy;
 		return position;
 	}
 

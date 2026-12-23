@@ -12,13 +12,14 @@ public enum PositionRole {
 	DEPARTMENT_HEAD("Trưởng ban"),
 	DEPARTMENT_VICE_HEAD("Phó ban"),
 	EVENT_LEAD("Trưởng BTC"),
-	SUBCOMMITTEE_LEAD("Trưởng tiểu ban");
+	SUBCOMMITTEE_LEAD("Trưởng tiểu ban"),
+	CUSTOM("Chức vụ khác");
 
 	public static final Set<PositionRole> BOARD = Collections.unmodifiableSet(
 		EnumSet.of(PRESIDENT, VICE_PRESIDENT, TREASURER));
 
 	public static final Set<PositionRole> STANDING = Collections.unmodifiableSet(
-		EnumSet.of(PRESIDENT, VICE_PRESIDENT, TREASURER, DEPARTMENT_HEAD, DEPARTMENT_VICE_HEAD));
+		EnumSet.of(PRESIDENT, VICE_PRESIDENT, TREASURER, DEPARTMENT_HEAD, DEPARTMENT_VICE_HEAD, CUSTOM));
 
 	public static final Set<PositionRole> PRESIDENCY = Collections.unmodifiableSet(
 		EnumSet.of(PRESIDENT, VICE_PRESIDENT));

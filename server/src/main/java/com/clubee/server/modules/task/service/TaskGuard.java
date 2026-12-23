@@ -81,7 +81,7 @@ class TaskGuard {
 	}
 
 	boolean isBoardMember(UUID clubId, UUID accountId) {
-		return isActiveMember(clubId, accountId) && clubAccess.accessOf(clubId, accountId).isBoardMember();
+		return isActiveMember(clubId, accountId) && clubAccess.accessOf(clubId, accountId).canCode("TASK-06");
 	}
 
 	boolean canAssignInScope(UUID clubId, TaskScopeType scopeType, UUID scopeId, UUID accountId) {

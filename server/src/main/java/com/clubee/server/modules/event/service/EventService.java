@@ -3,6 +3,7 @@ package com.clubee.server.modules.event.service;
 import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.common.exception.ErrorCode;
 import com.clubee.server.common.response.PageResponse;
+import com.clubee.server.common.security.ClubMutationLock;
 import com.clubee.server.modules.club.api.ClubActivitySettings;
 import com.clubee.server.modules.event.dto.CoHostClubRef;
 import com.clubee.server.modules.event.dto.CreateEventRequest;
@@ -83,6 +84,8 @@ public class EventService {
 	private final EventRolePoints rolePoints;
 
 	private final Clock clock;
+	private final ClubMutationLock locks;
+	private final com.clubee.server.modules.org.api.EventPositionRecorder positionRecorder;
 
 	@Transactional(readOnly = true)
 	public PageResponse<EventSummaryResponse> list(
@@ -178,6 +181,7 @@ public class EventService {
 
 	@Transactional
 	public EventDetailResponse create(UUID clubId, UUID actorId, CreateEventRequest request) {
+		locks.acquire(clubId);
 		guard.requireRosterMember(clubId, actorId);
 		boolean canCreate = guard.canCreateEvent(clubId, actorId);
 		boolean canApprove = guard.canApproveEvent(clubId, actorId);
@@ -250,11 +254,14 @@ public class EventService {
 			request.capacity(), request.registrationDeadline(),
 			Boolean.TRUE.equals(request.openToGuests()), Boolean.TRUE.equals(request.publicActivity()),
 			initialStatus, actorId, approverId, leadId));
+		if (initialStatus == EventStatus.APPROVED) positionRecorder.grant(clubId, actorId, leadId,
+			com.clubee.server.modules.org.api.PositionRole.EVENT_LEAD, saved.getId(), saved.getId(), clubId, "Phân công Trưởng BTC");
 		return toDetail(saved, actorId, now);
 	}
 
 	@Transactional
 	public EventDetailResponse transition(UUID clubId, UUID eventId, UUID actorId, EventTransitionRequest request) {
+		locks.acquire(clubId);
 		guard.requireRosterMember(clubId, actorId);
 		Instant now = Instant.now(clock);
 		Event event = eventRepository.findByIdAndClubIdForUpdate(eventId, clubId)
@@ -310,7 +317,7 @@ public class EventService {
 				event.openRegistration();
 			}
 			case "CANCEL" -> {
-				if (!guard.canCreateEvent(clubId, actorId)) {
+				if (!guard.can(event, actorId, "EVT-03")) {
 					throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.event.forbidden.create");
 				}
 				if (!current.isCancellable()) {
@@ -320,7 +327,7 @@ public class EventService {
 				event.cancel(request.reason());
 			}
 			case "CLOSE" -> {
-				if (!guard.canRunEvent(event, actorId)) {
+				if (!guard.can(event, actorId, "EVT-09")) {
 					throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.event.forbidden.run");
 				}
 				if (current != EventStatus.ENDED) {
@@ -332,11 +339,16 @@ public class EventService {
 			default -> throw new BusinessException(ErrorCode.VALIDATION).withDetail("error.event.validation");
 		}
 		event = eventRepository.saveAndFlush(event);
+		if ("APPROVE".equals(request.action())) positionRecorder.grant(clubId, actorId, event.getLeadAccountId(),
+			com.clubee.server.modules.org.api.PositionRole.EVENT_LEAD, eventId, eventId, clubId, "Duyệt phân công Trưởng BTC");
+		if ("CLOSE".equals(request.action()) || "CANCEL".equals(request.action())) positionRecorder.finishEvent(clubId, actorId, eventId,
+			request.reason() == null || request.reason().isBlank() ? "Đóng sự kiện" : request.reason());
 		return toDetail(event, actorId, now);
 	}
 
 	@Transactional
 	public EventDetailResponse reschedule(UUID clubId, UUID eventId, UUID actorId, RescheduleEventRequest request) {
+		locks.acquire(clubId);
 		guard.requireRosterMember(clubId, actorId);
 		Instant now = Instant.now(clock);
 		Event event = eventRepository.findByIdAndClubIdForUpdate(eventId, clubId)
@@ -398,12 +410,13 @@ public class EventService {
 
 	@Transactional
 	public EventDetailResponse uploadCover(UUID clubId, UUID eventId, UUID actorId, MultipartFile file) {
+		locks.acquire(clubId);
 		guard.requireRosterMember(clubId, actorId);
 		Instant now = Instant.now(clock);
 		Event event = eventRepository.findByIdAndClubIdForUpdate(eventId, clubId)
 			.filter(e -> canViewEvent(e, actorId, now))
 			.orElseThrow(() -> new BusinessException(ErrorCode.EVENT_NOT_FOUND));
-		if (!guard.canRunEvent(event, actorId) && !guard.canCreateEvent(clubId, actorId)) {
+		if (!guard.can(event, actorId, "EVT-02")) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.event.forbidden.run");
 		}
 		if (event.effectiveStatus(now).isLocked()) {
@@ -624,7 +637,7 @@ public class EventService {
 			Event event, EventStatus eff, UUID viewerId, MyEventRegistrationResponse myReg, Instant now) {
 		List<String> actions = new ArrayList<>();
 		boolean runs = guard.canRunEvent(event, viewerId);
-		boolean lead = guard.isEventLead(event, viewerId);
+		boolean lead = guard.can(event, viewerId, "EVT-11");
 		if (eff == EventStatus.DRAFT && event.getProposerId().equals(viewerId)) {
 			actions.add("SUBMIT");
 		}
@@ -638,16 +651,16 @@ public class EventService {
 		if ((eff == EventStatus.APPROVED || eff == EventStatus.REGISTRATION_OPEN) && runs) {
 			actions.add("RESCHEDULE");
 		}
-		if (eff.isCancellable() && guard.canCreateEvent(event.getClubId(), viewerId)) {
+		if (eff.isCancellable() && guard.can(event, viewerId, "EVT-03")) {
 			actions.add("CANCEL");
 		}
-		if (eff == EventStatus.ENDED && runs) {
+		if (eff == EventStatus.ENDED && guard.can(event, viewerId, "EVT-09")) {
 			actions.add("CLOSE");
 		}
-		if (eff.isStaffActive() && guard.canManageEventStaff(event, viewerId)) {
+		if (eff.isStaffActive() && (guard.can(event, viewerId, "EVT-06") || guard.canManageEventStaff(event, viewerId))) {
 			actions.add("MANAGE_SUBCOMMITTEES");
 		}
-		if (!eff.isLocked() && (runs || guard.canCreateEvent(event.getClubId(), viewerId))) {
+		if (!eff.isLocked() && guard.can(event, viewerId, "EVT-02")) {
 			actions.add("CHANGE_COVER");
 		}
 		if (eff.isStaffActive() && lead) {

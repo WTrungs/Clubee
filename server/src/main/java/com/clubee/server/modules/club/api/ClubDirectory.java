@@ -1,0 +1,8 @@
+package com.clubee.server.modules.club.api;
+
+import java.util.Optional;
+import java.util.UUID;
+
+public interface ClubDirectory {
+	Optional<ClubIdentity> find(UUID clubId);
+}

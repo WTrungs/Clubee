@@ -9,6 +9,8 @@ import { accountRepository } from '../model/accountRepository'
 import { resetPageState, useResetPasswordViewModel } from './useResetPasswordViewModel'
 import { useForgotPasswordViewModel } from './useForgotPasswordViewModel'
 
+vi.mock('@/api/mockMode', () => ({ USE_MOCK: true }))
+
 const fail = (promise: Promise<unknown>) => promise.then(() => null).catch((caught: unknown) => caught as ApiError)
 const tokenOf = (path: string | null) => new URLSearchParams(path?.split('?')[1] ?? '').get('token') ?? ''
 const user = (id: string) => {

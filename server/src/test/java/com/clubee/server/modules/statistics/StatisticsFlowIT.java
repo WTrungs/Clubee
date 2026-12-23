@@ -50,6 +50,9 @@ import tools.jackson.databind.json.JsonMapper;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import({TestcontainersConfig.class, InMemoryObjectStoreConfig.class})
 class StatisticsFlowIT {
+	@Autowired private org.springframework.jdbc.core.JdbcTemplate fixtureJdbc;
+	@Autowired private com.clubee.server.modules.org.repository.ClubRoleRepository fixtureRoles;
+	@Autowired private com.clubee.server.modules.term.api.TermApi fixtureTerms;
 
 	private static final String RULES = """
 		{"rules": {"attendance": {"PRESENT": 10, "LATE": 5, "EXCUSED": 0, "ABSENT": -5}, "taskDone": 8,
@@ -433,8 +436,8 @@ class StatisticsFlowIT {
 		LocalDate today = LocalDate.now(ClockConfig.ZONE);
 		UUID club = UUID.fromString(activities.clubId);
 		UUID treasurerId = accountId(activities.binh);
-		positionRepository.saveAndFlush(PositionAssignment.scopedPosition(club, treasurerId, PositionRole.TREASURER,
-			ScopeType.CLUB, club, today, null, treasurerId));
+		positionRepository.saveAndFlush(com.clubee.server.modules.org.TestPositionFixtures.standing(fixtureJdbc, fixtureRoles, fixtureTerms, club, treasurerId, PositionRole.TREASURER,
+			ScopeType.CLUB, club, today));
 		String campaigns = "/clubs/" + activities.clubId + "/dues-campaigns";
 		String items = campaigns + "/" + created(activities.binh, campaigns, """
 			{"name": "Học kỳ 1", "amount": 50000, "dueOn": "%s", "exemptions": []}
@@ -701,6 +704,9 @@ class StatisticsFlowIT {
 	}
 
 	private static final class Activities {
+	@Autowired private org.springframework.jdbc.core.JdbcTemplate fixtureJdbc;
+	@Autowired private com.clubee.server.modules.org.repository.ClubRoleRepository fixtureRoles;
+	@Autowired private com.clubee.server.modules.term.api.TermApi fixtureTerms;
 
 		private Session president;
 
@@ -721,6 +727,9 @@ class StatisticsFlowIT {
 	}
 
 	private final class Session {
+	@Autowired private org.springframework.jdbc.core.JdbcTemplate fixtureJdbc;
+	@Autowired private com.clubee.server.modules.org.repository.ClubRoleRepository fixtureRoles;
+	@Autowired private com.clubee.server.modules.term.api.TermApi fixtureTerms;
 
 		private final String email;
 

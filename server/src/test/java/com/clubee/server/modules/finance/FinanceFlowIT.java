@@ -36,6 +36,9 @@ import tools.jackson.databind.json.JsonMapper;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import({TestcontainersConfig.class, InMemoryObjectStoreConfig.class})
 class FinanceFlowIT {
+	@Autowired private org.springframework.jdbc.core.JdbcTemplate fixtureJdbc;
+	@Autowired private com.clubee.server.modules.org.repository.ClubRoleRepository fixtureRoles;
+	@Autowired private com.clubee.server.modules.term.api.TermApi fixtureTerms;
 
 	@LocalServerPort
 	private int port;
@@ -368,8 +371,8 @@ class FinanceFlowIT {
 		LocalDate today = LocalDate.now();
 		membershipRepository.saveAndFlush(Membership.founder(clubId, account.getId(), today));
 		if (role != null) {
-			positionRepository.saveAndFlush(PositionAssignment.scopedPosition(clubId, account.getId(), role,
-				scopeType, scopeId, today, null, account.getId()));
+			positionRepository.saveAndFlush(com.clubee.server.modules.org.TestPositionFixtures.standing(fixtureJdbc, fixtureRoles, fixtureTerms, clubId, account.getId(), role,
+				scopeType, scopeId, today));
 		}
 	}
 
@@ -416,6 +419,9 @@ class FinanceFlowIT {
 	}
 
 	private final class Session {
+	@Autowired private org.springframework.jdbc.core.JdbcTemplate fixtureJdbc;
+	@Autowired private com.clubee.server.modules.org.repository.ClubRoleRepository fixtureRoles;
+	@Autowired private com.clubee.server.modules.term.api.TermApi fixtureTerms;
 
 		private final String email;
 

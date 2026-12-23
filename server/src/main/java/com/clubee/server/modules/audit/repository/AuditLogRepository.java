@@ -12,6 +12,8 @@ public interface AuditLogRepository extends Repository<AuditLog, UUID>, JpaSpeci
 
 	AuditLog save(AuditLog log);
 
+	List<AuditLog> findByClubIdAndActionInOrderByOccurredAtDescSeqDesc(UUID clubId, java.util.Collection<String> actions);
+
 	@Query(nativeQuery = true, value = """
 		select distinct on (actor_id) actor_id as "actorId", actor_name as "actorName" from audit_log
 		where club_id = :clubId order by actor_id, occurred_at desc, seq desc

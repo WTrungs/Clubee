@@ -62,7 +62,7 @@ class SessionGuard {
 	}
 
 	boolean isBoardMember(UUID clubId, UUID accountId) {
-		return isActiveMember(clubId, accountId) && clubAccess.accessOf(clubId, accountId).isBoardMember();
+		return isActiveMember(clubId, accountId) && clubAccess.accessOf(clubId, accountId).canCode("ATT-07");
 	}
 
 	List<UUID> expectedAccountIds(Session session, List<SessionRegistration> confirmedRegistrations) {
