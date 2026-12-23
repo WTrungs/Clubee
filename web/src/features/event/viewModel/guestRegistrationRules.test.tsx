@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { ApiError } from '@/api/apiError'
 import { db } from '@/api/mocks/db'
 import { vnToday } from '@/api/mocks/mockTime'
@@ -8,6 +8,8 @@ import { createTestWrapper, signInAs } from '@/testUtils'
 import { eventRepository } from '../model/eventRepository'
 import { publicEventRepository } from '../model/publicEventRepository'
 import { guestPassStatusText, useGuestRegistrationViewModel } from './useGuestViewModels'
+
+vi.mock('@/api/mockMode', () => ({ USE_MOCK: true }))
 
 const fail = (promise: Promise<unknown>) => promise.then(() => null).catch((caught: unknown) => caught as ApiError)
 const register = (fullName: string, contact: { email?: string; phone?: string }) => publicEventRepository.registerGuest('e-winter', { fullName, ...contact })

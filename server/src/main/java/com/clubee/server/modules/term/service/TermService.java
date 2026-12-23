@@ -1,5 +1,6 @@
 package com.clubee.server.modules.term.service;
 
+import com.clubee.server.common.security.ClubMutationLock;
 import com.clubee.server.modules.term.api.TermApi;
 import com.clubee.server.modules.term.api.TermStatus;
 import com.clubee.server.modules.term.api.TermView;
@@ -16,14 +17,17 @@ import org.springframework.transaction.annotation.Transactional;
 class TermService implements TermApi {
 
 	private final TermRepository termRepository;
+	private final ClubMutationLock clubMutationLock;
 
-	TermService(TermRepository termRepository) {
+	TermService(TermRepository termRepository, ClubMutationLock clubMutationLock) {
 		this.termRepository = termRepository;
+		this.clubMutationLock = clubMutationLock;
 	}
 
 	@Override
 	@Transactional
 	public TermView startFirstTerm(UUID clubId, LocalDate startOn, UUID createdBy) {
+		clubMutationLock.acquire(clubId);
 		return toView(termRepository.saveAndFlush(Term.firstTerm(clubId, startOn, createdBy)));
 	}
 

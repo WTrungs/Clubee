@@ -48,7 +48,7 @@ test.describe('Quản trị hệ thống', () => {
     await row.getByRole('button', { name: 'Xem chi tiết' }).click()
     const detail = page.getByRole('dialog', { name: 'Lê Thu Hà' })
     await expect(detail.getByText('Lý do: Gửi tin nhắn rác cho nhiều thành viên.')).toBeVisible()
-    await expect(detail.getByText('CLB Guitar Sinh viên')).toBeVisible()
+    await expect(detail.getByText('CLB Guitar Sinh viên')).toHaveCount(0)
     await snap(page, testInfo, 'adminAccountDetail', { fullPage: false })
     await detail.getByRole('button', { name: 'Mở khóa' }).click()
     const unlock = page.getByRole('dialog', { name: 'Mở khóa tài khoản' })

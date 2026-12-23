@@ -107,24 +107,33 @@ class EventCoHostServiceTest {
 	private EventNotices notices;
 
 	private EventCoHostService service;
+	@Mock private com.clubee.server.common.security.ClubMutationLock locks;
+	@Mock private com.clubee.server.modules.org.api.EventPositionRecorder positionRecorder;
+	@Mock private com.clubee.server.modules.audit.api.AuditTrail audit;
 
 	@BeforeEach
 	void setUp() {
 		Clock clock = Clock.fixed(NOW, ZoneId.of("Asia/Ho_Chi_Minh"));
 		EventGuard guard = new EventGuard(
-			membershipQuery, clubAccess, accountDirectory, clubSettingsQuery, clubSummaryProvider, staffRepository);
+			membershipQuery, clubAccess, accountDirectory, clubSettingsQuery, clubSummaryProvider, staffRepository,
+			(club, actor, type, scope) -> {
+				var access = clubAccess.accessOf(club, actor);
+				var codes = new java.util.HashMap<String, java.util.Set<UUID>>();
+				if (access != null) access.permissionCodes().forEach(code -> codes.put(code, java.util.Set.of(actor)));
+				return new com.clubee.server.modules.org.api.ClubPermissionResult(com.clubee.server.modules.org.api.ClubPermissionResult.Status.RESOLVED, codes);
+			});
 		service = new EventCoHostService(
 			eventRepository, coHostRepository, staffRepository, subcommitteeRepository, clubDirectoryQuery, guard,
-			notices, clock);
+			notices, clock, locks, positionRecorder, audit);
 
 		lenient().when(membershipQuery.findCurrent(HOST_CLUB_ID, HOST_LEAD_ID)).thenReturn(Optional.of(
 			new MembershipView(UUID.randomUUID(), HOST_CLUB_ID, HOST_LEAD_ID, MemberStatus.ACTIVE, LocalDate.of(2026, 1, 1))));
 		lenient().when(membershipQuery.findCurrent(COHOST_CLUB_ID, COHOST_BOARD_ID)).thenReturn(Optional.of(
 			new MembershipView(UUID.randomUUID(), COHOST_CLUB_ID, COHOST_BOARD_ID, MemberStatus.ACTIVE, LocalDate.of(2026, 1, 1))));
 		lenient().when(clubAccess.accessOf(HOST_CLUB_ID, HOST_LEAD_ID)).thenReturn(new AccessView(
-			Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"), Set.of(PermissionKey.MANAGE_EVENT_STAFF)));
+			Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"), Set.of(PermissionKey.MANAGE_EVENT_STAFF), Set.of("EVT-08", "EVT-12")));
 		lenient().when(clubAccess.accessOf(COHOST_CLUB_ID, COHOST_BOARD_ID)).thenReturn(new AccessView(
-			Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"), Set.of(PermissionKey.APPROVE_EVENT)));
+			Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"), Set.of(PermissionKey.APPROVE_EVENT), Set.of("EVT-05", "EVT-13")));
 		lenient().when(accountDirectory.namesOf(any())).thenReturn(Map.of(
 			HOST_LEAD_ID, new PersonName(HOST_LEAD_ID, "Trưởng BTC"),
 			COHOST_BOARD_ID, new PersonName(COHOST_BOARD_ID, "Chủ nhiệm CLB B")));

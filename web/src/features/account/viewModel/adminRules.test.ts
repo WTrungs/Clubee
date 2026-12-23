@@ -53,7 +53,7 @@ describe('listing accounts, account detail, clubs and metrics (FR-ACC-09)', () =
     expect(await fail(adminRepository.accounts({ status: 'NOPE' as never }))).toMatchObject({ status: 400 })
   })
 
-  it('shows every account field except the password, with clubs and lock history, and logs the view', async () => {
+  it('shows account details and lock history without club memberships, and logs the view', async () => {
     signInAs('u-admin')
     const ha = (await adminRepository.accounts({ q: 'ha.le' })).content[0]
     if (!ha) throw new Error('Thiếu u-ha')
@@ -62,7 +62,7 @@ describe('listing accounts, account detail, clubs and metrics (FR-ACC-09)', () =
     const detail = await adminRepository.account('u-ha')
     expect(Object.keys(detail)).not.toContain('password')
     expect(detail).toMatchObject({ id: 'u-ha', email: 'ha.le@demo.test', phone: userOf('u-ha').phone, status: 'LOCKED' })
-    expect(detail.memberships.map((membership) => membership.clubName).length).toBeGreaterThanOrEqual(2)
+    expect(Object.keys(detail)).not.toContain('memberships')
     expect(detail.lockHistory[0]).toMatchObject({ action: 'LOCK', reason: 'Kiểm tra tài khoản.', by: { id: 'u-admin' } })
     expect(db.auditLogs).toHaveLength(before + 1)
     expect(db.auditLogs.at(-1)).toMatchObject({ action: 'VIEW_ACCOUNT', objectId: 'u-ha', clubId: null })

@@ -77,9 +77,9 @@ class EventNoticeGuardTest {
 	}
 
 	@Test
-	void sharedEventsOpenOnlyForTheBoard() {
+	void sharedEventsOpenOnlyForThoseWhoAnswerInvitations() {
 		NotificationTarget target = NotificationTarget.eventShared(clubId);
-		when(guard.isBoardMember(clubId, viewerId)).thenReturn(false, true);
+		when(guard.canScope(clubId, viewerId, "EVT-13", "CLUB", clubId)).thenReturn(false, true);
 
 		assertThat(noticeGuard.denialOf(viewerId, target)).contains(EventNoticeGuard.SHARED_HIDDEN);
 		assertThat(noticeGuard.denialOf(viewerId, target)).isEmpty();

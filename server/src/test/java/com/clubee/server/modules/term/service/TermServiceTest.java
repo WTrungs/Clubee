@@ -6,6 +6,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.clubee.server.modules.term.api.TermStatus;
+import com.clubee.server.common.security.ClubMutationLock;
 import com.clubee.server.modules.term.api.TermView;
 import com.clubee.server.modules.term.entity.Term;
 import com.clubee.server.modules.term.repository.TermRepository;
@@ -31,12 +32,13 @@ class TermServiceTest {
 
 	@Mock
 	private TermRepository termRepository;
+	@Mock private ClubMutationLock clubMutationLock;
 
 	private TermService service;
 
 	@BeforeEach
 	void setUp() {
-		service = new TermService(termRepository);
+		service = new TermService(termRepository, clubMutationLock);
 	}
 
 	@Test
@@ -44,6 +46,9 @@ class TermServiceTest {
 		when(termRepository.saveAndFlush(any())).thenAnswer(invocation -> withId(invocation.getArgument(0)));
 
 		TermView view = service.startFirstTerm(CLUB_ID, LocalDate.of(2026, 12, 7), CREATOR_ID);
+		var order = org.mockito.Mockito.inOrder(clubMutationLock, termRepository);
+		order.verify(clubMutationLock).acquire(CLUB_ID);
+		order.verify(termRepository).saveAndFlush(any());
 
 		ArgumentCaptor<Term> saved = ArgumentCaptor.forClass(Term.class);
 		verify(termRepository).saveAndFlush(saved.capture());

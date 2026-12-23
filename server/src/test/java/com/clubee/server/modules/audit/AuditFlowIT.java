@@ -40,6 +40,9 @@ import tools.jackson.databind.json.JsonMapper;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import({TestcontainersConfig.class, InMemoryObjectStoreConfig.class})
 class AuditFlowIT {
+	@Autowired private org.springframework.jdbc.core.JdbcTemplate fixtureJdbc;
+	@Autowired private com.clubee.server.modules.org.repository.ClubRoleRepository fixtureRoles;
+	@Autowired private com.clubee.server.modules.term.api.TermApi fixtureTerms;
 
 	@LocalServerPort
 	private int port;
@@ -102,10 +105,10 @@ class AuditFlowIT {
 		assertThat(denied.path("detail").asString()).isEqualTo("Chỉ ban chủ nhiệm được xem nhật ký thao tác.");
 
 		JsonNode page = json(president.send("GET", base + "/audit-logs", null));
-		assertThat(page.path("totalElements").asInt()).isEqualTo(5);
+		assertThat(page.path("totalElements").asInt()).isEqualTo(6);
 		assertThat(page.path("size").asInt()).isEqualTo(50);
 		assertThat(actions(page)).containsExactly("EXPORT_REPORT", "ADJUST_CONTRIBUTION", "CHANGE_TRANSACTION_STATUS",
-			"CREATE_TRANSACTION", "CREATE_TRANSACTION");
+			"CREATE_TRANSACTION", "CREATE_TRANSACTION", "GRANT_ROLE");
 		JsonNode export = page.path("content").get(0);
 		assertThat(export.path("actor").path("fullName").asString()).isEqualTo("Lê Chủ Nhiệm");
 		assertThat(export.path("after").path("report").asString()).isEqualTo("Báo cáo điểm đóng góp");
@@ -130,7 +133,7 @@ class AuditFlowIT {
 			.path("totalElements").asInt()).isEqualTo(2);
 		String today = LocalDate.now(ClockConfig.ZONE).toString();
 		assertThat(json(president.send("GET", base + "/audit-logs?from=" + today + "&to=" + today, null))
-			.path("totalElements").asInt()).isEqualTo(5);
+			.path("totalElements").asInt()).isEqualTo(6);
 		HttpResponse<String> badFilter = president.send("GET", base + "/audit-logs?objectType=FOO&from=2026-02-30",
 			null);
 		assertThat(badFilter.statusCode()).isEqualTo(400);
@@ -150,7 +153,7 @@ class AuditFlowIT {
 			assertThat(sheet.getLastRowNum()).isEqualTo(6);
 		}
 		JsonNode afterExport = json(president.send("GET", base + "/audit-logs", null));
-		assertThat(afterExport.path("totalElements").asInt()).isEqualTo(6);
+		assertThat(afterExport.path("totalElements").asInt()).isEqualTo(7);
 		assertThat(afterExport.path("content").get(0).path("after").path("report").asString())
 			.isEqualTo("Nhật ký thao tác");
 
@@ -176,8 +179,8 @@ class AuditFlowIT {
 		LocalDate today = LocalDate.now(ClockConfig.ZONE);
 		membershipRepository.saveAndFlush(Membership.founder(clubId, account.getId(), today));
 		if (role != null) {
-			positionRepository.saveAndFlush(PositionAssignment.scopedPosition(clubId, account.getId(), role,
-				ScopeType.CLUB, clubId, today, null, account.getId()));
+			positionRepository.saveAndFlush(com.clubee.server.modules.org.TestPositionFixtures.standing(fixtureJdbc, fixtureRoles, fixtureTerms, clubId, account.getId(), role,
+				ScopeType.CLUB, clubId, today));
 		}
 	}
 
@@ -200,6 +203,9 @@ class AuditFlowIT {
 	}
 
 	private final class Session {
+	@Autowired private org.springframework.jdbc.core.JdbcTemplate fixtureJdbc;
+	@Autowired private com.clubee.server.modules.org.repository.ClubRoleRepository fixtureRoles;
+	@Autowired private com.clubee.server.modules.term.api.TermApi fixtureTerms;
 
 		private final String email;
 

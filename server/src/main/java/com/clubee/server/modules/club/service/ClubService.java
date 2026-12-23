@@ -84,6 +84,7 @@ public class ClubService {
 		settingsRepository.saveAndFlush(ClubSettings.defaults(club.getId()));
 		membershipProvisioning.addFounder(club.getId(), founderId, today);
 		TermView term = termApi.startFirstTerm(club.getId(), today, founderId);
+		clubAccess.initializeRoles(club.getId());
 		clubAccess.assignFounder(club.getId(), founderId, term.startOn(), term.endOn());
 		return club;
 	}
@@ -97,7 +98,7 @@ public class ClubService {
 	@Transactional
 	public ClubDetailResponse update(UUID clubId, UUID accountId, UpdateClubRequest request) {
 		ClubGuard.Entry entry = clubGuard.write(clubId, accountId);
-		if (!clubAccess.accessOf(clubId, accountId).can(PermissionKey.CONFIGURE_CLUB)) {
+		if (!clubAccess.accessOf(clubId, accountId).canCode("CLB-01")) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.club.forbidden.profile");
 		}
 		Club club = entry.club();
@@ -112,7 +113,7 @@ public class ClubService {
 	@Transactional
 	public ClubDetailResponse transition(UUID clubId, UUID accountId, ClubTransitionRequest request) {
 		ClubGuard.Entry entry = clubGuard.write(clubId, accountId);
-		if (!clubAccess.accessOf(clubId, accountId).isBoardMember()) {
+		if (!clubAccess.accessOf(clubId, accountId).canCode("CLB-03")) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.club.forbidden.status");
 		}
 		Club club = entry.club();

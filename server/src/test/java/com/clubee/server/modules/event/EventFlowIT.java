@@ -9,10 +9,12 @@ import com.clubee.server.modules.account.repository.AccountRepository;
 import com.clubee.server.modules.event.service.EventReconfirmExpiryScheduler;
 import com.clubee.server.modules.member.entity.Membership;
 import com.clubee.server.modules.member.repository.MembershipRepository;
+import com.clubee.server.modules.org.TestPositionFixtures;
 import com.clubee.server.modules.org.api.PositionRole;
-import com.clubee.server.modules.org.entity.PositionAssignment;
 import com.clubee.server.modules.org.entity.ScopeType;
+import com.clubee.server.modules.org.repository.ClubRoleRepository;
 import com.clubee.server.modules.org.repository.PositionAssignmentRepository;
+import com.clubee.server.modules.term.api.TermApi;
 import java.net.CookieManager;
 import java.net.HttpCookie;
 import java.net.URI;
@@ -53,6 +55,12 @@ class EventFlowIT {
 
 	@Autowired
 	private JdbcTemplate jdbcTemplate;
+
+	@Autowired
+	private ClubRoleRepository roleRepository;
+
+	@Autowired
+	private TermApi termApi;
 
 	@Autowired
 	private EventReconfirmExpiryScheduler reconfirmScheduler;
@@ -443,8 +451,8 @@ class EventFlowIT {
 	private void makeTreasurer(String clubId, String email) {
 		UUID club = UUID.fromString(clubId);
 		UUID accountId = accountRepository.findByEmailIgnoreCase(email).orElseThrow().getId();
-		positionRepository.saveAndFlush(PositionAssignment.scopedPosition(club, accountId, PositionRole.TREASURER,
-			ScopeType.CLUB, club, LocalDate.now(ClockConfig.ZONE), null, accountId));
+		positionRepository.saveAndFlush(TestPositionFixtures.standing(jdbcTemplate, roleRepository, termApi, club,
+			accountId, PositionRole.TREASURER, ScopeType.CLUB, club, LocalDate.now(ClockConfig.ZONE)));
 	}
 
 	private String subcommittee(Session founder, String base, String name, String leadUserId) throws Exception {

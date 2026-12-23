@@ -46,6 +46,9 @@ import tools.jackson.databind.json.JsonMapper;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import({TestcontainersConfig.class, InMemoryObjectStoreConfig.class})
 class FinanceFlowIT {
+	@Autowired private org.springframework.jdbc.core.JdbcTemplate fixtureJdbc;
+	@Autowired private com.clubee.server.modules.org.repository.ClubRoleRepository fixtureRoles;
+	@Autowired private com.clubee.server.modules.term.api.TermApi fixtureTerms;
 
 	@LocalServerPort
 	private int port;
@@ -165,7 +168,7 @@ class FinanceFlowIT {
 		HttpResponse<String> reused = treasurer.send("POST", base + "/transactions", """
 			{"fundId": "%s", "type": "INCOME", "amount": 1000, "category": "OTHER_INCOME", "description": "Thu lẻ",
 			 "occurredOn": "%s", "attachmentIds": ["%s"]}
-			""".formatted(fundId, LocalDate.now(), receiptId));
+			""".formatted(fundId, LocalDate.now(ClockConfig.ZONE), receiptId));
 		assertThat(reused.statusCode()).isEqualTo(400);
 		assertThat(json(treasurer.send("POST", base + "/funds/" + fundId + "/transitions",
 			"{\"action\": \"SETTLE\", \"version\": 0}")).path("code").asString()).isEqualTo("INVALID_TRANSITION");
@@ -559,11 +562,11 @@ class FinanceFlowIT {
 
 	private void join(UUID clubId, Session session, PositionRole role, ScopeType scopeType, UUID scopeId) {
 		Account account = accountRepository.findByEmailIgnoreCase(session.email).orElseThrow();
-		LocalDate today = LocalDate.now();
+		LocalDate today = LocalDate.now(ClockConfig.ZONE);
 		membershipRepository.saveAndFlush(Membership.founder(clubId, account.getId(), today));
 		if (role != null) {
-			positionRepository.saveAndFlush(PositionAssignment.scopedPosition(clubId, account.getId(), role,
-				scopeType, scopeId, today, null, account.getId()));
+			positionRepository.saveAndFlush(com.clubee.server.modules.org.TestPositionFixtures.standing(fixtureJdbc, fixtureRoles, fixtureTerms, clubId, account.getId(), role,
+				scopeType, scopeId, today));
 		}
 	}
 
@@ -571,7 +574,7 @@ class FinanceFlowIT {
 		return """
 			{"fundId": "%s", "type": "INCOME", "amount": %d, "category": "SPONSORSHIP", "description": "Tài trợ",
 			 "occurredOn": "%s", "attachmentIds": []}
-			""".formatted(fundId, amount, LocalDate.now());
+			""".formatted(fundId, amount, LocalDate.now(ClockConfig.ZONE));
 	}
 
 	private static String expense(String fundId, long amount) {
@@ -610,6 +613,9 @@ class FinanceFlowIT {
 	}
 
 	private final class Session {
+	@Autowired private org.springframework.jdbc.core.JdbcTemplate fixtureJdbc;
+	@Autowired private com.clubee.server.modules.org.repository.ClubRoleRepository fixtureRoles;
+	@Autowired private com.clubee.server.modules.term.api.TermApi fixtureTerms;
 
 		private final String email;
 

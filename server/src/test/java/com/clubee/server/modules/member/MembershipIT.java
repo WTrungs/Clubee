@@ -48,6 +48,22 @@ class MembershipIT {
 	}
 
 	@Test
+	void activeMembersAreLimitedToTheRequestedClub() {
+		UUID clubId = UUID.randomUUID();
+		MembershipView active = provisioning.addFounder(clubId, UUID.randomUUID(), TODAY);
+		for (MemberStatus status : List.of(MemberStatus.PENDING, MemberStatus.PROBATION, MemberStatus.ON_LEAVE,
+				MemberStatus.LEFT)) {
+			MembershipView member = provisioning.addFounder(clubId, UUID.randomUUID(), TODAY);
+			jdbcTemplate.update("UPDATE membership SET status = ?, left_on = ? WHERE id = ?", status.name(),
+				status == MemberStatus.LEFT ? TODAY : null, member.id());
+		}
+		provisioning.addFounder(UUID.randomUUID(), UUID.randomUUID(), TODAY);
+
+		assertThat(query.findActiveByClub(clubId)).containsExactly(active);
+		assertThat(query.findActiveByClub(UUID.randomUUID())).isEmpty();
+	}
+
+	@Test
 	void onePersonHasAtMostOneCurrentMembershipPerClub() {
 		UUID clubId = UUID.randomUUID();
 		UUID accountId = UUID.randomUUID();

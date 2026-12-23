@@ -35,6 +35,9 @@ import tools.jackson.databind.json.JsonMapper;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import({TestcontainersConfig.class, InMemoryObjectStoreConfig.class})
 class NotificationFlowIT {
+	@Autowired private org.springframework.jdbc.core.JdbcTemplate fixtureJdbc;
+	@Autowired private com.clubee.server.modules.org.repository.ClubRoleRepository fixtureRoles;
+	@Autowired private com.clubee.server.modules.term.api.TermApi fixtureTerms;
 
 	private static final List<String> CATEGORIES = List.of("ANNOUNCEMENT", "TASK", "EVENT", "SESSION", "FINANCE",
 		"POSITION", "TERM", "MEMBERSHIP", "RECRUITMENT", "ASSET");
@@ -183,7 +186,7 @@ class NotificationFlowIT {
 		assertThat(an.send("POST", "/me/notifications/read-all", null).statusCode()).isEqualTo(204);
 		assertThat(json(an.send("GET", "/me/notifications/unread-count", null)).path("count").asInt()).isZero();
 
-		jdbcTemplate.update("UPDATE position_assignment SET revoked_at = now() WHERE club_id = ? AND account_id = ?",
+		jdbcTemplate.update("UPDATE position_assignment SET revoked_at = now(), revoked_on = start_on - 1 WHERE club_id = ? AND account_id = ?",
 			UUID.fromString(clubId), accountId(president));
 		JsonNode hidden = json(president.send("GET", "/me/notifications/" + requestId, null));
 		assertThat(hidden.path("code").asString()).isEqualTo("FORBIDDEN");
@@ -222,8 +225,8 @@ class NotificationFlowIT {
 		LocalDate today = LocalDate.now(ClockConfig.ZONE);
 		membershipRepository.saveAndFlush(Membership.founder(club, account.getId(), today));
 		if (role != null) {
-			positionRepository.saveAndFlush(PositionAssignment.scopedPosition(club, account.getId(), role,
-				ScopeType.CLUB, club, today, null, account.getId()));
+			positionRepository.saveAndFlush(com.clubee.server.modules.org.TestPositionFixtures.standing(fixtureJdbc, fixtureRoles, fixtureTerms, club, account.getId(), role,
+				ScopeType.CLUB, club, today));
 		}
 	}
 
@@ -246,6 +249,9 @@ class NotificationFlowIT {
 	}
 
 	private final class Session {
+	@Autowired private org.springframework.jdbc.core.JdbcTemplate fixtureJdbc;
+	@Autowired private com.clubee.server.modules.org.repository.ClubRoleRepository fixtureRoles;
+	@Autowired private com.clubee.server.modules.term.api.TermApi fixtureTerms;
 
 		private final String email;
 

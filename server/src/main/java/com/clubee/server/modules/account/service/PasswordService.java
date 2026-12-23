@@ -43,6 +43,12 @@ public class PasswordService {
 	private final Clock clock;
 
 	@Transactional
+	public void requestResetForAdmin(Account account) {
+		String token = tokenService.issue(account.getId(), TokenPurpose.RESET_PASSWORD, null, RESET_LIFETIME);
+		mails.passwordReset(account.getEmail(), account.getFullName(), token, RESET_LIFETIME);
+	}
+
+	@Transactional
 	public void requestReset(String email) {
 		String normalized = email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
 		accountRepository.findForUpdateByEmailIgnoreCase(normalized)

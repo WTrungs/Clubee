@@ -2,6 +2,7 @@ package com.clubee.server.modules.event.service;
 
 import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.common.exception.ErrorCode;
+import com.clubee.server.common.security.ClubMutationLock;
 import com.clubee.server.modules.event.dto.EventPersonRef;
 import com.clubee.server.modules.event.dto.RejectStaffSignupRequest;
 import com.clubee.server.modules.event.dto.StaffSignupInfoResponse;
@@ -35,6 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class EventStaffSignupService {
+	private final ClubMutationLock locks;
 
 	private static final int REASON_MIN = 5;
 
@@ -65,6 +67,7 @@ public class EventStaffSignupService {
 	@Transactional
 	public StaffSignupSettingResponse setOpen(
 			UUID clubId, UUID eventId, UUID actorId, StaffSignupSettingRequest request) {
+		locks.acquire(clubId);
 		guard.requireRosterMember(clubId, actorId);
 		Event event = eventRepository.findByIdAndClubIdForUpdate(eventId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.EVENT_NOT_FOUND));
@@ -89,6 +92,7 @@ public class EventStaffSignupService {
 
 	@Transactional
 	public StaffSignupInfoResponse signUp(UUID clubId, UUID eventId, UUID actorId, StaffSignupRequestDto request) {
+		locks.acquire(clubId);
 		guard.requireRosterMember(clubId, actorId);
 		Event event = eventRepository.findByIdAndClubIdForUpdate(eventId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.EVENT_NOT_FOUND));
@@ -138,7 +142,7 @@ public class EventStaffSignupService {
 		guard.requireRosterMember(clubId, viewerId);
 		Event event = eventRepository.findByIdAndClubId(eventId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.EVENT_NOT_FOUND));
-		if (!guard.isEventLead(event, viewerId)) {
+		if (!guard.can(event, viewerId, "EVT-11")) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.event.forbidden.lead");
 		}
 		List<StaffSignupRequest> pending = requestRepository
@@ -151,12 +155,13 @@ public class EventStaffSignupService {
 
 	@Transactional
 	public StaffSignupRequestRowResponse approve(UUID clubId, UUID eventId, UUID requestId, UUID actorId) {
+		locks.acquire(clubId);
 		guard.requireRosterMember(clubId, actorId);
 		Event event = eventRepository.findByIdAndClubIdForUpdate(eventId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.EVENT_NOT_FOUND));
 		StaffSignupRequest req = requestRepository.findByIdAndEventId(requestId, eventId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
-		if (!guard.isEventLead(event, actorId)) {
+		if (!guard.can(event, actorId, "EVT-11")) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.event.forbidden.lead");
 		}
 		Instant now = Instant.now(clock);
@@ -185,12 +190,13 @@ public class EventStaffSignupService {
 	@Transactional
 	public StaffSignupRequestRowResponse reject(
 			UUID clubId, UUID eventId, UUID requestId, UUID actorId, RejectStaffSignupRequest body) {
+		locks.acquire(clubId);
 		guard.requireRosterMember(clubId, actorId);
 		Event event = eventRepository.findByIdAndClubId(eventId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.EVENT_NOT_FOUND));
 		StaffSignupRequest req = requestRepository.findByIdAndEventId(requestId, eventId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
-		if (!guard.isEventLead(event, actorId)) {
+		if (!guard.can(event, actorId, "EVT-11")) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.event.forbidden.lead");
 		}
 		Instant now = Instant.now(clock);

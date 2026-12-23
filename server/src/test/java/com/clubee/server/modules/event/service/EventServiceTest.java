@@ -128,6 +128,8 @@ class EventServiceTest {
 	private EventFunds eventFunds;
 
 	private EventService eventService;
+	@Mock private com.clubee.server.common.security.ClubMutationLock locks;
+	@Mock private com.clubee.server.modules.org.api.EventPositionRecorder positionRecorder;
 
 	@BeforeEach
 	void setUp() {
@@ -135,18 +137,26 @@ class EventServiceTest {
 		lenient().when(clubSettingsQuery.activitySettingsOf(CLUB_ID)).thenReturn(ClubActivitySettings.DEFAULTS);
 		lenient().when(staffRepository.existsByEventIdAndAccountIdAndLeftAtIsNull(any(), any())).thenReturn(false);
 		EventGuard guard = new EventGuard(
-			membershipQuery, clubAccess, accountDirectory, clubSettingsQuery, clubSummaryProvider, staffRepository);
+			membershipQuery, clubAccess, accountDirectory, clubSettingsQuery, clubSummaryProvider, staffRepository,
+			(club, actor, type, scope) -> {
+				var access = clubAccess.accessOf(club, actor);
+				var codes = new java.util.HashMap<String, Set<UUID>>();
+				if (access != null) access.permissionCodes().forEach(code -> codes.put(code, Set.of(actor)));
+				return new com.clubee.server.modules.org.api.ClubPermissionResult(
+					com.clubee.server.modules.org.api.ClubPermissionResult.Status.RESOLVED, codes);
+			});
 		eventService = new EventService(
 			eventRepository, scheduleChangeRepository, registrationRepository, coHostRepository, fileStorage, guard,
 			new EventRolePoints(staffRepository, subcommitteeRepository, ledger), notices, eventFunds,
-			clock);
+			clock, locks, positionRecorder);
 	}
 
 	@Test
 	void createByBoardAutoApprovesAndAllowsOpenRegistration() {
 		mockMember(BOARD_ID, new AccessView(
 			Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"),
-			Set.of(PermissionKey.CREATE_EVENT, PermissionKey.APPROVE_EVENT, PermissionKey.RUN_EVENT)));
+			Set.of(PermissionKey.CREATE_EVENT, PermissionKey.APPROVE_EVENT, PermissionKey.RUN_EVENT),
+			Set.of("EVT-01", "EVT-03", "EVT-04", "EVT-05")));
 		when(accountDirectory.namesOf(any())).thenReturn(Map.of(BOARD_ID, new PersonName(BOARD_ID, "Chủ nhiệm")));
 		when(eventRepository.saveAndFlush(any(Event.class))).thenAnswer(inv -> {
 			Event e = inv.getArgument(0);
@@ -207,7 +217,7 @@ class EventServiceTest {
 	@Test
 	void cancelRequiresReasonAndChecksVersion() {
 		mockMember(BOARD_ID, new AccessView(
-			Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"), Set.of(PermissionKey.CREATE_EVENT)));
+			Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"), Set.of(PermissionKey.CREATE_EVENT), Set.of("EVT-03")));
 		Event event = Event.create(
 			CLUB_ID, "CLB Guitar", "Workshop", "Nội dung",
 			NOW.plus(Duration.ofDays(5)), NOW.plus(Duration.ofDays(5)).plus(Duration.ofHours(2)),
@@ -259,7 +269,7 @@ class EventServiceTest {
 	@Test
 	void closingWaitsForOpenAdvancesThenForTheSettlement() {
 		mockMember(BOARD_ID, new AccessView(
-			Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"), Set.of(PermissionKey.RUN_EVENT)));
+			Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"), Set.of(PermissionKey.RUN_EVENT), Set.of("EVT-09")));
 		mockMember(MEMBER_ID, AccessView.NONE);
 		Event event = givenEvent(EventStatus.APPROVED, Duration.ofDays(-1));
 		EventTransitionRequest close = new EventTransitionRequest("CLOSE", 0L, null, null);
@@ -292,7 +302,7 @@ class EventServiceTest {
 	@Test
 	void fundIsShownToTheBoardAndCloseWaitsForTheSettlement() {
 		mockMember(BOARD_ID, new AccessView(
-			Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"), Set.of(PermissionKey.RUN_EVENT)));
+			Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"), Set.of(PermissionKey.RUN_EVENT), Set.of("EVT-09")));
 		mockMember(MEMBER_ID, AccessView.NONE);
 		Event event = givenEvent(EventStatus.APPROVED, Duration.ofDays(-1));
 		when(eventRepository.findByIdAndClubId(event.getId(), CLUB_ID)).thenReturn(Optional.of(event));
@@ -347,7 +357,7 @@ class EventServiceTest {
 	@Test
 	void closingRecordsRolesOfHostStaffOnly() {
 		mockMember(BOARD_ID, new AccessView(
-			Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"), Set.of(PermissionKey.RUN_EVENT)));
+			Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"), Set.of(PermissionKey.RUN_EVENT), Set.of("EVT-04", "EVT-09")));
 		Event event = Event.create(
 			CLUB_ID, "CLB Guitar", "Workshop", "Nội dung",
 			NOW.minus(Duration.ofDays(1)), NOW.minus(Duration.ofHours(2)),
@@ -408,7 +418,8 @@ class EventServiceTest {
 
 	@Test
 	void organizersSeeTheAttendanceTabOnceTheEventIsApproved() {
-		mockMember(BOARD_ID, new AccessView(Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"), Set.of()));
+		mockMember(BOARD_ID,
+			new AccessView(Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"), Set.of(), Set.of("MEM-01")));
 		mockMember(MEMBER_ID, AccessView.NONE);
 		when(accountDirectory.namesOf(any())).thenReturn(Map.of(BOARD_ID, new PersonName(BOARD_ID, "Chủ nhiệm")));
 		when(registrationRepository.findActiveByEventId(any())).thenReturn(List.of());

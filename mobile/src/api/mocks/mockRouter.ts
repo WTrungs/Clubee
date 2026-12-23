@@ -610,6 +610,11 @@ export async function mockDispatch<T>(method: string, fullPath: string, body?: u
     if (req.version !== current.version) {
       problem(409, 'Tùy chọn thông báo vừa được cập nhật ở nơi khác. Tải lại để xem bản mới nhất.', 'VERSION_CONFLICT')
     }
+    if (!Array.isArray(req.categories) || req.categories.length !== ALL_NOTIFICATION_CATEGORIES.length ||
+        !ALL_NOTIFICATION_CATEGORIES.every((category) => req.categories?.filter((item) => item?.category === category).length === 1) ||
+        !req.categories.every((item) => typeof item.email === 'boolean' && typeof item.push === 'boolean')) {
+      problem(400, 'Cần đủ mỗi loại thông báo một lần, kèm bật hoặc tắt email và push.', 'VALIDATION')
+    }
     const updated = {
       categories: req.categories ?? current.categories,
       updatedAt: nowIso(),

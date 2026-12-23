@@ -16,8 +16,8 @@ import com.clubee.server.modules.contribution.api.EventStaffRole;
 import com.clubee.server.modules.file.service.InMemoryObjectStoreConfig;
 import com.clubee.server.modules.member.entity.Membership;
 import com.clubee.server.modules.member.repository.MembershipRepository;
+import com.clubee.server.modules.org.TestPositionFixtures;
 import com.clubee.server.modules.org.api.PositionRole;
-import com.clubee.server.modules.org.entity.PositionAssignment;
 import com.clubee.server.modules.org.entity.ScopeType;
 import com.clubee.server.modules.org.repository.PositionAssignmentRepository;
 import java.net.CookieManager;
@@ -50,6 +50,9 @@ import tools.jackson.databind.json.JsonMapper;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import({TestcontainersConfig.class, InMemoryObjectStoreConfig.class})
 class StatisticsFlowIT {
+	@Autowired private org.springframework.jdbc.core.JdbcTemplate fixtureJdbc;
+	@Autowired private com.clubee.server.modules.org.repository.ClubRoleRepository fixtureRoles;
+	@Autowired private com.clubee.server.modules.term.api.TermApi fixtureTerms;
 
 	private static final String RULES = """
 		{"rules": {"attendance": {"PRESENT": 10, "LATE": 5, "EXCUSED": 0, "ABSENT": -5}, "taskDone": 8,
@@ -446,8 +449,8 @@ class StatisticsFlowIT {
 	private UUID appointTreasurer(Activities activities) {
 		UUID club = UUID.fromString(activities.clubId);
 		UUID treasurerId = accountId(activities.binh);
-		return positionRepository.saveAndFlush(PositionAssignment.scopedPosition(club, treasurerId,
-			PositionRole.TREASURER, ScopeType.CLUB, club, LocalDate.now(ClockConfig.ZONE), null, treasurerId)).getId();
+		return positionRepository.saveAndFlush(TestPositionFixtures.standing(fixtureJdbc, fixtureRoles, fixtureTerms,
+			club, treasurerId, PositionRole.TREASURER, ScopeType.CLUB, club, LocalDate.now(ClockConfig.ZONE))).getId();
 	}
 
 	private void addSessionsOutsideTheReport(Activities activities) throws Exception {
@@ -703,6 +706,9 @@ class StatisticsFlowIT {
 	}
 
 	private static final class Activities {
+	@Autowired private org.springframework.jdbc.core.JdbcTemplate fixtureJdbc;
+	@Autowired private com.clubee.server.modules.org.repository.ClubRoleRepository fixtureRoles;
+	@Autowired private com.clubee.server.modules.term.api.TermApi fixtureTerms;
 
 		private Session president;
 
@@ -723,6 +729,9 @@ class StatisticsFlowIT {
 	}
 
 	private final class Session {
+	@Autowired private org.springframework.jdbc.core.JdbcTemplate fixtureJdbc;
+	@Autowired private com.clubee.server.modules.org.repository.ClubRoleRepository fixtureRoles;
+	@Autowired private com.clubee.server.modules.term.api.TermApi fixtureTerms;
 
 		private final String email;
 

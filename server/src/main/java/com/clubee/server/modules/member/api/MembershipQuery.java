@@ -12,9 +12,13 @@ public interface MembershipQuery {
 
 	List<MembershipView> findCurrentByAccount(UUID accountId);
 
+	List<MembershipHistoryView> findHistoryByAccount(UUID accountId);
+
 	List<MembershipView> findCurrentByAccountInClubs(UUID accountId, Collection<UUID> clubIds);
 
 	List<MembershipView> findWorkingByClub(UUID clubId);
+
+	List<MembershipView> findActiveByClub(UUID clubId);
 
 	List<MembershipView> findRosterByClub(UUID clubId);
 

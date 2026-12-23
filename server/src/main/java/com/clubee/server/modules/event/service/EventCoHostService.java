@@ -62,6 +62,9 @@ public class EventCoHostService {
 	private final EventNotices notices;
 
 	private final Clock clock;
+	private final com.clubee.server.common.security.ClubMutationLock locks;
+	private final com.clubee.server.modules.org.api.EventPositionRecorder positionRecorder;
+	private final com.clubee.server.modules.audit.api.AuditTrail audit;
 
 	@Transactional(readOnly = true)
 	public List<CoHostResponse> listCoHosts(UUID clubId, UUID eventId, UUID viewerId) {
@@ -83,7 +86,7 @@ public class EventCoHostService {
 		Map<UUID, Integer> staffCounts = staffCountsByClub(eventId);
 		Map<UUID, EventPersonRef> people = peopleOf(list);
 		boolean canManage = !coHostBoardOnly && event.effectiveStatus(now).isStaffActive()
-			&& guard.canManageEventStaff(event, viewerId);
+			&& guard.can(event, viewerId, "EVT-12");
 		return list.stream()
 			.map(ch -> toCoHostResponse(ch, staffCounts, people, canManage))
 			.toList();
@@ -91,10 +94,11 @@ public class EventCoHostService {
 
 	@Transactional
 	public CoHostResponse invite(UUID clubId, UUID eventId, UUID actorId, InviteCoHostRequest request) {
+		locks.acquire(clubId);
 		guard.requireRosterMember(clubId, actorId);
 		Event event = eventRepository.findByIdAndClubIdForUpdate(eventId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.EVENT_NOT_FOUND));
-		if (!guard.canManageEventStaff(event, actorId)) {
+		if (!guard.can(event, actorId, "EVT-12")) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.event.forbidden.staff");
 		}
 		Instant now = Instant.now(clock);
@@ -129,6 +133,7 @@ public class EventCoHostService {
 
 		EventCoHost saved = coHostRepository.saveAndFlush(EventCoHost.invite(
 			eventId, clubId, targetClub.id(), targetClub.name(), message, actorId, now));
+		audit.record(new com.clubee.server.modules.audit.api.AuditRecord(clubId, actorId, "INVITE_CO_HOST", com.clubee.server.modules.audit.api.AuditObjectType.CLUB, saved.getId().toString(), saved.getCoHostClubName(), null, Map.of("status", saved.getStatus().name()), null));
 		notices.coHostInvited(event, saved, actorId);
 		return toCoHostResponse(saved, staffCountsByClub(eventId), peopleOf(List.of(saved)), true);
 	}
@@ -136,10 +141,11 @@ public class EventCoHostService {
 	@Transactional
 	public CoHostResponse remove(
 			UUID clubId, UUID eventId, UUID coHostId, UUID actorId, RemoveCoHostRequest request) {
+		locks.acquire(clubId);
 		guard.requireRosterMember(clubId, actorId);
 		Event event = eventRepository.findByIdAndClubIdForUpdate(eventId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.EVENT_NOT_FOUND));
-		if (!guard.canManageEventStaff(event, actorId)) {
+		if (!guard.can(event, actorId, "EVT-12")) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.event.forbidden.staff");
 		}
 		EventCoHost coHost = coHostRepository.findByIdAndEventIdAndHostClubId(coHostId, eventId, clubId)
@@ -160,25 +166,29 @@ public class EventCoHostService {
 				.withFieldError("reason", "Nhập lý do gỡ từ 5 đến 500 ký tự.");
 		}
 
-		coHost.remove(actorId, reason, now);
-		coHost = coHostRepository.saveAndFlush(coHost);
-
 		List<EventStaff> removedStaff = staffRepository
 			.findByEventIdAndSourceClubIdAndLeftAtIsNull(eventId, coHost.getCoHostClubId());
 		Set<UUID> removedAccountIds = new HashSet<>();
 		for (EventStaff s : removedStaff) {
-			s.leave(now);
-			staffRepository.save(s);
 			removedAccountIds.add(s.getAccountId());
 		}
 		if (!removedAccountIds.isEmpty()) {
 			for (EventSubcommittee sub : subcommitteeRepository.findByEventIdOrderByCreatedAtAscIdAsc(eventId)) {
 				if (sub.getLeadAccountId() != null && removedAccountIds.contains(sub.getLeadAccountId())) {
+					audit.record(new com.clubee.server.modules.audit.api.AuditRecord(clubId, actorId, "REVOKE_SUBCOMMITTEE_LEAD", com.clubee.server.modules.audit.api.AuditObjectType.POSITION, sub.getId().toString(), sub.getName(), Map.of("leadAccountId", sub.getLeadAccountId().toString()), null, reason));
+					positionRecorder.finishScope(clubId, actorId, sub.getId(), reason);
 					sub.clearLead();
 					subcommitteeRepository.save(sub);
 				}
 			}
 		}
+		for (EventStaff s : removedStaff) {
+			s.leave(now);
+			staffRepository.save(s);
+		}
+		coHost.remove(actorId, reason, now);
+		coHost = coHostRepository.saveAndFlush(coHost);
+		audit.record(new com.clubee.server.modules.audit.api.AuditRecord(clubId, actorId, "REMOVE_CO_HOST", com.clubee.server.modules.audit.api.AuditObjectType.CLUB, coHost.getId().toString(), coHost.getCoHostClubName(), Map.of("status", "ACCEPTED"), Map.of("status", "REMOVED"), reason));
 
 		notices.coHostRemoved(event, coHost, removedAccountIds, actorId);
 		return toCoHostResponse(coHost, staffCountsByClub(eventId), peopleOf(List.of(coHost)), false);
@@ -187,7 +197,7 @@ public class EventCoHostService {
 	@Transactional(readOnly = true)
 	public List<SharedEventResponse> listInvitations(UUID clubId, UUID viewerId) {
 		guard.requireRosterMember(clubId, viewerId);
-		if (!guard.isActiveMember(clubId, viewerId) || !guard.accessOf(clubId, viewerId).isBoardMember()) {
+		if (!guard.canScope(clubId, viewerId, "EVT-13", "CLUB", clubId)) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.cohost.forbidden.view");
 		}
 		List<EventCoHost> invitations = coHostRepository.findByCoHostClubIdOrderByInvitedAtDescIdDesc(clubId);
@@ -208,7 +218,7 @@ public class EventCoHostService {
 			}
 		}
 		Map<UUID, EventPersonRef> people = peopleOf(invitations);
-		boolean canApprove = guard.canApproveEvent(clubId, viewerId);
+		boolean canApprove = guard.canScope(clubId, viewerId, "EVT-13", "CLUB", clubId);
 		Instant now = Instant.now(clock);
 		return invitations.stream()
 			.filter(inv -> eventById.containsKey(inv.getEventId()))
@@ -224,14 +234,15 @@ public class EventCoHostService {
 	@Transactional
 	public SharedEventResponse decideInvitation(
 			UUID clubId, UUID invitationId, UUID actorId, CoHostDecisionRequest request) {
+		locks.acquire(clubId);
 		guard.requireRosterMember(clubId, actorId);
-		boolean isBoard = guard.isActiveMember(clubId, actorId) && guard.accessOf(clubId, actorId).isBoardMember();
+		boolean isBoard = guard.canScope(clubId, actorId, "EVT-13", "CLUB", clubId);
 		EventCoHost inv = coHostRepository.findByIdAndCoHostClubId(invitationId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.CO_HOST_NOT_FOUND));
 		if (!isBoard) {
 			throw new BusinessException(ErrorCode.CO_HOST_NOT_FOUND);
 		}
-		if (!guard.canApproveEvent(clubId, actorId)) {
+		if (!guard.canScope(clubId, actorId, "EVT-13", "CLUB", clubId)) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.cohost.forbidden.decide");
 		}
 		requireCoHostVersion(request == null ? null : request.version(), inv.getVersion());
@@ -271,6 +282,7 @@ public class EventCoHostService {
 			inv.decline(actorId, note, now);
 		}
 		inv = coHostRepository.saveAndFlush(inv);
+		audit.record(new com.clubee.server.modules.audit.api.AuditRecord(inv.getHostClubId(), actorId, "DECIDE_CO_HOST", com.clubee.server.modules.audit.api.AuditObjectType.CLUB, inv.getId().toString(), inv.getCoHostClubName(), Map.of("status", "SENT"), Map.of("status", inv.getStatus().name()), note));
 		notices.coHostDecided(event, inv, actorId);
 		int staffCount = staffCountsByClub(event.getId()).getOrDefault(inv.getCoHostClubId(), 0);
 		return toSharedEvent(inv, event, peopleOf(List.of(inv)), true, staffCount, now);
@@ -278,8 +290,7 @@ public class EventCoHostService {
 
 	boolean isCoHostBoardViewer(UUID eventId, UUID viewerId) {
 		for (EventCoHost ch : coHostRepository.findByEventIdAndStatus(eventId, EventCoHostStatus.ACCEPTED)) {
-			if (guard.isActiveMember(ch.getCoHostClubId(), viewerId)
-					&& guard.accessOf(ch.getCoHostClubId(), viewerId).isBoardMember()) {
+			if (guard.canScope(ch.getCoHostClubId(), viewerId, "EVT-13", "CLUB", ch.getCoHostClubId())) {
 				return true;
 			}
 		}

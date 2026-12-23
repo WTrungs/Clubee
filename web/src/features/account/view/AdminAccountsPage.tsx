@@ -1,6 +1,5 @@
 import { motion } from 'motion/react'
 import { Eye, KeyRound, Lock, LockOpen, SearchX } from 'lucide-react'
-import { memberStatusDisplay } from '@/features/account/viewModel/memberStatus'
 import { formatDate, formatDateTime } from '@/shared/format/formatDate'
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
 import { cn } from '@/shared/lib/cn'
@@ -115,26 +114,6 @@ function AccountDetail({ account, vm }: { account: AdminAccountDetail; vm: Admin
           <DetailRow label="Ngày tạo" value={formatDateTime(account.createdAt)} />
           <DetailRow label="Đăng nhập gần nhất" value={account.lastLoginAt ? formatDateTime(account.lastLoginAt) : 'Chưa đăng nhập lần nào'} />
         </dl>
-      </section>
-      <section aria-labelledby="account-clubs" className="space-y-3">
-        <h3 id="account-clubs" className="text-sm font-bold">
-          CLB đã và đang tham gia
-        </h3>
-        {account.memberships.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Chưa tham gia CLB nào.</p>
-        ) : (
-          <ul className="space-y-2">
-            {account.memberships.map((membership, index) => (
-              <li key={`${membership.clubId}-${index}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-sm">
-                <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">{membership.clubName}</span>
-                <span className="flex flex-wrap items-center gap-2 text-muted-foreground">
-                  <Badge tone={memberStatusDisplay[membership.status].tone}>{memberStatusDisplay[membership.status].label}</Badge>
-                  {membership.joinedOn && <span>{membership.leftOn ? `${formatDate(membership.joinedOn)} – ${formatDate(membership.leftOn)}` : `Từ ${formatDate(membership.joinedOn)}`}</span>}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
       </section>
       <section aria-labelledby="account-locks" className="space-y-3">
         <h3 id="account-locks" className="text-sm font-bold">

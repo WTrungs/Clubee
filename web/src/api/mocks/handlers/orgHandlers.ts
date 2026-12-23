@@ -119,19 +119,20 @@ function positionStatus(position: DbPosition): PositionStatus {
 /** Chức vụ sự kiện do module Sự kiện quản lý nên màn Cơ cấu chỉ thu hồi chức vụ thường trực; lý do thu hồi chỉ ban chủ nhiệm xem (SRS 3.5). */
 function toPosition(position: DbPosition, viewerId: string, departmentNames?: ReadonlyMap<string, string>): Position {
   const revocable = can(viewerId, position.clubId, 'ORG-12') && STANDING_ROLES.includes(position.role) && isPositionOpen(position) && revokeBlockedReason(viewerId, position) === null
+  const snapshot = positionStatus(position) === 'ENDED' ? position.assignmentSnapshot : undefined
   return {
     id: position.id,
     role: position.role,
-    roleRef: roleRefOf(position),
-    scope: scopeOf(position, departmentNames),
-    holder: personRef(position.userId),
+    roleRef: snapshot?.roleRef ?? roleRefOf(position),
+    scope: snapshot?.scope ?? scopeOf(position, departmentNames),
+    holder: snapshot?.holder ?? personRef(position.userId),
     startOn: position.startOn,
     endOn: position.endOn,
     status: positionStatus(position),
     untilHandover: position.endOn !== null && effectiveEndOf(position) === null,
     revokedOn: position.revokedAt?.slice(0, 10) ?? null,
     revokeReason: can(viewerId, position.clubId, 'ORG-03') ? position.revokeReason : null,
-    assignedBy: position.assignedBy ? personRef(position.assignedBy) : null,
+    assignedBy: snapshot?.assignedBy ?? (position.assignedBy ? personRef(position.assignedBy) : null),
     allowedActions: revocable ? ['REVOKE'] : [],
     version: position.version,
   }
@@ -415,6 +416,9 @@ export const orgHandlers = [
         : []),
     ]
     if (errors.length > 0) return problem(400, 'Thông tin gán chức vụ chưa hợp lệ.', 'VALIDATION', errors)
+    if (!target.role.permissions.every((code) => can(user.value.id, clubId, code as `${string}-${string}`, target.scopeType === 'CLUB' ? { type: 'CLUB' } : { type: 'DEPARTMENT', id: scopeId }))) {
+      return problem(400, 'Quyền của role vượt quyền hiện có của bạn ở phạm vi này.', 'VALIDATION', [{ field: 'roleId', message: 'Chọn role trong trần quyền của bạn.' }])
+    }
     const position = grantPosition({ userId: body.userId as string, clubId, role: target.kind, roleId: target.role.id, scopeId, assignedBy: user.value.id, startOn, endOn })
     notify([position.userId], {
       clubId,

@@ -53,16 +53,6 @@ function toAdminAccount(target: DbUser, adminId: string): AdminAccount {
 }
 
 function toAdminAccountDetail(target: DbUser, adminId: string): AdminAccountDetail {
-  const memberships = db.memberships
-    .filter((membership) => membership.userId === target.id && membership.status !== 'PENDING')
-    .toSorted((a, b) => (b.joinedOn ?? b.requestedAt).localeCompare(a.joinedOn ?? a.requestedAt))
-    .map((membership) => ({
-      clubId: membership.clubId,
-      clubName: db.clubs.find((club) => club.id === membership.clubId)?.name ?? 'CLB',
-      status: membership.status,
-      joinedOn: membership.joinedOn,
-      leftOn: membership.leftOn,
-    }))
   const lockHistory = db.auditLogs
     .filter((log) => log.objectType === 'ACCOUNT' && log.objectId === target.id && (log.action === 'LOCK_ACCOUNT' || log.action === 'UNLOCK_ACCOUNT'))
     .toSorted((a, b) => b.at.localeCompare(a.at))
@@ -74,7 +64,6 @@ function toAdminAccountDetail(target: DbUser, adminId: string): AdminAccountDeta
     birthDate: target.birthDate,
     avatarUrl: target.avatarUrl,
     studentInfo: studentInfoOf(target.id),
-    memberships,
     lockHistory,
   }
 }

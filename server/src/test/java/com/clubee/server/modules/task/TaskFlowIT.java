@@ -155,7 +155,8 @@ class TaskFlowIT {
 		HttpResponse<String> pdf = founder.send("GET", base + "&format=pdf", null);
 		assertThat(pdf.statusCode()).isEqualTo(400);
 		assertThat(json(pdf).path("errors").get(0).path("field").asString()).isEqualTo("format");
-		JsonNode logs = json(founder.send("GET", "/clubs/" + clubId + "/audit-logs", null)).path("content");
+		JsonNode logs = json(founder.send("GET", "/clubs/" + clubId + "/audit-logs?objectType=CLUB", null))
+			.path("content");
 		assertThat(logs.size()).isEqualTo(2);
 		assertThat(logs.get(1).toString()).contains("EXPORT_REPORT", "Timeline công việc Toàn CLB");
 		assertThat(logs.get(1).path("after").path("rows").asInt()).isEqualTo(1);

@@ -142,15 +142,22 @@ class EventReportQueryServiceTest {
 	private EventService eventService;
 
 	private EventReportQueryService service;
+	@Mock private com.clubee.server.common.security.ClubMutationLock locks;
+	@Mock private com.clubee.server.modules.org.api.EventPositionRecorder positionRecorder;
 
 	@BeforeEach
 	void setUp() {
 		Clock clock = Clock.fixed(NOW, ClockConfig.ZONE);
 		EventGuard guard = new EventGuard(membershipQuery, clubAccess, accountDirectory, clubSettingsQuery,
-			clubSummaryProvider, staffRepository);
+			clubSummaryProvider, staffRepository, (club, actor, type, scope) -> {
+				var access = clubAccess.accessOf(club, actor);
+				var codes = new java.util.HashMap<String, java.util.Set<UUID>>();
+				if (access != null) access.permissionCodes().forEach(code -> codes.put(code, java.util.Set.of(actor)));
+				return new com.clubee.server.modules.org.api.ClubPermissionResult(com.clubee.server.modules.org.api.ClubPermissionResult.Status.RESOLVED, codes);
+			});
 		eventService = new EventService(eventRepository, scheduleChangeRepository, registrationRepository,
 			coHostRepository, fileStorage, guard, new EventRolePoints(staffRepository, subcommitteeRepository, ledger),
-			notices, eventFunds, clock);
+			notices, eventFunds, clock, locks, positionRecorder);
 		service = new EventReportQueryService(eventRepository, statisticsRepository, staffRepository,
 			subcommitteeRepository, eventService, guard, clock);
 		when(clubSettingsQuery.activitySettingsOf(CLUB_ID)).thenReturn(ClubActivitySettings.DEFAULTS);

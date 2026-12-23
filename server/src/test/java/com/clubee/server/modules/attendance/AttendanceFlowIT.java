@@ -206,7 +206,8 @@ class AttendanceFlowIT {
 		assertThat(signUp("att-out-" + marker + "@example.com").send("GET", base + "/export?format=xlsx", null).body())
 			.contains("NOT_A_MEMBER");
 
-		JsonNode logs = json(founder.send("GET", "/clubs/" + clubId + "/audit-logs", null)).path("content");
+		JsonNode logs = json(founder.send("GET", "/clubs/" + clubId + "/audit-logs?objectType=ATTENDANCE", null))
+			.path("content");
 		assertThat(logs.size()).isEqualTo(2);
 		assertThat(logs.get(0).path("action").asString()).isEqualTo("EXPORT_ATTENDANCE");
 		assertThat(logs.get(0).path("after").path("format").asString()).isEqualTo("PDF");
@@ -260,7 +261,8 @@ class AttendanceFlowIT {
 		assertThat(wrongDay.statusCode()).isEqualTo(400);
 		assertThat(json(wrongDay).path("errors").get(0).path("field").asString()).isEqualTo("day");
 
-		JsonNode logs = json(founder.send("GET", "/clubs/" + clubId + "/audit-logs", null)).path("content");
+		JsonNode logs = json(founder.send("GET", "/clubs/" + clubId + "/audit-logs?objectType=ATTENDANCE", null))
+			.path("content");
 		assertThat(logs.size()).isEqualTo(1);
 		assertThat(logs.get(0).toString()).contains("EXPORT_ATTENDANCE", "Điểm danh Đêm nhạc xuất tệp ngày");
 	}
@@ -322,7 +324,8 @@ class AttendanceFlowIT {
 		assertThat(notice.path("body").asString()).isEqualTo("Vắng không phép → Đi muộn. Lý do: Đến sau 15 phút");
 		assertThat(notice.path("target").path("type").asString()).isEqualTo("SESSION");
 
-		JsonNode logs = json(founder.send("GET", "/clubs/" + clubId + "/audit-logs", null)).path("content");
+		JsonNode logs = json(founder.send("GET", "/clubs/" + clubId + "/audit-logs?objectType=ATTENDANCE", null))
+			.path("content");
 		assertThat(logs.size()).isEqualTo(1);
 		JsonNode log = logs.get(0);
 		assertThat(log.path("action").asString()).isEqualTo("ATTENDANCE_EDIT");

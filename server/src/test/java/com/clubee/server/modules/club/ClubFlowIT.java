@@ -3,15 +3,18 @@ package com.clubee.server.modules.club;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.clubee.server.TestcontainersConfig;
+import com.clubee.server.common.config.ClockConfig;
 import com.clubee.server.modules.account.entity.Account;
 import com.clubee.server.modules.account.repository.AccountRepository;
 import com.clubee.server.modules.file.service.InMemoryObjectStoreConfig;
 import com.clubee.server.modules.member.entity.Membership;
 import com.clubee.server.modules.member.repository.MembershipRepository;
+import com.clubee.server.modules.org.TestPositionFixtures;
 import com.clubee.server.modules.org.api.PositionRole;
-import com.clubee.server.modules.org.entity.PositionAssignment;
 import com.clubee.server.modules.org.entity.ScopeType;
+import com.clubee.server.modules.org.repository.ClubRoleRepository;
 import com.clubee.server.modules.org.repository.PositionAssignmentRepository;
+import com.clubee.server.modules.term.api.TermApi;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.net.CookieManager;
@@ -62,6 +65,12 @@ class ClubFlowIT {
 
 	@Autowired
 	private JdbcTemplate jdbcTemplate;
+
+	@Autowired
+	private ClubRoleRepository roleRepository;
+
+	@Autowired
+	private TermApi termApi;
 
 	@Autowired
 	private JsonMapper jsonMapper;
@@ -407,7 +416,7 @@ class ClubFlowIT {
 		assertThat(json(blocked).path("code").asString()).isEqualTo("CLUB_HAS_OPEN_EVENTS");
 		assertThat(json(blocked).path("detail").asString())
 			.isEqualTo("Còn 1 sự kiện chưa đóng nên chưa giải thể được CLB: Hội chợ hoa.");
-		assertThat(json(founder.send("GET", "/clubs/" + clubId + "/audit-logs", null)).path("totalElements").asInt())
+		assertThat(json(founder.send("GET", "/clubs/" + clubId + "/audit-logs?objectType=CLUB", null)).path("totalElements").asInt())
 			.isZero();
 
 		String eventPath = "/clubs/" + clubId + "/events/" + event.path("id").asString();
@@ -421,8 +430,9 @@ class ClubFlowIT {
 		assertThat(json(unsettled).path("detail").asString()).endsWith("Hội chợ hoa.");
 		UUID founderId = accountRepository.findByEmailIgnoreCase("end-" + marker + "@example.com").orElseThrow()
 			.getId();
-		positionRepository.saveAndFlush(PositionAssignment.scopedPosition(UUID.fromString(clubId), founderId,
-			PositionRole.TREASURER, ScopeType.CLUB, UUID.fromString(clubId), LocalDate.now(), null, founderId));
+		positionRepository.saveAndFlush(TestPositionFixtures.standing(jdbcTemplate, roleRepository, termApi,
+			UUID.fromString(clubId), founderId, PositionRole.TREASURER, ScopeType.CLUB, UUID.fromString(clubId),
+			LocalDate.now(ClockConfig.ZONE)));
 		String fundPath = "/clubs/" + clubId + "/funds/"
 			+ json(founder.send("GET", eventPath, null)).path("fundId").asString();
 		assertThat(json(founder.send("GET", fundPath, null)).path("refundOnly").asBoolean()).isTrue();
@@ -455,7 +465,7 @@ class ClubFlowIT {
 		addMember(clubId, memberEmail);
 
 		jdbcTemplate.execute(
-			"ALTER TABLE audit_log ADD CONSTRAINT audit_log_blocked_ck CHECK (club_id <> '" + clubId + "')");
+			"ALTER TABLE audit_log ADD CONSTRAINT audit_log_blocked_ck CHECK (club_id <> '" + clubId + "') NOT VALID");
 		try {
 			assertThat(founder.send("POST", "/clubs/" + clubId + "/transitions", """
 				{"action": "SUSPEND", "reason": "Lý do đủ dài", "version": %d}

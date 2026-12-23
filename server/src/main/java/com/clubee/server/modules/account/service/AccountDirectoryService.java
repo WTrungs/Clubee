@@ -39,6 +39,13 @@ class AccountDirectoryService implements AccountDirectory {
 
 	@Override
 	@Transactional(readOnly = true)
+	public boolean isActiveAdministrator(UUID accountId) {
+		return accountRepository.findById(accountId)
+			.filter(account -> account.getStatus() == AccountStatus.ACTIVE && account.getAccountType() == AccountType.ADMIN).isPresent();
+	}
+
+	@Override
+	@Transactional(readOnly = true)
 	public Optional<UUID> findActiveUserIdByEmail(String email) {
 		if (email == null || email.isBlank()) {
 			return Optional.empty();

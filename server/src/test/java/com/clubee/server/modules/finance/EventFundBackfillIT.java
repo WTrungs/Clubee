@@ -36,7 +36,7 @@ class EventFundBackfillIT {
 
 	@Test
 	void approvedEventsGetAFundAndFinishedOnesGetItSettled() {
-		migrateTo("32");
+		migrateTo("41");
 		List<String> open = List.of("APPROVED", "REGISTRATION_OPEN", "ONGOING", "ENDED");
 		open.forEach(status -> insertEvent(status, status, null));
 		insertEvent("CLOSED", "CLOSED", null);
@@ -47,7 +47,7 @@ class EventFundBackfillIT {
 		insertEvent("CANCELLED after DRAFT", "CANCELLED", "DRAFT");
 		insertEvent("CANCELLED long ago", "CANCELLED", null);
 
-		migrateTo("33");
+		migrateTo("42");
 
 		assertThat(fundsWhere("fund.status = 'OPEN' AND fund.settled_at IS NULL"))
 			.containsExactlyInAnyOrderElementsOf(open);

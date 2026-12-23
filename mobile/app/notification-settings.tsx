@@ -22,6 +22,7 @@ export default function NotificationSettingsScreen() {
   const queryClient = useQueryClient()
   const [draft, setDraft] = useState<NotificationChannelPreference[]>([])
   const [dirty, setDirty] = useState(false)
+  const [baseVersion, setBaseVersion] = useState<number | null>(null)
   const [pushStatus, setPushStatus] = useState<PushRegistrationState | null>(null)
 
   const prefsQuery = useQuery({
@@ -43,22 +44,25 @@ export default function NotificationSettingsScreen() {
     mutationFn: () =>
       notificationRepository.updatePreferences({
         categories: draft,
-        version: prefsQuery.data?.version ?? 0,
+        version: baseVersion ?? prefsQuery.data?.version ?? 0,
       }),
     onSuccess: (updated) => {
       queryClient.setQueryData(['notifications', 'preferences'], updated)
       setDraft(updated.categories)
       setDirty(false)
+      setBaseVersion(null)
       toast.success('Đã lưu tùy chọn thông báo.')
     },
     onError: (err) => {
       toast.error(getErrorMessage(err))
       void prefsQuery.refetch()
       setDirty(false)
+      setBaseVersion(null)
     },
   })
 
   const toggle = (index: number, channel: 'email' | 'push', value: boolean) => {
+    if (baseVersion === null) setBaseVersion(prefsQuery.data?.version ?? 0)
     setDraft((prev) => prev.map((item, i) => (i === index ? { ...item, [channel]: value } : item)))
     setDirty(true)
   }

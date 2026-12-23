@@ -3,6 +3,7 @@ package com.clubee.server.modules.account;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.clubee.server.TestcontainersConfig;
+import com.clubee.server.modules.account.dto.NotificationCategory;
 import com.clubee.server.modules.account.entity.Account;
 import com.clubee.server.modules.account.repository.AccountRepository;
 import com.clubee.server.modules.account.service.PasswordService;
@@ -19,6 +20,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.Arrays;
+import java.util.stream.Collectors;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.IntStream;
@@ -53,6 +56,95 @@ class AccountFlowIT {
 	private final CookieManager cookies = new CookieManager();
 
 	private final HttpClient client = HttpClient.newBuilder().cookieHandler(cookies).build();
+
+	@Test
+	void administratorManagesAccountsAndLockedSessionStopsWorking() throws Exception {
+		send("GET", "/me", null);
+		assertThat(send("POST", "/auth/register", """
+			{"fullName":"Quản trị","email":"acc-admin@example.com","password":"matkhau123"}
+			""").statusCode()).isEqualTo(201);
+		assertThat(send("POST", "/auth/email-verifications/" + mailedToken("acc-admin@example.com", "verify-email")
+			+ "/completion", null).statusCode()).isEqualTo(204);
+		Account administrator = accountRepository.findByEmailIgnoreCase("acc-admin@example.com").orElseThrow();
+		administrator.grantAdmin();
+		accountRepository.saveAndFlush(administrator);
+		assertThat(send("POST", "/auth/login", """
+			{"email":"acc-admin@example.com","password":"matkhau123"}
+			""").statusCode()).isEqualTo(200);
+
+		AccountFlowIT member = new AccountFlowIT();
+		member.port = port;
+		member.jsonMapper = jsonMapper;
+		member.send("GET", "/me", null);
+		assertThat(member.send("POST", "/auth/register", """
+			{"fullName":"Trần Quân","email":"acc-target@example.com","password":"matkhau123"}
+			""").statusCode()).isEqualTo(201);
+		assertThat(member.send("POST", "/auth/email-verifications/" + mailedToken("acc-target@example.com", "verify-email")
+			+ "/completion", null).statusCode()).isEqualTo(204);
+		assertThat(member.send("POST", "/auth/login", """
+			{"email":"acc-target@example.com","password":"matkhau123"}
+			""").statusCode()).isEqualTo(200);
+		assertThat(member.send("GET", "/admin/accounts", null).statusCode()).isEqualTo(403);
+		var list = json(send("GET", "/admin/accounts?q=acc-target", null));
+		assertThat(list.path("totalElements").asInt()).isEqualTo(1);
+		var item = list.path("content").get(0);
+		String id = item.path("id").asString();
+		long version = item.path("version").asLong();
+		var detail = json(send("GET", "/admin/accounts/" + id, null));
+		assertThat(detail.path("id").asString()).isEqualTo(id);
+		assertThat(detail.path("email").asString()).isEqualTo("acc-target@example.com");
+		assertThat(detail.has("memberships")).isFalse();
+		String lock = "{\"action\":\"LOCK\",\"reason\":\"Vi phạm nội quy\",\"version\":" + version + "}";
+		var locked = send("POST", "/admin/accounts/" + id + "/transitions", lock);
+		assertThat(locked.statusCode()).isEqualTo(200);
+		assertThat(json(locked).path("status").asString()).isEqualTo("LOCKED");
+		assertThat(send("POST", "/admin/accounts/" + id + "/transitions", lock).statusCode()).isEqualTo(409);
+		long nextVersion = json(locked).path("version").asLong();
+		var unlocked = send("POST", "/admin/accounts/" + id + "/transitions",
+			"{\"action\":\"UNLOCK\",\"reason\":\"Đã xác minh\",\"version\":" + nextVersion + "}");
+		assertThat(unlocked.statusCode()).isEqualTo(200);
+		assertThat(member.send("GET", "/me", null).statusCode()).isEqualTo(401);
+		assertThat(send("POST", "/admin/accounts/" + id + "/password-reset-links", null).statusCode()).isEqualTo(202);
+		assertThat(json(send("GET", "/admin/accounts/" + id, null)).path("lockHistory").size()).isEqualTo(2);
+		assertThat(json(send("GET", "/admin/metrics", null)).path("systemErrorsLast24h").isNull()).isTrue();
+		jdbcTemplate.update("UPDATE system_error_observation_start SET started_at = CURRENT_TIMESTAMP - INTERVAL '25 hours' WHERE id = 1");
+		try {
+			org.slf4j.LoggerFactory.getLogger(AccountFlowIT.class).error("Synthetic system error for metric verification");
+			assertThat(json(send("GET", "/admin/metrics", null)).path("systemErrorsLast24h").asLong()).isGreaterThanOrEqualTo(1);
+		}
+		finally {
+			jdbcTemplate.update("UPDATE system_error_observation_start SET started_at = CURRENT_TIMESTAMP WHERE id = 1");
+		}
+	}
+
+	@Test
+	void notificationPreferencesPersistAndRejectStaleWrites() throws Exception {
+		assertThat(send("GET", "/me/notification-preferences", null).statusCode()).isEqualTo(401);
+		assertThat(send("POST", "/auth/register", """
+			{"fullName":"Nguyễn Tâm","email":"notification-flow@example.com","password":"matkhau123"}
+			""").statusCode()).isEqualTo(201);
+		assertThat(send("POST", "/auth/email-verifications/" + mailedToken("notification-flow@example.com", "verify-email")
+			+ "/completion", null).statusCode()).isEqualTo(204);
+		assertThat(send("POST", "/auth/login", """
+			{"email":"notification-flow@example.com","password":"matkhau123"}
+			""").statusCode()).isEqualTo(200);
+		var initial = json(send("GET", "/me/notification-preferences", null));
+		assertThat(initial.path("version").asInt()).isZero();
+		assertThat(initial.path("categories").size()).isEqualTo(10);
+		String categories = Arrays.stream(NotificationCategory.values())
+			.map(category -> "{\"category\":\"" + category + "\",\"email\":"
+				+ (category != NotificationCategory.TASK) + ",\"push\":true}")
+			.collect(Collectors.joining(",", "[", "]"));
+		String body = "{\"categories\":" + categories + ",\"version\":0}";
+		assertThat(send("PUT", "/me/notification-preferences", body, null).statusCode()).isEqualTo(403);
+		var updated = send("PUT", "/me/notification-preferences", body);
+		assertThat(updated.statusCode()).isEqualTo(200);
+		assertThat(json(updated).path("version").asInt()).isEqualTo(1);
+		assertThat(send("PUT", "/me/notification-preferences", body).statusCode()).isEqualTo(409);
+		var persisted = json(send("GET", "/me/notification-preferences", null));
+		assertThat(persisted.path("version").asInt()).isEqualTo(1);
+		assertThat(persisted.path("categories").get(1).path("email").asBoolean()).isFalse();
+	}
 
 	@Test
 	void registerLoginMeLogout() throws Exception {

@@ -39,7 +39,8 @@ class EventNoticeGuard implements NotificationTargetGuard {
 	@Override
 	public Optional<String> denialOf(UUID accountId, NotificationTarget target) {
 		if (target.type() == NotificationTargetType.EVENT_SHARED) {
-			return target.clubId() == null || guard.isBoardMember(target.clubId(), accountId) ? Optional.empty()
+			UUID clubId = target.clubId();
+			return clubId == null || guard.canScope(clubId, accountId, "EVT-13", "CLUB", clubId) ? Optional.empty()
 				: Optional.of(SHARED_HIDDEN);
 		}
 		return QueryParams.uuid(target.id())
