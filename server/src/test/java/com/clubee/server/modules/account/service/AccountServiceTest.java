@@ -71,7 +71,7 @@ class AccountServiceTest {
 
 	@Test
 	void authenticateRejectsUnknownEmail() {
-		when(accountRepository.findByEmailIgnoreCase("an@example.com")).thenReturn(Optional.empty());
+		when(accountRepository.findForUpdateByEmailIgnoreCase("an@example.com")).thenReturn(Optional.empty());
 
 		assertError(() -> accountService.authenticate("an@example.com", PASSWORD), ErrorCode.BAD_CREDENTIALS);
 	}
@@ -117,7 +117,7 @@ class AccountServiceTest {
 	private Account givenAccount(AccountStatus status) {
 		Account account = Account.register("an@example.com", "Nguyễn An", passwordEncoder.encode(PASSWORD));
 		ReflectionTestUtils.setField(account, "status", status);
-		when(accountRepository.findByEmailIgnoreCase("an@example.com")).thenReturn(Optional.of(account));
+		when(accountRepository.findForUpdateByEmailIgnoreCase("an@example.com")).thenReturn(Optional.of(account));
 		return account;
 	}
 

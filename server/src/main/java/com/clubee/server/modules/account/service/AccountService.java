@@ -61,7 +61,7 @@ public class AccountService {
 
 	@Transactional
 	public Account authenticate(String email, String password) {
-		Optional<Account> found = accountRepository.findByEmailIgnoreCase(normalizeEmail(email));
+		Optional<Account> found = accountRepository.findForUpdateByEmailIgnoreCase(normalizeEmail(email));
 		boolean passwordMatches = matches(password, found.map(Account::getPasswordHash).orElse(unknownAccountHash));
 		if (found.isEmpty() || !passwordMatches) {
 			throw new BusinessException(ErrorCode.BAD_CREDENTIALS);
