@@ -1,4 +1,5 @@
 import { vnDayAt } from './mockTime'
+import type { PresidencyTransferRequest } from '@/features/account/model/presidencyTransferTypes'
 import type { DbAuditLog } from './mockAudit'
 import { seedPersonnelChanges, type DbPersonnelChange } from './personnelRules'
 import { createAdvanceSeed, type DbAdvance } from './seed/advanceSeed'
@@ -89,6 +90,7 @@ export interface DbBacklogItem {
 }
 
 export interface MockDb {
+  presidencyTransferRequests: PresidencyTransferRequest[]
   users: DbUser[]
   clubs: DbClub[]
   terms: DbTerm[]
@@ -154,6 +156,7 @@ export function createSeed(): MockDb {
   const departments = createDepartmentSeed()
   const memberships = createMembershipSeed()
   const seed: MockDb = {
+    presidencyTransferRequests: [],
     users,
     clubs: createClubSeed(),
     terms: createTermSeed(),

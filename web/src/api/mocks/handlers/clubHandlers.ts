@@ -45,6 +45,7 @@ import { judgesAnyRecruitment } from '../mockScorecards'
 
 function clubActionsFor(userId: string, clubId: string): ClubAction[] {
   const actions: ClubAction[] = []
+  if (membershipOf(userId, clubId)?.status === 'ACTIVE') actions.push('REQUEST_PRESIDENCY_TRANSFER')
   if (can(userId, clubId, 'EVT-01')) actions.push('CREATE_EVENT')
   if (canAny(userId, clubId, ['MEM-02', 'MEM-03', 'MEM-05', 'MEM-06', 'MEM-07', 'MEM-08', 'MEM-09', 'MEM-10'])) actions.push('MANAGE_MEMBERS')
   if (can(userId, clubId, 'REC-01')) actions.push('MANAGE_RECRUITMENT')

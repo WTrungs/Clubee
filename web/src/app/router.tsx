@@ -71,6 +71,7 @@ export const router = createBrowserRouter([
                 element: <AdminOnly />,
                 children: [
                   { path: '/admin', lazy: () => import('@/features/account/view/AdminMetricsPage').then((module) => ({ Component: module.AdminMetricsPage })) },
+                  { path: '/admin/presidency-transfer-requests', lazy: () => import('@/features/account/view/PresidencyTransfersPage').then((module) => ({ Component: module.PresidencyTransfersPage })) },
                   {
                     path: '/admin/accounts',
                     lazy: () => import('@/features/account/view/AdminAccountsPage').then((module) => ({ Component: module.AdminAccountsPage })),

@@ -51,6 +51,7 @@ import { taskPath } from "@/features/task/viewModel/taskPaths";
 import { useReturnState } from "@/shared/hooks/useReturnNavigation";
 import { useClubOverviewViewModel } from "../viewModel/useClubOverviewViewModel";
 import { ClubAboutPanel } from "./ClubAboutPanel";
+import { RequestPresidencyTransfer } from "@/features/account/view/RequestPresidencyTransfer";
 import { ClubProfileSheet } from "./ClubProfileSheet";
 import { ClubSettingsSheet } from "./ClubSettingsSheet";
 import { ClubCover } from "./ClubCover";
@@ -458,6 +459,7 @@ export function ClubOverviewPage() {
       </div>
 
       <ClubAboutPanel club={club} />
+      <RequestPresidencyTransfer />
       <ClubProfileSheet open={vm.profileOpen} onClose={vm.closeProfile} />
       <ClubSettingsSheet open={vm.settingsOpen} onClose={vm.closeSettings} />
       <ComposeAnnouncementSheet

@@ -6,7 +6,7 @@ const clubLabels = (sections: ReturnType<typeof buildNavigation>) => sections.sl
 
 describe('buildNavigation', () => {
   it('gives an admin only the admin area, never personal or club items (SRS 3.4)', () => {
-    expect(labels(buildNavigation('c-guitar', 'CLB Guitar Sinh viên', 'ADMIN'))).toEqual([['Quản trị hệ thống', ['Số liệu', 'Tài khoản', 'CLB']]])
+    expect(labels(buildNavigation('c-guitar', 'CLB Guitar Sinh viên', 'ADMIN'))).toEqual([['Quản trị hệ thống', ['Số liệu', 'Tài khoản', 'CLB', 'Chuyển quyền chủ nhiệm']]])
   })
 
   it('gives a member the personal items, plus the club items when a club is open', () => {
