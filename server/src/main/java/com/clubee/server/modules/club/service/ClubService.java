@@ -79,8 +79,14 @@ public class ClubService {
 	}
 
 	Club establish(UUID founderId, String name, String shortName, String field, String description) {
+		return establish(founderId, name, shortName, field, description, LocalDate.now(clock));
+	}
+
+	Club establish(UUID founderId, String name, String shortName, String field, String description,
+		LocalDate foundedOn) {
 		LocalDate today = LocalDate.now(clock);
-		Club club = clubRepository.saveAndFlush(Club.found(name, shortName, field, description, today));
+		LocalDate effectiveFoundedOn = foundedOn != null ? foundedOn : today;
+		Club club = clubRepository.saveAndFlush(Club.found(name, shortName, field, description, effectiveFoundedOn));
 		settingsRepository.saveAndFlush(ClubSettings.defaults(club.getId()));
 		membershipProvisioning.addFounder(club.getId(), founderId, today);
 		TermView term = termApi.startFirstTerm(club.getId(), today, founderId);

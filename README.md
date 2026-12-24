@@ -87,7 +87,7 @@ Email đã có trong database thì được giữ nguyên. Đổi `DEMO_PASSWORD
 | CLB mẫu | Chủ nhiệm |
 |---|---|
 | CLB Guitar Sinh viên | `anh.nguyen@demo.test` |
-| CLB Tiếng Anh Giao tiếp | `bao.tran@demo.test` |
-| Đội Tình nguyện Xanh | `ha.le@demo.test` |
+| CLB Tiếng Anh Giao tiếp | `tu.chau@demo.test` |
+| Đội Tình nguyện Xanh | `tam.duong@demo.test` |
 
-CLB mẫu được nhận diện theo tên: CLB đã có thì được giữ nguyên, CLB đã đổi tên thì CLB mẫu được tạo lại. Chưa có tài khoản chủ nhiệm thì CLB đó được bỏ qua.
+CLB mẫu được nhận diện theo tên: CLB đã có thì được giữ nguyên, CLB đã đổi tên thì CLB mẫu được tạo lại. Chưa có tài khoản chủ nhiệm thì CLB đó được bỏ qua. Khi chạy profile `dev`, `SeedRunner` tự tạo thêm dữ liệu mẫu cho nhiệm kỳ, ban chuyên môn, thành viên, chức vụ/role/nhóm quyền, tin tức, sự kiện (kèm ảnh bìa), buổi sinh hoạt & điểm danh, công việc & timeline, tài sản & phiếu mượn, quỹ/thu chi/đóng quỹ/tạm ứng, điểm đóng góp, tài liệu, thông báo và nhật ký (idempotent khi khởi động lại).

@@ -47,4 +47,24 @@ public class Membership extends BaseEntity {
 		return membership;
 	}
 
+	public static Membership of(UUID clubId, UUID accountId, MemberStatus status, LocalDate joinedOn,
+		LocalDate leftOn, UUID mainDepartmentId) {
+		Membership membership = new Membership();
+		membership.clubId = clubId;
+		membership.accountId = accountId;
+		membership.status = status;
+		membership.joinedOn = joinedOn;
+		membership.leftOn = leftOn;
+		membership.mainDepartmentId = mainDepartmentId;
+		return membership;
+	}
+
+	public void assignMainDepartment(UUID departmentId) {
+		this.mainDepartmentId = departmentId;
+	}
+
+	public void backdateJoinedOn(LocalDate joinedOn) {
+		this.joinedOn = joinedOn;
+	}
+
 }

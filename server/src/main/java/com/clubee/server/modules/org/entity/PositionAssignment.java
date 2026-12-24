@@ -117,6 +117,11 @@ public class PositionAssignment extends BaseEntity {
 		this.termId = Objects.requireNonNull(termId);
 	}
 
+	public void adjustPeriod(LocalDate startOn, LocalDate endOn) {
+		this.startOn = Objects.requireNonNull(startOn);
+		this.endOn = Objects.requireNonNull(endOn);
+	}
+
 	public void revoke(LocalDate lastEffectiveOn, Instant recordedAt, String reason) {
 		Objects.requireNonNull(lastEffectiveOn);
 		Objects.requireNonNull(recordedAt);

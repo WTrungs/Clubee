@@ -32,6 +32,8 @@ public interface ClubRepository extends Repository<Club, UUID> {
 
 	boolean existsByName(String name);
 
+	Optional<Club> findByName(String name);
+
 	@Query("""
 		select c from Club c
 		where c.status = :status

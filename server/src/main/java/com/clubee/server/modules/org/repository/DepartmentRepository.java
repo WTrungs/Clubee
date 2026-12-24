@@ -10,6 +10,7 @@ import org.springframework.data.repository.Repository;
 
 public interface DepartmentRepository extends Repository<Department, UUID> {
 	Department saveAndFlush(Department department);
+	List<Department> findByClubId(UUID clubId);
 	List<Department> findByClubIdAndIdIn(UUID clubId, Collection<UUID> ids);
 	List<Department> findByClubIdAndStatus(UUID clubId, DepartmentStatus status);
 	Optional<Department> findByIdAndClubId(UUID id, UUID clubId);

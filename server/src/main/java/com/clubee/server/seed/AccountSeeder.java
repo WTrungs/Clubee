@@ -4,9 +4,13 @@ import com.clubee.server.modules.account.api.AccountProvisioning;
 import com.clubee.server.modules.account.api.NewAccount;
 import com.clubee.server.modules.account.api.NewAccount.Kind;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
@@ -22,62 +26,94 @@ public class AccountSeeder {
 	private static final int PASSWORD_MAX_BYTES = 72;
 
 	private static final List<DemoAccount> ACCOUNTS = List.of(
-		member("anh.nguyen@demo.test", "Nguyễn Minh Anh"),
-		member("bao.tran@demo.test", "Trần Quốc Bảo"),
-		member("ha.le@demo.test", "Lê Thu Hà"),
-		member("huy.pham@demo.test", "Phạm Gia Huy"),
-		member("mai.vo@demo.test", "Võ Ngọc Mai"),
-		member("linh.dang@demo.test", "Đặng Khánh Linh"),
-		member("long.bui@demo.test", "Bùi Đức Long"),
-		member("vy.hoang@demo.test", "Hoàng Thảo Vy"),
-		member("nam.do@demo.test", "Đỗ Nhật Nam"),
-		member("tram.ngo@demo.test", "Ngô Bảo Trâm"),
-		member("kiet.ly@demo.test", "Lý Tuấn Kiệt"),
-		member("yen.trinh@demo.test", "Trịnh Hải Yến"),
-		member("khoa.phan@demo.test", "Phan Anh Khoa"),
-		member("thao.mai@demo.test", "Mai Phương Thảo"),
-		member("tu.chau@demo.test", "Châu Minh Tú"),
-		member("tam.duong@demo.test", "Dương Thanh Tâm"),
-		member("son.ta@demo.test", "Tạ Hồng Sơn"),
-		member("ngoc.kha@demo.test", "Kha Bảo Ngọc"),
-		member("hieu.luong@demo.test", "Lương Trung Hiếu"),
-		member("quan.truong@demo.test", "Trương Minh Quân"),
-		member("phuong.lam@demo.test", "Lâm Thu Phương"),
-		member("dat.ho@demo.test", "Hồ Tấn Đạt"),
-		new DemoAccount("admin@demo.test", "Quản trị hệ thống", Kind.ADMIN),
-		new DemoAccount("khanh.vuong@demo.test", "Vương Gia Khánh", Kind.LOCKED_USER),
-		new DemoAccount("lan.to@demo.test", "Tô Ngọc Lan", Kind.UNVERIFIED_USER));
+		member(SeedKeys.EMAIL_ANH, "Nguyễn Minh Anh", 0),
+		member(SeedKeys.EMAIL_BAO, "Trần Quốc Bảo", 1),
+		member(SeedKeys.EMAIL_HA, "Lê Thu Hà", 2),
+		member(SeedKeys.EMAIL_HUY, "Phạm Gia Huy", 3),
+		member(SeedKeys.EMAIL_MAI, "Võ Ngọc Mai", 4),
+		member(SeedKeys.EMAIL_LINH, "Đặng Khánh Linh", 5),
+		member(SeedKeys.EMAIL_LONG, "Bùi Đức Long", 6),
+		member(SeedKeys.EMAIL_VY, "Hoàng Thảo Vy", 7),
+		member(SeedKeys.EMAIL_NAM, "Đỗ Nhật Nam", 8),
+		member(SeedKeys.EMAIL_TRAM, "Ngô Bảo Trâm", 9),
+		member(SeedKeys.EMAIL_KIET, "Lý Tuấn Kiệt", 10),
+		member(SeedKeys.EMAIL_YEN, "Trịnh Hải Yến", 11),
+		member(SeedKeys.EMAIL_KHOA, "Phan Anh Khoa", 12),
+		member(SeedKeys.EMAIL_THAO, "Mai Phương Thảo", 13),
+		member(SeedKeys.EMAIL_TU, "Châu Minh Tú", 14),
+		member(SeedKeys.EMAIL_TAM, "Dương Thanh Tâm", 15),
+		member(SeedKeys.EMAIL_SON, "Tạ Hồng Sơn", 16),
+		member(SeedKeys.EMAIL_NGOC, "Kha Bảo Ngọc", 17),
+		member(SeedKeys.EMAIL_HIEU, "Lương Trung Hiếu", 18),
+		member(SeedKeys.EMAIL_QUAN, "Trương Minh Quân", 19),
+		member(SeedKeys.EMAIL_PHUONG, "Lâm Thu Phương", 20),
+		member(SeedKeys.EMAIL_DAT, "Hồ Tấn Đạt", 21),
+		new DemoAccount(SeedKeys.EMAIL_ADMIN, "Quản trị hệ thống", Kind.ADMIN, null, null, -1, 9),
+		new DemoAccount(SeedKeys.EMAIL_KHANH, "Vương Gia Khánh", Kind.LOCKED_USER, null, null, -90, 21),
+		new DemoAccount(SeedKeys.EMAIL_LAN, "Tô Ngọc Lan", Kind.UNVERIFIED_USER, null, null, null, 0));
 
 	private final AccountProvisioning accountProvisioning;
 
+	private final SeedClock seedClock;
+
 	private final String password;
 
-	public AccountSeeder(AccountProvisioning accountProvisioning, @Value("${clubee.seed.password:}") String password) {
+	@Autowired
+	public AccountSeeder(AccountProvisioning accountProvisioning, SeedClock seedClock,
+		@Value("${clubee.seed.password:}") String password) {
 		this.accountProvisioning = accountProvisioning;
+		this.seedClock = seedClock;
 		this.password = password;
 	}
 
+	public AccountSeeder(AccountProvisioning accountProvisioning, String password) {
+		this(accountProvisioning, new SeedClock(Clock.systemUTC()), password);
+	}
+
 	public void seed() {
+		seed(new SeedContext());
+	}
+
+	public boolean seed(SeedContext context) {
 		if (password.isBlank()) {
 			log.warn("Bỏ qua seed tài khoản vì chưa đặt DEMO_PASSWORD");
-			return;
+			return false;
 		}
 		if (password.length() < PASSWORD_MIN_LENGTH
 			|| password.getBytes(StandardCharsets.UTF_8).length > PASSWORD_MAX_BYTES) {
 			throw new IllegalStateException("DEMO_PASSWORD phải có ít nhất 8 ký tự và tối đa 72 byte");
 		}
-		long created = ACCOUNTS.stream()
-			.filter(account -> accountProvisioning.createIfMissing(
-				new NewAccount(account.email(), account.fullName(), password, account.kind())))
-			.count();
+		long created = 0;
+		for (DemoAccount account : ACCOUNTS) {
+			Instant lastLogin = account.lastLoginOffsetDays() == null ? null
+				: seedClock.dayAt(account.lastLoginOffsetDays(), account.lastLoginHour());
+			if (accountProvisioning.createIfMissing(new NewAccount(account.email(), account.fullName(), password,
+				account.kind(), account.phone(), account.birthDate(), lastLogin))) {
+				created++;
+			}
+			accountProvisioning.findIdByEmail(account.email())
+				.ifPresent(id -> context.putAccount(account.email(), id));
+		}
 		log.info("Seed tài khoản: tạo mới {}/{}", created, ACCOUNTS.size());
+		return true;
 	}
 
-	private static DemoAccount member(String email, String fullName) {
-		return new DemoAccount(email, fullName, Kind.ACTIVE_USER);
+	private static DemoAccount member(String email, String fullName, int index) {
+		String phone = String.format("0900000%03d", 101 + index);
+		LocalDate birthDate = LocalDate.of(2003 + (index % 4), 1 + (index % 12), 5 + (index % 20));
+		int lastLoginOffset = SeedKeys.EMAIL_TAM.equals(email) ? -45 : -(index % 6);
+		int lastLoginHour = SeedKeys.EMAIL_TAM.equals(email) ? 20 : 8 + (index % 10);
+		return new DemoAccount(email, fullName, Kind.ACTIVE_USER, phone, birthDate, lastLoginOffset, lastLoginHour);
 	}
 
-	private record DemoAccount(String email, String fullName, Kind kind) {
+	private record DemoAccount(
+		String email,
+		String fullName,
+		Kind kind,
+		String phone,
+		LocalDate birthDate,
+		Integer lastLoginOffsetDays,
+		int lastLoginHour) {
 	}
 
 }

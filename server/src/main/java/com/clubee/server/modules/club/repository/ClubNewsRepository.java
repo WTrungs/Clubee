@@ -17,6 +17,8 @@ public interface ClubNewsRepository extends Repository<ClubNews, UUID> {
 
 	ClubNews saveAndFlush(ClubNews news);
 
+	boolean existsByClubIdAndTitle(UUID clubId, String title);
+
 	Optional<ClubNews> findByIdAndClubId(UUID id, UUID clubId);
 
 	@Lock(LockModeType.PESSIMISTIC_WRITE)

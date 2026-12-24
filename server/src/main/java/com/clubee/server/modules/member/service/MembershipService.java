@@ -127,6 +127,45 @@ class MembershipService implements MembershipQuery, MembershipProvisioning {
 		return toView(membershipRepository.saveAndFlush(Membership.founder(clubId, accountId, joinedOn)));
 	}
 
+	@Override
+	@Transactional
+	public UUID createIfMissing(UUID clubId, UUID accountId, MemberStatus status, LocalDate joinedOn, LocalDate leftOn,
+		UUID mainDepartmentId) {
+		clubMutationLock.acquire(clubId);
+		if (status == MemberStatus.LEFT) {
+			Optional<Membership> existingLeft = membershipRepository.findByAccountId(accountId).stream()
+				.filter(item -> item.getClubId().equals(clubId) && item.getStatus() == MemberStatus.LEFT)
+				.findFirst();
+			if (existingLeft.isPresent()) {
+				return existingLeft.get().getId();
+			}
+			return membershipRepository
+				.saveAndFlush(Membership.of(clubId, accountId, MemberStatus.LEFT, joinedOn, leftOn, mainDepartmentId))
+				.getId();
+		}
+		Optional<Membership> existing = membershipRepository.findByClubIdAndAccountIdAndStatusNot(clubId, accountId,
+			MemberStatus.LEFT);
+		if (existing.isPresent()) {
+			Membership current = existing.get();
+			boolean changed = false;
+			if (mainDepartmentId != null && current.getMainDepartmentId() == null) {
+				current.assignMainDepartment(mainDepartmentId);
+				changed = true;
+			}
+			if (joinedOn != null && current.getJoinedOn() != null && joinedOn.isBefore(current.getJoinedOn())) {
+				current.backdateJoinedOn(joinedOn);
+				changed = true;
+			}
+			if (changed) {
+				membershipRepository.saveAndFlush(current);
+			}
+			return current.getId();
+		}
+		return membershipRepository
+			.saveAndFlush(Membership.of(clubId, accountId, status, joinedOn, null, mainDepartmentId))
+			.getId();
+	}
+
 	private static MembershipView toView(Membership membership) {
 		return new MembershipView(membership.getId(), membership.getClubId(), membership.getAccountId(),
 			membership.getStatus(), membership.getJoinedOn(), membership.getMainDepartmentId());
