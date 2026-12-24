@@ -280,14 +280,17 @@ paths:
                 items: { $ref: '#/components/schemas/SchoolLocation' }
   /clubs/{clubId}/presidency-transfer-requests:
     post:
-      x-planned: true
       tags: [ACC]
       operationId: requestPresidencyTransfer
       summary: Yêu cầu chuyển quyền chủ nhiệm cưỡng chế (FR-ACC-08)
       description: |
         Thành viên Chính thức của CLB gửi yêu cầu kèm lý do. Chỉ đủ điều kiện khi mọi người đang giữ role có cả quyền
         Sửa role và Gán chức vụ không đăng nhập quá 30 ngày; người chưa từng đăng nhập được tính từ lúc tạo tài khoản.
-        Không xác định được người giữ quyền thì chặn và yêu cầu kiểm tra dữ liệu. Phần thực thi chờ MEM, ORG và NOT.
+        Hai quyền phải nằm trong cùng role và có hiệu lực ở phạm vi CLB. Đúng 30 ngày chưa đủ điều kiện.
+        Không xác định được người giữ quyền hoặc nhóm rỗng thì chặn và yêu cầu kiểm tra dữ liệu.
+        Lỗi: 400 VALIDATION (lý do sau trim từ 5 đến 500 ký tự); 403 ADMIN_ACCOUNT;
+        404 CLUB_NOT_FOUND; 422 PRESIDENCY_OFFICIAL_REQUIRED, PRESIDENCY_TRANSFER_TOO_EARLY,
+        ORG_DATA_INCONSISTENT, CLUB_DISSOLVED.
       security:
         - sessionCookie: []
           csrfHeader: []
@@ -304,7 +307,7 @@ paths:
               type: object
               required: [reason]
               properties:
-                reason: { type: string, minLength: 1 }
+                reason: { type: string, minLength: 5, maxLength: 500 }
       responses:
         '201':
           description: Yêu cầu đã được ghi nhận và chờ admin xử lý.
@@ -314,14 +317,14 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/UnprocessableEntity' }
   /admin/presidency-transfer-requests:
     get:
-      x-planned: true
       tags: [ACC]
       operationId: listPresidencyTransferRequests
       summary: Yêu cầu chuyển quyền chủ nhiệm chờ xử lý (FR-ACC-08)
-      description: Chỉ admin; không trả dữ liệu nội bộ CLB ngoài thông tin của yêu cầu.
+      description: Chỉ admin đang hoạt động; trả yêu cầu PENDING theo thời điểm gửi tăng dần. Không trả dữ liệu nội bộ CLB ngoài thông tin của yêu cầu. Lỗi 403 ADMIN_ONLY.
       responses:
         '200':
           description: Các yêu cầu chờ xử lý.
@@ -334,11 +337,10 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
   /admin/presidency-transfer-requests/{requestId}/candidates:
     get:
-      x-planned: true
       tags: [ACC]
       operationId: listPresidencyTransferCandidates
       summary: Thành viên chính thức được chọn làm Chủ nhiệm (FR-ACC-08)
-      description: Chỉ admin đang xử lý yêu cầu; chỉ trả thành viên Chính thức của CLB thuộc yêu cầu đó.
+      description: Chỉ admin đang hoạt động xử lý yêu cầu PENDING; chỉ trả thành viên Chính thức của CLB thuộc yêu cầu đó. Không cấp quyền truy cập API thành viên hoặc cơ cấu CLB. Lỗi 403 ADMIN_ONLY; 404 NOT_FOUND nếu yêu cầu không tồn tại hoặc đã hoàn tất.
       parameters:
         - name: requestId
           in: path
@@ -362,13 +364,17 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
   /admin/presidency-transfer-requests/{requestId}/completion:
     post:
-      x-planned: true
       tags: [ACC]
       operationId: completePresidencyTransfer
       summary: Chuyển quyền chủ nhiệm cưỡng chế (FR-ACC-08)
       description: |
-        Chỉ admin xử lý yêu cầu đang chờ. Kiểm tra lại điều kiện 30 ngày và tư cách Chính thức của người được chọn
-        ngay trước khi gán Chủ nhiệm. Ghi nhật ký trước, sau và lý do; thông báo trong hệ thống cho toàn CLB.
+        Chỉ admin đang hoạt động xử lý yêu cầu đang chờ. Kiểm tra lại điều kiện hơn 30 ngày và tư cách Chính thức
+        của người gửi, người được chọn ngay trước khi gán Chủ nhiệm. Ghi lịch sử, nhật ký trước/sau kèm lý do,
+        hoàn tất yêu cầu và thông báo trong hệ thống cho toàn CLB trong cùng giao dịch; không gửi email/push.
+        Lỗi: 403 ADMIN_ONLY; 404 NOT_FOUND, CLUB_NOT_FOUND; 409 VERSION_CONFLICT nếu yêu cầu đã được xử lý
+        hoặc dữ liệu chức vụ đã thay đổi; 422 PRESIDENCY_OFFICIAL_REQUIRED, PRESIDENCY_TRANSFER_TOO_EARLY,
+        ORG_DATA_INCONSISTENT, INVALID_TRANSITION (đang là chủ nhiệm), NO_RUNNING_TERM, HANDOVER_IN_PROGRESS,
+        TERM_OVERDUE, CLUB_DISSOLVED. Khi bị chặn, yêu cầu vẫn PENDING và không chuyển chức vụ.
       security:
         - sessionCookie: []
           csrfHeader: []
@@ -396,6 +402,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/UnprocessableEntity' }
   /admin/metrics:
     get:
@@ -9816,7 +9823,7 @@ components:
         `CHANGE_CLUB_STATUS`, `MANAGE_NEWS`, `EXPORT_MEMBERS`: ban chủ nhiệm (FR-CLB-04, 06, FR-MEM-11). `CREATE_RECRUITMENT`: có quyền Quản lý thành viên và CLB đang Hoạt động.
         CLB Tạm ngừng không có `CREATE_EVENT`, `PROPOSE_EVENT`, `CREATE_RECRUITMENT`; CLB Giải thể chỉ còn các hành động `VIEW_*`.
         `VIEW_CLUB_REPORT`, `VIEW_AUDIT_LOG`: ban chủ nhiệm (FR-RPT-04, 06). `VIEW_HIDDEN_DOCUMENTS`: ban chủ nhiệm (FR-DOC-04). `VIEW_WORKLOAD`: có ít nhất một phạm vi xem khối lượng việc (FR-TASK-08). `VIEW_TIMELINE`: có ít nhất một phạm vi xem timeline tiến độ (FR-TASK-10). `VIEW_DEPARTMENT_REPORTS`: ban chủ nhiệm, trưởng hoặc phó của một ban đang hoạt động (FR-RPT-03).
-      enum: [CREATE_EVENT, PROPOSE_EVENT, ASSIGN_TASK, MANAGE_MEMBERS, MANAGE_ORG, ASSIGN_PRESIDENCY, EDIT_CLUB, SEND_ANNOUNCEMENT, CREATE_TERM, ASSIGN_POSITION, VIEW_PERMISSIONS, VIEW_PERSONNEL_HISTORY, VIEW_SHARED_EVENTS, VIEW_DUES, OPEN_DUES, VIEW_FINANCE_REPORT, MANAGE_RECRUITMENT, VIEW_CLUB_REPORT, VIEW_DEPARTMENT_REPORTS, VIEW_AUDIT_LOG, VIEW_HIDDEN_DOCUMENTS, VIEW_WORKLOAD, VIEW_TIMELINE, CHANGE_CLUB_STATUS, CREATE_RECRUITMENT, MANAGE_NEWS, EXPORT_MEMBERS, MANAGE_ASSETS, MANAGE_CONTRIBUTIONS, VIEW_CONTRIBUTION_LEADERBOARD, VIEW_JUDGING]
+      enum: [CREATE_EVENT, PROPOSE_EVENT, ASSIGN_TASK, MANAGE_MEMBERS, MANAGE_ORG, ASSIGN_PRESIDENCY, REQUEST_PRESIDENCY_TRANSFER, EDIT_CLUB, SEND_ANNOUNCEMENT, CREATE_TERM, ASSIGN_POSITION, VIEW_PERMISSIONS, VIEW_PERSONNEL_HISTORY, VIEW_SHARED_EVENTS, VIEW_DUES, OPEN_DUES, VIEW_FINANCE_REPORT, MANAGE_RECRUITMENT, VIEW_CLUB_REPORT, VIEW_DEPARTMENT_REPORTS, VIEW_AUDIT_LOG, VIEW_HIDDEN_DOCUMENTS, VIEW_WORKLOAD, VIEW_TIMELINE, CHANGE_CLUB_STATUS, CREATE_RECRUITMENT, MANAGE_NEWS, EXPORT_MEMBERS, MANAGE_ASSETS, MANAGE_CONTRIBUTIONS, VIEW_CONTRIBUTION_LEADERBOARD, VIEW_JUDGING]
     TermSummary:
       type: object
       description: Nhiệm kỳ đang phụ trách CLB (Đang chạy hoặc Đang bàn giao).

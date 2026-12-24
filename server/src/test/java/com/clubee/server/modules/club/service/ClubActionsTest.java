@@ -31,7 +31,7 @@ class ClubActionsTest {
 			.containsExactlyInAnyOrder("CREATE_EVENT", "MANAGE_MEMBERS", "MANAGE_ORG", "EDIT_CLUB", "ASSIGN_POSITION",
 				"ASSIGN_PRESIDENCY", "PROPOSE_EVENT", "VIEW_PERMISSIONS", "VIEW_SHARED_EVENTS", "VIEW_DUES",
 				"VIEW_FINANCE_REPORT", "VIEW_CLUB_REPORT", "VIEW_AUDIT_LOG", "VIEW_HIDDEN_DOCUMENTS",
-				"CHANGE_CLUB_STATUS", "MANAGE_NEWS");
+				"CHANGE_CLUB_STATUS", "MANAGE_NEWS", "REQUEST_PRESIDENCY_TRANSFER");
 	}
 
 	@Test
@@ -58,6 +58,8 @@ class ClubActionsTest {
 
 	@Test
 	void plainMemberOnlyProposesEventsAndOnLeaveMemberGetsNothing() {
+		assertThat(actions(ClubStatus.ACTIVE, MemberStatus.ACTIVE, AccessView.NONE, null))
+			.contains("REQUEST_PRESIDENCY_TRANSFER");
 		assertThat(actions(ClubStatus.ACTIVE, MemberStatus.PROBATION, AccessView.NONE, null))
 			.containsExactly("PROPOSE_EVENT");
 		assertThat(actions(ClubStatus.ACTIVE, MemberStatus.ON_LEAVE, AccessView.NONE, null)).isEmpty();

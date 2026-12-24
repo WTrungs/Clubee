@@ -62,6 +62,7 @@ export function buildNavigation(
           { to: '/admin', label: 'Số liệu', icon: Gauge, end: true },
           { to: '/admin/accounts', label: 'Tài khoản', icon: UserCog, end: true },
           { to: '/admin/clubs', label: 'CLB', icon: Building2, end: true },
+          { to: '/admin/presidency-transfer-requests', label: 'Chuyển quyền chủ nhiệm', icon: UserCog, end: true },
         ],
       },
     ]

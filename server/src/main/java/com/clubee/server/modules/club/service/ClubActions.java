@@ -27,6 +27,7 @@ final class ClubActions {
 	static List<String> of(ClubStatus clubStatus, MemberStatus memberStatus, AccessView access, TermView currentTerm,
 		LocalDate today) {
 		Set<ClubAction> actions = EnumSet.noneOf(ClubAction.class);
+		if (memberStatus == MemberStatus.ACTIVE) actions.add(ClubAction.REQUEST_PRESIDENCY_TRANSFER);
 		if (access.can(PermissionKey.CREATE_EVENT)) {
 			actions.add(ClubAction.CREATE_EVENT);
 		}
