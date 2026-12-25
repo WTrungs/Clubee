@@ -64,8 +64,7 @@ export function useDepartmentPlanViewModel(term: Term, onDone: () => void) {
     conflict,
     reload: async () => {
       try {
-        const terms = await queryClient.fetchQuery({ queryKey: termQueryKeys.list(clubId), queryFn: () => termRepository.list(clubId), staleTime: 0 })
-        const fresh = terms.find((candidate) => candidate.id === term.id)
+        const fresh = await queryClient.fetchQuery({ queryKey: termQueryKeys.detail(clubId, term.id), queryFn: () => termRepository.getDetail(clubId, term.id), staleTime: 0 })
         if (!fresh || fresh.status !== 'PREPARING') {
           toast.error('Nhiệm kỳ này không còn ở trạng thái Chuẩn bị nên không sửa kế hoạch ban được nữa.')
           onDone()

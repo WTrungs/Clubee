@@ -3,6 +3,7 @@ import type { HandoverItemQuery } from '../model/handoverTypes'
 export const termQueryKeys = {
   all: ['terms'] as const,
   list: (clubId: string) => ['terms', 'list', clubId] as const,
+  detail: (clubId: string, termId: string) => ['terms', 'detail', clubId, termId] as const,
   overview: (clubId: string, termId: string) => ['terms', 'overview', clubId, termId] as const,
   handover: (clubId: string, handoverId: string) => ['terms', 'handover', clubId, handoverId] as const,
   handoverItems: (clubId: string, handoverId: string) => ['terms', 'handoverItems', clubId, handoverId] as const,

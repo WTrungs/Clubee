@@ -80,7 +80,7 @@ describe('handover catalog (FR-TERM-04)', () => {
     const handover = await openHandover()
     signInAs('u-ha')
     expect((await fail(list(handover.id)))?.status).toBe(403)
-    const current = (await termRepository.list('c-guitar')).find((term) => term.status === 'HANDING_OVER')
+    const current = await termRepository.getDetail('c-guitar', handover.fromTerm.id)
     expect(current?.handoverProgress).toEqual({ pending: handover.counts.pending, confirmed: 0 })
 
     signInAs('u-anh')
@@ -255,7 +255,7 @@ describe('confirming handover items (FR-TERM-05, NFR-REL-03)', () => {
     const saved = await confirm(handover.id, requests)
     expect(saved.counts).toMatchObject({ pending: 0, confirmed: items.length })
     expect(saved.blockers.some((blocker) => blocker.includes('mục bàn giao'))).toBe(false)
-    expect((await termRepository.list('c-guitar')).find((term) => term.status === 'HANDING_OVER')?.handoverProgress).toEqual({ pending: 0, confirmed: items.length })
+    expect((await termRepository.getDetail('c-guitar', handover.fromTerm.id)).handoverProgress).toEqual({ pending: 0, confirmed: items.length })
   })
 
   it('rejects empty or foreign confirmations with 400', async () => {

@@ -9,6 +9,16 @@ export type TermStatus = 'PREPARING' | 'RUNNING' | 'HANDING_OVER' | 'CLOSED'
 /** Thao tác trên nhiệm kỳ: sửa và bắt đầu bàn giao ở nhiệm kỳ Chuẩn bị, gia hạn nhiệm kỳ Đang chạy, mở phiên bàn giao ở cả hai nhiệm kỳ liên quan. */
 export type TermAction = 'EDIT' | 'START_HANDOVER' | 'EXTEND' | 'VIEW_HANDOVER'
 
+export interface TermListItem {
+  id: string
+  name: string
+  startOn: string
+  endOn: string
+  status: TermStatus
+  version: number
+  allowedActions: (TermAction | 'VIEW_DETAILS' | 'VIEW_OVERVIEW')[]
+}
+
 /** Một lần gia hạn nhiệm kỳ đang chạy (FR-TERM-02). */
 export interface TermExtension {
   fromEndOn: string

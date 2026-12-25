@@ -46,8 +46,9 @@ describe('starting a handover (FR-TERM-03, ST-TERM)', () => {
     expect(club.currentTerm).toMatchObject({ id: 't-guitar-2026', status: 'HANDING_OVER' })
     expect(club.allowedActions).not.toContain('CREATE_TERM')
     const terms = await termRepository.list('c-guitar')
-    expect(terms.filter((term) => term.status !== 'CLOSED').every((term) => term.handoverId === handover.id)).toBe(true)
-    expect(terms.find((term) => term.status === 'PREPARING')?.allowedActions).toEqual(['EDIT', 'VIEW_HANDOVER'])
+    const details = await Promise.all(terms.filter((term) => term.status !== 'CLOSED').map((term) => termRepository.getDetail('c-guitar', term.id)))
+    expect(details.every((term) => term.handoverId === handover.id)).toBe(true)
+    expect(details.find((term) => term.status === 'PREPARING')?.allowedActions).toEqual(['EDIT', 'VIEW_HANDOVER'])
   })
 
   it('answers 409 to a second start and 422 without a preparing term', async () => {
@@ -127,7 +128,7 @@ describe('election results (FR-TERM-03, BR-ORG-01, FR-NOT-02)', () => {
     signInAs('u-anh')
     const empty = await orgRepository.createDepartment('c-guitar', { name: 'Kỷ yếu', description: '' })
     const handover = await startHandover()
-    const term = (await termRepository.list('c-guitar')).find((candidate) => candidate.id === handover.toTerm.id)
+    const term = await termRepository.getDetail('c-guitar', handover.toTerm.id)
     await termRepository.update('c-guitar', handover.toTerm.id, {
       departmentPlan: (term?.departmentPlan ?? []).map((entry) => ({ id: entry.id, departmentId: entry.departmentId, name: entry.name, description: entry.description, dropped: entry.departmentId === empty.id })),
       version: term?.version ?? 0,

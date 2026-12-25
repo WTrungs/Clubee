@@ -36,7 +36,8 @@ describe('declaring the next term (FR-TERM-01, BR-TERM-01, ST-TERM)', () => {
     const list = await termRepository.list('c-guitar')
     // Nhiệm kỳ đã đóng của seed đứng cuối.
     expect(list.map((item) => item.status)).toEqual(['PREPARING', 'RUNNING', 'CLOSED'])
-    expect(list[1]).toMatchObject({ id: 't-guitar-2026', departmentPlan: null, allowedActions: ['EXTEND'] })
+    expect(list[1]).toMatchObject({ id: 't-guitar-2026', allowedActions: ['EXTEND', 'VIEW_DETAILS', 'VIEW_OVERVIEW'] })
+    expect(await termRepository.getDetail('c-guitar', 't-guitar-2026')).toMatchObject({ departmentPlan: null, allowedActions: ['EXTEND'] })
     // Nhiệm kỳ đang chạy không đổi cho tới khi bàn giao (BR-TERM-01).
     expect((await clubRepository.getClub('c-guitar')).currentTerm).toMatchObject({ id: 't-guitar-2026', status: 'RUNNING' })
   })
@@ -61,7 +62,7 @@ describe('declaring the next term (FR-TERM-01, BR-TERM-01, ST-TERM)', () => {
     signInAs('u-anh')
     const term = await termRepository.create('c-guitar', nextTerm())
     signInAs('u-ha')
-    expect((await termRepository.list('c-guitar'))[0]?.allowedActions).toEqual([])
+    expect((await termRepository.getDetail('c-guitar', term.id)).allowedActions).toEqual([])
     expect((await fail(termRepository.update('c-guitar', term.id, { name: 'Tên khác', version: term.version })))?.status).toBe(403)
     expect(db.terms.find((candidate) => candidate.id === term.id)?.name).toBe('Nhiệm kỳ 2027–2028')
   })
@@ -133,7 +134,7 @@ describe('editing a preparing term and its department plan (FR-TERM-01, BR-TERM-
     signInAs('u-anh')
     const term = await termRepository.create('c-guitar', nextTerm())
     const empty = await orgRepository.createDepartment('c-guitar', { name: 'Kỷ yếu', description: '' })
-    const drifted = (await termRepository.list('c-guitar'))[0]
+    const drifted = await termRepository.getDetail('c-guitar', term.id)
     const added = drifted?.departmentPlan?.find((entry) => entry.departmentId === empty.id)
     expect(added).toMatchObject({ name: 'Kỷ yếu', dropped: false, dropBlockedReason: null })
 
@@ -146,7 +147,7 @@ describe('editing a preparing term and its department plan (FR-TERM-01, BR-TERM-
     expect(db.departments.find((department) => department.id === empty.id)?.status).toBe('ACTIVE')
 
     await orgRepository.closeDepartment('c-guitar', empty.id, { action: 'CLOSE', reason: 'Không còn hoạt động.', version: empty.version })
-    expect((await termRepository.list('c-guitar'))[0]?.departmentPlan?.some((entry) => entry.departmentId === empty.id)).toBe(false)
+    expect((await termRepository.getDetail('c-guitar', term.id)).departmentPlan?.some((entry) => entry.departmentId === empty.id)).toBe(false)
   })
 
   it('follows a later rename in Structure, unless the plan renamed that department itself', async () => {
@@ -163,7 +164,7 @@ describe('editing a preparing term and its department plan (FR-TERM-01, BR-TERM-
     await orgRepository.updateDepartment('c-guitar', 'd-logistics', { name: 'Hậu cần – Kỹ thuật', description: 'Mô tả mới.', version: current('d-logistics')?.version ?? 0 })
     await orgRepository.updateDepartment('c-guitar', 'd-media', { name: 'Truyền thông số', description: current('d-media')?.description ?? '', version: current('d-media')?.version ?? 0 })
 
-    const fresh = (await termRepository.list('c-guitar'))[0]?.departmentPlan ?? []
+    const fresh = (await termRepository.getDetail('c-guitar', term.id)).departmentPlan ?? []
     expect(fresh.find((entry) => entry.departmentId === 'd-logistics')).toMatchObject({ name: 'Hậu cần – Kỹ thuật', description: 'Mô tả mới.', currentName: 'Hậu cần – Kỹ thuật' })
     expect(fresh.find((entry) => entry.departmentId === 'd-media')).toMatchObject({ name: 'Truyền thông – Nội dung', currentName: 'Truyền thông số' })
   })

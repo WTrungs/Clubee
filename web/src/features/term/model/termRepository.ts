@@ -10,7 +10,7 @@ import type {
   StartHandoverRequest,
   SubstituteConfirmRequest,
 } from './handoverTypes'
-import type { CreateTermRequest, ExtendTermRequest, Term, TermOverview, UpdateTermRequest } from './termTypes'
+import type { CreateTermRequest, ExtendTermRequest, Term, TermListItem, TermOverview, UpdateTermRequest } from './termTypes'
 
 const club = (clubId: string) => `/clubs/${encodeURIComponent(clubId)}`
 const terms = (clubId: string) => `${club(clubId)}/terms`
@@ -18,7 +18,8 @@ const handover = (clubId: string, handoverId: string) => `${club(clubId)}/handov
 
 export const termRepository = {
   /** Nhiệm kỳ Chuẩn bị đứng đầu, sau đó nhiệm kỳ đang phụ trách rồi các nhiệm kỳ đã đóng, mới nhất trước. */
-  list: (clubId: string) => httpClient.get<Term[]>(terms(clubId)),
+  list: (clubId: string) => httpClient.get<TermListItem[]>(terms(clubId)),
+  getDetail: (clubId: string, termId: string) => httpClient.get<Term>(`${terms(clubId)}/${encodeURIComponent(termId)}`),
   /** FR-TERM-01. */
   create: (clubId: string, request: CreateTermRequest) => httpClient.post<Term>(terms(clubId), request),
   update: (clubId: string, termId: string, request: UpdateTermRequest) => httpClient.patch<Term>(`${terms(clubId)}/${encodeURIComponent(termId)}`, request),

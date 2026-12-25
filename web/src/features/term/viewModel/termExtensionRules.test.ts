@@ -35,7 +35,7 @@ describe('extending the running term (FR-TERM-02, BR-ORG-03, BR-DATA-03)', () =>
     const shorter = grantPosition({ userId: 'u-vy', clubId: 'c-guitar', role: 'DEPARTMENT_VICE_HEAD', scopeId: 'd-media', assignedBy: 'u-anh', endOn: vnDate(100) })
     const revoked = position('p-department_head-d-external-son')
     if (revoked) revoked.revokedAt = vnDate(-1)
-    const before = (await termRepository.list('c-guitar')).find((candidate) => candidate.id === 't-guitar-2026')
+    const before = await termRepository.getDetail('c-guitar', 't-guitar-2026')
     expect(before?.allowedActions).toContain('EXTEND')
     expect(before?.positionsEndingWithTerm).toBe(5)
 
@@ -76,7 +76,7 @@ describe('extending the running term (FR-TERM-02, BR-ORG-03, BR-DATA-03)', () =>
   it('checks rights, then version, then status, then the fields', async () => {
     signInAs('u-linh')
     expect(await fail(extend('khong-phai-ngay', ''))).toMatchObject({ status: 403 })
-    expect((await termRepository.list('c-guitar')).find((candidate) => candidate.id === 't-guitar-2026')).toMatchObject({ positionsEndingWithTerm: null, allowedActions: [] })
+    expect(await termRepository.getDetail('c-guitar', 't-guitar-2026')).toMatchObject({ positionsEndingWithTerm: null, allowedActions: [] })
 
     signInAs('u-mai')
     expect(await fail(extend('khong-phai-ngay', '', versionOf() + 1))).toMatchObject({ status: 409, code: 'VERSION_CONFLICT' })

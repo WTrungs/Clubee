@@ -2815,8 +2815,10 @@ paths:
       summary: Danh sách nhiệm kỳ (ST-TERM)
       description: |
         Mảng (không phân trang): nhiệm kỳ Chuẩn bị đứng đầu, rồi nhiệm kỳ đang phụ trách (Đang chạy hoặc Đang bàn giao),
-        rồi các nhiệm kỳ Đã đóng, mới nhất trước. Mọi thành viên CLB xem được. Chỉ nhiệm kỳ Chuẩn bị có `departmentPlan`
-        và `allowedActions` (`EDIT` cho ban chủ nhiệm). Lỗi 403 `NOT_A_MEMBER`.
+        rồi các nhiệm kỳ Đã đóng; trong mỗi nhóm, startOn giảm dần, cùng ngày thì id tăng dần.
+        Thành viên Thử việc, Chính thức và Tạm nghỉ xem được. Lỗi 403 `NOT_A_MEMBER`.
+        Response chỉ chứa thông tin danh sách; dữ liệu nghiệp vụ đầy đủ lấy qua API chi tiết.
+        Backend hiện hỗ trợ danh sách và trả allowedActions rỗng; API chi tiết và các thao tác khác đang được bổ sung.
       parameters:
         - $ref: '#/components/parameters/ClubId'
       responses:
@@ -2826,7 +2828,8 @@ paths:
             application/json:
               schema:
                 type: array
-                items: { $ref: '#/components/schemas/Term' }
+                items: { $ref: '#/components/schemas/TermListItem' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
     post:
@@ -2868,6 +2871,27 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/UnprocessableEntity' }
   /clubs/{clubId}/terms/{termId}:
+    get:
+      tags: [TERM]
+      operationId: getTermDetail
+      summary: Chi tiết nhiệm kỳ
+      description: |
+        Thành viên CLB đọc dữ liệu đầy đủ của một nhiệm kỳ thuộc CLB này.
+        Hiện có implementation mô phỏng; backend sẽ bổ sung dữ liệu kế hoạch ban, gia hạn và bàn giao theo từng nghiệp vụ.
+        Client chỉ gọi khi danh sách trả VIEW_DETAILS. Sai phạm vi nhiệm kỳ trả 404 TERM_NOT_FOUND;
+        người không có membership được truy cập trả 403 NOT_A_MEMBER.
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - $ref: '#/components/parameters/TermId'
+      responses:
+        '200':
+          description: Dữ liệu đầy đủ của nhiệm kỳ.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Term' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
     patch:
       tags: [TERM]
       operationId: updateTerm
@@ -11232,6 +11256,25 @@ components:
         dropBlockedReason:
           allOf: [{ $ref: '#/components/schemas/NullableString' }]
           description: Lý do chưa bỏ được ban; null là bỏ được.
+    TermListItem:
+      type: object
+      required: [id, name, startOn, endOn, status, version, allowedActions]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        startOn: { type: string, format: date }
+        endOn: { type: string, format: date }
+        status: { $ref: '#/components/schemas/TermStatus' }
+        version: { type: integer }
+        allowedActions:
+          type: array
+          description: |
+            VIEW_DETAILS cho phép đọc API chi tiết; VIEW_OVERVIEW cho phép mở trang tra cứu của nhiệm kỳ đã bắt đầu.
+            Các action khác giữ ý nghĩa như Term.allowedActions. Chỉ trả action của API được hỗ trợ và người xem có quyền.
+            Backend hiện trả mảng rỗng; implementation mô phỏng hỗ trợ các action theo dữ liệu và quyền của người xem.
+          items:
+            type: string
+            enum: [VIEW_DETAILS, VIEW_OVERVIEW, EDIT, START_HANDOVER, EXTEND, VIEW_HANDOVER]
     Term:
       type: object
       required: [id, name, startOn, endOn, status, createdAt, createdBy, closedAt, departmentPlan, handoverId, handoverProgress, extensions, positionsEndingWithTerm, allowedActions, version]

@@ -120,7 +120,7 @@ describe('useDepartmentPlanViewModel (FR-TERM-01, NFR-REL-03)', () => {
 describe('useExtendTermViewModel (FR-TERM-02, NFR-REL-03)', () => {
   const runningTerm = async () => {
     signInAs('u-anh')
-    const term = (await termRepository.list('c-guitar')).find((candidate) => candidate.id === 't-guitar-2026')
+    const term = await termRepository.getDetail('c-guitar', 't-guitar-2026')
     if (!term) throw new Error('Thiếu nhiệm kỳ seed')
     return term
   }

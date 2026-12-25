@@ -18,7 +18,7 @@ import type {
   StartHandoverRequest,
   SubstituteConfirmRequest,
 } from '@/features/term/model/handoverTypes'
-import type { CreateTermRequest, DepartmentPlanEntryRequest, ExtendTermRequest, Term, TermAction, TermStatus, UpdateTermRequest } from '@/features/term/model/termTypes'
+import type { CreateTermRequest, DepartmentPlanEntryRequest, ExtendTermRequest, Term, TermAction, TermListItem, TermStatus, UpdateTermRequest } from '@/features/term/model/termTypes'
 import { REASON_MAX, REASON_MIN } from '@/shared/lib/reasonRules'
 import { termExtensionProblem } from '@/shared/lib/termExtensionRules'
 import { db, type DbAppointment, type DbHandover, type DbHandoverItem, type DbPlanEntry, type DbTerm } from '../db'
@@ -438,9 +438,28 @@ export const termHandlers = [
     if (!canAccessClub(user.value.id, clubId)) return notMember()
     const terms = db.terms
       .filter((term) => term.clubId === clubId)
-      .toSorted((a, b) => LIST_ORDER[a.status] - LIST_ORDER[b.status] || b.startOn.localeCompare(a.startOn))
-      .map((term) => toTerm(term, user.value.id))
+      .toSorted((a, b) => LIST_ORDER[a.status] - LIST_ORDER[b.status] || b.startOn.localeCompare(a.startOn) || a.id.localeCompare(b.id))
+      .map((term): TermListItem => ({
+        ...termSummary(term),
+        version: term.version,
+        allowedActions: [
+          ...termActions(term, user.value.id, handoverOfTerm(term.id)),
+          'VIEW_DETAILS',
+          ...(term.status !== 'PREPARING' ? ['VIEW_OVERVIEW' as const] : []),
+        ],
+      }))
     return HttpResponse.json(terms)
+  }),
+
+  http.get(`${API}/clubs/:clubId/terms/:termId`, async ({ params }) => {
+    await networkDelay()
+    const user = currentUser()
+    if (!user.ok) return user.response
+    const clubId = String(params.clubId)
+    if (!canAccessClub(user.value.id, clubId)) return notMember()
+    const term = db.terms.find((candidate) => candidate.clubId === clubId && candidate.id === params.termId)
+    if (!term) return problem(404, 'Không tìm thấy nhiệm kỳ.', 'TERM_NOT_FOUND')
+    return HttpResponse.json(toTerm(term, user.value.id))
   }),
 
   http.post(`${API}/clubs/:clubId/terms`, async ({ request, params }) => {
