@@ -33,18 +33,19 @@ public class TermController {
 	private final TermQueryService termQueryService;
 	private final TermPreparationService preparation;
 	private final TermExtensionService extensions;
+	private final com.clubee.server.modules.term.service.TermHandoverMetadata handovers;
 
 	@GetMapping
 	List<TermListItemResponse> list(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID clubId) {
-		return termQueryService.list(clubId, user.id());
+		return handovers.list(clubId, user.id(), termQueryService.list(clubId, user.id()));
 	}
 
 	@GetMapping("/{termId}")
 	TermDetailResponse detail(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID clubId,
 		@PathVariable UUID termId) {
 		var term = termQueryService.status(clubId, termId, user.id());
-		return term == TermStatus.PREPARING
-			? preparation.detail(clubId, termId, user.id()) : extensions.detail(clubId, termId, user.id());
+		return handovers.detail(clubId, user.id(), term == TermStatus.PREPARING
+			? preparation.detail(clubId, termId, user.id()) : extensions.detail(clubId, termId, user.id()));
 	}
 
 	@PostMapping("/{termId}/extensions")

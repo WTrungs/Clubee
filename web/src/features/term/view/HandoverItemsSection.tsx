@@ -96,7 +96,7 @@ function ItemFacts({ item }: { item: HandoverItem }) {
         </p>
         <p>
           Trưởng BTC: <span className="font-medium text-foreground">{item.event.lead?.fullName ?? 'chưa có'}</span>
-          {item.event.openTaskCount > 0 && ` - ${item.event.openTaskCount} việc của tiểu ban chưa xong`}
+          {item.event.openTaskCount > 0 && ` - ${item.event.openTaskCount} việc của sự kiện chưa xong`}
         </p>
       </div>
     )
@@ -105,7 +105,7 @@ function ItemFacts({ item }: { item: HandoverItem }) {
     return (
       <div className="space-y-0.5 text-sm text-muted-foreground">
         <p>
-          Ban {item.task.departmentName} - {taskStatusDisplay[item.task.status].label}
+          {item.task.scopeName} - {taskStatusDisplay[item.task.status].label}
         </p>
         <p>
           Người làm <span className="font-medium text-foreground">{item.task.owner.fullName}</span> - Người giao {item.task.assigner.fullName}
@@ -158,7 +158,7 @@ function ItemRow({ item, vm }: { item: HandoverItem; vm: HandoverItemsViewModel 
         </label>
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0 flex-1 space-y-1.5">
+        <div className="min-w-0 flex-1 space-y-1.5 [overflow-wrap:anywhere]">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <p className="text-sm font-semibold break-words">{item.title}</p>
             <Badge tone={status.tone}>

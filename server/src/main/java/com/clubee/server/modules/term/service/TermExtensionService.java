@@ -49,7 +49,7 @@ public class TermExtensionService {
 	public TermDetailResponse detail(UUID clubId, UUID termId, UUID viewerId) {
 		requireMember(clubId, viewerId);
 		Term term = find(clubId, termId);
-		if (term.getStatus() != TermStatus.RUNNING) throw new BusinessException(ErrorCode.TERM_DETAILS_UNAVAILABLE);
+		if (term.getStatus() != TermStatus.RUNNING && term.getStatus() != TermStatus.HANDING_OVER) throw new BusinessException(ErrorCode.TERM_DETAILS_UNAVAILABLE);
 		return response(term, viewerId);
 	}
 
@@ -94,7 +94,7 @@ public class TermExtensionService {
 	}
 
 	private TermDetailResponse response(Term term, UUID viewerId) {
-		boolean allowed = context.getObject().canExtend(term.getClubId(), viewerId);
+		boolean allowed = term.getStatus() == TermStatus.RUNNING && context.getObject().canExtend(term.getClubId(), viewerId);
 		return new TermDetailResponse(term.getId(), term.getName(), term.getStartOn(), term.getEndOn(), term.getStatus(),
 			term.getCreatedAt(), person(term.getCreatedBy()), null, null, null, null,
 			extensions.findByTermIdOrderByToEndOnAsc(term.getId()).stream().map(TermExtensionResponse::from).toList(),

@@ -5,10 +5,10 @@ import { Button } from '@/shared/ui/Button'
 import { ConflictBanner } from '@/shared/ui/ConflictBanner'
 import { FormAlert } from '@/shared/ui/FormAlert'
 import { FormField } from '@/shared/ui/FormField'
-import { NativeSelect } from '@/shared/ui/Input'
+import { Input, NativeSelect } from '@/shared/ui/Input'
 import { Sheet, SheetContent } from '@/shared/ui/Sheet'
 import { Skeleton } from '@/shared/ui/Skeleton'
-import type { Handover } from '../model/handoverTypes'
+import type { AppointmentEditorData } from '../model/handoverTypes'
 import { useAppointmentsViewModel } from '../viewModel/useAppointmentsViewModel'
 
 type AppointmentsVm = ReturnType<typeof useAppointmentsViewModel>
@@ -70,7 +70,7 @@ function AppointmentRow({ vm, index }: { vm: AppointmentsVm; index: number }) {
   )
 }
 
-function AppointmentsForm({ handover, onClose, onPendingChange }: { handover: Handover; onClose: () => void; onPendingChange: (pending: boolean) => void }) {
+function AppointmentsForm({ handover, onClose, onPendingChange }: { handover: AppointmentEditorData; onClose: () => void; onPendingChange: (pending: boolean) => void }) {
   const formId = useId()
   const vm = useAppointmentsViewModel(handover, onClose)
   useEffect(() => onPendingChange(vm.pending), [vm.pending, onPendingChange])
@@ -93,6 +93,10 @@ function AppointmentsForm({ handover, onClose, onPendingChange }: { handover: Ha
       <div className="space-y-4 p-5">
         <ConflictBanner show={vm.conflict} onReload={() => void vm.reload()} message="Kết quả bầu vừa được người khác sửa. Tải lại để xem bản mới nhất rồi sửa lại." />
         <FormAlert message={vm.peopleError ? 'Không tải được danh sách thành viên. Đóng rồi mở lại để thử lại.' : null} />
+        <FormField label="Tìm người được bầu">
+          <Input value={vm.candidateSearch} onChange={(event) => vm.setCandidateSearch(event.target.value)} placeholder="Nhập họ tên" />
+        </FormField>
+        {vm.canLoadMorePeople && <Button type="button" variant="outline" loading={vm.loadingMorePeople} onClick={vm.loadMorePeople}>Tải thêm thành viên</Button>}
         <form id={formId} noValidate onSubmit={vm.submit} className="space-y-4">
           {/* Ô chọn người chỉ dựng khi đã có danh sách, để hiện đúng người đã lưu. */}
           {vm.peopleLoading ? (
@@ -124,7 +128,7 @@ function AppointmentsForm({ handover, onClose, onPendingChange }: { handover: Ha
 }
 
 /** FR-TERM-03: ban chủ nhiệm cũ ghi kết quả bầu của nhiệm kỳ mới. */
-export function AppointmentsSheet({ handover, open, onClose }: { handover: Handover | null; open: boolean; onClose: () => void }) {
+export function AppointmentsSheet({ handover, open, onClose }: { handover: AppointmentEditorData | null; open: boolean; onClose: () => void }) {
   const [pending, setPending] = useState(false)
   return (
     <Sheet open={open && handover !== null} onOpenChange={(next) => !next && !pending && onClose()}>

@@ -3025,7 +3025,7 @@ paths:
       operationId: startHandover
       summary: Bắt đầu bàn giao (FR-TERM-03, ST-TERM)
       description: |
-        Ban chủ nhiệm đang hiệu lực (Chủ nhiệm, Phó chủ nhiệm, Thủ quỹ). Tạo phiên bàn giao từ nhiệm kỳ Đang chạy (`fromTermId`)
+        Cần TERM-03 phạm vi CLB, kể cả role tùy chỉnh. Tạo phiên bàn giao từ nhiệm kỳ Đang chạy (`fromTermId`)
         sang nhiệm kỳ Chuẩn bị (`toTermId`); nhiệm kỳ cũ chuyển Đang bàn giao, nhiệm kỳ mới vẫn Chuẩn bị tới khi hoàn tất.
 
         Trong lúc bàn giao (BR-TERM-02):
@@ -3051,7 +3051,7 @@ paths:
           description: Phiên bàn giao mới.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Handover' }
+              schema: { $ref: '#/components/schemas/HandoverManagement' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
@@ -3062,7 +3062,7 @@ paths:
       operationId: getHandover
       summary: Phiên bàn giao (FR-TERM-03)
       description: |
-        Ban chủ nhiệm đang hiệu lực và người được bầu vào ban chủ nhiệm mới xem được. Kèm kết quả bầu (đủ điều kiện hay không tính lại
+        Cần TERM-04 phạm vi CLB hoặc người được bầu vào ban chủ nhiệm mới còn đủ điều kiện (ACTIVE). Kèm kết quả bầu (đủ điều kiện hay không tính lại
         mỗi lần đọc), ban được giữ trong kế hoạch (`departmentOptions`), số mục bàn giao (`counts`, khớp danh mục trước khi đếm)
         và lý do chưa hoàn tất được (`blockers`, gồm số mục còn chờ xác nhận theo BR-TERM-03).
         Lỗi: 403 `NOT_A_MEMBER`, `FORBIDDEN`; 404 `HANDOVER_NOT_FOUND`.
@@ -3079,12 +3079,29 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
   /clubs/{clubId}/handovers/{handoverId}/appointments:
+    get:
+      tags: [TERM]
+      operationId: getHandoverAppointments
+      summary: Dữ liệu ghi kết quả bầu, cần TERM-03
+      description: Không trả số dư, danh mục tồn đọng hoặc preview hoàn tất. TERM-03 không cấp quyền đọc danh mục TERM-04.
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - $ref: '#/components/parameters/HandoverId'
+      responses:
+        '200':
+          description: Kết quả bầu và ban lựa chọn.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HandoverManagement' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
     put:
       tags: [TERM]
       operationId: saveAppointments
       summary: Ghi kết quả bầu (FR-TERM-03, BR-ORG-01)
       description: |
-        Ban chủ nhiệm đang hiệu lực (gồm cả Thủ quỹ, kể cả khi ghi Chủ nhiệm, Phó chủ nhiệm mới). Thay cả danh sách. Chức vụ chỉ có
+        Cần TERM-03 phạm vi CLB, kể cả role tùy chỉnh. Thay cả danh sách. Chức vụ chỉ có
         hiệu lực khi bàn giao hoàn tất (BR-TERM-02).
         - Ban chủ nhiệm (`departmentId` null): thành viên Chính thức.
         - Trưởng, phó ban: thành viên Chính thức có ban chính là ban đó; ban phải được giữ trong kế hoạch (ban mới gán trưởng sau ở Cơ cấu).
@@ -3115,25 +3132,63 @@ paths:
           description: Phiên bàn giao sau khi lưu.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Handover' }
+              schema: { $ref: '#/components/schemas/HandoverManagement' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/UnprocessableEntity' }
+  /clubs/{clubId}/handovers/{handoverId}/appointmentCandidates:
+    get:
+      tags: [TERM]
+      operationId: listAppointmentCandidates
+      summary: Ứng viên Chính thức cho kết quả bầu, cần TERM-03
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - $ref: '#/components/parameters/HandoverId'
+        - $ref: '#/components/parameters/Page'
+        - { name: size, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+        - { name: q, in: query, schema: { type: string } }
+        - { name: departmentId, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Chỉ ID, họ tên và ban chính, không có dữ liệu liên hệ.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [content, page, size, totalElements, totalPages]
+                properties:
+                  content: { type: array, items: { $ref: '#/components/schemas/AppointmentCandidate' } }
+                  page: { type: integer }
+                  size: { type: integer }
+                  totalElements: { type: integer }
+                  totalPages: { type: integer }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /clubs/{clubId}/handovers/{handoverId}/items:
     get:
       tags: [TERM]
       operationId: listHandoverItems
       summary: Danh mục bàn giao (FR-TERM-04)
       description: |
-        Ban chủ nhiệm đang hiệu lực và người được bầu vào ban chủ nhiệm mới xem được. Khi phiên còn mở, máy chủ khớp danh mục với
+        Cần TERM-04 phạm vi CLB hoặc người được bầu vào ban chủ nhiệm mới còn đủ điều kiện (ACTIVE). Khi phiên còn mở, máy chủ khớp danh mục với
         dữ liệu hiện tại mỗi lần đọc (và trước mỗi lượt xác nhận):
         - Thêm mục cho đối tượng mới cần bàn giao (ví dụ việc vừa giao, sự kiện vừa gửi duyệt).
         - Mục đã xác nhận mà dữ liệu đổi (số dư, khoản chờ mới, Trưởng BTC, người làm) về Chờ xác nhận, tăng `version`, kèm `note`.
         - Mục chờ xác nhận mà số liệu đổi cũng tăng `version`, để lượt xác nhận theo số liệu cũ nhận 409.
         - Đối tượng đã xong (việc Hoàn thành hoặc Đã hủy, sự kiện Đã đóng hoặc Đã hủy, quỹ đã quyết toán) thành `RESOLVED`.
+
+        Danh mục gồm đủ FUND, ADVANCE, EVENT, TASK, DOCUMENTS, ASSETS khi có dữ liệu nguồn tương ứng.
+        TASK chỉ gồm công việc CLUB chưa xong; công việc EVENT/SUBCOMMITTEE tính trong openTaskCount của sự kiện, không lặp thành TASK.
+        Sự kiện đã hủy không có mục EVENT, nhưng quỹ mở và tạm ứng chưa quyết toán vẫn được bàn giao.
+        DOCUMENTS gộp mọi tài liệu của kỳ nguồn, kể cả tài liệu ẩn. ASSETS gộp tài sản CLB và lượt ON_LOAN.
+        ID và version từng nguồn được theo dõi, kể cả thay file tài liệu hoặc thành phần tài sản/lượt mượn mà tổng số không đổi.
+        Dữ liệu danh mục và counts được đối chiếu cùng một lần đọc; không xóa mục đã hết nghĩa vụ, chuyển sang RESOLVED.
+        Backend hiện cấp thao tác quản lý kết quả bầu và xem danh mục; xác nhận và hoàn tất được bổ sung ở giai đoạn sau.
 
         Thứ tự: theo loại (quỹ, sự kiện, công việc), mục chờ xác nhận trước; Quỹ chung trước quỹ sự kiện, sự kiện theo ngày bắt đầu,
         việc theo hạn. Phân trang, `size` mặc định 50.
@@ -3149,7 +3204,7 @@ paths:
           in: query
           schema: { $ref: '#/components/schemas/HandoverItemStatus' }
         - $ref: '#/components/parameters/Page'
-        - $ref: '#/components/parameters/Size'
+        - { name: size, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
       responses:
         '200':
           description: Một trang mục bàn giao.
@@ -11284,7 +11339,7 @@ components:
             Implementation mô phỏng hỗ trợ thêm các action theo dữ liệu và quyền của người xem.
           items:
             type: string
-            enum: [VIEW_DETAILS, VIEW_OVERVIEW, EDIT, START_HANDOVER, EXTEND, VIEW_HANDOVER]
+            enum: [VIEW_DETAILS, VIEW_OVERVIEW, EDIT, START_HANDOVER, EXTEND, VIEW_HANDOVER, EDIT_APPOINTMENTS]
     Term:
       type: object
       required: [id, name, startOn, endOn, status, createdAt, createdBy, closedAt, departmentPlan, handoverId, handoverProgress, extensions, positionsEndingWithTerm, allowedActions, version]
@@ -11331,7 +11386,7 @@ components:
             `VIEW_HANDOVER` khi người xem mở được phiên bàn giao `handoverId`.
           items:
             type: string
-            enum: [EDIT, START_HANDOVER, EXTEND, VIEW_HANDOVER]
+            enum: [EDIT, START_HANDOVER, EXTEND, VIEW_HANDOVER, EDIT_APPOINTMENTS]
         version: { type: integer }
     TermPositionHolder:
       type: object
@@ -11681,9 +11736,10 @@ components:
         eventName: { $ref: '#/components/schemas/NullableString' }
     HandoverTaskInfo:
       type: object
-      required: [departmentName, owner, assigner, status, dueAt, overdue]
+      required: [scopeType, scopeName, owner, assigner, status, dueAt, overdue]
       properties:
-        departmentName: { type: string }
+        scopeType: { type: string, enum: [CLUB] }
+        scopeName: { type: string }
         owner: { $ref: '#/components/schemas/PersonRef' }
         assigner: { $ref: '#/components/schemas/PersonRef' }
         status: { $ref: '#/components/schemas/TaskStatus' }
@@ -11830,6 +11886,27 @@ components:
           minItems: 1
           maxItems: 100
           items: { $ref: '#/components/schemas/ItemConfirmationRequest' }
+    HandoverManagement:
+      type: object
+      required: [id, fromTerm, toTerm, status, appointments, departmentOptions, allowedActions, version]
+      properties:
+        id: { type: string, format: uuid }
+        fromTerm: { $ref: '#/components/schemas/TermSummary' }
+        toTerm: { $ref: '#/components/schemas/TermSummary' }
+        status: { type: string, enum: [OPEN, COMPLETED] }
+        appointments: { type: array, items: { $ref: '#/components/schemas/Appointment' } }
+        departmentOptions: { type: array, items: { $ref: '#/components/schemas/DepartmentOption' } }
+        allowedActions: { type: array, items: { type: string, enum: [EDIT_APPOINTMENTS, VIEW_HANDOVER] } }
+        version: { type: integer, minimum: 0 }
+    AppointmentCandidate:
+      type: object
+      required: [person, department]
+      properties:
+        person: { $ref: '#/components/schemas/PersonRef' }
+        department:
+          oneOf:
+            - { $ref: '#/components/schemas/DepartmentOption' }
+            - { type: 'null' }
     StartHandoverRequest:
       type: object
       required: [fromTermId, toTermId]
@@ -11923,7 +12000,7 @@ components:
         version: { type: integer }
     TaskScopeType:
       type: string
-      enum: [DEPARTMENT, SUBCOMMITTEE]
+      enum: [CLUB, EVENT, DEPARTMENT, SUBCOMMITTEE]
     DueFilter:
       type: string
       description: Quá hạn; hạn trong 7 ngày tới; hạn sau 7 ngày.

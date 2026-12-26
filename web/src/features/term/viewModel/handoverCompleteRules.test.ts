@@ -44,7 +44,7 @@ async function openHandover(appointments: AppointmentRequest[] = BOARD): Promise
   plan.push({ id: null, departmentId: null, name: 'Sự kiện', description: 'Tổ chức các đêm nhạc lớn.', dropped: false })
   const next = await termRepository.update('c-guitar', created.id, { departmentPlan: plan, version: created.version })
   const started = await termRepository.startHandover('c-guitar', { fromTermId: 't-guitar-2026', toTermId: next.id })
-  return termRepository.saveAppointments('c-guitar', started.id, { appointments, version: started.version })
+  return termRepository.saveAppointments('c-guitar', started.id, { appointments, version: started.version }).then((saved) => termRepository.handover('c-guitar', saved.id))
 }
 
 /** Chủ nhiệm mới xác nhận mọi mục; thay Trưởng BTC Livestream bằng u-tram, giữ các sự kiện khác. */

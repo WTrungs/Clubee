@@ -18,7 +18,7 @@ async function openHandover(): Promise<Handover> {
   signInAs('u-anh')
   const next = await termRepository.create('c-guitar', { name: 'Nhiệm kỳ 2027–2028', startOn: vnDate(301), endOn: vnDate(665) })
   const started = await termRepository.startHandover('c-guitar', { fromTermId: 't-guitar-2026', toTermId: next.id })
-  return termRepository.saveAppointments('c-guitar', started.id, { appointments: [{ role: 'PRESIDENT', departmentId: null, userId: 'u-linh' }], version: started.version })
+  return termRepository.saveAppointments('c-guitar', started.id, { appointments: [{ role: 'PRESIDENT', departmentId: null, userId: 'u-linh' }], version: started.version }).then((saved) => termRepository.handover('c-guitar', saved.id))
 }
 
 async function renderComplete(handover: Handover, onClose = () => {}) {

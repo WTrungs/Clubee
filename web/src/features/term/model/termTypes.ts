@@ -7,7 +7,7 @@ import type { HandoverProgress } from './handoverTypes'
 export type TermStatus = 'PREPARING' | 'RUNNING' | 'HANDING_OVER' | 'CLOSED'
 
 /** Thao tác trên nhiệm kỳ: sửa và bắt đầu bàn giao ở nhiệm kỳ Chuẩn bị, gia hạn nhiệm kỳ Đang chạy, mở phiên bàn giao ở cả hai nhiệm kỳ liên quan. */
-export type TermAction = 'EDIT' | 'START_HANDOVER' | 'EXTEND' | 'VIEW_HANDOVER'
+export type TermAction = 'EDIT' | 'START_HANDOVER' | 'EXTEND' | 'VIEW_HANDOVER' | 'EDIT_APPOINTMENTS'
 
 export interface TermListItem {
   id: string

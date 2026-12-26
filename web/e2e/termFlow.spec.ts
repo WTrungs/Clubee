@@ -12,6 +12,29 @@ const parseVn = (text: string) => {
 const addDays = (date: Date, days: number) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days)
 
 test.describe('Nhiệm kỳ', () => {
+  test('khởi tạo và tìm ứng viên để lưu kết quả bầu', async ({ page }) => {
+    await loginAs(page, 'anh.nguyen@demo.test')
+    await page.goto('/clubs/c-guitar/terms')
+    await page.getByRole('button', { name: 'Khai báo nhiệm kỳ mới' }).click()
+    const create = page.getByRole('dialog', { name: 'Khai báo nhiệm kỳ mới' })
+    await create.getByRole('textbox', { name: 'Tên nhiệm kỳ' }).fill(nextTerm.name)
+    await create.getByRole('textbox', { name: 'Ngày bắt đầu dự kiến' }).fill(nextTerm.start)
+    await create.getByRole('textbox', { name: 'Ngày kết thúc' }).fill(nextTerm.end)
+    await create.getByRole('button', { name: 'Khai báo', exact: true }).click()
+    await page.getByRole('button', { name: 'Bắt đầu bàn giao', exact: true }).click()
+    await page.getByRole('dialog', { name: 'Bắt đầu bàn giao' }).getByRole('button', { name: 'Bắt đầu bàn giao', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Bàn giao nhiệm kỳ' })).toBeVisible()
+    await page.getByRole('button', { name: 'Sửa kết quả bầu' }).click()
+    const sheet = page.getByRole('dialog', { name: 'Kết quả bầu' })
+    await sheet.getByRole('textbox', { name: 'Tìm người được bầu' }).fill('Linh')
+    await sheet.getByRole('button', { name: 'Thêm người được bầu' }).click()
+    await sheet.getByRole('combobox', { name: 'Người được bầu', exact: true }).selectOption('u-linh')
+    await sheet.getByRole('button', { name: 'Lưu kết quả bầu', exact: true }).click()
+    await expect(sheet).not.toBeVisible()
+    await expect(page.getByText('Đặng Khánh Linh', { exact: true })).toBeVisible()
+    await expectNoHorizontalScroll(page)
+  })
+
   test('ban chủ nhiệm khai báo nhiệm kỳ mới rồi sửa kế hoạch ban', async ({ page }, testInfo) => {
     await loginAs(page, 'anh.nguyen@demo.test')
     await page.goto('/clubs/c-guitar')

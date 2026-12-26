@@ -91,6 +91,11 @@ public class Term extends BaseEntity {
 		this.endOn = endOn;
 	}
 
+	public void startHandover() {
+		if (status != TermStatus.RUNNING) throw new IllegalStateException("Term is not running");
+		status = TermStatus.HANDING_OVER;
+	}
+
 	public void updatePeriod(String name, LocalDate startOn, LocalDate endOn) {
 		this.name = name;
 		this.startOn = startOn;

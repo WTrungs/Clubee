@@ -10,6 +10,7 @@ import type {
   EventLeadDecisionRequest,
   Handover,
   HandoverAction,
+  HandoverManagement,
   HandoverAssetsInfo,
   HandoverItem,
   HandoverItemKind,
@@ -90,6 +91,7 @@ function termActions(term: DbTerm, viewerId: string, handover: DbHandover | unde
     ...(preparing && managesTerms('TERM-03') && currentTermOf(term.clubId)?.status === 'RUNNING' ? (['START_HANDOVER'] as const) : []),
     ...(term.status === 'RUNNING' && managesTerms('TERM-02') ? (['EXTEND'] as const) : []),
     ...(handover && canViewHandover(viewerId, handover) ? (['VIEW_HANDOVER'] as const) : []),
+    ...(handover?.status === 'OPEN' && managesTerms('TERM-03') ? (['EDIT_APPOINTMENTS'] as const) : []),
   ]
 }
 
@@ -143,6 +145,14 @@ function handoverActions(handover: DbHandover, viewerId: string): HandoverAction
   ]
 }
 
+function toManagement(handover: DbHandover, viewerId: string): HandoverManagement {
+  const full = toHandover(handover, viewerId)
+  return { id: full.id, fromTerm: full.fromTerm, toTerm: full.toTerm, status: full.status, appointments: full.appointments,
+    departmentOptions: full.departmentOptions, version: full.version,
+    allowedActions: [...(can(viewerId, handover.clubId, 'TERM-03') && handover.status === 'OPEN' ? ['EDIT_APPOINTMENTS' as const] : []),
+      ...(canViewHandover(viewerId, handover) ? ['VIEW_HANDOVER' as const] : [])] }
+}
+
 function toHandover(handover: DbHandover, viewerId: string): Handover {
   syncHandoverItems(handover)
   const fromTerm = db.terms.find((term) => term.id === handover.fromTermId) as DbTerm
@@ -155,7 +165,7 @@ function toHandover(handover: DbHandover, viewerId: string): Handover {
     toTerm: termSummary(toTerm),
     status: handover.status,
     startedAt: handover.startedAt,
-    startedBy: personRef(handover.startedBy),
+    startedBy: { id: handover.startedBy, fullName: handover.startedByName },
     completedAt: handover.completedAt,
     completedBy: handover.completedBy ? personRef(handover.completedBy) : null,
     appointments: handover.appointments.map((appointment) => {
@@ -230,7 +240,8 @@ function toHandoverItem(item: DbHandoverItem, viewer: ItemViewer): HandoverItem 
     assets: item.kind === 'ASSETS' ? handoverAssetsInfo(item.refId) : null,
     task: task
       ? {
-          departmentName: db.departments.find((department) => department.id === task.scopeId)?.name ?? '',
+          scopeType: 'CLUB',
+          scopeName: db.clubs.find((club) => club.id === task.clubId)?.name ?? 'CLB',
           owner: personRef(task.ownerId),
           assigner: personRef(task.assignerId),
           status: task.status,
@@ -246,10 +257,9 @@ function toHandoverItem(item: DbHandoverItem, viewer: ItemViewer): HandoverItem 
           lead: leadId ? personRef(leadId) : null,
           openTaskCount: db.tasks.filter(
             (candidate) =>
-              candidate.scopeType === 'SUBCOMMITTEE' &&
-              candidate.status !== 'DONE' &&
-              candidate.status !== 'CANCELLED' &&
-              db.subcommittees.some((subcommittee) => subcommittee.id === candidate.scopeId && subcommittee.eventId === event.id),
+              candidate.clubId === event.clubId && candidate.status !== 'DONE' && candidate.status !== 'CANCELLED' &&
+              ((candidate.scopeType === 'EVENT' && candidate.scopeId === event.id) ||
+              (candidate.scopeType === 'SUBCOMMITTEE' && db.subcommittees.some((subcommittee) => subcommittee.id === candidate.scopeId && subcommittee.eventId === event.id))),
           ).length,
           needsLeadDecision: needsLeadDecision(item),
         }
@@ -594,13 +604,14 @@ export const termHandlers = [
       status: 'OPEN',
       startedAt: nowIso(),
       startedBy: user.value.id,
+      startedByName: personRef(user.value.id).fullName,
       completedAt: null,
       completedBy: null,
       appointments: [],
       version: 1,
     }
     db.handovers.push(handover)
-    return HttpResponse.json(toHandover(handover, user.value.id), { status: 201 })
+    return HttpResponse.json(toManagement(handover, user.value.id), { status: 201 })
   }),
 
   http.get(`${API}/clubs/:clubId/handovers/:handoverId`, async ({ params }) => {
@@ -617,6 +628,42 @@ export const termHandlers = [
     return HttpResponse.json(toHandover(handover, user.value.id))
   }),
 
+  http.get(`${API}/clubs/:clubId/handovers/:handoverId/appointments`, async ({ params }) => {
+    await networkDelay()
+    const user = currentUser()
+    if (!user.ok) return user.response
+    const clubId = String(params.clubId)
+    if (!canAccessClub(user.value.id, clubId)) return notMember()
+    if (!can(user.value.id, clubId, 'TERM-03')) return boardOnly(clubId, 'ghi kết quả bầu', 'TERM-03')
+    const handover = findHandover(params)
+    if (!handover) return problem(404, 'Không tìm thấy phiên bàn giao.', 'HANDOVER_NOT_FOUND')
+    return HttpResponse.json(toManagement(handover, user.value.id))
+  }),
+
+  http.get(`${API}/clubs/:clubId/handovers/:handoverId/appointmentCandidates`, async ({ params, request }) => {
+    await networkDelay()
+    const user = currentUser()
+    if (!user.ok) return user.response
+    const clubId = String(params.clubId)
+    if (!canAccessClub(user.value.id, clubId)) return notMember()
+    if (!can(user.value.id, clubId, 'TERM-03')) return boardOnly(clubId, 'ghi kết quả bầu', 'TERM-03')
+    const handover = findHandover(params)
+    if (!handover) return problem(404, 'Không tìm thấy phiên bàn giao.', 'HANDOVER_NOT_FOUND')
+    const url = new URL(request.url)
+    const options = keptDepartmentOptions(db.terms.find((term) => term.id === handover.toTermId) as DbTerm)
+    const departmentId = url.searchParams.get('departmentId')
+    if (departmentId !== null && !options.some((option) => option.id === departmentId)) return problem(400, 'Ban không hợp lệ.', 'VALIDATION')
+    const q = url.searchParams.get('q')?.trim().toLowerCase() ?? ''
+    const rows = db.memberships.filter((member) => member.clubId === clubId && member.status === 'ACTIVE' && (departmentId === null || member.departmentId === departmentId))
+      .map((member) => ({ person: personRef(member.userId), department: options.find((option) => option.id === member.departmentId) ?? null }))
+      .filter((member) => member.person.fullName.toLowerCase().includes(q))
+      .toSorted((a, b) => a.person.fullName.localeCompare(b.person.fullName) || a.person.id.localeCompare(b.person.id))
+    const page = Number(url.searchParams.get('page') ?? 0)
+    const size = Number(url.searchParams.get('size') ?? 50)
+    if (!Number.isSafeInteger(page) || page < 0 || !Number.isSafeInteger(size) || size < 1 || size > 200) return problem(400, 'Phân trang không hợp lệ.', 'VALIDATION')
+    return HttpResponse.json({ content: rows.slice(page * size, (page + 1) * size), page, size, totalElements: rows.length, totalPages: Math.ceil(rows.length / size) })
+  }),
+
   http.put(`${API}/clubs/:clubId/handovers/:handoverId/appointments`, async ({ request, params }) => {
     await networkDelay()
     const user = writer(request)
@@ -627,6 +674,7 @@ export const termHandlers = [
     if (!handover) return problem(404, 'Không tìm thấy phiên bàn giao.', 'HANDOVER_NOT_FOUND')
     if (!can(user.value.id, clubId, 'TERM-03')) return boardOnly(clubId, 'ghi kết quả bầu', 'TERM-03')
     const body = (await request.json()) as Partial<SaveAppointmentsRequest>
+    if (!Number.isSafeInteger(body.version) || (body.version ?? -1) < 0) return problem(400, 'Version không hợp lệ.', 'VALIDATION')
     if (body.version !== handover.version) return problem(409, 'Phiên bàn giao vừa được người khác cập nhật. Tải lại để xem bản mới nhất.', 'VERSION_CONFLICT')
     if (handover.status !== 'OPEN') return handoverClosed()
     const { appointments, errors } = appointmentsFromRequest(handover, body.appointments)
@@ -648,7 +696,7 @@ export const termHandlers = [
         actorId: user.value.id,
       })
     }
-    return HttpResponse.json(toHandover(handover, user.value.id))
+    return HttpResponse.json(toManagement(handover, user.value.id))
   }),
 
   http.get(`${API}/clubs/:clubId/handovers/:handoverId/items`, async ({ request, params }) => {
@@ -668,6 +716,9 @@ export const termHandlers = [
     if ((kind !== null && !ITEM_KINDS.includes(kind as HandoverItemKind)) || (status !== null && !ITEM_STATUSES.includes(status as HandoverItemStatus))) {
       return problem(400, 'Bộ lọc danh mục không hợp lệ.', 'VALIDATION')
     }
+    const pageNumber = Number(url.searchParams.get('page') ?? 0)
+    const pageSize = Number(url.searchParams.get('size') ?? 50)
+    if (!Number.isSafeInteger(pageNumber) || pageNumber < 0 || !Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > 200) return problem(400, 'Phân trang không hợp lệ.', 'VALIDATION')
     syncHandoverItems(handover)
     const viewer = { userId: user.value.id, canConfirm: handover.status === 'OPEN' && isEligibleBoardAppointee(user.value.id, handover), canSubstitute: canSubstitute(user.value.id, handover) }
     const items = handoverItemsOf(handover.id)

@@ -53,6 +53,13 @@ class TermControllerTest {
 	private static final UUID CLUB_ID = UUID.randomUUID();
 	private static final UUID VIEWER_ID = UUID.randomUUID();
 	@Autowired private MockMvc mockMvc;
+	@MockitoBean private com.clubee.server.modules.term.service.TermHandoverMetadata handovers;
+
+	@org.junit.jupiter.api.BeforeEach
+	void metadata() {
+		org.mockito.Mockito.lenient().when(handovers.list(any(), any(), any())).thenAnswer(call -> call.getArgument(2));
+		org.mockito.Mockito.lenient().when(handovers.detail(any(), any(), any())).thenAnswer(call -> call.getArgument(2));
+	}
 	@MockitoBean private TermQueryService termQueryService;
 	@MockitoBean private TermPreparationService preparation;
 	@MockitoBean private com.clubee.server.modules.term.service.TermExtensionService extensions;

@@ -247,4 +247,8 @@ public class TermPreparationService {
 			term.getVersion());
 	}
 
+	public List<DepartmentPlanEntryResponse> plan(Term term) {
+		return resolvedPlan(term.getDepartmentPlan(), context.getObject().departments(term.getClubId()));
+	}
+
 }

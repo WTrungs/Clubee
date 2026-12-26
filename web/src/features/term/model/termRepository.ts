@@ -4,6 +4,8 @@ import type {
   CompleteHandoverRequest,
   ConfirmItemsRequest,
   Handover,
+  HandoverManagement,
+  AppointmentCandidate,
   HandoverItem,
   HandoverItemQuery,
   SaveAppointmentsRequest,
@@ -28,11 +30,14 @@ export const termRepository = {
   /** FR-TERM-02: chức vụ thường trực hết hạn cùng nhiệm kỳ được dời theo ngày mới. */
   extend: (clubId: string, termId: string, request: ExtendTermRequest) => httpClient.post<Term>(`${terms(clubId)}/${encodeURIComponent(termId)}/extensions`, request),
   /** FR-TERM-03: nhiệm kỳ đang chạy chuyển Đang bàn giao, tạo phiên bàn giao. */
-  startHandover: (clubId: string, request: StartHandoverRequest) => httpClient.post<Handover>(`${club(clubId)}/handovers`, request),
+  startHandover: (clubId: string, request: StartHandoverRequest) => httpClient.post<HandoverManagement>(`${club(clubId)}/handovers`, request),
+  appointments: (clubId: string, handoverId: string) => httpClient.get<HandoverManagement>(`${handover(clubId, handoverId)}/appointments`),
+  appointmentCandidates: (clubId: string, handoverId: string, query: { page: number; size: number; q?: string; departmentId?: string }) =>
+    httpClient.get<Page<AppointmentCandidate>>(`${handover(clubId, handoverId)}/appointmentCandidates`, { query }),
   handover: (clubId: string, handoverId: string) => httpClient.get<Handover>(handover(clubId, handoverId)),
   /** FR-TERM-03: thay cả danh sách kết quả bầu. */
   saveAppointments: (clubId: string, handoverId: string, request: SaveAppointmentsRequest) =>
-    httpClient.put<Handover>(`${handover(clubId, handoverId)}/appointments`, request),
+    httpClient.put<HandoverManagement>(`${handover(clubId, handoverId)}/appointments`, request),
   /** FR-TERM-04: danh mục bàn giao, theo loại (quỹ, sự kiện, công việc) và trạng thái. */
   items: (clubId: string, handoverId: string, query: HandoverItemQuery) =>
     httpClient.get<Page<HandoverItem>>(`${handover(clubId, handoverId)}/items`, {

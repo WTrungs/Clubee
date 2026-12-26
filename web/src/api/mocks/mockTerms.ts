@@ -124,7 +124,7 @@ export function isBoardAppointee(userId: string, handover: DbHandover): boolean 
 
 /** Phiên bàn giao chỉ ban chủ nhiệm cũ và ban chủ nhiệm mới xem được, vì danh mục chứa số dư quỹ, việc của các ban. */
 export function canViewHandover(userId: string, handover: DbHandover): boolean {
-  return can(userId, handover.clubId, 'TERM-04') || isBoardAppointee(userId, handover)
+  return can(userId, handover.clubId, 'TERM-04') || isEligibleBoardAppointee(userId, handover)
 }
 
 /** Ban giữ lại trong kế hoạch của nhiệm kỳ mới, kèm tên theo kế hoạch; ban mới chưa có mã nên chưa bầu trưởng ban được. */
@@ -324,7 +324,7 @@ export function isLeadCandidate(clubId: string, userId: string): boolean {
 }
 
 /** Số tài liệu gắn một nhiệm kỳ (FR-TERM-04 bổ sung). */
-export const termDocumentCount = (termId: string) => db.documents.filter((document) => document.termId === termId).length
+export const termDocumentCount = (termId: string) => db.documents.filter((document) => document.termId === termId && document.clubId === db.terms.find((term) => term.id === termId)?.clubId).length
 
 const clubAssets = (clubId: string) => db.assets.filter((asset) => asset.clubId === clubId)
 
@@ -335,7 +335,7 @@ export function assetUnitsKey(clubId: string): string {
   return Object.entries(total).map(([key, value]) => `${key}:${value}`).join('|')
 }
 
-export const onLoanIdsOf = (clubId: string) => db.assetLoans.filter((loan) => loan.clubId === clubId && loan.status === 'ON_LOAN').map((loan) => loan.id)
+export const onLoanIdsOf = (clubId: string) => db.assetLoans.filter((loan) => loan.clubId === clubId && loan.status === 'ON_LOAN').map((loan) => loan.id).toSorted()
 
 /** Tạm ứng đã ứng thì còn phải quyết toán phần chưa có chứng từ được xác nhận; đã duyệt chưa ứng thì cả khoản. */
 export function advanceOutstanding(advance: (typeof db.advances)[number]): number {
@@ -350,7 +350,7 @@ function handoverTargets(handover: DbHandover): Array<Pick<DbHandoverItem, 'kind
     ...db.advances.filter((advance) => advance.clubId === clubId && ADVANCE_HANDED_OVER.includes(advance.status)).map((advance) => ({ kind: 'ADVANCE' as const, refId: advance.id })),
     ...db.events.filter((event) => event.clubId === clubId && !EVENT_NOT_HANDED_OVER.includes(event.status)).map((event) => ({ kind: 'EVENT' as const, refId: event.id })),
     ...db.tasks
-      .filter((task) => task.clubId === clubId && task.scopeType === 'DEPARTMENT' && !TASK_FINISHED.includes(task.status))
+      .filter((task) => task.clubId === clubId && task.scopeType === 'CLUB' && !TASK_FINISHED.includes(task.status))
       .map((task) => ({ kind: 'TASK' as const, refId: task.id })),
     ...(termDocumentCount(handover.fromTermId) > 0 ? [{ kind: 'DOCUMENTS' as const, refId: handover.fromTermId }] : []),
     ...(clubAssets(clubId).length > 0 ? [{ kind: 'ASSETS' as const, refId: clubId }] : []),
@@ -381,8 +381,40 @@ function resolvedReason(item: Pick<DbHandoverItem, 'kind' | 'refId'>): string | 
 }
 
 function currentSnapshot(item: Pick<DbHandoverItem, 'kind' | 'refId'>): DbHandoverSnapshot {
+  const snapshot = baseSnapshot(item)
+  let source: unknown
+  if (item.kind === 'DOCUMENTS') {
+    const clubId = db.terms.find((term) => term.id === item.refId)?.clubId
+    source = db.documents.filter((document) => document.termId === item.refId && document.clubId === clubId)
+      .toSorted((a, b) => a.id.localeCompare(b.id))
+  } else if (item.kind === 'ASSETS') {
+    source = [
+      clubAssets(item.refId).toSorted((a, b) => a.id.localeCompare(b.id)),
+      db.assetLoans.filter((loan) => loan.clubId === item.refId && loan.status === 'ON_LOAN').toSorted((a, b) => a.id.localeCompare(b.id)),
+    ]
+  } else if (item.kind === 'FUND') {
+    source = [db.funds.find((fund) => fund.id === item.refId), db.transactions
+      .filter((tx) => (tx.fundId === item.refId || tx.targetFundId === item.refId) && (tx.status === 'POSTED' || PENDING_STATUSES.includes(tx.status)))
+      .toSorted((a, b) => a.id.localeCompare(b.id))]
+  } else if (item.kind === 'ADVANCE') {
+    source = db.advances.find((advance) => advance.id === item.refId)
+  } else if (item.kind === 'TASK') {
+    const task = db.tasks.find((candidate) => candidate.id === item.refId)
+    source = task ? [task.id, task.version, task.title, task.ownerId, task.assignerId, task.status, task.startAt, task.dueAt, task.priority] : null
+  } else {
+    const event = db.events.find((candidate) => candidate.id === item.refId)
+    const related = db.tasks.filter((task) => task.clubId === event?.clubId && !TASK_FINISHED.includes(task.status) &&
+      ((task.scopeType === 'EVENT' && task.scopeId === item.refId) ||
+        (task.scopeType === 'SUBCOMMITTEE' && db.subcommittees.some((sub) => sub.id === task.scopeId && sub.eventId === item.refId))))
+      .toSorted((a, b) => a.id.localeCompare(b.id))
+    source = [event, related.map((task) => [task.id, task.version, task.status, task.ownerId, task.dueAt])]
+  }
+  return { ...snapshot, sourceRevision: JSON.stringify(source) ?? '' }
+}
+
+function baseSnapshot(item: Pick<DbHandoverItem, 'kind' | 'refId'>): DbHandoverSnapshot {
   if (item.kind === 'FUND') {
-    const pendingIds = db.transactions.filter((transaction) => transaction.fundId === item.refId && PENDING_STATUSES.includes(transaction.status)).map((transaction) => transaction.id)
+    const pendingIds = db.transactions.filter((transaction) => transaction.fundId === item.refId && PENDING_STATUSES.includes(transaction.status)).map((transaction) => transaction.id).toSorted()
     return { kind: 'FUND', balance: fundBalance(item.refId), pendingIds }
   }
   if (item.kind === 'TASK') return { kind: 'TASK', ownerId: db.tasks.find((task) => task.id === item.refId)?.ownerId ?? '' }
@@ -469,6 +501,7 @@ function refreshItem(item: DbHandoverItem, clubId: string) {
 export function syncHandoverItems(handover: DbHandover): void {
   if (handover.status !== 'OPEN') return
   const items = handoverItemsOf(handover.id)
+  const before = JSON.stringify(items.map((item) => [item.id, item.version]))
   const known = new Set(items.map((item) => `${item.kind}|${item.refId}`))
   for (const target of handoverTargets(handover)) {
     if (known.has(`${target.kind}|${target.refId}`)) continue
@@ -487,6 +520,7 @@ export function syncHandoverItems(handover: DbHandover): void {
     })
   }
   for (const item of items) refreshItem(item, handover.clubId)
+  if (before !== JSON.stringify(handoverItemsOf(handover.id).map((item) => [item.id, item.version]))) handover.version += 1
 }
 
 export function handoverCounts(handoverId: string): HandoverCounts {

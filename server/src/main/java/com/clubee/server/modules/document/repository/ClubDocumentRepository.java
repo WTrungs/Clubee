@@ -16,6 +16,8 @@ public interface ClubDocumentRepository extends Repository<ClubDocument, UUID> {
 
 	ClubDocument saveAndFlush(ClubDocument document);
 
+	List<ClubDocument> findByClubIdAndTermId(UUID clubId, UUID termId);
+
 	Optional<ClubDocument> findByIdAndClubId(UUID id, UUID clubId);
 
 	@Lock(LockModeType.PESSIMISTIC_WRITE)

@@ -122,10 +122,7 @@ test.describe('Bàn giao nhiệm kỳ', () => {
     await expect(livestream.getByRole('button', { name: /^Đổi quyết định/ })).toBeVisible()
 
     await catalog.getByRole('tab', { name: /Công việc/ }).click()
-    await catalog.getByRole('button', { name: 'Xác nhận các mục đang hiện' }).click()
-    const batch = page.getByRole('dialog', { name: 'Xác nhận các mục đang hiện' })
-    await batch.getByRole('button', { name: /^Xác nhận \d+ mục$/ }).click()
-    await expect(page.getByText(/^Đã xác nhận \d+ mục bàn giao\.$/)).toBeVisible()
+    await expect(catalog.getByRole('button', { name: 'Xác nhận các mục đang hiện' })).toHaveCount(0)
     await (await openFilters(page, catalog)).getByRole('button', { name: /^Chờ xác nhận/ }).click()
     await closeFilters(page)
     await expect(catalog.getByText('Không có mục nào ở trạng thái này')).toBeVisible()

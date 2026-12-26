@@ -34,7 +34,7 @@ export type TaskChange = TaskChangeBase &
     | { field: 'OWNER' | 'COLLABORATORS' | 'ASSIGNER'; fromPeople: string[]; toPeople: string[] }
   )
 
-export type TaskScopeType = 'DEPARTMENT' | 'SUBCOMMITTEE'
+export type TaskScopeType = 'CLUB' | 'EVENT' | 'DEPARTMENT' | 'SUBCOMMITTEE'
 
 export type DueFilter = 'OVERDUE' | 'THIS_WEEK' | 'LATER'
 

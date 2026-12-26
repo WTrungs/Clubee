@@ -17,6 +17,7 @@ const membership = (userId: string) => {
 
 /** Ban chủ nhiệm u-anh mở bàn giao; ban chủ nhiệm mới gồm u-linh (Chủ nhiệm) và u-mai tái đắc cử Thủ quỹ. */
 async function openHandover(): Promise<Handover> {
+  for (const task of db.tasks) { if (task.clubId === 'c-guitar' && task.scopeType === 'DEPARTMENT') { task.scopeType = 'CLUB'; task.scopeId = task.clubId } }
   signInAs('u-anh')
   const next = await termRepository.create('c-guitar', { name: 'Nhiệm kỳ 2027–2028', startOn: vnDate(301), endOn: vnDate(665) })
   const started = await termRepository.startHandover('c-guitar', { fromTermId: 't-guitar-2026', toTermId: next.id })
@@ -26,7 +27,7 @@ async function openHandover(): Promise<Handover> {
       { role: 'TREASURER', departmentId: null, userId: 'u-mai' },
     ],
     version: started.version,
-  })
+  }).then((saved) => termRepository.handover('c-guitar', saved.id))
 }
 
 const list = (handoverId: string, kind?: HandoverItemKind) => termRepository.items('c-guitar', handoverId, { kind, size: 200 }).then((page) => page.content)
@@ -38,7 +39,7 @@ const byTitle = (items: HandoverItem[], title: string) => {
 const confirm = (handoverId: string, items: ItemConfirmationRequest[]) => termRepository.confirmItems('c-guitar', handoverId, { items })
 
 describe('handover catalog (FR-TERM-04)', () => {
-  it('lists open funds, events that are not draft, closed or cancelled, and unfinished department tasks', async () => {
+  it('lists open funds, events that are not draft, closed or cancelled, and unfinished club tasks', async () => {
     const handover = await openHandover()
 
     const funds = await list(handover.id, 'FUND')
@@ -56,7 +57,7 @@ describe('handover catalog (FR-TERM-04)', () => {
     expect(byTitle(events, eventName('e-busking')).event).toMatchObject({ lead: null, needsLeadDecision: false })
 
     const tasks = await list(handover.id, 'TASK')
-    const expected = db.tasks.filter((task) => task.clubId === 'c-guitar' && task.scopeType === 'DEPARTMENT' && task.status !== 'DONE' && task.status !== 'CANCELLED')
+    const expected = db.tasks.filter((task) => task.clubId === 'c-guitar' && task.scopeType === 'CLUB' && task.status !== 'DONE' && task.status !== 'CANCELLED')
     expect(tasks.map((item) => item.title).toSorted()).toEqual(expected.map((task) => task.title).toSorted())
     expect(tasks[0]?.task).toMatchObject({ owner: { id: expect.any(String) }, assigner: { id: expect.any(String) } })
 

@@ -18,6 +18,7 @@ import { isTermOverdue, planEntryKind, planEntryKindDisplay, planSummary, termLi
 import { useTermsPageViewModel } from '../viewModel/useTermsPageViewModel'
 import { DepartmentPlanSheet } from './DepartmentPlanSheet'
 import { ExtendTermDialog } from './ExtendTermDialog'
+import { AppointmentsSheet } from './AppointmentsSheet'
 import { TermFormSheet } from './TermFormSheet'
 import { TermLifecycle } from './TermLifecycle'
 
@@ -332,12 +333,14 @@ export function TermsPage() {
             </div>
           )}
           {vm.preparingDetailError && <ErrorState error={vm.preparingDetailError} onRetry={vm.refetchPreparingDetail} />}
+          {vm.canEditAppointments && <Button variant="outline" loading={vm.appointmentsLoading} onClick={vm.openAppointments}><Pencil aria-hidden />Sửa kết quả bầu</Button>}
           <PastTerms terms={vm.past} detailPath={vm.detailPath} />
         </motion.div>
       )}
 
       <TermFormSheet state={vm.termForm} clubName={vm.clubName} onClose={vm.closeTermForm} />
       <DepartmentPlanSheet term={vm.planTerm} onClose={vm.closePlan} />
+      <AppointmentsSheet handover={vm.appointments} open={vm.appointments !== null} onClose={vm.closeAppointments} />
       <ExtendTermDialog term={vm.extendTerm} onClose={vm.closeExtend} />
       <ConfirmDialog
         open={vm.startOpen}

@@ -6,6 +6,7 @@ import { getErrorMessage } from '@/api/apiError'
 import { useNavCount } from '@/features/account/viewModel/useNavCounts'
 import { useCurrentClub } from '@/features/club/viewModel/clubContext'
 import { useRefreshMemberData } from '@/features/member/viewModel/useRefreshMemberData'
+import type { HandoverManagement } from '../model/handoverTypes'
 import { termRepository } from '../model/termRepository'
 import type { Term, TermListItem } from '../model/termTypes'
 import { groupTerms, overdueHintText } from './termDisplay'
@@ -26,6 +27,12 @@ export function useTermsPageViewModel() {
   // Nhớ theo mã nhiệm kỳ, để nhiệm kỳ Chuẩn bị biến mất rồi có nhiệm kỳ khác thì sheet không tự mở lại.
   const [planTermId, setPlanTermId] = useState<string | null>(null)
   const [startOpen, setStartOpen] = useState(false)
+  const [appointments, setAppointments] = useState<HandoverManagement | null>(null)
+  const appointmentLoad = useMutation({
+    mutationFn: (id: string) => termRepository.appointments(clubId, id),
+    onSuccess: setAppointments,
+    onError: (error) => toast.error(getErrorMessage(error)),
+  })
   const [extendTermId, setExtendTermId] = useState<string | null>(null)
   const { current, preparing } = groups
   const currentDetail = useQuery({
@@ -48,7 +55,11 @@ export function useTermsPageViewModel() {
       await refresh()
       setStartOpen(false)
       toast.success('Đã bắt đầu bàn giao. Hãy ghi kết quả bầu.')
-      void navigate(`/clubs/${encodeURIComponent(clubId)}/handovers/${encodeURIComponent(handover.id)}`)
+      if (handover.allowedActions.includes('VIEW_HANDOVER')) {
+        void navigate(`/clubs/${encodeURIComponent(clubId)}/handovers/${encodeURIComponent(handover.id)}`)
+      } else {
+        setAppointments(handover)
+      }
     },
     onError: (error) => {
       // Phiên đã có hoặc nhiệm kỳ vừa đổi ở nơi khác: báo lý do của máy chủ rồi tải lại trang.
@@ -63,6 +74,11 @@ export function useTermsPageViewModel() {
   const canExtend = (current?.allowedActions.includes('EXTEND') && currentTerm?.allowedActions.includes('EXTEND')) ?? false
   return {
     clubId,
+    appointments,
+    closeAppointments: () => setAppointments(null),
+    appointmentsLoading: appointmentLoad.isPending,
+    canEditAppointments: preparingTerm?.allowedActions.includes('EDIT_APPOINTMENTS') ?? false,
+    openAppointments: () => { if (preparingTerm?.handoverId) appointmentLoad.mutate(preparingTerm.handoverId) },
     handoverPendingCount,
     clubName: club.name,
     loading: query.isPending,

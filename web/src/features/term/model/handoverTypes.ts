@@ -64,7 +64,8 @@ export interface HandoverFundInfo {
 }
 
 export interface HandoverTaskInfo {
-  departmentName: string
+  scopeType: 'CLUB'
+  scopeName: string
   owner: PersonRef
   assigner: PersonRef
   status: TaskStatus
@@ -229,4 +230,22 @@ export interface AppointmentRequest {
 export interface SaveAppointmentsRequest {
   appointments: AppointmentRequest[]
   version: number
+}
+
+export interface HandoverManagement {
+  id: string
+  fromTerm: TermSummary
+  toTerm: TermSummary
+  status: HandoverStatus
+  appointments: Appointment[]
+  departmentOptions: DepartmentOption[]
+  allowedActions: ('EDIT_APPOINTMENTS' | 'VIEW_HANDOVER')[]
+  version: number
+}
+
+export type AppointmentEditorData = Pick<HandoverManagement, 'id' | 'toTerm' | 'appointments' | 'departmentOptions' | 'version'>
+
+export interface AppointmentCandidate {
+  person: PersonRef
+  department: DepartmentOption | null
 }

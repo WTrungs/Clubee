@@ -22,6 +22,26 @@ async function setup(clubId = 'c-guitar') {
 }
 
 describe('useTermsPageViewModel list and detail separation', () => {
+  it('opens election management without loading the full handover when only editing is allowed', async () => {
+    signInAs('u-anh')
+    const next = await termRepository.create('c-guitar', { name: 'Nhiệm kỳ kế tiếp', startOn: vnDate(301), endOn: vnDate(665) })
+    const current = await termRepository.getDetail('c-guitar', 't-guitar-2026')
+    const readFull = vi.fn(() => HttpResponse.json({}))
+    server.use(
+      http.get(`${API}/clubs/:clubId/handovers/:handoverId`, readFull),
+      http.post(`${API}/clubs/:clubId/handovers`, () => HttpResponse.json({
+        id: 'handover-manager', fromTerm: current, toTerm: next, status: 'OPEN', appointments: [],
+        departmentOptions: [], allowedActions: ['EDIT_APPOINTMENTS'], version: 0,
+      }, { status: 201 })),
+    )
+    const { wrapper } = await setup()
+    const { result } = renderHook(() => useTermsPageViewModel(), { wrapper })
+    await waitFor(() => expect(result.current.canStartHandover).toBe(true))
+    act(() => result.current.confirmStart())
+    await waitFor(() => expect(result.current.appointments?.id).toBe('handover-manager'))
+    expect(readFull).not.toHaveBeenCalled()
+  })
+
   it('shows list data and a separate loading state while details are pending', async () => {
     signInAs('u-anh')
     const detail = await termRepository.getDetail('c-guitar', 't-guitar-2026')
