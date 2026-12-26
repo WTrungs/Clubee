@@ -1,5 +1,6 @@
 import { httpClient } from '@/api/httpClient'
 import type { Page } from '@/api/pagination'
+import type { PersonRef } from '@/api/commonTypes'
 import type {
   CompleteHandoverRequest,
   ConfirmItemsRequest,
@@ -35,6 +36,8 @@ export const termRepository = {
   appointmentCandidates: (clubId: string, handoverId: string, query: { page: number; size: number; q?: string; departmentId?: string }) =>
     httpClient.get<Page<AppointmentCandidate>>(`${handover(clubId, handoverId)}/appointmentCandidates`, { query }),
   handover: (clubId: string, handoverId: string) => httpClient.get<Handover>(handover(clubId, handoverId)),
+  eventLeadCandidates: (clubId: string, handoverId: string, query: { page: number; size: number; q?: string }) =>
+    httpClient.get<Page<PersonRef>>(`${handover(clubId, handoverId)}/eventLeadCandidates`, { query }),
   /** FR-TERM-03: thay cả danh sách kết quả bầu. */
   saveAppointments: (clubId: string, handoverId: string, request: SaveAppointmentsRequest) =>
     httpClient.put<HandoverManagement>(`${handover(clubId, handoverId)}/appointments`, request),

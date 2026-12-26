@@ -476,7 +476,7 @@ function driftNote(item: DbHandoverItem, next: DbHandoverSnapshot, clubId: strin
 }
 
 function resetItem(item: DbHandoverItem, status: HandoverItemStatus, note: string, snapshot: DbHandoverSnapshot) {
-  Object.assign(item, { status, note, snapshot, confirmedBy: null, confirmedAt: null, eventLead: null, substitute: null })
+  Object.assign(item, { status, note, snapshot, confirmedBy: null, confirmedByName: null, confirmedAt: null, eventLead: null, substitute: null })
   item.version += 1
 }
 
@@ -490,6 +490,9 @@ function refreshItem(item: DbHandoverItem, clubId: string) {
   if (item.status === 'RESOLVED') return resetItem(item, 'PENDING', 'Mục này cần bàn giao trở lại.', next)
   const drift = item.status === 'CONFIRMED' ? driftNote(item, next, clubId) : null
   if (drift !== null) return resetItem(item, 'PENDING', drift, next)
+  if (item.status === 'CONFIRMED' && JSON.stringify(item.snapshot) !== JSON.stringify(next)) {
+    return resetItem(item, 'PENDING', 'Dữ liệu nguồn đã thay đổi. Hãy xem lại thông tin mới nhất.', next)
+  }
   // Mục chờ xác nhận cũng tăng version khi số liệu đổi, để người bấm xác nhận theo số liệu cũ nhận 409.
   if (JSON.stringify(item.snapshot) !== JSON.stringify(next)) {
     item.snapshot = next

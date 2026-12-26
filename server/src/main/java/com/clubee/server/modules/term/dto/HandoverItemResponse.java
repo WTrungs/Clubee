@@ -10,12 +10,23 @@ import java.util.UUID;
 
 public record HandoverItemResponse(UUID id, HandoverItemKind kind, String status, String title,
     FundInfo fund, AdvanceInfo advance, EventInfo event, TaskInfo task, DocumentsInfo documents, AssetsInfo assets,
-    Object eventLead, String note, PersonName confirmedBy, Instant confirmedAt, Object substitute,
+    HandoverItem.LeadDecision eventLead, String note, PersonName confirmedBy, Instant confirmedAt, Substitute substitute,
     List<String> allowedActions, long version, boolean actionRequired) {
+    public record Substitute(PersonName by, String reason) {
+    }
+
     public static HandoverItemResponse from(HandoverItem item) {
+        return from(item, List.of());
+    }
+
+    public static HandoverItemResponse from(HandoverItem item, List<String> actions) {
         var payload = item.getPayload();
+        var confirmation = item.getConfirmation();
         return new HandoverItemResponse(item.getId(), item.getKind(), item.getStatus(), item.getTitle(),
             payload.fund(), payload.advance(), payload.event(), payload.task(), payload.documents(), payload.assets(),
-            null, item.getNote(), null, null, null, List.of(), item.getVersion(), false);
+            confirmation == null ? null : confirmation.eventLead(), item.getNote(),
+            confirmation == null ? null : confirmation.by(), confirmation == null ? null : confirmation.at(),
+            confirmation == null || confirmation.reason() == null ? null : new Substitute(confirmation.by(), confirmation.reason()),
+            actions, item.getVersion(), "PENDING".equals(item.getStatus()) && actions.contains("CONFIRM"));
     }
 }

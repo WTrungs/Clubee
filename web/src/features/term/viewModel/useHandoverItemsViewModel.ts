@@ -163,6 +163,7 @@ export function useHandoverItemsViewModel(handover: Handover) {
   const locked = mutation.isPending || substitute.isPending || items.isPlaceholderData
 
   return {
+    handoverId: handover.id,
     kind,
     setKind: (value: string) => setParam('kind', parseItemKind(value)),
     kindLabel: handoverItemKindLabel[kind],

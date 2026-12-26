@@ -4,14 +4,14 @@ import { Button } from '@/shared/ui/Button'
 import { Dialog, DialogContent } from '@/shared/ui/Dialog'
 import { FormAlert } from '@/shared/ui/FormAlert'
 import { FormField } from '@/shared/ui/FormField'
-import { NativeSelect } from '@/shared/ui/Input'
+import { Input, NativeSelect } from '@/shared/ui/Input'
 import type { EventLeadAction, HandoverItem } from '../model/handoverTypes'
 import { useEventLeadDecisionViewModel } from '../viewModel/useEventLeadDecisionViewModel'
 import type { HandoverItemsViewModel } from '../viewModel/useHandoverItemsViewModel'
 
 function DecisionForm({ item, items }: { item: HandoverItem; items: HandoverItemsViewModel }) {
   const formId = useId()
-  const vm = useEventLeadDecisionViewModel(item)
+  const vm = useEventLeadDecisionViewModel(item, items.handoverId)
   const choices: Array<{ value: EventLeadAction; label: string; hint: string; disabled: boolean }> = [
     {
       value: 'KEEP',
@@ -77,21 +77,31 @@ function DecisionForm({ item, items }: { item: HandoverItem; items: HandoverItem
         </fieldset>
 
         {vm.action === 'REPLACE' && (
-          <FormField
-            label="Trưởng BTC mới"
-            required
-            hint={vm.previousGone ? 'Người đã chọn lần trước không còn đủ điều kiện, hãy chọn người khác.' : 'Thành viên Thử việc hoặc Chính thức của CLB.'}
-            error={vm.candidatesError ?? undefined}
-          >
-            <NativeSelect value={vm.selected} onChange={(event) => vm.setUserId(event.target.value)} disabled={vm.candidatesLoading || items.decisionPending}>
-              <option value="">{vm.candidatesLoading ? 'Đang tải…' : vm.options.length === 0 ? 'Không có thành viên phù hợp' : 'Chọn người…'}</option>
-              {vm.options.map((candidate) => (
-                <option key={candidate.id} value={candidate.id}>
-                  {candidate.departmentName ? `${candidate.fullName} - Ban ${candidate.departmentName}` : candidate.fullName}
-                </option>
-              ))}
-            </NativeSelect>
-          </FormField>
+          <div className="space-y-3">
+            <FormField label="Tìm người thay Trưởng BTC">
+              <Input value={vm.search} onChange={(event) => vm.setSearch(event.target.value)} disabled={items.decisionPending} />
+            </FormField>
+            <FormField
+              label="Trưởng BTC mới"
+              required
+              hint={vm.previousGone ? 'Người đã chọn lần trước không còn đủ điều kiện, hãy chọn người khác.' : 'Thành viên Thử việc hoặc Chính thức của CLB.'}
+              error={vm.candidatesError ?? undefined}
+            >
+              <NativeSelect value={vm.selected} onChange={(event) => vm.setUserId(event.target.value)} disabled={vm.candidatesLoading || items.decisionPending}>
+                <option value="">{vm.candidatesLoading ? 'Đang tải…' : vm.options.length === 0 ? 'Không có thành viên phù hợp' : 'Chọn người…'}</option>
+                {vm.options.map((candidate) => (
+                  <option key={candidate.id} value={candidate.id}>
+                    {candidate.fullName}
+                  </option>
+                ))}
+              </NativeSelect>
+            </FormField>
+            {vm.hasMore && (
+              <Button type="button" variant="outline" onClick={vm.loadMore} disabled={vm.loadingMore || items.decisionPending}>
+                {vm.loadingMore ? 'Đang tải…' : 'Tải thêm ứng viên Trưởng BTC'}
+              </Button>
+            )}
+          </div>
         )}
         <FormAlert message={items.decisionError} />
       </form>

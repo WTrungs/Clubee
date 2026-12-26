@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { http } from 'msw'
+import { http, HttpResponse } from 'msw'
 import type { ReactNode } from 'react'
 import { describe, expect, it } from 'vitest'
 import { db } from '@/api/mocks/db'
@@ -60,7 +60,9 @@ const eventItem = (overrides: Partial<HandoverItem>): HandoverItem => ({
 })
 
 async function renderDecision(item: HandoverItem) {
-  signInAs('u-anh')
+  const existing = db.handovers.find((handover) => handover.clubId === 'c-guitar' && handover.status === 'OPEN')
+  const handover = existing ?? await openHandover()
+  signInAs('u-linh')
   const club = await clubRepository.getClub('c-guitar')
   const { wrapper: Base } = createTestWrapper()
   const wrapper = ({ children }: { children: ReactNode }) => (
@@ -68,12 +70,36 @@ async function renderDecision(item: HandoverItem) {
       <ClubContext.Provider value={{ clubId: 'c-guitar', club }}>{children}</ClubContext.Provider>
     </Base>
   )
-  const view = renderHook(() => useEventLeadDecisionViewModel(item), { wrapper })
+  const view = renderHook(() => useEventLeadDecisionViewModel(item, handover.id), { wrapper })
   await waitFor(() => expect(view.result.current.candidatesLoading).toBe(false))
   return view
 }
 
 describe('useEventLeadDecisionViewModel (FR-TERM-05, BR-ORG-01)', () => {
+  it('shows candidate permission failures without marking the previous replacement ineligible', async () => {
+    server.use(http.get(`${API}/clubs/:clubId/handovers/:handoverId/eventLeadCandidates`, () =>
+      HttpResponse.json({ code: 'FORBIDDEN', detail: 'Bạn không còn quyền chọn Trưởng BTC.' }, { status: 403 })))
+    const { result } = await renderDecision(eventItem({ status: 'CONFIRMED', eventLead: { action: 'REPLACE', person: { id: 'u-tram', fullName: 'Ngô Bảo Trâm' } } }))
+    expect(result.current).toMatchObject({ candidatesError: 'Bạn không còn quyền chọn Trưởng BTC.', previousGone: false, canSubmit: false })
+  })
+
+  it('loads more than fifty candidates and searches within the handover', async () => {
+    const user = db.users.find((row) => row.id === 'u-tram')!
+    const member = db.memberships.find((row) => row.userId === 'u-tram' && row.clubId === 'c-guitar')!
+    for (let index = 0; index < 51; index += 1) {
+      db.users.push({ ...user, id: `candidate-${index}`, fullName: `Ứng viên thử ${index}`, email: `candidate${index}@example.test` })
+      db.memberships.push({ ...member, id: `membership-${index}`, userId: `candidate-${index}` })
+    }
+    const { result } = await renderDecision(eventItem({}))
+    expect(result.current.hasMore).toBe(true)
+    act(() => result.current.loadMore())
+    await waitFor(() => expect(result.current.options.length).toBeGreaterThan(50))
+    act(() => result.current.setSearch('Ứng viên thử 50'))
+    await waitFor(() => expect(result.current.options).toEqual([{ id: 'candidate-50', fullName: 'Ứng viên thử 50' }]))
+    act(() => { result.current.setAction('REPLACE'); result.current.setUserId('candidate-50') })
+    expect(result.current.request()).toEqual({ action: 'REPLACE', userId: 'candidate-50' })
+  })
+
   it('keeps the current lead by default and leaves them out of the replacement list', async () => {
     const { result } = await renderDecision(eventItem({}))
     expect(result.current).toMatchObject({ action: 'KEEP', canKeep: true, canSubmit: true, previousGone: false })

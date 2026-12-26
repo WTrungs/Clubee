@@ -1,10 +1,12 @@
 package com.clubee.server.modules.term.entity;
 
 import com.clubee.server.common.entity.BaseEntity;
+import com.clubee.server.modules.account.api.PersonName;
 import com.clubee.server.modules.term.api.HandoverItemKind;
 import com.clubee.server.modules.term.api.HandoverPayload;
 import com.clubee.server.modules.term.api.HandoverSource;
 import jakarta.persistence.*;
+import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -42,6 +44,31 @@ public class HandoverItem extends BaseEntity {
     private String sortKey;
     @Column(columnDefinition = "text")
     private String note;
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
+    private Confirmation confirmation;
+    @Column(name = "confirmation_revision", nullable = false)
+    private long confirmationRevision;
+
+    public record LeadDecision(String action, PersonName person) {
+    }
+
+    public record Confirmation(PersonName by, Instant at, LeadDecision eventLead, String reason) {
+    }
+
+    public void confirm(PersonName actor, Instant at, LeadDecision decision, String reason) {
+        if ("RESOLVED".equals(status)) throw new IllegalStateException("Item has no handover obligation");
+        status = "CONFIRMED";
+        note = null;
+        confirmation = new Confirmation(actor, at, decision, reason);
+        confirmationRevision++;
+    }
+
+    public void invalidateConfirmation() {
+        status = "PENDING";
+        confirmation = null;
+        note = "Người được chọn làm Trưởng BTC không còn đủ điều kiện. Hãy xác nhận lại.";
+    }
 
     public static HandoverItem pending(Handover handover, HandoverSource source) {
         var item = new HandoverItem();
@@ -61,6 +88,7 @@ public class HandoverItem extends BaseEntity {
         if (source == null) {
             if ("RESOLVED".equals(status)) return false;
             status = "RESOLVED";
+            confirmation = null;
             note = "Đối tượng đã hết nghĩa vụ bàn giao nên không cần bàn giao nữa.";
             return true;
         }
@@ -70,6 +98,8 @@ public class HandoverItem extends BaseEntity {
         } else if (Objects.equals(title, source.title()) && Objects.equals(payload, source.payload())
             && Objects.equals(sourceRevisions, source.revisions()) && Objects.equals(sortKey, source.sortKey())) return false;
         else note = "Dữ liệu nguồn đã thay đổi. Hãy xem lại thông tin mới nhất.";
+        status = "PENDING";
+        confirmation = null;
         title = source.title();
         payload = source.payload();
         sourceRevisions = source.revisions();

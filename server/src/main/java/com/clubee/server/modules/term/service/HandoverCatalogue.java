@@ -24,6 +24,7 @@ public class HandoverCatalogue {
     private final HandoverRepository handovers;
     private final ObjectProvider<HandoverSourceProvider> sources;
     private final Clock clock;
+    private final HandoverConfirmationPolicy confirmations;
 
     @Transactional(propagation = Propagation.MANDATORY)
     public List<HandoverItem> sync(Handover handover, TermView fromTerm) {
@@ -47,7 +48,14 @@ public class HandoverCatalogue {
         if (!covered.equals(EnumSet.allOf(HandoverItemKind.class))) throw new BusinessException(ErrorCode.HANDOVER_DATA_INCONSISTENT);
         boolean changed = false;
         for (var item : stored) {
-            if (item.refresh(current.remove(key(item.getKind(), item.getRefId())))) {
+            boolean refreshed = item.refresh(current.remove(key(item.getKind(), item.getRefId())));
+            var confirmation = item.getConfirmation();
+            if (confirmation != null && confirmation.eventLead() != null
+                && !confirmations.eligibleLead(handover.getClubId(), confirmation.eventLead().person().id())) {
+                item.invalidateConfirmation();
+                refreshed = true;
+            }
+            if (refreshed) {
                 items.save(item);
                 changed = true;
             }

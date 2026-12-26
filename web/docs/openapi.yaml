@@ -3215,6 +3215,48 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /clubs/{clubId}/handovers/{handoverId}/eventLeadCandidates:
+    get:
+      tags: [TERM]
+      operationId: listHandoverEventLeadCandidates
+      summary: Ứng viên Trưởng BTC khi xác nhận bàn giao (FR-TERM-05)
+      description: |
+        Chỉ người được bầu Chủ nhiệm, Phó chủ nhiệm hoặc Thủ quỹ mới còn ACTIVE, trong phiên OPEN.
+        Trả ID và họ tên thành viên Thử việc hoặc Chính thức cùng CLB; không cấp quyền sự kiện hoặc xem hồ sơ.
+        Hỗ trợ tìm theo họ tên, page từ 0, size mặc định 50 và tối đa 200.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - $ref: '#/components/parameters/HandoverId'
+        - name: q
+          in: query
+          schema: { type: string }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+        - name: size
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+      responses:
+        '200':
+          description: Danh sách ứng viên tối thiểu, phân trang.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    required: [content]
+                    properties:
+                      content:
+                        type: array
+                        items: { $ref: '#/components/schemas/PersonRef' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
   /clubs/{clubId}/handovers/{handoverId}/confirmations:
     post:
       tags: [TERM]
@@ -3269,13 +3311,13 @@ paths:
       operationId: substituteConfirmHandoverItems
       summary: Ban chủ nhiệm hiện tại xác nhận thay mục bàn giao (FR-TERM-07, BR-TERM-03)
       description: |
-        Khi người cũ không bàn giao, thành viên ban chủ nhiệm hiện tại (quyền `MANAGE_TERMS`) xác nhận thay các mục Chờ xác nhận.
+        Khi người cũ không bàn giao, người có quyền TERM-04 phạm vi CLB (kể cả role tùy chỉnh) xác nhận thay các mục Chờ xác nhận.
         Người được bầu vào ban chủ nhiệm mới thì xác nhận trực tiếp, gọi route này nhận 403. Tất cả hoặc không gì.
         - Mục được ghi Đã xác nhận, `substitute { by, reason }`; sự kiện cần quyết định thì giữ Trưởng BTC hiện tại.
         - Ghi nhật ký `HANDOVER_SUBSTITUTE_CONFIRM` từng mục; báo người được bầu Chủ nhiệm, Phó chủ nhiệm, Thủ quỹ mới.
         - Hoàn tất bàn giao vẫn như cũ (FR-TERM-06).
 
-        Thứ tự kiểm: quyền (403) → `version` từng mục (409) → phiên còn mở (422 `HANDOVER_CLOSED`) → trạng thái từng mục
+        Thứ tự kiểm: quyền (403) → số lượng 1–100 mục (400) → `version` từng mục (409) → phiên còn mở (422 `HANDOVER_CLOSED`) → trạng thái từng mục
         (422 `ITEM_NOT_CONFIRMABLE`: không còn chờ, hoặc sự kiện cần quyết định mà chưa có Trưởng BTC) → dữ liệu (400:
         `items` 1–100 dòng, mục thuộc phiên, `reason` 5–500 ký tự).
 
@@ -11724,7 +11766,7 @@ components:
             required: [itemId, version]
             properties:
               itemId: { type: string }
-              version: { type: integer }
+              version: { type: integer, minimum: 0 }
         reason: { type: string, minLength: 5, maxLength: 500 }
     HandoverFundInfo:
       type: object
@@ -11873,7 +11915,7 @@ components:
       required: [itemId, version]
       properties:
         itemId: { type: string }
-        version: { type: integer, description: Version của mục lúc người dùng xem. }
+        version: { type: integer, minimum: 0, description: Version của mục lúc người dùng xem; không nhận chuỗi hoặc số thập phân. }
         eventLead:
           allOf: [{ $ref: '#/components/schemas/EventLeadDecisionRequest' }]
           description: Bắt buộc với mục sự kiện có `needsLeadDecision`; không gửi với mục khác.

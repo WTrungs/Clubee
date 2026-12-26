@@ -112,7 +112,8 @@ test.describe('Bàn giao nhiệm kỳ', () => {
 
     await catalog.getByRole('button', { name: 'Giữ hoặc thay Trưởng BTC: Livestream hướng dẫn bấm hợp âm' }).click()
     await decision.getByRole('radio', { name: /Thay Trưởng BTC/ }).check()
-    await decision.getByRole('combobox', { name: 'Trưởng BTC mới' }).selectOption({ label: 'Ngô Bảo Trâm - Ban Hậu cần' })
+    await decision.getByRole('textbox', { name: 'Tìm người thay Trưởng BTC' }).fill('Ngô Bảo Trâm')
+    await decision.getByRole('combobox', { name: 'Trưởng BTC mới' }).selectOption({ label: 'Ngô Bảo Trâm' })
     await snap(page, testInfo, 'handoverLeadDialog')
     await decision.getByRole('button', { name: 'Xác nhận mục này' }).click()
     const livestream = catalog.getByRole('listitem').filter({ hasText: 'Livestream hướng dẫn bấm hợp âm' })
@@ -169,7 +170,8 @@ test.describe('Bàn giao nhiệm kỳ', () => {
       await catalog.getByRole('button', { name: `Giữ hoặc thay Trưởng BTC: ${event}` }).click()
       if (event.startsWith('Livestream')) {
         await decision.getByRole('radio', { name: /Thay Trưởng BTC/ }).check()
-        await decision.getByRole('combobox', { name: 'Trưởng BTC mới' }).selectOption({ label: 'Ngô Bảo Trâm - Ban Hậu cần' })
+        await decision.getByRole('textbox', { name: 'Tìm người thay Trưởng BTC' }).fill('Ngô Bảo Trâm')
+        await decision.getByRole('combobox', { name: 'Trưởng BTC mới' }).selectOption({ label: 'Ngô Bảo Trâm' })
       }
       await decision.getByRole('button', { name: 'Xác nhận mục này' }).click()
       await expect(decision).toHaveCount(0)

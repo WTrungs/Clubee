@@ -31,6 +31,7 @@ class HandoverControllerTest {
     @Autowired MockMvc mvc;
     @MockitoBean HandoverService service;
     @MockitoBean HandoverReadService reader;
+    @MockitoBean com.clubee.server.modules.term.service.HandoverConfirmationService confirmations;
 
     @Test
     void requiresAuthenticationAndCsrf() throws Exception {
@@ -63,6 +64,29 @@ class HandoverControllerTest {
             .thenReturn(new com.clubee.server.common.response.PageResponse<>(java.util.List.of(), 0, 50, 0, 0));
         mvc.perform(get("/api/v1/clubs/{club}/handovers/{id}/items?kind=FUND&status=PENDING", CLUB, ID).with(user()))
             .andExpect(status().isOk()).andExpect(jsonPath("$.size").value(50)).andExpect(jsonPath("$.content").isEmpty());
+    }
+
+    @Test
+    void confirmationRoutesRequireAuthenticationAndCsrf() throws Exception {
+        for (String route : java.util.List.of("confirmations", "substitute-confirmations")) {
+            mvc.perform(post("/api/v1/clubs/{club}/handovers/{id}/{route}", CLUB, ID, route)
+                .with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isUnauthorized());
+            mvc.perform(post("/api/v1/clubs/{club}/handovers/{id}/{route}", CLUB, ID, route).with(user())
+                .contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isForbidden());
+        }
+        verifyNoInteractions(confirmations);
+    }
+
+    @Test
+    void routesConfirmationsWithoutCoercingVersionOrReason() throws Exception {
+        for (String route : java.util.List.of("confirmations", "substitute-confirmations")) {
+            mvc.perform(post("/api/v1/clubs/{club}/handovers/{id}/{route}", CLUB, ID, route).with(user()).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"items\":[{\"version\":\"1\"}],\"reason\":123}"))
+                .andExpect(status().isOk());
+            verify(confirmations).confirm(eq(CLUB), eq(ID), any(), argThat(request ->
+                request.body().path("items").get(0).path("version").isString()
+                    && request.body().path("reason").isNumber()), eq(route.equals("substitute-confirmations")));
+        }
     }
 
     private static RequestPostProcessor user() {

@@ -153,12 +153,14 @@ describe('confirming handover items (FR-TERM-05, NFR-REL-03)', () => {
     expect(drifted).toMatchObject({ status: 'PENDING', confirmedBy: null, version: general.version + 2 })
     expect(drifted?.note).toMatch(/^Số dư đổi từ .+ đ thành .+ đ sau khi xác nhận\.$/)
 
-    // Khoản chờ bớt đi (bị từ chối) thì không cần xác nhận lại; có khoản chờ mới thì cần.
+    // Khoản chờ giảm hoặc tăng đều làm thay đổi dữ liệu nguồn và phải xác nhận lại.
     await confirm(handover.id, [{ itemId: drifted.id, version: drifted.version }])
     const proposed = db.transactions.find((transaction) => transaction.fundId === 'fund-c-guitar' && transaction.status === 'PROPOSED')
     if (!proposed) throw new Error('Thiếu khoản chờ duyệt trong seed')
     proposed.status = 'REJECTED'
-    expect(byTitle(await list(handover.id, 'FUND'), 'Quỹ chung')).toMatchObject({ status: 'CONFIRMED', fund: { pendingCount: 0 } })
+    const reduced = byTitle(await list(handover.id, 'FUND'), 'Quỹ chung')
+    expect(reduced).toMatchObject({ status: 'PENDING', confirmedBy: null, confirmedAt: null, substitute: null, fund: { pendingCount: 0 }, version: drifted.version + 2 })
+    await confirm(handover.id, [{ itemId: reduced.id, version: reduced.version }])
     db.transactions.push({ ...approved, id: 'tx-new-proposal', status: 'PROPOSED', posterId: null, postedAt: null, occurredOn: null })
     const again = byTitle(await list(handover.id, 'FUND'), 'Quỹ chung')
     expect(again).toMatchObject({ status: 'PENDING', note: 'Có thêm 1 khoản chờ duyệt hoặc chờ ghi sổ sau khi xác nhận.' })

@@ -20,6 +20,28 @@ import org.springframework.web.bind.annotation.*;
 public class HandoverController {
     private final HandoverService service;
     private final com.clubee.server.modules.term.service.HandoverReadService reader;
+    private final com.clubee.server.modules.term.service.HandoverConfirmationService confirmations;
+
+    @GetMapping("/{id}/eventLeadCandidates")
+    PageResponse<com.clubee.server.modules.account.api.PersonName> leadCandidates(@AuthenticationPrincipal CurrentUser user,
+        @PathVariable UUID clubId, @PathVariable UUID id, @RequestParam(required = false) String q,
+        @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "50") int size) {
+        return confirmations.candidates(clubId, id, user.id(), q, page, size);
+    }
+
+    @PostMapping("/{id}/confirmations")
+    com.clubee.server.modules.term.dto.HandoverDetailResponse confirm(@AuthenticationPrincipal CurrentUser user,
+        @PathVariable UUID clubId, @PathVariable UUID id,
+        @RequestBody com.clubee.server.modules.term.dto.HandoverConfirmationRequest request) {
+        return confirmations.confirm(clubId, id, user.id(), request, false);
+    }
+
+    @PostMapping("/{id}/substitute-confirmations")
+    com.clubee.server.modules.term.dto.HandoverDetailResponse substitute(@AuthenticationPrincipal CurrentUser user,
+        @PathVariable UUID clubId, @PathVariable UUID id,
+        @RequestBody com.clubee.server.modules.term.dto.HandoverConfirmationRequest request) {
+        return confirmations.confirm(clubId, id, user.id(), request, true);
+    }
 
     @GetMapping("/{id}")
     com.clubee.server.modules.term.dto.HandoverDetailResponse detail(@AuthenticationPrincipal CurrentUser user,

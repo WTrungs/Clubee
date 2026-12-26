@@ -29,6 +29,7 @@ class HandoverCatalogueTest {
     @Mock HandoverRepository handovers;
     @Mock ObjectProvider<HandoverSourceProvider> providers;
     @Mock HandoverSourceProvider provider;
+    @Mock HandoverConfirmationPolicy confirmations;
     HandoverCatalogue catalogue;
     Handover handover;
     TermView term;
@@ -44,7 +45,7 @@ class HandoverCatalogueTest {
             new HandoverPayload(new HandoverPayload.FundInfo("GENERAL", 0, 0, null), null, null, null, null, null), List.of(), "0"));
         when(items.findByClubIdAndHandoverId(club, handover.getId())).thenReturn(List.of(existing));
         when(providers.orderedStream()).thenReturn(Stream.of(provider));
-        catalogue = new HandoverCatalogue(items, handovers, providers, Clock.fixed(Instant.parse("2026-12-26T00:00:00Z"), ZoneOffset.UTC));
+        catalogue = new HandoverCatalogue(items, handovers, providers, Clock.fixed(Instant.parse("2026-12-26T00:00:00Z"), ZoneOffset.UTC), confirmations);
     }
 
     @Test

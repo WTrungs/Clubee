@@ -46,9 +46,10 @@ export interface DbHandoverItem {
   snapshot: DbHandoverSnapshot
   note: string | null
   confirmedBy: string | null
+  confirmedByName?: string | null
   confirmedAt: string | null
   /** Quyết định về Trưởng BTC; giữ thì `userId` là Trưởng BTC lúc xác nhận. */
-  eventLead: { action: EventLeadAction; userId: string } | null
+  eventLead: { action: EventLeadAction; userId: string; fullName?: string } | null
   /** FR-TERM-07: ban chủ nhiệm hiện tại xác nhận thay; `confirmedBy` khi đó là người xác nhận thay. */
   substitute: { by: string; reason: string } | null
   version: number

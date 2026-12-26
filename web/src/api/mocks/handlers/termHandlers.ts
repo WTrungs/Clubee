@@ -264,11 +264,11 @@ function toHandoverItem(item: DbHandoverItem, viewer: ItemViewer): HandoverItem 
           needsLeadDecision: needsLeadDecision(item),
         }
       : null,
-    eventLead: item.eventLead ? { action: item.eventLead.action, person: personRef(item.eventLead.userId) } : null,
+    eventLead: item.eventLead ? { action: item.eventLead.action, person: { id: item.eventLead.userId, fullName: item.eventLead.fullName ?? personRef(item.eventLead.userId).fullName } } : null,
     note: item.note,
-    confirmedBy: item.confirmedBy ? personRef(item.confirmedBy) : null,
+    confirmedBy: item.confirmedBy ? { id: item.confirmedBy, fullName: item.confirmedByName ?? personRef(item.confirmedBy).fullName } : null,
     confirmedAt: item.confirmedAt,
-    substitute: item.substitute ? { by: personRef(item.substitute.by), reason: item.substitute.reason } : null,
+    substitute: item.substitute ? { by: { id: item.substitute.by, fullName: item.confirmedByName ?? personRef(item.substitute.by).fullName }, reason: item.substitute.reason } : null,
     actionRequired: viewer.userId !== null && handoverItemNeedsAction(viewer.userId, item),
     allowedActions: [...(viewer.canConfirm && confirmable ? (['CONFIRM'] as const) : []), ...(viewer.canSubstitute && substitutable(item) ? (['SUBSTITUTE_CONFIRM'] as const) : [])],
     version: item.version,
@@ -728,6 +728,27 @@ export const termHandlers = [
     return HttpResponse.json({ ...page, content: page.content.map((item) => toHandoverItem(item, viewer)) })
   }),
 
+  http.get(`${API}/clubs/:clubId/handovers/:handoverId/eventLeadCandidates`, async ({ request, params }) => {
+    await networkDelay()
+    const user = currentUser()
+    if (!user.ok) return user.response
+    const clubId = String(params.clubId)
+    if (!canAccessClub(user.value.id, clubId)) return notMember()
+    const handover = findHandover(params)
+    if (!handover) return problem(404, 'Không tìm thấy phiên bàn giao.', 'HANDOVER_NOT_FOUND')
+    if (!isEligibleBoardAppointee(user.value.id, handover)) return problem(403, 'Chỉ người được bầu vào ban chủ nhiệm mới còn đủ điều kiện được chọn Trưởng BTC.', 'FORBIDDEN')
+    if (handover.status !== 'OPEN') return handoverClosed()
+    const url = new URL(request.url)
+    const page = Number(url.searchParams.get('page') ?? 0)
+    const size = Number(url.searchParams.get('size') ?? 50)
+    if (!Number.isSafeInteger(page) || page < 0 || !Number.isSafeInteger(size) || size < 1 || size > 200) return problem(400, 'Phân trang không hợp lệ.', 'VALIDATION')
+    const q = (url.searchParams.get('q') ?? '').trim().toLowerCase()
+    const candidates = db.memberships.filter((member) => member.clubId === clubId && isLeadCandidate(clubId, member.userId))
+      .map((member) => personRef(member.userId)).filter((person) => person.fullName.toLowerCase().includes(q))
+      .sort((a, b) => a.fullName.localeCompare(b.fullName) || a.id.localeCompare(b.id))
+    return HttpResponse.json(paginate(candidates, url, 50))
+  }),
+
   http.post(`${API}/clubs/:clubId/handovers/:handoverId/confirmations`, async ({ request, params }) => {
     await networkDelay()
     const user = writer(request)
@@ -739,7 +760,8 @@ export const termHandlers = [
     if (!isEligibleBoardAppointee(user.value.id, handover)) {
       return problem(403, 'Chỉ người được bầu Chủ nhiệm, Phó chủ nhiệm, Thủ quỹ mới và còn đủ điều kiện mới xác nhận được mục bàn giao.', 'FORBIDDEN')
     }
-    const body = (await request.json()) as Partial<ConfirmItemsRequest>
+    const raw: unknown = await request.json()
+    const body = (typeof raw === 'object' && raw !== null ? raw : {}) as Partial<ConfirmItemsRequest>
     const rows: unknown[] = Array.isArray(body.items) ? body.items : []
     if (rows.length === 0 || rows.length > CONFIRMATIONS_MAX) {
       return problem(400, `Chọn từ 1 đến ${CONFIRMATIONS_MAX} mục để xác nhận.`, 'VALIDATION', [{ field: 'items', message: `Chọn từ 1 đến ${CONFIRMATIONS_MAX} mục để xác nhận.` }])
@@ -751,7 +773,7 @@ export const termHandlers = [
       const row = (typeof value === 'object' && value !== null ? value : {}) as Partial<ConfirmItemsRequest['items'][number]>
       if (typeof row.itemId !== 'string' || !own.has(row.itemId)) shapeErrors.push({ field: `items[${index}].itemId`, message: 'Mục không thuộc phiên bàn giao này.' })
       else if (seen.has(row.itemId)) shapeErrors.push({ field: `items[${index}].itemId`, message: 'Mục này đã có ở dòng khác.' })
-      else if (typeof row.version !== 'number') shapeErrors.push({ field: `items[${index}].version`, message: 'Thiếu version của mục.' })
+      else if (typeof row.version !== 'number' || !Number.isSafeInteger(row.version) || row.version < 0) shapeErrors.push({ field: `items[${index}].version`, message: 'Version phải là số nguyên không âm.' })
       if (typeof row.itemId === 'string') seen.add(row.itemId)
     })
     if (shapeErrors.length > 0) return problem(400, 'Danh sách xác nhận chưa hợp lệ.', 'VALIDATION', shapeErrors)
@@ -788,7 +810,8 @@ export const termHandlers = [
 
     const confirmedAt = nowIso()
     for (const { item, eventLead } of plans) {
-      Object.assign(item, { status: 'CONFIRMED' as const, note: null, confirmedBy: user.value.id, confirmedAt, eventLead, substitute: null })
+      Object.assign(item, { status: 'CONFIRMED' as const, note: null, confirmedBy: user.value.id, confirmedByName: personRef(user.value.id).fullName, confirmedAt,
+        eventLead: eventLead ? { ...eventLead, fullName: personRef(eventLead.userId).fullName } : null, substitute: null })
       item.version += 1
     }
     handover.version += 1
@@ -807,8 +830,12 @@ export const termHandlers = [
     if (isEligibleBoardAppointee(user.value.id, handover)) {
       return problem(403, 'Bạn được bầu vào ban chủ nhiệm mới nên hãy xác nhận trực tiếp từng mục, không dùng xác nhận thay.', 'FORBIDDEN')
     }
-    const body = (await request.json()) as Partial<SubstituteConfirmRequest>
+    const raw: unknown = await request.json()
+    const body = (typeof raw === 'object' && raw !== null ? raw : {}) as Partial<SubstituteConfirmRequest>
     const rows: unknown[] = Array.isArray(body.items) ? body.items : []
+    if (rows.length === 0 || rows.length > CONFIRMATIONS_MAX) {
+      return problem(400, `Chọn từ 1 đến ${CONFIRMATIONS_MAX} mục để xác nhận thay.`, 'VALIDATION', [{ field: 'items', message: `Chọn từ 1 đến ${CONFIRMATIONS_MAX} mục để xác nhận thay.` }])
+    }
     const own = new Map(handoverItemsOf(handover.id).map((item) => [item.id, item]))
     // Dòng sai dạng hoặc mục lạ là lỗi 400, nhưng chỉ báo sau khi đã kiểm version và trạng thái của các dòng hợp lệ.
     const shapeErrors: FieldError[] = []
@@ -819,7 +846,7 @@ export const termHandlers = [
       const item = typeof row.itemId === 'string' ? own.get(row.itemId) : undefined
       if (!item) shapeErrors.push({ field: `items[${index}].itemId`, message: 'Mục không thuộc phiên bàn giao này.' })
       else if (seen.has(item.id)) shapeErrors.push({ field: `items[${index}].itemId`, message: 'Mục này đã có ở dòng khác.' })
-      else if (typeof row.version !== 'number') shapeErrors.push({ field: `items[${index}].version`, message: 'Thiếu version của mục.' })
+      else if (typeof row.version !== 'number' || !Number.isSafeInteger(row.version) || row.version < 0) shapeErrors.push({ field: `items[${index}].version`, message: 'Version phải là số nguyên không âm.' })
       else requests.push({ item, version: row.version, index })
       if (item) seen.add(item.id)
     })
@@ -845,7 +872,6 @@ export const termHandlers = [
 
     const reason = text(body.reason)
     const errors: FieldError[] = [
-      ...(rows.length === 0 || rows.length > CONFIRMATIONS_MAX ? [{ field: 'items', message: `Chọn từ 1 đến ${CONFIRMATIONS_MAX} mục để xác nhận thay.` }] : []),
       ...shapeErrors,
       ...(reason.length < REASON_MIN || reason.length > REASON_MAX ? [{ field: 'reason', message: `Nhập lý do từ ${REASON_MIN} đến ${REASON_MAX} ký tự.` }] : []),
     ]
@@ -856,7 +882,8 @@ export const termHandlers = [
       // Sự kiện cần quyết định thì giữ Trưởng BTC hiện tại (quyết định 20/11).
       const eventLead = item.snapshot.kind === 'EVENT' && item.snapshot.needsLeadDecision && item.snapshot.leadId ? { action: 'KEEP' as const, userId: item.snapshot.leadId } : null
       const before = { status: item.status }
-      Object.assign(item, { status: 'CONFIRMED' as const, note: null, confirmedBy: user.value.id, confirmedAt, eventLead, substitute: { by: user.value.id, reason } })
+      Object.assign(item, { status: 'CONFIRMED' as const, note: null, confirmedBy: user.value.id, confirmedByName: personRef(user.value.id).fullName, confirmedAt,
+        eventLead: eventLead ? { ...eventLead, fullName: personRef(eventLead.userId).fullName } : null, substitute: { by: user.value.id, reason } })
       item.version += 1
       audit({
         actorId: user.value.id,
@@ -871,7 +898,7 @@ export const termHandlers = [
       })
     }
     handover.version += 1
-    const newBoard = handover.appointments.filter((appointment) => BOARD_ROLES.includes(appointment.role)).map((appointment) => appointment.userId)
+    const newBoard = handover.appointments.filter((appointment) => BOARD_ROLES.includes(appointment.role) && isEligibleBoardAppointee(appointment.userId, handover)).map((appointment) => appointment.userId)
     notify(newBoard, {
       clubId,
       category: 'TERM',
