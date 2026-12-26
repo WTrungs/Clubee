@@ -116,7 +116,7 @@ describe('confirming handover items (FR-TERM-05, NFR-REL-03)', () => {
     if (!other) throw new Error('Thiếu quỹ sự kiện')
     membership('u-mai').status = 'ON_LEAVE'
     expect((await fail(confirm(handover.id, [{ itemId: other.id, version: other.version }])))?.status).toBe(403)
-    expect((await termRepository.handover('c-guitar', handover.id)).allowedActions).toEqual([])
+    expect((await fail(termRepository.handover('c-guitar', handover.id)))?.status).toBe(403)
   })
 
   it('confirms all or nothing: one stale item fails the whole batch with 409', async () => {

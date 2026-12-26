@@ -65,7 +65,10 @@ describe('xuất danh sách điểm danh DRL (FR-RPT-07)', () => {
       objectId: 's-media-photo',
       after: { format: 'XLSX', filters: 'Có mặt (gồm đi muộn)', rows: 3, studentIds: true },
     })
+  })
 
+  it('xuất danh sách vắng của ban, giữ cột MSSV nhưng không lộ MSSV người phát sinh', async () => {
+    signInAs('u-linh')
     const vyRecord = db.attendance.find((record) => record.activityId === 's-media-photo' && record.userId === 'u-vy')
     if (vyRecord) vyRecord.status = 'PRESENT'
     const hieuRecord = db.attendance.find((record) => record.activityId === 's-media-photo' && record.userId === 'u-hieu')
@@ -73,6 +76,10 @@ describe('xuất danh sách điểm danh DRL (FR-RPT-07)', () => {
     const absent = await readSheet((await attendanceRepository.exportList(PHOTO, { day: null, status: 'ABSENT', format: 'xlsx' })).blob)
     expect(absent.rows.map((row) => [row['Họ tên'], row['Trạng thái'], row.MSSV])).toEqual([['Lương Trung Hiếu', 'Vắng không phép', '']])
     expect(absent.header).toContain('MSSV')
+  })
+
+  it('Trưởng ban xuất danh sách điểm danh PDF với tên tệp theo buổi', async () => {
+    signInAs('u-linh')
     const pdf = await attendanceRepository.exportList(PHOTO, { day: null, status: 'ALL', format: 'pdf' })
     expect(pdf.fileName).toMatch(/^diem-danh-workshop-chup-anh-san-khau-\d{4}-\d{2}-\d{2}\.pdf$/)
   })
