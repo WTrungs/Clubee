@@ -6,6 +6,7 @@ import com.clubee.server.modules.member.api.MembershipQuery;
 import com.clubee.server.modules.member.api.MembershipView;
 import com.clubee.server.modules.term.dto.TermListItemResponse;
 import com.clubee.server.modules.term.api.TermPreparationContext;
+import com.clubee.server.modules.term.api.TermExtensionContext;
 import com.clubee.server.modules.term.api.TermStatus;
 import com.clubee.server.modules.term.entity.Term;
 import com.clubee.server.modules.term.repository.TermRepository;
@@ -24,6 +25,15 @@ public class TermQueryService {
 	private final TermRepository termRepository;
 	private final MembershipQuery membershipQuery;
 	private final ObjectProvider<TermPreparationContext> preparationContext;
+	private final ObjectProvider<TermExtensionContext> extensionContext;
+
+	@Transactional(readOnly = true)
+	public TermStatus status(UUID clubId, UUID termId, UUID viewerId) {
+		membershipQuery.findCurrent(clubId, viewerId).filter(MembershipView::canAccessClub)
+			.orElseThrow(() -> new BusinessException(ErrorCode.NOT_A_MEMBER));
+		return termRepository.findByIdAndClubId(termId, clubId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.TERM_NOT_FOUND)).getStatus();
+	}
 
 	@Transactional(readOnly = true)
 	public List<TermListItemResponse> list(UUID clubId, UUID viewerId) {
@@ -37,6 +47,10 @@ public class TermQueryService {
 				var actions = term.getStatus() != TermStatus.PREPARING ? List.<String>of()
 					: preparationContext.getObject().canManage(clubId, viewerId) ? List.of("EDIT", "VIEW_DETAILS")
 					: List.of("VIEW_DETAILS");
+				if (term.getStatus() == TermStatus.RUNNING) {
+					actions = extensionContext.getObject().canExtend(clubId, viewerId)
+						? List.of("VIEW_DETAILS", "EXTEND") : List.of("VIEW_DETAILS");
+				}
 				return new TermListItemResponse(term.getId(), term.getName(), term.getStartOn(), term.getEndOn(),
 					term.getStatus(), term.getVersion(), actions);
 			}).toList();

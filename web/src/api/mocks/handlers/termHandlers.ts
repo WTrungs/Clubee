@@ -116,7 +116,7 @@ function toTerm(term: DbTerm, viewerId: string): Term {
       fromEndOn: extension.fromEndOn,
       toEndOn: extension.toEndOn,
       reason: extension.reason,
-      extendedBy: personRef(extension.by),
+      extendedBy: { id: extension.by, fullName: extension.actorName },
       extendedAt: extension.at,
       movedPositions: extension.movedPositions,
     })),
@@ -547,7 +547,12 @@ export const termHandlers = [
     const term = db.terms.find((candidate) => candidate.id === params.termId && candidate.clubId === clubId)
     if (!term) return problem(404, 'Không tìm thấy nhiệm kỳ.', 'TERM_NOT_FOUND')
     if (!can(user.value.id, clubId, 'TERM-02')) return boardOnly(clubId, 'gia hạn nhiệm kỳ', 'TERM-02')
-    const body = (await request.json()) as Partial<ExtendTermRequest>
+    const input: unknown = await request.json()
+    if (!input || typeof input !== 'object' || Array.isArray(input)) return problem(400, 'Thông tin gia hạn chưa hợp lệ.', 'VALIDATION')
+    const body = input as Partial<ExtendTermRequest>
+    if (!Number.isSafeInteger(body.version) || (body.version ?? -1) < 0) {
+      return problem(400, 'Thông tin gia hạn chưa hợp lệ.', 'VALIDATION', [{ field: 'version', message: 'Thiếu phiên bản dữ liệu hợp lệ.' }])
+    }
     if (body.version !== term.version) return problem(409, 'Nhiệm kỳ vừa được người khác cập nhật. Tải lại để xem ngày kết thúc mới nhất.', 'VERSION_CONFLICT')
     if (term.status !== 'RUNNING') {
       const detail = term.status === 'HANDING_OVER' ? 'Nhiệm kỳ đang bàn giao nên không gia hạn được nữa.' : 'Chỉ gia hạn được nhiệm kỳ đang chạy.'

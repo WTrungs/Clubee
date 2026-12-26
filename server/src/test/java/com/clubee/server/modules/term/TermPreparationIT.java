@@ -19,7 +19,7 @@ import com.clubee.server.modules.term.api.TermApi;
 import com.clubee.server.modules.term.api.TermStatus;
 import com.clubee.server.modules.term.dto.CreateTermRequest;
 import com.clubee.server.modules.term.dto.DepartmentPlanEntryRequest;
-import com.clubee.server.modules.term.dto.PreparingTermResponse;
+import com.clubee.server.modules.term.dto.TermDetailResponse;
 import com.clubee.server.modules.term.dto.UpdateTermRequest;
 import com.clubee.server.modules.term.entity.Term;
 import com.clubee.server.modules.term.repository.TermRepository;
@@ -188,7 +188,7 @@ class TermPreparationIT {
 		return new Fixture(club, actor.getId(), department.getId());
 	}
 
-	private PreparingTermResponse update(Fixture fixture, PreparingTermResponse term, List<DepartmentPlanEntryRequest> plan) {
+	private TermDetailResponse update(Fixture fixture, TermDetailResponse term, List<DepartmentPlanEntryRequest> plan) {
 		return service.update(fixture.club(), term.id(), fixture.actor(), new UpdateTermRequest(null, null, null, plan, term.version()));
 	}
 

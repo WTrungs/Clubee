@@ -117,6 +117,14 @@ public class PositionAssignment extends BaseEntity {
 		this.termId = Objects.requireNonNull(termId);
 	}
 
+	public void extendWithTerm(LocalDate oldEndOn, LocalDate newEndOn) {
+		if (!role.isStanding() || termId == null || revokedAt != null || revokedOn != null
+				|| !Objects.equals(endOn, oldEndOn) || !newEndOn.isAfter(oldEndOn)) {
+			throw new IllegalStateException("Invalid position extension");
+		}
+		endOn = newEndOn;
+	}
+
 	public void adjustPeriod(LocalDate startOn, LocalDate endOn) {
 		this.startOn = Objects.requireNonNull(startOn);
 		this.endOn = Objects.requireNonNull(endOn);

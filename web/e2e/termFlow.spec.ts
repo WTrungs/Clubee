@@ -108,6 +108,14 @@ test.describe('Nhiệm kỳ', () => {
     await expectNoHorizontalScroll(page)
     await snap(page, testInfo, 'termsExtended')
 
+    await openNavLink(page, 'Cơ cấu')
+    await openNavLink(page, 'Nhiệm kỳ')
+    await expect(current.getByRole('list', { name: 'Lịch sử gia hạn' }).getByRole('listitem')).toHaveCount(1)
+    await expect(current.getByRole('list', { name: 'Lịch sử gia hạn' })).toContainText(newEnd)
+    await current.getByRole('button', { name: 'Gia hạn nhiệm kỳ' }).click()
+    await expect(dialog).toContainText(`Đang kết thúc ngày ${newEnd}.`)
+    await dialog.getByRole('button', { name: 'Hủy bỏ' }).click()
+
     await switchUser(page, 'Nguyễn Minh Anh', 'linh.dang@demo.test')
     // Thông báo mở thẳng trang Nhiệm kỳ.
     await openNotification(page, new RegExp(`Nhiệm kỳ 2026–2027 được gia hạn tới ${newEnd}`))

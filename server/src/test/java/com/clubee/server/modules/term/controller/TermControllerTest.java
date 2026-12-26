@@ -26,7 +26,7 @@ import com.clubee.server.modules.term.api.TermStatus;
 import com.clubee.server.modules.term.dto.TermListItemResponse;
 import com.clubee.server.modules.term.service.TermQueryService;
 import com.clubee.server.modules.term.service.TermPreparationService;
-import com.clubee.server.modules.term.dto.PreparingTermResponse;
+import com.clubee.server.modules.term.dto.TermDetailResponse;
 import com.clubee.server.modules.term.dto.CreateTermRequest;
 import com.clubee.server.modules.account.api.PersonName;
 import java.time.Instant;
@@ -55,6 +55,7 @@ class TermControllerTest {
 	@Autowired private MockMvc mockMvc;
 	@MockitoBean private TermQueryService termQueryService;
 	@MockitoBean private TermPreparationService preparation;
+	@MockitoBean private com.clubee.server.modules.term.service.TermExtensionService extensions;
 
 	@Test
 	void anonymousIsRejected() throws Exception {
@@ -114,6 +115,7 @@ class TermControllerTest {
 			.andExpect(jsonPath("$.departmentPlan").isArray()).andExpect(jsonPath("$.extensions").isEmpty());
 		verify(preparation).create(CLUB_ID, VIEWER_ID, new CreateTermRequest("Nhiệm kỳ mới", "2027-01-01", "2028-01-01"));
 		when(preparation.detail(CLUB_ID, response.id(), VIEWER_ID)).thenReturn(response);
+		when(termQueryService.status(CLUB_ID, response.id(), VIEWER_ID)).thenReturn(TermStatus.PREPARING);
 		mockMvc.perform(get("/api/v1/clubs/{clubId}/terms/{termId}", CLUB_ID, response.id()).with(user()))
 			.andExpect(status().isOk()).andExpect(jsonPath("$.allowedActions[0]").value("EDIT"));
 	}
@@ -161,8 +163,59 @@ class TermControllerTest {
 			.andExpect(status().is(statusCode)).andExpect(jsonPath("$.code").value(code.name()));
 	}
 
-	private static PreparingTermResponse preparingResponse() {
-		return new PreparingTermResponse(UUID.randomUUID(), "Nhiệm kỳ mới", LocalDate.of(2027, 1, 1),
+	@Test
+	void extensionRequiresSessionCsrfAndValidVersionAndReason() throws Exception {
+		String path = "/api/v1/clubs/" + CLUB_ID + "/terms/" + UUID.randomUUID() + "/extensions";
+		mockMvc.perform(post(path).with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{}"))
+			.andExpect(status().isUnauthorized());
+		mockMvc.perform(post(path).with(user()).contentType(MediaType.APPLICATION_JSON).content("{}"))
+			.andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CSRF"));
+		for (String body : List.of("{}", "{\"endOn\":\"2027-01-01\",\"reason\":\"valid reason\"}",
+			"{\"endOn\":\"2027-01-01\",\"reason\":\"valid reason\",\"version\":0.5}",
+			"{\"endOn\":\"2027-01-01\",\"reason\":\"valid reason\",\"version\":\"0\"}",
+			"{\"endOn\":\"2027-01-01\",\"reason\":12345,\"version\":0}",
+			"{\"endOn\":\"2027-01-01\",\"reason\":\"valid reason\",\"version\":-1}",
+			"{\"endOn\":\"2027-01-01\",\"reason\":\"    \u0020\",\"version\":0}")) {
+			mockMvc.perform(post(path).with(user()).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body))
+				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION"));
+		}
+		verifyNoInteractions(extensions);
+	}
+
+	@Test
+	void returnsRunningDetailAndExtensionWithTypedHistory() throws Exception {
+		UUID termId = UUID.randomUUID();
+		var response = new TermDetailResponse(termId, "Nhiệm kỳ", LocalDate.of(2026, 1, 1), LocalDate.of(2027, 1, 31),
+			TermStatus.RUNNING, Instant.now(), new PersonName(VIEWER_ID, "Người gia hạn"), null, null, null, null,
+			List.of(new com.clubee.server.modules.term.dto.TermExtensionResponse(LocalDate.of(2026, 12, 31),
+				LocalDate.of(2027, 1, 31), "Lý do hợp lệ", new PersonName(VIEWER_ID, "Người gia hạn"), Instant.now(), 2)),
+			2, List.of("EXTEND"), 1);
+		when(extensions.extend(eq(CLUB_ID), eq(termId), eq(VIEWER_ID), any())).thenReturn(response);
+		mockMvc.perform(post("/api/v1/clubs/{clubId}/terms/{termId}/extensions", CLUB_ID, termId).with(user()).with(csrf())
+			.contentType(MediaType.APPLICATION_JSON).content("{\"endOn\":\"2027-01-31\",\"reason\":\"  Lý do hợp lệ  \",\"version\":0}"))
+			.andExpect(status().isOk()).andExpect(jsonPath("$.version").value(1))
+			.andExpect(jsonPath("$.extensions[0].movedPositions").value(2))
+			.andExpect(jsonPath("$.extensions[0].extendedBy.id").value(VIEWER_ID.toString()));
+		verify(extensions).extend(CLUB_ID, termId, VIEWER_ID,
+			new com.clubee.server.modules.term.dto.ExtendTermRequest("2027-01-31", "Lý do hợp lệ", 0L));
+		when(termQueryService.status(CLUB_ID, termId, VIEWER_ID)).thenReturn(TermStatus.RUNNING);
+		when(extensions.detail(CLUB_ID, termId, VIEWER_ID)).thenReturn(response);
+		mockMvc.perform(get("/api/v1/clubs/{clubId}/terms/{termId}", CLUB_ID, termId).with(user()))
+			.andExpect(status().isOk()).andExpect(jsonPath("$.allowedActions[0]").value("EXTEND"));
+	}
+
+	@ParameterizedTest
+	@CsvSource({"FORBIDDEN,403", "NOT_A_MEMBER,403", "TERM_NOT_FOUND,404", "VERSION_CONFLICT,409", "TERM_NOT_RUNNING,422", "ORG_DATA_INCONSISTENT,422"})
+	void preservesExtensionBusinessErrors(ErrorCode code, int statusCode) throws Exception {
+		UUID termId = UUID.randomUUID();
+		when(extensions.extend(eq(CLUB_ID), eq(termId), eq(VIEWER_ID), any())).thenThrow(new BusinessException(code));
+		mockMvc.perform(post("/api/v1/clubs/{clubId}/terms/{termId}/extensions", CLUB_ID, termId).with(user()).with(csrf())
+			.contentType(MediaType.APPLICATION_JSON).content("{\"endOn\":\"2027-01-31\",\"reason\":\"Lý do hợp lệ\",\"version\":0}"))
+			.andExpect(status().is(statusCode)).andExpect(jsonPath("$.code").value(code.name()));
+	}
+
+	private static TermDetailResponse preparingResponse() {
+		return new TermDetailResponse(UUID.randomUUID(), "Nhiệm kỳ mới", LocalDate.of(2027, 1, 1),
 			LocalDate.of(2028, 1, 1), TermStatus.PREPARING, Instant.parse("2026-12-26T00:00:00Z"),
 			new PersonName(VIEWER_ID, "Người thử nghiệm"), null, List.of(), null, null, List.of(), null, List.of("EDIT"), 0);
 	}

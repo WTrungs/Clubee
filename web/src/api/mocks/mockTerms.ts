@@ -246,7 +246,7 @@ export function termOverview(term: DbTerm): TermOverview {
 /** FR-TERM-02: chức vụ thường trực chưa kết thúc, hết hạn đúng ngày cuối nhiệm kỳ; chức vụ có hạn ngắn hơn hoặc đã thu hồi giữ nguyên. */
 export function positionsEndingWith(term: DbTerm): DbPosition[] {
   return db.positions.filter(
-    (position) => position.clubId === term.clubId && STANDING_ROLES.includes(position.role) && position.revokedAt === null && position.endOn === term.endOn && isPositionOpen(position),
+    (position) => position.clubId === term.clubId && position.termId === term.id && STANDING_ROLES.includes(position.role) && position.revokedAt === null && position.endOn === term.endOn && isPositionOpen(position),
   )
 }
 
@@ -258,7 +258,7 @@ export function extendTerm(term: DbTerm, input: { endOn: string; reason: string;
     position.endOn = input.endOn
     position.version += 1
   }
-  term.extensions.push({ fromEndOn, toEndOn: input.endOn, reason: input.reason, by: input.actorId, at: nowIso(), movedPositions: moved.length })
+  term.extensions.push({ fromEndOn, toEndOn: input.endOn, reason: input.reason, by: input.actorId, actorName: personRef(input.actorId).fullName, at: nowIso(), movedPositions: moved.length })
   term.endOn = input.endOn
   term.version += 1
   audit({
@@ -601,7 +601,7 @@ export function completeHandover(handover: DbHandover, actorId: string): void {
   }
 
   const granted = handover.appointments.map((appointment) =>
-    grantPosition({ userId: appointment.userId, clubId, role: appointment.role, scopeId: appointment.departmentId ?? clubId, assignedBy: actorId, startOn: toTermStartOn, endOn: toTerm.endOn }),
+    grantPosition({ userId: appointment.userId, clubId, role: appointment.role, termId: toTerm.id, scopeId: appointment.departmentId ?? clubId, assignedBy: actorId, startOn: toTermStartOn, endOn: toTerm.endOn }),
   )
 
   for (const item of replacements) {

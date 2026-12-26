@@ -84,6 +84,13 @@ public class Term extends BaseEntity {
 		return term;
 	}
 
+	public void extend(LocalDate endOn) {
+		if (status != TermStatus.RUNNING || !endOn.isAfter(this.endOn)) {
+			throw new IllegalStateException("Invalid term extension");
+		}
+		this.endOn = endOn;
+	}
+
 	public void updatePeriod(String name, LocalDate startOn, LocalDate endOn) {
 		this.name = name;
 		this.startOn = startOn;

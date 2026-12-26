@@ -7,8 +7,8 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
-public record PreparingTermResponse(UUID id, String name, LocalDate startOn, LocalDate endOn, TermStatus status,
+public record TermDetailResponse(UUID id, String name, LocalDate startOn, LocalDate endOn, TermStatus status,
 		Instant createdAt, PersonName createdBy, Instant closedAt, List<DepartmentPlanEntryResponse> departmentPlan,
-		UUID handoverId, Object handoverProgress, List<Object> extensions, Integer positionsEndingWithTerm,
+		UUID handoverId, Object handoverProgress, List<TermExtensionResponse> extensions, Integer positionsEndingWithTerm,
 		List<String> allowedActions, long version) {
 }

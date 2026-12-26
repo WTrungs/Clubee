@@ -2819,8 +2819,8 @@ paths:
         Thành viên Thử việc, Chính thức và Tạm nghỉ xem được. Lỗi 403 `NOT_A_MEMBER`.
         Response chỉ chứa thông tin danh sách; dữ liệu nghiệp vụ đầy đủ lấy qua API chi tiết.
         Backend hỗ trợ tạo/sửa và đọc chi tiết nhiệm kỳ Chuẩn bị: PREPARING có VIEW_DETAILS,
-        kèm EDIT khi người xem có quyền TERM-01. Các trạng thái khác chưa có action chi tiết hoặc tra cứu trên backend.
-        Implementation mô phỏng còn hỗ trợ gia hạn, bàn giao và tra cứu theo dữ liệu và quyền của người xem.
+        kèm EDIT khi người xem có quyền TERM-01. RUNNING có VIEW_DETAILS, kèm EXTEND khi có TERM-02 ở phạm vi CLB; các trạng thái còn lại chưa mở chi tiết hoặc tra cứu trên backend.
+        Implementation mô phỏng còn hỗ trợ bàn giao và tra cứu theo dữ liệu và quyền của người xem.
       parameters:
         - $ref: '#/components/parameters/ClubId'
       responses:
@@ -2879,7 +2879,7 @@ paths:
       summary: Chi tiết nhiệm kỳ
       description: |
         Thành viên CLB đọc dữ liệu đầy đủ của một nhiệm kỳ thuộc CLB này.
-        Backend hiện hỗ trợ PREPARING, gồm kế hoạch ban đã lưu kết hợp cơ cấu hiện tại; các trạng thái khác
+        Backend hiện hỗ trợ PREPARING (kế hoạch ban đã lưu kết hợp cơ cấu hiện tại) và RUNNING (lịch sử gia hạn); các trạng thái khác
         trả 422 TERM_DETAILS_UNAVAILABLE và không có VIEW_DETAILS trong danh sách. Implementation mô phỏng hỗ trợ mọi trạng thái.
         Client chỉ gọi khi danh sách trả VIEW_DETAILS. Sai phạm vi nhiệm kỳ trả 404 TERM_NOT_FOUND;
         người không có membership được truy cập trả 403 NOT_A_MEMBER.
@@ -2985,17 +2985,17 @@ paths:
       operationId: extendTerm
       summary: Gia hạn nhiệm kỳ đang chạy (FR-TERM-02)
       description: |
-        Ban chủ nhiệm (quyền `MANAGE_TERMS`), chỉ nhiệm kỳ Đang chạy; nhiệm kỳ quá hạn vẫn gia hạn được.
+        Cần quyền nhỏ `TERM-02` ở phạm vi CLB, bao gồm role tùy chỉnh; chỉ nhiệm kỳ Đang chạy, kể cả đã quá hạn.
         - `endOn` phải sau ngày kết thúc hiện tại và sau hôm nay, dời tối đa 365 ngày mỗi lần.
-        - Chức vụ thường trực chưa kết thúc, hết hạn đúng ngày kết thúc cũ được dời theo; chức vụ có hạn ngắn hơn giữ nguyên.
-        - Ghi `extensions`, nhật ký `TERM_EXTEND` và báo người có chức vụ được dời. Gia hạn xong thì hết `TERM_OVERDUE`.
+        - Chức vụ thường trực thuộc đúng CLB và nhiệm kỳ, gồm role mẫu và CUSTOM, chưa thu hồi, hết hạn đúng ngày kết thúc cũ được dời theo; chức vụ có hạn ngắn hơn, thuộc kỳ khác hoặc thuộc sự kiện giữ nguyên.
+        - Cập nhật nhiệm kỳ, chức vụ, lịch sử và nhật ký `TERM_EXTEND` trong cùng transaction; tăng version của nhiệm kỳ và các chức vụ được dời. Thông báo xử lý sau commit, gộp theo người giữ chức và theo preferences hiện có. Gia hạn xong thì hết `TERM_OVERDUE`.
 
         Lỗi:
-        - 400 `VALIDATION` (`endOn`, `reason` 5–500 ký tự).
+        - 400 `VALIDATION` (`endOn`, `reason` trim 5–500 ký tự, `version` bắt buộc là số nguyên không âm).
         - 403 `NOT_A_MEMBER`, `FORBIDDEN`.
         - 404 `TERM_NOT_FOUND`.
         - 409 `VERSION_CONFLICT`.
-        - 422 `TERM_NOT_RUNNING` (nhiệm kỳ Chuẩn bị, Đang bàn giao hoặc Đã đóng).
+        - 422 `TERM_NOT_RUNNING` (nhiệm kỳ Chuẩn bị, Đang bàn giao hoặc Đã đóng), `ORG_DATA_INCONSISTENT` (dữ liệu chức vụ không nhất quán).
       security:
         - sessionCookie: []
           csrfHeader: []
@@ -11388,7 +11388,7 @@ components:
         fromEndOn: { type: string, format: date }
         toEndOn: { type: string, format: date }
         reason: { type: string }
-        extendedBy: { $ref: '#/components/schemas/PersonRef' }
+        extendedBy: { allOf: [{ $ref: '#/components/schemas/PersonRef' }], description: Họ tên được giữ tại thời điểm gia hạn. }
         extendedAt: { type: string, format: date-time }
         movedPositions: { type: integer, description: Số chức vụ thường trực được dời hạn theo. }
     ExtendTermRequest:
@@ -11397,7 +11397,7 @@ components:
       properties:
         endOn: { type: string, format: date }
         reason: { type: string, minLength: 5, maxLength: 500 }
-        version: { type: integer }
+        version: { type: integer, minimum: 0 }
     CreateTermRequest:
       type: object
       required: [name, startOn, endOn]

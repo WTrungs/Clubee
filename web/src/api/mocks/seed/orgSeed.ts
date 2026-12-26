@@ -36,6 +36,7 @@ export interface DbTermExtension {
   toEndOn: string
   reason: string
   by: string
+  actorName: string
   at: string
   /** Số chức vụ thường trực được dời hạn theo. */
   movedPositions: number
@@ -82,6 +83,7 @@ export const positionTitles: Record<PositionRole, string> = {
 /** Chức vụ được gán (SRS 4.1). Thu hồi hoặc hết hạn chỉ ghi ngày kết thúc, bản ghi giữ nguyên (BR-ORG-03). */
 export interface DbPosition {
   id: string
+  termId?: string | null
   userId: string
   clubId: string
   role: PositionRole
@@ -137,6 +139,7 @@ export function createTermSeed(): DbTerm[] {
 function closedTermPositions(): DbPosition[] {
   const held = (userId: string, role: RoleTemplateKey, scopeId: string, startOn: number, endOn: number, revoked?: { at: string; reason: string }): DbPosition => ({
     id: `p-2025-${role.toLowerCase()}-${scopeId}-${userId.slice(2)}`,
+    termId: 't-guitar-2025',
     userId,
     clubId: 'c-guitar',
     role,
@@ -199,6 +202,7 @@ export function createPositionSeed(): DbPosition[] {
     const term = terms.find((candidate) => candidate.clubId === clubId)
     return {
       id: `p-${role.toLowerCase()}-${scopeId}-${userId.slice(2)}`,
+      termId: role === 'EVENT_LEAD' || role === 'SUBCOMMITTEE_LEAD' ? null : term?.id ?? null,
       userId,
       clubId,
       role,

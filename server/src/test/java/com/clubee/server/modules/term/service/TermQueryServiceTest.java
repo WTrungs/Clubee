@@ -39,11 +39,14 @@ class TermQueryServiceTest {
 	@Mock private MembershipQuery membershipQuery;
 	@Mock private ObjectProvider<TermPreparationContext> contextProvider;
 	@Mock private TermPreparationContext preparationContext;
+	@Mock private ObjectProvider<com.clubee.server.modules.term.api.TermExtensionContext> extensionProvider;
+	@Mock private com.clubee.server.modules.term.api.TermExtensionContext extensionContext;
 	private TermQueryService service;
 
 	@BeforeEach
 	void setUp() {
-		service = new TermQueryService(termRepository, membershipQuery, contextProvider);
+		service = new TermQueryService(termRepository, membershipQuery, contextProvider, extensionProvider);
+		org.mockito.Mockito.lenient().when(extensionProvider.getObject()).thenReturn(extensionContext);
 	}
 
 	@Test
@@ -65,7 +68,9 @@ class TermQueryServiceTest {
 			.containsExactly(preparing.getId(), handingOver.getId(), running.getId(), closed.getId(), sameDate.getId(), older.getId());
 		assertThat(result.get(0)).isEqualTo(new TermListItemResponse(preparing.getId(), preparing.getName(),
 			preparing.getStartOn(), preparing.getEndOn(), preparing.getStatus(), 7, List.of("VIEW_DETAILS")));
-		assertThat(result.subList(1, result.size())).allSatisfy(item -> assertThat(item.allowedActions()).isEmpty());
+		assertThat(result.get(2).allowedActions()).containsExactly("VIEW_DETAILS");
+		assertThat(result).filteredOn(item -> item.status() == TermStatus.HANDING_OVER || item.status() == TermStatus.CLOSED)
+			.allSatisfy(item -> assertThat(item.allowedActions()).isEmpty());
 	}
 
 	@ParameterizedTest
@@ -118,7 +123,16 @@ class TermQueryServiceTest {
 			term(1, TermStatus.RUNNING, LocalDate.now()), term(2, TermStatus.PREPARING, LocalDate.now().plusYears(1))));
 		var result = service.list(CLUB_ID, VIEWER_ID);
 		assertThat(result.getFirst().allowedActions()).containsExactly("EDIT", "VIEW_DETAILS");
-		assertThat(result.get(1).allowedActions()).isEmpty();
+		assertThat(result.get(1).allowedActions()).containsExactly("VIEW_DETAILS");
+	}
+
+	@Test
+	void grantsExtensionOnlyForRunningTermsWithTerm02() {
+		member(MemberStatus.ACTIVE);
+		when(extensionContext.canExtend(CLUB_ID, VIEWER_ID)).thenReturn(true);
+		when(termRepository.findByClubIdOrderByStartOnDesc(CLUB_ID))
+			.thenReturn(List.of(term(1, TermStatus.RUNNING, LocalDate.now())));
+		assertThat(service.list(CLUB_ID, VIEWER_ID).getFirst().allowedActions()).containsExactly("VIEW_DETAILS", "EXTEND");
 	}
 
 	private void member(MemberStatus status) {

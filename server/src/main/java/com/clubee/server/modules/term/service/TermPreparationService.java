@@ -13,7 +13,7 @@ import com.clubee.server.modules.term.api.TermStatus;
 import com.clubee.server.modules.term.dto.CreateTermRequest;
 import com.clubee.server.modules.term.dto.DepartmentPlanEntryRequest;
 import com.clubee.server.modules.term.dto.DepartmentPlanEntryResponse;
-import com.clubee.server.modules.term.dto.PreparingTermResponse;
+import com.clubee.server.modules.term.dto.TermDetailResponse;
 import com.clubee.server.modules.term.dto.UpdateTermRequest;
 import com.clubee.server.modules.term.entity.DepartmentPlanEntry;
 import com.clubee.server.modules.term.entity.Term;
@@ -51,7 +51,7 @@ public class TermPreparationService {
 	private final Clock clock;
 
 	@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-	public PreparingTermResponse detail(UUID clubId, UUID termId, UUID viewerId) {
+	public TermDetailResponse detail(UUID clubId, UUID termId, UUID viewerId) {
 		requireMember(clubId, viewerId);
 		Term term = find(clubId, termId);
 		if (term.getStatus() != TermStatus.PREPARING) {
@@ -61,7 +61,7 @@ public class TermPreparationService {
 	}
 
 	@Transactional
-	public PreparingTermResponse create(UUID clubId, UUID actorId, CreateTermRequest request) {
+	public TermDetailResponse create(UUID clubId, UUID actorId, CreateTermRequest request) {
 		requireWrite(clubId, actorId);
 		if (terms.findByClubIdAndStatusIn(clubId, List.of(TermStatus.PREPARING)).isPresent()) {
 			throw new BusinessException(ErrorCode.TERM_PREPARING_EXISTS);
@@ -79,7 +79,7 @@ public class TermPreparationService {
 	}
 
 	@Transactional
-	public PreparingTermResponse update(UUID clubId, UUID termId, UUID actorId, UpdateTermRequest request) {
+	public TermDetailResponse update(UUID clubId, UUID termId, UUID actorId, UpdateTermRequest request) {
 		locks.acquire(clubId);
 		requireMember(clubId, actorId);
 		Term term = find(clubId, termId);
@@ -238,10 +238,10 @@ public class TermPreparationService {
 		}).toList();
 	}
 
-	private PreparingTermResponse response(Term term, UUID viewerId, List<PreparationDepartment> departments) {
+	private TermDetailResponse response(Term term, UUID viewerId, List<PreparationDepartment> departments) {
 		var person = accounts.namesOf(List.of(term.getCreatedBy())).get(term.getCreatedBy());
 		if (person == null) person = new PersonName(term.getCreatedBy(), "Người dùng không còn tồn tại");
-		return new PreparingTermResponse(term.getId(), term.getName(), term.getStartOn(), term.getEndOn(),
+		return new TermDetailResponse(term.getId(), term.getName(), term.getStartOn(), term.getEndOn(),
 			term.getStatus(), term.getCreatedAt(), person, null, resolvedPlan(term.getDepartmentPlan(), departments),
 			null, null, List.of(), null, context.getObject().canManage(term.getClubId(), viewerId) ? List.of("EDIT") : List.of(),
 			term.getVersion());

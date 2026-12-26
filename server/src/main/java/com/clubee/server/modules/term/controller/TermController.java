@@ -4,9 +4,12 @@ import com.clubee.server.common.security.CurrentUser;
 import com.clubee.server.modules.term.dto.TermListItemResponse;
 import com.clubee.server.modules.term.service.TermQueryService;
 import com.clubee.server.modules.term.service.TermPreparationService;
+import com.clubee.server.modules.term.service.TermExtensionService;
+import com.clubee.server.modules.term.api.TermStatus;
+import com.clubee.server.modules.term.dto.ExtendTermRequest;
 import com.clubee.server.modules.term.dto.CreateTermRequest;
 import com.clubee.server.modules.term.dto.UpdateTermRequest;
-import com.clubee.server.modules.term.dto.PreparingTermResponse;
+import com.clubee.server.modules.term.dto.TermDetailResponse;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
@@ -29,6 +32,7 @@ public class TermController {
 
 	private final TermQueryService termQueryService;
 	private final TermPreparationService preparation;
+	private final TermExtensionService extensions;
 
 	@GetMapping
 	List<TermListItemResponse> list(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID clubId) {
@@ -36,20 +40,28 @@ public class TermController {
 	}
 
 	@GetMapping("/{termId}")
-	PreparingTermResponse detail(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID clubId,
+	TermDetailResponse detail(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID clubId,
 		@PathVariable UUID termId) {
-		return preparation.detail(clubId, termId, user.id());
+		var term = termQueryService.status(clubId, termId, user.id());
+		return term == TermStatus.PREPARING
+			? preparation.detail(clubId, termId, user.id()) : extensions.detail(clubId, termId, user.id());
+	}
+
+	@PostMapping("/{termId}/extensions")
+	TermDetailResponse extend(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID clubId,
+		@PathVariable UUID termId, @Valid @RequestBody ExtendTermRequest request) {
+		return extensions.extend(clubId, termId, user.id(), request);
 	}
 
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
-	PreparingTermResponse create(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID clubId,
+	TermDetailResponse create(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID clubId,
 		@Valid @RequestBody CreateTermRequest request) {
 		return preparation.create(clubId, user.id(), request);
 	}
 
 	@PatchMapping("/{termId}")
-	PreparingTermResponse update(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID clubId,
+	TermDetailResponse update(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID clubId,
 		@PathVariable UUID termId, @Valid @RequestBody UpdateTermRequest request) {
 		return preparation.update(clubId, termId, user.id(), request);
 	}
