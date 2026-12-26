@@ -20,6 +20,7 @@ const terms = (clubId: string) => `${club(clubId)}/terms`
 const handover = (clubId: string, handoverId: string) => `${club(clubId)}/handovers/${encodeURIComponent(handoverId)}`
 
 export const termRepository = {
+  ledger: (clubId: string, termId: string, query: { page: number; size: number }) => httpClient.get<Page<import('@/features/finance/model/financeTypes').TransactionSummary>>(`${terms(clubId)}/${encodeURIComponent(termId)}/ledger`, { query }),
   /** Nhiệm kỳ Chuẩn bị đứng đầu, sau đó nhiệm kỳ đang phụ trách rồi các nhiệm kỳ đã đóng, mới nhất trước. */
   list: (clubId: string) => httpClient.get<TermListItem[]>(terms(clubId)),
   getDetail: (clubId: string, termId: string) => httpClient.get<Term>(`${terms(clubId)}/${encodeURIComponent(termId)}`),

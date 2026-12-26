@@ -101,7 +101,8 @@ export interface ExtendTermRequest {
 /** Một người giữ chức thường trực trong nhiệm kỳ; `endOn` null là còn giữ tới khi bàn giao xong. */
 export interface TermPositionHolder {
   id: string
-  role: StandingRole
+  role: StandingRole | 'CUSTOM'
+  roleName: string
   person: PersonRef
   startOn: string
   endOn: string | null
@@ -126,6 +127,7 @@ export interface TermFundSummary {
 
 /** FR-TERM-08: tra cứu một nhiệm kỳ đã qua (hoặc đang chạy). */
 export interface TermOverview {
+  capturedAt: string | null
   term: TermSummary
   board: TermPositionHolder[]
   departments: TermDepartmentOverview[]

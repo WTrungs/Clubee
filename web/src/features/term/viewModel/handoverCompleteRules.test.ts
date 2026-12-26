@@ -233,6 +233,17 @@ describe('completing the handover: effects (FR-TERM-06, BR-TERM-02, BR-TERM-04, 
 
     expect(positionHolderOf('EVENT_LEAD', 'e-livestream')).toBe('u-tram')
     expect(positionHolderOf('EVENT_LEAD', 'e-winter')).toBe('u-bao')
+    const historical = await termRepository.overview('c-guitar', 't-guitar-2026')
+    const ledger = await termRepository.ledger('c-guitar', 't-guitar-2026', { page: 0, size: 50 })
+    expect(historical.capturedAt).not.toBeNull()
+    expect(historical.departments.find((row) => row.id === 'd-media')?.name).toBe('Truyền thông')
+    if (!media) throw new Error('Thiếu ban mẫu')
+    media.name = 'Tên ban đổi sau khi hoàn tất'
+    const template = db.transactions.find((row) => row.fundId === 'fund-c-guitar' && row.status === 'POSTED')
+    if (!template) throw new Error('Thiếu giao dịch mẫu')
+    db.transactions.push({ ...template, id: 'late-after-handover', occurredOn: vnDate(-2), amount: 777000 })
+    expect(await termRepository.overview('c-guitar', 't-guitar-2026')).toEqual(historical)
+    expect(await termRepository.ledger('c-guitar', 't-guitar-2026', { page: 0, size: 50 })).toEqual(ledger)
   })
 
   it('notifies members, new position holders and both event leads, and lets the new board plan the next term', async () => {

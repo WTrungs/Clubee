@@ -12,6 +12,19 @@ const parseVn = (text: string) => {
 const addDays = (date: Date, days: number) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days)
 
 test.describe('Nhiệm kỳ', () => {
+  test('tra cứu snapshot cơ cấu và sổ quỹ nhiệm kỳ đã đóng', async ({ page }) => {
+    await loginAs(page, 'anh.nguyen@demo.test')
+    await page.goto('/clubs/c-guitar/terms/t-guitar-2025')
+    await expect(page.getByText('Lịch sử ghi nhận ngày', { exact: false })).toBeVisible()
+    await expect(page.getByText('Ban Truyền thông và Sự kiện', { exact: true })).toBeVisible()
+    await page.getByRole('tab', { name: 'Chức vụ', exact: true }).click()
+    await expect(page.getByRole('list', { name: 'Chức vụ trong nhiệm kỳ', exact: true })).toBeVisible()
+    await page.getByRole('tab', { name: 'Sổ quỹ', exact: true }).click()
+    await expect(page.getByRole('list', { name: 'Sổ Quỹ chung trong nhiệm kỳ' })).toBeVisible()
+    await expect(page.getByText('Thu quỹ nhiệm kỳ trước', { exact: true })).toBeVisible()
+    await expectNoHorizontalScroll(page)
+  })
+
   test('khởi tạo và tìm ứng viên để lưu kết quả bầu', async ({ page }) => {
     await loginAs(page, 'anh.nguyen@demo.test')
     await page.goto('/clubs/c-guitar/terms')

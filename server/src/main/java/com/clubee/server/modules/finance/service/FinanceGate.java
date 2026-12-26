@@ -2,6 +2,7 @@ package com.clubee.server.modules.finance.service;
 
 import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.common.exception.ErrorCode;
+import com.clubee.server.common.security.ClubMutationLock;
 import com.clubee.server.modules.club.api.ClubQuery;
 import com.clubee.server.modules.club.api.ClubSnapshot;
 import com.clubee.server.modules.finance.api.EventFundAccess;
@@ -36,6 +37,8 @@ class FinanceGate {
 
 	private final EventFundSource eventFundSource;
 
+	private final ClubMutationLock locks;
+
 	FinanceViewer enter(UUID clubId, UUID accountId) {
 		ClubSnapshot club = clubQuery.find(clubId).orElseThrow(() -> new BusinessException(ErrorCode.CLUB_NOT_FOUND));
 		return viewerOf(club, accountId).orElseThrow(() -> new BusinessException(ErrorCode.NOT_A_MEMBER));
@@ -46,6 +49,7 @@ class FinanceGate {
 	}
 
 	FinanceViewer enterForWrite(UUID clubId, UUID accountId) {
+		locks.acquire(clubId);
 		FinanceViewer viewer = enter(clubId, accountId);
 		if (viewer.club().dissolved()) {
 			throw new BusinessException(ErrorCode.CLUB_DISSOLVED);

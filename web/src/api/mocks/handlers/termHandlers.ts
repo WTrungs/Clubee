@@ -34,6 +34,7 @@ import { can, forbidden } from '../mockAccess'
 import { BOARD_ROLES, currentTermOf, positionHolderOf, positionTitles, STANDING_ROLES } from '../mockPermissions'
 import { isTaskOverdue } from '../mockScopes'
 import {
+  historyLedger,
   activeDepartmentsOf,
   appointmentProblem,
   canViewHandover,
@@ -441,6 +442,23 @@ function planFromRequest(term: DbTerm, body: unknown): { plan: DbPlanEntry[]; er
 const handoverClosed = () => problem(422, 'Phiên bàn giao đã hoàn tất, không sửa được nữa.', 'HANDOVER_CLOSED')
 
 export const termHandlers = [
+  http.get(API + '/clubs/:clubId/terms/:termId/ledger', async ({ params, request }) => {
+    await networkDelay()
+    const user = currentUser()
+    if (!user.ok) return user.response
+    const clubId = String(params.clubId)
+    if (!canAccessClub(user.value.id, clubId)) return notMember()
+    const term = db.terms.find((row) => row.id === params.termId && row.clubId === clubId)
+    if (!term) return problem(404, 'Không tìm thấy nhiệm kỳ.', 'TERM_NOT_FOUND')
+    if (term.status === 'PREPARING') return problem(422, 'Nhiệm kỳ chưa bắt đầu.', 'TERM_NOT_STARTED')
+    if (term.status === 'CLOSED' && !term.history) return problem(422, 'Nhiệm kỳ này chưa có snapshot lịch sử đáng tin cậy.', 'TERM_HISTORY_UNAVAILABLE')
+    const url = new URL(request.url)
+    const page = Number(url.searchParams.get('page') ?? 0)
+    const size = Number(url.searchParams.get('size') ?? 50)
+    if (!Number.isInteger(page) || page < 0 || !Number.isInteger(size) || size < 1 || size > 200) return problem(400, 'Phân trang không hợp lệ.', 'VALIDATION')
+    const rows = term.history?.ledger ?? historyLedger(term)
+    return HttpResponse.json({ content: rows.slice(page * size, (page + 1) * size), page, size, totalElements: rows.length, totalPages: Math.ceil(rows.length / size) })
+  }),
   http.get(`${API}/clubs/:clubId/terms`, async ({ params }) => {
     await networkDelay()
     const user = currentUser()
@@ -545,6 +563,7 @@ export const termHandlers = [
     const term = db.terms.find((candidate) => candidate.id === params.termId && candidate.clubId === clubId)
     if (!term) return problem(404, 'Không tìm thấy nhiệm kỳ.', 'TERM_NOT_FOUND')
     if (term.status === 'PREPARING') return problem(422, 'Nhiệm kỳ chưa bắt đầu nên chưa có gì để tra cứu.', 'TERM_NOT_STARTED')
+    if (term.status === 'CLOSED' && !term.history) return problem(422, 'Nhiệm kỳ này chưa có snapshot lịch sử đáng tin cậy.', 'TERM_HISTORY_UNAVAILABLE')
     return HttpResponse.json(termOverview(term))
   }),
 

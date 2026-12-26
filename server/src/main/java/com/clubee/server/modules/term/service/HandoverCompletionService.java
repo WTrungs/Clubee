@@ -34,6 +34,7 @@ public class HandoverCompletionService {
     private final MembershipQuery memberships;
     private final ApplicationEventPublisher events;
     private final Clock clock;
+    private final TermHistoryService history;
 
     @Transactional
     public HandoverDetailResponse complete(UUID clubId, UUID id, UUID actorId, CompleteHandoverRequest request) {
@@ -58,6 +59,7 @@ public class HandoverCompletionService {
         context.getObject().finishPositions(HandoverService.view(from), actorId, today);
         from.closeAfterHandover(today.minusDays(1));
         terms.saveAndFlush(from);
+        history.capture(HandoverService.view(from));
         to.activateAfterHandover(today);
         terms.saveAndFlush(to);
         context.getObject().apply(HandoverService.view(to), evaluation.plan(), evaluation.appointments(), actorId);

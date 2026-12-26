@@ -14,6 +14,7 @@ export interface DbPlanEntry {
 }
 
 export interface DbTerm {
+  history?: { overview: import('@/features/term/model/termTypes').TermOverview; ledger: import('@/features/finance/model/financeTypes').TransactionSummary[] }
   id: string
   clubId: string
   name: string
@@ -124,6 +125,27 @@ export function createTermSeed(): DbTerm[] {
     {
       ...running('t-guitar-2025', 'c-guitar', 'Nhiệm kỳ 2025–2026', -430, -65),
       status: 'CLOSED',
+      history: {
+        overview: {
+          term: { id: 't-guitar-2025', name: 'Nhiệm kỳ 2025–2026', status: 'CLOSED', startOn: vnDate(-430), endOn: vnDate(-65) },
+          capturedAt: vnDayAt(-64, 8),
+          board: [
+            { id: 'history-president', role: 'PRESIDENT', roleName: 'Chủ nhiệm', person: { id: 'u-anh', fullName: 'Nguyễn Minh Anh' }, startOn: vnDate(-430), endOn: vnDate(-65), revoked: false },
+            { id: 'history-vice', role: 'VICE_PRESIDENT', roleName: 'Phó chủ nhiệm', person: { id: 'u-huy', fullName: 'Trần Quang Huy' }, startOn: vnDate(-430), endOn: vnDate(-65), revoked: false },
+            { id: 'history-treasurer', role: 'TREASURER', roleName: 'Thủ quỹ', person: { id: 'u-mai', fullName: 'Lê Ngọc Mai' }, startOn: vnDate(-430), endOn: vnDate(-65), revoked: false },
+          ],
+          departments: [
+            { id: 'd-media', name: 'Truyền thông và Sự kiện', holders: [
+              { id: 'history-head', role: 'DEPARTMENT_HEAD', roleName: 'Trưởng ban', person: { id: 'u-linh', fullName: 'Phạm Thùy Linh' }, startOn: vnDate(-430), endOn: vnDate(-65), revoked: false },
+              { id: 'history-deputy', role: 'DEPARTMENT_VICE_HEAD', roleName: 'Phó ban', person: { id: 'u-phuong', fullName: 'Đỗ Thanh Phương' }, startOn: vnDate(-430), endOn: vnDate(-100), revoked: true },
+            ] },
+            { id: 'd-logistics', name: 'Hậu cần', holders: [] },
+            { id: 'd-music', name: 'Chuyên môn', holders: [] },
+          ],
+          generalFund: { fundId: 'fund-c-guitar', openingBalance: 1000000, income: 2000000, expense: 0, closingBalance: 3000000 },
+        },
+        ledger: [{ id: 'tx-old-dues', fundId: 'fund-c-guitar', fundName: 'Quỹ chung', type: 'INCOME', flow: 'IN', amount: 2000000, category: 'MEMBER_DUES', description: 'Thu quỹ nhiệm kỳ trước', occurredOn: vnDate(-200), status: 'POSTED', proposer: { id: 'u-mai', fullName: 'Lê Ngọc Mai' }, originalId: null, createdAt: vnDayAt(-200, 8), actionRequired: false }],
+      },
       closedAt: vnDayAt(-64, 8),
       // Ban Truyền thông lúc đó còn tên cũ (FR-ORG-06 tra theo tên lúc nhiệm kỳ đóng, BR-DATA-02).
       closedDepartments: [

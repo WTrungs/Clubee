@@ -130,6 +130,7 @@ class EventServiceTest {
 	private EventService eventService;
 	@Mock private com.clubee.server.common.security.ClubMutationLock locks;
 	@Mock private com.clubee.server.modules.org.api.EventPositionRecorder positionRecorder;
+	@Mock private com.clubee.server.modules.term.api.TermApi terms;
 
 	@BeforeEach
 	void setUp() {
@@ -148,7 +149,17 @@ class EventServiceTest {
 		eventService = new EventService(
 			eventRepository, scheduleChangeRepository, registrationRepository, coHostRepository, fileStorage, guard,
 			new EventRolePoints(staffRepository, subcommitteeRepository, ledger), notices, eventFunds,
-			clock, locks, positionRecorder);
+			clock, locks, positionRecorder, terms);
+	}
+
+	@Test
+	void eventIntervalsOverlapTermUsingExclusiveEnd() {
+		Instant from = Instant.parse("2025-12-31T17:00:00Z");
+		Instant until = Instant.parse("2026-12-31T17:00:00Z");
+		assertThat(EventService.overlaps(from.minusSeconds(60), from.plusSeconds(60), from, until)).isTrue();
+		assertThat(EventService.overlaps(until.minusSeconds(60), until.plusSeconds(60), from, until)).isTrue();
+		assertThat(EventService.overlaps(from.minusSeconds(60), from, from, until)).isFalse();
+		assertThat(EventService.overlaps(until, until.plusSeconds(60), from, until)).isFalse();
 	}
 
 	@Test

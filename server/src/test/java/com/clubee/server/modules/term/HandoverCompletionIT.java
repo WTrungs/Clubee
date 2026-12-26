@@ -33,6 +33,8 @@ import tools.jackson.databind.json.JsonMapper;
 @Import({TestcontainersConfig.class, HandoverCompletionIT.Failure.class})
 class HandoverCompletionIT {
     @Autowired HandoverCompletionService completion;
+    @Autowired TermHistoryService history;
+    @Autowired com.clubee.server.modules.finance.repository.FinanceTransactionRepository transactions;
     @Autowired HandoverService service;
     @Autowired HandoverReadService reader;
     @Autowired TermPreparationService preparation;
@@ -72,6 +74,10 @@ class HandoverCompletionIT {
         assertThat(ready.allowedActions()).contains("COMPLETE");
         var done = complete(f, ready);
         assertThat(done.status()).isEqualTo("COMPLETED");
+        var historical = history.overview(f.club(), f.from(), f.actor());
+        assertThat(historical.capturedAt()).isNotNull();
+        assertThat(historical.board()).anySatisfy(row -> assertThat(row.roleName()).isEqualTo("Thư ký nhiệm kỳ"));
+        assertThat(historical.board()).noneSatisfy(row -> assertThat(row.startOn()).isAfter(today()));
         assertThat(done.completedBy().id()).isEqualTo(f.actor());
         assertThat(done.completedAt()).isNotNull();
         assertThat(done.allowedActions()).isEmpty();
@@ -92,6 +98,62 @@ class HandoverCompletionIT {
         assertThat(reader.detail(f.club(), ready.id(), f.actor())).isEqualTo(done);
         code(() -> complete(f, ready), ErrorCode.VERSION_CONFLICT);
         code(() -> complete(f, done), ErrorCode.HANDOVER_CLOSED);
+        custom.change("Tên chức vụ mới", "blue", 4);
+        roles.saveAndFlush(custom);
+        var department = departments.findByIdAndClubId(f.department(), f.club()).orElseThrow();
+        department.change("Tên ban mới", department.getDescription());
+        departments.saveAndFlush(department);
+        assertThat(history.overview(f.club(), f.from(), f.actor())).isEqualTo(historical);
+
+    }
+
+    @Test
+    void overviewIncludesOpeningBalanceAndTransfersInBothDirections() {
+        var f = fixture();
+        var general = funds.saveAndFlush(com.clubee.server.modules.finance.entity.Fund.general(f.club()));
+        var event = funds.saveAndFlush(com.clubee.server.modules.finance.entity.Fund.event(f.club(), UUID.randomUUID()));
+        var now = java.time.Instant.now();
+        transactions.saveAndFlush(com.clubee.server.modules.finance.entity.FinanceTransaction.income(general, 500,
+            com.clubee.server.modules.finance.entity.FinanceCategory.MEMBER_DUES, "Số dư trước kỳ", today().minusDays(31), f.actor(), now));
+        transactions.saveAndFlush(com.clubee.server.modules.finance.entity.FinanceTransaction.income(general, 1000,
+            com.clubee.server.modules.finance.entity.FinanceCategory.MEMBER_DUES, "Thu trong kỳ", today().minusDays(2), f.actor(), now));
+        transactions.saveAndFlush(com.clubee.server.modules.finance.entity.FinanceTransaction.transfer(general, event, 200,
+            "Chuyển ra", f.actor(), today().minusDays(2), now));
+        transactions.saveAndFlush(com.clubee.server.modules.finance.entity.FinanceTransaction.transfer(event, general, 300,
+            "Chuyển vào", f.actor(), today().minusDays(2), now));
+        var overview = history.overview(f.club(), f.from(), f.actor());
+        assertThat(overview.generalFund()).isEqualTo(new TermHistoryData.Fund(general.getId(), 500, 1300, 200, 1600));
+        var ledger = history.ledger(f.club(), f.from(), f.actor(), 0, 1);
+        assertThat(ledger.totalElements()).isEqualTo(3);
+        assertThat(ledger.totalPages()).isEqualTo(3);
+        assertThat(ledger.content()).hasSize(1);
+    }
+
+    @Test
+    void freezesLedgerAndRejectsMissingHistoryAndCrossClubAccess() {
+        var f = fixture();
+        var fund = funds.saveAndFlush(com.clubee.server.modules.finance.entity.Fund.general(f.club()));
+        transactions.saveAndFlush(com.clubee.server.modules.finance.entity.FinanceTransaction.income(fund, 1000,
+            com.clubee.server.modules.finance.entity.FinanceCategory.MEMBER_DUES, "Thu trước bàn giao", today().minusDays(2), f.actor(), java.time.Instant.now()));
+        var session = ready(f, f.actor());
+        var item = reader.items(f.club(), session.id(), f.actor(), "FUND", null, 0, 50).content().getFirst();
+        confirmations.confirm(f.club(), session.id(), f.actor(), new HandoverConfirmationRequest(json.readTree(
+            "{\"items\":[{\"itemId\":\"" + item.id() + "\",\"version\":" + item.version() + "}]}")), false);
+        var ready = reader.detail(f.club(), session.id(), f.actor());
+        complete(f, ready);
+        var before = history.overview(f.club(), f.from(), f.actor());
+        var ledger = history.ledger(f.club(), f.from(), f.actor(), 0, 50);
+        assertThat(ledger.content()).hasSize(1);
+        transactions.saveAndFlush(com.clubee.server.modules.finance.entity.FinanceTransaction.income(fund, 2000,
+            com.clubee.server.modules.finance.entity.FinanceCategory.MEMBER_DUES, "Ghi sổ muộn", today().minusDays(2), f.actor(), java.time.Instant.now()));
+        assertThat(history.overview(f.club(), f.from(), f.actor())).isEqualTo(before);
+        assertThat(history.ledger(f.club(), f.from(), f.actor(), 0, 50)).isEqualTo(ledger);
+        assertThat(history.ledger(f.club(), f.from(), f.actor(), 100, 50).content()).isEmpty();
+        var other = fixture();
+        code(() -> history.overview(f.club(), f.from(), other.actor()), ErrorCode.NOT_A_MEMBER);
+        code(() -> history.overview(f.club(), other.from(), f.actor()), ErrorCode.TERM_NOT_FOUND);
+        jdbc.update("delete from term_history where term_id = ?", f.from());
+        code(() -> history.overview(f.club(), f.from(), f.actor()), ErrorCode.TERM_HISTORY_UNAVAILABLE);
     }
 
     @Test
@@ -109,6 +171,7 @@ class HandoverCompletionIT {
         assertThat(positions.findByClubId(f.club())).singleElement().satisfies(p -> assertThat(p.getRevokedAt()).isNull());
         assertThat(departments.findByIdAndClubId(f.department(), f.club()).orElseThrow().getTermId()).isEqualTo(f.from());
         assertThat(jdbc.queryForObject("select count(*) from audit_log where club_id = ?", Long.class, f.club())).isEqualTo(before);
+        assertThat(jdbc.queryForObject("select count(*) from term_history where club_id = ?", Long.class, f.club())).isZero();
         assertThat(complete(f, ready).status()).isEqualTo("COMPLETED");
     }
 
@@ -129,6 +192,7 @@ class HandoverCompletionIT {
             assertThat(List.of(a.get(30, TimeUnit.SECONDS), b.get(30, TimeUnit.SECONDS)))
                 .containsExactlyInAnyOrder("OK", "VERSION_CONFLICT");
         }
+        assertThat(jdbc.queryForObject("select count(*) from term_history where club_id = ?", Long.class, f.club())).isEqualTo(1L);
         assertThat(positions.findByClubId(f.club()).stream().filter(p -> f.to().equals(p.getTermId()))).hasSize(1);
         assertThat(jdbc.queryForObject("select count(*) from term where club_id = ? and status in ('RUNNING','HANDING_OVER')", Long.class, f.club())).isEqualTo(1L);
     }

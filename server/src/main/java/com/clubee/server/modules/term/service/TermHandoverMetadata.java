@@ -47,6 +47,7 @@ public class TermHandoverMetadata {
 
     private List<String> actions(UUID clubId, UUID termId, TermStatus status, UUID viewerId, List<String> initial) {
         var actions = new ArrayList<>(initial);
+        if (status != TermStatus.PREPARING) actions.add("VIEW_OVERVIEW");
         if (status == TermStatus.HANDING_OVER && !actions.contains("VIEW_DETAILS")) actions.add("VIEW_DETAILS");
         var open = handovers.findByClubIdAndStatus(clubId, "OPEN");
         if (status == TermStatus.PREPARING && open.isEmpty() && service.permitted(clubId, viewerId, "TERM-03")

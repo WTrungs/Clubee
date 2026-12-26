@@ -206,15 +206,16 @@ export function isTermOverdue(clubId: string): boolean {
 
 /** Chức vụ thường trực có hiệu lực ở một thời điểm nào đó trong nhiệm kỳ (FR-ORG-06, FR-TERM-08). */
 export function heldDuringTerm(position: DbPosition, term: DbTerm): boolean {
-  if (position.clubId !== term.clubId || !STANDING_ROLES.includes(position.role)) return false
+  if (position.clubId !== term.clubId || position.termId !== term.id || !STANDING_ROLES.includes(position.role)) return false
   const end = position.endOn ?? NO_END
   return end >= position.startOn && position.startOn <= term.endOn && end >= term.startOn
 }
 
 const holderOf = (position: DbPosition): TermPositionHolder => ({
   id: position.id,
-  role: position.role as StandingRole,
-  person: personRef(position.userId),
+  role: position.role as TermPositionHolder['role'],
+  roleName: position.assignmentSnapshot?.roleRef.name ?? positionTitleOf(position),
+  person: position.assignmentSnapshot?.holder ?? personRef(position.userId),
   startOn: position.startOn,
   endOn: effectiveEndOf(position),
   revoked: position.revokedAt !== null,
@@ -241,20 +242,30 @@ function generalFundSummary(term: DbTerm): TermFundSummary | null {
   return { fundId: fund.id, openingBalance: opening, income, expense, closingBalance: opening + income - expense }
 }
 
+export function historyLedger(term: DbTerm): import('@/features/finance/model/financeTypes').TransactionSummary[] {
+  const fund = db.funds.find((row) => row.clubId === term.clubId && row.kind === 'GENERAL')
+  if (!fund) return []
+  return db.transactions.filter((row) => row.status === 'POSTED' && row.occurredOn !== null && row.occurredOn >= term.startOn && row.occurredOn <= term.endOn && (row.fundId === fund.id || row.targetFundId === fund.id))
+    .toSorted((a, b) => (b.occurredOn ?? '').localeCompare(a.occurredOn ?? '') || a.id.localeCompare(b.id))
+    .map<import('@/features/finance/model/financeTypes').TransactionSummary>((row) => ({ id: row.id, fundId: fund.id, fundName: 'Quỹ chung', type: row.type, flow: row.targetFundId === fund.id ? 'IN' : row.direction, amount: row.amount, category: row.category, description: row.description, occurredOn: row.occurredOn, status: row.status, proposer: personRef(row.proposerId), originalId: row.originalId, createdAt: row.createdAt, actionRequired: false }))
+}
+
 /** FR-TERM-08: ban theo tên lúc nhiệm kỳ đóng (BR-DATA-02), ban chủ nhiệm, trưởng phó ban và Quỹ chung của nhiệm kỳ. */
 export function termOverview(term: DbTerm): TermOverview {
-  const held = db.positions.filter((position) => position.role !== 'CUSTOM' && heldDuringTerm(position, term)).toSorted((a, b) => a.startOn.localeCompare(b.startOn))
+  if (term.status === 'CLOSED' && term.history) return structuredClone(term.history.overview)
+  const held = db.positions.filter((position) => heldDuringTerm(position, term)).toSorted((a, b) => a.startOn.localeCompare(b.startOn))
   const departments =
     term.status === 'CLOSED' ? (term.closedDepartments ?? []) : activeDepartmentsOf(term.clubId).map((department) => ({ id: department.id, name: department.name }))
   return {
     term: { id: term.id, name: term.name, startOn: term.startOn, endOn: term.endOn, status: term.status },
-    board: BOARD_ROLES.flatMap((role) => held.filter((position) => position.role === role).map(holderOf)),
+    board: held.filter((position) => position.scopeId === term.clubId).map(holderOf),
     departments: departments.map((department) => ({
       id: department.id,
       name: department.name,
       holders: held.filter((position) => position.scopeId === department.id).toSorted((a, b) => Number(a.role !== 'DEPARTMENT_HEAD') - Number(b.role !== 'DEPARTMENT_HEAD')).map(holderOf),
     })),
     generalFund: generalFundSummary(term),
+    capturedAt: null,
   }
 }
 
@@ -624,6 +635,9 @@ export function completeHandover(handover: DbHandover, actorId: string): void {
   const closedDepartments = activeDepartmentsOf(clubId).map((department) => ({ id: department.id, name: department.name }))
 
   endPositions((position) => position.clubId === clubId && position.termId === fromTerm.id && STANDING_ROLES.includes(position.role), { reason: `Kết thúc ${fromTerm.name}`, handoverOn: toTermStartOn, actorId, expired: true })
+
+  const historicalTerm = { ...fromTerm, status: 'CLOSED' as const, endOn: fromTermEndOn, closedDepartments }
+  fromTerm.history = { overview: { ...structuredClone(termOverview(historicalTerm)), capturedAt: nowIso() }, ledger: structuredClone(historyLedger(historicalTerm)) }
 
   // BR-TERM-04: ban bị bỏ chuyển Đã đóng; ban giữ lại vẫn là bản ghi cũ; ban mới thuộc nhiệm kỳ mới.
   for (const entry of plan) {

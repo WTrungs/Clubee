@@ -31,6 +31,21 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 public class TermController {
 
 	private final TermQueryService termQueryService;
+	private final com.clubee.server.modules.term.service.TermHistoryService history;
+
+	@GetMapping("/{termId}/overview")
+	com.clubee.server.modules.term.api.TermHistoryData.Overview overview(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID clubId,
+		@PathVariable UUID termId) {
+		return history.overview(clubId, termId, user.id());
+	}
+
+	@GetMapping("/{termId}/ledger")
+	com.clubee.server.common.response.PageResponse<com.clubee.server.modules.term.api.TermHistoryData.Entry> ledger(@AuthenticationPrincipal CurrentUser user,
+		@PathVariable UUID clubId, @PathVariable UUID termId,
+		@org.springframework.web.bind.annotation.RequestParam(defaultValue = "0") int page,
+		@org.springframework.web.bind.annotation.RequestParam(defaultValue = "50") int size) {
+		return history.ledger(clubId, termId, user.id(), page, size);
+	}
 	private final TermPreparationService preparation;
 	private final TermExtensionService extensions;
 	private final com.clubee.server.modules.term.service.TermHandoverMetadata handovers;

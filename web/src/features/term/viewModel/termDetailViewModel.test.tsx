@@ -7,7 +7,7 @@ import { vnDate } from '@/api/mocks/mockTime'
 import { clubRepository } from '@/features/club/model/clubRepository'
 import { ClubContext } from '@/features/club/viewModel/clubContext'
 import { createTestWrapper, signInAs } from '@/testUtils'
-import { holderPeriodText, parseTermDetailTab, useTermDetailViewModel } from './useTermDetailViewModel'
+import { termHolderPage, holderPeriodText, parseTermDetailTab, useTermDetailViewModel } from './useTermDetailViewModel'
 
 async function renderDetail(entry: string) {
   signInAs('u-ha')
@@ -28,7 +28,16 @@ async function renderDetail(entry: string) {
 }
 
 describe('term detail texts (FR-TERM-08)', () => {
+  it('searches historical role names and paginates more than fifty holders', () => {
+    const holders = Array.from({ length: 51 }, (_, index) => ({ id: String(index), role: 'CUSTOM' as const, roleName: index === 50 ? 'Thư ký nhiệm kỳ' : 'Cố vấn', person: { id: String(index), fullName: 'Thành viên ' + index }, startOn: '2025-01-01', endOn: '2025-12-31', revoked: false }))
+    expect(termHolderPage(holders, '', 0).rows).toHaveLength(50)
+    expect(termHolderPage(holders, '', 1).rows).toHaveLength(1)
+    expect(termHolderPage(holders, ' thư ký ', 0).rows.map((row) => row.id)).toEqual(['50'])
+    expect(termHolderPage(holders, 'không có', 0).totalPages).toBe(0)
+  })
+
   it('falls back to the structure tab and describes how long someone held a position', () => {
+    expect(holderPeriodText({ role: 'CUSTOM', roleName: 'Thư ký nhiệm kỳ', startOn: '2025-09-01', endOn: '2026-08-31', revoked: false })).toBe('Thư ký nhiệm kỳ - 01/09/2025 – 31/08/2026')
     expect(parseTermDetailTab('ledger')).toBe('ledger')
     expect(parseTermDetailTab('khac')).toBe('structure')
     expect(parseTermDetailTab(null)).toBe('structure')

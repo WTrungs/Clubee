@@ -60,9 +60,33 @@ class TermControllerTest {
 		org.mockito.Mockito.lenient().when(handovers.list(any(), any(), any())).thenAnswer(call -> call.getArgument(2));
 		org.mockito.Mockito.lenient().when(handovers.detail(any(), any(), any())).thenAnswer(call -> call.getArgument(2));
 	}
+	@MockitoBean private com.clubee.server.modules.term.service.TermHistoryService history;
 	@MockitoBean private TermQueryService termQueryService;
 	@MockitoBean private TermPreparationService preparation;
 	@MockitoBean private com.clubee.server.modules.term.service.TermExtensionService extensions;
+
+    @Test
+    void exposesTypedOverviewAndPaginatedLedger() throws Exception {
+        var term = UUID.randomUUID();
+        var summary = new com.clubee.server.modules.term.api.TermHistoryData.Summary(term, "Nhiệm kỳ đã đóng",
+            LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31), TermStatus.CLOSED);
+        when(history.overview(CLUB_ID, term, VIEWER_ID)).thenReturn(new com.clubee.server.modules.term.api.TermHistoryData.Overview(
+            summary, List.of(), List.of(), null, Instant.parse("2026-01-01T00:00:00Z")));
+        when(history.ledger(CLUB_ID, term, VIEWER_ID, 0, 50)).thenReturn(new com.clubee.server.common.response.PageResponse<>(List.of(), 0, 50, 0, 0));
+        mockMvc.perform(get("/api/v1/clubs/{clubId}/terms/{termId}/overview", CLUB_ID, term).with(user()))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.term.id").value(term.toString()))
+            .andExpect(jsonPath("$.board").isArray()).andExpect(jsonPath("$.capturedAt").isNotEmpty());
+        mockMvc.perform(get("/api/v1/clubs/{clubId}/terms/{termId}/ledger", CLUB_ID, term).with(user()))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.content").isArray()).andExpect(jsonPath("$.size").value(50));
+    }
+
+    @Test
+    void unavailableHistoryKeepsItsProblemCode() throws Exception {
+        var term = UUID.randomUUID();
+        when(history.overview(CLUB_ID, term, VIEWER_ID)).thenThrow(new BusinessException(ErrorCode.TERM_HISTORY_UNAVAILABLE));
+        mockMvc.perform(get("/api/v1/clubs/{clubId}/terms/{termId}/overview", CLUB_ID, term).with(user()))
+            .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("TERM_HISTORY_UNAVAILABLE"));
+    }
 
 	@Test
 	void anonymousIsRejected() throws Exception {

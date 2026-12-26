@@ -1,16 +1,11 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { useNavigate, useParams } from 'react-router'
+import { useParams } from 'react-router'
 import { useQueryUpdater } from '@/shared/hooks/useQueryState'
-import { useReturnState } from '@/shared/hooks/useReturnNavigation'
 import { readPage, writePage } from '@/shared/lib/queryParams'
 import { useCurrentClub } from '@/features/club/viewModel/clubContext'
 import { eventRepository } from '@/features/event/model/eventRepository'
 import type { EventQuery } from '@/features/event/model/eventTypes'
 import { eventQueryKeys } from '@/features/event/viewModel/eventQueryKeys'
-import { financeRepository } from '@/features/finance/model/financeRepository'
-import type { TransactionQuery } from '@/features/finance/model/financeTypes'
-import { transactionPath } from '@/features/finance/viewModel/financePaths'
-import { financeQueryKeys } from '@/features/finance/viewModel/financeQueryKeys'
 import { positionRoleLabel } from '@/features/org/viewModel/orgDisplay'
 import { formatDate } from '@/shared/format/formatDate'
 import { termRepository } from '../model/termRepository'
@@ -29,9 +24,14 @@ export const TERM_DETAIL_TABS: Array<{ value: TermDetailTab; label: string }> = 
 export const parseTermDetailTab = (value: string | null): TermDetailTab => TERM_DETAIL_TABS.find((tab) => tab.value === value)?.value ?? 'structure'
 
 /** "Trưởng ban - 01/02/2026 – 31/12/2026 - đã thu hồi"; chức chưa có ngày cuối là giữ tới khi bàn giao xong. */
-export function holderPeriodText(holder: Pick<TermPositionHolder, 'role' | 'startOn' | 'endOn' | 'revoked'>): string {
+export function holderPeriodText(holder: Pick<TermPositionHolder, 'role' | 'startOn' | 'endOn' | 'revoked'> & Partial<Pick<TermPositionHolder, 'roleName'>>): string {
   const end = holder.endOn ? formatDate(holder.endOn) : 'tới khi bàn giao xong'
-  return `${positionRoleLabel[holder.role]} - ${formatDate(holder.startOn)} – ${end}${holder.revoked ? ' - đã thu hồi' : ''}`
+  return `${holder.roleName ?? positionRoleLabel[holder.role]} - ${formatDate(holder.startOn)} – ${end}${holder.revoked ? ' - đã thu hồi' : ''}`
+}
+
+export function termHolderPage(holders: TermPositionHolder[], search: string, page: number) {
+  const filtered = holders.filter((holder) => (holder.person.fullName + ' ' + (holder.roleName ?? holder.role)).toLowerCase().includes(search.trim().toLowerCase()))
+  return { rows: filtered.slice(page * 50, (page + 1) * 50), totalPages: Math.ceil(filtered.length / 50) }
 }
 
 const EVENT_PAGE_SIZE = 12
@@ -42,8 +42,6 @@ export function useTermDetailViewModel() {
   const { clubId, club } = useCurrentClub()
   const { termId = '' } = useParams()
   const [searchParams, update] = useQueryUpdater()
-  const navigate = useNavigate()
-  const returnState = useReturnState()
   const tab = parseTermDetailTab(searchParams.get('tab'))
   const eventPage = readPage(searchParams, 'eventPage')
   const ledgerPage = readPage(searchParams, 'ledgerPage')
@@ -60,10 +58,10 @@ export function useTermDetailViewModel() {
     placeholderData: keepPreviousData,
   })
 
-  const ledgerQuery: TransactionQuery = { fundId: fundId ?? undefined, status: ['POSTED'], from: term?.startOn, to: term?.endOn, page: ledgerPage, size: LEDGER_PAGE_SIZE }
+  const ledgerQuery = { page: ledgerPage, size: LEDGER_PAGE_SIZE }
   const ledger = useQuery({
-    queryKey: financeQueryKeys.transactionList(clubId, ledgerQuery),
-    queryFn: () => financeRepository.transactions(clubId, ledgerQuery),
+    queryKey: termQueryKeys.ledger(clubId, termId, ledgerPage, LEDGER_PAGE_SIZE),
+    queryFn: () => termRepository.ledger(clubId, termId, ledgerQuery),
     enabled: tab === 'ledger' && term !== null && fundId !== null,
     placeholderData: keepPreviousData,
   })
@@ -103,7 +101,6 @@ export function useTermDetailViewModel() {
       pageSize: LEDGER_PAGE_SIZE,
       setPage: (value: number) => update((next) => writePage(next, 'ledgerPage', value)),
     },
-    openTransaction: (transactionId: string) => void navigate(transactionPath(clubId, transactionId, fundId), { state: returnState }),
   }
 }
 
