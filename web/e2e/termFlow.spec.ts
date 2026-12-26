@@ -57,6 +57,10 @@ test.describe('Nhiệm kỳ', () => {
     await plan.getByRole('button', { name: 'Lưu kế hoạch' }).click()
     await expect(page.getByText('Đã lưu kế hoạch ban.')).toBeVisible()
 
+    await openNavLink(page, 'Cơ cấu')
+    await openNavLink(page, 'Nhiệm kỳ')
+    await expect(page.getByRole('button', { name: 'Khai báo nhiệm kỳ mới' })).toHaveCount(0)
+
     await expect(preparing.getByText('Giữ 5 ban - đổi tên 1 - thêm 1')).toBeVisible()
     const planList = preparing.getByRole('list', { name: 'Kế hoạch ban' })
     await expect(planList.getByRole('listitem').filter({ hasText: 'Truyền thông – Nội dung' })).toContainText('Đổi tên')

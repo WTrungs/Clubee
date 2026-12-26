@@ -163,6 +163,7 @@ public class ClubService {
 
 	private ClubDetailResponse detail(Club club, MembershipView membership) {
 		AccessView access = clubAccess.accessOf(club.getId(), membership.accountId());
+		boolean hasPreparing = termApi.hasPreparing(club.getId());
 		TermView term = termApi.findCurrent(club.getId()).orElse(null);
 		ClubStatusChangeResponse lastStatusChange = statusChangeRepository
 			.findFirstByClubIdOrderByCreatedAtDesc(club.getId())
@@ -188,7 +189,7 @@ public class ClubService {
 			term == null ? null : new TermSummaryResponse(term.id().toString(), term.name(), term.startOn(),
 				term.endOn(), term.status().name()),
 			access.positionTitles(),
-			ClubActions.of(club.getStatus(), membership.status(), access, term, LocalDate.now(clock)),
+			ClubActions.of(club.getStatus(), membership.status(), access, term, LocalDate.now(clock), hasPreparing),
 			"",
 			"MEMBER",
 			club.getStatus().name(),

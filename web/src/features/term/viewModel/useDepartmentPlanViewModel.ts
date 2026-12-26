@@ -46,7 +46,7 @@ export function useDepartmentPlanViewModel(term: Term, onDone: () => void) {
         form.setError(path, { type: 'server', message: fieldError.message })
         applied = true
       }
-      setFieldErrorsApplied(applied)
+      setFieldErrorsApplied(applied && error.fieldErrors.every((fieldError) => planFieldPath(fieldError.field) !== null))
     },
   })
 

@@ -8,10 +8,13 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Getter
 @Entity
@@ -39,6 +42,22 @@ public class Term extends BaseEntity {
 
 	@Column(name = "created_by", nullable = false, updatable = false)
 	private UUID createdBy;
+
+	@JdbcTypeCode(SqlTypes.JSON)
+	@Column(name = "department_plan", nullable = false, columnDefinition = "jsonb")
+	private List<DepartmentPlanEntry> departmentPlan = List.of();
+
+	@Column(name = "preparation_revision", nullable = false)
+	private long preparationRevision;
+
+	public void prepare(String name, LocalDate startOn, LocalDate endOn, List<DepartmentPlanEntry> plan) {
+		if (status != TermStatus.PREPARING) {
+			throw new IllegalStateException("Term is not preparing");
+		}
+		updatePeriod(name, startOn, endOn);
+		departmentPlan = List.copyOf(plan);
+		preparationRevision++;
+	}
 
 	public static Term firstTerm(UUID clubId, LocalDate startOn, UUID createdBy) {
 		Term term = new Term();

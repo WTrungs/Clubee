@@ -2818,7 +2818,9 @@ paths:
         rồi các nhiệm kỳ Đã đóng; trong mỗi nhóm, startOn giảm dần, cùng ngày thì id tăng dần.
         Thành viên Thử việc, Chính thức và Tạm nghỉ xem được. Lỗi 403 `NOT_A_MEMBER`.
         Response chỉ chứa thông tin danh sách; dữ liệu nghiệp vụ đầy đủ lấy qua API chi tiết.
-        Backend hiện hỗ trợ danh sách và trả allowedActions rỗng; API chi tiết và các thao tác khác đang được bổ sung.
+        Backend hỗ trợ tạo/sửa và đọc chi tiết nhiệm kỳ Chuẩn bị: PREPARING có VIEW_DETAILS,
+        kèm EDIT khi người xem có quyền TERM-01. Các trạng thái khác chưa có action chi tiết hoặc tra cứu trên backend.
+        Implementation mô phỏng còn hỗ trợ gia hạn, bàn giao và tra cứu theo dữ liệu và quyền của người xem.
       parameters:
         - $ref: '#/components/parameters/ClubId'
       responses:
@@ -2837,7 +2839,7 @@ paths:
       operationId: createTerm
       summary: Khai báo nhiệm kỳ mới (FR-TERM-01)
       description: |
-        Chỉ ban chủ nhiệm (`CREATE_TERM` ở `ClubDetail.allowedActions`). Nhiệm kỳ mới ở Chuẩn bị; máy chủ chép các ban đang
+        Cần quyền nhỏ TERM-01 ở phạm vi CLB, bao gồm role tùy chỉnh (`CREATE_TERM` ở `ClubDetail.allowedActions`). Nhiệm kỳ mới ở Chuẩn bị; máy chủ chép các ban đang
         hoạt động thành `departmentPlan` để sửa. Mỗi CLB có tối đa một nhiệm kỳ Chuẩn bị. Nhiệm kỳ đang chạy không đổi cho
         tới khi bàn giao hoàn tất (BR-TERM-01, BR-TERM-02).
 
@@ -2877,9 +2879,12 @@ paths:
       summary: Chi tiết nhiệm kỳ
       description: |
         Thành viên CLB đọc dữ liệu đầy đủ của một nhiệm kỳ thuộc CLB này.
-        Hiện có implementation mô phỏng; backend sẽ bổ sung dữ liệu kế hoạch ban, gia hạn và bàn giao theo từng nghiệp vụ.
+        Backend hiện hỗ trợ PREPARING, gồm kế hoạch ban đã lưu kết hợp cơ cấu hiện tại; các trạng thái khác
+        trả 422 TERM_DETAILS_UNAVAILABLE và không có VIEW_DETAILS trong danh sách. Implementation mô phỏng hỗ trợ mọi trạng thái.
         Client chỉ gọi khi danh sách trả VIEW_DETAILS. Sai phạm vi nhiệm kỳ trả 404 TERM_NOT_FOUND;
         người không có membership được truy cập trả 403 NOT_A_MEMBER.
+        Kế hoạch tự giữ ban đang hoạt động mới thêm, bỏ dòng ban đã đóng, cập nhật tên/mô tả chưa chỉnh riêng.
+        memberCount tính thành viên Thử việc, Chính thức và Tạm nghỉ có ban chính tại ban đó; GET không ghi dữ liệu.
       parameters:
         - $ref: '#/components/parameters/ClubId'
         - $ref: '#/components/parameters/TermId'
@@ -2892,12 +2897,13 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
     patch:
       tags: [TERM]
       operationId: updateTerm
       summary: Sửa nhiệm kỳ Chuẩn bị và kế hoạch ban (FR-TERM-01)
       description: |
-        Chỉ ban chủ nhiệm, chỉ khi nhiệm kỳ ở Chuẩn bị. Chỉ gửi phần cần sửa: `name`, `startOn`, `endOn` (kiểm như lúc tạo)
+        Cần quyền nhỏ TERM-01 ở phạm vi CLB, chỉ khi nhiệm kỳ ở Chuẩn bị. Chỉ gửi phần cần sửa: `name`, `startOn`, `endOn` (kiểm như lúc tạo)
         hoặc `departmentPlan`. Gửi `departmentPlan` thì thay cả kế hoạch; chỉ gửi kế hoạch thì máy chủ không xét lại tên và ngày.
 
         Kế hoạch ban (tối đa 50 dòng):
@@ -2910,6 +2916,9 @@ paths:
         - Ban đang hoạt động mà kế hoạch không nhắc tới vẫn được giữ; dòng của ban đã đóng bị bỏ qua.
 
         Lỗi theo dòng dùng `field` dạng `departmentPlan[0].name`.
+        Version bắt buộc là số nguyên không âm; kể cả chỉ sửa kế hoạch, version nhiệm kỳ vẫn tăng sau khi lưu.
+        Kế hoạch và thông tin nhiệm kỳ được lưu nguyên tử; lưu không thay đổi cơ cấu, chức vụ hoặc nhiệm kỳ đang chạy.
+        Body JSON sai dạng trả 400 BAD_REQUEST hoặc VALIDATION; lỗi nghiệp vụ theo trường trả VALIDATION.
 
         Lỗi:
         - 400 `VALIDATION`.
@@ -11271,7 +11280,8 @@ components:
           description: |
             VIEW_DETAILS cho phép đọc API chi tiết; VIEW_OVERVIEW cho phép mở trang tra cứu của nhiệm kỳ đã bắt đầu.
             Các action khác giữ ý nghĩa như Term.allowedActions. Chỉ trả action của API được hỗ trợ và người xem có quyền.
-            Backend hiện trả mảng rỗng; implementation mô phỏng hỗ trợ các action theo dữ liệu và quyền của người xem.
+            Backend trả VIEW_DETAILS cho PREPARING và EDIT khi có quyền TERM-01; các trạng thái khác hiện trả mảng rỗng.
+            Implementation mô phỏng hỗ trợ thêm các action theo dữ liệu và quyền của người xem.
           items:
             type: string
             enum: [VIEW_DETAILS, VIEW_OVERVIEW, EDIT, START_HANDOVER, EXTEND, VIEW_HANDOVER]

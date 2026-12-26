@@ -46,7 +46,9 @@ class TermListIT {
 			.containsExactly(next.getId(), current.getId(), closed.getId());
 		assertThat(service.list(otherClubId, viewerId)).extracting(TermListItemResponse::id)
 			.containsExactly(other.getId());
-		assertThat(service.list(clubId, viewerId)).allSatisfy(item -> assertThat(item.allowedActions()).isEmpty());
+		assertThat(service.list(clubId, viewerId).getFirst().allowedActions()).containsExactly("VIEW_DETAILS");
+		assertThat(service.list(clubId, viewerId).subList(1, 3))
+			.allSatisfy(item -> assertThat(item.allowedActions()).isEmpty());
 	}
 
 	@Test

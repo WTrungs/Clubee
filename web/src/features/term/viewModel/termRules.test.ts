@@ -90,6 +90,17 @@ describe('declaring the next term (FR-TERM-01, BR-TERM-01, ST-TERM)', () => {
 })
 
 describe('editing a preparing term and its department plan (FR-TERM-01, BR-TERM-04)', () => {
+  it('requires a nonnegative integer version and an explicit dropped flag', async () => {
+    signInAs('u-anh')
+    const term = await termRepository.create('c-guitar', nextTerm())
+    const path = `/clubs/c-guitar/terms/${term.id}`
+    expect(fields(await fail(httpClient.patch(path, { name: 'Tên mới' })))).toEqual(['version'])
+    expect(fields(await fail(httpClient.patch(path, { version: -1 })))).toEqual(['version'])
+    expect(fields(await fail(httpClient.patch(path, { version: 1.5 })))).toEqual(['version'])
+    expect(fields(await fail(httpClient.patch(path, { departmentPlan: [{ id: null, departmentId: null, name: 'Sự kiện', description: '' }], version: term.version })))).toEqual(['departmentPlan[0].dropped'])
+    expect((await termRepository.getDetail('c-guitar', term.id)).version).toBe(term.version)
+  })
+
   it('saves a renamed department, a new department and bumps the version', async () => {
     signInAs('u-anh')
     const term = await termRepository.create('c-guitar', nextTerm())

@@ -381,6 +381,7 @@ function planFromRequest(term: DbTerm, body: unknown): { plan: DbPlanEntry[]; er
       return
     }
     const row = value as Partial<DepartmentPlanEntryRequest>
+    if (typeof row.dropped !== 'boolean') errors.push({ field: at('dropped'), message: 'Chọn giữ hoặc bỏ ban.' })
     const departmentId = typeof row.departmentId === 'string' ? row.departmentId : null
     const department = departmentId === null ? undefined : active.get(departmentId)
     if (departmentId !== null && !department) {
@@ -405,7 +406,7 @@ function planFromRequest(term: DbTerm, body: unknown): { plan: DbPlanEntry[]; er
     const description = text(row.description)
     if (name.length < PLAN_NAME_MIN || name.length > PLAN_NAME_MAX) errors.push({ field: at('name'), message: `Tên ban cần từ ${PLAN_NAME_MIN} đến ${PLAN_NAME_MAX} ký tự.` })
     if (description.length > PLAN_DESCRIPTION_MAX) errors.push({ field: at('description'), message: `Mô tả tối đa ${PLAN_DESCRIPTION_MAX} ký tự.` })
-    const id = department ? planEntryIdOf(department.id) : row.id && ownNewIds.has(row.id) ? row.id : newId('pe')
+    const id = department ? planEntryIdOf(department.id) : row.id && ownNewIds.has(row.id) && !rowOf.has(row.id) ? row.id : newId('pe')
     // Ban đã có: chỉ lưu phần người dùng thật sự sửa, phần giống hiện tại để trống cho kế hoạch theo Cơ cấu.
     const entry: DbPlanEntry = department
       ? { id, departmentId: department.id, name: name === department.name ? null : name, description: description === department.description ? null : description, dropped: false }
@@ -504,6 +505,9 @@ export const termHandlers = [
     if (!term) return problem(404, 'Không tìm thấy nhiệm kỳ.', 'TERM_NOT_FOUND')
     if (!can(user.value.id, clubId, 'TERM-01')) return boardOnly(clubId, 'sửa nhiệm kỳ', 'TERM-01')
     const body = (await request.json()) as Partial<UpdateTermRequest>
+    if (!Number.isSafeInteger(body.version) || (body.version ?? -1) < 0) {
+      return problem(400, 'Version nhiệm kỳ phải là số nguyên không âm.', 'VALIDATION', [{ field: 'version', message: 'Version nhiệm kỳ phải là số nguyên không âm.' }])
+    }
     if (body.version !== term.version) return problem(409, 'Nhiệm kỳ vừa được người khác cập nhật. Tải lại để xem thông tin mới nhất.', 'VERSION_CONFLICT')
     if (term.status !== 'PREPARING') return problem(422, 'Chỉ sửa được nhiệm kỳ đang chuẩn bị.', 'TERM_NOT_EDITABLE')
     const name = body.name === undefined ? term.name : text(body.name)

@@ -95,6 +95,33 @@ describe('useTermsPageViewModel list and detail separation', () => {
     expect(result.current.preparing?.name).toBe(saved.name)
   })
 
+  it('opens preparation forms with the actions supported by the real backend only', async () => {
+    signInAs('u-anh')
+    const preparing = await termRepository.create('c-guitar', { name: 'Nhiệm kỳ kế tiếp', startOn: vnDate(301), endOn: vnDate(665) })
+    const terms = (await termRepository.list('c-guitar')).map((term) => ({
+      ...term,
+      allowedActions: term.id === preparing.id ? ['EDIT', 'VIEW_DETAILS'] : [],
+    }))
+    const detailRequest = vi.fn(({ params }: { params: { termId?: string | readonly string[] } }) => {
+      if (params.termId !== preparing.id) return problem(422, 'Chi tiết chưa được hỗ trợ.', 'TERM_DETAILS_UNAVAILABLE')
+      return HttpResponse.json({ ...preparing, allowedActions: ['EDIT'] })
+    })
+    server.use(
+      http.get(`${API}/clubs/:clubId/terms`, () => HttpResponse.json(terms)),
+      http.get(`${API}/clubs/:clubId/terms/:termId`, detailRequest),
+    )
+    const { wrapper } = await setup()
+    const { result } = renderHook(() => useTermsPageViewModel(), { wrapper })
+    await waitFor(() => expect(result.current.canEdit).toBe(true))
+    expect(result.current.canCreate).toBe(false)
+    expect(result.current.canStartHandover).toBe(false)
+    expect(result.current.canExtend).toBe(false)
+    expect(result.current.currentDetail).toBeNull()
+    expect(detailRequest).toHaveBeenCalledOnce()
+    act(() => result.current.openPlan())
+    expect(result.current.planTerm).toMatchObject({ id: preparing.id, allowedActions: ['EDIT'] })
+  })
+
   it('keeps club-specific list and detail cache entries separate', async () => {
     signInAs('u-anh')
     const guitarClub = await clubRepository.getClub('c-guitar')

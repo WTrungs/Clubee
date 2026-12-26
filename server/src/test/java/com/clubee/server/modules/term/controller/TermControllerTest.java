@@ -3,8 +3,13 @@ package com.clubee.server.modules.term.controller;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -20,6 +25,14 @@ import com.clubee.server.common.security.SessionAuthenticator;
 import com.clubee.server.modules.term.api.TermStatus;
 import com.clubee.server.modules.term.dto.TermListItemResponse;
 import com.clubee.server.modules.term.service.TermQueryService;
+import com.clubee.server.modules.term.service.TermPreparationService;
+import com.clubee.server.modules.term.dto.PreparingTermResponse;
+import com.clubee.server.modules.term.dto.CreateTermRequest;
+import com.clubee.server.modules.account.api.PersonName;
+import java.time.Instant;
+import org.springframework.http.MediaType;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -41,6 +54,7 @@ class TermControllerTest {
 	private static final UUID VIEWER_ID = UUID.randomUUID();
 	@Autowired private MockMvc mockMvc;
 	@MockitoBean private TermQueryService termQueryService;
+	@MockitoBean private TermPreparationService preparation;
 
 	@Test
 	void anonymousIsRejected() throws Exception {
@@ -86,6 +100,71 @@ class TermControllerTest {
 	void invalidClubIdIsRejected() throws Exception {
 		mockMvc.perform(get("/api/v1/clubs/not-a-uuid/terms").with(user())).andExpect(status().isBadRequest());
 		verifyNoInteractions(termQueryService);
+	}
+
+	@Test
+	void createsAndReadsPreparingDetailWithSessionAndCsrf() throws Exception {
+		var response = preparingResponse();
+		when(preparation.create(eq(CLUB_ID), eq(VIEWER_ID), any())).thenReturn(response);
+		mockMvc.perform(post("/api/v1/clubs/{clubId}/terms", CLUB_ID).with(user()).with(csrf())
+			.contentType(MediaType.APPLICATION_JSON)
+			.content("{\"name\":\"Nhiệm kỳ mới\",\"startOn\":\"2027-01-01\",\"endOn\":\"2028-01-01\"}"))
+			.andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("PREPARING"))
+			.andExpect(jsonPath("$.createdBy.id").value(VIEWER_ID.toString()))
+			.andExpect(jsonPath("$.departmentPlan").isArray()).andExpect(jsonPath("$.extensions").isEmpty());
+		verify(preparation).create(CLUB_ID, VIEWER_ID, new CreateTermRequest("Nhiệm kỳ mới", "2027-01-01", "2028-01-01"));
+		when(preparation.detail(CLUB_ID, response.id(), VIEWER_ID)).thenReturn(response);
+		mockMvc.perform(get("/api/v1/clubs/{clubId}/terms/{termId}", CLUB_ID, response.id()).with(user()))
+			.andExpect(status().isOk()).andExpect(jsonPath("$.allowedActions[0]").value("EDIT"));
+	}
+
+	@Test
+	void writesRequireSessionAndCsrf() throws Exception {
+		mockMvc.perform(post("/api/v1/clubs/{clubId}/terms", CLUB_ID).with(csrf())
+			.contentType(MediaType.APPLICATION_JSON).content("{}"))
+			.andExpect(status().isUnauthorized());
+		mockMvc.perform(post("/api/v1/clubs/{clubId}/terms", CLUB_ID).with(user())
+			.contentType(MediaType.APPLICATION_JSON).content("{}"))
+			.andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CSRF"));
+		mockMvc.perform(patch("/api/v1/clubs/{clubId}/terms/{termId}", CLUB_ID, UUID.randomUUID()).with(user())
+			.contentType(MediaType.APPLICATION_JSON).content("{\"version\":0}"))
+			.andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CSRF"));
+		verifyNoInteractions(preparation);
+	}
+
+	@Test
+	void partialPatchAcceptsOmittedPlanAndRejectsMissingVersionOrMalformedRows() throws Exception {
+		var response = preparingResponse();
+		when(preparation.update(eq(CLUB_ID), eq(response.id()), eq(VIEWER_ID), any())).thenReturn(response);
+		mockMvc.perform(patch("/api/v1/clubs/{clubId}/terms/{termId}", CLUB_ID, response.id()).with(user()).with(csrf())
+			.contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Tên mới\",\"version\":0}"))
+			.andExpect(status().isOk()).andExpect(jsonPath("$.id").value(response.id().toString()));
+		mockMvc.perform(patch("/api/v1/clubs/{clubId}/terms/{termId}", CLUB_ID, response.id()).with(user()).with(csrf())
+			.contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Tên mới\"}"))
+			.andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION"));
+		mockMvc.perform(patch("/api/v1/clubs/{clubId}/terms/{termId}", CLUB_ID, response.id()).with(user()).with(csrf())
+			.contentType(MediaType.APPLICATION_JSON).content("{\"departmentPlan\":[null],\"version\":0}"))
+			.andExpect(status().isBadRequest());
+		mockMvc.perform(patch("/api/v1/clubs/{clubId}/terms/{termId}", CLUB_ID, response.id()).with(user()).with(csrf())
+			.contentType(MediaType.APPLICATION_JSON).content("{\"departmentPlan\":null,\"version\":0}"))
+			.andExpect(status().isBadRequest());
+	}
+
+	@ParameterizedTest
+	@CsvSource({"FORBIDDEN,403", "NOT_A_MEMBER,403", "TERM_NOT_FOUND,404", "VERSION_CONFLICT,409", "TERM_NOT_EDITABLE,422"})
+	void preservesMutationBusinessErrors(ErrorCode code, int statusCode) throws Exception {
+		UUID termId = UUID.randomUUID();
+		when(preparation.update(eq(CLUB_ID), eq(termId), eq(VIEWER_ID), any()))
+			.thenThrow(new BusinessException(code));
+		mockMvc.perform(patch("/api/v1/clubs/{clubId}/terms/{termId}", CLUB_ID, termId).with(user()).with(csrf())
+			.contentType(MediaType.APPLICATION_JSON).content("{\"version\":0}"))
+			.andExpect(status().is(statusCode)).andExpect(jsonPath("$.code").value(code.name()));
+	}
+
+	private static PreparingTermResponse preparingResponse() {
+		return new PreparingTermResponse(UUID.randomUUID(), "Nhiệm kỳ mới", LocalDate.of(2027, 1, 1),
+			LocalDate.of(2028, 1, 1), TermStatus.PREPARING, Instant.parse("2026-12-26T00:00:00Z"),
+			new PersonName(VIEWER_ID, "Người thử nghiệm"), null, List.of(), null, null, List.of(), null, List.of("EDIT"), 0);
 	}
 
 	private static RequestPostProcessor user() {

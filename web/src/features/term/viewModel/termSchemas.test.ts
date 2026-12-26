@@ -29,6 +29,12 @@ describe('term form (FR-TERM-01, BR-TERM-01)', () => {
     expect(toTermFormValues({ name: 'Nhiệm kỳ', startOn: '2027-09-01', endOn: '2028-08-31' })).toEqual({ name: 'Nhiệm kỳ', startDate: '01/09/2027', endDate: '31/08/2028' })
     expect(toTermFormValues(null)).toEqual({ name: '', startDate: '', endDate: '' })
   })
+
+  it('trims the name and enforces both name length boundaries', () => {
+    expect(schema.parse({ ...valid, name: ' ABC ' }).name).toBe('ABC')
+    expect(schema.safeParse({ ...valid, name: 'X'.repeat(80) }).success).toBe(true)
+    expect(issues(schema.safeParse({ ...valid, name: 'X'.repeat(81) }))).toEqual(['name'])
+  })
 })
 
 describe('department plan form (FR-TERM-01)', () => {
@@ -53,5 +59,14 @@ describe('department plan form (FR-TERM-01)', () => {
     expect(planFieldPath('departmentPlan[0].dropped')).toBe('entries.0.dropped')
     expect(planFieldPath('departmentPlan[0].departmentId')).toBeNull()
     expect(planFieldPath('name')).toBeNull()
+  })
+
+  it('accepts empty plans and fifty rows but refuses an oversized plan or description', () => {
+    const entries = Array.from({ length: 50 }, (_, index) => row({ entryId: null, departmentId: null, name: `Ban ${index}` }))
+    expect(departmentPlanSchema.safeParse({ entries: [] }).success).toBe(true)
+    expect(departmentPlanSchema.safeParse({ entries }).success).toBe(true)
+    expect(issues(departmentPlanSchema.safeParse({ entries: [...entries, row({ name: 'Ban 51' })] }))).toContain('entries')
+    expect(departmentPlanSchema.safeParse({ entries: [row({ description: 'X'.repeat(500) })] }).success).toBe(true)
+    expect(issues(departmentPlanSchema.safeParse({ entries: [row({ description: 'X'.repeat(501) })] }))).toEqual(['entries.0.description'])
   })
 })

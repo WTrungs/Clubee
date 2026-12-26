@@ -72,6 +72,18 @@ describe('useTermFormViewModel (FR-TERM-01, NFR-REL-03)', () => {
 })
 
 describe('useDepartmentPlanViewModel (FR-TERM-01, NFR-REL-03)', () => {
+  it('keeps the general error visible when a response includes an unmapped department error', async () => {
+    const term = await preparingTerm()
+    server.use(http.patch(`${API}/clubs/:clubId/terms/:termId`, () => problem(400, 'Kế hoạch cần kiểm tra lại.', 'VALIDATION', [
+      { field: 'departmentPlan[0].name', message: 'Tên trùng.' },
+      { field: 'departmentPlan[1].departmentId', message: 'Ban không thuộc CLB này.' },
+    ])))
+    const { result } = await renderPlan(term)
+    await act(() => result.current.submit())
+    await waitFor(() => expect(result.current.form.getFieldState('entries.0.name').error?.message).toBe('Tên trùng.'))
+    expect(result.current.errorMessage).toBe('Kế hoạch cần kiểm tra lại.')
+  })
+
   it('saves a new department and closes only after the server confirms', async () => {
     const term = await preparingTerm()
     const onDone = vi.fn()

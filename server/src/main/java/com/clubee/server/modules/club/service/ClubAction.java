@@ -3,6 +3,7 @@ package com.clubee.server.modules.club.service;
 enum ClubAction {
 
 	CREATE_EVENT,
+	CREATE_TERM,
 	MANAGE_MEMBERS,
 	MANAGE_ORG,
 	EDIT_CLUB,
