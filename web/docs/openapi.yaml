@@ -2818,9 +2818,11 @@ paths:
         rồi các nhiệm kỳ Đã đóng; trong mỗi nhóm, startOn giảm dần, cùng ngày thì id tăng dần.
         Thành viên Thử việc, Chính thức và Tạm nghỉ xem được. Lỗi 403 `NOT_A_MEMBER`.
         Response chỉ chứa thông tin danh sách; dữ liệu nghiệp vụ đầy đủ lấy qua API chi tiết.
-        Backend hỗ trợ tạo/sửa và đọc chi tiết nhiệm kỳ Chuẩn bị: PREPARING có VIEW_DETAILS,
-        kèm EDIT khi người xem có quyền TERM-01. RUNNING có VIEW_DETAILS, kèm EXTEND khi có TERM-02 ở phạm vi CLB; các trạng thái còn lại chưa mở chi tiết hoặc tra cứu trên backend.
-        Implementation mô phỏng còn hỗ trợ bàn giao và tra cứu theo dữ liệu và quyền của người xem.
+        PREPARING có VIEW_DETAILS, kèm EDIT khi có TERM-01 và START_HANDOVER khi đủ điều kiện cùng quyền TERM-03.
+        RUNNING có VIEW_DETAILS, kèm EXTEND khi có TERM-02 ở phạm vi CLB; HANDING_OVER có VIEW_DETAILS.
+        Mọi kỳ đã bắt đầu có VIEW_OVERVIEW; CLOSED chỉ tra cứu qua overview/ledger, không có VIEW_DETAILS.
+        Trong phiên đang mở, VIEW_HANDOVER phụ thuộc quyền TERM-04/TERM-05 hoặc tư cách ứng viên BCN mới ACTIVE;
+        EDIT_APPOINTMENTS phụ thuộc TERM-03. Các quyền nhỏ áp dụng cả role tùy chỉnh, đúng phạm vi CLB.
       parameters:
         - $ref: '#/components/parameters/ClubId'
       responses:
@@ -2879,12 +2881,14 @@ paths:
       summary: Chi tiết nhiệm kỳ
       description: |
         Thành viên CLB đọc dữ liệu đầy đủ của một nhiệm kỳ thuộc CLB này.
-        Backend hiện hỗ trợ PREPARING (kế hoạch ban đã lưu kết hợp cơ cấu hiện tại) và RUNNING (lịch sử gia hạn); các trạng thái khác
-        trả 422 TERM_DETAILS_UNAVAILABLE và không có VIEW_DETAILS trong danh sách. Implementation mô phỏng hỗ trợ mọi trạng thái.
+        Hỗ trợ PREPARING (kế hoạch ban đã lưu kết hợp cơ cấu hiện tại), RUNNING và HANDING_OVER (lịch sử gia hạn,
+        metadata phiên và tiến độ bàn giao). CLOSED trả 422 TERM_DETAILS_UNAVAILABLE, không có VIEW_DETAILS;
+        dùng overview/ledger để đọc lịch sử nhiệm kỳ đã đóng.
         Client chỉ gọi khi danh sách trả VIEW_DETAILS. Sai phạm vi nhiệm kỳ trả 404 TERM_NOT_FOUND;
         người không có membership được truy cập trả 403 NOT_A_MEMBER.
         Kế hoạch tự giữ ban đang hoạt động mới thêm, bỏ dòng ban đã đóng, cập nhật tên/mô tả chưa chỉnh riêng.
-        memberCount tính thành viên Thử việc, Chính thức và Tạm nghỉ có ban chính tại ban đó; GET không ghi dữ liệu.
+        memberCount tính thành viên Thử việc, Chính thức và Tạm nghỉ có ban chính tại ban đó.
+        Đọc kỳ đang bàn giao đồng bộ danh mục với nguồn và có thể tăng version phiên/mục, làm mất xác nhận nếu nguồn đổi.
       parameters:
         - $ref: '#/components/parameters/ClubId'
         - $ref: '#/components/parameters/TermId'
@@ -2955,8 +2959,8 @@ paths:
       operationId: getTermOverview
       summary: Tra cứu một nhiệm kỳ (FR-TERM-08, BR-DATA-02)
       description: |
-        Mọi thành viên CLB. Nhiệm kỳ đã đóng: các ban theo tên lúc đóng (`closedDepartments`); nhiệm kỳ đang chạy: các ban
-        đang hoạt động. Ban chủ nhiệm và trưởng, phó ban là chức vụ thường trực có hiệu lực ở một thời điểm trong nhiệm kỳ
+        Thành viên được truy cập CLB. Nhiệm kỳ đã đóng đọc snapshot ghi nhận khi hoàn tất bàn giao; kỳ RUNNING/HANDING_OVER
+        dùng dữ liệu hiện tại. Snapshot giữ tên ban, chức vụ, họ tên, gồm CUSTOM và chức từng hiệu lực
         (kể cả chức bị thu hồi sớm, người đã rời CLB). Quỹ chung tính theo ngày phát sinh của giao dịch Đã ghi sổ, gồm cả chuyển quỹ.
         Sự kiện xem bằng `GET /clubs/{clubId}/events?termId=`, sổ quỹ bằng `GET /clubs/{clubId}/terms/{termId}/ledger`. Kỳ đóng đọc snapshot; thiếu snapshot trả 422 TERM_HISTORY_UNAVAILABLE.
 
@@ -11421,8 +11425,8 @@ components:
           description: |
             VIEW_DETAILS cho phép đọc API chi tiết; VIEW_OVERVIEW cho phép mở trang tra cứu của nhiệm kỳ đã bắt đầu.
             Các action khác giữ ý nghĩa như Term.allowedActions. Chỉ trả action của API được hỗ trợ và người xem có quyền.
-            Backend trả VIEW_DETAILS cho PREPARING và EDIT khi có quyền TERM-01; các trạng thái khác hiện trả mảng rỗng.
-            Implementation mô phỏng hỗ trợ thêm các action theo dữ liệu và quyền của người xem.
+            PREPARING, RUNNING và HANDING_OVER có VIEW_DETAILS; CLOSED không có VIEW_DETAILS.
+            RUNNING, HANDING_OVER và CLOSED có VIEW_OVERVIEW. Các action quản lý phụ thuộc quyền nhỏ và trạng thái.
           items:
             type: string
             enum: [VIEW_DETAILS, VIEW_OVERVIEW, EDIT, START_HANDOVER, EXTEND, VIEW_HANDOVER, EDIT_APPOINTMENTS]
@@ -11467,9 +11471,10 @@ components:
         allowedActions:
           type: array
           description: |
-            `EDIT` và `START_HANDOVER` ở nhiệm kỳ Chuẩn bị cho ban chủ nhiệm (`START_HANDOVER` khi nhiệm kỳ hiện tại còn Đang chạy).
-            `EXTEND` ở nhiệm kỳ Đang chạy cho ban chủ nhiệm.
+            `EDIT` cần TERM-01; `START_HANDOVER` cần TERM-03, kỳ hiện tại RUNNING và chưa có phiên đang mở.
+            `EXTEND` cần TERM-02 ở nhiệm kỳ RUNNING. Mỗi quyền được xét ở phạm vi CLB, kể cả role tùy chỉnh.
             `VIEW_HANDOVER` khi người xem mở được phiên bàn giao `handoverId`.
+            `EDIT_APPOINTMENTS` cần TERM-03 và phiên đang mở.
           items:
             type: string
             enum: [EDIT, START_HANDOVER, EXTEND, VIEW_HANDOVER, EDIT_APPOINTMENTS]

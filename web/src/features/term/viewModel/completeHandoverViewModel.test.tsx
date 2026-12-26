@@ -12,6 +12,7 @@ import { createTestWrapper, signInAs } from '@/testUtils'
 import type { Handover } from '../model/handoverTypes'
 import { termRepository } from '../model/termRepository'
 import { useCompleteHandoverViewModel } from './useCompleteHandoverViewModel'
+import { termQueryKeys } from './termQueryKeys'
 
 /** Ban chủ nhiệm u-anh mở bàn giao và ghi Chủ nhiệm mới; danh mục còn mục chờ nên chưa hoàn tất được. */
 async function openHandover(): Promise<Handover> {
@@ -23,13 +24,13 @@ async function openHandover(): Promise<Handover> {
 
 async function renderComplete(handover: Handover, onClose = () => {}) {
   const club = await clubRepository.getClub('c-guitar')
-  const { wrapper: Base } = createTestWrapper(`/clubs/c-guitar/handovers/${handover.id}`)
+  const { wrapper: Base, queryClient } = createTestWrapper(`/clubs/c-guitar/handovers/${handover.id}`)
   const wrapper = ({ children }: { children: ReactNode }) => (
     <Base>
       <ClubContext.Provider value={{ clubId: 'c-guitar', club }}>{children}</ClubContext.Provider>
     </Base>
   )
-  return renderHook(() => ({ vm: useCompleteHandoverViewModel(handover, onClose), location: useLocation() }), { wrapper })
+  return { ...renderHook(() => ({ vm: useCompleteHandoverViewModel(handover, onClose), location: useLocation() }), { wrapper }), queryClient }
 }
 
 describe('useCompleteHandoverViewModel (FR-TERM-06, NFR-REL-01, NFR-REL-03)', () => {
@@ -98,5 +99,43 @@ describe('useCompleteHandoverViewModel (FR-TERM-06, NFR-REL-01, NFR-REL-03)', ()
     act(() => result.current.vm.submit())
     await waitFor(() => expect(result.current.location.pathname).toBe('/clubs/c-guitar/terms'))
     expect(onClose).toHaveBeenCalled()
+  })
+
+  it('waits for completion before navigating and refreshes authority without invalidating the completed session', async () => {
+    const handover = await openHandover()
+    const saved: Handover = { ...handover, status: 'COMPLETED', blockers: [], completionPreview: null, allowedActions: [] }
+    let release = () => {}
+    const response = new Promise<void>((resolve) => { release = resolve })
+    let writes = 0
+    server.use(http.post(`${API}/clubs/:clubId/handovers/:handoverId/transitions`, async ({ request }) => {
+      writes += 1
+      expect(await request.json()).toEqual({ action: 'COMPLETE', version: handover.version })
+      await response
+      return Response.json(saved)
+    }))
+    const onClose = vi.fn()
+    const { result, queryClient } = await renderComplete({ ...handover, blockers: [] }, onClose)
+    const handoverKey = termQueryKeys.handover('c-guitar', handover.id)
+    const itemsKey = termQueryKeys.handoverItems('c-guitar', handover.id)
+    const relatedKeys = [termQueryKeys.list('c-guitar'), ['org', 'c-guitar'], ['members', 'c-guitar'], ['events', 'c-guitar']]
+    queryClient.setQueryData(handoverKey, handover)
+    queryClient.setQueryData(itemsKey, [])
+    for (const key of relatedKeys) queryClient.setQueryData(key, [])
+
+    act(() => result.current.vm.submit())
+    await waitFor(() => expect(result.current.vm.pending).toBe(true))
+    expect(result.current.vm.canSubmit).toBe(false)
+    expect(result.current.location.pathname).toContain(`/handovers/${handover.id}`)
+    expect(onClose).not.toHaveBeenCalled()
+    expect(queryClient.getQueryData(handoverKey)).toEqual(handover)
+    act(() => release())
+
+    await waitFor(() => expect(result.current.location.pathname).toBe('/clubs/c-guitar/terms'))
+    expect(writes).toBe(1)
+    expect(onClose).toHaveBeenCalledOnce()
+    expect(queryClient.getQueryData(handoverKey)).toEqual(saved)
+    expect(queryClient.getQueryState(handoverKey)?.isInvalidated).toBe(false)
+    expect(queryClient.getQueryState(itemsKey)?.isInvalidated).toBe(false)
+    for (const key of relatedKeys) expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true)
   })
 })

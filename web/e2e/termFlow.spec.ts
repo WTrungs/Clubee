@@ -12,6 +12,34 @@ const parseVn = (text: string) => {
 const addDays = (date: Date, days: number) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days)
 
 test.describe('Nhiệm kỳ', () => {
+  test('sửa nhiệm kỳ bằng version cũ không ghi đè thay đổi từ phiên khác', async ({ page }) => {
+    await loginAs(page, 'anh.nguyen@demo.test')
+    await page.goto('/clubs/c-guitar/terms')
+    await page.getByRole('button', { name: 'Khai báo nhiệm kỳ mới' }).click()
+    const create = page.getByRole('dialog', { name: 'Khai báo nhiệm kỳ mới' })
+    await create.getByRole('textbox', { name: 'Tên nhiệm kỳ' }).fill(nextTerm.name)
+    await create.getByRole('textbox', { name: 'Ngày bắt đầu dự kiến' }).fill(nextTerm.start)
+    await create.getByRole('textbox', { name: 'Ngày kết thúc' }).fill(nextTerm.end)
+    await create.getByRole('button', { name: 'Khai báo', exact: true }).click()
+    await expect(create).not.toBeVisible()
+    await page.getByRole('button', { name: 'Sửa tên, ngày' }).click()
+    const editing = page.getByRole('dialog', { name: `Sửa ${nextTerm.name}` })
+    await editing.getByRole('textbox', { name: 'Tên nhiệm kỳ' }).fill('Tên từ phiên cũ')
+    await page.evaluate(async () => {
+      const path = '/src/api/mocks/db.ts'
+      const { db }: typeof import('../src/api/mocks/db.ts') = await import(path)
+      const term = db.terms.find((row) => row.clubId === 'c-guitar' && row.status === 'PREPARING')
+      if (!term) throw new Error('Thiếu nhiệm kỳ chuẩn bị')
+      term.name = 'Tên đã lưu từ phiên khác'
+      term.version += 1
+    })
+    await editing.getByRole('button', { name: 'Lưu thay đổi', exact: true }).click()
+    await expect(editing).not.toBeVisible()
+    await expect(page.getByRole('region', { name: 'Tên đã lưu từ phiên khác' })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Tên từ phiên cũ' })).toHaveCount(0)
+    await expectNoHorizontalScroll(page)
+  })
+
   test('tra cứu snapshot cơ cấu và sổ quỹ nhiệm kỳ đã đóng', async ({ page }) => {
     await loginAs(page, 'anh.nguyen@demo.test')
     await page.goto('/clubs/c-guitar/terms/t-guitar-2025')

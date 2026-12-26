@@ -47,8 +47,9 @@ export function useTermDetailViewModel() {
   const ledgerPage = readPage(searchParams, 'ledgerPage')
 
   const overview = useQuery({ queryKey: termQueryKeys.overview(clubId, termId), queryFn: () => termRepository.overview(clubId, termId) })
-  const term = overview.data?.term ?? null
-  const fundId = overview.data?.generalFund?.fundId ?? null
+  const availableOverview = overview.isError ? null : overview.data ?? null
+  const term = availableOverview?.term ?? null
+  const fundId = availableOverview?.generalFund?.fundId ?? null
 
   const eventQuery: EventQuery = { termId, page: eventPage, size: EVENT_PAGE_SIZE }
   const events = useQuery({
@@ -76,7 +77,7 @@ export function useTermDetailViewModel() {
     loading: overview.isPending,
     error: overview.error,
     refetch: () => void overview.refetch(),
-    overview: overview.data ?? null,
+    overview: availableOverview,
     term,
     events: {
       rows: events.data?.content ?? [],

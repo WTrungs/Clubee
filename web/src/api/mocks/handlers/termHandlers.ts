@@ -473,7 +473,7 @@ export const termHandlers = [
         version: term.version,
         allowedActions: [
           ...termActions(term, user.value.id, handoverOfTerm(term.id)),
-          'VIEW_DETAILS',
+          ...(term.status !== 'CLOSED' ? ['VIEW_DETAILS' as const] : []),
           ...(term.status !== 'PREPARING' ? ['VIEW_OVERVIEW' as const] : []),
         ],
       }))
@@ -488,6 +488,7 @@ export const termHandlers = [
     if (!canAccessClub(user.value.id, clubId)) return notMember()
     const term = db.terms.find((candidate) => candidate.clubId === clubId && candidate.id === params.termId)
     if (!term) return problem(404, 'Không tìm thấy nhiệm kỳ.', 'TERM_NOT_FOUND')
+    if (term.status === 'CLOSED') return problem(422, 'Chi tiết nhiệm kỳ ở trạng thái này chưa được hỗ trợ.', 'TERM_DETAILS_UNAVAILABLE')
     return HttpResponse.json(toTerm(term, user.value.id))
   }),
 

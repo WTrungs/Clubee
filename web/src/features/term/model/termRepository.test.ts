@@ -20,12 +20,25 @@ describe('term list and detail contracts', () => {
     expect(terms.length).toBeGreaterThan(0)
     for (const term of terms) {
       expect(Object.keys(term).sort()).toEqual(['allowedActions', 'endOn', 'id', 'name', 'startOn', 'status', 'version'])
-      expect(term.allowedActions).toContain('VIEW_DETAILS')
+      if (term.status === 'CLOSED') {
+        expect(term.allowedActions).not.toContain('VIEW_DETAILS')
+        expect(term.allowedActions).toContain('VIEW_OVERVIEW')
+      } else {
+        expect(term.allowedActions).toContain('VIEW_DETAILS')
+      }
     }
     const detail = await termRepository.getDetail('c-guitar', 't-guitar-2026')
     expect(detail).toMatchObject({ id: 't-guitar-2026', status: 'RUNNING', departmentPlan: null })
     expect(detail.extensions).toEqual([])
     expect(detail.allowedActions).toContain('EXTEND')
+  })
+
+  it('reads closed terms through history instead of an unsupported detail action', async () => {
+    signInAs('u-ha')
+    expect(await failure(termRepository.getDetail('c-guitar', 't-guitar-2025')))
+      .toMatchObject({ status: 422, code: 'TERM_DETAILS_UNAVAILABLE' })
+    expect(await termRepository.overview('c-guitar', 't-guitar-2025'))
+      .toMatchObject({ term: { id: 't-guitar-2025', status: 'CLOSED' }, capturedAt: expect.any(String) })
   })
 
   it('returns an empty array when the authorized club has no terms', async () => {
