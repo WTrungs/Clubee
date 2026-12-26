@@ -46,7 +46,7 @@ export function useCompleteHandoverViewModel(handover: Handover, onClose: () => 
     summary: preview ? completionSummary(handover, preview) : [],
     /** Lý do chặn theo lần đọc gần nhất; máy chủ trả 422 thì dùng danh sách máy chủ vừa gửi. */
     blockers: blocked ? error.fieldErrors.map((fieldError) => fieldError.message) : handover.blockers,
-    canSubmit: handover.blockers.length === 0 && !blocked && preview !== null && completedBy === null,
+    canSubmit: handover.allowedActions.includes('COMPLETE') && handover.blockers.length === 0 && !blocked && preview !== null && completedBy === null && !mutation.isPending,
     submit: () => mutation.mutate(),
     pending: mutation.isPending,
     conflict: isConflict(error) && completedBy === null,

@@ -87,4 +87,25 @@ class EventPositionService implements EventPositionRecorder {
 		positions.saveAndFlush(position);
 		journal.record(position, actorId, "REVOKE_ROLE", LocalDate.now(clock), before, queries.response(position, actorId, false), position.getRevokeReason());
 	}
+
+	@Override
+	@Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+	public void transferForHandover(UUID clubId, UUID actorId, UUID accountId, UUID eventId) {
+		locks.acquire(clubId);
+		if (!memberships.findCurrent(clubId, accountId).map(member -> MemberStatus.WORKING.contains(member.status())).orElse(false)
+			|| sources.findByClub(clubId).stream().noneMatch(holder -> holder.role() == PositionRole.EVENT_LEAD
+				&& eventId.equals(holder.eventId()) && accountId.equals(holder.accountId()))) throw new BusinessException(ErrorCode.NOT_ELIGIBLE);
+		var role = roles.findByClubIdAndTemplateKeyAndArchivedAtIsNull(clubId, PositionRole.EVENT_LEAD)
+			.orElseThrow(() -> new BusinessException(ErrorCode.ROLE_MISSING));
+		for (var position : positions.findByClubId(clubId)) {
+			if (position.getRole() == PositionRole.EVENT_LEAD && eventId.equals(position.getEventId()) && position.getRevokedAt() == null) {
+				if (position.getAssignmentSnapshot() == null) snapshots.capture(position, role);
+				finish(position, actorId, "Thay Trưởng BTC khi hoàn tất bàn giao");
+			}
+		}
+		var position = PositionAssignment.assigned(clubId, accountId, role, eventId, LocalDate.now(clock), null, actorId, null, eventId);
+		snapshots.capture(position, role);
+		positions.saveAndFlush(position);
+		journal.record(position, actorId, "GRANT_ROLE", position.getStartOn(), null, queries.response(position, actorId, false), "Nhận bàn giao Trưởng BTC");
+	}
 }

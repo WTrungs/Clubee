@@ -141,7 +141,7 @@ function handoverActions(handover: DbHandover, viewerId: string): HandoverAction
     ...(managesTerms ? (['EDIT_APPOINTMENTS'] as const) : []),
     ...(isEligibleBoardAppointee(viewerId, handover) ? (['CONFIRM'] as const) : []),
     ...(canSubstitute(viewerId, handover) ? (['SUBSTITUTE_CONFIRM'] as const) : []),
-    ...(managesTerms ? (['COMPLETE'] as const) : []),
+    ...(can(viewerId, handover.clubId, 'TERM-05') ? (['COMPLETE'] as const) : []),
   ]
 }
 
@@ -167,7 +167,7 @@ function toHandover(handover: DbHandover, viewerId: string): Handover {
     startedAt: handover.startedAt,
     startedBy: { id: handover.startedBy, fullName: handover.startedByName },
     completedAt: handover.completedAt,
-    completedBy: handover.completedBy ? personRef(handover.completedBy) : null,
+    completedBy: handover.completedBy ? { id: handover.completedBy, fullName: handover.completedByName ?? personRef(handover.completedBy).fullName } : null,
     appointments: handover.appointments.map((appointment) => {
       const problem = open ? appointmentProblem(appointment, handover) : null
       const known = options.find((option) => option.id === appointment.departmentId)
@@ -916,17 +916,21 @@ export const termHandlers = [
     if (!user.ok) return user.response
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
-    const handover = findHandover(params)
-    if (!handover) return problem(404, 'Không tìm thấy phiên bàn giao.', 'HANDOVER_NOT_FOUND')
     // BR-TERM-02: ban chủ nhiệm cũ giữ quyền tới lúc này nên chính họ hoàn tất; người được bầu chưa có quyền đó.
     if (!can(user.value.id, clubId, 'TERM-05')) return boardOnly(clubId, 'hoàn tất bàn giao', 'TERM-05')
-    const body = (await request.json()) as Partial<CompleteHandoverRequest>
+    const handover = findHandover(params)
+    if (!handover) return problem(404, 'Không tìm thấy phiên bàn giao.', 'HANDOVER_NOT_FOUND')
+    const raw: unknown = await request.json()
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return problem(400, 'Dữ liệu hoàn tất không hợp lệ.', 'VALIDATION')
+    const body = raw as Partial<CompleteHandoverRequest>
     if (body.action !== 'COMPLETE') return problem(400, 'Thao tác không hợp lệ.', 'VALIDATION', [{ field: 'action', message: 'Chỉ hỗ trợ COMPLETE.' }])
+    if (!Number.isSafeInteger(body.version) || (body.version ?? -1) < 0) return problem(400, 'Version không hợp lệ.', 'VALIDATION', [{ field: 'version', message: 'Version phải là số nguyên không âm.' }])
     if (body.version !== handover.version) {
       return problem(409, 'Phiên bàn giao vừa thay đổi (có lượt xác nhận hoặc sửa kết quả bầu). Tải lại để xem lại trước khi hoàn tất.', 'VERSION_CONFLICT')
     }
     if (handover.status !== 'OPEN') return handoverClosed()
     syncHandoverItems(handover)
+    if (body.version !== handover.version) return problem(409, 'Dữ liệu nguồn bàn giao vừa thay đổi. Tải lại để xem lại trước khi hoàn tất.', 'VERSION_CONFLICT')
     const blockers = handoverBlockers(handover)
     if (blockers.length > 0) {
       return problem(422, 'Chưa hoàn tất được bàn giao vì còn điều kiện chưa đạt.', 'HANDOVER_BLOCKED', blockers.map((message) => ({ field: 'blockers', message })))

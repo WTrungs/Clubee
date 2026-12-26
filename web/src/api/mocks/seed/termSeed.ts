@@ -22,6 +22,7 @@ export interface DbHandover {
   startedByName: string
   completedAt: string | null
   completedBy: string | null
+  completedByName?: string | null
   appointments: DbAppointment[]
   version: number
 }

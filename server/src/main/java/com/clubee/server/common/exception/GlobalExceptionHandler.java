@@ -29,9 +29,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
 	@ExceptionHandler(BusinessException.class)
 	ResponseEntity<ProblemDetail> handleBusiness(BusinessException ex) {
-		List<FieldErrorDetail> errors = ex.getFieldErrorKeys().entrySet().stream()
+		List<FieldErrorDetail> errors = new java.util.ArrayList<>(ex.getFieldErrorKeys().entrySet().stream()
 			.map(entry -> new FieldErrorDetail(entry.getKey(), problemFactory.message(entry.getValue())))
-			.toList();
+			.toList());
+		errors.addAll(ex.getErrors());
 		ProblemDetail problem = problemFactory.withErrors(problemFactory.create(ex.getErrorCode(), ex.getStatus(), ex.getArgs()), errors);
 		if (ex.getDetailKey() != null) {
 			problem.setDetail(problemFactory.message(ex.getDetailKey(), ex.getDetailArgs()));

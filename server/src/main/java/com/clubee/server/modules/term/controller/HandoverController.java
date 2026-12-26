@@ -21,6 +21,14 @@ public class HandoverController {
     private final HandoverService service;
     private final com.clubee.server.modules.term.service.HandoverReadService reader;
     private final com.clubee.server.modules.term.service.HandoverConfirmationService confirmations;
+    private final com.clubee.server.modules.term.service.HandoverCompletionService completion;
+
+    @PostMapping("/{id}/transitions")
+    com.clubee.server.modules.term.dto.HandoverDetailResponse complete(@AuthenticationPrincipal CurrentUser user,
+        @PathVariable UUID clubId, @PathVariable UUID id,
+        @RequestBody com.clubee.server.modules.term.dto.CompleteHandoverRequest request) {
+        return completion.complete(clubId, id, user.id(), request);
+    }
 
     @GetMapping("/{id}/eventLeadCandidates")
     PageResponse<com.clubee.server.modules.account.api.PersonName> leadCandidates(@AuthenticationPrincipal CurrentUser user,

@@ -33,6 +33,11 @@ async function renderComplete(handover: Handover, onClose = () => {}) {
 }
 
 describe('useCompleteHandoverViewModel (FR-TERM-06, NFR-REL-01, NFR-REL-03)', () => {
+  it('cannot submit without the action supplied by the server even when blockers are empty', async () => {
+    const handover = await openHandover()
+    const { result } = await renderComplete({ ...handover, blockers: [], allowedActions: [] })
+    expect(result.current.vm.canSubmit).toBe(false)
+  })
   it('cannot submit while the handover still has blockers', async () => {
     const handover = await openHandover()
     const { result } = await renderComplete(handover)
@@ -63,6 +68,16 @@ describe('useCompleteHandoverViewModel (FR-TERM-06, NFR-REL-01, NFR-REL-03)', ()
     await waitFor(() => expect(result.current.vm.conflict).toBe(true))
     act(() => result.current.vm.reset())
     await waitFor(() => expect(result.current.vm.conflict).toBe(false))
+  })
+
+  it('shows the server permission reason and stays on the handover when completion is denied', async () => {
+    const handover = await openHandover()
+    server.use(http.post(`${API}/clubs/:clubId/handovers/:handoverId/transitions`, () =>
+      problem(403, 'Bạn không còn quyền hoàn tất bàn giao trong CLB này.', 'FORBIDDEN')))
+    const { result } = await renderComplete({ ...handover, blockers: [] })
+    act(() => result.current.vm.submit())
+    await waitFor(() => expect(result.current.vm.errorMessage).toBe('Bạn không còn quyền hoàn tất bàn giao trong CLB này.'))
+    expect(result.current.location.pathname).toContain(`/handovers/${handover.id}`)
   })
 
   it('says who completed it when another board member finished first, and offers the way back', async () => {

@@ -171,7 +171,7 @@ public class HandoverService {
     public boolean canView(Handover handover, UUID viewerId) {
         var member = memberships.findCurrent(handover.getClubId(), viewerId);
         if (member.filter(MembershipView::canAccessClub).isEmpty()) return false;
-        return permitted(handover.getClubId(), viewerId, "TERM-04") || member.get().status() == MemberStatus.ACTIVE
+        return permitted(handover.getClubId(), viewerId, "TERM-04") || permitted(handover.getClubId(), viewerId, "TERM-05") || member.get().status() == MemberStatus.ACTIVE
             && handover.getAppointments().stream().anyMatch(row -> row.userId().equals(viewerId) && BOARD.contains(row.role()));
     }
 

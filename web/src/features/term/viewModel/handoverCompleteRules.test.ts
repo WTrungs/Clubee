@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ApiError } from '@/api/apiError'
 import { db } from '@/api/mocks/db'
+import { setTemplatePermission } from '@/api/mocks/mockAccess'
 import { isBoardMember, isPositionEffective, positionHolderOf } from '@/api/mocks/mockPermissions'
 import { vnDate } from '@/api/mocks/mockTime'
 import { clubRepository } from '@/features/club/model/clubRepository'
@@ -64,6 +65,60 @@ async function confirmEverything(handoverId: string) {
 const complete = (handover: Pick<Handover, 'id' | 'version'>) => termRepository.complete('c-guitar', handover.id, { action: 'COMPLETE', version: handover.version })
 
 describe('completing the handover: guards (FR-TERM-06, BR-TERM-03)', () => {
+  it('uses TERM-05 for completion independently of TERM-03 appointment management', async () => {
+    const handover = await openHandover()
+    setTemplatePermission('c-guitar', 'PRESIDENT', ['TERM-05'], false)
+    const manager = await termRepository.handover('c-guitar', handover.id)
+    expect(manager.allowedActions).toContain('EDIT_APPOINTMENTS')
+    expect(manager.allowedActions).not.toContain('COMPLETE')
+    expect(await fail(complete(manager))).toMatchObject({ status: 403, code: 'FORBIDDEN' })
+    setTemplatePermission('c-guitar', 'PRESIDENT', ['TERM-03'], false)
+    setTemplatePermission('c-guitar', 'PRESIDENT', ['TERM-05'], true)
+    const completer = await termRepository.handover('c-guitar', handover.id)
+    expect(completer.allowedActions).toContain('COMPLETE')
+    expect(completer.allowedActions).not.toContain('EDIT_APPOINTMENTS')
+    expect(await fail(complete(completer))).toMatchObject({ status: 422, code: 'HANDOVER_BLOCKED' })
+  })
+
+  it('rejects a handover date that would make the old term shorter than its date invariant', async () => {
+    const handover = await openHandover()
+    const confirmed = await confirmEverything(handover.id)
+    const from = db.terms.find((term) => term.id === handover.fromTerm.id)
+    if (!from) throw new Error('Thiếu nhiệm kỳ nguồn')
+    from.startOn = vnDate(-1)
+    signInAs('u-anh')
+    const blocked = await fail(complete(confirmed))
+    expect(blocked?.code).toBe('HANDOVER_BLOCKED')
+    expect(blocked?.fieldErrors.map((error) => error.message)).toContain('Ngày kết thúc nhiệm kỳ cũ (hôm qua) phải sau ngày bắt đầu nhiệm kỳ cũ.')
+    expect(from.status).toBe('HANDING_OVER')
+  })
+
+  it('uses current role definitions and blocks missing templates and future governance', async () => {
+    const handover = await openHandover()
+    const confirmed = await confirmEverything(handover.id)
+    const president = db.roles.find((role) => role.clubId === 'c-guitar' && role.templateKey === 'PRESIDENT' && role.archivedAt === null)
+    const treasurer = db.roles.find((role) => role.clubId === 'c-guitar' && role.templateKey === 'TREASURER' && role.archivedAt === null)
+    if (!president || !treasurer) throw new Error('Thiếu role mẫu')
+    president.permissions = president.permissions.filter((code) => code !== 'ORG-06')
+    treasurer.archivedAt = new Date().toISOString()
+    signInAs('u-anh')
+    const before = structuredClone(db.positions)
+    const blocked = await fail(complete(confirmed))
+    expect(blocked?.fieldErrors.map((error) => error.message)).toEqual(expect.arrayContaining([
+      'Role Thủ quỹ không còn hoạt động hoặc sai phạm vi.',
+      'Nhiệm kỳ mới phải có người giữ cả quyền Sửa role và Gán chức vụ ở phạm vi CLB.',
+    ]))
+    expect(db.positions).toEqual(before)
+  })
+
+  it('validates version type instead of accepting strings, fractions or missing values', async () => {
+    const handover = await openHandover()
+    for (const version of ['1', 1.5, -1, null]) {
+      const request = { action: 'COMPLETE' as const, version: version as number }
+      expect(await fail(termRepository.complete('c-guitar', handover.id, request))).toMatchObject({ status: 400, code: 'VALIDATION' })
+    }
+  })
+
   it('refuses with every blocking reason and changes nothing', async () => {
     const handover = await openHandover([])
     signInAs('u-anh')
@@ -172,7 +227,7 @@ describe('completing the handover: effects (FR-TERM-06, BR-TERM-02, BR-TERM-04, 
     expect(positionHolderOf('DEPARTMENT_HEAD', 'd-logistics')).toBeNull()
 
     const media = db.departments.find((department) => department.id === 'd-media')
-    expect(media).toMatchObject({ name: 'Truyền thông số', status: 'ACTIVE', termId: 't-guitar-2025' })
+    expect(media).toMatchObject({ name: 'Truyền thông số', status: 'ACTIVE', termId: handover.toTerm.id })
     expect(db.departments.find((department) => department.id === 'd-design')).toMatchObject({ status: 'CLOSED', closedOn: vnDate(0) })
     expect(db.departments.find((department) => department.name === 'Sự kiện')).toMatchObject({ status: 'ACTIVE', termId: handover.toTerm.id })
 

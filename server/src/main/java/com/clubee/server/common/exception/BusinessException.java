@@ -18,6 +18,17 @@ public class BusinessException extends RuntimeException {
 
 	private HttpStatus status;
 
+	private java.util.List<FieldErrorDetail> errors = java.util.List.of();
+
+	public BusinessException withErrors(java.util.List<FieldErrorDetail> errors) {
+		this.errors = java.util.List.copyOf(errors);
+		return this;
+	}
+
+	public java.util.List<FieldErrorDetail> getErrors() {
+		return errors;
+	}
+
 	public BusinessException(ErrorCode errorCode, Object... args) {
 		super(errorCode.name());
 		this.errorCode = errorCode;

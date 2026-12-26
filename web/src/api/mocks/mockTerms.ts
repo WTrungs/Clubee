@@ -124,7 +124,7 @@ export function isBoardAppointee(userId: string, handover: DbHandover): boolean 
 
 /** Phiên bàn giao chỉ ban chủ nhiệm cũ và ban chủ nhiệm mới xem được, vì danh mục chứa số dư quỹ, việc của các ban. */
 export function canViewHandover(userId: string, handover: DbHandover): boolean {
-  return can(userId, handover.clubId, 'TERM-04') || isEligibleBoardAppointee(userId, handover)
+  return can(userId, handover.clubId, 'TERM-04') || can(userId, handover.clubId, 'TERM-05') || isEligibleBoardAppointee(userId, handover)
 }
 
 /** Ban giữ lại trong kế hoạch của nhiệm kỳ mới, kèm tên theo kế hoạch; ban mới chưa có mã nên chưa bầu trưởng ban được. */
@@ -154,6 +154,21 @@ export function handoverBlockers(handover: DbHandover): string[] {
   if (!toTerm) return ['Không tìm thấy nhiệm kỳ nhận bàn giao.']
   const options = keptDepartmentOptions(toTerm)
   const blockers: string[] = []
+  const fromTerm = db.terms.find((term) => term.id === handover.fromTermId)
+  if (fromTerm?.status !== 'HANDING_OVER' || toTerm.status !== 'PREPARING') blockers.push('Trạng thái hai nhiệm kỳ không phù hợp để hoàn tất bàn giao.')
+  if (fromTerm && shiftDate(vnToday(), -1) <= fromTerm.startOn) blockers.push('Ngày kết thúc nhiệm kỳ cũ (hôm qua) phải sau ngày bắt đầu nhiệm kỳ cũ.')
+  const requiredRoles = new Set<string>(handover.appointments.map((appointment) => appointment.role))
+  if (leadReplacementsOf(handover).length > 0) requiredRoles.add('EVENT_LEAD')
+  for (const kind of requiredRoles) {
+    const role = db.roles.find((candidate) => candidate.clubId === handover.clubId && candidate.templateKey === kind && candidate.archivedAt === null)
+    const scope = kind === 'EVENT_LEAD' ? 'EVENT' : ['PRESIDENT', 'VICE_PRESIDENT', 'TREASURER'].includes(kind) ? 'CLUB' : 'DEPARTMENT'
+    if (!role || role.scopeType !== scope) blockers.push(`Role ${positionTitles[kind as StandingRole | 'EVENT_LEAD']} không còn hoạt động hoặc sai phạm vi.`)
+  }
+  const hasAdministrator = handover.appointments.some((appointment) => db.roles.some((role) => role.clubId === handover.clubId
+    && role.templateKey === appointment.role && role.archivedAt === null && role.scopeType === 'CLUB'
+    && role.permissions.includes('ORG-06') && role.permissions.includes('ORG-11')
+    && appointmentProblem(appointment, handover) === null))
+  if (!hasAdministrator) blockers.push('Nhiệm kỳ mới phải có người giữ cả quyền Sửa role và Gán chức vụ ở phạm vi CLB.')
   const hasPresident = handover.appointments.some((appointment) => appointment.role === 'PRESIDENT' && appointmentProblem(appointment, handover) === null)
   if (!hasPresident) blockers.push('Chưa có Chủ nhiệm đủ điều kiện cho nhiệm kỳ mới.')
   const pending = handoverCounts(handover.id).pending
@@ -563,11 +578,11 @@ export function isEligibleBoardAppointee(userId: string, handover: DbHandover): 
 
 const termOf = (termId: string) => db.terms.find((term) => term.id === termId) as DbTerm
 
-/** Ngày theo thực tế (quyết định 11/11): nhiệm kỳ cũ kết thúc hôm qua nhưng không trước ngày bắt đầu, nhiệm kỳ mới bắt đầu hôm nay. */
-function completionDates(fromTerm: DbTerm): { fromTermEndOn: string; toTermStartOn: string } {
+/** Nhiệm kỳ cũ kết thúc hôm qua, nhiệm kỳ mới bắt đầu hôm nay; điều kiện ngày được kiểm tra trước khi hoàn tất. */
+function completionDates(): { fromTermEndOn: string; toTermStartOn: string } {
   const today = vnToday()
   const yesterday = shiftDate(today, -1)
-  return { fromTermEndOn: yesterday < fromTerm.startOn ? fromTerm.startOn : yesterday, toTermStartOn: today }
+  return { fromTermEndOn: yesterday, toTermStartOn: today }
 }
 
 /** Chức vụ thường trực còn mở của CLB, kể cả chức hết hạn cùng nhiệm kỳ đang được giữ tới khi bàn giao xong (BR-TERM-02). */
@@ -577,7 +592,6 @@ const leadReplacementsOf = (handover: DbHandover) =>
   handoverItemsOf(handover.id).filter((item) => item.kind === 'EVENT' && item.status === 'CONFIRMED' && item.eventLead?.action === 'REPLACE')
 
 export function completionPreview(handover: DbHandover): HandoverCompletionPreview {
-  const fromTerm = termOf(handover.fromTermId)
   const toTerm = termOf(handover.toTermId)
   const plan = resolvedPlan(toTerm)
   const departmentOf = (id: string | null) => db.departments.find((department) => department.id === id)
@@ -595,7 +609,7 @@ export function completionPreview(handover: DbHandover): HandoverCompletionPrevi
       from: item.snapshot.kind === 'EVENT' && item.snapshot.leadId ? personRef(item.snapshot.leadId) : null,
       to: personRef(item.eventLead?.userId ?? ''),
     })),
-    ...completionDates(fromTerm),
+    ...completionDates(),
   }
 }
 
@@ -604,12 +618,12 @@ export function completeHandover(handover: DbHandover, actorId: string): void {
   const clubId = handover.clubId
   const fromTerm = termOf(handover.fromTermId)
   const toTerm = termOf(handover.toTermId)
-  const { fromTermEndOn, toTermStartOn } = completionDates(fromTerm)
+  const { fromTermEndOn, toTermStartOn } = completionDates()
   const plan = resolvedPlan(toTerm)
   const replacements = leadReplacementsOf(handover)
   const closedDepartments = activeDepartmentsOf(clubId).map((department) => ({ id: department.id, name: department.name }))
 
-  endPositions((position) => position.clubId === clubId && STANDING_ROLES.includes(position.role), { reason: `Kết thúc ${fromTerm.name}`, handoverOn: toTermStartOn, actorId, expired: true })
+  endPositions((position) => position.clubId === clubId && position.termId === fromTerm.id && STANDING_ROLES.includes(position.role), { reason: `Kết thúc ${fromTerm.name}`, handoverOn: toTermStartOn, actorId, expired: true })
 
   // BR-TERM-04: ban bị bỏ chuyển Đã đóng; ban giữ lại vẫn là bản ghi cũ; ban mới thuộc nhiệm kỳ mới.
   for (const entry of plan) {
@@ -618,8 +632,7 @@ export function completeHandover(handover: DbHandover, actorId: string): void {
       Object.assign(department, { status: 'CLOSED' as const, closedOn: toTermStartOn, closeReason: `Bỏ khi chuyển sang ${toTerm.name}` })
       department.version += 1
     } else if (department) {
-      if (department.name === entry.name && department.description === entry.description) continue
-      Object.assign(department, { name: entry.name, description: entry.description })
+      Object.assign(department, { name: entry.name, description: entry.description, termId: toTerm.id })
       department.version += 1
     } else {
       db.departments.push({
@@ -650,7 +663,7 @@ export function completeHandover(handover: DbHandover, actorId: string): void {
   fromTerm.version += 1
   Object.assign(toTerm, { status: 'RUNNING' as const, startOn: toTermStartOn, departmentPlan: null })
   toTerm.version += 1
-  Object.assign(handover, { status: 'COMPLETED' as const, completedAt: nowIso(), completedBy: actorId })
+  Object.assign(handover, { status: 'COMPLETED' as const, completedAt: nowIso(), completedBy: actorId, completedByName: personRef(actorId).fullName })
   handover.version += 1
 
   const members = db.memberships.filter((membership) => membership.clubId === clubId && canAccessClub(membership.userId, clubId)).map((membership) => membership.userId)

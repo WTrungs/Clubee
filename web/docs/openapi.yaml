@@ -3062,7 +3062,7 @@ paths:
       operationId: getHandover
       summary: Phiên bàn giao (FR-TERM-03)
       description: |
-        Cần TERM-04 phạm vi CLB hoặc người được bầu vào ban chủ nhiệm mới còn đủ điều kiện (ACTIVE). Kèm kết quả bầu (đủ điều kiện hay không tính lại
+        Cần TERM-04 hoặc TERM-05 phạm vi CLB hoặc người được bầu vào ban chủ nhiệm mới còn đủ điều kiện (ACTIVE). Kèm kết quả bầu (đủ điều kiện hay không tính lại
         mỗi lần đọc), ban được giữ trong kế hoạch (`departmentOptions`), số mục bàn giao (`counts`, khớp danh mục trước khi đếm)
         và lý do chưa hoàn tất được (`blockers`, gồm số mục còn chờ xác nhận theo BR-TERM-03).
         Lỗi: 403 `NOT_A_MEMBER`, `FORBIDDEN`; 404 `HANDOVER_NOT_FOUND`.
@@ -3175,7 +3175,7 @@ paths:
       operationId: listHandoverItems
       summary: Danh mục bàn giao (FR-TERM-04)
       description: |
-        Cần TERM-04 phạm vi CLB hoặc người được bầu vào ban chủ nhiệm mới còn đủ điều kiện (ACTIVE). Khi phiên còn mở, máy chủ khớp danh mục với
+        Cần TERM-04 hoặc TERM-05 phạm vi CLB hoặc người được bầu vào ban chủ nhiệm mới còn đủ điều kiện (ACTIVE). Khi phiên còn mở, máy chủ khớp danh mục với
         dữ liệu hiện tại mỗi lần đọc (và trước mỗi lượt xác nhận):
         - Thêm mục cho đối tượng mới cần bàn giao (ví dụ việc vừa giao, sự kiện vừa gửi duyệt).
         - Mục đã xác nhận mà dữ liệu đổi (số dư, khoản chờ mới, Trưởng BTC, người làm) về Chờ xác nhận, tăng `version`, kèm `note`.
@@ -3188,7 +3188,7 @@ paths:
         DOCUMENTS gộp mọi tài liệu của kỳ nguồn, kể cả tài liệu ẩn. ASSETS gộp tài sản CLB và lượt ON_LOAN.
         ID và version từng nguồn được theo dõi, kể cả thay file tài liệu hoặc thành phần tài sản/lượt mượn mà tổng số không đổi.
         Dữ liệu danh mục và counts được đối chiếu cùng một lần đọc; không xóa mục đã hết nghĩa vụ, chuyển sang RESOLVED.
-        Backend hiện cấp thao tác quản lý kết quả bầu và xem danh mục; xác nhận và hoàn tất được bổ sung ở giai đoạn sau.
+        Backend cấp thao tác quản lý kết quả bầu, xác nhận và hoàn tất theo allowedActions; dữ liệu nguồn đổi làm mất xác nhận trước khi hoàn tất.
 
         Thứ tự: theo loại (quỹ, sự kiện, công việc), mục chờ xác nhận trước; Quỹ chung trước quỹ sự kiện, sự kiện theo ngày bắt đầu,
         việc theo hạn. Phân trang, `size` mặc định 50.
@@ -3356,18 +3356,24 @@ paths:
       operationId: completeHandover
       summary: Hoàn tất chuyển nhiệm kỳ (FR-TERM-06)
       description: |
-        Ban chủ nhiệm đang hiệu lực (ban chủ nhiệm cũ, giữ quyền tới thời điểm này theo BR-TERM-02). Thứ tự kiểm: quyền (403) →
+        Cần quyền TERM-05 phạm vi CLB, kể cả role tùy chỉnh; kiểm quyền trước khi kết thúc chức vụ cũ (BR-TERM-02). Thứ tự kiểm: quyền (403) →
         `version` của phiên (409, có lượt xác nhận hay sửa kết quả bầu sau lúc xem) → phiên còn mở (422 `HANDOVER_CLOSED`) → khớp
-        danh mục rồi xét điều kiện (422 `HANDOVER_BLOCKED`, `errors` dạng `{field: 'blockers', message}` cho từng lý do, giống
+        danh mục, kiểm lại version (409 nếu nguồn vừa đổi), rồi xét điều kiện (422 `HANDOVER_BLOCKED`, `errors` dạng `{field: 'blockers', message}` cho từng lý do, giống
         `Handover.blockers`). Kiểm hết trước, chưa đổi dữ liệu.
 
+        Không còn PENDING là đạt điều kiện danh mục: CONFIRMED và RESOLVED đều được chấp nhận. Kiểm mọi dòng bầu còn hợp lệ,
+        có Chủ nhiệm mới, kế hoạch ban không trùng tên hoặc bỏ ban còn thành viên, role mẫu cần gán còn hoạt động và đúng phạm vi.
+        Dùng quyền hiện tại của role mẫu; phải còn ít nhất một người nhận chức phạm vi CLB có cả ORG-06 và ORG-11.
+        Ngày tính theo Asia/Ho_Chi_Minh; hôm qua phải sau ngày đầu kỳ cũ và ngày cuối kỳ mới phải sau hôm nay.
+        Toàn bộ chuyển giao và audit nằm trong một transaction, khóa theo CLB; lỗi rollback toàn bộ. Thông báo chỉ gửi sau commit.
+
         Khi đạt, máy chủ áp dụng theo thứ tự (để không kết thúc nhầm chức mới của người tái đắc cử):
-        1. Kết thúc mọi chức vụ thường trực còn mở của CLB từ hôm nay (ngày hiệu lực cuối là hôm qua), kể cả chức đang giữ tới khi
-           bàn giao xong; lý do "Kết thúc {tên nhiệm kỳ}".
+        1. Kết thúc mọi chức vụ thường trực còn mở thuộc kỳ nguồn, gồm CUSTOM và chức đang giữ tới khi bàn giao xong;
+           chức chưa bắt đầu bị hủy trước hiệu lực; lý do "Kết thúc {tên nhiệm kỳ}". Dữ liệu sai liên kết kỳ bị từ chối.
         2. Ban bị bỏ chuyển Đã đóng (BR-TERM-04); ban giữ lại đổi tên, mô tả theo kế hoạch; ban mới được tạo cho nhiệm kỳ mới.
         3. Cấp chức theo kết quả bầu, từ hôm nay đến ngày kết thúc nhiệm kỳ mới.
         4. Áp dụng quyết định thay Trưởng BTC đã xác nhận.
-        5. Nhiệm kỳ cũ Đã đóng (ngày kết thúc là hôm qua, không trước ngày bắt đầu); nhiệm kỳ mới Đang chạy từ hôm nay; phiên
+        5. Nhiệm kỳ cũ Đã đóng (ngày kết thúc là hôm qua, phải sau ngày bắt đầu); nhiệm kỳ mới Đang chạy từ hôm nay; phiên
            `COMPLETED`.
         6. Thông báo `TERM` cho mọi thành viên, `POSITION` cho từng người nhận chức, `EVENT` cho Trưởng BTC cũ và mới.
 
@@ -11605,7 +11611,7 @@ components:
           type: array
           description: |
             Khi phiên còn mở:
-            - `EDIT_APPOINTMENTS` và `COMPLETE` cho ban chủ nhiệm đang hiệu lực (ban chủ nhiệm cũ, BR-TERM-02).
+            - `EDIT_APPOINTMENTS` cần TERM-03, `COMPLETE` cần TERM-05 phạm vi CLB, kể cả role tùy chỉnh (BR-TERM-02).
             - `CONFIRM` cho người được bầu Chủ nhiệm, Phó chủ nhiệm, Thủ quỹ mới còn đủ điều kiện (kể cả người tái đắc cử).
             - `SUBSTITUTE_CONFIRM` cho ban chủ nhiệm đang hiệu lực không nằm trong số người được bầu đó (FR-TERM-07).
           items:

@@ -24,6 +24,7 @@ public class HandoverReadService {
     private final HandoverCatalogue catalogue;
     private final ClubMutationLock locks;
     private final HandoverConfirmationPolicy confirmations;
+    private final HandoverCompletionPolicy completion;
 
     @Transactional
     public HandoverDetailResponse detail(UUID clubId, UUID id, UUID viewerId) {
@@ -39,22 +40,18 @@ public class HandoverReadService {
         var actionKinds = new LinkedHashMap<String, Integer>();
         for (var kind : HandoverItemKind.values()) actionKinds.put(kind.name(), (int) stored.stream()
             .filter(item -> item.getKind() == kind && HandoverItemResponse.from(item, confirmations.actions(item, permissions)).actionRequired()).count());
-        var blockers = new java.util.ArrayList<String>();
-        if (management.appointments().stream().noneMatch(row -> row.role().equals("PRESIDENT") && row.eligible())) {
-            blockers.add("Chưa có Chủ nhiệm đủ điều kiện cho nhiệm kỳ mới.");
-        }
-        management.appointments().stream().filter(row -> !row.eligible()).forEach(row -> blockers.add(row.person().fullName() + ": " + row.ineligibleReason()));
-        if ((int) counts.get("pending") > 0) blockers.add("Còn " + counts.get("pending") + " mục bàn giao chờ xác nhận.");
-        blockers.add("Việc hoàn tất bàn giao hiện chưa khả dụng.");
+        var evaluation = completion.evaluate(handover, stored, viewerId);
         var actions = new java.util.ArrayList<>(management.allowedActions().stream().filter(action -> !action.equals("VIEW_HANDOVER")).toList());
         if ("OPEN".equals(handover.getStatus())) {
+            if (service.permitted(handover.getClubId(), viewerId, "TERM-05")) actions.add("COMPLETE");
             if (permissions.confirm()) actions.add("CONFIRM");
             if (permissions.substitute()) actions.add("SUBSTITUTE_CONFIRM");
         }
         return new HandoverDetailResponse(handover.getId(), management.fromTerm(), management.toTerm(), handover.getStatus(),
-            handover.getCreatedAt(), new PersonName(handover.getStartedBy(), handover.getActorName()), null, null,
+            handover.getCreatedAt(), new PersonName(handover.getStartedBy(), handover.getActorName()), handover.getCompletedAt(),
+            handover.getCompletedBy() == null ? null : new PersonName(handover.getCompletedBy(), handover.getCompletedByName()),
             management.appointments(), management.departmentOptions(), counts,
-            blockers, null,
+            evaluation.blockers(), evaluation.preview(),
             actions, handover.getVersion(), Map.of("total", actionKinds.values().stream().mapToInt(Integer::intValue).sum(), "byKind", actionKinds));
     }
 

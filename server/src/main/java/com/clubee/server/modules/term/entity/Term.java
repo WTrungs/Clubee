@@ -96,6 +96,18 @@ public class Term extends BaseEntity {
 		status = TermStatus.HANDING_OVER;
 	}
 
+	public void closeAfterHandover(LocalDate lastDay) {
+		if (status != TermStatus.HANDING_OVER || !lastDay.isAfter(startOn)) throw new IllegalStateException("Invalid term closure");
+		endOn = lastDay;
+		status = TermStatus.CLOSED;
+	}
+
+	public void activateAfterHandover(LocalDate firstDay) {
+		if (status != TermStatus.PREPARING || !endOn.isAfter(firstDay)) throw new IllegalStateException("Invalid term activation");
+		startOn = firstDay;
+		status = TermStatus.RUNNING;
+	}
+
 	public void updatePeriod(String name, LocalDate startOn, LocalDate endOn) {
 		this.name = name;
 		this.startOn = startOn;

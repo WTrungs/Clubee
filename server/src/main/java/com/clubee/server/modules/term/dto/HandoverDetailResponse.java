@@ -10,6 +10,6 @@ import java.util.UUID;
 public record HandoverDetailResponse(UUID id, Summary fromTerm, Summary toTerm, String status,
     Instant startedAt, PersonName startedBy, Instant completedAt, PersonName completedBy,
     List<Appointment> appointments, List<DepartmentOption> departmentOptions, Map<String, Object> counts,
-    List<String> blockers, Object completionPreview, List<String> allowedActions, long version,
+    List<String> blockers, HandoverCompletionPreview completionPreview, List<String> allowedActions, long version,
     Map<String, Object> actionCounts) {
 }

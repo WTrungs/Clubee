@@ -7,6 +7,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 import java.util.List;
 import java.util.UUID;
+import java.time.Instant;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -35,6 +36,22 @@ public class Handover extends BaseEntity {
     private List<ElectedAppointment> appointments = List.of();
     @Column(nullable = false)
     private long revision;
+
+    @Column(name = "completed_at")
+    private Instant completedAt;
+    @Column(name = "completed_by")
+    private UUID completedBy;
+    @Column(name = "completed_by_name")
+    private String completedByName;
+
+    public void complete(PersonName actor, Instant at) {
+        if (!"OPEN".equals(status)) throw new IllegalStateException("Handover is closed");
+        status = "COMPLETED";
+        completedAt = at.truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        completedBy = actor.id();
+        completedByName = actor.fullName();
+        revision++;
+    }
 
     public static Handover start(UUID clubId, UUID from, UUID to, PersonName actor) {
         var result = new Handover();

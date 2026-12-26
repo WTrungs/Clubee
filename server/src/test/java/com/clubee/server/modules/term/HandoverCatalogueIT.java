@@ -272,7 +272,8 @@ class HandoverCatalogueIT {
         assertThat(resolved.confirmedBy()).isNull();
         code(() -> confirmations.confirm(f.club(), session.id(), f.actor(), request(List.of(entry(resolved)), "Lý do hợp lệ"), true), ErrorCode.ITEM_NOT_CONFIRMABLE);
         var doc = one(f, session.id(), "DOCUMENTS");
-        jdbc.update("update term_handover set status = 'COMPLETED' where id = ?", session.id());
+        jdbc.update("update term_handover set status = 'COMPLETED', completed_at = now(), completed_by = ?, completed_by_name = ? where id = ?",
+            f.actor(), "Thành viên thử nghiệm", session.id());
         code(() -> confirmations.confirm(f.club(), session.id(), f.actor(), request(List.of(entry(doc)), "Lý do hợp lệ"), true), ErrorCode.HANDOVER_CLOSED);
     }
 
@@ -408,8 +409,8 @@ class HandoverCatalogueIT {
         assertThat(one(f, session.id(), "ASSETS").assets().onLoan()).hasSize(1);
         var detail = reader.detail(f.club(), session.id(), f.actor());
         assertThat(detail.counts()).containsEntry("total", 7).containsEntry("pending", 7);
-        assertThat(detail.completionPreview()).isNull();
-        assertThat(detail.allowedActions()).contains("SUBSTITUTE_CONFIRM").doesNotContain("CONFIRM", "COMPLETE");
+        assertThat(detail.completionPreview()).isNotNull();
+        assertThat(detail.allowedActions()).contains("SUBSTITUTE_CONFIRM", "COMPLETE").doesNotContain("CONFIRM");
         assertThat(rows.content()).allSatisfy(item -> {
             assertThat(item.allowedActions()).containsExactly("SUBSTITUTE_CONFIRM");
             assertThat(item.actionRequired()).isFalse();
