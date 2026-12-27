@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { sessionQueryKey } from '@/api/queryClient'
 import { db } from '@/api/mocks/db'
 import { accountRepository } from '@/features/account/model/accountRepository'
+import { RequireAuth } from '@/features/account/view/RequireAuth'
 import { formatDate } from '@/shared/format/formatDate'
 import { createTestWrapper, signInAs } from '@/testUtils'
 import { taskRepository } from '../model/taskRepository'
@@ -164,8 +165,10 @@ describe('TaskDetailPage menu (FR-TASK-05)', () => {
     const wrapper = ({ children }: { children: ReactNode }) => <Base>{children}</Base>
     return render(
       <Routes>
-        <Route path="/clubs/:clubId" element={<ClubLayout />}>
-          <Route path="tasks/:taskId" element={<TaskDetailPage />} />
+        <Route element={<RequireAuth />}>
+          <Route path="/clubs/:clubId" element={<ClubLayout />}>
+            <Route path="tasks/:taskId" element={<TaskDetailPage />} />
+          </Route>
         </Route>
       </Routes>,
       { wrapper },

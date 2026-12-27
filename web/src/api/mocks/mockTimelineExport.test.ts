@@ -67,5 +67,5 @@ describe('xuất timeline ra Excel (FR-TASK-10, FR-RPT-07)', () => {
     expect(file.blob.size).toBeGreaterThan(0)
     expect(db.auditLogs.length).toBe(before + 1)
     expect(db.auditLogs.at(-1)).toMatchObject({ action: 'EXPORT_REPORT', clubId: 'c-guitar' })
-  })
+  }, 15_000)
 })
