@@ -9,6 +9,7 @@ import { ClubContext } from '@/features/club/viewModel/clubContext'
 import { formatDate } from '@/shared/format/formatDate'
 import { createTestWrapper, signInAs } from '@/testUtils'
 import { orgRepository } from '../model/orgRepository'
+import { roleRepository } from '../model/roleRepository'
 import { useAssignPositionViewModel } from './useAssignPositionViewModel'
 import { useRevokePositionViewModel } from './useRevokePositionViewModel'
 
@@ -25,6 +26,30 @@ async function clubWrapper(clubId: string) {
 const roleId = (key: string) => `role-c-guitar-${key}`
 
 describe('useAssignPositionViewModel (FR-ORG-02)', () => {
+  it('assigns an event custom role with an explicit scope and dates beyond the term', async () => {
+    signInAs('u-anh')
+    const role = await roleRepository.createRole('c-guitar', { name: 'Điều phối sự kiện', color: 'blue', level: 5, scopeType: 'EVENT', permissions: ['TASK-01'] })
+    const options = await orgRepository.assignableRoles('c-guitar')
+    const option = options.find((item) => item.roleId === role.id)
+    expect(option?.kind).toBe('EVENT_CUSTOM')
+    expect(option?.scopes?.length).toBeGreaterThan(0)
+    const onDone = vi.fn()
+    const { result } = renderHook(() => useAssignPositionViewModel({}, options, onDone), { wrapper: await clubWrapper('c-guitar') })
+    act(() => result.current.setRoleId(role.id))
+    expect(result.current.termEnd).toBeNull()
+    expect(result.current.form.getValues('endDate')).toBe('')
+    act(() => result.current.setDepartmentId(option?.scopes?.[0]?.scopeId ?? ''))
+    await waitFor(() => expect(result.current.candidates.length).toBeGreaterThan(0))
+    const person = result.current.candidates[0]!
+    act(() => {
+      result.current.setUserId(person.id)
+      result.current.form.setValue('endDate', formatDate(vnDate(730)))
+    })
+    await act(async () => { await result.current.submit() })
+    await waitFor(() => expect(onDone).toHaveBeenCalledOnce())
+    expect(db.positions.find((position) => position.roleId === role.id && position.userId === person.id))
+      .toMatchObject({ role: 'EVENT_CUSTOM', scopeId: option?.scopes?.[0]?.scopeId, termId: null, endOn: vnDate(730) })
+  })
   it('offers only roles of a lower level than the assigner, including custom roles, never the level 1 role', async () => {
     signInAs('u-mai')
     const treasurerOptions = await orgRepository.assignableRoles('c-guitar')

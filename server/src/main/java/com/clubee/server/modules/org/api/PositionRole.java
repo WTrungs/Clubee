@@ -13,7 +13,8 @@ public enum PositionRole {
 	DEPARTMENT_VICE_HEAD("Phó ban"),
 	EVENT_LEAD("Trưởng BTC"),
 	SUBCOMMITTEE_LEAD("Trưởng tiểu ban"),
-	CUSTOM("Chức vụ khác");
+	CUSTOM("Chức vụ khác"),
+	EVENT_CUSTOM("Chức vụ sự kiện khác");
 
 	public static final Set<PositionRole> BOARD = Collections.unmodifiableSet(
 		EnumSet.of(PRESIDENT, VICE_PRESIDENT, TREASURER));

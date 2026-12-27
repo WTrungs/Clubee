@@ -22,7 +22,7 @@ function StatusBadge({ position }: { position: Position }) {
   return <Badge tone={display.tone}>{display.label}</Badge>
 }
 
-function PositionTable({ positions }: { positions: Position[] }) {
+function PositionTable({ positions, onRevoke }: { positions: Position[]; onRevoke?: (position: Position) => void }) {
   return (
     <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
       <table className="w-full text-left text-sm">
@@ -64,6 +64,9 @@ function PositionTable({ positions }: { positions: Position[] }) {
                 </td>
                 <td className="px-4 py-3">
                   <StatusBadge position={position} />
+                  {onRevoke && position.allowedActions.includes('REVOKE') && (
+                    <Button variant="ghost" size="sm" aria-label={`Thu hồi chức vụ ${position.roleRef.name} của ${position.holder.fullName}`} onClick={() => onRevoke(position)}>Thu hồi</Button>
+                  )}
                 </td>
               </tr>
             )
@@ -74,7 +77,7 @@ function PositionTable({ positions }: { positions: Position[] }) {
   )
 }
 
-function PositionCards({ positions }: { positions: Position[] }) {
+function PositionCards({ positions, onRevoke }: { positions: Position[]; onRevoke?: (position: Position) => void }) {
   return (
     <motion.ul variants={listVariants} initial="initial" animate="animate" className="space-y-3">
       {positions.map((position) => {
@@ -93,6 +96,9 @@ function PositionCards({ positions }: { positions: Position[] }) {
             </div>
             <p className="text-xs text-muted-foreground tabular-nums">{positionPeriod(position)}</p>
             {note && <p className="text-xs text-muted-foreground">{note}</p>}
+            {onRevoke && position.allowedActions.includes('REVOKE') && (
+              <Button variant="ghost" size="sm" aria-label={`Thu hồi chức vụ ${position.roleRef.name} của ${position.holder.fullName}`} onClick={() => onRevoke(position)}>Thu hồi</Button>
+            )}
           </motion.li>
         )
       })}
@@ -150,7 +156,7 @@ function Controls({ vm }: { vm: PositionsLookupViewModel }) {
 }
 
 /** FR-ORG-06: ai đang giữ chức gì; chọn nhiệm kỳ đã đóng để xem chức vụ thường trực của nhiệm kỳ đó. */
-export function PositionsPanel({ active, termId }: { active: boolean; termId?: string }) {
+export function PositionsPanel({ active, termId, onRevoke }: { active: boolean; termId?: string; onRevoke?: (position: Position) => void }) {
   const vm = usePositionsLookupViewModel(active, termId)
   const wide = useMediaQuery('(min-width: 768px)')
   return (
@@ -181,7 +187,7 @@ export function PositionsPanel({ active, termId }: { active: boolean; termId?: s
           <p className="text-sm text-muted-foreground" aria-live="polite">
             {formatNumber(vm.totalElements)} chức vụ
           </p>
-          {wide ? <PositionTable positions={vm.positions} /> : <PositionCards positions={vm.positions} />}
+          {wide ? <PositionTable positions={vm.positions} onRevoke={vm.refreshing ? undefined : onRevoke} /> : <PositionCards positions={vm.positions} onRevoke={vm.refreshing ? undefined : onRevoke} />}
         </div>
       )}
       {!vm.error && <Pagination page={vm.page} totalPages={vm.totalPages} onPageChange={vm.setPage} />}

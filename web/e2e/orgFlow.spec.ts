@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { closeFilters, detailPage, expectNoHorizontalScroll, loginAs, openFilters, openNavLink, snap, useDarkTheme } from './helpers.ts'
+import { formatDate } from '../src/shared/format/formatDate'
 
 // Tên nút của thẻ ban bắt đầu bằng "Ban <tên> <số> người"; không dùng \b vì không khớp sau chữ có dấu.
 const departmentCard = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^Ban ${name} \\d+ người`) })
@@ -10,6 +11,37 @@ async function openDepartment(page: Page, name: string) {
 }
 
 test.describe('Cơ cấu', () => {
+  test('gán role tùy chỉnh theo sự kiện với ngày kết thúc riêng', async ({ page }) => {
+    await loginAs(page, 'anh.nguyen@demo.test')
+    await page.goto('/clubs/c-guitar/roles/new')
+    await page.getByRole('textbox', { name: 'Tên role' }).fill('Điều phối sự kiện')
+    await page.getByRole('combobox', { name: 'Phạm vi' }).selectOption('EVENT')
+    await page.getByRole('button', { name: /^Công việc/ }).click()
+    await page.getByRole('switch', { name: /^TASK-01(?!\d)/ }).click()
+    await page.getByRole('button', { name: 'Tạo role', exact: true }).click()
+    await expect(page.getByText('Đã tạo role Điều phối sự kiện.')).toBeVisible()
+    await page.goto('/clubs/c-guitar/structure')
+    await page.getByRole('button', { name: 'Gán chức vụ', exact: true }).click()
+    const form = page.getByRole('dialog', { name: 'Gán chức vụ' })
+    await form.getByRole('combobox', { name: 'Role', exact: true }).selectOption({ label: 'Điều phối sự kiện - cấp 9' })
+    await form.getByRole('combobox', { name: 'Sự kiện / tiểu ban' }).selectOption({ index: 1 })
+    const people = form.getByRole('combobox', { name: 'Người giữ chức vụ' })
+    await expect(people).toBeEnabled()
+    await expect(people.locator('option')).not.toHaveCount(1)
+    await people.selectOption({ index: 1 })
+    await form.getByRole('textbox', { name: 'Kết thúc' }).fill(formatDate(new Date(Date.now() + 730 * 86_400_000)))
+    await form.getByRole('button', { name: 'Gán chức vụ', exact: true }).click()
+    await expect(form).toBeHidden()
+    await expect(page.getByText(/^Đã gán Điều phối sự kiện/)).toBeVisible()
+    await expectNoHorizontalScroll(page)
+    await page.goto('/clubs/c-guitar/structure?tab=positions')
+    await page.getByRole('button', { name: /^Thu hồi chức vụ Điều phối sự kiện của/ }).click()
+    const revoke = page.getByRole('dialog', { name: 'Thu hồi chức vụ' })
+    await revoke.getByRole('textbox', { name: 'Lý do' }).fill('Kết thúc phân công sự kiện')
+    await revoke.getByRole('button', { name: 'Thu hồi', exact: true }).click()
+    await expect(revoke).toBeHidden()
+    await expect(page.getByRole('button', { name: /^Thu hồi chức vụ Điều phối sự kiện của/ })).toHaveCount(0)
+  })
   test('ban chủ nhiệm khai báo, sửa và đóng ban rỗng', async ({ page }, testInfo) => {
     await loginAs(page, 'anh.nguyen@demo.test')
     await page.goto('/clubs/c-guitar/structure')

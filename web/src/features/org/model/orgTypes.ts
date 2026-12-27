@@ -11,11 +11,12 @@ export type PositionRole =
   | 'EVENT_LEAD'
   | 'SUBCOMMITTEE_LEAD'
   | 'CUSTOM'
+  | 'EVENT_CUSTOM'
 
 /** Chức vụ thường trực theo nhiệm kỳ, gán ở màn Cơ cấu; chức vụ sự kiện gán ở module Sự kiện. */
-export type StandingRole = Exclude<PositionRole, 'EVENT_LEAD' | 'SUBCOMMITTEE_LEAD' | 'CUSTOM'>
+export type StandingRole = Exclude<PositionRole, 'EVENT_LEAD' | 'SUBCOMMITTEE_LEAD' | 'CUSTOM' | 'EVENT_CUSTOM'>
 
-export type AssignableRole = StandingRole | 'CUSTOM'
+export type AssignableRole = StandingRole | 'CUSTOM' | 'EVENT_CUSTOM'
 
 export interface AssignableRoleOption {
   roleId: string
@@ -23,7 +24,9 @@ export interface AssignableRoleOption {
   name: string
   color: RoleColor
   level: number
-  scopeType: 'CLUB' | 'DEPARTMENT'
+  scopeType: PositionScopeType
+  scopes?: Array<{ eventId: string; scopeId: string; name: string; active: boolean }>
+  allowedActions?: Array<'ASSIGN'>
 }
 
 export type DepartmentStatus = 'ACTIVE' | 'CLOSED'

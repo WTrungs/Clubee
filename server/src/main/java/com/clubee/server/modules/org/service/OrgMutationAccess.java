@@ -26,6 +26,13 @@ class OrgMutationAccess {
 		return read(clubId, actorId, code);
 	}
 
+	void scoped(UUID clubId, UUID actorId) {
+		locks.acquire(clubId);
+		if (!memberships.findCurrent(clubId, actorId).map(member -> member.status() == MemberStatus.ACTIVE).orElse(false)) {
+			throw new BusinessException(ErrorCode.NOT_A_MEMBER);
+		}
+	}
+
 	ClubPermissionResult read(UUID clubId, UUID actorId, String code) {
 		if (!memberships.findCurrent(clubId, actorId).map(member -> member.canAccessClub()).orElse(false)) {
 			throw new BusinessException(ErrorCode.NOT_A_MEMBER);

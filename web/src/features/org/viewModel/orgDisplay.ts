@@ -11,6 +11,7 @@ export const positionRoleLabel: Record<PositionRole, string> = {
   EVENT_LEAD: 'Trưởng BTC',
   SUBCOMMITTEE_LEAD: 'Trưởng tiểu ban',
   CUSTOM: 'Role tự tạo',
+  EVENT_CUSTOM: 'Role sự kiện tự tạo',
 }
 
 export const BOARD_ROLES = ['PRESIDENT', 'VICE_PRESIDENT', 'TREASURER'] as const satisfies readonly StandingRole[]

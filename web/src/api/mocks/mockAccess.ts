@@ -75,7 +75,7 @@ export function can(userId: string, clubId: string, permission: PermissionRef, s
 }
 
 /** Có quyền ở bất kỳ phạm vi nào của CLB, có thể giới hạn theo chức vụ (ví dụ Trưởng ban, Phó ban đề xuất chi từ Quỹ chung). */
-export function canAnywhere(userId: string, clubId: string, permission: PermissionRef, roles: PositionRole[] = MATRIX_ROLES): boolean {
+export function canAnywhere(userId: string, clubId: string, permission: PermissionRef, roles: PositionRole[] = [...MATRIX_ROLES, 'EVENT_CUSTOM']): boolean {
   return positionsIn(userId, clubId).some((position) => {
     const role = roleOf(position)
     return roles.includes(position.role) && role !== undefined && roleHasAny(role, [permission]) && live(role.scopeType, position)
@@ -120,8 +120,9 @@ export function forbidden(clubId: string, permission: PermissionRef, what: strin
 }
 
 /** Thẩm quyền khi dùng một quyền: cấp nhỏ nhất trong các role còn hiệu lực có quyền đó (BR-ACL-04); null là không có quyền. */
-export function authorityOf(userId: string, clubId: string, permission: PermissionRef): number | null {
+export function authorityOf(userId: string, clubId: string, permission: PermissionRef, scope?: AccessScope): number | null {
   const levels = positionsIn(userId, clubId)
+    .filter((position) => scope === undefined || positionAllows(position, [permission], scope))
     .map((position) => roleOf(position))
     .filter((role): role is DbRole => role !== undefined && roleHasAny(role, [permission]))
     .map((role) => role.level)
@@ -129,17 +130,18 @@ export function authorityOf(userId: string, clubId: string, permission: Permissi
 }
 
 /** Cấp của một người trong CLB: cấp nhỏ nhất trong các role họ đang hoặc sắp giữ (BR-ACL-06); null là không giữ role nào. */
-export function personLevelOf(userId: string, clubId: string): number | null {
+export function personLevelOf(userId: string, clubId: string, scope?: AccessScope): number | null {
   const levels = db.positions
     .filter((position) => position.userId === userId && position.clubId === clubId && isPositionListed(position))
+    .filter((position) => scope === undefined || (() => { const role = roleOf(position); return role !== undefined && covers(role.scopeType, position, scope) })())
     .map((position) => roleOf(position)?.level)
     .filter((level): level is number => level !== undefined)
   return levels.length === 0 ? null : Math.min(...levels)
 }
 
 /** Người thao tác có thẩm quyền cao hơn hẳn cấp đích (số nhỏ hơn hẳn); đích không giữ role nào thì luôn được. */
-export function outranks(actorId: string, clubId: string, permission: PermissionRef, targetLevel: number | null): boolean {
-  const authority = authorityOf(actorId, clubId, permission)
+export function outranks(actorId: string, clubId: string, permission: PermissionRef, targetLevel: number | null, scope?: AccessScope): boolean {
+  const authority = authorityOf(actorId, clubId, permission, scope)
   return authority !== null && (targetLevel === null || targetLevel > authority)
 }
 

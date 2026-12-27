@@ -36,6 +36,7 @@ export function useOrgStructureViewModel() {
   const [assign, setAssign] = useState<AssignPreset | null>(null)
   const [revoking, setRevoking] = useState<Position | null>(null)
   const [transferringId, setTransferringId] = useState<string | null>(null)
+  const assignable = useQuery({ queryKey: orgQueryKeys.assignableRoles(clubId), queryFn: () => orgRepository.assignableRoles(clubId) })
 
   // Trạng thái lọc và ban đang chọn cùng nằm trên URL để liên kết tới ban đã đóng vẫn mở đúng chi tiết.
   const status: DepartmentStatus = searchParams.get('status') === 'CLOSED' ? 'CLOSED' : 'ACTIVE'
@@ -111,7 +112,7 @@ export function useOrgStructureViewModel() {
     canViewHistory,
     canManage: club.allowedActions.includes('MANAGE_ORG'),
     /** Máy chủ không cho gán chức vụ thường trực mới khi đang bàn giao hoặc nhiệm kỳ đã quá ngày kết thúc. */
-    canAssign: club.allowedActions.includes('ASSIGN_POSITION'),
+    canAssign: club.allowedActions.includes('ASSIGN_POSITION') || assignable.data?.some((role) => role.allowedActions?.includes('ASSIGN')) === true,
     termOverdue: club.currentTerm !== null && isTermOverdue(club.currentTerm, new Date(now)),
     termsPath: `/clubs/${encodeURIComponent(clubId)}/terms`,
     status,

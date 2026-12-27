@@ -10,7 +10,7 @@ import { applyServerFieldErrors } from '@/shared/form/applyServerFieldErrors'
 import { formatDate, parseVnDate } from '@/shared/format/formatDate'
 import { orgRepository } from '../model/orgRepository'
 import type { AssignableRoleOption } from '../model/orgTypes'
-import { assignPositionSchema, type AssignPositionValues } from './assignPositionSchema'
+import { assignPositionSchema, eventPositionSchema, type AssignPositionValues } from './assignPositionSchema'
 import { positionTitle } from './orgDisplay'
 import { orgQueryKeys } from './orgQueryKeys'
 import type { AssignPreset } from './useOrgStructureViewModel'
@@ -29,7 +29,7 @@ export function useAssignableRolesViewModel() {
   }
 }
 
-/** FR-ORG-02: chọn chức vụ, phạm vi, người giữ (danh sách người đủ điều kiện do máy chủ trả, BR-ORG-01) và thời hạn trong nhiệm kỳ. */
+/** FR-ORG-02: chọn chức vụ, phạm vi, người giữ (danh sách người đủ điều kiện do máy chủ trả, BR-ORG-01) và thời hạn. */
 export function useAssignPositionViewModel(preset: AssignPreset, roleOptions: AssignableRoleOption[], onDone: () => void) {
   const { clubId, club } = useCurrentClub()
   const refresh = useRefreshMemberData(clubId)
@@ -38,9 +38,10 @@ export function useAssignPositionViewModel(preset: AssignPreset, roleOptions: As
   const [openedAt] = useState(() => new Date())
   const optionOf = (roleId: string) => roleOptions.find((option) => option.roleId === roleId)
   const departmentScoped = (roleId: string) => optionOf(roleId)?.scopeType === 'DEPARTMENT'
+  const eventScoped = (roleId: string) => optionOf(roleId)?.kind === 'EVENT_CUSTOM'
   const schema = assignPositionSchema(term ?? { startOn: '', endOn: '' }, departmentScoped)
   const form = useForm<AssignPositionValues>({
-    resolver: zodResolver(schema),
+    resolver: (values, context, options) => zodResolver(eventScoped(values.roleId) ? eventPositionSchema : schema)(values, context, options),
     defaultValues: {
       roleId: (preset.role && roleOptions.find((option) => option.kind === preset.role)?.roleId) || '',
       departmentId: preset.departmentId ?? '',
@@ -52,7 +53,7 @@ export function useAssignPositionViewModel(preset: AssignPreset, roleOptions: As
   const [roleId, departmentId, userId] = useWatch({ control: form.control, name: ['roleId', 'departmentId', 'userId'] })
   const selected = optionOf(roleId)
   const [serverErrorsApplied, setServerErrorsApplied] = useState(false)
-  const scopeId = selected ? (selected.scopeType === 'DEPARTMENT' ? departmentId : clubId) : ''
+  const scopeId = selected ? (selected.scopeType === 'CLUB' ? clubId : departmentId) : ''
 
   const departments = useQuery({ queryKey: orgQueryKeys.departments(clubId, 'ACTIVE'), queryFn: () => orgRepository.departments(clubId, 'ACTIVE') })
   const candidates = useQuery({
@@ -72,7 +73,7 @@ export function useAssignPositionViewModel(preset: AssignPreset, roleOptions: As
       orgRepository.assign(clubId, {
         role: optionOf(values.roleId)?.kind ?? 'CUSTOM',
         roleId: values.roleId,
-        scopeId: departmentScoped(values.roleId) ? values.departmentId : clubId,
+        scopeId: optionOf(values.roleId)?.scopeType === 'CLUB' ? clubId : values.departmentId,
         userId: values.userId,
         startOn: parseVnDate(values.startDate) ?? '',
         endOn: parseVnDate(values.endDate) ?? '',
@@ -96,13 +97,17 @@ export function useAssignPositionViewModel(preset: AssignPreset, roleOptions: As
   const error = mutation.error
   return {
     form,
-    termMissing: term === null,
-    termEnd: term?.endOn ?? null,
+    termMissing: term === null && !eventScoped(roleId),
+    termEnd: eventScoped(roleId) ? null : term?.endOn ?? null,
+    eventScoped: eventScoped(roleId),
+    eventScopes: selected?.scopes ?? [],
     lockedPerson: preset.userId ? { id: preset.userId, fullName: preset.userName ?? '' } : null,
     roleId,
     roleOptions,
     setRoleId: (value: string) => {
       form.setValue('roleId', value, { shouldValidate: form.formState.isSubmitted })
+      if (eventScoped(value) || eventScoped(roleId)) form.setValue('departmentId', '')
+      if (eventScoped(value) !== eventScoped(roleId)) form.setValue('endDate', eventScoped(value) ? '' : term ? formatDate(term.endOn) : '')
       clearPerson()
     },
     departmentId,

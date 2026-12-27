@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { assignPositionSchema, revokePositionSchema } from './assignPositionSchema'
+import { assignPositionSchema, eventPositionSchema, revokePositionSchema } from './assignPositionSchema'
 import { departmentSchema } from './departmentSchema'
 import { departmentHealth, needsDepartment, positionTitle } from './orgDisplay'
 
@@ -9,6 +9,12 @@ const departmentScoped = (roleId: string) => roleId === 'role-head'
 const messages = (result: { success: boolean; error?: { issues: Array<{ message: string }> } }) => result.error?.issues.map((issue) => issue.message) ?? []
 
 describe('assign position form (FR-ORG-02, BR-ORG-03)', () => {
+  it('allows event dates beyond the term while requiring a scope and valid ordered dates', () => {
+    expect(eventPositionSchema.safeParse({ ...base, departmentId: 'event', endDate: '31/08/2029' }).success).toBe(true)
+    expect(eventPositionSchema.safeParse({ ...base, departmentId: '' }).success).toBe(false)
+    expect(eventPositionSchema.safeParse({ ...base, endDate: '03/11/2026' }).success).toBe(false)
+    expect(eventPositionSchema.safeParse({ ...base, startDate: '31/02/2026' }).success).toBe(false)
+  })
   it('accepts a department role inside the running term', () => {
     expect(assignPositionSchema(term, departmentScoped).safeParse(base).success).toBe(true)
   })

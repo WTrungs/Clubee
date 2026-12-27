@@ -67,7 +67,8 @@ public class PositionQueryService {
 			.filter(position -> (scopeType == null || position.getScopeType().name().equals(scopeType)) && (scopeId == null || scopeId.equals(position.getScopeId()))
 				&& (userId == null || userId.equals(position.getAccountId())))
 			.filter(position -> position.getRole().isStanding() ? term.isPresent() && term.get().id().equals(position.getTermId()) : !historical)
-			.filter(position -> position.getRevokedOn() == null || !position.getRevokedOn().isBefore(position.getStartOn()))
+			.filter(position -> position.getRole() == com.clubee.server.modules.org.api.PositionRole.EVENT_CUSTOM
+				|| position.getRevokedOn() == null || !position.getRevokedOn().isBefore(position.getStartOn()))
 			.filter(position -> historical || "ALL".equals(holding) || ("CURRENT".equals(holding) != "ENDED".equals(status(position))))
 			.map(position -> response(position, actorId, historical))
 			.filter(dto -> q == null || normalize(dto.holder().fullName() + " " + dto.scope().name()).contains(normalize(q)))
@@ -105,6 +106,12 @@ public class PositionQueryService {
 
 	String status(PositionAssignment position) {
 		LocalDate today = LocalDate.now(clock);
+		if (position.getRole() == com.clubee.server.modules.org.api.PositionRole.EVENT_CUSTOM) {
+			if (position.getEndOn() == null || position.getEndOn().isBefore(position.getStartOn())) throw new BusinessException(ErrorCode.ORG_DATA_INCONSISTENT);
+			if (position.getEndOn().isBefore(today) || position.getRevokedOn() != null && (position.getRevokedOn().isBefore(today) || position.getRevokedOn().isBefore(position.getStartOn()))
+				|| !events.eligibleAccounts(position.getClubId(), position.getScopeType().name(), position.getScopeId()).contains(position.getAccountId())) return "ENDED";
+			return position.getStartOn().isAfter(today) ? "UPCOMING" : "ACTIVE";
+		}
 		if (!position.getRole().isStanding()) return position.getRevokedAt() == null && events.findByClub(position.getClubId()).stream()
 			.anyMatch(holder -> holder.role() == position.getRole() && holder.accountId().equals(position.getAccountId())
 				&& position.getScopeId().equals(holder.subcommitteeId() == null ? holder.eventId() : holder.subcommitteeId())) ? "ACTIVE" : "ENDED";
@@ -126,12 +133,22 @@ public class PositionQueryService {
 	}
 
 	boolean canRevoke(PositionAssignment position, UUID actorId) {
-		if (!position.getRole().isStanding() || position.getRevokedAt() != null || "ENDED".equals(status(position))) return false;
+		boolean eventCustom = position.getRole() == com.clubee.server.modules.org.api.PositionRole.EVENT_CUSTOM;
+		if ((!position.getRole().isStanding() && !eventCustom) || position.getRevokedAt() != null || "ENDED".equals(status(position))) return false;
 		try {
-			int level = authority.require(position.getClubId(), actorId, "ORG-12", "CLUB", position.getClubId());
+			int level = authority.require(position.getClubId(), actorId, "ORG-12", eventCustom ? position.getScopeType().name() : "CLUB", eventCustom ? position.getScopeId() : position.getClubId());
 			var activeRoles = roles.findByClubIdAndArchivedAtIsNull(position.getClubId());
 			var effective = holders.find(position.getClubId(), activeRoles).effective();
 			int target = activeRoles.stream().filter(role -> effective.getOrDefault(role.getId(), Set.of()).contains(position.getAccountId())).mapToInt(ClubRole::getLevel).min().orElse(Integer.MAX_VALUE);
+			if (eventCustom) {
+				var ids = positions.findByClubIdAndAccountId(position.getClubId(), position.getAccountId()).stream()
+					.filter(held -> "ACTIVE".equals(status(held)))
+					.filter(held -> held.getScopeType() == ScopeType.CLUB
+						|| held.getScopeType() == ScopeType.EVENT && position.getEventId().equals(held.getScopeId())
+						|| held.getScopeType() == ScopeType.SUBCOMMITTEE && position.getScopeType() == ScopeType.SUBCOMMITTEE && position.getScopeId().equals(held.getScopeId()))
+					.map(PositionAssignment::getClubRoleId).collect(java.util.stream.Collectors.toSet());
+				target = activeRoles.stream().filter(role -> ids.contains(role.getId())).mapToInt(ClubRole::getLevel).min().orElse(Integer.MAX_VALUE);
+			}
 			var role = activeRoles.stream().filter(item -> item.getId().equals(position.getClubRoleId())).findFirst();
 			if (role.isEmpty()) return false;
 			return actorId.equals(position.getAccountId()) ? role.get().getLevel() > target : Math.min(role.get().getLevel(), target) > level;

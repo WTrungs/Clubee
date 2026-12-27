@@ -38,11 +38,27 @@ export function isPositionActive(position: DbPosition, day: string = vnToday()):
 function holderEligible(position: DbPosition): boolean {
   const status = membershipOf(position.userId, position.clubId)?.status
   if (STANDING_ROLES.includes(position.role)) return status === 'ACTIVE'
+  if (position.role === 'EVENT_CUSTOM') {
+    const scopeType = db.roles.find((role) => role.id === position.roleId)?.scopeType ?? position.assignmentSnapshot?.scope.type
+    return eventCustomEligible(position.clubId, position.userId, scopeType, position.scopeId)
+  }
   if (status === 'ACTIVE' || status === 'PROBATION') return true
   return (
     position.role === 'SUBCOMMITTEE_LEAD' &&
     db.eventStaff.some((staff) => staff.subcommitteeId === position.scopeId && staff.userId === position.userId && staff.kind === 'CO_HOST' && staff.leftAt === null)
   )
+}
+
+export function eventCustomEligible(clubId: string, userId: string, scopeType: string | undefined, scopeId: string): boolean {
+  const status = membershipOf(userId, clubId)?.status
+  if (status !== 'ACTIVE' && status !== 'PROBATION') return false
+  const eventId = scopeType === 'EVENT' ? scopeId : db.subcommittees.find((sub) => sub.id === scopeId)?.eventId
+  const event = db.events.find((candidate) => candidate.id === eventId && candidate.clubId === clubId)
+  if (!event || !EVENT_STAFF_ACTIVE.includes(event.status)) return false
+  if (scopeType === 'EVENT' && db.positions.some((position) => position.role === 'EVENT_LEAD' && position.scopeId === event.id
+    && position.userId === userId && isPositionEffective(position))) return true
+  return db.eventStaff.some((staff) => staff.eventId === event.id && staff.userId === userId && staff.kind === 'MEMBER'
+    && staff.leftAt === null && (scopeType === 'EVENT' || staff.subcommitteeId === scopeId))
 }
 
 /** Chức vụ hiện ở màn Cơ cấu: đang hoặc sắp có hiệu lực, người giữ còn đủ tư cách; chỉ chức vụ đang hiệu lực mới cho quyền. */
@@ -155,7 +171,7 @@ export function grantPosition(input: GrantPositionInput): DbPosition {
     userId: input.userId,
     clubId: input.clubId,
     role: input.role,
-    roleId: input.roleId ?? (input.role === 'CUSTOM' ? '' : templateRoleId(input.clubId, input.role)),
+    roleId: input.roleId ?? (input.role === 'CUSTOM' || input.role === 'EVENT_CUSTOM' ? '' : templateRoleId(input.clubId, input.role)),
     scopeId: input.scopeId,
     startOn: input.startOn ?? vnToday(),
     endOn: input.endOn === undefined ? defaultEnd : input.endOn,
@@ -226,6 +242,11 @@ export function endPositions(
       reason,
     })
     recordPositionEnded(position, expired ? 'ROLE_EXPIRED' : 'REVOKE_ROLE', actorId, reason)
+  }
+  for (const lead of ended.filter((position) => position.role === 'EVENT_LEAD')) {
+    endPositions((position) => position.role === 'EVENT_CUSTOM' && position.clubId === lead.clubId && position.userId === lead.userId
+      && position.assignmentSnapshot?.scope.type === 'EVENT' && position.scopeId === lead.scopeId
+      && !eventCustomEligible(position.clubId, position.userId, 'EVENT', position.scopeId), { actorId, reason, handoverOn })
   }
   return ended
 }

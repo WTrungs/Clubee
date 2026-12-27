@@ -216,7 +216,7 @@ export function OrgStructurePage() {
           <ChartTab vm={vm} treeMode={treeMode} wide={wide} />
         </TabsContent>
         <TabsContent value="positions" className="pt-5">
-          <PositionsPanel active={vm.tab === 'positions'} />
+          <PositionsPanel active={vm.tab === 'positions'} onRevoke={vm.openRevoke} />
         </TabsContent>
         {vm.canViewHistory && (
           <TabsContent value="history" className="pt-5">

@@ -76,12 +76,15 @@ public class PositionAssignment extends BaseEntity {
 	public static PositionAssignment assigned(UUID clubId, UUID accountId, ClubRole definition, UUID scopeId,
 			LocalDate startOn, LocalDate endOn, UUID actorId, UUID termId, UUID eventId) {
 		Objects.requireNonNull(definition);
-		var kind = definition.getTemplateKey() == null ? PositionRole.CUSTOM : definition.getTemplateKey();
+		boolean eventScoped = definition.getScopeType() == ScopeType.EVENT || definition.getScopeType() == ScopeType.SUBCOMMITTEE;
+		var kind = definition.getTemplateKey() == null ? (eventScoped ? PositionRole.EVENT_CUSTOM : PositionRole.CUSTOM) : definition.getTemplateKey();
 		boolean standing = kind.isStanding();
 		if (definition.getId() == null || !clubId.equals(definition.getClubId()) || definition.getArchivedAt() != null
 				|| (standing && (termId == null || endOn == null || endOn.isBefore(startOn)
 					|| (definition.getScopeType() != ScopeType.CLUB && definition.getScopeType() != ScopeType.DEPARTMENT)))
-				|| (!standing && (eventId == null || endOn != null))
+				|| (!standing && (eventId == null || termId != null || !eventScoped
+					|| (kind == PositionRole.EVENT_CUSTOM ? endOn == null || endOn.isBefore(startOn) : endOn != null)
+					|| (definition.getScopeType() == ScopeType.EVENT && !eventId.equals(scopeId))))
 				|| (definition.getScopeType() == ScopeType.CLUB && !clubId.equals(scopeId))) {
 			throw new IllegalArgumentException("Invalid position assignment");
 		}
@@ -101,11 +104,14 @@ public class PositionAssignment extends BaseEntity {
 	}
 
 	public void finishEvent(LocalDate day, Instant now, String reason) {
-		if (role.isStanding() || revokedAt != null || day.isBefore(startOn) || reason == null || reason.isBlank()) {
+		if (role.isStanding() || revokedAt != null || reason == null || reason.isBlank()) {
 			throw new IllegalArgumentException("Invalid event position ending");
 		}
-		endOn = day;
-		revokedOn = day;
+		LocalDate last = role == PositionRole.EVENT_CUSTOM
+			? (day.isAfter(startOn) ? day.minusDays(1) : startOn.minusDays(1))
+			: (day.isBefore(startOn) ? startOn.minusDays(1) : day);
+		if (role != PositionRole.EVENT_CUSTOM && (endOn == null || day.isBefore(endOn))) endOn = day.isBefore(startOn) ? startOn : day;
+		revokedOn = last.isAfter(endOn) ? endOn : last;
 		revokedAt = now;
 		revokeReason = reason;
 	}

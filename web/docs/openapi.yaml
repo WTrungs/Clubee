@@ -2419,16 +2419,18 @@ paths:
     post:
       tags: [ORG]
       operationId: assignPosition
-      summary: Gán chức vụ thường trực (FR-ORG-02)
+      summary: Gán chức vụ thường trực hoặc role sự kiện tự tạo (FR-ORG-02)
       description: |
         Cần quyền ORG-11; toàn bộ quyền của role phải nằm trong quyền hiệu lực của người gọi ở phạm vi được gán.
-        Người được gán phải là thành viên Chính thức; trưởng, phó ban phải thuộc đúng ban (BR-ORG-01).
-        `startOn`, `endOn` nằm trong nhiệm kỳ Đang chạy (BR-ORG-03).
+        Chức vụ thường trực dành cho thành viên Chính thức; trưởng, phó ban phải thuộc đúng ban (BR-ORG-01).
+        Với chức vụ thường trực, `startOn`, `endOn` nằm trong nhiệm kỳ Đang chạy (BR-ORG-03).
+        EVENT_CUSTOM dành cho thành viên Thử việc hoặc Chính thức của CLB chủ trì là nhân sự đúng sự kiện/tiểu ban; Trưởng BTC đủ điều kiện ở scope EVENT.
+        EVENT_CUSTOM có ngày bắt đầu/kết thúc riêng, không gắn nhiệm kỳ; ngày kết thúc được vượt lịch tổ chức, nhưng quyền hết khi sự kiện đóng/hủy hoặc người giữ mất điều kiện. Tham gia lại phải gán mới.
         Role được gán phải có cấp thấp hơn hẳn thẩm quyền Gán chức vụ của người gọi; role cấp 1 chỉ đổi qua bàn giao (BR-ACL-04).
         Lỗi: 400 `VALIDATION`; 403 `NOT_A_MEMBER`, `FORBIDDEN`, `LEVEL_TOO_HIGH`; 409 `ALREADY_HOLDS`; 422 `NO_RUNNING_TERM`, `ROLE_MISSING` (CLB đã xóa role mẫu),
         `HANDOVER_IN_PROGRESS` (đang bàn giao: người của nhiệm kỳ mới ghi ở kết quả bầu, FR-TERM-03),
         `TERM_OVERDUE` (nhiệm kỳ đã quá ngày kết thúc mà chưa bàn giao: bắt đầu bàn giao, khai báo nhiệm kỳ mới trước nếu chưa có).
-        Thứ tự kiểm: chức vụ hợp lệ, cấp của role, `HANDOVER_IN_PROGRESS`, `TERM_OVERDUE`, rồi mới tới ngày và người.
+        Với chức vụ thường trực, thứ tự kiểm: chức vụ hợp lệ, cấp của role, `HANDOVER_IN_PROGRESS`, `TERM_OVERDUE`, rồi mới tới ngày và người.
       security:
         - sessionCookie: []
           csrfHeader: []
@@ -2457,7 +2459,9 @@ paths:
       summary: Người đủ điều kiện nhận chức vụ (FR-ORG-02)
       description: |
         Cần quyền Gán chức vụ; role được gán phải có cấp thấp hơn hẳn thẩm quyền của người gọi (BR-ACL-04).
-        Thành viên Chính thức; với trưởng, phó ban phải thuộc đúng ban (BR-ORG-01); bỏ người đang giữ chức vụ đó ở phạm vi đó. Lỗi: 400 `VALIDATION` (chức vụ, phạm vi sai); 403 `NOT_A_MEMBER`, `FORBIDDEN`, `LEVEL_TOO_HIGH`.
+        Chức vụ thường trực dành cho thành viên Chính thức; trưởng, phó ban phải thuộc đúng ban (BR-ORG-01).
+        EVENT_CUSTOM dành cho thành viên Thử việc hoặc Chính thức của CLB chủ trì đang là nhân sự sự kiện hoặc đúng tiểu ban; Trưởng BTC đủ điều kiện ở scope EVENT dù không có bản ghi nhân sự tiểu ban.
+        Bỏ người đang giữ chức vụ đó ở phạm vi đó. Lỗi: 400 `VALIDATION` (chức vụ, phạm vi sai); 403 `NOT_A_MEMBER`, `FORBIDDEN`, `LEVEL_TOO_HIGH`.
       parameters:
         - $ref: '#/components/parameters/ClubId'
         - name: role
@@ -2467,12 +2471,12 @@ paths:
         - name: roleId
           in: query
           required: false
-          description: Bắt buộc khi `role` là `CUSTOM`.
+          description: Bắt buộc khi `role` là `CUSTOM` hoặc `EVENT_CUSTOM`.
           schema: { type: string }
         - name: scopeId
           in: query
           required: true
-          description: '`clubId` với role phạm vi CLB; id ban với role phạm vi ban.'
+          description: '`clubId` với role phạm vi CLB; id ban, sự kiện hoặc tiểu ban tương ứng với phạm vi role.'
           schema: { type: string }
       responses:
         '200':
@@ -2491,8 +2495,9 @@ paths:
       operationId: listAssignableRoles
       summary: Role gán được ở Cơ cấu (FR-ORG-02)
       description: |
-        Cần ORG-11. Role phạm vi CLB hoặc ban, gồm role mẫu thường trực và role tự tạo, có cấp thấp hơn hẳn thẩm quyền gán của
-        người gọi (BR-ACL-04). Sắp theo cấp. Lỗi: 403 `NOT_A_MEMBER`, `FORBIDDEN`.
+        Cần ORG-11 tại phạm vi gán. Gồm role mẫu thường trực và role tự tạo, có cấp thấp hơn hẳn thẩm quyền gán của người gọi (BR-ACL-04).
+        Role sự kiện/tiểu ban chỉ gồm role tự tạo; scopes chứa các phạm vi đang mở mà người gọi đủ cấp và trần quyền để gán. Sắp theo cấp.
+        Lỗi: 403 `NOT_A_MEMBER`, `FORBIDDEN`.
       parameters:
         - $ref: '#/components/parameters/ClubId'
       responses:
@@ -10971,11 +10976,11 @@ components:
     # Cơ cấu
     PositionRole:
       type: string
-      description: '`CUSTOM` là chức vụ gán role tự tạo của CLB; tên, phạm vi lấy theo `roleRef`.'
-      enum: [PRESIDENT, VICE_PRESIDENT, TREASURER, DEPARTMENT_HEAD, DEPARTMENT_VICE_HEAD, EVENT_LEAD, SUBCOMMITTEE_LEAD, CUSTOM]
+      description: '`CUSTOM` là chức vụ thường trực tự tạo; `EVENT_CUSTOM` là chức vụ tự tạo phạm vi sự kiện hoặc tiểu ban. Tên và role được gán lấy theo `roleRef`.'
+      enum: [PRESIDENT, VICE_PRESIDENT, TREASURER, DEPARTMENT_HEAD, DEPARTMENT_VICE_HEAD, EVENT_LEAD, SUBCOMMITTEE_LEAD, CUSTOM, EVENT_CUSTOM]
     AssignableRole:
       type: string
-      enum: [PRESIDENT, VICE_PRESIDENT, TREASURER, DEPARTMENT_HEAD, DEPARTMENT_VICE_HEAD, CUSTOM]
+      enum: [PRESIDENT, VICE_PRESIDENT, TREASURER, DEPARTMENT_HEAD, DEPARTMENT_VICE_HEAD, CUSTOM, EVENT_CUSTOM]
     StandingRole:
       type: string
       description: Chức vụ thường trực theo nhiệm kỳ, gán ở màn Cơ cấu; chức vụ sự kiện gán ở module Sự kiện.
@@ -11014,7 +11019,7 @@ components:
       enum: [CLUB, DEPARTMENT, EVENT, SUBCOMMITTEE]
     AssignableRoleOption:
       type: object
-      required: [roleId, kind, name, color, level, scopeType]
+      required: [roleId, kind, name, color, level, scopeType, scopes, allowedActions]
       properties:
         roleId: { type: string }
         kind: { $ref: '#/components/schemas/AssignableRole' }
@@ -11023,7 +11028,20 @@ components:
         level: { type: integer, minimum: 1 }
         scopeType:
           type: string
-          enum: [CLUB, DEPARTMENT]
+          enum: [CLUB, DEPARTMENT, EVENT, SUBCOMMITTEE]
+        allowedActions:
+          type: array
+          items: { type: string, enum: [ASSIGN] }
+        scopes:
+          type: array
+          items:
+            type: object
+            required: [eventId, scopeId, name, active]
+            properties:
+              eventId: { type: string, format: uuid }
+              scopeId: { type: string, format: uuid }
+              name: { type: string }
+              active: { type: boolean }
     PermissionDefinition:
       type: object
       required: [code, module, action, label, dependsOn, scopes]
@@ -11207,7 +11225,7 @@ components:
         endOn:
           type: [string, 'null']
           format: date
-          description: Ngày hiệu lực cuối; `null` với chức vụ sự kiện còn chạy.
+          description: Ngày hiệu lực cuối; `null` với chức danh mẫu sự kiện còn chạy. EVENT_CUSTOM có thời hạn cụ thể.
         status:
           type: string
           enum: [UPCOMING, ACTIVE, ENDED]
@@ -11359,10 +11377,10 @@ components:
         role: { $ref: '#/components/schemas/AssignableRole' }
         roleId:
           type: string
-          description: Role được gán; bắt buộc khi `role` là `CUSTOM`.
+          description: Role được gán; bắt buộc khi `role` là `CUSTOM` hoặc `EVENT_CUSTOM`.
         scopeId:
           type: string
-          description: '`clubId` với role phạm vi CLB; id ban với role phạm vi ban.'
+          description: '`clubId` với role phạm vi CLB; id ban, sự kiện hoặc tiểu ban tương ứng với phạm vi role.'
         startOn: { type: string, format: date }
         endOn: { type: string, format: date }
     RevokePositionRequest:

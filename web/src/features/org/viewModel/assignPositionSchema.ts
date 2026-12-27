@@ -31,6 +31,21 @@ export function assignPositionSchema(term: { startOn: string; endOn: string }, d
 
 export type AssignPositionValues = z.infer<ReturnType<typeof assignPositionSchema>>
 
+export const eventPositionSchema = z.object({
+  roleId: z.string().min(1, 'Chọn chức vụ.'),
+  departmentId: z.string().min(1, 'Chọn phạm vi sự kiện hoặc tiểu ban.'),
+  userId: z.string().min(1, 'Chọn người giữ chức vụ.'),
+  startDate: dateText,
+  endDate: dateText,
+}).superRefine((values, context) => {
+  const start = parseVnDate(values.startDate)
+  const end = parseVnDate(values.endDate)
+  if (DATE_TEXT.test(values.startDate) && !start) context.addIssue({ code: 'custom', path: ['startDate'], message: 'Ngày bắt đầu không hợp lệ.' })
+  if (DATE_TEXT.test(values.endDate) && (!end || start !== null && end < start)) {
+    context.addIssue({ code: 'custom', path: ['endDate'], message: 'Ngày kết thúc không hợp lệ hoặc trước ngày bắt đầu.' })
+  }
+})
+
 /** FR-ORG-03: thu hồi bắt buộc lý do và ngày chuyển giao, từ hôm nay đến hết hạn của chức vụ. */
 export function revokePositionSchema(today: string, lastDay: string | null) {
   return z

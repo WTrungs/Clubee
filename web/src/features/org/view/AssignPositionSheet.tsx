@@ -54,13 +54,13 @@ function AssignFormBody({ preset, clubName, onClose, onPendingChange, roleOption
   const errors = formState.errors
   useEffect(() => onPendingChange(vm.pending), [vm.pending, onPendingChange])
   const personHint = vm.presetIneligible
-    ? `${vm.lockedPerson?.fullName ?? 'Người này'} không đủ điều kiện giữ chức vụ ở phạm vi đã chọn (cần là thành viên Chính thức, đúng ban).`
+    ? `${vm.lockedPerson?.fullName ?? 'Người này'} không đủ điều kiện giữ chức vụ ở phạm vi đã chọn${vm.eventScoped ? ': cần là thành viên Thử việc hoặc Chính thức và nhân sự đúng sự kiện/tiểu ban.' : ' (cần là thành viên Chính thức, đúng ban).'}`
     : undefined
 
   return (
     <SheetContent
       title="Gán chức vụ"
-      description={`CLB hiện hành: ${clubName}. Chức vụ thường trực hết hiệu lực cùng nhiệm kỳ.`}
+      description={`CLB hiện hành: ${clubName}. ${vm.eventScoped ? 'Chức vụ hết hiệu lực khi hết hạn hoặc sự kiện đóng/hủy.' : 'Chức vụ thường trực hết hiệu lực cùng nhiệm kỳ.'}`}
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={vm.pending}>
@@ -89,6 +89,14 @@ function AssignFormBody({ preset, clubName, onClose, onPendingChange, roleOption
             ))}
           </NativeSelect>
         </FormField>
+        {vm.eventScoped && (
+          <FormField label="Sự kiện / tiểu ban" required error={errors.departmentId?.message}>
+            <NativeSelect value={vm.departmentId} onChange={(event) => vm.setDepartmentId(event.target.value)}>
+              <option value="">Chọn phạm vi…</option>
+              {vm.eventScopes.map((scope) => <option key={scope.scopeId} value={scope.scopeId}>{scope.name}</option>)}
+            </NativeSelect>
+          </FormField>
+        )}
         {vm.needsDepartment && (
           <FormField label="Ban" required error={errors.departmentId?.message}>
             <NativeSelect value={vm.departmentId} onChange={(event) => vm.setDepartmentId(event.target.value)}>
@@ -110,7 +118,7 @@ function AssignFormBody({ preset, clubName, onClose, onPendingChange, roleOption
             label="Người giữ chức vụ"
             required
             error={errors.userId?.message ?? vm.candidatesError ?? undefined}
-            hint={vm.roleId ? 'Chỉ hiện thành viên Chính thức đủ điều kiện.' : 'Chọn role trước.'}
+            hint={vm.roleId ? vm.eventScoped ? 'Chỉ hiện thành viên Thử việc hoặc Chính thức đủ điều kiện ở phạm vi đã chọn.' : 'Chỉ hiện thành viên Chính thức đủ điều kiện.' : 'Chọn role trước.'}
           >
             <NativeSelect disabled={!vm.roleId || vm.candidatesLoading} value={vm.userId} onChange={(event) => vm.setUserId(event.target.value)}>
               <option value="">{vm.candidatesLoading ? 'Đang tải…' : 'Chọn người…'}</option>
@@ -148,7 +156,7 @@ interface AssignPositionSheetProps {
   onClose: () => void
 }
 
-/** FR-ORG-02: gán chức vụ thường trực; mở từ màn Cơ cấu hoặc hồ sơ thành viên. */
+/** FR-ORG-02: gán chức vụ; mở từ màn Cơ cấu hoặc hồ sơ thành viên. */
 export function AssignPositionSheet({ preset, clubName, onClose }: AssignPositionSheetProps) {
   // Không đóng khi đang chờ máy chủ trả lời (NFR-REL-01).
   const [pending, setPending] = useState(false)

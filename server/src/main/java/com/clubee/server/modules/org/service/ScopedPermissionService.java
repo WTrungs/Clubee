@@ -91,6 +91,16 @@ class ScopedPermissionService implements ScopedPermissionQuery {
 			var target = events.findScope(clubId, scopeType, scopeId);
 			if (target.isEmpty()) return empty(Status.INCONSISTENT_DATA);
 			if (!target.get().active()) return new ClubPermissionResult(Status.RESOLVED, grants);
+			LocalDate today = LocalDate.now(clock);
+			for (var position : positions.findByClubIdAndAccountId(clubId, accountId)) {
+				if (position.getRole() != PositionRole.EVENT_CUSTOM || !target.get().eventId().equals(position.getEventId())) continue;
+				if (position.getScopeType() == ScopeType.SUBCOMMITTEE && (scope != ScopeType.SUBCOMMITTEE || !scopeId.equals(position.getScopeId()))) continue;
+				if (position.getStartOn().isAfter(today) || position.getEndOn() == null || position.getEndOn().isBefore(today)
+					|| position.getRevokedOn() != null && position.getRevokedOn().isBefore(today)) continue;
+				var role = byId.get(position.getClubRoleId());
+				if (role == null || role.getTemplateKey() != null || role.getScopeType() != position.getScopeType()) return empty(Status.INCONSISTENT_DATA);
+				if (events.eligibleAccounts(clubId, position.getScopeType().name(), position.getScopeId()).contains(accountId)) effective.add(role.getId());
+			}
 			for (var holder : events.findByClub(clubId)) {
 				if (!accountId.equals(holder.accountId()) || !target.get().eventId().equals(holder.eventId())) continue;
 				if (holder.role() == PositionRole.SUBCOMMITTEE_LEAD

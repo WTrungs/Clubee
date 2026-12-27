@@ -110,6 +110,16 @@ class RoleHolderService {
 				}
 			}
 		}
+		for (var position : positions.findByClubId(clubId)) {
+			if (position.getRole() != PositionRole.EVENT_CUSTOM || position.getEndOn() == null || position.getEndOn().isBefore(today)
+				|| position.getRevokedOn() != null && (position.getRevokedOn().isBefore(today) || position.getRevokedOn().isBefore(position.getStartOn()))) continue;
+			var role = byId.get(position.getClubRoleId());
+			if (role == null) continue;
+			if (role.getTemplateKey() != null || role.getScopeType() != position.getScopeType()) throw new BusinessException(ErrorCode.FORBIDDEN);
+			if (!eventHolders.eligibleAccounts(clubId, position.getScopeType().name(), position.getScopeId()).contains(position.getAccountId())) continue;
+			listed.computeIfAbsent(role.getId(), ignored -> new HashSet<>()).add(position.getAccountId());
+			if (!position.getStartOn().isAfter(today)) effective.computeIfAbsent(role.getId(), ignored -> new HashSet<>()).add(position.getAccountId());
+		}
 		for (var holder : eventHolders.findByClub(clubId)) {
 			roles.stream().filter(role -> role.getTemplateKey() == holder.role()).forEach(role -> {
 				listed.computeIfAbsent(role.getId(), ignored -> new HashSet<>()).add(holder.accountId());

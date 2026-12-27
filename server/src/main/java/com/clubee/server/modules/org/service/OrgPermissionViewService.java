@@ -77,6 +77,17 @@ public class OrgPermissionViewService {
 		var held = new ArrayList<EffectivePermissionsResponse.Role>();
 		var current = terms.findCurrent(clubId);
 		for (var position : positions.findByClubIdAndAccountId(clubId, target)) {
+			if (position.getRole() == com.clubee.server.modules.org.api.PositionRole.EVENT_CUSTOM) {
+				LocalDate today = LocalDate.now(clock);
+				if (position.getStartOn().isAfter(today) || position.getEndOn() == null || position.getEndOn().isBefore(today)
+					|| position.getRevokedOn() != null && position.getRevokedOn().isBefore(today)) continue;
+				var role = byId.get(position.getClubRoleId());
+				if (role != null && events.eligibleAccounts(clubId, position.getScopeType().name(), position.getScopeId()).contains(target)) {
+					var scope = events.findScope(clubId, position.getScopeType().name(), position.getScopeId()).orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN));
+					held.add(view(role, scope.name()));
+				}
+				continue;
+			}
 			if (!effective.getOrDefault(position.getClubRoleId(), Set.of()).contains(target)
 					|| current.isEmpty() || !StandingPositionPeriod.effective(position, current.get(), LocalDate.now(clock))) continue;
 			var role = byId.get(position.getClubRoleId());
