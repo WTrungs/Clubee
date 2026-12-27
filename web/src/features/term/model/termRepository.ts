@@ -1,24 +1,29 @@
 import { httpClient } from '@/api/httpClient'
 import type { Page } from '@/api/pagination'
+import type { PersonRef } from '@/api/commonTypes'
 import type {
   CompleteHandoverRequest,
   ConfirmItemsRequest,
   Handover,
+  HandoverManagement,
+  AppointmentCandidate,
   HandoverItem,
   HandoverItemQuery,
   SaveAppointmentsRequest,
   StartHandoverRequest,
   SubstituteConfirmRequest,
 } from './handoverTypes'
-import type { CreateTermRequest, ExtendTermRequest, Term, TermOverview, UpdateTermRequest } from './termTypes'
+import type { CreateTermRequest, ExtendTermRequest, Term, TermListItem, TermOverview, UpdateTermRequest } from './termTypes'
 
 const club = (clubId: string) => `/clubs/${encodeURIComponent(clubId)}`
 const terms = (clubId: string) => `${club(clubId)}/terms`
 const handover = (clubId: string, handoverId: string) => `${club(clubId)}/handovers/${encodeURIComponent(handoverId)}`
 
 export const termRepository = {
+  ledger: (clubId: string, termId: string, query: { page: number; size: number }) => httpClient.get<Page<import('@/features/finance/model/financeTypes').TransactionSummary>>(`${terms(clubId)}/${encodeURIComponent(termId)}/ledger`, { query }),
   /** Nhiệm kỳ Chuẩn bị đứng đầu, sau đó nhiệm kỳ đang phụ trách rồi các nhiệm kỳ đã đóng, mới nhất trước. */
-  list: (clubId: string) => httpClient.get<Term[]>(terms(clubId)),
+  list: (clubId: string) => httpClient.get<TermListItem[]>(terms(clubId)),
+  getDetail: (clubId: string, termId: string) => httpClient.get<Term>(`${terms(clubId)}/${encodeURIComponent(termId)}`),
   /** FR-TERM-01. */
   create: (clubId: string, request: CreateTermRequest) => httpClient.post<Term>(terms(clubId), request),
   update: (clubId: string, termId: string, request: UpdateTermRequest) => httpClient.patch<Term>(`${terms(clubId)}/${encodeURIComponent(termId)}`, request),
@@ -27,11 +32,16 @@ export const termRepository = {
   /** FR-TERM-02: chức vụ thường trực hết hạn cùng nhiệm kỳ được dời theo ngày mới. */
   extend: (clubId: string, termId: string, request: ExtendTermRequest) => httpClient.post<Term>(`${terms(clubId)}/${encodeURIComponent(termId)}/extensions`, request),
   /** FR-TERM-03: nhiệm kỳ đang chạy chuyển Đang bàn giao, tạo phiên bàn giao. */
-  startHandover: (clubId: string, request: StartHandoverRequest) => httpClient.post<Handover>(`${club(clubId)}/handovers`, request),
+  startHandover: (clubId: string, request: StartHandoverRequest) => httpClient.post<HandoverManagement>(`${club(clubId)}/handovers`, request),
+  appointments: (clubId: string, handoverId: string) => httpClient.get<HandoverManagement>(`${handover(clubId, handoverId)}/appointments`),
+  appointmentCandidates: (clubId: string, handoverId: string, query: { page: number; size: number; q?: string; departmentId?: string }) =>
+    httpClient.get<Page<AppointmentCandidate>>(`${handover(clubId, handoverId)}/appointmentCandidates`, { query }),
   handover: (clubId: string, handoverId: string) => httpClient.get<Handover>(handover(clubId, handoverId)),
+  eventLeadCandidates: (clubId: string, handoverId: string, query: { page: number; size: number; q?: string }) =>
+    httpClient.get<Page<PersonRef>>(`${handover(clubId, handoverId)}/eventLeadCandidates`, { query }),
   /** FR-TERM-03: thay cả danh sách kết quả bầu. */
   saveAppointments: (clubId: string, handoverId: string, request: SaveAppointmentsRequest) =>
-    httpClient.put<Handover>(`${handover(clubId, handoverId)}/appointments`, request),
+    httpClient.put<HandoverManagement>(`${handover(clubId, handoverId)}/appointments`, request),
   /** FR-TERM-04: danh mục bàn giao, theo loại (quỹ, sự kiện, công việc) và trạng thái. */
   items: (clubId: string, handoverId: string, query: HandoverItemQuery) =>
     httpClient.get<Page<HandoverItem>>(`${handover(clubId, handoverId)}/items`, {

@@ -12,6 +12,70 @@ const parseVn = (text: string) => {
 const addDays = (date: Date, days: number) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days)
 
 test.describe('Nhiệm kỳ', () => {
+  test('sửa nhiệm kỳ bằng version cũ không ghi đè thay đổi từ phiên khác', async ({ page }) => {
+    await loginAs(page, 'anh.nguyen@demo.test')
+    await page.goto('/clubs/c-guitar/terms')
+    await page.getByRole('button', { name: 'Khai báo nhiệm kỳ mới' }).click()
+    const create = page.getByRole('dialog', { name: 'Khai báo nhiệm kỳ mới' })
+    await create.getByRole('textbox', { name: 'Tên nhiệm kỳ' }).fill(nextTerm.name)
+    await create.getByRole('textbox', { name: 'Ngày bắt đầu dự kiến' }).fill(nextTerm.start)
+    await create.getByRole('textbox', { name: 'Ngày kết thúc' }).fill(nextTerm.end)
+    await create.getByRole('button', { name: 'Khai báo', exact: true }).click()
+    await expect(create).not.toBeVisible()
+    await page.getByRole('button', { name: 'Sửa tên, ngày' }).click()
+    const editing = page.getByRole('dialog', { name: `Sửa ${nextTerm.name}` })
+    await editing.getByRole('textbox', { name: 'Tên nhiệm kỳ' }).fill('Tên từ phiên cũ')
+    await page.evaluate(async () => {
+      const path = '/src/api/mocks/db.ts'
+      const { db }: typeof import('../src/api/mocks/db.ts') = await import(path)
+      const term = db.terms.find((row) => row.clubId === 'c-guitar' && row.status === 'PREPARING')
+      if (!term) throw new Error('Thiếu nhiệm kỳ chuẩn bị')
+      term.name = 'Tên đã lưu từ phiên khác'
+      term.version += 1
+    })
+    await editing.getByRole('button', { name: 'Lưu thay đổi', exact: true }).click()
+    await expect(editing).not.toBeVisible()
+    await expect(page.getByRole('region', { name: 'Tên đã lưu từ phiên khác' })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Tên từ phiên cũ' })).toHaveCount(0)
+    await expectNoHorizontalScroll(page)
+  })
+
+  test('tra cứu snapshot cơ cấu và sổ quỹ nhiệm kỳ đã đóng', async ({ page }) => {
+    await loginAs(page, 'anh.nguyen@demo.test')
+    await page.goto('/clubs/c-guitar/terms/t-guitar-2025')
+    await expect(page.getByText('Lịch sử ghi nhận ngày', { exact: false })).toBeVisible()
+    await expect(page.getByText('Ban Truyền thông và Sự kiện', { exact: true })).toBeVisible()
+    await page.getByRole('tab', { name: 'Chức vụ', exact: true }).click()
+    await expect(page.getByRole('list', { name: 'Chức vụ trong nhiệm kỳ', exact: true })).toBeVisible()
+    await page.getByRole('tab', { name: 'Sổ quỹ', exact: true }).click()
+    await expect(page.getByRole('list', { name: 'Sổ Quỹ chung trong nhiệm kỳ' })).toBeVisible()
+    await expect(page.getByText('Thu quỹ nhiệm kỳ trước', { exact: true })).toBeVisible()
+    await expectNoHorizontalScroll(page)
+  })
+
+  test('khởi tạo và tìm ứng viên để lưu kết quả bầu', async ({ page }) => {
+    await loginAs(page, 'anh.nguyen@demo.test')
+    await page.goto('/clubs/c-guitar/terms')
+    await page.getByRole('button', { name: 'Khai báo nhiệm kỳ mới' }).click()
+    const create = page.getByRole('dialog', { name: 'Khai báo nhiệm kỳ mới' })
+    await create.getByRole('textbox', { name: 'Tên nhiệm kỳ' }).fill(nextTerm.name)
+    await create.getByRole('textbox', { name: 'Ngày bắt đầu dự kiến' }).fill(nextTerm.start)
+    await create.getByRole('textbox', { name: 'Ngày kết thúc' }).fill(nextTerm.end)
+    await create.getByRole('button', { name: 'Khai báo', exact: true }).click()
+    await page.getByRole('button', { name: 'Bắt đầu bàn giao', exact: true }).click()
+    await page.getByRole('dialog', { name: 'Bắt đầu bàn giao' }).getByRole('button', { name: 'Bắt đầu bàn giao', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Bàn giao nhiệm kỳ' })).toBeVisible()
+    await page.getByRole('button', { name: 'Sửa kết quả bầu' }).click()
+    const sheet = page.getByRole('dialog', { name: 'Kết quả bầu' })
+    await sheet.getByRole('textbox', { name: 'Tìm người được bầu' }).fill('Linh')
+    await sheet.getByRole('button', { name: 'Thêm người được bầu' }).click()
+    await sheet.getByRole('combobox', { name: 'Người được bầu', exact: true }).selectOption('u-linh')
+    await sheet.getByRole('button', { name: 'Lưu kết quả bầu', exact: true }).click()
+    await expect(sheet).not.toBeVisible()
+    await expect(page.getByText('Đặng Khánh Linh', { exact: true })).toBeVisible()
+    await expectNoHorizontalScroll(page)
+  })
+
   test('ban chủ nhiệm khai báo nhiệm kỳ mới rồi sửa kế hoạch ban', async ({ page }, testInfo) => {
     await loginAs(page, 'anh.nguyen@demo.test')
     await page.goto('/clubs/c-guitar')
@@ -56,6 +120,10 @@ test.describe('Nhiệm kỳ', () => {
     await snap(page, testInfo, 'termsPlanSheet')
     await plan.getByRole('button', { name: 'Lưu kế hoạch' }).click()
     await expect(page.getByText('Đã lưu kế hoạch ban.')).toBeVisible()
+
+    await openNavLink(page, 'Cơ cấu')
+    await openNavLink(page, 'Nhiệm kỳ')
+    await expect(page.getByRole('button', { name: 'Khai báo nhiệm kỳ mới' })).toHaveCount(0)
 
     await expect(preparing.getByText('Giữ 5 ban - đổi tên 1 - thêm 1')).toBeVisible()
     const planList = preparing.getByRole('list', { name: 'Kế hoạch ban' })
@@ -103,6 +171,14 @@ test.describe('Nhiệm kỳ', () => {
     await page.keyboard.press('Escape')
     await expectNoHorizontalScroll(page)
     await snap(page, testInfo, 'termsExtended')
+
+    await openNavLink(page, 'Cơ cấu')
+    await openNavLink(page, 'Nhiệm kỳ')
+    await expect(current.getByRole('list', { name: 'Lịch sử gia hạn' }).getByRole('listitem')).toHaveCount(1)
+    await expect(current.getByRole('list', { name: 'Lịch sử gia hạn' })).toContainText(newEnd)
+    await current.getByRole('button', { name: 'Gia hạn nhiệm kỳ' }).click()
+    await expect(dialog).toContainText(`Đang kết thúc ngày ${newEnd}.`)
+    await dialog.getByRole('button', { name: 'Hủy bỏ' }).click()
 
     await switchUser(page, 'Nguyễn Minh Anh', 'linh.dang@demo.test')
     // Thông báo mở thẳng trang Nhiệm kỳ.

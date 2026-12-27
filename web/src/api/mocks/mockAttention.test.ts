@@ -14,7 +14,7 @@ import type { ApplicationSummary, RecruitmentSummary } from '@/features/recruitm
 import type { TaskSummary } from '@/features/task/model/taskTypes'
 import type { Handover, HandoverItem } from '@/features/term/model/handoverTypes'
 import { memberRepository } from '@/features/member/model/memberRepository'
-import type { Term } from '@/features/term/model/termTypes'
+import type { Term, TermListItem } from '@/features/term/model/termTypes'
 import { termRepository } from '@/features/term/model/termRepository'
 import { signInAs } from '@/testUtils'
 import { db } from './db'
@@ -73,7 +73,8 @@ async function listedCounts(clubId: string) {
   }
 
   let terms = 0
-  const handoverId = (await readOr<Term[]>(`${base}/terms`, [])).find((term) => term.handoverProgress !== null)?.handoverId
+  const handingOverTerm = (await readOr<TermListItem[]>(`${base}/terms`, [])).find((term) => term.status === 'HANDING_OVER')
+  const handoverId = handingOverTerm ? (await httpClient.get<Term>(`${base}/terms/${handingOverTerm.id}`)).handoverId : null
   if (handoverId) {
     const handover = await readOr<Handover | null>(`${base}/handovers/${handoverId}`, null)
     const items = (await readOr(`${base}/handovers/${handoverId}/items`, emptyPage<HandoverItem>())).content

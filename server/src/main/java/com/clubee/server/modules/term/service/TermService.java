@@ -67,6 +67,12 @@ class TermService implements TermApi, TermProvisioning {
 
 	@Override
 	@Transactional(readOnly = true)
+	public boolean hasPreparing(UUID clubId) {
+		return termRepository.findByClubIdAndStatusIn(clubId, List.of(TermStatus.PREPARING)).isPresent();
+	}
+
+	@Override
+	@Transactional(readOnly = true)
 	public List<TermView> listByClub(UUID clubId) {
 		return termRepository.findByClubIdOrderByStartOnDesc(clubId).stream().map(TermService::toView).toList();
 	}

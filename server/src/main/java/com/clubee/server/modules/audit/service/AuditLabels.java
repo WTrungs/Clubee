@@ -56,6 +56,7 @@ final class AuditLabels {
 		Map.entry("CREATE_PERMISSION_GROUP", "Tạo nhóm quyền"), Map.entry("UPDATE_PERMISSION_GROUP", "Sửa nhóm quyền"),
 		Map.entry("ARCHIVE_PERMISSION_GROUP", "Xóa nhóm quyền"),
 		Map.entry("ATTENDANCE_EDIT", "Sửa điểm danh sau khi chốt"), Map.entry("TERM_EXTEND", "Gia hạn nhiệm kỳ"),
+		Map.entry("HANDOVER_START", "Bắt đầu bàn giao"), Map.entry("HANDOVER_APPOINTMENTS", "Ghi kết quả bầu"),
 		Map.entry("HANDOVER_SUBSTITUTE_CONFIRM", "Xác nhận thay mục bàn giao"),
 		Map.entry("LOCK_ACCOUNT", "Khóa tài khoản"), Map.entry("UNLOCK_ACCOUNT", "Mở khóa tài khoản"),
 		Map.entry("SEND_PASSWORD_RESET", "Gửi đặt lại mật khẩu"),

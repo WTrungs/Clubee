@@ -23,7 +23,7 @@ async function startHandover(starter = 'u-anh'): Promise<Handover> {
   signInAs('u-anh')
   const next = await termRepository.create('c-guitar', { name: 'Nhiệm kỳ 2027–2028', startOn: vnDate(301), endOn: vnDate(665) })
   signInAs(starter)
-  return termRepository.startHandover('c-guitar', { fromTermId: 't-guitar-2026', toTermId: next.id })
+  return termRepository.startHandover('c-guitar', { fromTermId: 't-guitar-2026', toTermId: next.id }).then((saved) => termRepository.handover('c-guitar', saved.id))
 }
 
 /** Đẩy nhiệm kỳ đang chạy và chức vụ thường trực của nó sang quá hạn từ hôm qua. */
@@ -46,8 +46,9 @@ describe('starting a handover (FR-TERM-03, ST-TERM)', () => {
     expect(club.currentTerm).toMatchObject({ id: 't-guitar-2026', status: 'HANDING_OVER' })
     expect(club.allowedActions).not.toContain('CREATE_TERM')
     const terms = await termRepository.list('c-guitar')
-    expect(terms.filter((term) => term.status !== 'CLOSED').every((term) => term.handoverId === handover.id)).toBe(true)
-    expect(terms.find((term) => term.status === 'PREPARING')?.allowedActions).toEqual(['EDIT', 'VIEW_HANDOVER'])
+    const details = await Promise.all(terms.filter((term) => term.status !== 'CLOSED').map((term) => termRepository.getDetail('c-guitar', term.id)))
+    expect(details.every((term) => term.handoverId === handover.id)).toBe(true)
+    expect(details.find((term) => term.status === 'PREPARING')?.allowedActions).toEqual(['EDIT', 'VIEW_HANDOVER', 'EDIT_APPOINTMENTS'])
   })
 
   it('answers 409 to a second start and 422 without a preparing term', async () => {
@@ -83,9 +84,9 @@ describe('election results (FR-TERM-03, BR-ORG-01, FR-NOT-02)', () => {
       appointments: [president('u-linh'), { role: 'TREASURER', departmentId: null, userId: 'u-mai' }, { role: 'DEPARTMENT_HEAD', departmentId: 'd-media', userId: 'u-vy' }],
       version: handover.version,
     })
-    expect(saved.version).toBe(2)
+    expect(saved.version).toBe(handover.version + 1)
     // Kết quả bầu đã đủ; chỉ còn danh mục bàn giao chưa ai xác nhận (BR-TERM-03).
-    expect(saved.blockers).toEqual([expect.stringMatching(/^Còn \d+ mục bàn giao chờ ban chủ nhiệm mới xác nhận\.$/)])
+    expect((await termRepository.handover('c-guitar', saved.id)).blockers).toEqual([expect.stringMatching(/^Còn \d+ mục bàn giao chờ ban chủ nhiệm mới xác nhận\.$/)])
     expect(saved.appointments.map((appointment) => [appointment.role, appointment.person.id, appointment.eligible])).toEqual([
       ['PRESIDENT', 'u-linh', true],
       ['TREASURER', 'u-mai', true],
@@ -127,7 +128,7 @@ describe('election results (FR-TERM-03, BR-ORG-01, FR-NOT-02)', () => {
     signInAs('u-anh')
     const empty = await orgRepository.createDepartment('c-guitar', { name: 'Kỷ yếu', description: '' })
     const handover = await startHandover()
-    const term = (await termRepository.list('c-guitar')).find((candidate) => candidate.id === handover.toTerm.id)
+    const term = await termRepository.getDetail('c-guitar', handover.toTerm.id)
     await termRepository.update('c-guitar', handover.toTerm.id, {
       departmentPlan: (term?.departmentPlan ?? []).map((entry) => ({ id: entry.id, departmentId: entry.departmentId, name: entry.name, description: entry.description, dropped: entry.departmentId === empty.id })),
       version: term?.version ?? 0,

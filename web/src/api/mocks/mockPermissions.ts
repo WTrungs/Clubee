@@ -139,6 +139,7 @@ export interface GrantPositionInput {
   clubId: string
   role: PositionRole
   roleId?: string
+  termId?: string
   scopeId: string
   assignedBy: string
   startOn?: string
@@ -150,6 +151,7 @@ export function grantPosition(input: GrantPositionInput): DbPosition {
   const defaultEnd = STANDING_ROLES.includes(input.role) ? (currentTermOf(input.clubId)?.endOn ?? null) : null
   const position: DbPosition = {
     id: newId('p'),
+    termId: STANDING_ROLES.includes(input.role) ? input.termId ?? currentTermOf(input.clubId)?.id ?? null : null,
     userId: input.userId,
     clubId: input.clubId,
     role: input.role,

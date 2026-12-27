@@ -18,6 +18,8 @@ public interface AssetRepository extends Repository<Asset, UUID> {
 
 	Asset save(Asset asset);
 
+	List<Asset> findByClubId(UUID clubId);
+
 	Optional<Asset> findByIdAndClubId(UUID id, UUID clubId);
 
 	List<Asset> findByIdIn(Collection<UUID> ids);

@@ -7,8 +7,8 @@ import { EVENT_STAFF_ACTIVE, hasPosition } from './mockPermissions'
 
 /** Việc của tiểu ban thuộc sự kiện Đã đóng, Đã hủy chỉ còn để tra cứu (FR-EVT-16); null là việc không bị khóa. */
 export function lockedEventStatusOf(task: Pick<DbTask, 'scopeType' | 'scopeId'>): 'CLOSED' | 'CANCELLED' | null {
-  if (task.scopeType !== 'SUBCOMMITTEE') return null
-  const eventId = db.subcommittees.find((subcommittee) => subcommittee.id === task.scopeId)?.eventId
+  if (task.scopeType !== 'SUBCOMMITTEE' && task.scopeType !== 'EVENT') return null
+  const eventId = task.scopeType === 'EVENT' ? task.scopeId : db.subcommittees.find((subcommittee) => subcommittee.id === task.scopeId)?.eventId
   const status = db.events.find((event) => event.id === eventId)?.status
   return status === 'CLOSED' || status === 'CANCELLED' ? status : null
 }
@@ -52,6 +52,11 @@ export function subcommitteeMembers(subcommitteeId: string, clubId: string): Ass
 const departmentLabel = (name: string) => `Ban ${name}`
 
 export function resolveScope(type: TaskScopeType, id: string): TaskScope {
+  if (type === 'CLUB') return { type, id, name: db.clubs.find((club) => club.id === id)?.name ?? 'CLB', eventId: null, eventName: null }
+  if (type === 'EVENT') {
+    const event = db.events.find((candidate) => candidate.id === id)
+    return { type, id, name: event?.name ?? 'Sự kiện', eventId: id, eventName: event?.name ?? null }
+  }
   if (type === 'DEPARTMENT') {
     const department = db.departments.find((candidate) => candidate.id === id)
     return { type, id, name: department ? departmentLabel(department.name) : 'Ban không còn tồn tại', eventId: null, eventName: null }

@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { http } from 'msw'
+import { http, HttpResponse } from 'msw'
 import type { ReactNode } from 'react'
 import { toast } from 'sonner'
 import { describe, expect, it, vi } from 'vitest'
@@ -72,6 +72,18 @@ describe('useTermFormViewModel (FR-TERM-01, NFR-REL-03)', () => {
 })
 
 describe('useDepartmentPlanViewModel (FR-TERM-01, NFR-REL-03)', () => {
+  it('keeps the general error visible when a response includes an unmapped department error', async () => {
+    const term = await preparingTerm()
+    server.use(http.patch(`${API}/clubs/:clubId/terms/:termId`, () => problem(400, 'Kế hoạch cần kiểm tra lại.', 'VALIDATION', [
+      { field: 'departmentPlan[0].name', message: 'Tên trùng.' },
+      { field: 'departmentPlan[1].departmentId', message: 'Ban không thuộc CLB này.' },
+    ])))
+    const { result } = await renderPlan(term)
+    await act(() => result.current.submit())
+    await waitFor(() => expect(result.current.form.getFieldState('entries.0.name').error?.message).toBe('Tên trùng.'))
+    expect(result.current.errorMessage).toBe('Kế hoạch cần kiểm tra lại.')
+  })
+
   it('saves a new department and closes only after the server confirms', async () => {
     const term = await preparingTerm()
     const onDone = vi.fn()
@@ -120,7 +132,7 @@ describe('useDepartmentPlanViewModel (FR-TERM-01, NFR-REL-03)', () => {
 describe('useExtendTermViewModel (FR-TERM-02, NFR-REL-03)', () => {
   const runningTerm = async () => {
     signInAs('u-anh')
-    const term = (await termRepository.list('c-guitar')).find((candidate) => candidate.id === 't-guitar-2026')
+    const term = await termRepository.getDetail('c-guitar', 't-guitar-2026')
     if (!term) throw new Error('Thiếu nhiệm kỳ seed')
     return term
   }
@@ -144,6 +156,55 @@ describe('useExtendTermViewModel (FR-TERM-02, NFR-REL-03)', () => {
     await act(() => result.current.submit())
     await waitFor(() => expect(onDone).toHaveBeenCalled())
     expect(db.terms.find((candidate) => candidate.id === 't-guitar-2026')?.endOn).toBe(vnDate(330))
+  })
+
+  it('maps server endOn errors and keeps the dialog open without saving', async () => {
+    const term = await runningTerm()
+    const onDone = vi.fn()
+    server.use(http.post(`${API}/clubs/:clubId/terms/:termId/extensions`, () => problem(400, 'Ngày không hợp lệ.', 'VALIDATION', [{ field: 'endOn', message: 'Ngày mới phải sau hôm nay.' }])))
+    const wrapper = await clubWrapper()
+    const { result } = renderHook(() => useExtendTermViewModel(term, onDone), { wrapper })
+    act(() => {
+      result.current.form.setValue('endDate', toVnText(vnDate(330)))
+      result.current.form.setValue('reason', 'Lùi lịch đại hội')
+    })
+    await act(() => result.current.submit())
+    await waitFor(() => expect(result.current.form.getFieldState('endDate').error?.message).toBe('Ngày mới phải sau hôm nay.'))
+    expect(onDone).not.toHaveBeenCalled()
+    expect(db.terms.find((candidate) => candidate.id === term.id)?.version).toBe(term.version)
+  })
+
+  it('waits for the server before success and refreshes term, positions and permissions', async () => {
+    const term = await runningTerm()
+    const club = await clubRepository.getClub('c-guitar')
+    const { wrapper: Base, queryClient } = createTestWrapper()
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <Base><ClubContext.Provider value={{ clubId: 'c-guitar', club }}>{children}</ClubContext.Provider></Base>
+    )
+    let release: (() => void) | undefined
+    server.use(http.post(`${API}/clubs/:clubId/terms/:termId/extensions`, async () => {
+      await new Promise<void>((resolve) => { release = resolve })
+      return HttpResponse.json({ ...term, endOn: vnDate(330), version: term.version + 1 })
+    }))
+    const onDone = vi.fn()
+    const success = vi.spyOn(toast, 'success')
+    const { result } = renderHook(() => useExtendTermViewModel(term, onDone), { wrapper })
+    act(() => {
+      result.current.form.setValue('endDate', toVnText(vnDate(330)))
+      result.current.form.setValue('reason', 'Lùi lịch đại hội')
+    })
+    await act(() => result.current.submit())
+    await waitFor(() => expect(release).toBeDefined())
+    expect(result.current.pending).toBe(true)
+    expect(success).not.toHaveBeenCalled()
+    expect(onDone).not.toHaveBeenCalled()
+    act(() => release?.())
+    await waitFor(() => expect(onDone).toHaveBeenCalledOnce())
+    expect(invalidate.mock.calls.map(([filter]) => filter?.queryKey)).toEqual(expect.arrayContaining([
+      ['terms'], ['org'], ['members'], ['clubs', 'c-guitar'], ['session'],
+    ]))
+    expect(success).toHaveBeenCalledOnce()
   })
 
   it('closes and reloads instead of overwriting when the term changed meanwhile', async () => {

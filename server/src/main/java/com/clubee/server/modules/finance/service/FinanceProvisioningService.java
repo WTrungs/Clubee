@@ -36,6 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
 class FinanceProvisioningService implements FinanceProvisioning {
 
 	private final FundRepository fundRepository;
+    private final com.clubee.server.common.security.ClubMutationLock locks;
 
 	private final FinanceTransactionRepository txRepository;
 
@@ -52,6 +53,7 @@ class FinanceProvisioningService implements FinanceProvisioning {
 	@Override
 	@Transactional
 	public UUID ensureGeneralFund(UUID clubId) {
+        locks.acquire(clubId);
 		return fundRepository.findByClubIdAndKind(clubId, FundKind.GENERAL)
 			.orElseGet(() -> fundRepository.saveAndFlush(Fund.general(clubId)))
 			.getId();
@@ -254,9 +256,11 @@ class FinanceProvisioningService implements FinanceProvisioning {
 	}
 
 	private Fund requireFund(UUID fundId) {
-		return fundRepository.findByIdIn(List.of(fundId)).stream()
+		var fund = fundRepository.findByIdIn(List.of(fundId)).stream()
 			.findFirst()
 			.orElseThrow(() -> new IllegalStateException("Missing fund: " + fundId));
+        locks.acquire(fund.getClubId());
+        return fund;
 	}
 
 	private Optional<FinanceTransaction> findByFundAndDescription(UUID fundId, String description) {

@@ -26,7 +26,16 @@ final class ClubActions {
 
 	static List<String> of(ClubStatus clubStatus, MemberStatus memberStatus, AccessView access, TermView currentTerm,
 		LocalDate today) {
+		return of(clubStatus, memberStatus, access, currentTerm, today, false);
+	}
+
+	static List<String> of(ClubStatus clubStatus, MemberStatus memberStatus, AccessView access, TermView currentTerm,
+		LocalDate today, boolean hasPreparing) {
 		Set<ClubAction> actions = EnumSet.noneOf(ClubAction.class);
+		if (access.canCode("TERM-01") && currentTerm != null && currentTerm.status() == TermStatus.RUNNING
+			&& !hasPreparing) {
+			actions.add(ClubAction.CREATE_TERM);
+		}
 		if (memberStatus == MemberStatus.ACTIVE) actions.add(ClubAction.REQUEST_PRESIDENCY_TRANSFER);
 		if (access.can(PermissionKey.CREATE_EVENT)) {
 			actions.add(ClubAction.CREATE_EVENT);

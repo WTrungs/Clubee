@@ -22,6 +22,25 @@ const termOf = (id: string) => {
 }
 
 describe('looking up a past term (FR-TERM-08, BR-DATA-02)', () => {
+  it('keeps overview and ledger unchanged after a late posting and current department rename', async () => {
+    signInAs('u-ha')
+    const before = await termRepository.overview('c-guitar', 't-guitar-2025')
+    const ledger = await termRepository.ledger('c-guitar', 't-guitar-2025', { page: 0, size: 50 })
+    addGeneralTransaction({ id: 'late-history', type: 'INCOME', direction: 'IN', amount: 700000, occurredOn: vnDate(-200) })
+    const department = db.departments.find((row) => row.id === 'd-media')!
+    department.name = 'Tên ban sau bàn giao'
+    expect(await termRepository.overview('c-guitar', 't-guitar-2025')).toEqual(before)
+    expect(await termRepository.ledger('c-guitar', 't-guitar-2025', { page: 0, size: 50 })).toEqual(ledger)
+    expect((await termRepository.ledger('c-guitar', 't-guitar-2025', { page: 99, size: 50 })).content).toEqual([])
+  })
+
+  it('reports unavailable history instead of reconstructing a closed term', async () => {
+    signInAs('u-ha')
+    delete termOf('t-guitar-2025').history
+    expect(await fail(termRepository.overview('c-guitar', 't-guitar-2025'))).toMatchObject({ status: 422, code: 'TERM_HISTORY_UNAVAILABLE' })
+    expect(await fail(termRepository.ledger('c-guitar', 't-guitar-2025', { page: 0, size: 50 }))).toMatchObject({ status: 422, code: 'TERM_HISTORY_UNAVAILABLE' })
+  })
+
   it('names departments as they were when the term closed, with the board and heads of that term', async () => {
     signInAs('u-ha')
     const overview = await termRepository.overview('c-guitar', 't-guitar-2025')
@@ -62,21 +81,25 @@ describe('looking up a past term (FR-TERM-08, BR-DATA-02)', () => {
     signInAs('u-ha')
     const last = (await termRepository.overview('c-guitar', 't-guitar-2025')).generalFund
     const current = (await termRepository.overview('c-guitar', 't-guitar-2026')).generalFund
-    expect(last).toEqual({ fundId: general, openingBalance: 1_000_000, income: 2_400_000, expense: 400_000, closingBalance: 3_000_000 })
+    expect(last).toEqual({ fundId: general, openingBalance: 1_000_000, income: 2_000_000, expense: 0, closingBalance: 3_000_000 })
     // Hai nhiệm kỳ liền nhau nên số dư cuối kỳ trước là số dư đầu kỳ sau.
     expect(current?.openingBalance).toBe(3_000_000)
     expect(current?.closingBalance).toBe(fundBalance(general))
   })
 
-  it('lists only the events that start within the term', async () => {
+  it('lists events that overlap the term, including events crossing its boundaries', async () => {
     signInAs('u-anh')
     const current = termOf('t-guitar-2026')
     const page = await eventRepository.list('c-guitar', { termId: current.id, size: 200 })
     expect(page.content.length).toBeGreaterThan(0)
-    expect(page.content.every((event) => event.startAt.slice(0, 10) >= current.startOn && event.startAt.slice(0, 10) <= current.endOn)).toBe(true)
+    expect(page.content.every((event) => Date.parse(event.startAt) < Date.parse(`${current.endOn}T00:00:00+07:00`) + 86_400_000 && Date.parse(event.endAt) > Date.parse(`${current.startOn}T00:00:00+07:00`))).toBe(true)
     db.events.push({ ...(db.events.find((event) => event.id === 'e-exchange') ?? db.events[0]!), id: 'e-old', name: 'Đêm nhạc năm ngoái', startAt: `${vnDate(-200)}T19:00:00+07:00`, endAt: `${vnDate(-200)}T21:00:00+07:00` })
     expect((await eventRepository.list('c-guitar', { termId: 't-guitar-2025', size: 200 })).content.map((event) => event.id)).toContain('e-old')
     expect((await eventRepository.list('c-guitar', { termId: current.id, size: 200 })).content.map((event) => event.id)).not.toContain('e-old')
+    db.events.push({ ...(db.events.find((event) => event.id === 'e-exchange') ?? db.events[0]!), id: 'e-boundary', startAt: `${current.startOn}T00:00:00+07:00`, endAt: `${current.startOn}T03:00:00+07:00` })
+    const crossing = db.events.find((event) => event.id === 'e-boundary')!
+    crossing.startAt = new Date(Date.parse(crossing.startAt) - 60_000).toISOString()
+    expect((await eventRepository.list('c-guitar', { termId: current.id, size: 200 })).content.map((event) => event.id)).toContain('e-boundary')
     expect(await fail(eventRepository.list('c-guitar', { termId: 't-english-2026' }))).toMatchObject({ status: 400 })
   })
 

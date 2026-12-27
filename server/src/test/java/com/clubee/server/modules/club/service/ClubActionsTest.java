@@ -28,7 +28,7 @@ class ClubActionsTest {
 	@Test
 	void presidentOfActiveClubGetsEveryAction() {
 		assertThat(actions(ClubStatus.ACTIVE, MemberStatus.ACTIVE, PRESIDENT, term(TermStatus.RUNNING, TODAY)))
-			.containsExactlyInAnyOrder("CREATE_EVENT", "MANAGE_MEMBERS", "MANAGE_ORG", "EDIT_CLUB", "ASSIGN_POSITION",
+			.containsExactlyInAnyOrder("CREATE_EVENT", "CREATE_TERM", "MANAGE_MEMBERS", "MANAGE_ORG", "EDIT_CLUB", "ASSIGN_POSITION",
 				"ASSIGN_PRESIDENCY", "PROPOSE_EVENT", "VIEW_PERMISSIONS", "VIEW_SHARED_EVENTS", "VIEW_DUES",
 				"VIEW_FINANCE_REPORT", "VIEW_CLUB_REPORT", "VIEW_AUDIT_LOG", "VIEW_HIDDEN_DOCUMENTS",
 				"CHANGE_CLUB_STATUS", "MANAGE_NEWS", "REQUEST_PRESIDENCY_TRANSFER");
@@ -63,6 +63,19 @@ class ClubActionsTest {
 		assertThat(actions(ClubStatus.ACTIVE, MemberStatus.PROBATION, AccessView.NONE, null))
 			.containsExactly("PROPOSE_EVENT");
 		assertThat(actions(ClubStatus.ACTIVE, MemberStatus.ON_LEAVE, AccessView.NONE, null)).isEmpty();
+	}
+
+	@Test
+	void createTermDependsOnSmallPermissionRunningStateAndAbsenceOfPreparingTerm() {
+		AccessView custom = new AccessView(Set.of(PositionRole.CUSTOM), List.of("Điều phối nhiệm kỳ"), Set.of(), Set.of("TERM-01"));
+		assertThat(ClubActions.of(ClubStatus.ACTIVE, MemberStatus.ACTIVE, custom, term(TermStatus.RUNNING, TODAY), TODAY, false))
+			.contains("CREATE_TERM");
+		assertThat(ClubActions.of(ClubStatus.ACTIVE, MemberStatus.ACTIVE, custom, term(TermStatus.RUNNING, TODAY), TODAY, true))
+			.doesNotContain("CREATE_TERM");
+		assertThat(ClubActions.of(ClubStatus.ACTIVE, MemberStatus.ACTIVE, custom, term(TermStatus.HANDING_OVER, TODAY), TODAY, false))
+			.doesNotContain("CREATE_TERM");
+		assertThat(ClubActions.of(ClubStatus.ACTIVE, MemberStatus.ACTIVE, custom, null, TODAY, false))
+			.doesNotContain("CREATE_TERM");
 	}
 
 	private static List<String> actions(ClubStatus clubStatus, MemberStatus memberStatus, AccessView access,

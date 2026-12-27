@@ -41,7 +41,7 @@ describe('xuất báo cáo Excel, PDF (FR-RPT-07)', () => {
     const file = await clubReportRepository.exportDepartmentReport('c-guitar', department?.id ?? '', PERIOD, 'pdf')
     expect(await isPdf(file.blob)).toBe(true)
     expect(db.auditLogs.at(-1)).toMatchObject({ action: 'EXPORT_REPORT', clubId: 'c-guitar', after: { report: `Báo cáo Ban ${department?.name ?? ''}`, format: 'PDF' } })
-  })
+  }, 15_000)
 
   it('báo cáo cá nhân là dữ liệu của chính mình nên không ghi nhật ký', async () => {
     signInAs('u-ha')

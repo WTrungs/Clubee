@@ -124,7 +124,7 @@ export function isBoardAppointee(userId: string, handover: DbHandover): boolean 
 
 /** Phiên bàn giao chỉ ban chủ nhiệm cũ và ban chủ nhiệm mới xem được, vì danh mục chứa số dư quỹ, việc của các ban. */
 export function canViewHandover(userId: string, handover: DbHandover): boolean {
-  return can(userId, handover.clubId, 'TERM-04') || isBoardAppointee(userId, handover)
+  return can(userId, handover.clubId, 'TERM-04') || can(userId, handover.clubId, 'TERM-05') || isEligibleBoardAppointee(userId, handover)
 }
 
 /** Ban giữ lại trong kế hoạch của nhiệm kỳ mới, kèm tên theo kế hoạch; ban mới chưa có mã nên chưa bầu trưởng ban được. */
@@ -154,6 +154,21 @@ export function handoverBlockers(handover: DbHandover): string[] {
   if (!toTerm) return ['Không tìm thấy nhiệm kỳ nhận bàn giao.']
   const options = keptDepartmentOptions(toTerm)
   const blockers: string[] = []
+  const fromTerm = db.terms.find((term) => term.id === handover.fromTermId)
+  if (fromTerm?.status !== 'HANDING_OVER' || toTerm.status !== 'PREPARING') blockers.push('Trạng thái hai nhiệm kỳ không phù hợp để hoàn tất bàn giao.')
+  if (fromTerm && shiftDate(vnToday(), -1) <= fromTerm.startOn) blockers.push('Ngày kết thúc nhiệm kỳ cũ (hôm qua) phải sau ngày bắt đầu nhiệm kỳ cũ.')
+  const requiredRoles = new Set<string>(handover.appointments.map((appointment) => appointment.role))
+  if (leadReplacementsOf(handover).length > 0) requiredRoles.add('EVENT_LEAD')
+  for (const kind of requiredRoles) {
+    const role = db.roles.find((candidate) => candidate.clubId === handover.clubId && candidate.templateKey === kind && candidate.archivedAt === null)
+    const scope = kind === 'EVENT_LEAD' ? 'EVENT' : ['PRESIDENT', 'VICE_PRESIDENT', 'TREASURER'].includes(kind) ? 'CLUB' : 'DEPARTMENT'
+    if (!role || role.scopeType !== scope) blockers.push(`Role ${positionTitles[kind as StandingRole | 'EVENT_LEAD']} không còn hoạt động hoặc sai phạm vi.`)
+  }
+  const hasAdministrator = handover.appointments.some((appointment) => db.roles.some((role) => role.clubId === handover.clubId
+    && role.templateKey === appointment.role && role.archivedAt === null && role.scopeType === 'CLUB'
+    && role.permissions.includes('ORG-06') && role.permissions.includes('ORG-11')
+    && appointmentProblem(appointment, handover) === null))
+  if (!hasAdministrator) blockers.push('Nhiệm kỳ mới phải có người giữ cả quyền Sửa role và Gán chức vụ ở phạm vi CLB.')
   const hasPresident = handover.appointments.some((appointment) => appointment.role === 'PRESIDENT' && appointmentProblem(appointment, handover) === null)
   if (!hasPresident) blockers.push('Chưa có Chủ nhiệm đủ điều kiện cho nhiệm kỳ mới.')
   const pending = handoverCounts(handover.id).pending
@@ -191,15 +206,16 @@ export function isTermOverdue(clubId: string): boolean {
 
 /** Chức vụ thường trực có hiệu lực ở một thời điểm nào đó trong nhiệm kỳ (FR-ORG-06, FR-TERM-08). */
 export function heldDuringTerm(position: DbPosition, term: DbTerm): boolean {
-  if (position.clubId !== term.clubId || !STANDING_ROLES.includes(position.role)) return false
+  if (position.clubId !== term.clubId || position.termId !== term.id || !STANDING_ROLES.includes(position.role)) return false
   const end = position.endOn ?? NO_END
   return end >= position.startOn && position.startOn <= term.endOn && end >= term.startOn
 }
 
 const holderOf = (position: DbPosition): TermPositionHolder => ({
   id: position.id,
-  role: position.role as StandingRole,
-  person: personRef(position.userId),
+  role: position.role as TermPositionHolder['role'],
+  roleName: position.assignmentSnapshot?.roleRef.name ?? positionTitleOf(position),
+  person: position.assignmentSnapshot?.holder ?? personRef(position.userId),
   startOn: position.startOn,
   endOn: effectiveEndOf(position),
   revoked: position.revokedAt !== null,
@@ -226,27 +242,37 @@ function generalFundSummary(term: DbTerm): TermFundSummary | null {
   return { fundId: fund.id, openingBalance: opening, income, expense, closingBalance: opening + income - expense }
 }
 
+export function historyLedger(term: DbTerm): import('@/features/finance/model/financeTypes').TransactionSummary[] {
+  const fund = db.funds.find((row) => row.clubId === term.clubId && row.kind === 'GENERAL')
+  if (!fund) return []
+  return db.transactions.filter((row) => row.status === 'POSTED' && row.occurredOn !== null && row.occurredOn >= term.startOn && row.occurredOn <= term.endOn && (row.fundId === fund.id || row.targetFundId === fund.id))
+    .toSorted((a, b) => (b.occurredOn ?? '').localeCompare(a.occurredOn ?? '') || a.id.localeCompare(b.id))
+    .map<import('@/features/finance/model/financeTypes').TransactionSummary>((row) => ({ id: row.id, fundId: fund.id, fundName: 'Quỹ chung', type: row.type, flow: row.targetFundId === fund.id ? 'IN' : row.direction, amount: row.amount, category: row.category, description: row.description, occurredOn: row.occurredOn, status: row.status, proposer: personRef(row.proposerId), originalId: row.originalId, createdAt: row.createdAt, actionRequired: false }))
+}
+
 /** FR-TERM-08: ban theo tên lúc nhiệm kỳ đóng (BR-DATA-02), ban chủ nhiệm, trưởng phó ban và Quỹ chung của nhiệm kỳ. */
 export function termOverview(term: DbTerm): TermOverview {
-  const held = db.positions.filter((position) => position.role !== 'CUSTOM' && heldDuringTerm(position, term)).toSorted((a, b) => a.startOn.localeCompare(b.startOn))
+  if (term.status === 'CLOSED' && term.history) return structuredClone(term.history.overview)
+  const held = db.positions.filter((position) => heldDuringTerm(position, term)).toSorted((a, b) => a.startOn.localeCompare(b.startOn))
   const departments =
     term.status === 'CLOSED' ? (term.closedDepartments ?? []) : activeDepartmentsOf(term.clubId).map((department) => ({ id: department.id, name: department.name }))
   return {
     term: { id: term.id, name: term.name, startOn: term.startOn, endOn: term.endOn, status: term.status },
-    board: BOARD_ROLES.flatMap((role) => held.filter((position) => position.role === role).map(holderOf)),
+    board: held.filter((position) => position.scopeId === term.clubId).map(holderOf),
     departments: departments.map((department) => ({
       id: department.id,
       name: department.name,
       holders: held.filter((position) => position.scopeId === department.id).toSorted((a, b) => Number(a.role !== 'DEPARTMENT_HEAD') - Number(b.role !== 'DEPARTMENT_HEAD')).map(holderOf),
     })),
     generalFund: generalFundSummary(term),
+    capturedAt: null,
   }
 }
 
 /** FR-TERM-02: chức vụ thường trực chưa kết thúc, hết hạn đúng ngày cuối nhiệm kỳ; chức vụ có hạn ngắn hơn hoặc đã thu hồi giữ nguyên. */
 export function positionsEndingWith(term: DbTerm): DbPosition[] {
   return db.positions.filter(
-    (position) => position.clubId === term.clubId && STANDING_ROLES.includes(position.role) && position.revokedAt === null && position.endOn === term.endOn && isPositionOpen(position),
+    (position) => position.clubId === term.clubId && position.termId === term.id && STANDING_ROLES.includes(position.role) && position.revokedAt === null && position.endOn === term.endOn && isPositionOpen(position),
   )
 }
 
@@ -258,7 +284,7 @@ export function extendTerm(term: DbTerm, input: { endOn: string; reason: string;
     position.endOn = input.endOn
     position.version += 1
   }
-  term.extensions.push({ fromEndOn, toEndOn: input.endOn, reason: input.reason, by: input.actorId, at: nowIso(), movedPositions: moved.length })
+  term.extensions.push({ fromEndOn, toEndOn: input.endOn, reason: input.reason, by: input.actorId, actorName: personRef(input.actorId).fullName, at: nowIso(), movedPositions: moved.length })
   term.endOn = input.endOn
   term.version += 1
   audit({
@@ -324,7 +350,7 @@ export function isLeadCandidate(clubId: string, userId: string): boolean {
 }
 
 /** Số tài liệu gắn một nhiệm kỳ (FR-TERM-04 bổ sung). */
-export const termDocumentCount = (termId: string) => db.documents.filter((document) => document.termId === termId).length
+export const termDocumentCount = (termId: string) => db.documents.filter((document) => document.termId === termId && document.clubId === db.terms.find((term) => term.id === termId)?.clubId).length
 
 const clubAssets = (clubId: string) => db.assets.filter((asset) => asset.clubId === clubId)
 
@@ -335,7 +361,7 @@ export function assetUnitsKey(clubId: string): string {
   return Object.entries(total).map(([key, value]) => `${key}:${value}`).join('|')
 }
 
-export const onLoanIdsOf = (clubId: string) => db.assetLoans.filter((loan) => loan.clubId === clubId && loan.status === 'ON_LOAN').map((loan) => loan.id)
+export const onLoanIdsOf = (clubId: string) => db.assetLoans.filter((loan) => loan.clubId === clubId && loan.status === 'ON_LOAN').map((loan) => loan.id).toSorted()
 
 /** Tạm ứng đã ứng thì còn phải quyết toán phần chưa có chứng từ được xác nhận; đã duyệt chưa ứng thì cả khoản. */
 export function advanceOutstanding(advance: (typeof db.advances)[number]): number {
@@ -350,7 +376,7 @@ function handoverTargets(handover: DbHandover): Array<Pick<DbHandoverItem, 'kind
     ...db.advances.filter((advance) => advance.clubId === clubId && ADVANCE_HANDED_OVER.includes(advance.status)).map((advance) => ({ kind: 'ADVANCE' as const, refId: advance.id })),
     ...db.events.filter((event) => event.clubId === clubId && !EVENT_NOT_HANDED_OVER.includes(event.status)).map((event) => ({ kind: 'EVENT' as const, refId: event.id })),
     ...db.tasks
-      .filter((task) => task.clubId === clubId && task.scopeType === 'DEPARTMENT' && !TASK_FINISHED.includes(task.status))
+      .filter((task) => task.clubId === clubId && task.scopeType === 'CLUB' && !TASK_FINISHED.includes(task.status))
       .map((task) => ({ kind: 'TASK' as const, refId: task.id })),
     ...(termDocumentCount(handover.fromTermId) > 0 ? [{ kind: 'DOCUMENTS' as const, refId: handover.fromTermId }] : []),
     ...(clubAssets(clubId).length > 0 ? [{ kind: 'ASSETS' as const, refId: clubId }] : []),
@@ -381,8 +407,40 @@ function resolvedReason(item: Pick<DbHandoverItem, 'kind' | 'refId'>): string | 
 }
 
 function currentSnapshot(item: Pick<DbHandoverItem, 'kind' | 'refId'>): DbHandoverSnapshot {
+  const snapshot = baseSnapshot(item)
+  let source: unknown
+  if (item.kind === 'DOCUMENTS') {
+    const clubId = db.terms.find((term) => term.id === item.refId)?.clubId
+    source = db.documents.filter((document) => document.termId === item.refId && document.clubId === clubId)
+      .toSorted((a, b) => a.id.localeCompare(b.id))
+  } else if (item.kind === 'ASSETS') {
+    source = [
+      clubAssets(item.refId).toSorted((a, b) => a.id.localeCompare(b.id)),
+      db.assetLoans.filter((loan) => loan.clubId === item.refId && loan.status === 'ON_LOAN').toSorted((a, b) => a.id.localeCompare(b.id)),
+    ]
+  } else if (item.kind === 'FUND') {
+    source = [db.funds.find((fund) => fund.id === item.refId), db.transactions
+      .filter((tx) => (tx.fundId === item.refId || tx.targetFundId === item.refId) && (tx.status === 'POSTED' || PENDING_STATUSES.includes(tx.status)))
+      .toSorted((a, b) => a.id.localeCompare(b.id))]
+  } else if (item.kind === 'ADVANCE') {
+    source = db.advances.find((advance) => advance.id === item.refId)
+  } else if (item.kind === 'TASK') {
+    const task = db.tasks.find((candidate) => candidate.id === item.refId)
+    source = task ? [task.id, task.version, task.title, task.ownerId, task.assignerId, task.status, task.startAt, task.dueAt, task.priority] : null
+  } else {
+    const event = db.events.find((candidate) => candidate.id === item.refId)
+    const related = db.tasks.filter((task) => task.clubId === event?.clubId && !TASK_FINISHED.includes(task.status) &&
+      ((task.scopeType === 'EVENT' && task.scopeId === item.refId) ||
+        (task.scopeType === 'SUBCOMMITTEE' && db.subcommittees.some((sub) => sub.id === task.scopeId && sub.eventId === item.refId))))
+      .toSorted((a, b) => a.id.localeCompare(b.id))
+    source = [event, related.map((task) => [task.id, task.version, task.status, task.ownerId, task.dueAt])]
+  }
+  return { ...snapshot, sourceRevision: JSON.stringify(source) ?? '' }
+}
+
+function baseSnapshot(item: Pick<DbHandoverItem, 'kind' | 'refId'>): DbHandoverSnapshot {
   if (item.kind === 'FUND') {
-    const pendingIds = db.transactions.filter((transaction) => transaction.fundId === item.refId && PENDING_STATUSES.includes(transaction.status)).map((transaction) => transaction.id)
+    const pendingIds = db.transactions.filter((transaction) => transaction.fundId === item.refId && PENDING_STATUSES.includes(transaction.status)).map((transaction) => transaction.id).toSorted()
     return { kind: 'FUND', balance: fundBalance(item.refId), pendingIds }
   }
   if (item.kind === 'TASK') return { kind: 'TASK', ownerId: db.tasks.find((task) => task.id === item.refId)?.ownerId ?? '' }
@@ -444,7 +502,7 @@ function driftNote(item: DbHandoverItem, next: DbHandoverSnapshot, clubId: strin
 }
 
 function resetItem(item: DbHandoverItem, status: HandoverItemStatus, note: string, snapshot: DbHandoverSnapshot) {
-  Object.assign(item, { status, note, snapshot, confirmedBy: null, confirmedAt: null, eventLead: null, substitute: null })
+  Object.assign(item, { status, note, snapshot, confirmedBy: null, confirmedByName: null, confirmedAt: null, eventLead: null, substitute: null })
   item.version += 1
 }
 
@@ -458,6 +516,9 @@ function refreshItem(item: DbHandoverItem, clubId: string) {
   if (item.status === 'RESOLVED') return resetItem(item, 'PENDING', 'Mục này cần bàn giao trở lại.', next)
   const drift = item.status === 'CONFIRMED' ? driftNote(item, next, clubId) : null
   if (drift !== null) return resetItem(item, 'PENDING', drift, next)
+  if (item.status === 'CONFIRMED' && JSON.stringify(item.snapshot) !== JSON.stringify(next)) {
+    return resetItem(item, 'PENDING', 'Dữ liệu nguồn đã thay đổi. Hãy xem lại thông tin mới nhất.', next)
+  }
   // Mục chờ xác nhận cũng tăng version khi số liệu đổi, để người bấm xác nhận theo số liệu cũ nhận 409.
   if (JSON.stringify(item.snapshot) !== JSON.stringify(next)) {
     item.snapshot = next
@@ -469,6 +530,7 @@ function refreshItem(item: DbHandoverItem, clubId: string) {
 export function syncHandoverItems(handover: DbHandover): void {
   if (handover.status !== 'OPEN') return
   const items = handoverItemsOf(handover.id)
+  const before = JSON.stringify(items.map((item) => [item.id, item.version]))
   const known = new Set(items.map((item) => `${item.kind}|${item.refId}`))
   for (const target of handoverTargets(handover)) {
     if (known.has(`${target.kind}|${target.refId}`)) continue
@@ -487,6 +549,7 @@ export function syncHandoverItems(handover: DbHandover): void {
     })
   }
   for (const item of items) refreshItem(item, handover.clubId)
+  if (before !== JSON.stringify(handoverItemsOf(handover.id).map((item) => [item.id, item.version]))) handover.version += 1
 }
 
 export function handoverCounts(handoverId: string): HandoverCounts {
@@ -526,11 +589,11 @@ export function isEligibleBoardAppointee(userId: string, handover: DbHandover): 
 
 const termOf = (termId: string) => db.terms.find((term) => term.id === termId) as DbTerm
 
-/** Ngày theo thực tế (quyết định 11/11): nhiệm kỳ cũ kết thúc hôm qua nhưng không trước ngày bắt đầu, nhiệm kỳ mới bắt đầu hôm nay. */
-function completionDates(fromTerm: DbTerm): { fromTermEndOn: string; toTermStartOn: string } {
+/** Nhiệm kỳ cũ kết thúc hôm qua, nhiệm kỳ mới bắt đầu hôm nay; điều kiện ngày được kiểm tra trước khi hoàn tất. */
+function completionDates(): { fromTermEndOn: string; toTermStartOn: string } {
   const today = vnToday()
   const yesterday = shiftDate(today, -1)
-  return { fromTermEndOn: yesterday < fromTerm.startOn ? fromTerm.startOn : yesterday, toTermStartOn: today }
+  return { fromTermEndOn: yesterday, toTermStartOn: today }
 }
 
 /** Chức vụ thường trực còn mở của CLB, kể cả chức hết hạn cùng nhiệm kỳ đang được giữ tới khi bàn giao xong (BR-TERM-02). */
@@ -540,7 +603,6 @@ const leadReplacementsOf = (handover: DbHandover) =>
   handoverItemsOf(handover.id).filter((item) => item.kind === 'EVENT' && item.status === 'CONFIRMED' && item.eventLead?.action === 'REPLACE')
 
 export function completionPreview(handover: DbHandover): HandoverCompletionPreview {
-  const fromTerm = termOf(handover.fromTermId)
   const toTerm = termOf(handover.toTermId)
   const plan = resolvedPlan(toTerm)
   const departmentOf = (id: string | null) => db.departments.find((department) => department.id === id)
@@ -558,7 +620,7 @@ export function completionPreview(handover: DbHandover): HandoverCompletionPrevi
       from: item.snapshot.kind === 'EVENT' && item.snapshot.leadId ? personRef(item.snapshot.leadId) : null,
       to: personRef(item.eventLead?.userId ?? ''),
     })),
-    ...completionDates(fromTerm),
+    ...completionDates(),
   }
 }
 
@@ -567,12 +629,15 @@ export function completeHandover(handover: DbHandover, actorId: string): void {
   const clubId = handover.clubId
   const fromTerm = termOf(handover.fromTermId)
   const toTerm = termOf(handover.toTermId)
-  const { fromTermEndOn, toTermStartOn } = completionDates(fromTerm)
+  const { fromTermEndOn, toTermStartOn } = completionDates()
   const plan = resolvedPlan(toTerm)
   const replacements = leadReplacementsOf(handover)
   const closedDepartments = activeDepartmentsOf(clubId).map((department) => ({ id: department.id, name: department.name }))
 
-  endPositions((position) => position.clubId === clubId && STANDING_ROLES.includes(position.role), { reason: `Kết thúc ${fromTerm.name}`, handoverOn: toTermStartOn, actorId, expired: true })
+  endPositions((position) => position.clubId === clubId && position.termId === fromTerm.id && STANDING_ROLES.includes(position.role), { reason: `Kết thúc ${fromTerm.name}`, handoverOn: toTermStartOn, actorId, expired: true })
+
+  const historicalTerm = { ...fromTerm, status: 'CLOSED' as const, endOn: fromTermEndOn, closedDepartments }
+  fromTerm.history = { overview: { ...structuredClone(termOverview(historicalTerm)), capturedAt: nowIso() }, ledger: structuredClone(historyLedger(historicalTerm)) }
 
   // BR-TERM-04: ban bị bỏ chuyển Đã đóng; ban giữ lại vẫn là bản ghi cũ; ban mới thuộc nhiệm kỳ mới.
   for (const entry of plan) {
@@ -581,8 +646,7 @@ export function completeHandover(handover: DbHandover, actorId: string): void {
       Object.assign(department, { status: 'CLOSED' as const, closedOn: toTermStartOn, closeReason: `Bỏ khi chuyển sang ${toTerm.name}` })
       department.version += 1
     } else if (department) {
-      if (department.name === entry.name && department.description === entry.description) continue
-      Object.assign(department, { name: entry.name, description: entry.description })
+      Object.assign(department, { name: entry.name, description: entry.description, termId: toTerm.id })
       department.version += 1
     } else {
       db.departments.push({
@@ -601,7 +665,7 @@ export function completeHandover(handover: DbHandover, actorId: string): void {
   }
 
   const granted = handover.appointments.map((appointment) =>
-    grantPosition({ userId: appointment.userId, clubId, role: appointment.role, scopeId: appointment.departmentId ?? clubId, assignedBy: actorId, startOn: toTermStartOn, endOn: toTerm.endOn }),
+    grantPosition({ userId: appointment.userId, clubId, role: appointment.role, termId: toTerm.id, scopeId: appointment.departmentId ?? clubId, assignedBy: actorId, startOn: toTermStartOn, endOn: toTerm.endOn }),
   )
 
   for (const item of replacements) {
@@ -613,7 +677,7 @@ export function completeHandover(handover: DbHandover, actorId: string): void {
   fromTerm.version += 1
   Object.assign(toTerm, { status: 'RUNNING' as const, startOn: toTermStartOn, departmentPlan: null })
   toTerm.version += 1
-  Object.assign(handover, { status: 'COMPLETED' as const, completedAt: nowIso(), completedBy: actorId })
+  Object.assign(handover, { status: 'COMPLETED' as const, completedAt: nowIso(), completedBy: actorId, completedByName: personRef(actorId).fullName })
   handover.version += 1
 
   const members = db.memberships.filter((membership) => membership.clubId === clubId && canAccessClub(membership.userId, clubId)).map((membership) => membership.userId)

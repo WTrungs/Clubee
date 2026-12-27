@@ -17,6 +17,7 @@ const membership = (userId: string) => {
 
 /** Ban chủ nhiệm u-anh mở bàn giao; ban chủ nhiệm mới gồm u-linh (Chủ nhiệm) và u-mai tái đắc cử Thủ quỹ. */
 async function openHandover(): Promise<Handover> {
+  for (const task of db.tasks) { if (task.clubId === 'c-guitar' && task.scopeType === 'DEPARTMENT') { task.scopeType = 'CLUB'; task.scopeId = task.clubId } }
   signInAs('u-anh')
   const next = await termRepository.create('c-guitar', { name: 'Nhiệm kỳ 2027–2028', startOn: vnDate(301), endOn: vnDate(665) })
   const started = await termRepository.startHandover('c-guitar', { fromTermId: 't-guitar-2026', toTermId: next.id })
@@ -26,7 +27,7 @@ async function openHandover(): Promise<Handover> {
       { role: 'TREASURER', departmentId: null, userId: 'u-mai' },
     ],
     version: started.version,
-  })
+  }).then((saved) => termRepository.handover('c-guitar', saved.id))
 }
 
 const list = (handoverId: string, kind?: HandoverItemKind) => termRepository.items('c-guitar', handoverId, { kind, size: 200 }).then((page) => page.content)
@@ -38,7 +39,7 @@ const byTitle = (items: HandoverItem[], title: string) => {
 const confirm = (handoverId: string, items: ItemConfirmationRequest[]) => termRepository.confirmItems('c-guitar', handoverId, { items })
 
 describe('handover catalog (FR-TERM-04)', () => {
-  it('lists open funds, events that are not draft, closed or cancelled, and unfinished department tasks', async () => {
+  it('lists open funds, events that are not draft, closed or cancelled, and unfinished club tasks', async () => {
     const handover = await openHandover()
 
     const funds = await list(handover.id, 'FUND')
@@ -56,7 +57,7 @@ describe('handover catalog (FR-TERM-04)', () => {
     expect(byTitle(events, eventName('e-busking')).event).toMatchObject({ lead: null, needsLeadDecision: false })
 
     const tasks = await list(handover.id, 'TASK')
-    const expected = db.tasks.filter((task) => task.clubId === 'c-guitar' && task.scopeType === 'DEPARTMENT' && task.status !== 'DONE' && task.status !== 'CANCELLED')
+    const expected = db.tasks.filter((task) => task.clubId === 'c-guitar' && task.scopeType === 'CLUB' && task.status !== 'DONE' && task.status !== 'CANCELLED')
     expect(tasks.map((item) => item.title).toSorted()).toEqual(expected.map((task) => task.title).toSorted())
     expect(tasks[0]?.task).toMatchObject({ owner: { id: expect.any(String) }, assigner: { id: expect.any(String) } })
 
@@ -80,7 +81,7 @@ describe('handover catalog (FR-TERM-04)', () => {
     const handover = await openHandover()
     signInAs('u-ha')
     expect((await fail(list(handover.id)))?.status).toBe(403)
-    const current = (await termRepository.list('c-guitar')).find((term) => term.status === 'HANDING_OVER')
+    const current = await termRepository.getDetail('c-guitar', handover.fromTerm.id)
     expect(current?.handoverProgress).toEqual({ pending: handover.counts.pending, confirmed: 0 })
 
     signInAs('u-anh')
@@ -115,7 +116,7 @@ describe('confirming handover items (FR-TERM-05, NFR-REL-03)', () => {
     if (!other) throw new Error('Thiếu quỹ sự kiện')
     membership('u-mai').status = 'ON_LEAVE'
     expect((await fail(confirm(handover.id, [{ itemId: other.id, version: other.version }])))?.status).toBe(403)
-    expect((await termRepository.handover('c-guitar', handover.id)).allowedActions).toEqual([])
+    expect((await fail(termRepository.handover('c-guitar', handover.id)))?.status).toBe(403)
   })
 
   it('confirms all or nothing: one stale item fails the whole batch with 409', async () => {
@@ -152,12 +153,14 @@ describe('confirming handover items (FR-TERM-05, NFR-REL-03)', () => {
     expect(drifted).toMatchObject({ status: 'PENDING', confirmedBy: null, version: general.version + 2 })
     expect(drifted?.note).toMatch(/^Số dư đổi từ .+ đ thành .+ đ sau khi xác nhận\.$/)
 
-    // Khoản chờ bớt đi (bị từ chối) thì không cần xác nhận lại; có khoản chờ mới thì cần.
+    // Khoản chờ giảm hoặc tăng đều làm thay đổi dữ liệu nguồn và phải xác nhận lại.
     await confirm(handover.id, [{ itemId: drifted.id, version: drifted.version }])
     const proposed = db.transactions.find((transaction) => transaction.fundId === 'fund-c-guitar' && transaction.status === 'PROPOSED')
     if (!proposed) throw new Error('Thiếu khoản chờ duyệt trong seed')
     proposed.status = 'REJECTED'
-    expect(byTitle(await list(handover.id, 'FUND'), 'Quỹ chung')).toMatchObject({ status: 'CONFIRMED', fund: { pendingCount: 0 } })
+    const reduced = byTitle(await list(handover.id, 'FUND'), 'Quỹ chung')
+    expect(reduced).toMatchObject({ status: 'PENDING', confirmedBy: null, confirmedAt: null, substitute: null, fund: { pendingCount: 0 }, version: drifted.version + 2 })
+    await confirm(handover.id, [{ itemId: reduced.id, version: reduced.version }])
     db.transactions.push({ ...approved, id: 'tx-new-proposal', status: 'PROPOSED', posterId: null, postedAt: null, occurredOn: null })
     const again = byTitle(await list(handover.id, 'FUND'), 'Quỹ chung')
     expect(again).toMatchObject({ status: 'PENDING', note: 'Có thêm 1 khoản chờ duyệt hoặc chờ ghi sổ sau khi xác nhận.' })
@@ -255,7 +258,7 @@ describe('confirming handover items (FR-TERM-05, NFR-REL-03)', () => {
     const saved = await confirm(handover.id, requests)
     expect(saved.counts).toMatchObject({ pending: 0, confirmed: items.length })
     expect(saved.blockers.some((blocker) => blocker.includes('mục bàn giao'))).toBe(false)
-    expect((await termRepository.list('c-guitar')).find((term) => term.status === 'HANDING_OVER')?.handoverProgress).toEqual({ pending: 0, confirmed: items.length })
+    expect((await termRepository.getDetail('c-guitar', handover.fromTerm.id)).handoverProgress).toEqual({ pending: 0, confirmed: items.length })
   })
 
   it('rejects empty or foreign confirmations with 400', async () => {

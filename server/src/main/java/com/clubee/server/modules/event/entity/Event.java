@@ -143,6 +143,10 @@ public class Event extends BaseEntity {
 		this.rejectionReason = null;
 	}
 
+	public void transferLead(UUID accountId) {
+		this.leadAccountId = java.util.Objects.requireNonNull(accountId);
+	}
+
 	public void reject(UUID approverId, String reason) {
 		this.status = EventStatus.DRAFT;
 		this.approverId = approverId;

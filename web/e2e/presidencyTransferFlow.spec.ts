@@ -8,7 +8,7 @@ test('Thành viên gửi yêu cầu và admin chuyển quyền chủ nhiệm', a
     const fixtures: typeof import('../src/api/mocks/presidencyTransferFixtures.ts') = await import(path)
     fixtures.preparePresidencyTransferFixture()
   })
-  await page.getByRole('button', { name: /CLB Guitar Sinh viên/ }).click()
+  await page.getByRole('main').getByRole('button', { name: /^CLB Guitar Sinh viên/ }).click()
   await page.getByRole('button', { name: 'Gửi yêu cầu chuyển quyền', exact: true }).click()
   const request = page.getByRole('dialog', { name: 'Yêu cầu chuyển quyền chủ nhiệm' })
   await request.getByRole('textbox', { name: 'Lý do' }).fill('Khôi phục điều hành CLB')
@@ -31,7 +31,7 @@ test('Thành viên gửi yêu cầu và admin chuyển quyền chủ nhiệm', a
 
 test('Yêu cầu bị chặn khi người giữ quyền vẫn đăng nhập trong 30 ngày', async ({ page }) => {
   await loginAs(page, 'ha.le@demo.test')
-  await page.getByRole('button', { name: /CLB Guitar Sinh viên/ }).click()
+  await page.getByRole('main').getByRole('button', { name: /^CLB Guitar Sinh viên/ }).click()
   await page.getByRole('button', { name: 'Gửi yêu cầu chuyển quyền', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Yêu cầu chuyển quyền chủ nhiệm' })
   await dialog.getByRole('textbox', { name: 'Lý do' }).fill('Khôi phục điều hành CLB')

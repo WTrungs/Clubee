@@ -21,6 +21,7 @@ const substitute = (handoverId: string, items: HandoverItem[], reason = 'Thủ q
 
 /** Ban chủ nhiệm u-anh mở bàn giao; ban chủ nhiệm mới gồm u-linh (Chủ nhiệm) và u-mai tái đắc cử Thủ quỹ. */
 async function openHandover(): Promise<Handover> {
+  for (const task of db.tasks) { if (task.clubId === 'c-guitar' && task.scopeType === 'DEPARTMENT') { task.scopeType = 'CLUB'; task.scopeId = task.clubId } }
   signInAs('u-anh')
   const next = await termRepository.create('c-guitar', { name: 'Nhiệm kỳ 2027–2028', startOn: vnDate(301), endOn: vnDate(665) })
   const started = await termRepository.startHandover('c-guitar', { fromTermId: 't-guitar-2026', toTermId: next.id })
@@ -30,7 +31,7 @@ async function openHandover(): Promise<Handover> {
       { role: 'TREASURER', departmentId: null, userId: 'u-mai' },
     ],
     version: started.version,
-  })
+  }).then((saved) => termRepository.handover('c-guitar', saved.id))
 }
 
 const advance = () => {

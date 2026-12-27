@@ -10,6 +10,7 @@ import type {
   EventLeadDecisionRequest,
   Handover,
   HandoverAction,
+  HandoverManagement,
   HandoverAssetsInfo,
   HandoverItem,
   HandoverItemKind,
@@ -18,7 +19,7 @@ import type {
   StartHandoverRequest,
   SubstituteConfirmRequest,
 } from '@/features/term/model/handoverTypes'
-import type { CreateTermRequest, DepartmentPlanEntryRequest, ExtendTermRequest, Term, TermAction, TermStatus, UpdateTermRequest } from '@/features/term/model/termTypes'
+import type { CreateTermRequest, DepartmentPlanEntryRequest, ExtendTermRequest, Term, TermAction, TermListItem, TermStatus, UpdateTermRequest } from '@/features/term/model/termTypes'
 import { REASON_MAX, REASON_MIN } from '@/shared/lib/reasonRules'
 import { termExtensionProblem } from '@/shared/lib/termExtensionRules'
 import { db, type DbAppointment, type DbHandover, type DbHandoverItem, type DbPlanEntry, type DbTerm } from '../db'
@@ -33,6 +34,7 @@ import { can, forbidden } from '../mockAccess'
 import { BOARD_ROLES, currentTermOf, positionHolderOf, positionTitles, STANDING_ROLES } from '../mockPermissions'
 import { isTaskOverdue } from '../mockScopes'
 import {
+  historyLedger,
   activeDepartmentsOf,
   appointmentProblem,
   canViewHandover,
@@ -90,6 +92,7 @@ function termActions(term: DbTerm, viewerId: string, handover: DbHandover | unde
     ...(preparing && managesTerms('TERM-03') && currentTermOf(term.clubId)?.status === 'RUNNING' ? (['START_HANDOVER'] as const) : []),
     ...(term.status === 'RUNNING' && managesTerms('TERM-02') ? (['EXTEND'] as const) : []),
     ...(handover && canViewHandover(viewerId, handover) ? (['VIEW_HANDOVER'] as const) : []),
+    ...(handover?.status === 'OPEN' && managesTerms('TERM-03') ? (['EDIT_APPOINTMENTS'] as const) : []),
   ]
 }
 
@@ -116,7 +119,7 @@ function toTerm(term: DbTerm, viewerId: string): Term {
       fromEndOn: extension.fromEndOn,
       toEndOn: extension.toEndOn,
       reason: extension.reason,
-      extendedBy: personRef(extension.by),
+      extendedBy: { id: extension.by, fullName: extension.actorName },
       extendedAt: extension.at,
       movedPositions: extension.movedPositions,
     })),
@@ -139,8 +142,16 @@ function handoverActions(handover: DbHandover, viewerId: string): HandoverAction
     ...(managesTerms ? (['EDIT_APPOINTMENTS'] as const) : []),
     ...(isEligibleBoardAppointee(viewerId, handover) ? (['CONFIRM'] as const) : []),
     ...(canSubstitute(viewerId, handover) ? (['SUBSTITUTE_CONFIRM'] as const) : []),
-    ...(managesTerms ? (['COMPLETE'] as const) : []),
+    ...(can(viewerId, handover.clubId, 'TERM-05') ? (['COMPLETE'] as const) : []),
   ]
+}
+
+function toManagement(handover: DbHandover, viewerId: string): HandoverManagement {
+  const full = toHandover(handover, viewerId)
+  return { id: full.id, fromTerm: full.fromTerm, toTerm: full.toTerm, status: full.status, appointments: full.appointments,
+    departmentOptions: full.departmentOptions, version: full.version,
+    allowedActions: [...(can(viewerId, handover.clubId, 'TERM-03') && handover.status === 'OPEN' ? ['EDIT_APPOINTMENTS' as const] : []),
+      ...(canViewHandover(viewerId, handover) ? ['VIEW_HANDOVER' as const] : [])] }
 }
 
 function toHandover(handover: DbHandover, viewerId: string): Handover {
@@ -155,9 +166,9 @@ function toHandover(handover: DbHandover, viewerId: string): Handover {
     toTerm: termSummary(toTerm),
     status: handover.status,
     startedAt: handover.startedAt,
-    startedBy: personRef(handover.startedBy),
+    startedBy: { id: handover.startedBy, fullName: handover.startedByName },
     completedAt: handover.completedAt,
-    completedBy: handover.completedBy ? personRef(handover.completedBy) : null,
+    completedBy: handover.completedBy ? { id: handover.completedBy, fullName: handover.completedByName ?? personRef(handover.completedBy).fullName } : null,
     appointments: handover.appointments.map((appointment) => {
       const problem = open ? appointmentProblem(appointment, handover) : null
       const known = options.find((option) => option.id === appointment.departmentId)
@@ -230,7 +241,8 @@ function toHandoverItem(item: DbHandoverItem, viewer: ItemViewer): HandoverItem 
     assets: item.kind === 'ASSETS' ? handoverAssetsInfo(item.refId) : null,
     task: task
       ? {
-          departmentName: db.departments.find((department) => department.id === task.scopeId)?.name ?? '',
+          scopeType: 'CLUB',
+          scopeName: db.clubs.find((club) => club.id === task.clubId)?.name ?? 'CLB',
           owner: personRef(task.ownerId),
           assigner: personRef(task.assignerId),
           status: task.status,
@@ -246,19 +258,18 @@ function toHandoverItem(item: DbHandoverItem, viewer: ItemViewer): HandoverItem 
           lead: leadId ? personRef(leadId) : null,
           openTaskCount: db.tasks.filter(
             (candidate) =>
-              candidate.scopeType === 'SUBCOMMITTEE' &&
-              candidate.status !== 'DONE' &&
-              candidate.status !== 'CANCELLED' &&
-              db.subcommittees.some((subcommittee) => subcommittee.id === candidate.scopeId && subcommittee.eventId === event.id),
+              candidate.clubId === event.clubId && candidate.status !== 'DONE' && candidate.status !== 'CANCELLED' &&
+              ((candidate.scopeType === 'EVENT' && candidate.scopeId === event.id) ||
+              (candidate.scopeType === 'SUBCOMMITTEE' && db.subcommittees.some((subcommittee) => subcommittee.id === candidate.scopeId && subcommittee.eventId === event.id))),
           ).length,
           needsLeadDecision: needsLeadDecision(item),
         }
       : null,
-    eventLead: item.eventLead ? { action: item.eventLead.action, person: personRef(item.eventLead.userId) } : null,
+    eventLead: item.eventLead ? { action: item.eventLead.action, person: { id: item.eventLead.userId, fullName: item.eventLead.fullName ?? personRef(item.eventLead.userId).fullName } } : null,
     note: item.note,
-    confirmedBy: item.confirmedBy ? personRef(item.confirmedBy) : null,
+    confirmedBy: item.confirmedBy ? { id: item.confirmedBy, fullName: item.confirmedByName ?? personRef(item.confirmedBy).fullName } : null,
     confirmedAt: item.confirmedAt,
-    substitute: item.substitute ? { by: personRef(item.substitute.by), reason: item.substitute.reason } : null,
+    substitute: item.substitute ? { by: { id: item.substitute.by, fullName: item.confirmedByName ?? personRef(item.substitute.by).fullName }, reason: item.substitute.reason } : null,
     actionRequired: viewer.userId !== null && handoverItemNeedsAction(viewer.userId, item),
     allowedActions: [...(viewer.canConfirm && confirmable ? (['CONFIRM'] as const) : []), ...(viewer.canSubstitute && substitutable(item) ? (['SUBSTITUTE_CONFIRM'] as const) : [])],
     version: item.version,
@@ -381,6 +392,7 @@ function planFromRequest(term: DbTerm, body: unknown): { plan: DbPlanEntry[]; er
       return
     }
     const row = value as Partial<DepartmentPlanEntryRequest>
+    if (typeof row.dropped !== 'boolean') errors.push({ field: at('dropped'), message: 'Chọn giữ hoặc bỏ ban.' })
     const departmentId = typeof row.departmentId === 'string' ? row.departmentId : null
     const department = departmentId === null ? undefined : active.get(departmentId)
     if (departmentId !== null && !department) {
@@ -405,7 +417,7 @@ function planFromRequest(term: DbTerm, body: unknown): { plan: DbPlanEntry[]; er
     const description = text(row.description)
     if (name.length < PLAN_NAME_MIN || name.length > PLAN_NAME_MAX) errors.push({ field: at('name'), message: `Tên ban cần từ ${PLAN_NAME_MIN} đến ${PLAN_NAME_MAX} ký tự.` })
     if (description.length > PLAN_DESCRIPTION_MAX) errors.push({ field: at('description'), message: `Mô tả tối đa ${PLAN_DESCRIPTION_MAX} ký tự.` })
-    const id = department ? planEntryIdOf(department.id) : row.id && ownNewIds.has(row.id) ? row.id : newId('pe')
+    const id = department ? planEntryIdOf(department.id) : row.id && ownNewIds.has(row.id) && !rowOf.has(row.id) ? row.id : newId('pe')
     // Ban đã có: chỉ lưu phần người dùng thật sự sửa, phần giống hiện tại để trống cho kế hoạch theo Cơ cấu.
     const entry: DbPlanEntry = department
       ? { id, departmentId: department.id, name: name === department.name ? null : name, description: description === department.description ? null : description, dropped: false }
@@ -430,6 +442,23 @@ function planFromRequest(term: DbTerm, body: unknown): { plan: DbPlanEntry[]; er
 const handoverClosed = () => problem(422, 'Phiên bàn giao đã hoàn tất, không sửa được nữa.', 'HANDOVER_CLOSED')
 
 export const termHandlers = [
+  http.get(API + '/clubs/:clubId/terms/:termId/ledger', async ({ params, request }) => {
+    await networkDelay()
+    const user = currentUser()
+    if (!user.ok) return user.response
+    const clubId = String(params.clubId)
+    if (!canAccessClub(user.value.id, clubId)) return notMember()
+    const term = db.terms.find((row) => row.id === params.termId && row.clubId === clubId)
+    if (!term) return problem(404, 'Không tìm thấy nhiệm kỳ.', 'TERM_NOT_FOUND')
+    if (term.status === 'PREPARING') return problem(422, 'Nhiệm kỳ chưa bắt đầu.', 'TERM_NOT_STARTED')
+    if (term.status === 'CLOSED' && !term.history) return problem(422, 'Nhiệm kỳ này chưa có snapshot lịch sử đáng tin cậy.', 'TERM_HISTORY_UNAVAILABLE')
+    const url = new URL(request.url)
+    const page = Number(url.searchParams.get('page') ?? 0)
+    const size = Number(url.searchParams.get('size') ?? 50)
+    if (!Number.isInteger(page) || page < 0 || !Number.isInteger(size) || size < 1 || size > 200) return problem(400, 'Phân trang không hợp lệ.', 'VALIDATION')
+    const rows = term.history?.ledger ?? historyLedger(term)
+    return HttpResponse.json({ content: rows.slice(page * size, (page + 1) * size), page, size, totalElements: rows.length, totalPages: Math.ceil(rows.length / size) })
+  }),
   http.get(`${API}/clubs/:clubId/terms`, async ({ params }) => {
     await networkDelay()
     const user = currentUser()
@@ -438,9 +467,29 @@ export const termHandlers = [
     if (!canAccessClub(user.value.id, clubId)) return notMember()
     const terms = db.terms
       .filter((term) => term.clubId === clubId)
-      .toSorted((a, b) => LIST_ORDER[a.status] - LIST_ORDER[b.status] || b.startOn.localeCompare(a.startOn))
-      .map((term) => toTerm(term, user.value.id))
+      .toSorted((a, b) => LIST_ORDER[a.status] - LIST_ORDER[b.status] || b.startOn.localeCompare(a.startOn) || a.id.localeCompare(b.id))
+      .map((term): TermListItem => ({
+        ...termSummary(term),
+        version: term.version,
+        allowedActions: [
+          ...termActions(term, user.value.id, handoverOfTerm(term.id)),
+          ...(term.status !== 'CLOSED' ? ['VIEW_DETAILS' as const] : []),
+          ...(term.status !== 'PREPARING' ? ['VIEW_OVERVIEW' as const] : []),
+        ],
+      }))
     return HttpResponse.json(terms)
+  }),
+
+  http.get(`${API}/clubs/:clubId/terms/:termId`, async ({ params }) => {
+    await networkDelay()
+    const user = currentUser()
+    if (!user.ok) return user.response
+    const clubId = String(params.clubId)
+    if (!canAccessClub(user.value.id, clubId)) return notMember()
+    const term = db.terms.find((candidate) => candidate.clubId === clubId && candidate.id === params.termId)
+    if (!term) return problem(404, 'Không tìm thấy nhiệm kỳ.', 'TERM_NOT_FOUND')
+    if (term.status === 'CLOSED') return problem(422, 'Chi tiết nhiệm kỳ ở trạng thái này chưa được hỗ trợ.', 'TERM_DETAILS_UNAVAILABLE')
+    return HttpResponse.json(toTerm(term, user.value.id))
   }),
 
   http.post(`${API}/clubs/:clubId/terms`, async ({ request, params }) => {
@@ -485,6 +534,9 @@ export const termHandlers = [
     if (!term) return problem(404, 'Không tìm thấy nhiệm kỳ.', 'TERM_NOT_FOUND')
     if (!can(user.value.id, clubId, 'TERM-01')) return boardOnly(clubId, 'sửa nhiệm kỳ', 'TERM-01')
     const body = (await request.json()) as Partial<UpdateTermRequest>
+    if (!Number.isSafeInteger(body.version) || (body.version ?? -1) < 0) {
+      return problem(400, 'Version nhiệm kỳ phải là số nguyên không âm.', 'VALIDATION', [{ field: 'version', message: 'Version nhiệm kỳ phải là số nguyên không âm.' }])
+    }
     if (body.version !== term.version) return problem(409, 'Nhiệm kỳ vừa được người khác cập nhật. Tải lại để xem thông tin mới nhất.', 'VERSION_CONFLICT')
     if (term.status !== 'PREPARING') return problem(422, 'Chỉ sửa được nhiệm kỳ đang chuẩn bị.', 'TERM_NOT_EDITABLE')
     const name = body.name === undefined ? term.name : text(body.name)
@@ -512,6 +564,7 @@ export const termHandlers = [
     const term = db.terms.find((candidate) => candidate.id === params.termId && candidate.clubId === clubId)
     if (!term) return problem(404, 'Không tìm thấy nhiệm kỳ.', 'TERM_NOT_FOUND')
     if (term.status === 'PREPARING') return problem(422, 'Nhiệm kỳ chưa bắt đầu nên chưa có gì để tra cứu.', 'TERM_NOT_STARTED')
+    if (term.status === 'CLOSED' && !term.history) return problem(422, 'Nhiệm kỳ này chưa có snapshot lịch sử đáng tin cậy.', 'TERM_HISTORY_UNAVAILABLE')
     return HttpResponse.json(termOverview(term))
   }),
 
@@ -524,7 +577,12 @@ export const termHandlers = [
     const term = db.terms.find((candidate) => candidate.id === params.termId && candidate.clubId === clubId)
     if (!term) return problem(404, 'Không tìm thấy nhiệm kỳ.', 'TERM_NOT_FOUND')
     if (!can(user.value.id, clubId, 'TERM-02')) return boardOnly(clubId, 'gia hạn nhiệm kỳ', 'TERM-02')
-    const body = (await request.json()) as Partial<ExtendTermRequest>
+    const input: unknown = await request.json()
+    if (!input || typeof input !== 'object' || Array.isArray(input)) return problem(400, 'Thông tin gia hạn chưa hợp lệ.', 'VALIDATION')
+    const body = input as Partial<ExtendTermRequest>
+    if (!Number.isSafeInteger(body.version) || (body.version ?? -1) < 0) {
+      return problem(400, 'Thông tin gia hạn chưa hợp lệ.', 'VALIDATION', [{ field: 'version', message: 'Thiếu phiên bản dữ liệu hợp lệ.' }])
+    }
     if (body.version !== term.version) return problem(409, 'Nhiệm kỳ vừa được người khác cập nhật. Tải lại để xem ngày kết thúc mới nhất.', 'VERSION_CONFLICT')
     if (term.status !== 'RUNNING') {
       const detail = term.status === 'HANDING_OVER' ? 'Nhiệm kỳ đang bàn giao nên không gia hạn được nữa.' : 'Chỉ gia hạn được nhiệm kỳ đang chạy.'
@@ -566,13 +624,14 @@ export const termHandlers = [
       status: 'OPEN',
       startedAt: nowIso(),
       startedBy: user.value.id,
+      startedByName: personRef(user.value.id).fullName,
       completedAt: null,
       completedBy: null,
       appointments: [],
       version: 1,
     }
     db.handovers.push(handover)
-    return HttpResponse.json(toHandover(handover, user.value.id), { status: 201 })
+    return HttpResponse.json(toManagement(handover, user.value.id), { status: 201 })
   }),
 
   http.get(`${API}/clubs/:clubId/handovers/:handoverId`, async ({ params }) => {
@@ -589,6 +648,42 @@ export const termHandlers = [
     return HttpResponse.json(toHandover(handover, user.value.id))
   }),
 
+  http.get(`${API}/clubs/:clubId/handovers/:handoverId/appointments`, async ({ params }) => {
+    await networkDelay()
+    const user = currentUser()
+    if (!user.ok) return user.response
+    const clubId = String(params.clubId)
+    if (!canAccessClub(user.value.id, clubId)) return notMember()
+    if (!can(user.value.id, clubId, 'TERM-03')) return boardOnly(clubId, 'ghi kết quả bầu', 'TERM-03')
+    const handover = findHandover(params)
+    if (!handover) return problem(404, 'Không tìm thấy phiên bàn giao.', 'HANDOVER_NOT_FOUND')
+    return HttpResponse.json(toManagement(handover, user.value.id))
+  }),
+
+  http.get(`${API}/clubs/:clubId/handovers/:handoverId/appointmentCandidates`, async ({ params, request }) => {
+    await networkDelay()
+    const user = currentUser()
+    if (!user.ok) return user.response
+    const clubId = String(params.clubId)
+    if (!canAccessClub(user.value.id, clubId)) return notMember()
+    if (!can(user.value.id, clubId, 'TERM-03')) return boardOnly(clubId, 'ghi kết quả bầu', 'TERM-03')
+    const handover = findHandover(params)
+    if (!handover) return problem(404, 'Không tìm thấy phiên bàn giao.', 'HANDOVER_NOT_FOUND')
+    const url = new URL(request.url)
+    const options = keptDepartmentOptions(db.terms.find((term) => term.id === handover.toTermId) as DbTerm)
+    const departmentId = url.searchParams.get('departmentId')
+    if (departmentId !== null && !options.some((option) => option.id === departmentId)) return problem(400, 'Ban không hợp lệ.', 'VALIDATION')
+    const q = url.searchParams.get('q')?.trim().toLowerCase() ?? ''
+    const rows = db.memberships.filter((member) => member.clubId === clubId && member.status === 'ACTIVE' && (departmentId === null || member.departmentId === departmentId))
+      .map((member) => ({ person: personRef(member.userId), department: options.find((option) => option.id === member.departmentId) ?? null }))
+      .filter((member) => member.person.fullName.toLowerCase().includes(q))
+      .toSorted((a, b) => a.person.fullName.localeCompare(b.person.fullName) || a.person.id.localeCompare(b.person.id))
+    const page = Number(url.searchParams.get('page') ?? 0)
+    const size = Number(url.searchParams.get('size') ?? 50)
+    if (!Number.isSafeInteger(page) || page < 0 || !Number.isSafeInteger(size) || size < 1 || size > 200) return problem(400, 'Phân trang không hợp lệ.', 'VALIDATION')
+    return HttpResponse.json({ content: rows.slice(page * size, (page + 1) * size), page, size, totalElements: rows.length, totalPages: Math.ceil(rows.length / size) })
+  }),
+
   http.put(`${API}/clubs/:clubId/handovers/:handoverId/appointments`, async ({ request, params }) => {
     await networkDelay()
     const user = writer(request)
@@ -599,6 +694,7 @@ export const termHandlers = [
     if (!handover) return problem(404, 'Không tìm thấy phiên bàn giao.', 'HANDOVER_NOT_FOUND')
     if (!can(user.value.id, clubId, 'TERM-03')) return boardOnly(clubId, 'ghi kết quả bầu', 'TERM-03')
     const body = (await request.json()) as Partial<SaveAppointmentsRequest>
+    if (!Number.isSafeInteger(body.version) || (body.version ?? -1) < 0) return problem(400, 'Version không hợp lệ.', 'VALIDATION')
     if (body.version !== handover.version) return problem(409, 'Phiên bàn giao vừa được người khác cập nhật. Tải lại để xem bản mới nhất.', 'VERSION_CONFLICT')
     if (handover.status !== 'OPEN') return handoverClosed()
     const { appointments, errors } = appointmentsFromRequest(handover, body.appointments)
@@ -620,7 +716,7 @@ export const termHandlers = [
         actorId: user.value.id,
       })
     }
-    return HttpResponse.json(toHandover(handover, user.value.id))
+    return HttpResponse.json(toManagement(handover, user.value.id))
   }),
 
   http.get(`${API}/clubs/:clubId/handovers/:handoverId/items`, async ({ request, params }) => {
@@ -640,6 +736,9 @@ export const termHandlers = [
     if ((kind !== null && !ITEM_KINDS.includes(kind as HandoverItemKind)) || (status !== null && !ITEM_STATUSES.includes(status as HandoverItemStatus))) {
       return problem(400, 'Bộ lọc danh mục không hợp lệ.', 'VALIDATION')
     }
+    const pageNumber = Number(url.searchParams.get('page') ?? 0)
+    const pageSize = Number(url.searchParams.get('size') ?? 50)
+    if (!Number.isSafeInteger(pageNumber) || pageNumber < 0 || !Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > 200) return problem(400, 'Phân trang không hợp lệ.', 'VALIDATION')
     syncHandoverItems(handover)
     const viewer = { userId: user.value.id, canConfirm: handover.status === 'OPEN' && isEligibleBoardAppointee(user.value.id, handover), canSubstitute: canSubstitute(user.value.id, handover) }
     const items = handoverItemsOf(handover.id)
@@ -647,6 +746,27 @@ export const termHandlers = [
       .toSorted(compareHandoverItems)
     const page = paginate(items, url, 50)
     return HttpResponse.json({ ...page, content: page.content.map((item) => toHandoverItem(item, viewer)) })
+  }),
+
+  http.get(`${API}/clubs/:clubId/handovers/:handoverId/eventLeadCandidates`, async ({ request, params }) => {
+    await networkDelay()
+    const user = currentUser()
+    if (!user.ok) return user.response
+    const clubId = String(params.clubId)
+    if (!canAccessClub(user.value.id, clubId)) return notMember()
+    const handover = findHandover(params)
+    if (!handover) return problem(404, 'Không tìm thấy phiên bàn giao.', 'HANDOVER_NOT_FOUND')
+    if (!isEligibleBoardAppointee(user.value.id, handover)) return problem(403, 'Chỉ người được bầu vào ban chủ nhiệm mới còn đủ điều kiện được chọn Trưởng BTC.', 'FORBIDDEN')
+    if (handover.status !== 'OPEN') return handoverClosed()
+    const url = new URL(request.url)
+    const page = Number(url.searchParams.get('page') ?? 0)
+    const size = Number(url.searchParams.get('size') ?? 50)
+    if (!Number.isSafeInteger(page) || page < 0 || !Number.isSafeInteger(size) || size < 1 || size > 200) return problem(400, 'Phân trang không hợp lệ.', 'VALIDATION')
+    const q = (url.searchParams.get('q') ?? '').trim().toLowerCase()
+    const candidates = db.memberships.filter((member) => member.clubId === clubId && isLeadCandidate(clubId, member.userId))
+      .map((member) => personRef(member.userId)).filter((person) => person.fullName.toLowerCase().includes(q))
+      .sort((a, b) => a.fullName.localeCompare(b.fullName) || a.id.localeCompare(b.id))
+    return HttpResponse.json(paginate(candidates, url, 50))
   }),
 
   http.post(`${API}/clubs/:clubId/handovers/:handoverId/confirmations`, async ({ request, params }) => {
@@ -660,7 +780,8 @@ export const termHandlers = [
     if (!isEligibleBoardAppointee(user.value.id, handover)) {
       return problem(403, 'Chỉ người được bầu Chủ nhiệm, Phó chủ nhiệm, Thủ quỹ mới và còn đủ điều kiện mới xác nhận được mục bàn giao.', 'FORBIDDEN')
     }
-    const body = (await request.json()) as Partial<ConfirmItemsRequest>
+    const raw: unknown = await request.json()
+    const body = (typeof raw === 'object' && raw !== null ? raw : {}) as Partial<ConfirmItemsRequest>
     const rows: unknown[] = Array.isArray(body.items) ? body.items : []
     if (rows.length === 0 || rows.length > CONFIRMATIONS_MAX) {
       return problem(400, `Chọn từ 1 đến ${CONFIRMATIONS_MAX} mục để xác nhận.`, 'VALIDATION', [{ field: 'items', message: `Chọn từ 1 đến ${CONFIRMATIONS_MAX} mục để xác nhận.` }])
@@ -672,7 +793,7 @@ export const termHandlers = [
       const row = (typeof value === 'object' && value !== null ? value : {}) as Partial<ConfirmItemsRequest['items'][number]>
       if (typeof row.itemId !== 'string' || !own.has(row.itemId)) shapeErrors.push({ field: `items[${index}].itemId`, message: 'Mục không thuộc phiên bàn giao này.' })
       else if (seen.has(row.itemId)) shapeErrors.push({ field: `items[${index}].itemId`, message: 'Mục này đã có ở dòng khác.' })
-      else if (typeof row.version !== 'number') shapeErrors.push({ field: `items[${index}].version`, message: 'Thiếu version của mục.' })
+      else if (typeof row.version !== 'number' || !Number.isSafeInteger(row.version) || row.version < 0) shapeErrors.push({ field: `items[${index}].version`, message: 'Version phải là số nguyên không âm.' })
       if (typeof row.itemId === 'string') seen.add(row.itemId)
     })
     if (shapeErrors.length > 0) return problem(400, 'Danh sách xác nhận chưa hợp lệ.', 'VALIDATION', shapeErrors)
@@ -709,7 +830,8 @@ export const termHandlers = [
 
     const confirmedAt = nowIso()
     for (const { item, eventLead } of plans) {
-      Object.assign(item, { status: 'CONFIRMED' as const, note: null, confirmedBy: user.value.id, confirmedAt, eventLead, substitute: null })
+      Object.assign(item, { status: 'CONFIRMED' as const, note: null, confirmedBy: user.value.id, confirmedByName: personRef(user.value.id).fullName, confirmedAt,
+        eventLead: eventLead ? { ...eventLead, fullName: personRef(eventLead.userId).fullName } : null, substitute: null })
       item.version += 1
     }
     handover.version += 1
@@ -728,8 +850,12 @@ export const termHandlers = [
     if (isEligibleBoardAppointee(user.value.id, handover)) {
       return problem(403, 'Bạn được bầu vào ban chủ nhiệm mới nên hãy xác nhận trực tiếp từng mục, không dùng xác nhận thay.', 'FORBIDDEN')
     }
-    const body = (await request.json()) as Partial<SubstituteConfirmRequest>
+    const raw: unknown = await request.json()
+    const body = (typeof raw === 'object' && raw !== null ? raw : {}) as Partial<SubstituteConfirmRequest>
     const rows: unknown[] = Array.isArray(body.items) ? body.items : []
+    if (rows.length === 0 || rows.length > CONFIRMATIONS_MAX) {
+      return problem(400, `Chọn từ 1 đến ${CONFIRMATIONS_MAX} mục để xác nhận thay.`, 'VALIDATION', [{ field: 'items', message: `Chọn từ 1 đến ${CONFIRMATIONS_MAX} mục để xác nhận thay.` }])
+    }
     const own = new Map(handoverItemsOf(handover.id).map((item) => [item.id, item]))
     // Dòng sai dạng hoặc mục lạ là lỗi 400, nhưng chỉ báo sau khi đã kiểm version và trạng thái của các dòng hợp lệ.
     const shapeErrors: FieldError[] = []
@@ -740,7 +866,7 @@ export const termHandlers = [
       const item = typeof row.itemId === 'string' ? own.get(row.itemId) : undefined
       if (!item) shapeErrors.push({ field: `items[${index}].itemId`, message: 'Mục không thuộc phiên bàn giao này.' })
       else if (seen.has(item.id)) shapeErrors.push({ field: `items[${index}].itemId`, message: 'Mục này đã có ở dòng khác.' })
-      else if (typeof row.version !== 'number') shapeErrors.push({ field: `items[${index}].version`, message: 'Thiếu version của mục.' })
+      else if (typeof row.version !== 'number' || !Number.isSafeInteger(row.version) || row.version < 0) shapeErrors.push({ field: `items[${index}].version`, message: 'Version phải là số nguyên không âm.' })
       else requests.push({ item, version: row.version, index })
       if (item) seen.add(item.id)
     })
@@ -766,7 +892,6 @@ export const termHandlers = [
 
     const reason = text(body.reason)
     const errors: FieldError[] = [
-      ...(rows.length === 0 || rows.length > CONFIRMATIONS_MAX ? [{ field: 'items', message: `Chọn từ 1 đến ${CONFIRMATIONS_MAX} mục để xác nhận thay.` }] : []),
       ...shapeErrors,
       ...(reason.length < REASON_MIN || reason.length > REASON_MAX ? [{ field: 'reason', message: `Nhập lý do từ ${REASON_MIN} đến ${REASON_MAX} ký tự.` }] : []),
     ]
@@ -777,7 +902,8 @@ export const termHandlers = [
       // Sự kiện cần quyết định thì giữ Trưởng BTC hiện tại (quyết định 20/11).
       const eventLead = item.snapshot.kind === 'EVENT' && item.snapshot.needsLeadDecision && item.snapshot.leadId ? { action: 'KEEP' as const, userId: item.snapshot.leadId } : null
       const before = { status: item.status }
-      Object.assign(item, { status: 'CONFIRMED' as const, note: null, confirmedBy: user.value.id, confirmedAt, eventLead, substitute: { by: user.value.id, reason } })
+      Object.assign(item, { status: 'CONFIRMED' as const, note: null, confirmedBy: user.value.id, confirmedByName: personRef(user.value.id).fullName, confirmedAt,
+        eventLead: eventLead ? { ...eventLead, fullName: personRef(eventLead.userId).fullName } : null, substitute: { by: user.value.id, reason } })
       item.version += 1
       audit({
         actorId: user.value.id,
@@ -792,7 +918,7 @@ export const termHandlers = [
       })
     }
     handover.version += 1
-    const newBoard = handover.appointments.filter((appointment) => BOARD_ROLES.includes(appointment.role)).map((appointment) => appointment.userId)
+    const newBoard = handover.appointments.filter((appointment) => BOARD_ROLES.includes(appointment.role) && isEligibleBoardAppointee(appointment.userId, handover)).map((appointment) => appointment.userId)
     notify(newBoard, {
       clubId,
       category: 'TERM',
@@ -810,17 +936,21 @@ export const termHandlers = [
     if (!user.ok) return user.response
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
-    const handover = findHandover(params)
-    if (!handover) return problem(404, 'Không tìm thấy phiên bàn giao.', 'HANDOVER_NOT_FOUND')
     // BR-TERM-02: ban chủ nhiệm cũ giữ quyền tới lúc này nên chính họ hoàn tất; người được bầu chưa có quyền đó.
     if (!can(user.value.id, clubId, 'TERM-05')) return boardOnly(clubId, 'hoàn tất bàn giao', 'TERM-05')
-    const body = (await request.json()) as Partial<CompleteHandoverRequest>
+    const handover = findHandover(params)
+    if (!handover) return problem(404, 'Không tìm thấy phiên bàn giao.', 'HANDOVER_NOT_FOUND')
+    const raw: unknown = await request.json()
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return problem(400, 'Dữ liệu hoàn tất không hợp lệ.', 'VALIDATION')
+    const body = raw as Partial<CompleteHandoverRequest>
     if (body.action !== 'COMPLETE') return problem(400, 'Thao tác không hợp lệ.', 'VALIDATION', [{ field: 'action', message: 'Chỉ hỗ trợ COMPLETE.' }])
+    if (!Number.isSafeInteger(body.version) || (body.version ?? -1) < 0) return problem(400, 'Version không hợp lệ.', 'VALIDATION', [{ field: 'version', message: 'Version phải là số nguyên không âm.' }])
     if (body.version !== handover.version) {
       return problem(409, 'Phiên bàn giao vừa thay đổi (có lượt xác nhận hoặc sửa kết quả bầu). Tải lại để xem lại trước khi hoàn tất.', 'VERSION_CONFLICT')
     }
     if (handover.status !== 'OPEN') return handoverClosed()
     syncHandoverItems(handover)
+    if (body.version !== handover.version) return problem(409, 'Dữ liệu nguồn bàn giao vừa thay đổi. Tải lại để xem lại trước khi hoàn tất.', 'VERSION_CONFLICT')
     const blockers = handoverBlockers(handover)
     if (blockers.length > 0) {
       return problem(422, 'Chưa hoàn tất được bàn giao vì còn điều kiện chưa đạt.', 'HANDOVER_BLOCKED', blockers.map((message) => ({ field: 'blockers', message })))

@@ -7,7 +7,17 @@ import type { HandoverProgress } from './handoverTypes'
 export type TermStatus = 'PREPARING' | 'RUNNING' | 'HANDING_OVER' | 'CLOSED'
 
 /** Thao tác trên nhiệm kỳ: sửa và bắt đầu bàn giao ở nhiệm kỳ Chuẩn bị, gia hạn nhiệm kỳ Đang chạy, mở phiên bàn giao ở cả hai nhiệm kỳ liên quan. */
-export type TermAction = 'EDIT' | 'START_HANDOVER' | 'EXTEND' | 'VIEW_HANDOVER'
+export type TermAction = 'EDIT' | 'START_HANDOVER' | 'EXTEND' | 'VIEW_HANDOVER' | 'EDIT_APPOINTMENTS'
+
+export interface TermListItem {
+  id: string
+  name: string
+  startOn: string
+  endOn: string
+  status: TermStatus
+  version: number
+  allowedActions: (TermAction | 'VIEW_DETAILS' | 'VIEW_OVERVIEW')[]
+}
 
 /** Một lần gia hạn nhiệm kỳ đang chạy (FR-TERM-02). */
 export interface TermExtension {
@@ -91,7 +101,8 @@ export interface ExtendTermRequest {
 /** Một người giữ chức thường trực trong nhiệm kỳ; `endOn` null là còn giữ tới khi bàn giao xong. */
 export interface TermPositionHolder {
   id: string
-  role: StandingRole
+  role: StandingRole | 'CUSTOM'
+  roleName: string
   person: PersonRef
   startOn: string
   endOn: string | null
@@ -116,6 +127,7 @@ export interface TermFundSummary {
 
 /** FR-TERM-08: tra cứu một nhiệm kỳ đã qua (hoặc đang chạy). */
 export interface TermOverview {
+  capturedAt: string | null
   term: TermSummary
   board: TermPositionHolder[]
   departments: TermDepartmentOverview[]

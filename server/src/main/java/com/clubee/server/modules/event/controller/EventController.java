@@ -38,9 +38,10 @@ public class EventController {
 			@PathVariable UUID clubId,
 			@RequestParam(required = false) List<String> status,
 			@RequestParam(required = false) String q,
+			@RequestParam(required = false) UUID termId,
 			@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "20") int size) {
-		return eventService.list(clubId, user.id(), status, q, page, size);
+		return eventService.list(clubId, user.id(), status, q, termId, page, size);
 	}
 
 	@PostMapping("/events")

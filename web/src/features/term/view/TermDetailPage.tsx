@@ -1,9 +1,9 @@
+import { useState } from 'react'
 import { motion } from 'motion/react'
 import { ArrowLeft, CalendarX2, ReceiptText, Users } from 'lucide-react'
 import { Link } from 'react-router'
 import { EventCard } from '@/features/event/view/EventCard'
-import { LedgerRow } from '@/features/finance/view/FinanceMeta'
-import { PositionsPanel } from '@/features/org/view/PositionsPanel'
+import { formatDate, formatDateTime } from '@/shared/format/formatDate'
 import { formatMoney } from '@/shared/format/formatMoney'
 import { listVariants } from '@/shared/motion/presets'
 import { Badge } from '@/shared/ui/Badge'
@@ -14,19 +14,26 @@ import { EmptyState, ErrorState } from '@/shared/ui/StateViews'
 import { Tabs, TabsBar, TabsContent } from '@/shared/ui/Tabs'
 import type { TermFundSummary, TermOverview, TermPositionHolder } from '../model/termTypes'
 import { termPeriod, termStatusDisplay } from '../viewModel/termDisplay'
-import { holderPeriodText, useTermDetailViewModel, type TermDetailViewModel } from '../viewModel/useTermDetailViewModel'
+import { termHolderPage, holderPeriodText, useTermDetailViewModel, type TermDetailViewModel } from '../viewModel/useTermDetailViewModel'
 
 function HolderList({ holders, label }: { holders: TermPositionHolder[]; label: string }) {
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(0)
+  const { rows, totalPages } = termHolderPage(holders, search, page)
   if (holders.length === 0) return <p className="text-sm text-muted-foreground">Không có ai giữ chức trong nhiệm kỳ.</p>
   return (
+    <div>
+      {holders.length > 50 && <input aria-label={`Tìm ${label}`} value={search} onChange={(event) => { setSearch(event.target.value); setPage(0) }} className="mb-3 w-full rounded-xl border bg-background p-3 text-sm" />}
     <ul aria-label={label} className="divide-y">
-      {holders.map((holder) => (
+      {rows.map((holder) => (
         <li key={holder.id} className="py-2 first:pt-0 last:pb-0">
           <p className="text-sm font-semibold">{holder.person.fullName}</p>
           <p className="text-xs text-muted-foreground">{holderPeriodText(holder)}</p>
         </li>
       ))}
     </ul>
+    {holders.length > 50 && <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />}
+    </div>
   )
 }
 
@@ -92,7 +99,7 @@ function EventsTab({ vm }: { vm: TermDetailViewModel }) {
   const events = vm.events
   if (events.loading) return <Skeleton role="status" aria-label="Đang tải sự kiện" className="h-48 rounded-2xl" />
   if (events.error) return <ErrorState error={events.error} onRetry={events.refetch} />
-  if (events.rows.length === 0) return <EmptyState icon={CalendarX2} title="Không có sự kiện nào bắt đầu trong nhiệm kỳ" />
+  if (events.rows.length === 0) return <EmptyState icon={CalendarX2} title="Không có sự kiện nào trong nhiệm kỳ" />
   return (
     <>
       <motion.ul key={events.page} variants={listVariants} initial="initial" animate="animate" aria-label="Sự kiện trong nhiệm kỳ" className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -118,7 +125,10 @@ function LedgerTab({ vm }: { vm: TermDetailViewModel }) {
         <ul aria-label="Sổ Quỹ chung trong nhiệm kỳ" className="divide-y rounded-2xl border bg-card p-1 shadow-sm">
           {ledger.rows.map((entry) => (
             <li key={entry.id}>
-              <LedgerRow entry={entry} onOpen={vm.openTransaction} />
+              <div className="flex items-start justify-between gap-3 p-3">
+                <div className="min-w-0"><p className="text-sm font-semibold break-words">{entry.description}</p><p className="text-xs text-muted-foreground">{formatDate(entry.occurredOn ?? entry.createdAt)} · {entry.proposer.fullName}</p></div>
+                <p className="shrink-0 text-sm font-bold tabular-nums">{entry.flow === 'IN' ? '+' : '−'}{formatMoney(entry.amount)}</p>
+              </div>
             </li>
           ))}
         </ul>
@@ -154,6 +164,7 @@ export function TermDetailPage() {
       />
       {vm.loading && <Skeleton role="status" aria-label="Đang tải nhiệm kỳ" className="h-64 rounded-2xl" />}
       {vm.error && <ErrorState error={vm.error} onRetry={vm.refetch} />}
+      {vm.overview?.capturedAt && <p className="mb-4 text-sm text-muted-foreground">Lịch sử ghi nhận ngày {formatDateTime(vm.overview.capturedAt)}. Giao dịch ghi sổ sau thời điểm này không làm thay đổi snapshot.</p>}
       {vm.overview && (
         <Tabs value={vm.tab} onValueChange={vm.setTab}>
           <TabsBar aria-label="Tra cứu nhiệm kỳ" active={vm.tab} items={vm.tabs} />
@@ -161,7 +172,7 @@ export function TermDetailPage() {
             <StructureTab overview={vm.overview} />
           </TabsContent>
           <TabsContent value="positions" className="pt-5">
-            <PositionsPanel active={vm.tab === 'positions'} termId={vm.termId} />
+            <HolderList holders={[...vm.overview.board, ...vm.overview.departments.flatMap((department) => department.holders)]} label="Chức vụ trong nhiệm kỳ" />
           </TabsContent>
           <TabsContent value="events" className="pt-5">
             <EventsTab vm={vm} />

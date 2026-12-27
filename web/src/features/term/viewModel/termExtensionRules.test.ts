@@ -29,13 +29,50 @@ describe('extension date rule (FR-TERM-02)', () => {
 })
 
 describe('extending the running term (FR-TERM-02, BR-ORG-03, BR-DATA-03)', () => {
+  it('moves CUSTOM roles only in the target term and preserves historical actor names', async () => {
+    signInAs('u-anh')
+    const source = position('p-department_head-d-media-linh')!
+    const role = { ...db.roles.find((candidate) => candidate.id === source.roleId)!, id: 'custom-term-role', templateKey: null, name: 'Điều phối', permissions: [] }
+    db.roles.push(role)
+    const custom = grantPosition({ userId: source.userId, clubId: source.clubId, role: 'CUSTOM', roleId: role.id, scopeId: source.scopeId, assignedBy: 'u-anh', startOn: source.startOn })
+    const otherTerm = { ...source, id: 'other-term-same-end', termId: 't-guitar-2025' }
+    db.positions.push(otherTerm)
+    const before = await termRepository.getDetail('c-guitar', 't-guitar-2026')
+    expect(before.positionsEndingWithTerm).toBe(7)
+    const actor = db.users.find((user) => user.id === 'u-anh')!
+    const oldName = actor.fullName
+    const saved = await extend(vnDate(330), '  Lùi lịch đại hội  ')
+    expect(custom).toMatchObject({ endOn: vnDate(330), version: 2 })
+    expect(otherTerm.endOn).toBe(before.endOn)
+    expect(otherTerm.version).toBe(1)
+    expect(saved.extensions[0]).toMatchObject({ movedPositions: 7, reason: 'Lùi lịch đại hội' })
+    actor.fullName = 'Tên mới sau gia hạn'
+    const fresh = await termRepository.getDetail('c-guitar', 't-guitar-2026')
+    expect(fresh.extensions[0]?.extendedBy.fullName).toBe(oldName)
+    const second = await extend(vnDate(350))
+    expect(second.extensions.map((entry) => [entry.fromEndOn, entry.toEndOn])).toEqual([
+      [before.endOn, vnDate(330)], [vnDate(330), vnDate(350)],
+    ])
+  })
+
+  it('accepts exactly 365 days and rejects 366 days without changing any data', async () => {
+    signInAs('u-anh')
+    const before = structuredClone(db.positions)
+    const invalid = await fail(extend(vnDate(666)))
+    expect(invalid).toMatchObject({ status: 400, code: 'VALIDATION' })
+    expect(db.positions).toEqual(before)
+    expect(term()?.extensions).toHaveLength(0)
+    const saved = await extend(vnDate(665))
+    expect(saved.endOn).toBe(vnDate(665))
+  })
+
   it('moves the standing positions ending with the term and keeps the shorter or revoked ones', async () => {
     signInAs('u-anh')
     const oldEnd = term()?.endOn ?? ''
     const shorter = grantPosition({ userId: 'u-vy', clubId: 'c-guitar', role: 'DEPARTMENT_VICE_HEAD', scopeId: 'd-media', assignedBy: 'u-anh', endOn: vnDate(100) })
     const revoked = position('p-department_head-d-external-son')
     if (revoked) revoked.revokedAt = vnDate(-1)
-    const before = (await termRepository.list('c-guitar')).find((candidate) => candidate.id === 't-guitar-2026')
+    const before = await termRepository.getDetail('c-guitar', 't-guitar-2026')
     expect(before?.allowedActions).toContain('EXTEND')
     expect(before?.positionsEndingWithTerm).toBe(5)
 
@@ -76,7 +113,7 @@ describe('extending the running term (FR-TERM-02, BR-ORG-03, BR-DATA-03)', () =>
   it('checks rights, then version, then status, then the fields', async () => {
     signInAs('u-linh')
     expect(await fail(extend('khong-phai-ngay', ''))).toMatchObject({ status: 403 })
-    expect((await termRepository.list('c-guitar')).find((candidate) => candidate.id === 't-guitar-2026')).toMatchObject({ positionsEndingWithTerm: null, allowedActions: [] })
+    expect(await termRepository.getDetail('c-guitar', 't-guitar-2026')).toMatchObject({ positionsEndingWithTerm: null, allowedActions: [] })
 
     signInAs('u-mai')
     expect(await fail(extend('khong-phai-ngay', '', versionOf() + 1))).toMatchObject({ status: 409, code: 'VERSION_CONFLICT' })

@@ -7,10 +7,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.common.exception.ErrorCode;
+import com.clubee.server.common.security.ClubMutationLock;
 import com.clubee.server.modules.club.api.ClubQuery;
 import com.clubee.server.modules.club.api.ClubSnapshot;
 import com.clubee.server.modules.finance.api.EventFundAccess;
@@ -50,11 +52,14 @@ class FinanceGateTest {
 	@Mock
 	private EventFundSource eventFundSource;
 
+	@Mock
+	private ClubMutationLock locks;
+
 	private FinanceGate gate;
 
 	@BeforeEach
 	void setUp() {
-		gate = new FinanceGate(clubQuery, membershipQuery, clubAccess, eventFundSource);
+		gate = new FinanceGate(clubQuery, membershipQuery, clubAccess, eventFundSource, locks);
 		givenClub(false);
 		lenient().when(eventFundSource.accessOf(CLUB_ID, accountId)).thenReturn(EventFundAccess.NONE);
 	}
@@ -112,6 +117,16 @@ class FinanceGateTest {
 		assertThatThrownBy(() -> gate.enterForWrite(CLUB_ID, accountId))
 			.isInstanceOfSatisfying(BusinessException.class,
 				error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.CLUB_DISSOLVED));
+	}
+
+	@Test
+	void writeAcquiresClubMutationLock() {
+		when(membershipQuery.findCurrent(CLUB_ID, accountId)).thenReturn(Optional.of(new MembershipView(
+			UUID.randomUUID(), CLUB_ID, accountId, MemberStatus.ACTIVE, LocalDate.of(2026, 1, 1))));
+
+		gate.enterForWrite(CLUB_ID, accountId);
+
+		verify(locks).acquire(CLUB_ID);
 	}
 
 	private void givenClub(boolean dissolved) {

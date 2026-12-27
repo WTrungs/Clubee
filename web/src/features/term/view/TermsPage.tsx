@@ -12,16 +12,17 @@ import { ProgressBar } from '@/shared/ui/ProgressBar'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { InfoHint } from '@/shared/ui/InfoHint'
 import { EmptyState, ErrorState } from '@/shared/ui/StateViews'
-import type { Term } from '../model/termTypes'
+import type { Term, TermListItem } from '../model/termTypes'
 import { progressText } from '../viewModel/handoverDisplay'
 import { isTermOverdue, planEntryKind, planEntryKindDisplay, planSummary, termLifecycleSteps, termPeriod, termStatusDisplay } from '../viewModel/termDisplay'
 import { useTermsPageViewModel } from '../viewModel/useTermsPageViewModel'
 import { DepartmentPlanSheet } from './DepartmentPlanSheet'
 import { ExtendTermDialog } from './ExtendTermDialog'
+import { AppointmentsSheet } from './AppointmentsSheet'
 import { TermFormSheet } from './TermFormSheet'
 import { TermLifecycle } from './TermLifecycle'
 
-function StatusBadge({ term }: { term: Term }) {
+function StatusBadge({ term }: { term: Pick<TermListItem, 'status'> }) {
   const display = termStatusDisplay[term.status]
   return (
     <Badge tone={display.tone}>
@@ -75,7 +76,8 @@ function ExtensionHistory({ term }: { term: Term }) {
 }
 
 interface CurrentTermCardProps {
-  term: Term
+  term: TermListItem
+  detail: Term | null
   overdueHint: string | null
   handoverPath: string | null
   handoverPendingCount: number | undefined
@@ -83,7 +85,7 @@ interface CurrentTermCardProps {
   onExtend: () => void
 }
 
-function CurrentTermCard({ term, overdueHint, handoverPath, handoverPendingCount, canExtend, onExtend }: CurrentTermCardProps) {
+function CurrentTermCard({ term, detail, overdueHint, handoverPath, handoverPendingCount, canExtend, onExtend }: CurrentTermCardProps) {
   const now = useNow()
   const overdue = isTermOverdue(term, new Date(now))
   const handingOver = term.status === 'HANDING_OVER'
@@ -114,18 +116,18 @@ function CurrentTermCard({ term, overdueHint, handoverPath, handoverPendingCount
         </p>
       )}
       <TermLifecycle steps={termLifecycleSteps(term.status)} />
-      {handingOver && term.handoverProgress && (
+      {handingOver && detail?.handoverProgress && (
         <div className="space-y-2">
-          <p className="text-sm font-medium">{progressText(term.handoverProgress)}</p>
+          <p className="text-sm font-medium">{progressText(detail.handoverProgress)}</p>
           <ProgressBar
-            value={term.handoverProgress.confirmed}
-            max={term.handoverProgress.pending + term.handoverProgress.confirmed}
+            value={detail.handoverProgress.confirmed}
+            max={detail.handoverProgress.pending + detail.handoverProgress.confirmed}
             label="Tiến độ xác nhận bàn giao"
             tone="success"
           />
         </div>
       )}
-      <ExtensionHistory term={term} />
+      {detail && <ExtensionHistory term={detail} />}
       {handingOver && <HandoverLink path={handoverPath} pendingCount={handoverPendingCount} />}
       {canExtend && (
         <Button variant="outline" onClick={onExtend} className="w-full sm:w-auto">
@@ -138,7 +140,8 @@ function CurrentTermCard({ term, overdueHint, handoverPath, handoverPendingCount
 }
 
 interface PreparingTermCardProps {
-  term: Term
+  term: TermListItem
+  detail: Term | null
   canEdit: boolean
   canStartHandover: boolean
   onEdit: () => void
@@ -146,8 +149,8 @@ interface PreparingTermCardProps {
   onStartHandover: () => void
 }
 
-function PreparingTermCard({ term, canEdit, canStartHandover, onEdit, onEditPlan, onStartHandover }: PreparingTermCardProps) {
-  const plan = term.departmentPlan ?? []
+function PreparingTermCard({ term, detail, canEdit, canStartHandover, onEdit, onEditPlan, onStartHandover }: PreparingTermCardProps) {
+  const plan = detail?.departmentPlan ?? []
   return (
     <section aria-labelledby="preparing-term-title" className="space-y-4 rounded-2xl border bg-card p-5 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -158,44 +161,46 @@ function PreparingTermCard({ term, canEdit, canStartHandover, onEdit, onEditPlan
           </h2>
           <p className="text-sm text-muted-foreground">
             Dự kiến {termPeriod(term)}
-            {term.createdBy && ` - khai báo bởi ${term.createdBy.fullName}`}
+            {detail?.createdBy && ` - khai báo bởi ${detail.createdBy.fullName}`}
           </p>
         </div>
         <StatusBadge term={term} />
       </div>
 
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h3 className="text-sm font-bold">Kế hoạch ban</h3>
-          <p className="text-xs font-semibold text-muted-foreground">{planSummary(plan)}</p>
+      {detail && (
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="text-sm font-bold">Kế hoạch ban</h3>
+            <p className="text-xs font-semibold text-muted-foreground">{planSummary(plan)}</p>
+          </div>
+          {plan.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Chưa có ban nào trong kế hoạch.</p>
+          ) : (
+            <ul aria-label="Kế hoạch ban" className="divide-y rounded-xl border">
+              {plan.map((entry) => {
+                const kind = planEntryKind(entry)
+                return (
+                  <li key={entry.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2.5">
+                    <span className="min-w-0 text-sm">
+                      {kind === 'RENAME' ? (
+                        <>
+                          <span className="text-muted-foreground">{entry.currentName}</span>
+                          <ArrowRight aria-hidden className="mx-1 inline size-3.5 align-[-2px] text-muted-foreground" />
+                          <span className="sr-only">đổi thành </span>
+                          <span className="font-semibold">{entry.name}</span>
+                        </>
+                      ) : (
+                        <span className={kind === 'DROP' ? 'text-muted-foreground line-through' : 'font-semibold'}>{entry.name}</span>
+                      )}
+                    </span>
+                    <Badge tone={planEntryKindDisplay[kind].tone}>{planEntryKindDisplay[kind].label}</Badge>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
         </div>
-        {plan.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Chưa có ban nào trong kế hoạch.</p>
-        ) : (
-          <ul aria-label="Kế hoạch ban" className="divide-y rounded-xl border">
-            {plan.map((entry) => {
-              const kind = planEntryKind(entry)
-              return (
-                <li key={entry.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2.5">
-                  <span className="min-w-0 text-sm">
-                    {kind === 'RENAME' ? (
-                      <>
-                        <span className="text-muted-foreground">{entry.currentName}</span>
-                        <ArrowRight aria-hidden className="mx-1 inline size-3.5 align-[-2px] text-muted-foreground" />
-                        <span className="sr-only">đổi thành </span>
-                        <span className="font-semibold">{entry.name}</span>
-                      </>
-                    ) : (
-                      <span className={kind === 'DROP' ? 'text-muted-foreground line-through' : 'font-semibold'}>{entry.name}</span>
-                    )}
-                  </span>
-                  <Badge tone={planEntryKindDisplay[kind].tone}>{planEntryKindDisplay[kind].label}</Badge>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </div>
+      )}
 
       {(canEdit || canStartHandover) && (
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
@@ -223,7 +228,7 @@ function PreparingTermCard({ term, canEdit, canStartHandover, onEdit, onEditPlan
   )
 }
 
-function PastTerms({ terms, detailPath }: { terms: Term[]; detailPath: (term: Term) => string }) {
+function PastTerms({ terms, detailPath }: { terms: TermListItem[]; detailPath: (term: TermListItem) => string | null }) {
   return (
     <section aria-labelledby="past-terms-title" className="space-y-3">
       <h2 id="past-terms-title" className="text-base font-bold">
@@ -233,25 +238,30 @@ function PastTerms({ terms, detailPath }: { terms: Term[]; detailPath: (term: Te
         <EmptyState icon={History} title="Chưa có nhiệm kỳ nào đã đóng" />
       ) : (
         <motion.ul variants={listVariants} initial="initial" animate="animate" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {terms.map((term) => (
-            <motion.li key={term.id} variants={itemVariants} className="space-y-3 rounded-2xl border bg-card p-4 shadow-sm">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="truncate font-semibold">{term.name}</p>
-                  <p className="text-sm text-muted-foreground">{termPeriod(term)}</p>
+          {terms.map((term) => {
+            const path = detailPath(term)
+            return (
+              <motion.li key={term.id} variants={itemVariants} className="space-y-3 rounded-2xl border bg-card p-4 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold">{term.name}</p>
+                    <p className="text-sm text-muted-foreground">{termPeriod(term)}</p>
+                  </div>
+                  <StatusBadge term={term} />
                 </div>
-                <StatusBadge term={term} />
-              </div>
-              <Link
-                to={detailPath(term)}
-                aria-label={`Xem ${term.name}`}
-                className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary hover:underline"
-              >
-                Xem nhiệm kỳ
-                <ArrowRight aria-hidden className="size-4" />
-              </Link>
-            </motion.li>
-          ))}
+                {path && (
+                  <Link
+                    to={path}
+                    aria-label={`Xem ${term.name}`}
+                    className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary hover:underline"
+                  >
+                    Xem nhiệm kỳ
+                    <ArrowRight aria-hidden className="size-4" />
+                  </Link>
+                )}
+              </motion.li>
+            )
+          })}
         </motion.ul>
       )}
     </section>
@@ -290,6 +300,7 @@ export function TermsPage() {
           {vm.current ? (
             <CurrentTermCard
               term={vm.current}
+              detail={vm.currentDetail}
               overdueHint={vm.overdueHint}
               handoverPath={vm.handoverPath(vm.current)}
               handoverPendingCount={vm.handoverPendingCount}
@@ -299,22 +310,37 @@ export function TermsPage() {
           ) : (
             <EmptyState icon={CalendarRange} title="CLB chưa có nhiệm kỳ đang chạy" />
           )}
+          {vm.currentDetailLoading && (
+            <div role="status" aria-label="Đang tải chi tiết nhiệm kỳ hiện tại">
+              <Skeleton className="h-20 rounded-2xl" />
+            </div>
+          )}
+          {vm.currentDetailError && <ErrorState error={vm.currentDetailError} onRetry={vm.refetchCurrentDetail} />}
           {vm.preparing && (
             <PreparingTermCard
               term={vm.preparing}
+              detail={vm.preparingDetail}
               canEdit={vm.canEdit}
               canStartHandover={vm.canStartHandover}
-              onEdit={() => vm.preparing && vm.openEdit(vm.preparing)}
+              onEdit={vm.openEdit}
               onEditPlan={vm.openPlan}
               onStartHandover={vm.openStart}
             />
           )}
+          {vm.preparingDetailLoading && (
+            <div role="status" aria-label="Đang tải chi tiết nhiệm kỳ kế tiếp">
+              <Skeleton className="h-20 rounded-2xl" />
+            </div>
+          )}
+          {vm.preparingDetailError && <ErrorState error={vm.preparingDetailError} onRetry={vm.refetchPreparingDetail} />}
+          {vm.canEditAppointments && <Button variant="outline" loading={vm.appointmentsLoading} onClick={vm.openAppointments}><Pencil aria-hidden />Sửa kết quả bầu</Button>}
           <PastTerms terms={vm.past} detailPath={vm.detailPath} />
         </motion.div>
       )}
 
       <TermFormSheet state={vm.termForm} clubName={vm.clubName} onClose={vm.closeTermForm} />
       <DepartmentPlanSheet term={vm.planTerm} onClose={vm.closePlan} />
+      <AppointmentsSheet handover={vm.appointments} open={vm.appointments !== null} onClose={vm.closeAppointments} />
       <ExtendTermDialog term={vm.extendTerm} onClose={vm.closeExtend} />
       <ConfirmDialog
         open={vm.startOpen}

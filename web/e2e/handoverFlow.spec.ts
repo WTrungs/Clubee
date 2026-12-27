@@ -112,7 +112,8 @@ test.describe('Bàn giao nhiệm kỳ', () => {
 
     await catalog.getByRole('button', { name: 'Giữ hoặc thay Trưởng BTC: Livestream hướng dẫn bấm hợp âm' }).click()
     await decision.getByRole('radio', { name: /Thay Trưởng BTC/ }).check()
-    await decision.getByRole('combobox', { name: 'Trưởng BTC mới' }).selectOption({ label: 'Ngô Bảo Trâm - Ban Hậu cần' })
+    await decision.getByRole('textbox', { name: 'Tìm người thay Trưởng BTC' }).fill('Ngô Bảo Trâm')
+    await decision.getByRole('combobox', { name: 'Trưởng BTC mới' }).selectOption({ label: 'Ngô Bảo Trâm' })
     await snap(page, testInfo, 'handoverLeadDialog')
     await decision.getByRole('button', { name: 'Xác nhận mục này' }).click()
     const livestream = catalog.getByRole('listitem').filter({ hasText: 'Livestream hướng dẫn bấm hợp âm' })
@@ -122,10 +123,7 @@ test.describe('Bàn giao nhiệm kỳ', () => {
     await expect(livestream.getByRole('button', { name: /^Đổi quyết định/ })).toBeVisible()
 
     await catalog.getByRole('tab', { name: /Công việc/ }).click()
-    await catalog.getByRole('button', { name: 'Xác nhận các mục đang hiện' }).click()
-    const batch = page.getByRole('dialog', { name: 'Xác nhận các mục đang hiện' })
-    await batch.getByRole('button', { name: /^Xác nhận \d+ mục$/ }).click()
-    await expect(page.getByText(/^Đã xác nhận \d+ mục bàn giao\.$/)).toBeVisible()
+    await expect(catalog.getByRole('button', { name: 'Xác nhận các mục đang hiện' })).toHaveCount(0)
     await (await openFilters(page, catalog)).getByRole('button', { name: /^Chờ xác nhận/ }).click()
     await closeFilters(page)
     await expect(catalog.getByText('Không có mục nào ở trạng thái này')).toBeVisible()
@@ -135,6 +133,16 @@ test.describe('Bàn giao nhiệm kỳ', () => {
   test('trọn luồng: ban chủ nhiệm mới xác nhận hết, ban chủ nhiệm cũ hoàn tất, cơ cấu đổi theo kết quả bầu', async ({ page }, testInfo) => {
     await loginAs(page, 'anh.nguyen@demo.test')
     await startHandover(page, async (current) => {
+      await current.evaluate(async () => {
+        const path = '/src/api/mocks/db.ts'
+        const { db }: typeof import('../src/api/mocks/db.ts') = await import(path)
+        const task = db.tasks.find((row) => row.clubId === 'c-guitar')
+        const advance = db.advances.find((row) => row.clubId === 'c-guitar')
+        if (!task || !advance) throw new Error('Thiếu nguồn bàn giao thử nghiệm')
+        db.tasks.push({ ...task, id: 'task-lifecycle', scopeType: 'CLUB', scopeId: 'c-guitar', status: 'ASSIGNED' })
+        advance.status = 'APPROVED'
+        advance.version += 1
+      })
       await current.getByRole('region', { name: nextTerm.name }).getByRole('button', { name: 'Sửa kế hoạch ban' }).click()
       const plan = current.getByRole('dialog', { name: 'Kế hoạch ban' })
       await plan.getByRole('listitem').filter({ hasText: 'Truyền thông' }).getByRole('textbox', { name: 'Tên ban' }).fill('Truyền thông số')
@@ -144,9 +152,9 @@ test.describe('Bàn giao nhiệm kỳ', () => {
       await expect(current.getByText('Đã lưu kế hoạch ban.')).toBeVisible()
     })
     await page.getByRole('button', { name: 'Sửa kết quả bầu' }).click()
-    await addAppointment(page, 'Chủ nhiệm', 'Đặng Khánh Linh - Ban Truyền thông')
+    await addAppointment(page, 'Chủ nhiệm', 'Đặng Khánh Linh - Ban Truyền thông số')
     await addAppointment(page, 'Thủ quỹ', 'Võ Ngọc Mai - Ban Hậu cần')
-    await addAppointment(page, 'Trưởng ban', 'Hoàng Thảo Vy - Ban Truyền thông', 'Truyền thông số')
+    await addAppointment(page, 'Trưởng ban', 'Hoàng Thảo Vy - Ban Truyền thông số', 'Truyền thông số')
     await page.getByRole('dialog', { name: 'Kết quả bầu' }).getByRole('button', { name: 'Lưu kết quả bầu' }).click()
     await expect(page.getByText('Đã lưu kết quả bầu.')).toBeVisible()
     // Còn mục chưa xác nhận thì hộp hoàn tất chỉ nêu lý do (BR-TERM-03).
@@ -166,13 +174,16 @@ test.describe('Bàn giao nhiệm kỳ', () => {
       await expect(catalog.getByRole('button', { name: 'Xác nhận các mục đang hiện' })).toHaveCount(0)
     }
     await confirmPage()
+    await catalog.getByRole('tab', { name: /Tạm ứng/ }).click()
+    await confirmPage()
     await catalog.getByRole('tab', { name: /Sự kiện/ }).click()
     const decision = page.getByRole('dialog', { name: 'Giữ hoặc thay Trưởng BTC' })
     for (const event of ['Đêm nhạc Mùa đông', 'Workshop đệm hát cơ bản', 'Giao lưu guitar cùng CLB bạn', 'Livestream hướng dẫn bấm hợp âm']) {
       await catalog.getByRole('button', { name: `Giữ hoặc thay Trưởng BTC: ${event}` }).click()
       if (event.startsWith('Livestream')) {
         await decision.getByRole('radio', { name: /Thay Trưởng BTC/ }).check()
-        await decision.getByRole('combobox', { name: 'Trưởng BTC mới' }).selectOption({ label: 'Ngô Bảo Trâm - Ban Hậu cần' })
+        await decision.getByRole('textbox', { name: 'Tìm người thay Trưởng BTC' }).fill('Ngô Bảo Trâm')
+        await decision.getByRole('combobox', { name: 'Trưởng BTC mới' }).selectOption({ label: 'Ngô Bảo Trâm' })
       }
       await decision.getByRole('button', { name: 'Xác nhận mục này' }).click()
       await expect(decision).toHaveCount(0)
@@ -198,12 +209,15 @@ test.describe('Bàn giao nhiệm kỳ', () => {
     await expect(completeDialog.getByText('Đổi tên ban Truyền thông thành Truyền thông số.')).toBeVisible()
     await expect(completeDialog.getByText('Tạo ban mới Sự kiện.')).toBeVisible()
     await expect(completeDialog.getByText('Thay Trưởng BTC Livestream hướng dẫn bấm hợp âm: Lý Tuấn Kiệt thành Ngô Bảo Trâm.')).toBeVisible()
+    await expectNoHorizontalScroll(page)
     await snap(page, testInfo, 'handoverCompleteDialog', { fullPage: false })
     await completeDialog.getByRole('button', { name: 'Hoàn tất bàn giao' }).click()
     await expect(page.getByText(`Đã hoàn tất bàn giao. ${nextTerm.name} bắt đầu từ hôm nay.`)).toBeVisible()
     await page.waitForURL('**/clubs/c-guitar/terms')
     const running = page.getByRole('region', { name: nextTerm.name })
     await expect(running.getByText('Đang chạy').first()).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Bắt đầu bàn giao' })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Mở phiên bàn giao' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Khai báo nhiệm kỳ mới' })).toHaveCount(0)
     await snap(page, testInfo, 'termsAfterHandover')
 
@@ -219,6 +233,98 @@ test.describe('Bàn giao nhiệm kỳ', () => {
     await expect(page.getByRole('button', { name: 'Thêm ban' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Gán chức vụ' })).toHaveCount(0)
     await snap(page, testInfo, 'orgAfterHandover')
+    await openNavLink(page, 'Nhiệm kỳ')
+    await page.getByRole('link', { name: 'Xem Nhiệm kỳ 2026–2027', exact: true }).click()
+    await expect(page.getByText('Lịch sử ghi nhận ngày', { exact: false })).toBeVisible()
+    await expect(page.getByRole('list', { name: 'Ban chủ nhiệm trong nhiệm kỳ' })).toContainText('Nguyễn Minh Anh')
+    await expect(page.getByText('Ban Truyền thông', { exact: true })).toBeVisible()
+    await expect(page.getByText('Ban Truyền thông số', { exact: true })).toHaveCount(0)
+    await page.getByRole('tab', { name: 'Sổ quỹ', exact: true }).click()
+    await expect(page.getByRole('list', { name: 'Sổ Quỹ chung trong nhiệm kỳ' }).getByRole('button')).toHaveCount(0)
+    await snap(page, testInfo, 'historyAfterHandover')
+  })
+
+  test('version kết quả bầu cũ bị từ chối và người dùng phải tải lại trước khi lưu', async ({ page }) => {
+    await loginAs(page, 'anh.nguyen@demo.test')
+    await startHandover(page)
+    await page.getByRole('button', { name: 'Sửa kết quả bầu' }).click()
+    await addAppointment(page, 'Chủ nhiệm', 'Đặng Khánh Linh - Ban Truyền thông')
+    await page.evaluate(async () => {
+      const path = '/src/api/mocks/db.ts'
+      const { db }: typeof import('../src/api/mocks/db.ts') = await import(path)
+      const session = db.handovers.find((row) => row.clubId === 'c-guitar' && row.status === 'OPEN')
+      if (!session) throw new Error('Thiếu phiên bàn giao')
+      session.version += 1
+    })
+    const sheet = page.getByRole('dialog', { name: 'Kết quả bầu' })
+    await sheet.getByRole('button', { name: 'Lưu kết quả bầu' }).click()
+    await expect(sheet.getByRole('button', { name: 'Tải lại', exact: true })).toBeVisible()
+    await expect(sheet).toBeVisible()
+    expect(await page.evaluate(async () => {
+      const path = '/src/api/mocks/db.ts'
+      const { db }: typeof import('../src/api/mocks/db.ts') = await import(path)
+      return db.handovers.find((row) => row.clubId === 'c-guitar' && row.status === 'OPEN')?.appointments.length
+    })).toBe(0)
+    await sheet.getByRole('button', { name: 'Tải lại', exact: true }).click()
+    await expect(sheet.getByRole('listitem')).toHaveCount(0)
+    await addAppointment(page, 'Chủ nhiệm', 'Đặng Khánh Linh - Ban Truyền thông')
+    await sheet.getByRole('button', { name: 'Lưu kết quả bầu' }).click()
+    await expect(sheet).not.toBeVisible()
+    await expect(page.getByText('Đã lưu kết quả bầu.')).toBeVisible()
+    await expectNoHorizontalScroll(page)
+  })
+
+  test('đổi file giữ nguyên số tài liệu làm mất xác nhận và batch cũ không ghi một phần', async ({ page }) => {
+    await loginAs(page, 'anh.nguyen@demo.test')
+    await startHandover(page)
+    await page.getByRole('button', { name: 'Sửa kết quả bầu' }).click()
+    await addAppointment(page, 'Chủ nhiệm', 'Đặng Khánh Linh - Ban Truyền thông')
+    await page.getByRole('dialog', { name: 'Kết quả bầu' }).getByRole('button', { name: 'Lưu kết quả bầu' }).click()
+    await expect(page.getByText('Đã lưu kết quả bầu.')).toBeVisible()
+    await switchUser(page, 'Nguyễn Minh Anh', 'linh.dang@demo.test')
+    await openNotification(page, /Bạn được bầu làm Chủ nhiệm/)
+    const catalog = page.getByRole('region', { name: 'Danh mục bàn giao' })
+    await catalog.getByRole('tab', { name: /Tài liệu/ }).click()
+    const documents = catalog.getByRole('listitem').filter({ hasText: 'Tài liệu Nhiệm kỳ 2026–2027' })
+    await expect(documents.getByText('3 tài liệu')).toBeVisible()
+    await documents.getByRole('button', { name: /^Xác nhận:/ }).click()
+    await expect(documents.getByText('Đã xác nhận', { exact: true })).toBeVisible()
+    await page.evaluate(async () => {
+      const path = '/src/api/mocks/db.ts'
+      const { db }: typeof import('../src/api/mocks/db.ts') = await import(path)
+      const document = db.documents.find((row) => row.clubId === 'c-guitar' && row.termId === 't-guitar-2026')
+      if (!document) throw new Error('Thiếu tài liệu thử nghiệm')
+      document.currentVersion += 1
+      document.version += 1
+      document.fileName = 'tai-lieu-ban-giao-moi.pdf'
+    })
+    await catalog.getByRole('tab', { name: /Quỹ/ }).click()
+    await expect(catalog.getByRole('tab', { name: /Quỹ/ })).toHaveAttribute('aria-selected', 'true')
+    await catalog.getByRole('tab', { name: /Tài liệu/ }).click()
+    await expect(documents.getByText('Chờ xác nhận', { exact: true })).toBeVisible()
+    await expect(documents.getByText('3 tài liệu')).toBeVisible()
+    await expect(documents.getByText(/^Xác nhận bởi/)).toHaveCount(0)
+    await catalog.getByRole('tab', { name: /Quỹ/ }).click()
+    await expect(catalog.getByRole('button', { name: 'Xác nhận: Quỹ chung', exact: true })).toBeEnabled()
+    await catalog.getByRole('button', { name: 'Xác nhận các mục đang hiện' }).click()
+    const confirmBatch = page.getByRole('dialog', { name: 'Xác nhận các mục đang hiện' }).getByRole('button', { name: /^Xác nhận \d+ mục$/ })
+    await expect(confirmBatch).toBeEnabled()
+    await confirmBatch.evaluate(async (button) => {
+      const path = '/src/api/mocks/db.ts'
+      const { db }: typeof import('../src/api/mocks/db.ts') = await import(path)
+      const fund = db.handoverItems.find((row) => row.kind === 'FUND' && row.refId === 'fund-c-guitar')
+      if (!fund) throw new Error('Thiếu mục quỹ thử nghiệm')
+      button.addEventListener('click', () => { fund.version += 1 }, { capture: true, once: true })
+    })
+    await confirmBatch.click()
+    await expect(catalog.getByText(/^Một mục vừa thay đổi/)).toBeVisible()
+    await expect(catalog.getByRole('button', { name: 'Xác nhận: Quỹ chung' })).toBeVisible()
+    expect(await page.evaluate(async () => {
+      const path = '/src/api/mocks/db.ts'
+      const { db }: typeof import('../src/api/mocks/db.ts') = await import(path)
+      return db.handoverItems.filter((row) => row.kind === 'FUND' && row.status === 'CONFIRMED').length
+    })).toBe(0)
+    await expectNoHorizontalScroll(page)
   })
 
   test('ban chủ nhiệm cũ xác nhận thay các mục khi người cũ không bàn giao; ban chủ nhiệm mới được báo', async ({ page }, testInfo) => {

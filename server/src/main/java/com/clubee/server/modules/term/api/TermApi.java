@@ -11,6 +11,8 @@ public interface TermApi {
 
 	Optional<TermView> findCurrent(UUID clubId);
 
+	boolean hasPreparing(UUID clubId);
+
 	List<TermView> listByClub(UUID clubId);
 
 	Optional<TermView> findById(UUID clubId, UUID termId);

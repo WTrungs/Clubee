@@ -3,7 +3,7 @@ import { positionRoleLabel } from '@/features/org/viewModel/orgDisplay'
 import { daysUntil, formatDate } from '@/shared/format/formatDate'
 import type { Tone } from '@/shared/ui/tone'
 import type { Appointment } from '../model/handoverTypes'
-import type { DepartmentPlanEntry, Term, TermStatus } from '../model/termTypes'
+import type { DepartmentPlanEntry, Term, TermListItem, TermStatus } from '../model/termTypes'
 
 export const termStatusDisplay: Record<TermStatus, { label: string; tone: Tone }> = {
   PREPARING: { label: 'Chuẩn bị', tone: 'info' },
@@ -34,14 +34,14 @@ export function termPeriod(term: Pick<Term, 'startOn' | 'endOn'>): string {
   return `${formatDate(term.startOn)} – ${formatDate(term.endOn)}`
 }
 
-export interface TermGroups {
-  current: Term | null
-  preparing: Term | null
-  past: Term[]
+export interface TermGroups<T extends Pick<TermListItem, 'status'>> {
+  current: T | null
+  preparing: T | null
+  past: T[]
 }
 
 /** Mỗi CLB có đúng một nhiệm kỳ đang phụ trách và tối đa một nhiệm kỳ Chuẩn bị (BR-TERM-01). */
-export function groupTerms(terms: Term[]): TermGroups {
+export function groupTerms<T extends Pick<TermListItem, 'status'>>(terms: T[]): TermGroups<T> {
   return {
     current: terms.find((term) => term.status === 'RUNNING' || term.status === 'HANDING_OVER') ?? null,
     preparing: terms.find((term) => term.status === 'PREPARING') ?? null,

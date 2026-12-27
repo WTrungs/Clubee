@@ -93,10 +93,11 @@ public class EventService {
 	private final Clock clock;
 	private final ClubMutationLock locks;
 	private final com.clubee.server.modules.org.api.EventPositionRecorder positionRecorder;
+	private final com.clubee.server.modules.term.api.TermApi terms;
 
 	@Transactional(readOnly = true)
 	public PageResponse<EventSummaryResponse> list(
-			UUID clubId, UUID viewerId, List<String> statuses, String q, int page, int size) {
+			UUID clubId, UUID viewerId, List<String> statuses, String q, UUID termId, int page, int size) {
 		boolean rosterMember = guard.isRosterMember(clubId, viewerId);
 		Instant now = Instant.now(clock);
 		List<Event> all = eventRepository.findByClubIdOrderByStartAtDescIdDesc(clubId);
@@ -108,9 +109,17 @@ public class EventService {
 		}
 		String keyword = q == null ? "" : EventSearchText.normalize(q);
 		Set<String> statusSet = statuses == null ? Set.of() : new HashSet<>(statuses);
+		var term = termId == null ? null : terms.findById(clubId, termId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.VALIDATION));
+		var zone = java.time.ZoneId.of("Asia/Ho_Chi_Minh");
+		var termStart = term == null ? null : term.startOn().atStartOfDay(zone).toInstant();
+		var until = term == null ? null : term.endOn().plusDays(1).atStartOfDay(zone).toInstant();
 
 		List<Event> visible = new ArrayList<>();
 		for (Event event : all) {
+			if (term != null && !overlaps(event.getStartAt(), event.getEndAt(), termStart, until)) {
+				continue;
+			}
 			if (!rosterMember && !guard.isEventStaff(event.getId(), viewerId)) {
 				continue;
 			}
@@ -156,6 +165,10 @@ public class EventService {
 			.map(e -> toSummary(e, viewerId, regsByEvent.getOrDefault(e.getId(), List.of()), people, settings, now))
 			.toList();
 		return new PageResponse<>(content, safePage, safeSize, total, totalPages);
+	}
+
+	static boolean overlaps(Instant start, Instant end, Instant from, Instant until) {
+		return start.isBefore(until) && end.isAfter(from);
 	}
 
 	@Transactional(readOnly = true)

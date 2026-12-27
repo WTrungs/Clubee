@@ -144,6 +144,7 @@ class EventReportQueryServiceTest {
 	private EventReportQueryService service;
 	@Mock private com.clubee.server.common.security.ClubMutationLock locks;
 	@Mock private com.clubee.server.modules.org.api.EventPositionRecorder positionRecorder;
+	@Mock private com.clubee.server.modules.term.api.TermApi terms;
 
 	@BeforeEach
 	void setUp() {
@@ -157,7 +158,7 @@ class EventReportQueryServiceTest {
 			});
 		eventService = new EventService(eventRepository, scheduleChangeRepository, registrationRepository,
 			coHostRepository, fileStorage, guard, new EventRolePoints(staffRepository, subcommitteeRepository, ledger),
-			notices, eventFunds, clock, locks, positionRecorder);
+			notices, eventFunds, clock, locks, positionRecorder, terms);
 		service = new EventReportQueryService(eventRepository, statisticsRepository, staffRepository,
 			subcommitteeRepository, eventService, guard, clock);
 		when(clubSettingsQuery.activitySettingsOf(CLUB_ID)).thenReturn(ClubActivitySettings.DEFAULTS);

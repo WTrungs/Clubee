@@ -19,6 +19,8 @@ public interface FinanceTransactionRepository
 
 	FinanceTransaction saveAndFlush(FinanceTransaction transaction);
 
+	List<FinanceTransaction> findByClubId(UUID clubId);
+
 	Optional<FinanceTransaction> findByIdAndClubId(UUID id, UUID clubId);
 
 	List<FinanceTransaction> findByIdIn(Collection<UUID> ids);

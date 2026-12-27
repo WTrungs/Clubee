@@ -19,6 +19,7 @@ import type { FinanceReportQuery } from '../model/financeReportTypes'
 import { financeRepository } from '../model/financeRepository'
 import { FinanceReportPanel } from '../view/FinanceReportPanel'
 import { netText, reportMonthLabel, reportShare } from './financeReportDisplay'
+import { financeCategoryLabel } from './financeDisplay'
 import { useFinanceReportViewModel } from './useFinanceReportViewModel'
 import { setTemplatePermission } from '@/api/mocks/mockAccess'
 
@@ -246,13 +247,35 @@ describe('useFinanceReportViewModel (FR-FIN-12)', () => {
 describe('FinanceReportPanel (FR-FIN-12)', () => {
   it('shows the figures and filters by a category row', async () => {
     signInAs('u-anh')
-    render(<FinanceReportPanel active />, { wrapper: await clubWrapper(`/clubs/c-guitar/finance?view=report&period=CUSTOM&from=${vnDate(-60)}&to=${vnDate(0)}`) })
+    const period = { period: 'CUSTOM' as const, from: vnDate(-60), to: vnDate(0) }
+    const report = await financeReportRepository.get('c-guitar', period)
+    const category = report.byCategory[0]?.category
+    if (!category) throw new Error('Không có hạng mục')
+    function ReportWithLocation() {
+      const location = useLocation()
+      return (
+        <>
+          <FinanceReportPanel active />
+          <output aria-label="URL báo cáo">{location.search}</output>
+        </>
+      )
+    }
+    const user = userEvent.setup()
+    const { container } = render(<ReportWithLocation />, { wrapper: await clubWrapper(`/clubs/c-guitar/finance?view=report&period=CUSTOM&from=${period.from}&to=${period.to}`) })
+    const currentParams = () => new URLSearchParams(screen.getByLabelText('URL báo cáo').textContent ?? '')
     expect(await screen.findByText('Tổng thu')).toBeInTheDocument()
     const categories = screen.getByRole('region', { name: 'Theo hạng mục' })
-    const first = within(categories).getAllByRole('button')[0]
-    if (!first) throw new Error('Không có hạng mục')
-    await userEvent.setup().click(first)
+    await user.click(within(categories).getByRole('button', { name: new RegExp(`^Lọc theo\\s*${financeCategoryLabel[category]}\\s*Thu`) }))
+    await waitFor(() => expect(currentParams().get('category')).toBe(category))
+    await waitFor(() => expect(container.querySelector('[aria-busy]')).toHaveAttribute('aria-busy', 'false'))
     expect(await screen.findByRole('button', { name: 'Bỏ lọc' })).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Theo hạng mục' })).getAllByRole('listitem')).toHaveLength(1)
+    await user.click(screen.getByRole('button', { name: 'Bỏ lọc' }))
+    await waitFor(() => expect(currentParams().has('category')).toBe(false))
+    await waitFor(() => expect(container.querySelector('[aria-busy]')).toHaveAttribute('aria-busy', 'false'))
+    expect(screen.queryByRole('button', { name: 'Bỏ lọc' })).not.toBeInTheDocument()
+    expect(Object.fromEntries(currentParams())).toEqual({ view: 'report', ...period })
+    expect(within(screen.getByRole('region', { name: 'Theo hạng mục' })).getAllByRole('listitem')).toHaveLength(report.byCategory.length)
   })
 
   it('shows empty tables for a period without transactions', async () => {

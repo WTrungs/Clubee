@@ -1,17 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { useFieldArray, useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
 import { ApiError, getErrorMessage, isConflict } from '@/api/apiError'
 import { useCurrentClub } from '@/features/club/viewModel/clubContext'
-import { memberRepository } from '@/features/member/model/memberRepository'
-import type { MemberSummary } from '@/features/member/model/memberTypes'
-import { memberQueryKeys } from '@/features/member/viewModel/memberQueryKeys'
 import { needsDepartment } from '@/features/org/viewModel/orgDisplay'
 import { useEditBaseline } from '@/shared/form/useEditBaseline'
 import { termRepository } from '../model/termRepository'
-import type { Handover } from '../model/handoverTypes'
+import type { AppointmentEditorData, AppointmentCandidate } from '../model/handoverTypes'
 import { appointmentFieldPath, appointmentsSchema, APPOINTMENTS_MAX, NEW_APPOINTMENT, toAppointmentRequests, toAppointmentValues, type AppointmentsValues } from './appointmentsSchema'
 import { termQueryKeys } from './termQueryKeys'
 
@@ -19,7 +16,7 @@ import { termQueryKeys } from './termQueryKeys'
 const MEMBER_QUERY = { status: ['ACTIVE' as const], size: 200 }
 
 /** FR-TERM-03: ghi kết quả bầu; chỉ thành viên Chính thức, trưởng, phó ban phải thuộc đúng ban (BR-ORG-01). */
-export function useAppointmentsViewModel(handover: Handover, onDone: () => void) {
+export function useAppointmentsViewModel(handover: AppointmentEditorData, onDone: () => void) {
   const queryClient = useQueryClient()
   const { clubId } = useCurrentClub()
   const liveValues = useMemo(() => toAppointmentValues(handover.appointments), [handover.appointments])
@@ -28,7 +25,13 @@ export function useAppointmentsViewModel(handover: Handover, onDone: () => void)
   const baseline = useEditBaseline(form, handover.version, liveValues)
   const watched = useWatch({ control: form.control, name: 'rows' })
   const [fieldErrorsApplied, setFieldErrorsApplied] = useState(false)
-  const members = useQuery({ queryKey: memberQueryKeys.list(clubId, MEMBER_QUERY), queryFn: () => memberRepository.list(clubId, MEMBER_QUERY) })
+  const [candidateSearch, setCandidateSearch] = useState('')
+  const members = useInfiniteQuery({
+    queryKey: ['terms', 'appointmentCandidates', clubId, handover.id, candidateSearch],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => termRepository.appointmentCandidates(clubId, handover.id, { page: pageParam, size: MEMBER_QUERY.size, q: candidateSearch }),
+    getNextPageParam: (last) => last.page + 1 < last.totalPages ? last.page + 1 : undefined,
+  })
 
   const mutation = useMutation({
     mutationFn: (values: AppointmentsValues) => termRepository.saveAppointments(clubId, handover.id, { appointments: toAppointmentRequests(values), version: baseline.version() }),
@@ -36,7 +39,8 @@ export function useAppointmentsViewModel(handover: Handover, onDone: () => void)
     onMutate: () => setFieldErrorsApplied(false),
     onSuccess: (saved) => {
       baseline.accept(saved.version, toAppointmentValues(saved.appointments))
-      queryClient.setQueryData(termQueryKeys.handover(clubId, saved.id), saved)
+      queryClient.setQueryData(termQueryKeys.appointments(clubId, saved.id), saved)
+      void queryClient.invalidateQueries({ queryKey: termQueryKeys.handover(clubId, saved.id) })
       void queryClient.invalidateQueries({ queryKey: termQueryKeys.list(clubId) })
       toast.success('Đã lưu kết quả bầu.')
       onDone()
@@ -54,8 +58,8 @@ export function useAppointmentsViewModel(handover: Handover, onDone: () => void)
     },
   })
 
-  const people = members.data?.content ?? []
-  const peopleOf = (index: number): MemberSummary[] => {
+  const people = members.data?.pages.flatMap((page) => page.content) ?? []
+  const peopleOf = (index: number): AppointmentCandidate[] => {
     const row = watched?.[index]
     if (!row || !needsDepartment(row.role)) return people
     return people.filter((member) => member.department?.id === row.departmentId)
@@ -78,6 +82,11 @@ export function useAppointmentsViewModel(handover: Handover, onDone: () => void)
       )
       return saved ? { person: saved.person, eligible: saved.eligible } : null
     },
+    candidateSearch,
+    setCandidateSearch,
+    canLoadMorePeople: members.hasNextPage,
+    loadingMorePeople: members.isFetchingNextPage,
+    loadMorePeople: () => void members.fetchNextPage(),
     peopleLoading: members.isPending,
     peopleError: members.error,
     canAdd: rows.fields.length < APPOINTMENTS_MAX,
@@ -88,7 +97,7 @@ export function useAppointmentsViewModel(handover: Handover, onDone: () => void)
     conflict,
     reload: async () => {
       try {
-        const fresh = await queryClient.fetchQuery({ queryKey: termQueryKeys.handover(clubId, handover.id), queryFn: () => termRepository.handover(clubId, handover.id), staleTime: 0 })
+        const fresh = await queryClient.fetchQuery({ queryKey: termQueryKeys.appointments(clubId, handover.id), queryFn: () => termRepository.appointments(clubId, handover.id), staleTime: 0 })
         const values = toAppointmentValues(fresh.appointments)
         baseline.accept(fresh.version, values)
         form.reset(values)

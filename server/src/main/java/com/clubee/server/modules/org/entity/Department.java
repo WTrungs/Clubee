@@ -62,4 +62,9 @@ public class Department extends BaseEntity {
 		closeReason = reason.trim();
 		status = DepartmentStatus.CLOSED;
 	}
+
+	public void transferToTerm(UUID termId) {
+		if (status != DepartmentStatus.ACTIVE) throw new IllegalStateException("Department is closed");
+		this.termId = Objects.requireNonNull(termId);
+	}
 }

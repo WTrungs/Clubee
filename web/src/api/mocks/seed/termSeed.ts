@@ -19,20 +19,23 @@ export interface DbHandover {
   status: 'OPEN' | 'COMPLETED'
   startedAt: string
   startedBy: string
+  startedByName: string
   completedAt: string | null
   completedBy: string | null
+  completedByName?: string | null
   appointments: DbAppointment[]
   version: number
 }
 
 /** Phần dữ liệu mà người xác nhận đã thấy; đổi sau khi xác nhận thì mục phải xác nhận lại. */
-export type DbHandoverSnapshot =
+export type DbHandoverSnapshot = (
   | { kind: 'FUND'; balance: number; pendingIds: string[] }
   | { kind: 'ADVANCE'; status: AdvanceStatus; outstanding: number }
   | { kind: 'TASK'; ownerId: string }
   | { kind: 'DOCUMENTS'; count: number }
   | { kind: 'ASSETS'; units: string; onLoanIds: string[] }
   | { kind: 'EVENT'; leadId: string | null; needsLeadDecision: boolean }
+) & { sourceRevision?: string }
 
 /** Mục bàn giao (SRS 4.1, FR-TERM-04): một quỹ, một tạm ứng chưa quyết toán, một sự kiện chưa đóng, một việc của ban chưa xong hoặc tài liệu của nhiệm kỳ cũ (`refId` là mã nhiệm kỳ). */
 export interface DbHandoverItem {
@@ -44,9 +47,10 @@ export interface DbHandoverItem {
   snapshot: DbHandoverSnapshot
   note: string | null
   confirmedBy: string | null
+  confirmedByName?: string | null
   confirmedAt: string | null
   /** Quyết định về Trưởng BTC; giữ thì `userId` là Trưởng BTC lúc xác nhận. */
-  eventLead: { action: EventLeadAction; userId: string } | null
+  eventLead: { action: EventLeadAction; userId: string; fullName?: string } | null
   /** FR-TERM-07: ban chủ nhiệm hiện tại xác nhận thay; `confirmedBy` khi đó là người xác nhận thay. */
   substitute: { by: string; reason: string } | null
   version: number

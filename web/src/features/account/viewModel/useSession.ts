@@ -1,10 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { createContext, useContext } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { isUnauthorized } from '@/api/apiError'
 import { clearUserScopedQueries, sessionQueryKey } from '@/api/queryClient'
 import { accountRepository } from '../model/accountRepository'
 import type { CurrentUser } from '../model/accountTypes'
+
+export const CurrentUserContext = createContext<CurrentUser | null>(null)
 
 /** Phiên hiện tại: null nghĩa là chưa đăng nhập (máy chủ trả 401). */
 export function useSession() {
@@ -24,9 +27,9 @@ export function useSession() {
 
 /** Dùng bên trong vùng đã qua RequireAuth, nơi phiên chắc chắn đã có. */
 export function useCurrentUser(): CurrentUser {
-  const { data } = useSession()
-  if (!data) throw new Error('useCurrentUser must be used inside RequireAuth')
-  return data
+  const user = useContext(CurrentUserContext)
+  if (!user) throw new Error('useCurrentUser must be used inside RequireAuth')
+  return user
 }
 
 export function useLogout() {
