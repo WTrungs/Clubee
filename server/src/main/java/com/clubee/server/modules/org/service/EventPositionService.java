@@ -60,7 +60,9 @@ class EventPositionService implements EventPositionRecorder {
 		var position = PositionAssignment.assigned(clubId, accountId, role, scopeId, LocalDate.now(clock), null, actorId, null, eventId);
 		snapshots.capture(position, role);
 		positions.saveAndFlush(position);
-		journal.record(position, actorId, "GRANT_ROLE", position.getStartOn(), null, queries.response(position, actorId, false), reason);
+		var response = queries.response(position, actorId, false);
+		journal.record(position, actorId, "GRANT_ROLE", position.getStartOn(), null, response, reason);
+		journal.notifyChange(position, actorId, "GRANT_ROLE", position.getStartOn(), response);
 	}
 
 	@Override
@@ -82,10 +84,16 @@ class EventPositionService implements EventPositionRecorder {
 	}
 
 	private void finish(PositionAssignment position, UUID actorId, String reason) {
+		finish(position, actorId, reason, true);
+	}
+
+	private void finish(PositionAssignment position, UUID actorId, String reason, boolean notify) {
 		var before = queries.response(position, actorId, false);
 		position.finishEvent(LocalDate.now(clock), Instant.now(clock), reason == null || reason.isBlank() ? "Kết thúc chức vụ sự kiện" : reason);
 		positions.saveAndFlush(position);
-		journal.record(position, actorId, "REVOKE_ROLE", LocalDate.now(clock), before, queries.response(position, actorId, false), position.getRevokeReason());
+		var after = queries.response(position, actorId, false);
+		journal.record(position, actorId, "REVOKE_ROLE", LocalDate.now(clock), before, after, position.getRevokeReason());
+		if (notify) journal.notifyChange(position, actorId, "REVOKE_ROLE", LocalDate.now(clock), after);
 	}
 
 	@Override
@@ -100,7 +108,7 @@ class EventPositionService implements EventPositionRecorder {
 		for (var position : positions.findByClubId(clubId)) {
 			if (position.getRole() == PositionRole.EVENT_LEAD && eventId.equals(position.getEventId()) && position.getRevokedAt() == null) {
 				if (position.getAssignmentSnapshot() == null) snapshots.capture(position, role);
-				finish(position, actorId, "Thay Trưởng BTC khi hoàn tất bàn giao");
+				finish(position, actorId, "Thay Trưởng BTC khi hoàn tất bàn giao", false);
 			}
 		}
 		var position = PositionAssignment.assigned(clubId, accountId, role, eventId, LocalDate.now(clock), null, actorId, null, eventId);

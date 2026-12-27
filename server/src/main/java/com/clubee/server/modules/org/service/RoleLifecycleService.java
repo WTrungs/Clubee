@@ -11,6 +11,7 @@ import com.clubee.server.modules.org.repository.ClubRoleRepository;
 import com.clubee.server.modules.org.repository.ClubRolePermissionRepository;
 import com.clubee.server.modules.org.api.AuditEntry;
 import com.clubee.server.modules.org.api.AuditLog;
+import com.clubee.server.modules.org.api.OrgRoleChanged;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validator;
 import java.text.Collator;
@@ -25,6 +26,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -43,6 +45,7 @@ public class RoleLifecycleService {
 	private final JsonMapper json;
 	private final Validator validator;
 	private final Clock clock;
+	private final ApplicationEventPublisher events;
 
 	@Transactional
 	public RoleResponse update(UUID clubId, UUID actorId, UUID roleId, UpdateRoleRequest request) {
@@ -75,6 +78,8 @@ public class RoleLifecycleService {
 		roles.saveAndFlush(role);
 		governance.require(clubId);
 		audit.record(new AuditEntry(clubId, actorId, "UPDATE_ROLE", "ROLE", roleId, null, before, snapshot(role)));
+		events.publishEvent(new OrgRoleChanged(clubId, actorId, roleId, role.getName(),
+			List.copyOf(held.listed().getOrDefault(roleId, Set.of()))));
 		return queries.list(clubId, actorId).roles().stream().filter(item -> item.id().equals(roleId)).findFirst().orElseThrow();
 	}
 

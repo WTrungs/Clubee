@@ -90,6 +90,7 @@ public class PositionService {
 		positions.saveAndFlush(position);
 		var response = queries.response(position, actorId, false);
 		journal.record(position, actorId, "GRANT_ROLE", request.startOn(), null, response, null);
+		journal.notifyChange(position, actorId, "GRANT_ROLE", request.startOn(), response);
 		return response;
 	}
 
@@ -119,6 +120,7 @@ public class PositionService {
 		}
 		var after = queries.response(position, actorId, false);
 		journal.record(position, actorId, "REVOKE_ROLE", request.handoverOn(), before, after, request.reason());
+		journal.notifyChange(position, actorId, "REVOKE_ROLE", request.handoverOn(), after);
 		return after;
 	}
 
