@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page, type TestInfo } from '@playwright/test'
+import { expect, type ConsoleMessage, type Locator, type Page, type TestInfo } from '@playwright/test'
 
 /** Đăng nhập bằng tài khoản demo của mock; mock nhận mọi mật khẩu từ 8 ký tự nên dùng chuỗi ngẫu nhiên. */
 export async function loginAs(page: Page, email: string): Promise<void> {
@@ -71,11 +71,20 @@ export async function openNavLink(page: Page, name: string): Promise<void> {
     }
     await expect(link).toBeVisible({ timeout: 1000 })
   }).toPass({ timeout: 15_000 })
+  const destination = await link.getAttribute('href')
+  if (!destination) throw new Error(`Mục điều hướng ${name} không có địa chỉ`)
+  const targetUrl = new URL(destination, page.url()).href
   await link.click()
+  await page.waitForURL(targetUrl)
 }
 
 /** Đổi người dùng bằng menu trong app (không tải lại trang) để dữ liệu mock vừa ghi vẫn còn. */
 export async function switchUser(page: Page, currentName: string, email: string): Promise<void> {
+  const sessionErrors: string[] = []
+  const recordSessionError = (message: ConsoleMessage) => {
+    if (message.type() === 'error' && message.text().includes('useCurrentUser must be used inside RequireAuth')) sessionErrors.push(message.text())
+  }
+  page.on('console', recordSessionError)
   await page.getByRole('button', { name: `Tài khoản: ${currentName}` }).click()
   await page.getByRole('menuitem', { name: 'Đăng xuất' }).click()
   await page.waitForURL('**/login')
@@ -83,6 +92,8 @@ export async function switchUser(page: Page, currentName: string, email: string)
   await page.getByRole('textbox', { name: 'Mật khẩu', exact: true }).fill(crypto.randomUUID())
   await page.getByRole('button', { name: 'Đăng nhập' }).click()
   await page.waitForURL((url) => url.pathname.startsWith('/clubs'))
+  page.off('console', recordSessionError)
+  expect(sessionErrors).toEqual([])
 }
 
 export async function openClubSettings(page: Page, fullName: string, clubId = 'c-guitar'): Promise<void> {

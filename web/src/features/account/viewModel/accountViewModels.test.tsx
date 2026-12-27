@@ -1,9 +1,12 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
+import type { ReactNode } from 'react'
+import { Route, Routes } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import { server } from '@/api/mocks/server'
 import { createTestWrapper, signInAs } from '@/testUtils'
 import type { ClubMembershipSummary } from '../model/accountTypes'
+import { RequireAuth } from '../view/RequireAuth'
 import { pickCurrentClub } from './useClubSwitcherViewModel'
 import { useForgotPasswordViewModel } from './useForgotPasswordViewModel'
 import { useMyClubsViewModel } from './useMyClubsViewModel'
@@ -116,7 +119,16 @@ describe('useForgotPasswordViewModel (FR-ACC-03)', () => {
 describe('useMyClubsViewModel', () => {
   it('filters clubs without caring about Vietnamese accents', async () => {
     signInAs('u-anh')
-    const { wrapper } = createTestWrapper('/clubs')
+    const { wrapper: Base } = createTestWrapper('/clubs')
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <Base>
+        <Routes>
+          <Route element={<RequireAuth />}>
+            <Route path="/clubs" element={children} />
+          </Route>
+        </Routes>
+      </Base>
+    )
     const { result } = renderHook(() => ({ session: useSession() }), { wrapper })
     await waitFor(() => expect(result.current.session.data).toBeTruthy())
 

@@ -23,6 +23,7 @@ test.describe('Điểm đóng góp (FR-KPI-01..05)', () => {
 
     await switchUser(page, 'Nguyễn Minh Anh', 'ha.le@demo.test')
     await openNavLink(page, 'Điểm đóng góp')
+    await expect(page.getByRole('tab', { name: 'Của tôi', exact: true })).toHaveAttribute('aria-selected', 'true')
     await page.getByRole('tab', { name: 'Quy tắc' }).click()
     await expect(page.getByRole('form', { name: 'Quy tắc điểm' }).getByText('−3')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Sửa quy tắc' })).toHaveCount(0)

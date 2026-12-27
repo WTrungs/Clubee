@@ -331,9 +331,14 @@ test.describe('Công việc', () => {
     await expect(page.getByRole('region', { name: 'Timeline: Toàn CLB' })).toBeVisible()
 
     await page.getByRole('group', { name: 'Khoảng thời gian' }).getByRole('button', { name: 'Tháng' }).click()
+    await expect(page.getByRole('button', { name: 'Tháng', exact: true })).toHaveAttribute('aria-pressed', 'true')
     await expect(chart.getByRole('button', { name: /^Thiết kế poster Đêm nhạc Mùa đông:/ })).toBeVisible()
-    await page.getByRole('button', { name: 'Khoảng sau' }).click()
-    await page.getByRole('button', { name: 'Khoảng sau' }).click()
+    const rangeLabel = page.getByText(/^\d{2}\/\d{2}\/\d{4} – \d{2}\/\d{2}\/\d{4}$/)
+    for (let step = 0; step < 2; step += 1) {
+      const previousRange = await rangeLabel.textContent()
+      await page.getByRole('button', { name: 'Khoảng sau' }).click()
+      await expect(rangeLabel).not.toHaveText(previousRange ?? '')
+    }
     await expect(page.getByText('Không có việc nào trong khoảng này')).toBeVisible()
     await page.getByRole('button', { name: 'Hôm nay', exact: true }).click()
     await expect(chart.getByRole('button', { name: /^Thiết kế poster Đêm nhạc Mùa đông:/ })).toBeVisible()

@@ -55,7 +55,7 @@ export function ErrorState({ error, onRetry, action, className }: ErrorStateProp
       </span>
       <div className="max-w-md space-y-1">
         <p className="font-semibold">{forbidden ? 'Bạn không có quyền xem nội dung này' : 'Không tải được dữ liệu'}</p>
-        {forbidden && <p className="text-sm text-muted-foreground">{getErrorMessage(error)}</p>}
+        {(forbidden || (error instanceof ApiError && error.status === 422)) && <p className="text-sm text-muted-foreground">{getErrorMessage(error)}</p>}
       </div>
       {(action || (onRetry && !forbidden)) && (
         <div className="flex flex-wrap justify-center gap-2">

@@ -4,7 +4,7 @@ import { Button } from '@/shared/ui/Button'
 import { FullScreenLoader } from '@/shared/ui/FullScreenLoader'
 import { EmptyState, ErrorState } from '@/shared/ui/StateViews'
 import { resolveRedirect } from '../viewModel/redirect'
-import { useCurrentUser, useSession } from '../viewModel/useSession'
+import { CurrentUserContext, useCurrentUser, useSession } from '../viewModel/useSession'
 
 /** Chuyển trang kèm màn chờ: trang đích tải theo yêu cầu, nếu chỉ chuyển hướng thì màn hình trống tới khi tải xong. */
 function RedirectWithLoader(props: NavigateProps) {
@@ -30,7 +30,7 @@ export function RequireAuth() {
     )
   }
   if (!session.data) return <RedirectWithLoader to="/login" replace state={{ from: `${location.pathname}${location.search}` }} />
-  return <Outlet />
+  return <CurrentUserContext.Provider value={session.data}><Outlet /></CurrentUserContext.Provider>
 }
 
 /** NFR-SEC-06: Admin không dùng các trang của CLB; mở trang CLB thì về khu quản trị. */

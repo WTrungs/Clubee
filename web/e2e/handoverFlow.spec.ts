@@ -152,9 +152,9 @@ test.describe('Bàn giao nhiệm kỳ', () => {
       await expect(current.getByText('Đã lưu kế hoạch ban.')).toBeVisible()
     })
     await page.getByRole('button', { name: 'Sửa kết quả bầu' }).click()
-    await addAppointment(page, 'Chủ nhiệm', 'Đặng Khánh Linh - Ban Truyền thông')
+    await addAppointment(page, 'Chủ nhiệm', 'Đặng Khánh Linh - Ban Truyền thông số')
     await addAppointment(page, 'Thủ quỹ', 'Võ Ngọc Mai - Ban Hậu cần')
-    await addAppointment(page, 'Trưởng ban', 'Hoàng Thảo Vy - Ban Truyền thông', 'Truyền thông số')
+    await addAppointment(page, 'Trưởng ban', 'Hoàng Thảo Vy - Ban Truyền thông số', 'Truyền thông số')
     await page.getByRole('dialog', { name: 'Kết quả bầu' }).getByRole('button', { name: 'Lưu kết quả bầu' }).click()
     await expect(page.getByText('Đã lưu kết quả bầu.')).toBeVisible()
     // Còn mục chưa xác nhận thì hộp hoàn tất chỉ nêu lý do (BR-TERM-03).
@@ -299,20 +299,24 @@ test.describe('Bàn giao nhiệm kỳ', () => {
       document.fileName = 'tai-lieu-ban-giao-moi.pdf'
     })
     await catalog.getByRole('tab', { name: /Quỹ/ }).click()
+    await expect(catalog.getByRole('tab', { name: /Quỹ/ })).toHaveAttribute('aria-selected', 'true')
     await catalog.getByRole('tab', { name: /Tài liệu/ }).click()
     await expect(documents.getByText('Chờ xác nhận', { exact: true })).toBeVisible()
     await expect(documents.getByText('3 tài liệu')).toBeVisible()
     await expect(documents.getByText(/^Xác nhận bởi/)).toHaveCount(0)
     await catalog.getByRole('tab', { name: /Quỹ/ }).click()
+    await expect(catalog.getByRole('button', { name: 'Xác nhận: Quỹ chung', exact: true })).toBeEnabled()
     await catalog.getByRole('button', { name: 'Xác nhận các mục đang hiện' }).click()
-    await page.evaluate(async () => {
+    const confirmBatch = page.getByRole('dialog', { name: 'Xác nhận các mục đang hiện' }).getByRole('button', { name: /^Xác nhận \d+ mục$/ })
+    await expect(confirmBatch).toBeEnabled()
+    await confirmBatch.evaluate(async (button) => {
       const path = '/src/api/mocks/db.ts'
       const { db }: typeof import('../src/api/mocks/db.ts') = await import(path)
       const fund = db.handoverItems.find((row) => row.kind === 'FUND' && row.refId === 'fund-c-guitar')
       if (!fund) throw new Error('Thiếu mục quỹ thử nghiệm')
-      fund.version += 1
+      button.addEventListener('click', () => { fund.version += 1 }, { capture: true, once: true })
     })
-    await page.getByRole('dialog', { name: 'Xác nhận các mục đang hiện' }).getByRole('button', { name: /^Xác nhận \d+ mục$/ }).click()
+    await confirmBatch.click()
     await expect(catalog.getByText(/^Một mục vừa thay đổi/)).toBeVisible()
     await expect(catalog.getByRole('button', { name: 'Xác nhận: Quỹ chung' })).toBeVisible()
     expect(await page.evaluate(async () => {

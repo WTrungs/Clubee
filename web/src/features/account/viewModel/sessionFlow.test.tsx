@@ -68,6 +68,7 @@ describe('session flow', () => {
   })
 
   it('clears cached data when the session expires, so the next account never sees it (SRS 3.5)', async () => {
+    const consoleError = vi.spyOn(console, 'error')
     signInAs('u-anh')
     const { queryClient } = renderApp('/clubs')
     await screen.findByText('Chức vụ: Chủ nhiệm')
@@ -77,6 +78,7 @@ describe('session flow', () => {
 
     await screen.findByText(/Trang đăng nhập/)
     expect(queryClient.getQueryData(['clubs', 'c-guitar'])).toBeUndefined()
+    expect(consoleError.mock.calls.flat().join(' ')).not.toContain('useCurrentUser must be used inside RequireAuth')
   })
 
   it('keeps a guest’s public data when the session check confirms nobody is signed in', async () => {

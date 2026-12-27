@@ -163,9 +163,9 @@ function AttentionList({
   )
 }
 
-function linkRow(to: string, primary: string, secondary: string, amount: string) {
+function linkRow(to: string, primary: string, secondary: string, amount: string, key = to) {
   return (
-    <li key={to}>
+    <li key={key}>
       <ReturnLink to={to} className="flex items-start justify-between gap-3 rounded-lg px-2 py-2.5 hover:bg-muted">
         <span className="min-w-0">
           <span className="block text-sm font-medium break-words">{primary}</span>
@@ -218,6 +218,7 @@ function AttentionLists({ vm, report, clubId }: { vm: FinanceReportViewModel; re
             row.member.fullName,
             `${row.campaignName} - ${row.overdue ? 'quá hạn' : 'hạn'} ${formatDate(row.dueOn)}`,
             formatMoney(row.owed),
+            row.itemId,
           ),
         )}
       </AttentionList>

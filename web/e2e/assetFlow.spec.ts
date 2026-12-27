@@ -76,6 +76,7 @@ test.describe('Tài sản (FR-AST-01..04)', () => {
 
     await switchUser(page, 'Lê Thu Hà', 'anh.nguyen@demo.test')
     await openNavLink(page, 'Tài sản')
+    await expect(page.getByRole('tab', { name: 'Danh mục', exact: true })).toHaveAttribute('aria-selected', 'true')
     await page.getByRole('tab', { name: 'Lượt mượn' }).click()
     const loans = page.getByRole('list', { name: 'Lượt mượn' })
     await expect(loans.getByRole('article', { name: '1 Micro không dây của Đỗ Nhật Nam' }).getByText('Quá hạn', { exact: true })).toBeVisible()

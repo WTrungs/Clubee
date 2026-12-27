@@ -14,7 +14,11 @@ export default defineConfig({
   webServer: {
     command: 'npm run dev -- --port 5173 --strictPort',
     url: 'http://localhost:5173',
-    reuseExistingServer: true,
+    env: {
+      VITE_USE_MOCK: 'true',
+      VITE_API_BASE_URL: '/api/v1',
+    },
+    reuseExistingServer: false,
     timeout: 120_000,
   },
   projects: [

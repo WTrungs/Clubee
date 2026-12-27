@@ -3,6 +3,10 @@ import { closeFilters, expectNoHorizontalScroll, loginAs, openFilters, snap } fr
 
 test.describe('Báo cáo thu chi', () => {
   test('chủ nhiệm xem báo cáo tháng, lọc theo hạng mục, đổi sang học kỳ và mở danh sách chưa nộp', async ({ page }, testInfo) => {
+    const duplicateKeyErrors: string[] = []
+    page.on('console', (message) => {
+      if (message.type() === 'error' && message.text().includes('Encountered two children with the same key')) duplicateKeyErrors.push(message.text())
+    })
     await loginAs(page, 'anh.nguyen@demo.test')
     await page.goto('/clubs/c-guitar/finance')
     await page.getByRole('tab', { name: 'Báo cáo' }).click()
@@ -38,5 +42,6 @@ test.describe('Báo cáo thu chi', () => {
     await unpaid.getByRole('link').first().click()
     await page.waitForURL((url) => url.searchParams.get('view') === 'dues' && url.searchParams.get('dues') === 'dues-guitar-hk1')
     await expect(page.getByRole('region', { name: 'Đợt Quỹ học kỳ 1' })).toBeVisible()
+    expect(duplicateKeyErrors).toEqual([])
   })
 })
