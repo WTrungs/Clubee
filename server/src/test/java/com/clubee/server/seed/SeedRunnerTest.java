@@ -22,7 +22,6 @@ class SeedRunnerTest {
 	@Mock private DepartmentSeeder departmentSeeder;
 	@Mock private MemberSeeder memberSeeder;
 	@Mock private OrgSeeder orgSeeder;
-	@Mock private RecruitmentSeeder recruitmentSeeder;
 	@Mock private RosterSeeder rosterSeeder;
 	@Mock private ClubNewsSeeder clubNewsSeeder;
 	@Mock private EventSeeder eventSeeder;
@@ -32,6 +31,7 @@ class SeedRunnerTest {
 	@Mock private FinanceSeeder financeSeeder;
 	@Mock private ContributionSeeder contributionSeeder;
 	@Mock private DocumentSeeder documentSeeder;
+	@Mock private RecruitmentSeeder recruitmentSeeder;
 	@Mock private NotificationSeeder notificationSeeder;
 	@Mock private AuditSeeder auditSeeder;
 
@@ -40,8 +40,8 @@ class SeedRunnerTest {
 	@BeforeEach
 	void setUp() {
 		runner = new SeedRunner(accountSeeder, clubSeeder, termSeeder, departmentSeeder, memberSeeder, orgSeeder,
-			recruitmentSeeder, rosterSeeder, clubNewsSeeder, eventSeeder, attendanceSeeder, taskSeeder, assetSeeder, financeSeeder,
-			contributionSeeder, documentSeeder, notificationSeeder, auditSeeder);
+			rosterSeeder, clubNewsSeeder, eventSeeder, attendanceSeeder, taskSeeder, assetSeeder, financeSeeder,
+			contributionSeeder, documentSeeder, recruitmentSeeder, notificationSeeder, auditSeeder);
 	}
 
 	@Test
@@ -50,9 +50,9 @@ class SeedRunnerTest {
 
 		runner.run(new DefaultApplicationArguments());
 
-		verifyNoInteractions(clubSeeder, termSeeder, departmentSeeder, memberSeeder, orgSeeder, recruitmentSeeder, rosterSeeder, clubNewsSeeder,
+		verifyNoInteractions(clubSeeder, termSeeder, departmentSeeder, memberSeeder, orgSeeder, rosterSeeder, clubNewsSeeder,
 			eventSeeder, attendanceSeeder, taskSeeder, assetSeeder, financeSeeder, contributionSeeder,
-			documentSeeder, notificationSeeder, auditSeeder);
+			documentSeeder, recruitmentSeeder, notificationSeeder, auditSeeder);
 	}
 
 	@Test
@@ -61,16 +61,15 @@ class SeedRunnerTest {
 
 		runner.run(new DefaultApplicationArguments());
 
-		InOrder order = inOrder(accountSeeder, clubSeeder, termSeeder, departmentSeeder, memberSeeder, orgSeeder, recruitmentSeeder, rosterSeeder,
+		InOrder order = inOrder(accountSeeder, clubSeeder, termSeeder, departmentSeeder, memberSeeder, orgSeeder, rosterSeeder,
 			clubNewsSeeder, eventSeeder, attendanceSeeder, taskSeeder, assetSeeder, financeSeeder,
-			contributionSeeder, documentSeeder, notificationSeeder, auditSeeder);
+			contributionSeeder, documentSeeder, recruitmentSeeder, notificationSeeder, auditSeeder);
 		order.verify(accountSeeder).seed(any());
 		order.verify(clubSeeder).seed(any());
 		order.verify(termSeeder).seed(any());
 		order.verify(departmentSeeder).seed(any());
 		order.verify(memberSeeder).seed(any());
 		order.verify(orgSeeder).seed(any());
-		order.verify(recruitmentSeeder).seed(any());
 		order.verify(rosterSeeder).seed(any());
 		order.verify(clubNewsSeeder).seed(any());
 		order.verify(eventSeeder).seed(any());
@@ -80,6 +79,7 @@ class SeedRunnerTest {
 		order.verify(financeSeeder).seed(any());
 		order.verify(contributionSeeder).seed(any());
 		order.verify(documentSeeder).seed(any());
+		order.verify(recruitmentSeeder).seed(any());
 		order.verify(notificationSeeder).seed(any());
 		order.verify(auditSeeder).seed(any());
 	}

@@ -12,5 +12,6 @@ public record AbsenceRequestRowResponse(
 		Instant createdAt,
 		AbsenceDecisionResponse decision,
 		List<String> allowedActions,
-		long version) {
+		long version,
+		boolean actionRequired) {
 }

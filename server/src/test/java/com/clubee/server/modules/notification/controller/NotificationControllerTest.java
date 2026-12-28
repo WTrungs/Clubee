@@ -2,6 +2,7 @@ package com.clubee.server.modules.notification.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -28,13 +29,16 @@ import com.clubee.server.modules.notification.api.NotificationCategory;
 import com.clubee.server.modules.notification.api.NotificationTarget;
 import com.clubee.server.modules.notification.dto.AnnouncementAudienceResponse;
 import com.clubee.server.modules.notification.dto.ChannelPreferenceResponse;
+import com.clubee.server.modules.notification.dto.DeviceTokenResponse;
 import com.clubee.server.modules.notification.dto.NotificationPreferencesResponse;
 import com.clubee.server.modules.notification.dto.NotificationSummaryResponse;
+import com.clubee.server.modules.notification.dto.RegisterDeviceTokenRequest;
 import com.clubee.server.modules.notification.dto.SendAnnouncementRequest;
 import com.clubee.server.modules.notification.dto.SendAnnouncementResponse;
 import com.clubee.server.modules.notification.dto.UnreadCountResponse;
 import com.clubee.server.modules.notification.entity.NotificationKind;
 import com.clubee.server.modules.notification.service.AnnouncementService;
+import com.clubee.server.modules.notification.service.DeviceTokenService;
 import com.clubee.server.modules.notification.service.NotificationPreferenceService;
 import com.clubee.server.modules.notification.service.NotificationService;
 import java.time.Instant;
@@ -52,7 +56,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 @WebMvcTest(controllers = { NotificationController.class, AnnouncementController.class,
-	NotificationPreferenceController.class })
+	NotificationPreferenceController.class, DeviceTokenController.class })
 @Import({
 	SecurityConfig.class,
 	ProblemFactory.class,
@@ -77,6 +81,9 @@ class NotificationControllerTest {
 
 	@MockitoBean
 	private NotificationPreferenceService preferenceService;
+
+	@MockitoBean
+	private DeviceTokenService deviceTokenService;
 
 	@Test
 	void inboxNeedsSession() throws Exception {
@@ -181,6 +188,26 @@ class NotificationControllerTest {
 			.contentType(MediaType.APPLICATION_JSON).content("{\"categories\":[],\"version\":4}"))
 			.andExpect(status().isConflict())
 			.andExpect(jsonPath("$.code").value("VERSION_CONFLICT"));
+	}
+
+	@Test
+	void registersDeviceTokenOnlyWithSessionAndCsrf() throws Exception {
+		String body = "{\"token\":\"fcm:abc\",\"platform\":\"ANDROID\"}";
+		when(deviceTokenService.register(eq(USER.id()), anyString(),
+			eq(new RegisterDeviceTokenRequest("fcm:abc", "ANDROID"))))
+			.thenReturn(new DeviceTokenResponse(true));
+
+		mockMvc.perform(post("/api/v1/me/device-tokens").with(user()).with(csrf())
+			.contentType(MediaType.APPLICATION_JSON).content(body))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.registered").value(true));
+		mockMvc.perform(post("/api/v1/me/device-tokens").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+			.content(body))
+			.andExpect(status().isUnauthorized());
+		mockMvc.perform(post("/api/v1/me/device-tokens").with(user()).contentType(MediaType.APPLICATION_JSON)
+			.content(body))
+			.andExpect(status().isForbidden())
+			.andExpect(jsonPath("$.code").value("CSRF"));
 	}
 
 	private static RequestPostProcessor user() {

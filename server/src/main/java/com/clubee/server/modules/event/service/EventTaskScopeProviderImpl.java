@@ -19,6 +19,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -113,6 +114,14 @@ class EventTaskScopeProviderImpl implements EventTaskScopeProvider {
 			return true;
 		}
 		return staffRepository.existsByEventIdAndAccountIdAndLeftAtIsNull(eventId, accountId);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public Set<UUID> staffedEventIds(UUID accountId) {
+		return staffRepository.findByAccountIdAndLeftAtIsNull(accountId).stream()
+			.map(EventStaff::getEventId)
+			.collect(Collectors.toSet());
 	}
 
 	private EventScopeInfo toEventScope(Event event, Instant now) {

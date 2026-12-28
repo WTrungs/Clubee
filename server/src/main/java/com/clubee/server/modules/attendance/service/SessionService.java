@@ -106,7 +106,9 @@ public class SessionService {
 			: sessionRepository.searchUpcoming(clubId, scopeType, departmentId, normalized, now, PageRequest.of(safePage, safeSize));
 
 		Map<UUID, List<Session>> seriesCache = preloadSeries(result.getContent());
-		return PageResponse.from(result.map(session -> assembler.toSummary(session, seriesCache)));
+		Map<UUID, Integer> actionCounts = assembler.actionCounts(clubId, result.getContent(), accountId);
+		return PageResponse.from(result.map(session -> assembler.toSummary(session, seriesCache,
+			actionCounts.getOrDefault(session.getId(), 0))));
 	}
 
 	@Transactional(readOnly = true)
@@ -218,7 +220,7 @@ public class SessionService {
 		Map<UUID, List<Session>> seriesCache = new HashMap<>();
 		seriesCache.put(seriesId, saved);
 		List<SessionSummaryResponse> summaries = saved.stream()
-			.map(item -> assembler.toSummary(item, seriesCache))
+			.map(item -> assembler.toSummary(item, seriesCache, 0))
 			.toList();
 		return new CreateSessionSeriesResponse(seriesId, summaries);
 	}

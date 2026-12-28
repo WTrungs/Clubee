@@ -35,6 +35,8 @@ class NotifierService implements Notifier {
 
 	private final NotificationMails mails;
 
+	private final PushQueue pushQueue;
+
 	@Override
 	@Transactional
 	public void notify(Collection<UUID> recipients, Notice notice) {
@@ -69,6 +71,8 @@ class NotifierService implements Notifier {
 		if (!mailTo.isEmpty()) {
 			accountDirectory.activeContactsOf(mailTo).values().forEach(contact -> mails.send(contact, saved));
 		}
+		pushQueue.enqueue(saved.getId(),
+			rows.stream().filter(NotificationRecipient::isPush).map(NotificationRecipient::getAccountId).toList());
 		return Optional.of(new Delivery(saved, rows.size()));
 	}
 

@@ -54,7 +54,8 @@ class ResignBlockers {
 			.forEach(blockers::add);
 		List<EventPosition> own = positions.openEventPositionsOf(clubId, accountId);
 		Map<UUID, EventDutyScope> scopes = duties.describe(own.stream().map(EventPosition::scopeId).toList());
-		Map<UUID, PositionInfo> named = positions.describe(clubId, own.stream().map(EventPosition::id).toList());
+		Map<UUID, PositionInfo> named = positions.describe(List.of(clubId),
+			own.stream().map(EventPosition::id).toList());
 		own.stream()
 			.map(position -> new ResignBlockerResponse(Kind.POSITION, position.id(), clubId,
 				titleOf(position, scopes.get(position.scopeId()), named.get(position.id()))))

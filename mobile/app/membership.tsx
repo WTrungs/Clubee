@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'expo-router'
-import { AlertTriangle, Building2, LogOut, PauseCircle, PlayCircle, Undo2 } from 'lucide-react-native'
+import { AlertTriangle, Building2, Clock, LogOut, PauseCircle, PlayCircle, Undo2 } from 'lucide-react-native'
 import { useCallback, useState } from 'react'
 import { Text, View } from 'react-native'
-import { sessionQueryKey } from '@/api/queryClient'
+import { blockingError } from '@/api/apiError'
 import { memberStatusDisplay } from '@/features/account/viewModel/memberStatus'
 import { useSession } from '@/features/club/viewModel/ClubContext'
 import { memberRepository } from '@/features/member/model/memberRepository'
@@ -41,11 +41,12 @@ export default function MembershipScreen() {
   const [returnOpen, setReturnOpen] = useState(false)
 
   const clubId = activeClub?.clubId ?? ''
+  const awaitingApproval = activeClub?.memberStatus === 'PENDING'
 
   const memQuery = useQuery({
     queryKey: ['member', 'myMembership', clubId],
     queryFn: () => memberRepository.myMembership(clubId),
-    enabled: clubId !== '',
+    enabled: clubId !== '' && !awaitingApproval,
   })
 
   const refreshAll = useCallback(async () => {
@@ -98,10 +99,13 @@ export default function MembershipScreen() {
       memberRepository.transitionMine(clubId, { action: 'RESIGN', reason, version: memQuery.data?.version ?? 1 }),
     onSuccess: async () => {
       setResignOpen(false)
-      await queryClient.invalidateQueries({ queryKey: sessionQueryKey })
-      await refreshSession()
       toast.success(`Bạn đã rời ${activeClub?.clubName}. Lịch sử tham gia của bạn vẫn được giữ nguyên.`)
+      // Rời màn hình trước rồi mới tải lại, để không hỏi tiếp tư cách ở CLB vừa rời.
       router.replace('/(tabs)')
+      await refreshSession()
+      for (const queryKey of [['member'], ['clubs', 'directory'], ['notifications']]) {
+        void queryClient.invalidateQueries({ queryKey })
+      }
     },
     onError: onSaveError,
   })
@@ -119,6 +123,19 @@ export default function MembershipScreen() {
     )
   }
 
+  if (awaitingApproval) {
+    return (
+      <ScreenContainer edges={['bottom', 'left', 'right']} onRefresh={() => void refreshSession()}>
+        <EmptyState
+          icon={Clock}
+          title="Yêu cầu gia nhập đang chờ duyệt"
+          description={`Ban chủ nhiệm ${activeClub.clubName} sẽ xem lời giới thiệu và gửi thông báo khi có kết quả.`}
+          action={<Button variant="outline" onPress={() => void refreshSession()}>Kiểm tra lại</Button>}
+        />
+      </ScreenContainer>
+    )
+  }
+
   const data = memQuery.data
   const statusInfo = data ? memberStatusDisplay[data.status] : null
 
@@ -130,7 +147,7 @@ export default function MembershipScreen() {
     >
       {memQuery.isPending ? (
         <LoadingBlock label="Đang tải tư cách thành viên…" />
-      ) : memQuery.error || !data || !statusInfo ? (
+      ) : blockingError(memQuery) || !data || !statusInfo ? (
         <ErrorState error={memQuery.error} onRetry={() => void memQuery.refetch()} />
       ) : (
         <View className="gap-4 pb-6">
@@ -195,9 +212,27 @@ export default function MembershipScreen() {
               </View>
             )}
 
+            {data.leaveRequest?.status === 'REJECTED' && data.status === 'ACTIVE' && (
+              <View className="rounded-xl p-3 gap-2" style={{ backgroundColor: colors.muted }}>
+                <Badge label="Đơn xin tạm nghỉ gần nhất bị từ chối" tone="danger" />
+                {data.leaveRequest.decisionNote && (
+                  <Text className="font-sans text-sm" style={{ color: colors.foreground }}>
+                    Lý do từ chối: {data.leaveRequest.decisionNote}
+                  </Text>
+                )}
+                {data.leaveRequest.decidedAt && (
+                  <Text className="font-sans text-xs" style={{ color: colors.mutedForeground }}>
+                    {data.leaveRequest.decidedBy ? `${data.leaveRequest.decidedBy.fullName}, ` : ''}
+                    {formatDateTime(data.leaveRequest.decidedAt)}
+                  </Text>
+                )}
+              </View>
+            )}
+
             {data.allowedActions.includes('REQUEST_LEAVE') && (
               <Button
                 variant="outline"
+                disabled={data.leaveBlockers.length > 0}
                 leftIcon={<PauseCircle size={17} color={colors.foreground} />}
                 onPress={() => setLeaveOpen(true)}
               >

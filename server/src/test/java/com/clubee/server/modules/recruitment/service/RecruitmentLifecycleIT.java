@@ -23,6 +23,7 @@ import com.clubee.server.modules.org.api.ScopedPermissionQuery;
 import com.clubee.server.modules.org.repository.PositionAssignmentRepository;
 import com.clubee.server.modules.recruitment.dto.RecruitmentRequest;
 import com.clubee.server.modules.recruitment.dto.RecruitmentResponse;
+import com.clubee.server.modules.recruitment.entity.RecruitmentStatus;
 import com.clubee.server.modules.recruitment.repository.RecruitmentJudgeRepository;
 import com.clubee.server.modules.recruitment.repository.RecruitmentRepository;
 import com.clubee.server.modules.roster.dto.MemberTransitionRequest;
@@ -74,7 +75,7 @@ class RecruitmentLifecycleIT {
         assertThat(permissions.permissionsOf(club, actor).roleIdsByPermission()).isEqualTo(before);
         assertThat(scoped.permissionsOf(club, actor, "RECRUITMENT", recruitment.id()).roleIdsByPermission()).containsKey("REC-01");
         new TransactionTemplate(transactions).executeWithoutResult(transaction ->
-            lifecycle.finish(recruitments.findByClubIdAndId(club, recruitment.id()).orElseThrow(), actor, "Đợt tuyển đã đóng"));
+            lifecycle.finish(recruitments.findByClubIdAndId(club, recruitment.id()).orElseThrow(), actor, RecruitmentAudit.CLOSE, "Đợt tuyển đã đóng"));
         assertThat(permissions.permissionsOf(club, actor).roleIdsByPermission()).isEqualTo(before);
     }
 
@@ -98,11 +99,11 @@ class RecruitmentLifecycleIT {
             row.change(row.getName(), row.getDescription(), Instant.now(clock).minusSeconds(7200), Instant.now(clock).minusSeconds(3600), row.getConfiguration());
             recruitments.saveAndFlush(row);
         });
-        assertThat(service.get(club, person, first.id()).status()).isEqualTo("REVIEWING");
+        assertThat(service.get(club, person, first.id()).status()).isEqualTo(RecruitmentStatus.REVIEWING);
         assertThat(source.assigned(club, first.id(), person)).isTrue();
 
         new TransactionTemplate(transactions).executeWithoutResult(transaction ->
-            lifecycle.finish(recruitments.findByClubIdAndId(club, first.id()).orElseThrow(), actor, "Đợt tuyển đã đóng"));
+            lifecycle.finish(recruitments.findByClubIdAndId(club, first.id()).orElseThrow(), actor, RecruitmentAudit.CLOSE, "Đợt tuyển đã đóng"));
         assertThat(source.findScope(club, first.id()).orElseThrow().open()).isFalse();
         assertThat(source.assigned(club, first.id(), person)).isFalse();
         assertThat(scoped.permissionsOf(club, person, "RECRUITMENT", first.id()).roleIdsByPermission()).doesNotContainKey("REC-01");
@@ -117,11 +118,11 @@ class RecruitmentLifecycleIT {
             assertThat(position.getAssignmentSnapshot()).contains(first.name());
         });
         assertThatThrownBy(() -> new TransactionTemplate(transactions).executeWithoutResult(transaction ->
-            lifecycle.finish(recruitments.findByClubIdAndId(club, first.id()).orElseThrow(), actor, "Đợt tuyển đã đóng")))
+            lifecycle.finish(recruitments.findByClubIdAndId(club, first.id()).orElseThrow(), actor, RecruitmentAudit.CLOSE, "Đợt tuyển đã đóng")))
             .hasMessage("INVALID_TRANSITION");
         assertThat(positions.findByClubIdAndAccountId(club, person)).hasSize(2);
         new TransactionTemplate(transactions).executeWithoutResult(transaction ->
-            lifecycle.finish(recruitments.findByClubIdAndId(club, second.id()).orElseThrow(), actor, "Đợt tuyển đã đóng"));
+            lifecycle.finish(recruitments.findByClubIdAndId(club, second.id()).orElseThrow(), actor, RecruitmentAudit.CLOSE, "Đợt tuyển đã đóng"));
         assertThat(access.accessOf(club, person).roles()).doesNotContain(PositionRole.JUDGE);
         assertThat(scoped.permissionsOf(club, person, "RECRUITMENT", second.id()).roleIdsByPermission()).doesNotContainKey("REC-01");
         assertThat(positions.findByClubIdAndAccountId(club, person)).hasSize(2)

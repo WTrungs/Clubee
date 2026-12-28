@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useRouter } from 'expo-router'
 import { Award, Bell, Building2, CalendarDays, CheckSquare, ChevronRight, ClipboardCheck, HandCoins, IdCard, QrCode, UserPlus, UsersRound } from 'lucide-react-native'
 import { Pressable, Text, TouchableOpacity, View } from 'react-native'
+import { blockingError } from '@/api/apiError'
 import { memberStatusDisplay } from '@/features/account/viewModel/memberStatus'
 import { useSession } from '@/features/club/viewModel/ClubContext'
 import { notificationRepository } from '@/features/notification/model/notificationRepository'
@@ -13,7 +14,7 @@ import { Button } from '@/shared/ui/Button'
 import { Card } from '@/shared/ui/Card'
 import { ClubBannerHeader } from '@/shared/ui/ClubBannerHeader'
 import { ScreenContainer } from '@/shared/ui/ScreenContainer'
-import { SectionHeader } from '@/shared/ui/StateViews'
+import { ErrorState, SectionHeader } from '@/shared/ui/StateViews'
 
 export default function HomeTabScreen() {
   const { user, activeWorkspace, refreshSession } = useSession()
@@ -24,6 +25,8 @@ export default function HomeTabScreen() {
     queryKey: ['notifications', 'recent'],
     queryFn: () => notificationRepository.list({ page: 0, size: 3 }),
     enabled: user !== null,
+    // Cùng nhịp với số chưa đọc trên chuông, nếu không chuông báo có tin mới mà danh sách vẫn cũ.
+    refetchInterval: 30_000,
   })
 
   const applications = useQuery({
@@ -60,11 +63,13 @@ export default function HomeTabScreen() {
                 Xin chào, {user?.fullName.split(' ').slice(-2).join(' ')}
               </Text>
               <Text className="font-sans text-xs leading-5" style={{ color: 'rgba(255,255,255,0.82)' }}>
-                {activeWorkspace?.kind === 'CLUB'
-                  ? `Đang làm việc ở ${activeWorkspace.club.clubName}. Quét mã QR buổi sinh hoạt hoặc sự kiện chỉ trong 1 chạm.`
-                  : activeWorkspace?.kind === 'STAFF_EVENT'
-                    ? `Đang làm BTC sự kiện ${activeWorkspace.event.eventName}.`
-                    : 'Bạn chưa vào CLB nào. Hãy tìm CLB trong danh bạ để gửi yêu cầu gia nhập.'}
+                {activeWorkspace?.kind === 'CLUB' && activeWorkspace.club.memberStatus === 'PENDING'
+                  ? `Yêu cầu gia nhập ${activeWorkspace.club.clubName} đang chờ Ban chủ nhiệm duyệt.`
+                  : activeWorkspace?.kind === 'CLUB'
+                    ? `Đang làm việc ở ${activeWorkspace.club.clubName}. Quét mã QR buổi sinh hoạt hoặc sự kiện chỉ trong 1 chạm.`
+                    : activeWorkspace?.kind === 'STAFF_EVENT'
+                      ? `Đang làm BTC sự kiện ${activeWorkspace.event.eventName}.`
+                      : 'Bạn chưa vào CLB nào. Hãy tìm CLB trong danh bạ để gửi yêu cầu gia nhập.'}
               </Text>
             </View>
             <View
@@ -219,10 +224,12 @@ export default function HomeTabScreen() {
               </Pressable>
             }
           />
-          {recentNotifs.length === 0 ? (
+          {blockingError(notifications) ? (
+            <ErrorState error={notifications.error} onRetry={() => void notifications.refetch()} />
+          ) : recentNotifs.length === 0 ? (
             <Card>
               <Text className="font-sans text-sm text-center" style={{ color: colors.mutedForeground }}>
-                Chưa có thông báo mới.
+                {notifications.isPending ? 'Đang tải thông báo…' : 'Chưa có thông báo mới.'}
               </Text>
             </Card>
           ) : (

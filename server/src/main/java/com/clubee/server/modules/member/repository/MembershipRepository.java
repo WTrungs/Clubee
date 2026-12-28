@@ -1,5 +1,6 @@
 package com.clubee.server.modules.member.repository;
 
+import com.clubee.server.common.persistence.ClubCount;
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipCounts;
 import com.clubee.server.modules.member.entity.Membership;
@@ -44,6 +45,13 @@ public interface MembershipRepository extends Repository<Membership, UUID> {
 		MemberStatus status);
 
 	List<Membership> findByClubIdAndStatusIn(UUID clubId, Collection<MemberStatus> statuses);
+
+	@Query("""
+		select new com.clubee.server.common.persistence.ClubCount(m.clubId, count(m)) from Membership m
+		where m.clubId in :clubIds and m.status = 'PENDING'
+		group by m.clubId
+		""")
+	List<ClubCount> countPendingByClub(@Param("clubIds") Collection<UUID> clubIds);
 
 	long countByClubIdAndStatusIn(UUID clubId, Collection<MemberStatus> statuses);
 

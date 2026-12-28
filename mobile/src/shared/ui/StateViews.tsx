@@ -1,7 +1,7 @@
 import { AlertTriangle, RefreshCw, type LucideIcon } from 'lucide-react-native'
 import type { ReactNode } from 'react'
 import { ActivityIndicator, Text, View } from 'react-native'
-import { getErrorMessage } from '@/api/apiError'
+import { blockingError, getErrorMessage } from '@/api/apiError'
 import { useAppTheme } from '@/shared/theme/ThemeProvider'
 import { Button } from './Button'
 
@@ -79,6 +79,19 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
           </Button>
         </View>
       )}
+    </View>
+  )
+}
+
+/** Báo nhẹ khi lần tải lại không tới được máy chủ mà màn hình vẫn còn dữ liệu cũ để xem. */
+export function RefreshNotice({ query }: { query: { data: unknown; error: Error | null } }) {
+  const { colors } = useAppTheme()
+  if (!query.error || blockingError(query)) return null
+  return (
+    <View className="rounded-xl px-3 py-2.5" style={{ backgroundColor: colors.status.warning.bg }}>
+      <Text className="font-medium text-xs" style={{ color: colors.status.warning.fg }}>
+        Chưa cập nhật được, đang hiện dữ liệu tải lần trước. Kéo xuống để thử lại.
+      </Text>
     </View>
   )
 }

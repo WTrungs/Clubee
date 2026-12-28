@@ -160,4 +160,15 @@ export const notificationHandlers = [
     else db.notificationPreferences.push({ userId: user.value.id, channels, updatedAt: nowIso(), version: 1 })
     return HttpResponse.json(toPreferences(user.value.id))
   }),
+
+  http.post(`${API}/me/device-tokens`, async ({ request }) => {
+    await networkDelay()
+    const user = writer(request)
+    if (!user.ok) return user.response
+    const body = (await request.json()) as { token?: unknown; platform?: unknown }
+    const token = typeof body.token === 'string' ? body.token.trim() : ''
+    if (!token || token.length > 4096) return problem(400, 'Dữ liệu không hợp lệ, vui lòng kiểm tra lại các trường được đánh dấu.', 'VALIDATION', [{ field: 'token', message: 'Mã thiết bị không hợp lệ.' }])
+    if (body.platform !== 'ANDROID') return problem(400, 'Dữ liệu không hợp lệ, vui lòng kiểm tra lại các trường được đánh dấu.', 'VALIDATION', [{ field: 'platform', message: 'Chỉ hỗ trợ thiết bị Android.' }])
+    return HttpResponse.json({ registered: true })
+  }),
 ]

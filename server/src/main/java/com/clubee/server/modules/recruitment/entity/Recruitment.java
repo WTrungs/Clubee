@@ -34,6 +34,12 @@ public class Recruitment extends BaseEntity {
     private Instant closedAt;
     @Column(name = "close_reason", length = 500)
     private String closeReason;
+    @Column(name = "finalized_at")
+    private Instant finalizedAt;
+    @Column(name = "response_days")
+    private Integer responseDays;
+    @Column(name = "reserve_call_count", nullable = false)
+    private long reserveCallCount;
 
     public static Recruitment create(UUID clubId, UUID actorId, String name, String description, Instant opensAt, Instant closesAt, String configuration) {
         var result = new Recruitment();
@@ -60,9 +66,27 @@ public class Recruitment extends BaseEntity {
         return changed;
     }
 
+    public RecruitmentStatus statusAt(Instant now) {
+        if (closedAt != null) return RecruitmentStatus.CLOSED;
+        if (finalizedAt != null) return RecruitmentStatus.RESULTS;
+        if (now.isBefore(opensAt)) return RecruitmentStatus.UPCOMING;
+        return now.isBefore(closesAt) ? RecruitmentStatus.OPEN : RecruitmentStatus.REVIEWING;
+    }
+
     public void changeAssignments() {
         if (closedAt != null) throw new IllegalStateException("Recruitment is closed");
         assignmentRevision++;
+    }
+
+    public void finalizeResults(Instant at, int responseDays) {
+        if (closedAt != null || finalizedAt != null || responseDays < 1) throw new IllegalStateException("Recruitment results already decided");
+        finalizedAt = Objects.requireNonNull(at);
+        this.responseDays = responseDays;
+    }
+
+    public void reserveCalled() {
+        if (closedAt != null || finalizedAt == null) throw new IllegalStateException("Recruitment has no open results");
+        reserveCallCount++;
     }
 
     public void close(Instant at, String reason) {

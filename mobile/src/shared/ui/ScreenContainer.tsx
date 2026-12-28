@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useRef, useState, type ComponentRef, type ReactNode } from 'react'
 import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, useWindowDimensions, View } from 'react-native'
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context'
 import { useAppTheme } from '@/shared/theme/ThemeProvider'
@@ -34,6 +34,8 @@ export function ScreenContainer({
 }: ScreenContainerProps) {
   const { colors } = useAppTheme()
   const { width } = useWindowDimensions()
+  const frameRef = useRef<ComponentRef<typeof View>>(null)
+  const [topOffset, setTopOffset] = useState(0)
   const horizontalPad = padded ? (width < 375 ? 14 : 18) : 0
 
   const body = scroll ? (
@@ -82,9 +84,12 @@ export function ScreenContainer({
   return (
     <SafeAreaView edges={edges} className="flex-1" style={{ backgroundColor: colors.background }}>
       {keyboard ? (
-        <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-          {content}
-        </KeyboardAvoidingView>
+        // Bàn phím báo tọa độ theo cả cửa sổ, nên phải cộng phần thanh tiêu đề nằm trên khung này.
+        <View ref={frameRef} className="flex-1" onLayout={() => frameRef.current?.measureInWindow((_x, y) => setTopOffset(y))}>
+          <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : 'height'} keyboardVerticalOffset={topOffset}>
+            {content}
+          </KeyboardAvoidingView>
+        </View>
       ) : (
         content
       )}

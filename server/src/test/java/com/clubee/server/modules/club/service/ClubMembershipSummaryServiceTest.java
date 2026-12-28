@@ -11,9 +11,13 @@ import com.clubee.server.modules.club.entity.ClubStatus;
 import com.clubee.server.modules.club.repository.ClubRepository;
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipQuery;
+import com.clubee.server.modules.member.api.MembershipView;
 import com.clubee.server.modules.org.api.AccessView;
 import com.clubee.server.modules.org.api.ClubAccess;
+import com.clubee.server.modules.org.api.DepartmentQuery;
+import com.clubee.server.modules.org.api.DepartmentView;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -32,6 +36,9 @@ class ClubMembershipSummaryServiceTest {
 
 	@Mock
 	private ClubAccess clubAccess;
+
+	@Mock
+	private DepartmentQuery departmentQuery;
 
 	@InjectMocks
 	private ClubMembershipSummaryService service;
@@ -55,6 +62,20 @@ class ClubMembershipSummaryServiceTest {
 		assertThat(summary.memberCount()).isEqualTo(4);
 		assertThat(summary.logoUrl()).isNull();
 		assertThat(summary.coverUrl()).isNull();
+		assertThat(summary.departmentName()).isNull();
+	}
+
+	@Test
+	void namesTheMainDepartment() {
+		UUID departmentId = UUID.randomUUID();
+		when(membershipQuery.findCurrentByAccount(ACCOUNT_ID)).thenReturn(List.of(new MembershipView(UUID.randomUUID(),
+			CLUB_ID, ACCOUNT_ID, MemberStatus.ACTIVE, ClubFixtures.TODAY, departmentId)));
+		when(clubRepository.findByIdIn(List.of(CLUB_ID))).thenReturn(List.of(ClubFixtures.club()));
+		when(clubAccess.accessOf(CLUB_ID, ACCOUNT_ID)).thenReturn(AccessView.NONE);
+		when(departmentQuery.find(CLUB_ID, departmentId))
+			.thenReturn(Optional.of(new DepartmentView(departmentId, "Ban Truyền thông")));
+
+		assertThat(service.membershipsOf(ACCOUNT_ID).getFirst().departmentName()).isEqualTo("Ban Truyền thông");
 	}
 
 	@Test

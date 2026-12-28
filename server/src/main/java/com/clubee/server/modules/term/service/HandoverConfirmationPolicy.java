@@ -22,7 +22,11 @@ public class HandoverConfirmationPolicy {
 
     public boolean elected(Handover handover, UUID viewer) {
         return memberships.findCurrent(handover.getClubId(), viewer).filter(member -> member.status() == MemberStatus.ACTIVE).isPresent()
-            && handover.getAppointments().stream().anyMatch(row -> row.userId().equals(viewer) && BOARD.contains(row.role()));
+            && appointed(handover, viewer);
+    }
+
+    static boolean appointed(Handover handover, UUID viewer) {
+        return handover.getAppointments().stream().anyMatch(row -> row.userId().equals(viewer) && BOARD.contains(row.role()));
     }
 
     public boolean substitute(Handover handover, UUID viewer) {

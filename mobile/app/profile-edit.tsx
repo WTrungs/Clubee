@@ -5,18 +5,22 @@ import { Camera, Mail, Save } from 'lucide-react-native'
 import { useEffect, useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { Text, View } from 'react-native'
-import { ApiError, getErrorMessage } from '@/api/apiError'
+import { getErrorMessage } from '@/api/apiError'
 import { USE_MOCK } from '@/api/config'
 import { sessionQueryKey } from '@/api/queryClient'
 import { accountRepository } from '@/features/account/model/accountRepository'
-import type { Profile } from '@/features/account/model/accountTypes'
+import { StudentInfoFields } from '@/features/account/view/StudentInfoFields'
+import { VerifyEmailForm } from '@/features/account/view/VerifyEmailForm'
 import {
   emailChangeSchema,
   profileSchema,
+  toProfileValues,
+  toUpdateProfileRequest,
   type EmailChangeValues,
   type ProfileValues,
 } from '@/features/account/viewModel/accountSchemas'
-import { formatDate, parseVnDate } from '@/shared/format/formatDate'
+import { applyServerFieldErrors } from '@/shared/form/applyServerFieldErrors'
+import { nowIso, toVnDateKey } from '@/shared/format/formatDate'
 import { useSaveError } from '@/shared/hooks/useSaveError'
 import { validateImageFile } from '@/shared/lib/validateUploadFile'
 import { useAppTheme } from '@/shared/theme/ThemeProvider'
@@ -30,11 +34,7 @@ import { ScreenContainer } from '@/shared/ui/ScreenContainer'
 import { ErrorState, LoadingBlock } from '@/shared/ui/StateViews'
 import { useToast } from '@/shared/ui/ToastProvider'
 
-const toFormValues = (profile: Profile): ProfileValues => ({
-  fullName: profile.fullName,
-  phone: profile.phone ?? '',
-  birthDate: profile.birthDate ? formatDate(profile.birthDate) : '',
-})
+const SERVER_FIELDS = ['fullName', 'phone', 'birthDate', 'studentId', 'facultyId', 'className'] as const
 
 /** FR-ACC-05: Hồ sơ cá nhân dùng chung cho mọi CLB (họ tên, SĐT, ngày sinh, ảnh đại diện JPG/PNG ≤ 15 MB, đổi email xác thực lại). */
 export default function ProfileEditScreen() {
@@ -42,18 +42,21 @@ export default function ProfileEditScreen() {
   const toast = useToast()
   const queryClient = useQueryClient()
   const [emailSheetOpen, setEmailSheetOpen] = useState(false)
+  const [emailError, setEmailError] = useState<string | null>(null)
 
   const profileQuery = useQuery({
     queryKey: ['account', 'profile'],
     queryFn: accountRepository.getProfile,
   })
 
+  const isStudent = profileQuery.data?.accountType !== 'ADMIN'
   const onSaveError = useSaveError(profileQuery.refetch)
 
   const profileForm = useForm<ProfileValues>({
-    resolver: zodResolver(profileSchema),
-    defaultValues: { fullName: '', phone: '', birthDate: '' },
+    resolver: zodResolver(profileSchema(toVnDateKey(nowIso()), isStudent)),
+    defaultValues: { fullName: '', phone: '', birthDate: '', studentId: '', facultyId: '', className: '' },
   })
+  const { errors: profileErrors, isSubmitted: profileSubmitted } = profileForm.formState
 
   const emailForm = useForm<EmailChangeValues>({
     resolver: zodResolver(emailChangeSchema),
@@ -62,29 +65,21 @@ export default function ProfileEditScreen() {
 
   useEffect(() => {
     // Đổi ảnh hoặc đổi email cũng tải lại hồ sơ: chỉ cập nhật ô chưa sửa, giữ nguyên ô đang gõ dở.
-    if (profileQuery.data) profileForm.reset(toFormValues(profileQuery.data), { keepDirtyValues: true })
+    if (profileQuery.data) profileForm.reset(toProfileValues(profileQuery.data), { keepDirtyValues: true })
   }, [profileQuery.data, profileForm])
 
   const saveProfile = useMutation({
-    mutationFn: (values: ProfileValues) => {
-      const birthIso = values.birthDate.trim() === '' ? null : parseVnDate(values.birthDate)
-      if (values.birthDate.trim() !== '' && !birthIso) {
-        throw new Error('Ngày sinh không hợp lệ (dd/mm/yyyy).')
-      }
-      return accountRepository.updateProfile({
-        fullName: values.fullName.trim(),
-        phone: values.phone.trim() || null,
-        birthDate: birthIso,
-        version: profileQuery.data?.version ?? 1,
-      })
-    },
+    mutationFn: ({ values, version }: { values: ProfileValues; version: number }) =>
+      accountRepository.updateProfile(toUpdateProfileRequest(values, version, isStudent)),
     onSuccess: (updated) => {
-      profileForm.reset(toFormValues(updated))
+      profileForm.reset(toProfileValues(updated))
       queryClient.setQueryData(['account', 'profile'], updated)
       void queryClient.invalidateQueries({ queryKey: sessionQueryKey })
       toast.success('Đã cập nhật hồ sơ cá nhân.')
     },
-    onError: (err) => (err instanceof ApiError ? onSaveError(err) : toast.error(err.message)),
+    onError: (err) => {
+      if (!applyServerFieldErrors(err, profileForm.setError, SERVER_FIELDS)) void onSaveError(err)
+    },
   })
 
   const uploadAvatar = useMutation({
@@ -99,11 +94,15 @@ export default function ProfileEditScreen() {
 
   const requestEmailChange = useMutation({
     mutationFn: accountRepository.requestEmailChange,
+    onMutate: () => setEmailError(null),
     onSuccess: (res) => {
       void queryClient.invalidateQueries({ queryKey: ['account', 'profile'] })
       setEmailSheetOpen(false)
       emailForm.reset()
       toast.success(`Đã gửi liên kết xác thực tới ${res.pendingEmail}.`)
+    },
+    onError: (err) => {
+      if (!applyServerFieldErrors(err, emailForm.setError, ['newEmail', 'currentPassword'])) setEmailError(getErrorMessage(err))
     },
   })
 
@@ -117,9 +116,15 @@ export default function ProfileEditScreen() {
     onError: onSaveError,
   })
 
+  const onEmailVerified = () => {
+    void queryClient.invalidateQueries({ queryKey: ['account', 'profile'] })
+    void queryClient.invalidateQueries({ queryKey: sessionQueryKey })
+    toast.success('Đã xác thực. Từ giờ hãy đăng nhập bằng email mới.')
+  }
+
   const closeEmailSheet = () => {
     setEmailSheetOpen(false)
-    requestEmailChange.reset()
+    setEmailError(null)
     // Không giữ mật khẩu vừa gõ trong form sau khi đóng.
     emailForm.reset()
   }
@@ -138,18 +143,15 @@ export default function ProfileEditScreen() {
     })
     if (res.canceled || !res.assets[0]) return
     const asset = res.assets[0]
-    const name = asset.fileName ?? `avatar.${asset.mimeType === 'image/png' ? 'png' : 'jpg'}`
-    const error = validateImageFile({ name, size: asset.fileSize, mimeType: asset.mimeType }, 'Ảnh đại diện')
+    // Ảnh đã qua bước cắt nên tên gốc (ví dụ .heic) không còn đúng. Định dạng thật được kiểm khi tải lên.
+    const isPng = asset.mimeType === 'image/png'
+    const picked = { name: isPng ? 'avatar.png' : 'avatar.jpg', mimeType: isPng ? 'image/png' : 'image/jpeg' }
+    const error = validateImageFile({ ...picked, size: asset.fileSize }, 'Ảnh đại diện')
     if (error) {
       toast.error(error)
       return
     }
-    uploadAvatar.mutate({
-      uri: asset.uri,
-      name,
-      size: asset.fileSize ?? 0,
-      mimeType: asset.mimeType ?? 'image/jpeg',
-    })
+    uploadAvatar.mutate({ uri: asset.uri, size: asset.fileSize ?? 0, ...picked })
   }
 
   const profile = profileQuery.data
@@ -225,11 +227,18 @@ export default function ProfileEditScreen() {
                 </FormField>
               )}
             />
+            {isStudent && (
+              <StudentInfoFields
+                values={{ studentId: profileForm.watch('studentId'), facultyId: profileForm.watch('facultyId'), className: profileForm.watch('className') }}
+                errors={profileErrors}
+                onChange={(field, value) => profileForm.setValue(field, value, { shouldValidate: profileSubmitted, shouldDirty: true })}
+              />
+            )}
             <Button
               fullWidth
               loading={saveProfile.isPending}
               leftIcon={<Save size={17} color={colors.primaryForeground} />}
-              onPress={profileForm.handleSubmit((v) => saveProfile.mutate(v))}
+              onPress={profileForm.handleSubmit((values) => saveProfile.mutate({ values, version: profile.version }))}
             >
               Lưu hồ sơ
             </Button>
@@ -258,10 +267,11 @@ export default function ProfileEditScreen() {
               <View className="rounded-xl p-3 gap-1" style={{ backgroundColor: colors.status.warning.bg }}>
                 <Badge label="Chờ xác thực email mới" tone="warning" />
                 <Text className="font-sans text-xs" style={{ color: colors.status.warning.fg }}>
-                  Email mới ({profile.pendingEmail}) chỉ có hiệu lực sau khi bạn bấm liên kết xác thực trong hộp thư.
+                  Email mới ({profile.pendingEmail}) chỉ có hiệu lực sau khi bạn mở liên kết trong thư, hoặc dán liên kết đó vào ô dưới đây.
                 </Text>
               </View>
             )}
+            {profile.pendingEmail && <VerifyEmailForm onVerified={onEmailVerified} />}
             {USE_MOCK && profile.pendingEmail && (
               <Button variant="secondary" fullWidth loading={demoConfirmEmail.isPending} onPress={() => demoConfirmEmail.mutate()}>
                 Mô phỏng bấm link xác thực email (Demo)
@@ -319,7 +329,7 @@ export default function ProfileEditScreen() {
               </FormField>
             )}
           />
-          <FormAlert message={requestEmailChange.error ? getErrorMessage(requestEmailChange.error) : null} />
+          <FormAlert message={emailError} />
         </View>
       </BottomSheet>
     </ScreenContainer>

@@ -21,8 +21,6 @@ public class SeedRunner implements ApplicationRunner {
 
 	private final OrgSeeder orgSeeder;
 
-	private final RecruitmentSeeder recruitmentSeeder;
-
 	private final RosterSeeder rosterSeeder;
 
 	private final ClubNewsSeeder clubNewsSeeder;
@@ -41,6 +39,8 @@ public class SeedRunner implements ApplicationRunner {
 
 	private final DocumentSeeder documentSeeder;
 
+	private final RecruitmentSeeder recruitmentSeeder;
+
 	private final NotificationSeeder notificationSeeder;
 
 	private final AuditSeeder auditSeeder;
@@ -52,7 +52,6 @@ public class SeedRunner implements ApplicationRunner {
 		DepartmentSeeder departmentSeeder,
 		MemberSeeder memberSeeder,
 		OrgSeeder orgSeeder,
-		RecruitmentSeeder recruitmentSeeder,
 		RosterSeeder rosterSeeder,
 		ClubNewsSeeder clubNewsSeeder,
 		EventSeeder eventSeeder,
@@ -62,6 +61,7 @@ public class SeedRunner implements ApplicationRunner {
 		FinanceSeeder financeSeeder,
 		ContributionSeeder contributionSeeder,
 		DocumentSeeder documentSeeder,
+		RecruitmentSeeder recruitmentSeeder,
 		NotificationSeeder notificationSeeder,
 		AuditSeeder auditSeeder) {
 		this.accountSeeder = accountSeeder;
@@ -70,7 +70,6 @@ public class SeedRunner implements ApplicationRunner {
 		this.departmentSeeder = departmentSeeder;
 		this.memberSeeder = memberSeeder;
 		this.orgSeeder = orgSeeder;
-		this.recruitmentSeeder = recruitmentSeeder;
 		this.rosterSeeder = rosterSeeder;
 		this.clubNewsSeeder = clubNewsSeeder;
 		this.eventSeeder = eventSeeder;
@@ -80,6 +79,7 @@ public class SeedRunner implements ApplicationRunner {
 		this.financeSeeder = financeSeeder;
 		this.contributionSeeder = contributionSeeder;
 		this.documentSeeder = documentSeeder;
+		this.recruitmentSeeder = recruitmentSeeder;
 		this.notificationSeeder = notificationSeeder;
 		this.auditSeeder = auditSeeder;
 	}
@@ -95,7 +95,6 @@ public class SeedRunner implements ApplicationRunner {
 		departmentSeeder.seed(context);
 		memberSeeder.seed(context);
 		orgSeeder.seed(context);
-		recruitmentSeeder.seed(context);
 		rosterSeeder.seed(context);
 		clubNewsSeeder.seed(context);
 		eventSeeder.seed(context);
@@ -105,6 +104,7 @@ public class SeedRunner implements ApplicationRunner {
 		financeSeeder.seed(context);
 		contributionSeeder.seed(context);
 		documentSeeder.seed(context);
+		recruitmentSeeder.seed(context);
 		notificationSeeder.seed(context);
 		auditSeeder.seed(context);
 	}

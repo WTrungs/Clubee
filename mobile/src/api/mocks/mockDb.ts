@@ -1,5 +1,6 @@
 import type { CurrentUser, MemberStatus, StaffEventSummary } from '@/features/account/model/accountTypes'
-import type { ClubDetail, ClubStatus } from '@/features/club/model/clubTypes'
+import type { Faculty, StudentInfo } from '@/features/account/model/schoolTypes'
+import type { ClubPublicInfo, ClubStatus, MyClubMembership } from '@/features/club/model/clubTypes'
 import type { InvitationPreview, LeaveRequest, ResignBlocker } from '@/features/member/model/memberTypes'
 import type { NotificationCategory, NotificationChannelPreference, NotificationDetail } from '@/features/notification/model/notificationTypes'
 import type { AttendanceStatus } from '@/features/qrScan/model/attendanceTypes'
@@ -19,6 +20,22 @@ export const ALL_NOTIFICATION_CATEGORIES: NotificationCategory[] = [
   'ASSET',
 ]
 
+const classesOf = (code: string) => [2022, 2023, 2024, 2025].flatMap((year) => [1, 2].map((index) => `${code}${year}.${index}`))
+
+export const FACULTIES: Faculty[] = [
+  { id: 'f-se', name: 'Công nghệ phần mềm', classes: classesOf('KTPM') },
+  { id: 'f-cs', name: 'Khoa học máy tính', classes: classesOf('KHMT') },
+  { id: 'f-is', name: 'Hệ thống thông tin', classes: classesOf('HTTT') },
+  { id: 'f-ce', name: 'Kỹ thuật máy tính', classes: classesOf('KTMT') },
+]
+
+const student = (studentId: string, facultyId: string, className: string): StudentInfo => ({
+  studentId,
+  facultyId,
+  facultyName: FACULTIES.find((faculty) => faculty.id === facultyId)?.name ?? '',
+  className,
+})
+
 export interface MockUser {
   id: string
   fullName: string
@@ -30,29 +47,25 @@ export interface MockUser {
   password: string | null
   status: 'ACTIVE' | 'LOCKED' | 'PENDING_VERIFICATION'
   accountType: 'USER' | 'ADMIN'
+  studentInfo: StudentInfo | null
   lockReason: string | null
   version: number
 }
 
-export interface MockClub {
-  id: string
-  name: string
-  shortName: string
-  field: string
-  description: string
-  logoUrl: string | null
+export interface MockClub extends ClubPublicInfo {
   status: ClubStatus
   memberCount: number
-  collectsStudentId: boolean
-  publicContact: string | null
-  rules: string | null
 }
+
+type MockInvitation = Pick<InvitationPreview, 'token' | 'kind' | 'status' | 'invitedBy' | 'expiresAt'> & { clubId: string }
 
 export interface MockMembership {
   id: string
   userId: string
   clubId: string
   status: MemberStatus
+  exitKind?: MyClubMembership['exitKind']
+  rejectionReason?: string
   departmentId: string | null
   departmentName: string | null
   positionTitles: string[]
@@ -98,7 +111,7 @@ export interface MockDb {
   notifications: MockNotification[]
   notificationPreferences: Record<string, { categories: NotificationChannelPreference[]; updatedAt: string | null; version: number }>
   applications: Array<MyApplication & { userId: string }>
-  invitations: InvitationPreview[]
+  invitations: MockInvitation[]
   attendanceActivities: MockAttendanceActivity[]
   checkIns: MockCheckInRecord[]
   deviceTokens: Array<{ userId: string; token: string; platform: 'ANDROID'; registeredAt: string }>
@@ -125,6 +138,7 @@ export function createMockDb(): MockDb {
         password: null,
         status: 'ACTIVE',
         accountType: 'USER',
+        studentInfo: student('26001001', 'f-se', 'KTPM2023.1'),
         lockReason: null,
         version: 1,
       },
@@ -139,6 +153,7 @@ export function createMockDb(): MockDb {
         password: null,
         status: 'ACTIVE',
         accountType: 'USER',
+        studentInfo: student('26001005', 'f-is', 'HTTT2023.2'),
         lockReason: null,
         version: 1,
       },
@@ -153,6 +168,7 @@ export function createMockDb(): MockDb {
         password: null,
         status: 'ACTIVE',
         accountType: 'USER',
+        studentInfo: student('26001002', 'f-cs', 'KHMT2023.1'),
         lockReason: null,
         version: 1,
       },
@@ -167,6 +183,7 @@ export function createMockDb(): MockDb {
         password: null,
         status: 'ACTIVE',
         accountType: 'USER',
+        studentInfo: student('26001003', 'f-se', 'KTPM2024.1'),
         lockReason: null,
         version: 1,
       },
@@ -181,6 +198,7 @@ export function createMockDb(): MockDb {
         password: null,
         status: 'LOCKED',
         accountType: 'USER',
+        studentInfo: student('26001006', 'f-ce', 'KTMT2023.1'),
         lockReason: 'Đăng tin quảng cáo trái phép nhiều lần.',
         version: 1,
       },
@@ -195,6 +213,7 @@ export function createMockDb(): MockDb {
         password: null,
         status: 'PENDING_VERIFICATION',
         accountType: 'USER',
+        studentInfo: student('26001007', 'f-cs', 'KHMT2024.2'),
         lockReason: null,
         version: 1,
       },
@@ -210,8 +229,10 @@ export function createMockDb(): MockDb {
         status: 'ACTIVE',
         memberCount: 42,
         collectsStudentId: true,
-        publicContact: 'guitar.club@demo.test, Phòng B204',
-        rules: 'Tham gia tối thiểu 70% buổi sinh hoạt mỗi tháng và báo trước khi vắng.',
+        coverUrl: null,
+        contactEmail: 'guitar.club@demo.test',
+        contactPhone: null,
+        contactUrl: null,
       },
       {
         id: 'c-english',
@@ -223,8 +244,10 @@ export function createMockDb(): MockDb {
         status: 'ACTIVE',
         memberCount: 36,
         collectsStudentId: false,
-        publicContact: 'english.club@demo.test, Sảnh C',
-        rules: 'Tôn trọng mọi thành viên, chuẩn bị chủ đề thảo luận trước buổi sinh hoạt.',
+        coverUrl: null,
+        contactEmail: 'english.club@demo.test',
+        contactPhone: null,
+        contactUrl: null,
       },
       {
         id: 'c-volunteer',
@@ -236,8 +259,10 @@ export function createMockDb(): MockDb {
         status: 'ACTIVE',
         memberCount: 58,
         collectsStudentId: true,
-        publicContact: 'tinhnguyen@demo.test',
-        rules: 'Đảm bảo kỷ luật và an toàn trong mọi hoạt động cộng đồng.',
+        coverUrl: null,
+        contactEmail: 'tinhnguyen@demo.test',
+        contactPhone: null,
+        contactUrl: null,
       },
       {
         id: 'c-photo',
@@ -249,8 +274,10 @@ export function createMockDb(): MockDb {
         status: 'ACTIVE',
         memberCount: 24,
         collectsStudentId: true,
-        publicContact: 'media.club@demo.test, Tầng 3 Nhà văn hóa',
-        rules: 'Bảo quản thiết bị mượn của CLB, nộp ảnh đúng hạn sau sự kiện.',
+        coverUrl: null,
+        contactEmail: 'media.club@demo.test',
+        contactPhone: null,
+        contactUrl: null,
       },
     ],
     memberships: [
@@ -606,25 +633,27 @@ export function createMockDb(): MockDb {
     invitations: [
       {
         token: 'DEMO-INVITE-PHOTO',
+        kind: 'LINK',
         clubId: 'c-photo',
-        clubName: 'CLB Nhiếp ảnh & Media',
-        clubField: 'Truyền thông - Sáng tạo',
-        collectsStudentId: true,
         invitedBy: { id: 'u-anh', fullName: 'Nguyễn Minh Anh' },
         expiresAt: vnDayAt(6, 23, 59),
-        status: 'VALID',
-        blocker: null,
+        status: 'ACTIVE',
       },
       {
         token: 'DEMO-INVITE-EXPIRED',
+        kind: 'LINK',
         clubId: 'c-volunteer',
-        clubName: 'Đội Sinh viên Tình nguyện',
-        clubField: 'Cộng đồng - Thiện nguyện',
-        collectsStudentId: true,
         invitedBy: { id: 'u-anh', fullName: 'Nguyễn Minh Anh' },
         expiresAt: vnDayAt(-2, 12, 0),
         status: 'EXPIRED',
-        blocker: 'Liên kết mời này đã hết hạn.',
+      },
+      {
+        token: 'DEMO-INVITE-USED',
+        kind: 'EMAIL',
+        clubId: 'c-volunteer',
+        invitedBy: { id: 'u-anh', fullName: 'Nguyễn Minh Anh' },
+        expiresAt: vnDayAt(3, 12, 0),
+        status: 'USED',
       },
     ],
     attendanceActivities: [
@@ -680,6 +709,7 @@ export function buildCurrentUser(user: MockUser): CurrentUser {
         clubName: club.name,
         shortName: club.shortName,
         logoUrl: club.logoUrl,
+        coverUrl: club.coverUrl,
         field: club.field,
         memberStatus: m.status,
         departmentName: m.departmentName,
@@ -698,14 +728,20 @@ export function buildCurrentUser(user: MockUser): CurrentUser {
     email: user.email,
     avatarUrl: user.avatarUrl,
     accountType: user.accountType,
+    studentInfo: user.studentInfo,
     memberships,
     staffEvents,
   }
 }
 
-export function buildClubDetail(club: MockClub): ClubDetail {
-  return {
-    ...club,
-    allowedActions: ['VIEW_CLUB'],
-  }
+export function toClubPublicInfo(club: MockClub): ClubPublicInfo {
+  const { status: _status, memberCount: _memberCount, ...info } = club
+  return info
+}
+
+/** Tư cách gần nhất ở CLB, giống cách máy chủ trả cho danh bạ và lời mời. */
+export function latestMembershipOf(userId: string, clubId: string): MyClubMembership | null {
+  const latest = mockDb.memberships.findLast((row) => row.userId === userId && row.clubId === clubId)
+  if (!latest) return null
+  return { status: latest.status, exitKind: latest.exitKind ?? null, rejectionReason: latest.rejectionReason ?? null }
 }

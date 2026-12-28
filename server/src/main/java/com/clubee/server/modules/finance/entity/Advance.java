@@ -85,6 +85,12 @@ public class Advance extends BaseEntity {
 	@Column(name = "closed_at")
 	private Instant closedAt;
 
+	@Column(name = "reminded_at", insertable = false, updatable = false)
+	private Instant remindedAt;
+
+	@Column(name = "overdue_notified_at", insertable = false, updatable = false)
+	private Instant overdueNotifiedAt;
+
 	public static Advance propose(Fund fund, UUID requesterId, long amount, String purpose,
 		FinanceCategory category, LocalDate settleBy) {
 		Advance advance = new Advance();

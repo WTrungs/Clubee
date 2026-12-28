@@ -1,7 +1,7 @@
 import { parseVnDate } from '@/shared/format/formatDate'
 import type { PeriodKind, PeriodOption, PeriodQuery, ReportPeriods } from '../model/reportTypes'
 
-const MAX_CUSTOM_RANGE_MS = 5 * 366 * 86_400_000
+const MAX_CUSTOM_YEARS = 5
 
 export interface CustomPeriod extends PeriodQuery {
   period: 'CUSTOM'
@@ -21,9 +21,15 @@ export function resolvePeriodOption(options: PeriodOption[], key: string | null,
   return options.find((option) => option.key === key) ?? options.find((option) => option.key === currentMonth) ?? options[0] ?? null
 }
 
+/** Cùng ngày của 5 năm sau; 29/02 lùi về 28/02 khi năm đó không nhuận, giống cách máy chủ tính. */
+function latestEndOf(from: string): string {
+  const year = Number(from.slice(0, 4)) + MAX_CUSTOM_YEARS
+  return `${year}${from.endsWith('-02-29') ? '-02-28' : from.slice(4)}`
+}
+
 export function parseCustomPeriod(fromText: string, toText: string): CustomPeriod | null {
   const from = parseVnDate(fromText)
   const to = parseVnDate(toText)
-  if (!from || !to || from > to || Date.parse(to) - Date.parse(from) > MAX_CUSTOM_RANGE_MS) return null
+  if (!from || !to || from > to || to > latestEndOf(from)) return null
   return { period: 'CUSTOM', from, to }
 }

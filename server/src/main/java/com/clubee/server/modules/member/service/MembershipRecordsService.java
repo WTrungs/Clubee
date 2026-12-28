@@ -1,5 +1,6 @@
 package com.clubee.server.modules.member.service;
 
+import com.clubee.server.common.persistence.ClubCount;
 import com.clubee.server.modules.account.api.PersonName;
 import com.clubee.server.modules.member.api.DepartmentStintEntry;
 import com.clubee.server.modules.member.api.MainDepartment;
@@ -17,6 +18,7 @@ import com.clubee.server.modules.member.repository.MembershipRepository;
 import com.clubee.server.modules.member.repository.MembershipStatusChangeRepository;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -50,6 +52,11 @@ class MembershipRecordsService implements MembershipRecords {
 	@Override
 	public List<MembershipRecord> findByClub(UUID clubId, Set<MemberStatus> statuses) {
 		return statuses.isEmpty() ? List.of() : toRecords(memberships.findByClubIdAndStatusIn(clubId, statuses));
+	}
+
+	@Override
+	public Map<UUID, Integer> countPendingByClub(Collection<UUID> clubIds) {
+		return clubIds.isEmpty() ? Map.of() : ClubCount.byClub(memberships.countPendingByClub(clubIds));
 	}
 
 	@Override

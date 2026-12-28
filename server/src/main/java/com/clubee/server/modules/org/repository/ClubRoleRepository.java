@@ -20,4 +20,6 @@ public interface ClubRoleRepository extends Repository<ClubRole, UUID> {
 
 	List<ClubRole> findByClubIdAndArchivedAtIsNull(UUID clubId);
 
+	List<ClubRole> findByIdIn(Collection<UUID> ids);
+
 }

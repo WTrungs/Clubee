@@ -1,2 +1,4 @@
-@org.springframework.modulith.NamedInterface("api")
+@NamedInterface("api")
 package com.clubee.server.modules.roster.api;
+
+import org.springframework.modulith.NamedInterface;

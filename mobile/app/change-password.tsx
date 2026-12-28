@@ -2,11 +2,13 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
 import { useRouter } from 'expo-router'
 import { KeyRound } from 'lucide-react-native'
+import { useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { Text, View } from 'react-native'
 import { getErrorMessage } from '@/api/apiError'
 import { accountRepository } from '@/features/account/model/accountRepository'
 import { changePasswordSchema, passwordStrength, type ChangePasswordValues } from '@/features/account/viewModel/accountSchemas'
+import { applyServerFieldErrors } from '@/shared/form/applyServerFieldErrors'
 import { useAppTheme } from '@/shared/theme/ThemeProvider'
 import { Button } from '@/shared/ui/Button'
 import { Card } from '@/shared/ui/Card'
@@ -19,11 +21,13 @@ export default function ChangePasswordScreen() {
   const { colors } = useAppTheme()
   const router = useRouter()
   const toast = useToast()
+  const [formError, setFormError] = useState<string | null>(null)
 
   const {
     control,
     handleSubmit,
     watch,
+    setError,
     formState: { errors },
   } = useForm<ChangePasswordValues>({
     resolver: zodResolver(changePasswordSchema),
@@ -38,6 +42,10 @@ export default function ChangePasswordScreen() {
     onSuccess: () => {
       toast.success('Đã đổi mật khẩu. Các phiên đăng nhập ở thiết bị khác đã được thu hồi.')
       router.back()
+    },
+    onMutate: () => setFormError(null),
+    onError: (error) => {
+      if (!applyServerFieldErrors(error, setError, ['currentPassword', 'newPassword'])) setFormError(getErrorMessage(error))
     },
   })
 
@@ -102,7 +110,7 @@ export default function ChangePasswordScreen() {
             )}
           />
 
-          <FormAlert message={change.error ? getErrorMessage(change.error) : null} />
+          <FormAlert message={formError} />
 
           <Button
             size="lg"

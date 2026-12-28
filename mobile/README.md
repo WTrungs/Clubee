@@ -26,7 +26,14 @@ Quét mã QR trên terminal bằng **Expo Go** (Android):
   EXPO_PUBLIC_USE_MOCK=false
   EXPO_PUBLIC_API_URL=http://<IP_LAN_CUA_MAY_CHU>:8080/api/v1
   ```
-  `src/api/httpClient.ts` đã hỗ trợ sẵn **Cookie chứa JWT + `XSRF-TOKEN`** lưu bền trong `expo-secure-store` (không mất đăng nhập khi tắt mở lại app).
+  - **Điện thoại thật:** `<IP_LAN_CUA_MAY_CHU>` là IP Wi-Fi của máy chạy server (Windows: gõ `ipconfig`, xem dòng IPv4), hai máy cùng mạng và tường lửa cho phép cổng 8080. **Máy ảo Android** dùng `10.0.2.2`.
+  - **Wi-Fi trường chặn kết nối giữa các máy:** cắm cáp USB, bật gỡ lỗi USB, chạy `adb reverse tcp:8080 tcp:8080` rồi dùng `http://localhost:8080/api/v1`.
+  - `--tunnel` chỉ mở đường cho gói giao diện, không mở cổng 8080: điện thoại vẫn phải vào được máy chủ qua mạng.
+  - Sửa `.env` xong phải chạy lại bằng `npx expo start --clear`.
+  - **Liên kết trong email** (xác thực, đặt lại mật khẩu, lời mời) mở ra bản web. Trên app: sao chép liên kết rồi dán vào ô tương ứng.
+  - **Đơn ứng tuyển:** server chưa có API `/me/applications`, app coi lỗi 404 là chưa có đơn. **Thông báo đẩy:** Expo Go không nhận được; server mới lưu mã thiết bị của bản APK chứ chưa gửi.
+
+  `src/api/cookieStore.ts` tự giữ cookie phiên và `XSRF-TOKEN` của server trong `expo-secure-store` rồi gắn vào từng yêu cầu, nên tắt mở lại app không mất đăng nhập (phiên hết hạn sau 7 ngày). Gặp lỗi CSRF thì app xin mã mới và gửi lại một lần.
 
 ## 2. Lệnh kiểm tra
 
@@ -72,8 +79,6 @@ mobile/
 - **P2:** `FR-ACC-07` Tùy chọn thông báo 10 loại.
 
 ### Hướng dẫn và phạm vi Người 2
-> **Lưu ý cho Người 2 & AI Agent:** Đọc đầy đủ tài liệu chi tiết tại [`HANDOFF_PERSON2.md`](./HANDOFF_PERSON2.md) (có đủ bảng 13 FR kèm file tham chiếu bên `web/`, quy tắc tránh conflict và 7 lỗi NativeWind/Android cần tránh).
-
 1. Pull nhánh nền tảng về máy, chạy `cd mobile && npm install && npx expo start`.
 2. Tách nhánh riêng (ví dụ `mobile/p0-schedule-tasks`).
 3. Code phần thành viên nằm trong các thư mục độc lập ở `src/features/` (`schedule/`, `event/`, `task/`, `finance/`, `contribution/`, `report/`). Mock riêng tại `src/api/mocks/memberFeaturesMock.ts`, được nối vào cuối `mockRouter.ts`. Ba route chính dùng lại màn hình feature:

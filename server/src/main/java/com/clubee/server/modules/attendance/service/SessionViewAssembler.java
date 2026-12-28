@@ -16,6 +16,7 @@ import com.clubee.server.modules.attendance.entity.RegistrationStatus;
 import com.clubee.server.modules.attendance.entity.Session;
 import com.clubee.server.modules.attendance.entity.SessionRegistration;
 import com.clubee.server.modules.attendance.repository.AbsenceRequestRepository;
+import com.clubee.server.modules.attendance.repository.PendingAbsences;
 import com.clubee.server.modules.attendance.repository.SessionRegistrationRepository;
 import com.clubee.server.modules.attendance.repository.SessionRepository;
 import java.time.Clock;
@@ -28,6 +29,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -45,7 +47,19 @@ class SessionViewAssembler {
 
 	private final Clock clock;
 
-	SessionSummaryResponse toSummary(Session session, Map<UUID, List<Session>> seriesCache) {
+	Map<UUID, Integer> actionCounts(UUID clubId, List<Session> sessions, UUID viewerId) {
+		boolean activeMember = guard.isActiveMember(clubId, viewerId);
+		boolean managesClub = guard.managesClubSessions(clubId, viewerId);
+		List<UUID> reviewed = sessions.stream()
+			.filter(session -> !session.isCancelled() && !session.isAttendanceClosed())
+			.filter(session -> managesClub || activeMember && session.getCreatedBy().equals(viewerId))
+			.map(Session::getId)
+			.toList();
+		return reviewed.isEmpty() ? Map.of() : absenceRepository.countPendingBySession(reviewed).stream()
+			.collect(Collectors.toMap(PendingAbsences::sessionId, count -> Math.toIntExact(count.total())));
+	}
+
+	SessionSummaryResponse toSummary(Session session, Map<UUID, List<Session>> seriesCache, int actionCount) {
 		SessionSeriesInfoResponse seriesInfo = null;
 		if (session.getSeriesId() != null) {
 			List<Session> items = seriesCache.computeIfAbsent(
@@ -71,13 +85,19 @@ class SessionViewAssembler {
 			session.getRegistrationDeadline(),
 			session.isAttendanceClosed(),
 			seriesInfo,
-			session.isCancelled());
+			session.isCancelled(),
+			actionCount);
 	}
 
 	SessionDetailResponse toDetail(Session session, UUID viewerId) {
 		Instant now = Instant.now(clock);
-		SessionSummaryResponse summary = toSummary(session, new java.util.HashMap<>());
 		boolean manages = guard.managesSession(session, viewerId);
+		Integer pendingAbsenceCount = manages
+			? (int) absenceRepository.countBySessionIdAndStatus(session.getId(), AbsenceRequestStatus.PENDING)
+			: null;
+		boolean reviewable = manages && !session.isCancelled() && !session.isAttendanceClosed();
+		SessionSummaryResponse summary = toSummary(session, new java.util.HashMap<>(),
+			reviewable ? pendingAbsenceCount : 0);
 		boolean activeMember = guard.isActiveMember(session.getClubId(), viewerId);
 
 		Optional<SessionRegistration> myRegOpt = registrationRepository.findActive(session.getId(), viewerId);
@@ -148,10 +168,6 @@ class SessionViewAssembler {
 				session.getCancelReason())
 			: null;
 
-		Integer pendingAbsenceCount = manages
-			? (int) absenceRepository.countBySessionIdAndStatus(session.getId(), AbsenceRequestStatus.PENDING)
-			: null;
-
 		return new SessionDetailResponse(
 			summary.id(),
 			summary.clubId(),
@@ -165,6 +181,7 @@ class SessionViewAssembler {
 			summary.attendanceClosed(),
 			summary.series(),
 			summary.cancelled(),
+			summary.actionCount(),
 			session.getDescription(),
 			people.getOrDefault(session.getCreatedBy(), new AttendancePersonRef(session.getCreatedBy(), "")),
 			session.getCreatedAt(),

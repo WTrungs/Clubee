@@ -9,6 +9,7 @@ import com.clubee.server.modules.org.api.AccessView;
 import com.clubee.server.modules.org.api.ClubAccess;
 import com.clubee.server.modules.org.api.ClubPermissionQuery;
 import com.clubee.server.modules.org.api.ClubPermissionResult;
+import com.clubee.server.modules.org.api.ClubStanding;
 import com.clubee.server.modules.org.api.Permission;
 import com.clubee.server.modules.org.api.PermissionKey;
 import com.clubee.server.modules.org.api.PositionRole;
@@ -59,13 +60,14 @@ class ClubAccessService implements ClubAccess {
 	private final RoleHolderService holders;
 	private final com.clubee.server.modules.org.repository.ClubRolePermissionRepository rolePermissions;
 	private final com.clubee.server.modules.org.api.EventRoleHolderQuery eventHolders;
+	private final ClubStandings standings;
 
 	ClubAccessService(PositionAssignmentRepository positionRepository, MembershipQuery membershipQuery,
 		TermApi termApi, Clock clock, RoleProvisioningService roleProvisioning, ClubRoleRepository clubRoles,
 		ClubMutationLock clubMutationLock, ClubPermissionQuery permissionQuery, PositionSnapshots snapshots, PositionJournal journal,
 		com.clubee.server.modules.org.api.ScopedPermissionQuery scoped, RoleHolderService holders,
 		com.clubee.server.modules.org.repository.ClubRolePermissionRepository rolePermissions,
-		com.clubee.server.modules.org.api.EventRoleHolderQuery eventHolders) {
+		com.clubee.server.modules.org.api.EventRoleHolderQuery eventHolders, ClubStandings standings) {
 		this.positionRepository = positionRepository;
 		this.membershipQuery = membershipQuery;
 		this.termApi = termApi;
@@ -80,6 +82,7 @@ class ClubAccessService implements ClubAccess {
 		this.holders = holders;
 		this.rolePermissions = rolePermissions;
 		this.eventHolders = eventHolders;
+		this.standings = standings;
 	}
 
 	@Override
@@ -172,6 +175,12 @@ class ClubAccessService implements ClubAccess {
 			}
 		}
 		return new AccessView(roles, titles, permissions, granted.roleIdsByPermission().keySet());
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public List<ClubStanding> standingsOf(UUID accountId) {
+		return standings.of(accountId);
 	}
 
 	@Override

@@ -34,6 +34,7 @@ export type NotificationTargetType =
   | 'RECRUITMENT'
   | 'ASSET_LOAN'
   | 'CONTRIBUTION'
+  | 'ROLES'
 
 export interface NotificationTarget {
   type: NotificationTargetType

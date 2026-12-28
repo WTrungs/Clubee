@@ -1,15 +1,24 @@
 import { Directory, File, Paths } from 'expo-file-system'
 import { downloadAsync, StorageAccessFramework } from 'expo-file-system/legacy'
 import { Platform, Share } from 'react-native'
-import { ApiError } from '@/api/apiError'
+import { ApiError, parseProblem } from '@/api/apiError'
 import type { FileRef } from '@/api/commonTypes'
 import { API_BASE_URL } from '@/api/config'
 import { cookieStore } from '@/api/cookieStore'
+import { handleUnauthorized } from '@/api/httpClient'
+import { safeFileName, splitFileName } from '@/shared/lib/fileContent'
+import { resolveAllowedMimeType } from '@/shared/lib/validateUploadFile'
 import { taskRepository } from '../model/taskRepository'
 
+async function requireSuccess(path: string, status: number, readBody: () => Promise<string>): Promise<void> {
+  if (status === 401) await handleUnauthorized(path)
+  if (status < 200 || status >= 300) throw new ApiError(status, parseProblem(await readBody().catch(() => '')))
+}
+
 export async function saveTaskAttachment(clubId: string, taskId: string, file: FileRef): Promise<boolean> {
-  const url = API_BASE_URL + taskRepository.attachmentPath(clubId, taskId, file.id)
-  const name = file.name.split(/[\\/]/).pop() || 'tep-dinh-kem'
+  const path = taskRepository.attachmentPath(clubId, taskId, file.id)
+  const url = API_BASE_URL + path
+  const name = safeFileName(file.name)
 
   if (Platform.OS === 'web') {
     let response: Response
@@ -18,7 +27,7 @@ export async function saveTaskAttachment(clubId: string, taskId: string, file: F
     } catch {
       throw new ApiError(0)
     }
-    if (!response.ok) throw new ApiError(response.status)
+    await requireSuccess(path, response.status, () => response.text())
 
     const objectUrl = URL.createObjectURL(await response.blob())
     const link = document.createElement('a')
@@ -38,17 +47,23 @@ export async function saveTaskAttachment(clubId: string, taskId: string, file: F
 
   const temporary = new Directory(Paths.cache, 'task-attachment-' + Date.now())
   temporary.create()
-  const cachedFile = new File(temporary, name === '.' || name === '..' ? 'tep-dinh-kem' : name)
+  const cachedFile = new File(temporary, name)
   try {
     const headers = await cookieStore.getRequestHeaders('GET')
     const response = await downloadAsync(url, cachedFile.uri, { headers }).catch(() => {
       throw new ApiError(0)
     })
-    if (response.status < 200 || response.status >= 300) throw new ApiError(response.status)
+    await requireSuccess(path, response.status, () => cachedFile.text())
 
     if (directoryUri) {
       const data = await cachedFile.base64()
-      const destination = await StorageAccessFramework.createFileAsync(directoryUri, cachedFile.name, file.contentType || 'application/octet-stream')
+      // Android tự thêm đuôi theo kiểu MIME, đưa cả đuôi vào sẽ thành "bao-cao.docx.docx".
+      const knownType = resolveAllowedMimeType(name)
+      const destination = await StorageAccessFramework.createFileAsync(
+        directoryUri,
+        knownType ? splitFileName(name).base : name,
+        knownType ?? 'application/octet-stream',
+      )
       await StorageAccessFramework.writeAsStringAsync(destination, data, { encoding: 'base64' })
       return true
     }

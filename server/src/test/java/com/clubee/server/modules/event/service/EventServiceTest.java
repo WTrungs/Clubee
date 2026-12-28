@@ -24,6 +24,7 @@ import com.clubee.server.modules.contribution.api.EventRole;
 import com.clubee.server.modules.contribution.api.EventStaffRole;
 import com.clubee.server.modules.event.dto.CreateEventRequest;
 import com.clubee.server.modules.event.dto.EventDetailResponse;
+import com.clubee.server.modules.event.dto.EventSummaryResponse;
 import com.clubee.server.modules.event.dto.EventTransitionRequest;
 import com.clubee.server.modules.event.dto.RescheduleEventRequest;
 import com.clubee.server.modules.event.entity.Event;
@@ -454,6 +455,30 @@ class EventServiceTest {
 					.doesNotContain("VIEW_ATTENDANCE");
 			}
 		}
+	}
+
+	@Test
+	void onlyProposalsTheViewerCanApproveNeedAttention() {
+		mockMember(BOARD_ID, new AccessView(Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"),
+			Set.of(PermissionKey.APPROVE_EVENT), Set.of("EVT-05")));
+		mockMember(MEMBER_ID, AccessView.NONE);
+		Event proposal = givenEvent(EventStatus.PENDING_APPROVAL, Duration.ofDays(5));
+		Event moved = givenEvent(EventStatus.REGISTRATION_OPEN, Duration.ofDays(6));
+		EventRegistration seat = EventRegistration.forMember(moved.getId(), CLUB_ID, MEMBER_ID,
+			EventRegistrationStatus.CONFIRMED, NOW.minusSeconds(100));
+		seat.requireReconfirmation(NOW.plus(Duration.ofHours(48)));
+		when(eventRepository.findByClubIdOrderByStartAtDescIdDesc(CLUB_ID)).thenReturn(List.of(moved, proposal));
+		when(registrationRepository.findActiveByEventIds(any())).thenReturn(List.of(seat));
+
+		assertThat(flaggedEvents(BOARD_ID)).containsExactly(proposal.getId());
+		assertThat(flaggedEvents(MEMBER_ID)).isEmpty();
+	}
+
+	private List<UUID> flaggedEvents(UUID viewerId) {
+		return eventService.list(CLUB_ID, viewerId, null, null, null, 0, 20).content().stream()
+			.filter(EventSummaryResponse::actionRequired)
+			.map(EventSummaryResponse::id)
+			.toList();
 	}
 
 	private Event givenEvent(EventStatus status, Duration startsIn) {

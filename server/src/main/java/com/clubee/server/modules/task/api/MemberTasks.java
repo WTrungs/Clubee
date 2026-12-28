@@ -12,7 +12,7 @@ public interface MemberTasks {
 
 	List<MemberTask> activeInSubcommittees(Collection<UUID> subcommitteeIds, UUID accountId);
 
-	Map<UUID, MemberTaskDetail> describe(UUID clubId, Collection<UUID> taskIds);
+	Map<UUID, MemberTaskDetail> describe(Collection<UUID> clubIds, Collection<UUID> taskIds);
 
 	Set<UUID> candidatesFor(UUID clubId, UUID taskId, MemberTaskPart part);
 

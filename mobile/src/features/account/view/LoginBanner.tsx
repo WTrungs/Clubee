@@ -4,6 +4,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 import { useCrossfade } from '@/shared/hooks/useCrossfade'
 import { LIGHT_COLORS } from '@/shared/theme/tokens'
 import { LogoMark, Wordmark } from '@/shared/ui/LogoMark'
+import { ThemeToggle } from '@/shared/ui/ThemeToggle'
 
 export const LOGIN_BANNER_OVERLAP = 24
 
@@ -51,6 +52,9 @@ export function LoginBanner({ active }: { active: boolean }) {
         >
           Mọi hoạt động của CLB trong một nơi
         </Text>
+      </View>
+      <View style={{ position: 'absolute', top: insets.top + 12, right: 16 }}>
+        <ThemeToggle onImage />
       </View>
     </View>
   )
