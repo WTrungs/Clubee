@@ -31,6 +31,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -133,10 +134,16 @@ class ClubAccessService implements ClubAccess {
 		}
 		Set<PositionRole> roles = EnumSet.noneOf(PositionRole.class);
 		Set<String> customTitles = new HashSet<>();
-		var effectiveRoles = holders.find(clubId, clubRoles.findByClubIdAndArchivedAtIsNull(clubId)).effective();
+		Map<UUID, ClubRole> activeRoles = clubRoles.findByClubIdAndArchivedAtIsNull(clubId).stream()
+			.collect(Collectors.toMap(ClubRole::getId, Function.identity()));
 		for (PositionAssignment position : positions) {
-			if (!effectiveRoles.getOrDefault(position.getClubRoleId(), Set.of()).contains(accountId)) continue;
-			if (position.getRole() == PositionRole.JUDGE) roles.add(PositionRole.JUDGE);
+			ClubRole definition = activeRoles.get(position.getClubRoleId());
+			if (definition == null || !definition.effectiveOn(today)) {
+				continue;
+			}
+			if (status == MemberStatus.ACTIVE && RecruitmentPositionPeriod.effective(position, today)) {
+				roles.add(PositionRole.JUDGE);
+			}
 			if (eligible(position.getRole(), status) && inEffect(position, today, currentTerm)) {
 				if (position.getRole() == PositionRole.CUSTOM) {
 					String name = customNames.get(position.getClubRoleId());

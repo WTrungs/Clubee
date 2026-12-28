@@ -3,6 +3,7 @@ package com.clubee.server.modules.org.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 import com.clubee.server.common.exception.BusinessException;
@@ -158,7 +159,7 @@ class RoleHolderServiceTest {
         assertThat(service().find(club, List.of(role)).effective().get(role.getId())).containsExactly(person);
         when(memberships.findCurrent(club, person)).thenReturn(Optional.of(new MembershipView(UUID.randomUUID(), club, person, MemberStatus.LEFT, today)));
         assertThat(service().find(club, List.of(role)).effective()).isEmpty();
-        when(memberships.findCurrent(club, person)).thenReturn(Optional.of(new MembershipView(UUID.randomUUID(), club, person, MemberStatus.ACTIVE, today)));
+        lenient().when(memberships.findCurrent(club, person)).thenReturn(Optional.of(new MembershipView(UUID.randomUUID(), club, person, MemberStatus.ACTIVE, today)));
         position.finishRecruitment(today, Instant.parse("2026-06-01T05:00:00Z"), "Đóng đợt tuyển");
         role.configurePeriod(null, today.plusDays(10));
         assertThat(service().find(club, List.of(role)).listed()).isEmpty();

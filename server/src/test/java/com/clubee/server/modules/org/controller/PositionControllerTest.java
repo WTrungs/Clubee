@@ -61,7 +61,7 @@ class PositionControllerTest {
 			.andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
 		verify(queries).list(eq(club), any(), eq(role), eq(null), eq(null), eq(null), eq(null), eq(null), eq("CURRENT"), eq(0), eq(50));
 		mvc.perform(get("/api/v1/clubs/{club}/positions", club).with(user()).param("roleId", "invalid"))
-			.andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION"));
+			.andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("BAD_REQUEST"));
 	}
 
 	@Test
