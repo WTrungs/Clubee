@@ -5,7 +5,7 @@ import { Camera, Mail, Save } from 'lucide-react-native'
 import { useEffect, useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { Text, View } from 'react-native'
-import { getErrorMessage } from '@/api/apiError'
+import { ApiError, getErrorMessage } from '@/api/apiError'
 import { sessionQueryKey } from '@/api/queryClient'
 import { accountRepository } from '@/features/account/model/accountRepository'
 import type { Profile } from '@/features/account/model/accountTypes'
@@ -16,6 +16,7 @@ import {
   type ProfileValues,
 } from '@/features/account/viewModel/accountSchemas'
 import { formatDate, parseVnDate } from '@/shared/format/formatDate'
+import { useSaveError } from '@/shared/hooks/useSaveError'
 import { validateImageFile } from '@/shared/lib/validateUploadFile'
 import { useAppTheme } from '@/shared/theme/ThemeProvider'
 import { Avatar } from '@/shared/ui/Avatar'
@@ -45,6 +46,8 @@ export default function ProfileEditScreen() {
     queryKey: ['account', 'profile'],
     queryFn: accountRepository.getProfile,
   })
+
+  const onSaveError = useSaveError(profileQuery.refetch)
 
   const profileForm = useForm<ProfileValues>({
     resolver: zodResolver(profileSchema),
@@ -80,7 +83,7 @@ export default function ProfileEditScreen() {
       void queryClient.invalidateQueries({ queryKey: sessionQueryKey })
       toast.success('Đã cập nhật hồ sơ cá nhân.')
     },
-    onError: (err) => toast.error(err instanceof Error && err.name !== 'ApiError' ? err.message : getErrorMessage(err)),
+    onError: (err) => (err instanceof ApiError ? onSaveError(err) : toast.error(err.message)),
   })
 
   const uploadAvatar = useMutation({
