@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -28,8 +29,10 @@ import com.clubee.server.modules.member.api.MembershipQuery;
 import com.clubee.server.modules.member.api.MembershipView;
 import com.clubee.server.modules.org.api.AccessView;
 import com.clubee.server.modules.org.api.ClubAccess;
+import com.clubee.server.modules.org.api.MemberDepartments;
 import com.clubee.server.modules.org.api.PermissionKey;
 import com.clubee.server.modules.org.api.PositionRole;
+import com.clubee.server.modules.org.api.Standings;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -83,7 +86,7 @@ class AssetServiceTest {
 	@BeforeEach
 	void setUp() {
 		Clock clock = Clock.fixed(NOW, ZoneId.of("Asia/Ho_Chi_Minh"));
-		AssetGuard guard = new AssetGuard(membershipQuery, clubAccess, accountDirectory);
+		AssetGuard guard = new AssetGuard(membershipQuery, clubAccess, accountDirectory, mock(MemberDepartments.class));
 		assetService = new AssetService(assetRepository, historyRepository,
 			new LoanSchedules(assetRepository, loanRepository, clock), guard, clock);
 	}
@@ -238,15 +241,14 @@ class AssetServiceTest {
 		when(membershipQuery.findCurrent(eq(CLUB_ID), eq(accountId)))
 			.thenReturn(Optional.of(new MembershipView(
 				UUID.randomUUID(), CLUB_ID, accountId, MemberStatus.ACTIVE, LocalDate.of(2026, 1, 1))));
-		when(clubAccess.accessOf(CLUB_ID, accountId))
-			.thenReturn(new AccessView(Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"), Set.of(PermissionKey.MANAGE_ASSETS)));
+		Standings.given(clubAccess, accountId, Standings.board(CLUB_ID));
 	}
 
 	private void mockRegularMember(UUID accountId) {
 		when(membershipQuery.findCurrent(eq(CLUB_ID), eq(accountId)))
 			.thenReturn(Optional.of(new MembershipView(
 				UUID.randomUUID(), CLUB_ID, accountId, MemberStatus.ACTIVE, LocalDate.of(2026, 1, 1))));
-		when(clubAccess.accessOf(CLUB_ID, accountId)).thenReturn(AccessView.NONE);
+		Standings.given(clubAccess, accountId, Standings.member(CLUB_ID, MemberStatus.ACTIVE));
 	}
 
 }

@@ -17,6 +17,7 @@ import com.clubee.server.modules.asset.entity.AssetHistoryKind;
 import com.clubee.server.modules.asset.entity.AssetSearchText;
 import com.clubee.server.modules.asset.repository.AssetHistoryRepository;
 import com.clubee.server.modules.asset.repository.AssetRepository;
+import com.clubee.server.modules.org.api.Permission;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -86,12 +87,12 @@ public class AssetService {
 			}
 		}
 		Map<UUID, AssetPersonRef> people = guard.personRefsOf(custodianIds);
-		boolean manages = guard.managesAssets(clubId, accountId);
+		Set<Permission> rights = guard.rightsOf(clubId, accountId);
 		boolean activeMember = guard.isActiveMember(clubId, accountId);
 
 		Page<AssetSummaryResponse> mapped = result.map(asset -> {
 			AssetPersonRef custodian = asset.getCustodianId() == null ? null : people.get(asset.getCustodianId());
-			return toSummary(asset, scheduleByAsset.get(asset.getId()), custodian, manages, activeMember);
+			return toSummary(asset, scheduleByAsset.get(asset.getId()), custodian, rights, activeMember);
 		});
 		return PageResponse.from(mapped);
 	}
@@ -107,7 +108,7 @@ public class AssetService {
 	@Transactional
 	public AssetDetailResponse create(UUID clubId, UUID accountId, CreateAssetRequest request) {
 		guard.requireRosterMember(clubId, accountId);
-		guard.requireAssetManager(clubId, accountId);
+		guard.require(Permission.AST_01, clubId, accountId);
 		ParsedAsset parsed = validateAsset(
 			clubId,
 			request.name(),
@@ -155,7 +156,7 @@ public class AssetService {
 		guard.requireRosterMember(clubId, accountId);
 		Asset asset = assetRepository.findByIdAndClubIdForUpdate(assetId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.ASSET_NOT_FOUND));
-		guard.requireAssetManager(clubId, accountId);
+		guard.require(Permission.AST_01, clubId, accountId);
 		AssetGuard.requireVersion(request.version(), asset.getVersion(), "error.asset.version.asset");
 
 		ParsedAsset parsed = validateAsset(
@@ -243,13 +244,14 @@ public class AssetService {
 	}
 
 	private AssetDetailResponse toDetail(Asset asset, UUID clubId, UUID accountId) {
-		boolean manages = guard.managesAssets(clubId, accountId);
+		Set<Permission> rights = guard.rightsOf(clubId, accountId);
 		boolean activeMember = guard.isActiveMember(clubId, accountId);
 		AssetPersonRef custodian = asset.getCustodianId() == null
 			? null
 			: guard.personRefsOf(Set.of(asset.getCustodianId())).get(asset.getCustodianId());
-		AssetSummaryResponse summary = toSummary(asset, schedules.of(asset), custodian, manages, activeMember);
+		AssetSummaryResponse summary = toSummary(asset, schedules.of(asset), custodian, rights, activeMember);
 
+		boolean manages = rights.contains(Permission.AST_01);
 		Long unitValue = manages ? asset.getUnitValue() : null;
 		Long totalValue = manages && asset.getUnitValue() != null
 			? asset.getUnitValue() * asset.heldQuantity()
@@ -289,16 +291,16 @@ public class AssetService {
 			Asset asset,
 			LoanSchedule schedule,
 			AssetPersonRef custodian,
-			boolean manages,
+			Set<Permission> rights,
 			boolean activeMember) {
 		List<String> actions = new ArrayList<>();
-		if (manages) {
+		if (rights.contains(Permission.AST_01)) {
 			actions.add("EDIT");
 		}
 		if (activeMember && asset.getGoodQty() > 0) {
 			actions.add("REQUEST_LOAN");
 		}
-		if (manages && schedule.incidentRoom() > 0) {
+		if (rights.contains(Permission.AST_04) && schedule.incidentRoom() > 0) {
 			actions.add("RECORD_INCIDENT");
 		}
 		return new AssetSummaryResponse(
