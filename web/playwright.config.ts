@@ -4,6 +4,7 @@ const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:5173'
 
 export default defineConfig({
   testDir: 'e2e',
+  testIgnore: process.env.E2E_REAL_API === 'true' ? undefined : '**/authFlow.spec.ts',
   outputDir: 'test-results/playwright',
   fullyParallel: true,
   reporter: 'list',
