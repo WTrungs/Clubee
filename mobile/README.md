@@ -113,6 +113,9 @@ Chạy trong `mobile/`: `npm run typecheck`, `npm run test:member`, `npm run exp
 
 | Tệp | Tác giả | Ảnh gốc |
 |---|---|---|
-| `assets/loginBanner.webp` | ActionVance | https://unsplash.com/photos/eXVd7gDPO9A |
+| `assets/loginBanner/musicNight.webp` | ActionVance | https://unsplash.com/photos/eXVd7gDPO9A |
+| `assets/loginBanner/campfire.webp` | Marcus Woodbridge | https://unsplash.com/photos/xOmGOa6n6c8 |
+| `assets/loginBanner/beachCleanup.webp` | OCG Saving The Ocean | https://unsplash.com/photos/bWAArZ5M4Ag |
+| `assets/loginBanner/footballHuddle.webp` | Maximilian Müller | https://unsplash.com/photos/TdjvE-SnB34 |
 
 Logo trong `assets/` và `src/shared/ui/LogoMark.tsx` lấy từ logo của bản web.

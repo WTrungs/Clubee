@@ -1,21 +1,34 @@
-import { Image, StyleSheet, Text, View } from 'react-native'
+import { Animated, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
+import { useCrossfade } from '@/shared/hooks/useCrossfade'
 import { LIGHT_COLORS } from '@/shared/theme/tokens'
 import { LogoMark, Wordmark } from '@/shared/ui/LogoMark'
 
 export const LOGIN_BANNER_OVERLAP = 24
 
-export function LoginBanner() {
+const slides = [
+  require('../../../../assets/loginBanner/musicNight.webp'),
+  require('../../../../assets/loginBanner/campfire.webp'),
+  require('../../../../assets/loginBanner/beachCleanup.webp'),
+  require('../../../../assets/loginBanner/footballHuddle.webp'),
+]
+
+export function LoginBanner({ active }: { active: boolean }) {
   const insets = useSafeAreaInsets()
+  const opacities = useCrossfade(slides.length, { active, holdMs: 5000, fadeMs: 1000 })
   return (
     <View style={{ minHeight: 232 + insets.top, justifyContent: 'flex-end', backgroundColor: LIGHT_COLORS.brand, overflow: 'hidden' }}>
-      <Image
-        source={require('../../../../assets/loginBanner.webp')}
-        resizeMode="cover"
-        accessibilityIgnoresInvertColors
-        style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]}
-      />
+      {slides.map((source, index) => (
+        <Animated.Image
+          key={index}
+          source={source}
+          resizeMode="cover"
+          fadeDuration={0}
+          accessibilityIgnoresInvertColors
+          style={[StyleSheet.absoluteFill, { width: '100%', height: '100%', opacity: opacities[index] }]}
+        />
+      ))}
       <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
         <Defs>
           <LinearGradient id="loginBannerShade" x1="0" y1="0" x2="0" y2="1">

@@ -23,7 +23,7 @@ export function Wordmark({ fontSize = 24 }: { fontSize?: number }) {
       style={{ fontSize, lineHeight: fontSize * 1.35, color: LIGHT_COLORS.brandForeground }}
       maxFontSizeMultiplier={1.2}
     >
-      Club<Text style={{ color: DARK_COLORS.primary }}>ee</Text>
+      Club<Text style={{ color: DARK_COLORS.onPrimarySoft }}>ee</Text>
     </Text>
   )
 }

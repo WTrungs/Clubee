@@ -51,7 +51,7 @@ export default function LoginScreen() {
   return (
     <ScreenContainer keyboard padded={false} edges={['bottom', 'left', 'right']}>
       {focused && <StatusBar style="light" />}
-      <LoginBanner />
+      <LoginBanner active={focused} />
       <View
         className="flex-1 gap-5 px-[18px] pt-6 pb-7"
         style={{
