@@ -51,6 +51,71 @@ class PositionFlowIT {
 	@MockitoSpyBean AuditLog audit;
 
 	@Test
+	void roleLookupFiltersBeforePagingAndOrdinaryMembersOnlySeeTheirOwnAssignments() {
+		var f = fixture();
+		var upcoming = service.assign(f.club(), f.actor(), request(f, f.today().plusDays(2)));
+		var active = service.assign(f.club(), f.actor(), new CreatePositionRequest(f.actor(), "CUSTOM", f.role(), f.club(), f.today(), f.term().endOn()));
+		var first = queries.list(f.club(), f.actor(), f.role(), null, null, null, null, null, "CURRENT", 0, 1);
+		var second = queries.list(f.club(), f.actor(), f.role(), null, null, null, null, null, "CURRENT", 1, 1);
+		assertThat(first.totalElements()).isEqualTo(2);
+		assertThat(first.totalPages()).isEqualTo(2);
+		assertThat(first.content()).extracting(item -> item.id()).containsExactly(active.id());
+		assertThat(second.content()).extracting(item -> item.id()).containsExactly(upcoming.id());
+		var own = queries.list(f.club(), f.other(), f.role(), null, null, null, null, null, "CURRENT", 0, 1);
+		assertThat(own.totalElements()).isEqualTo(1);
+		assertThat(own.totalPages()).isEqualTo(1);
+		assertThat(own.content()).singleElement().satisfies(item -> {
+			assertThat(item.id()).isEqualTo(upcoming.id());
+			assertThat(item.status()).isEqualTo("UPCOMING");
+			assertThat(item.revokeReason()).isNull();
+		});
+		var otherUser = queries.list(f.club(), f.other(), f.role(), null, null, null, f.actor(), null, "ALL", 0, 1);
+		assertThat(otherUser.content()).isEmpty();
+		assertThat(otherUser.totalElements()).isZero();
+		assertThat(queries.list(f.club(), f.other(), null, null, null, null, null, null, "CURRENT", 0, 50).totalElements()).isEqualTo(3);
+	}
+
+	@Test
+	void archivedRoleLookupKeepsHistoryAndProtectsRevocationReasons() {
+		UUID club = UUID.randomUUID();
+		UUID actor = UUID.randomUUID();
+		UUID person = UUID.randomUUID();
+		LocalDate today = LocalDate.now(clock);
+		memberships.addFounder(club, actor, today.minusDays(5));
+		memberships.addFounder(club, person, today.minusDays(5));
+		var term = terms.startFirstTerm(club, today.minusDays(5), actor);
+		access.initializeRoles(club);
+		access.assignFounder(club, actor, today.minusDays(5), term.endOn());
+		var role = creates.create(club, actor, new CreateRoleRequest("Cố vấn đã kết thúc", "blue", 3, "CLUB", List.of("MEM-01")));
+		var assigned = service.assign(club, actor, new CreatePositionRequest(person, "CUSTOM", role.id(), club, today.minusDays(3), term.endOn()));
+		service.revoke(club, actor, assigned.id(), new RevokePositionRequest("Lý do chỉ người có quyền được xem", today, assigned.version()));
+		roles.archive(club, actor, role.id(), role.version());
+		var admin = queries.list(club, actor, role.id(), null, null, null, null, null, "ENDED", 0, 50);
+		assertThat(admin.content()).singleElement().satisfies(item -> assertThat(item.revokeReason()).isEqualTo("Lý do chỉ người có quyền được xem"));
+		var own = queries.list(club, person, role.id(), null, null, null, null, null, "ENDED", 0, 50);
+		assertThat(own.content()).singleElement().satisfies(item -> {
+			assertThat(item.roleRef().name()).isEqualTo("Cố vấn đã kết thúc");
+			assertThat(item.revokeReason()).isNull();
+		});
+		jdbc.update("update term set status = 'CLOSED' where id = ?", term.id());
+		assertThat(queries.list(club, person, role.id(), term.id(), null, null, null, null, "CURRENT", 0, 50).content())
+			.singleElement().satisfies(item -> assertThat(item.id()).isEqualTo(assigned.id()));
+	}
+
+	@Test
+	void roleLookupRejectsMissingAndForeignRolesAndSupportsEmptyRoles() {
+		var f = fixture();
+		var foreign = fixture();
+		for (UUID role : List.of(UUID.randomUUID(), foreign.role())) {
+			assertThatThrownBy(() -> queries.list(f.club(), f.actor(), role, null, null, null, null, null, "CURRENT", 0, 50))
+				.isInstanceOf(BusinessException.class).extracting(error -> ((BusinessException) error).getErrorCode()).isEqualTo(ErrorCode.ROLE_NOT_FOUND);
+		}
+		assertThat(queries.list(f.club(), f.actor(), f.role(), null, null, null, null, null, "CURRENT", 0, 50).totalElements()).isZero();
+		assertThatThrownBy(() -> queries.list(f.club(), UUID.randomUUID(), f.role(), null, null, null, null, null, "CURRENT", 0, 50))
+			.isInstanceOf(BusinessException.class).extracting(error -> ((BusinessException) error).getErrorCode()).isEqualTo(ErrorCode.NOT_A_MEMBER);
+	}
+
+	@Test
 	void assignmentRejectsDuplicatesAndCanceledUpcomingPositionDisappears() {
 		var f = fixture();
 		var request = request(f, f.today().plusDays(2));
@@ -59,7 +124,7 @@ class PositionFlowIT {
 		assertThatThrownBy(() -> service.assign(f.club(), f.actor(), request)).isInstanceOf(BusinessException.class)
 			.extracting(error -> ((BusinessException) error).getErrorCode()).isEqualTo(ErrorCode.ALREADY_HOLDS);
 		service.revoke(f.club(), f.actor(), assigned.id(), new RevokePositionRequest("Hủy phân công sắp tới", f.today(), assigned.version()));
-		assertThat(queries.list(f.club(), f.actor(), null, null, null, f.other(), null, "ALL", 0, 50).content()).isEmpty();
+		assertThat(queries.list(f.club(), f.actor(), null, null, null, null, f.other(), null, "ALL", 0, 50).content()).isEmpty();
 		assertThat(history.list(f.club(), f.actor(), null, null, f.other(), null, null, 0, 20).content()).hasSize(2);
 	}
 
@@ -131,7 +196,7 @@ class PositionFlowIT {
 		var assigned = service.assign(f.club(), f.actor(), request);
 		assertThat(assigned.status()).isEqualTo("ACTIVE");
 		jdbc.update("update membership set main_department_id = null where club_id = ? and account_id = ?", f.club(), f.other());
-		assertThat(queries.list(f.club(), f.actor(), null, "DEPARTMENT", department.getId(), f.other(), null, "CURRENT", 0, 50).content()).isEmpty();
+		assertThat(queries.list(f.club(), f.actor(), null, null, "DEPARTMENT", department.getId(), f.other(), null, "CURRENT", 0, 50).content()).isEmpty();
 	}
 
 	@Test

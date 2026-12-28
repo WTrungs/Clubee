@@ -1,6 +1,26 @@
 import { expect, test, type Page } from '@playwright/test'
 import { detailPage, expectNoHorizontalScroll, loginAs, openClubSettings, openNavLink, snap, switchUser } from './helpers.ts'
 
+async function seedRoleHolders(page: Page) {
+  await page.evaluate(async () => {
+    const dbPath = '/src/api/mocks/db.ts'
+    const permissionsPath = '/src/api/mocks/mockPermissions.ts'
+    const timePath = '/src/api/mocks/mockTime.ts'
+    const { db }: typeof import('../src/api/mocks/db.ts') = await import(dbPath)
+    const { grantPosition }: typeof import('../src/api/mocks/mockPermissions.ts') = await import(permissionsPath)
+    const { vnDate }: typeof import('../src/api/mocks/mockTime.ts') = await import(timePath)
+    const source = db.roles.find((role) => role.id === 'role-c-guitar-secretary')!
+    db.roles.push({ ...source, id: 'role-holder-lookup', name: 'Cố vấn các ban', scopeType: 'DEPARTMENT', permissions: ['MEM-01'] })
+    db.roles.push({ ...source, id: 'role-holder-empty', name: 'Chưa phân công', permissions: [] })
+    const department = db.departments.find((item) => item.clubId === 'c-guitar' && item.status === 'ACTIVE')!
+    for (let index = 0; index < 53; index++) {
+      const id = `d-holder-${index}`
+      db.departments.push({ ...department, id, name: `Ban kiểm thử ${String(index).padStart(2, '0')}` })
+      grantPosition({ userId: index === 0 ? 'u-long' : 'u-ha', clubId: 'c-guitar', role: 'CUSTOM', roleId: 'role-holder-lookup', scopeId: id, assignedBy: 'u-anh', startOn: vnDate(index === 52 ? 2 : 0) })
+    }
+  })
+}
+
 async function assignFromProfile(page: Page, person: RegExp, dialogName: string, roleLabel: string) {
   await openNavLink(page, 'Thành viên')
   await page.getByRole('button', { name: person }).first().click()
@@ -13,6 +33,62 @@ async function assignFromProfile(page: Page, person: RegExp, dialogName: string,
 }
 
 test.describe('Phân quyền', () => {
+  test('mở người giữ role, phân trang theo chức vụ và thử lại role rỗng', async ({ page }) => {
+    await loginAs(page, 'anh.nguyen@demo.test')
+    await page.goto('/clubs/c-guitar')
+    await expect(page.getByRole('main')).toBeVisible()
+    await seedRoleHolders(page)
+    await openNavLink(page, 'Phân quyền')
+    const card = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: 'Xem người giữ role Cố vấn các ban', exact: true }) }).last()
+    await expect(card).toContainText('2 người giữ')
+    await card.getByRole('link', { name: 'Xem người giữ role Cố vấn các ban', exact: true }).click()
+    await expect(page).toHaveURL(/tab=positions&roleId=role-holder-lookup/)
+    await expect(page.getByText('53 chức vụ', { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Bỏ lọc Role: Cố vấn các ban' })).toBeVisible()
+    await page.getByRole('button', { name: 'Trang sau', exact: true }).click()
+    await expect(page.getByRole('navigation', { name: 'Phân trang' })).toContainText('2 / 2')
+    await expect(page.getByText('Sắp hiệu lực', { exact: true })).toBeVisible()
+    await expectNoHorizontalScroll(page)
+    await page.getByRole('button', { name: 'Bỏ lọc Role: Cố vấn các ban' }).click()
+    await expect(page).not.toHaveURL(/roleId=/)
+    await expect(page.getByRole('navigation', { name: 'Phân trang' })).toContainText('1 / 2')
+    await openNavLink(page, 'Phân quyền')
+    await page.evaluate(() => {
+      const original = window.fetch.bind(window)
+      let failed = false
+      window.fetch = async (input, init) => {
+        const url = new URL(input instanceof Request ? input.url : String(input), window.location.href)
+        if (url.pathname.endsWith('/positions') && url.searchParams.get('roleId') === 'role-holder-empty' && !failed) {
+          failed = true
+          return Response.json({ status: 422, code: 'ORG_DATA_INCONSISTENT', detail: 'Chưa tải được danh sách.' }, { status: 422 })
+        }
+        return original(input, init)
+      }
+    })
+    await page.getByRole('link', { name: 'Xem người giữ role Chưa phân công', exact: true }).click()
+    await expect(page.getByText('Chưa tải được danh sách.', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Thử lại', exact: true }).click()
+    await expect(page.getByText('Không có chức vụ phù hợp', { exact: true })).toBeVisible()
+    await expect(page.getByText('53 chức vụ', { exact: true })).toHaveCount(0)
+    await expectNoHorizontalScroll(page)
+  })
+
+  test('thành viên chỉ thấy chức vụ của mình khi xem người giữ role', async ({ page }) => {
+    await loginAs(page, 'ha.le@demo.test')
+    await page.goto('/clubs/c-guitar')
+    await expect(page.getByRole('main')).toBeVisible()
+    await seedRoleHolders(page)
+    await openNavLink(page, 'Phân quyền')
+    await page.getByRole('tab', { name: 'Role', exact: true }).click()
+    await page.getByRole('link', { name: 'Xem người giữ role Cố vấn các ban', exact: true }).click()
+    await expect(page.getByText('52 chức vụ', { exact: true })).toBeVisible()
+    await expect(page.getByText('Bạn chỉ được xem các chức vụ của mình trong role này.')).toBeVisible()
+    await expect(page.getByText('Bùi Đức Long', { exact: true })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Trang sau', exact: true }).click()
+    await expect(page.getByText('Sắp hiệu lực', { exact: true })).toBeVisible()
+    await expectNoHorizontalScroll(page)
+  })
+
   test('lỗi tải nhóm có thể thử lại mà không mất bản nháp', async ({ page }) => {
     await loginAs(page, 'anh.nguyen@demo.test')
     await page.goto('/clubs/c-guitar')

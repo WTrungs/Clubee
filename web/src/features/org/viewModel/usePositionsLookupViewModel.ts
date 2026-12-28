@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useQueryParams } from '@/shared/hooks/useQueryParams'
 import { useCurrentClub } from '@/features/club/viewModel/clubContext'
@@ -7,9 +7,11 @@ import { termQueryKeys } from '@/features/term/viewModel/termQueryKeys'
 import { useClampPage } from '@/shared/hooks/useClampPage'
 import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue'
 import { orgRepository } from '../model/orgRepository'
+import { roleRepository } from '../model/roleRepository'
 import type { PositionHolding, PositionQuery, PositionScopeType } from '../model/orgTypes'
 import { POSITION_HOLDING_FILTERS, POSITION_SCOPE_FILTERS } from './orgDisplay'
 import { orgQueryKeys } from './orgQueryKeys'
+import { roleQueryKeys } from './roleQueryKeys'
 
 const PAGE_SIZE = 50
 const isScopeType = (value: string | null): value is PositionScopeType => POSITION_SCOPE_FILTERS.some((filter) => filter.value !== '' && filter.value === value)
@@ -21,6 +23,7 @@ const STANDING_SCOPES: Array<PositionScopeType | ''> = ['', 'CLUB', 'DEPARTMENT'
 export function usePositionsLookupViewModel(enabled: boolean, fixedTermId?: string) {
   const { clubId, club } = useCurrentClub()
   const [searchParams, setSearchParams] = useQueryParams()
+  const roleId = searchParams.get('roleId') ?? ''
   const termId = fixedTermId ?? searchParams.get('term') ?? ''
   const viewingPast = (value: string) => value !== '' && value !== club.currentTerm?.id
   const scopeFilters = viewingPast(termId) ? POSITION_SCOPE_FILTERS.filter((filter) => STANDING_SCOPES.includes(filter.value)) : POSITION_SCOPE_FILTERS
@@ -32,17 +35,23 @@ export function usePositionsLookupViewModel(enabled: boolean, fixedTermId?: stri
   const holding: PositionHolding = holdingAvailable && isHolding(holdingParam) ? holdingParam : 'CURRENT'
   const [keyword, setKeyword] = useState('')
   const debouncedKeyword = useDebouncedValue(keyword.trim(), 300)
-  const [page, setPage] = useState(0)
+  const [pagination, setPagination] = useState({ clubId, roleId, page: 0 })
+  const sameIdentity = pagination.clubId === clubId && pagination.roleId === roleId
+  const page = sameIdentity ? pagination.page : 0
+  if (!sameIdentity) setPagination({ clubId, roleId, page: 0 })
+  const setPage = (value: number) => setPagination({ clubId, roleId, page: value })
 
   const terms = useQuery({ queryKey: termQueryKeys.list(clubId), queryFn: () => termRepository.list(clubId), enabled })
+  const roles = useQuery({ queryKey: roleQueryKeys.list(clubId), queryFn: () => roleRepository.roles(clubId), enabled: enabled && roleId !== '' })
   const closedTerms = (terms.data ?? []).filter((term) => term.status === 'CLOSED')
   const closedTerm = closedTerms.find((term) => term.id === termId) ?? null
-  const query: PositionQuery = { termId: termId || undefined, holding: holding === 'CURRENT' ? undefined : holding, scopeType: scopeType || undefined, q: debouncedKeyword || undefined, page, size: PAGE_SIZE }
+  const query: PositionQuery = { roleId: roleId || undefined, termId: termId || undefined, holding: holding === 'CURRENT' ? undefined : holding, scopeType: scopeType || undefined, q: debouncedKeyword || undefined, page, size: PAGE_SIZE }
   const positions = useQuery({
     queryKey: orgQueryKeys.positions(clubId, query),
     queryFn: () => orgRepository.positions(clubId, query),
     enabled,
-    placeholderData: keepPreviousData,
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[2] === clubId && previousQuery.queryKey[3].roleId === query.roleId ? previous : undefined,
   })
   useClampPage(page, positions.data?.totalPages, setPage)
 
@@ -57,6 +66,10 @@ export function usePositionsLookupViewModel(enabled: boolean, fixedTermId?: stri
   }
 
   return {
+    roleId,
+    roleLabel: roles.data?.roles.find((role) => role.id === roleId)?.name ?? 'Role đã chọn',
+    ownRoleOnly: roles.data?.seesAll === false,
+    setRoleId: (value: string) => updateParams({ roleId: value }),
     termId,
     termFixed: fixedTermId !== undefined,
     termOptions: [
@@ -75,7 +88,7 @@ export function usePositionsLookupViewModel(enabled: boolean, fixedTermId?: stri
     holdingFilters: POSITION_HOLDING_FILTERS,
     holding,
     setHolding: (value: PositionHolding) => updateParams({ holding: value === 'CURRENT' ? '' : value }),
-    clearFilters: () => updateParams({ ...(fixedTermId === undefined ? { term: '' } : {}), holding: '', scope: '' }),
+    clearFilters: () => updateParams({ ...(fixedTermId === undefined ? { term: '' } : {}), holding: '', scope: '', roleId: '' }),
     scopeFilters,
     scopeType,
     setScopeType: (value: PositionScopeType | '') => updateParams({ scope: value }),

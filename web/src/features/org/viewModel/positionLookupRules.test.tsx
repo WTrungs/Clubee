@@ -1,22 +1,84 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { http } from 'msw'
 import type { ReactNode } from 'react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { useNavigate } from 'react-router'
 import type { ApiError } from '@/api/apiError'
 import { problem } from '@/api/mocks/mockHttp'
 import { server } from '@/api/mocks/server'
 import { vnDate } from '@/api/mocks/mockTime'
+import { db } from '@/api/mocks/db'
+import { grantPosition } from '@/api/mocks/mockPermissions'
 import { formatDate } from '@/shared/format/formatDate'
 import { clubRepository } from '@/features/club/model/clubRepository'
 import { ClubContext } from '@/features/club/viewModel/clubContext'
 import { termRepository } from '@/features/term/model/termRepository'
 import { createTestWrapper, signInAs } from '@/testUtils'
 import { orgRepository } from '../model/orgRepository'
+import { roleRepository } from '../model/roleRepository'
 import { currentHead, positionEndNote, positionPeriod, positionStatusDisplay } from './orgDisplay'
 import { usePositionsLookupViewModel } from './usePositionsLookupViewModel'
 
 const fail = (promise: Promise<unknown>) => promise.then(() => null).catch((caught: unknown) => caught as ApiError)
 const OLD_TERM = 't-guitar-2025'
+
+afterEach(() => vi.restoreAllMocks())
+
+describe('role holder lookup (FR-ORG-11)', () => {
+  it('counts assignments across scopes separately from people and filters before pagination', async () => {
+    signInAs('u-anh')
+    const role = await roleRepository.createRole('c-guitar', { name: 'Cố vấn các ban', color: 'blue', level: 5, scopeType: 'DEPARTMENT', permissions: ['MEM-01'] })
+    const scopes = db.departments.filter((item) => item.clubId === 'c-guitar' && item.status === 'ACTIVE')
+    for (const [index, userId] of ['u-ha', 'u-ha', 'u-long'].entries()) {
+      grantPosition({ userId, clubId: 'c-guitar', role: 'CUSTOM', roleId: role.id, scopeId: scopes[index]!.id, assignedBy: 'u-anh', startOn: vnDate(index === 1 ? 2 : 0) })
+    }
+    expect((await roleRepository.roles('c-guitar')).roles.find((item) => item.id === role.id)?.holderCount).toBe(2)
+    const first = await orgRepository.positions('c-guitar', { roleId: role.id, size: 2 })
+    const second = await orgRepository.positions('c-guitar', { roleId: role.id, size: 2, page: 1 })
+    expect(first).toMatchObject({ totalElements: 3, totalPages: 2 })
+    expect(second.content).toHaveLength(1)
+    expect([...first.content, ...second.content].every((item) => item.roleRef.id === role.id)).toBe(true)
+    expect([...first.content, ...second.content].some((item) => item.status === 'UPCOMING')).toBe(true)
+    signInAs('u-ha')
+    const own = await orgRepository.positions('c-guitar', { roleId: role.id, size: 1 })
+    expect(own).toMatchObject({ totalElements: 2, totalPages: 2 })
+    expect(own.content.every((item) => item.holder.id === 'u-ha' && item.revokeReason === null)).toBe(true)
+    expect(await orgRepository.positions('c-guitar', { roleId: role.id, userId: 'u-long' })).toMatchObject({ content: [], totalElements: 0, totalPages: 0 })
+  })
+
+  it('rejects missing and foreign roles and returns an empty page for a role with no assignments', async () => {
+    signInAs('u-anh')
+    for (const roleId of ['missing-role', 'role-c-english-president']) {
+      expect(await fail(orgRepository.positions('c-guitar', { roleId }))).toMatchObject({ status: 404, code: 'ROLE_NOT_FOUND' })
+    }
+    const role = await roleRepository.createRole('c-guitar', { name: 'Chưa phân công', color: 'blue', level: 5, scopeType: 'CLUB', permissions: [] })
+    expect(await orgRepository.positions('c-guitar', { roleId: role.id })).toMatchObject({ content: [], totalElements: 0, totalPages: 0 })
+  })
+
+  it('does not expose revocation reasons to a holder without ORG-03', async () => {
+    signInAs('u-anh')
+    const role = await roleRepository.createRole('c-guitar', { name: 'Cố vấn đã kết thúc', color: 'blue', level: 5, scopeType: 'CLUB', permissions: [] })
+    const ended = grantPosition({ userId: 'u-ha', clubId: 'c-guitar', role: 'CUSTOM', roleId: role.id, scopeId: 'c-guitar', assignedBy: 'u-anh', startOn: vnDate(-3), endOn: vnDate(-1) })
+    ended.revokedAt = vnDate(-1)
+    ended.revokeReason = 'Lý do cần giữ kín'
+    signInAs('u-ha')
+    const page = await orgRepository.positions('c-guitar', { roleId: role.id, holding: 'ENDED' })
+    expect(page.content).toHaveLength(1)
+    expect(page.content[0]).toMatchObject({ id: ended.id, revokeReason: null, status: 'ENDED' })
+  })
+
+  it('filters archived roles in a closed term using the historical role name', async () => {
+    signInAs('u-anh')
+    const role = await roleRepository.createRole('c-guitar', { name: 'Tên role lịch sử', color: 'blue', level: 5, scopeType: 'CLUB', permissions: [] })
+    const ended = grantPosition({ userId: 'u-ha', clubId: 'c-guitar', role: 'CUSTOM', roleId: role.id, scopeId: 'c-guitar', assignedBy: 'u-anh', termId: OLD_TERM, startOn: vnDate(-300), endOn: vnDate(-100) })
+    const storedRole = db.roles.find((item) => item.id === role.id)!
+    storedRole.name = 'Tên sau khi đổi'
+    storedRole.archivedAt = vnDate(-10)
+    const page = await orgRepository.positions('c-guitar', { roleId: role.id, termId: OLD_TERM })
+    expect(page).toMatchObject({ totalElements: 1, totalPages: 1 })
+    expect(page.content[0]).toMatchObject({ id: ended.id, roleRef: { id: role.id, name: 'Tên role lịch sử' }, status: 'ENDED' })
+  })
+})
 
 describe('looking up current positions (FR-ORG-06)', () => {
   it('lists only current and upcoming positions by default, in pages, without positions of closed terms', async () => {
@@ -120,6 +182,79 @@ describe('usePositionsLookupViewModel', () => {
     )
     return renderHook(() => usePositionsLookupViewModel(true), { wrapper })
   }
+
+  it('resets pagination on role navigation, removes the role filter and never shows another role as placeholder', async () => {
+    signInAs('u-ha')
+    const club = await clubRepository.getClub('c-guitar')
+    const sample = await orgRepository.positions('c-guitar', {})
+    let finish: (value: typeof sample) => void = () => undefined
+    const requests = vi.spyOn(orgRepository, 'positions').mockImplementation((_clubId, query) => query.roleId
+      ? new Promise((resolve) => { finish = resolve })
+      : Promise.resolve({ ...sample, page: query.page ?? 0, totalElements: 120, totalPages: 3 }))
+    const { wrapper: Base } = createTestWrapper('/clubs/c-guitar/structure?tab=positions')
+    const wrapper = ({ children }: { children: ReactNode }) => <Base><ClubContext.Provider value={{ clubId: club.id, club }}>{children}</ClubContext.Provider></Base>
+    const { result } = renderHook(() => ({ vm: usePositionsLookupViewModel(true), navigate: useNavigate() }), { wrapper })
+    await waitFor(() => expect(result.current.vm.positions.length).toBeGreaterThan(0))
+    act(() => result.current.vm.setPage(2))
+    await waitFor(() => expect(result.current.vm.page).toBe(2))
+    act(() => void result.current.navigate('/clubs/c-guitar/structure?tab=positions&roleId=role-c-guitar-president'))
+    await waitFor(() => expect(requests).toHaveBeenCalledWith('c-guitar', expect.objectContaining({ roleId: 'role-c-guitar-president', page: 0 })))
+    expect(result.current.vm.loading).toBe(true)
+    expect(result.current.vm.positions).toEqual([])
+    expect(result.current.vm.totalElements).toBe(0)
+    expect(result.current.vm.refreshing).toBe(false)
+    await act(async () => finish({ ...sample, content: [], totalElements: 0, totalPages: 0 }))
+    await waitFor(() => expect(result.current.vm.loading).toBe(false))
+    act(() => void result.current.navigate(-1))
+    await waitFor(() => expect(result.current.vm.roleId).toBe(''))
+    await waitFor(() => expect(result.current.vm.page).toBe(0))
+    act(() => void result.current.navigate(1))
+    await waitFor(() => expect(result.current.vm.roleId).toBe('role-c-guitar-president'))
+    act(() => result.current.vm.clearFilters())
+    await waitFor(() => expect(result.current.vm.roleId).toBe(''))
+    expect(result.current.vm.page).toBe(0)
+  })
+
+  it('does not reuse another club result while loading and resets its page', async () => {
+    signInAs('u-ha')
+    const [guitar, english] = await Promise.all([clubRepository.getClub('c-guitar'), clubRepository.getClub('c-english')])
+    const sample = await orgRepository.positions('c-guitar', {})
+    let currentClub = guitar
+    let finish: (value: typeof sample) => void = () => undefined
+    const requests = vi.spyOn(orgRepository, 'positions').mockImplementation((clubId, query) => clubId === guitar.id
+      ? Promise.resolve({ ...sample, page: query.page ?? 0, totalElements: 120, totalPages: 3 })
+      : new Promise((resolve) => { finish = resolve }))
+    const { wrapper: Base } = createTestWrapper()
+    const wrapper = ({ children }: { children: ReactNode }) => <Base><ClubContext.Provider value={{ clubId: currentClub.id, club: currentClub }}>{children}</ClubContext.Provider></Base>
+    const { result, rerender } = renderHook(() => usePositionsLookupViewModel(true), { wrapper })
+    await waitFor(() => expect(result.current.positions.length).toBeGreaterThan(0))
+    act(() => result.current.setPage(2))
+    await waitFor(() => expect(result.current.page).toBe(2))
+    currentClub = english
+    rerender()
+    await waitFor(() => expect(requests).toHaveBeenCalledWith(english.id, expect.objectContaining({ page: 0 })))
+    expect(result.current.positions).toEqual([])
+    expect(result.current.totalElements).toBe(0)
+    expect(result.current.loading).toBe(true)
+    await act(async () => finish({ ...sample, content: [], totalElements: 0, totalPages: 0 }))
+    await waitFor(() => expect(result.current.loading).toBe(false))
+  })
+
+  it('retries failed role results and can remove only the role while keeping other filters', async () => {
+    server.use(http.get('*/clubs/:clubId/positions', () => problem(503, 'Máy chủ đang bận.', 'UNAVAILABLE')))
+    const { result } = await renderLookup('/clubs/c-guitar/structure?tab=positions&roleId=role-c-guitar-president&scope=CLUB')
+    await waitFor(() => expect(result.current.error).not.toBeNull())
+    expect(result.current.positions).toEqual([])
+    server.resetHandlers()
+    act(() => result.current.refetch())
+    await waitFor(() => expect(result.current.error).toBeNull())
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(result.current.positions).toEqual([])
+    act(() => result.current.setRoleId(''))
+    await waitFor(() => expect(result.current.roleId).toBe(''))
+    expect(result.current.scopeType).toBe('CLUB')
+    await waitFor(() => expect(result.current.positions.length).toBeGreaterThan(0))
+  })
 
   it('opens the closed term from the URL, offers it in the term picker and hides event scopes', async () => {
     const { result } = await renderLookup(`/clubs/c-guitar/structure?tab=positions&term=${OLD_TERM}`)

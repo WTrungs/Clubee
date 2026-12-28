@@ -47,9 +47,18 @@ public class PositionQueryService {
 	private final com.clubee.server.modules.org.repository.DepartmentRepository departments;
 
 	@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-	public PageResponse<PositionResponse> list(UUID clubId, UUID actorId, UUID termId, String scopeType, UUID scopeId,
+	public PageResponse<PositionResponse> list(UUID clubId, UUID actorId, UUID roleId, UUID termId, String scopeType, UUID scopeId,
 			UUID userId, String q, String holding, int page, int size) {
 		requireMember(clubId, actorId);
+		var selectedRole = roleId == null ? null : roles.findByClubIdAndIdIn(clubId, List.of(roleId)).stream().findFirst()
+			.orElseThrow(() -> new BusinessException(ErrorCode.ROLE_NOT_FOUND));
+		boolean ownOnly = false;
+		if (roleId != null) {
+			var grants = permissions.permissionsOf(clubId, actorId);
+			if (grants.status() == ClubPermissionResult.Status.INCONSISTENT_DATA) throw new BusinessException(ErrorCode.FORBIDDEN);
+			ownOnly = !grants.roleIdsByPermission().containsKey("ORG-04");
+		}
+		final boolean restrictToSelf = ownOnly;
 		if (!Set.of("CURRENT", "ENDED", "ALL").contains(holding)) throw new BusinessException(ErrorCode.VALIDATION);
 		if (scopeType != null) {
 			try { ScopeType.valueOf(scopeType); } catch (IllegalArgumentException error) { throw new BusinessException(ErrorCode.VALIDATION); }
@@ -57,7 +66,9 @@ public class PositionQueryService {
 		Optional<TermView> term = termId == null ? terms.findCurrent(clubId) : Optional.of(terms.findById(clubId, termId).orElseThrow(() -> new BusinessException(ErrorCode.TERM_NOT_FOUND)));
 		if (term.isPresent() && term.get().status() == TermStatus.PREPARING) throw new BusinessException(ErrorCode.VALIDATION);
 		boolean historical = term.isPresent() && term.get().status() == TermStatus.CLOSED;
-		var stored = positions.findByClubId(clubId);
+		var stored = positions.findByClubId(clubId).stream()
+			.filter(position -> roleId == null || roleId.equals(position.getClubRoleId()))
+			.filter(position -> !restrictToSelf || actorId.equals(position.getAccountId())).toList();
 		if (term.isPresent() && stored.stream().anyMatch(position -> position.getRole().isStanding() && position.getTermId() == null
 				&& (position.getEndOn() == null || !position.getEndOn().isBefore(term.get().startOn()))
 				&& !position.getStartOn().isAfter(term.get().endOn())
@@ -75,6 +86,8 @@ public class PositionQueryService {
 			.sorted(Comparator.comparingInt((PositionResponse dto) -> dto.roleRef().level()).thenComparing(dto -> dto.scope().name()).thenComparing(PositionResponse::startOn).thenComparing(PositionResponse::id)).toList();
 		if (!historical && !"ENDED".equals(holding) && (scopeType == null || "EVENT".equals(scopeType) || "SUBCOMMITTEE".equals(scopeType))) {
 			for (var holder : events.findByClub(clubId)) {
+				if ((selectedRole != null && selectedRole.getTemplateKey() != holder.role())
+					|| (restrictToSelf && !actorId.equals(holder.accountId()))) continue;
 				UUID holderScope = holder.subcommitteeId() == null ? holder.eventId() : holder.subcommitteeId();
 				String type = holder.subcommitteeId() == null ? "EVENT" : "SUBCOMMITTEE";
 				if ((scopeType == null || scopeType.equals(type)) && (scopeId == null || scopeId.equals(holderScope)) && (userId == null || userId.equals(holder.accountId()))

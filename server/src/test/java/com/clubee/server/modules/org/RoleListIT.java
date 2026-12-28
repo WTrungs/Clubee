@@ -35,6 +35,7 @@ class RoleListIT {
 	@Autowired TermApi terms;
 	@Autowired Clock clock;
 	@Autowired RoleQueryService queries;
+	@Autowired com.clubee.server.modules.org.service.PositionQueryService positionQueries;
 	@Autowired DepartmentRepository departments;
 	@Autowired ClubRoleRepository roles;
 	@Autowired PositionAssignmentRepository positions;
@@ -65,6 +66,30 @@ class RoleListIT {
 		assertThat(departments.findByClubIdAndIdIn(club, List.of(department.getId())).getFirst().getStatus()).isEqualTo(DepartmentStatus.CLOSED);
 		assertThat(queries.list(club, person).roles().stream().filter(item -> item.id().equals(role.getId()))
 			.findFirst().orElseThrow().holderCount()).isZero();
+	}
+
+	@Test
+	void holderCountCountsPeopleWhileRoleLookupPagesAssignmentsAcrossScopes() {
+		UUID club = UUID.randomUUID();
+		UUID person = UUID.randomUUID();
+		LocalDate today = LocalDate.now(clock);
+		memberships.addFounder(club, person, today);
+		var term = terms.startFirstTerm(club, today, person);
+		access.initializeRoles(club);
+		access.assignFounder(club, person, today, term.endOn());
+		var role = roles.saveAndFlush(ClubRole.custom(club, "Cố vấn các ban", 4, ScopeType.DEPARTMENT, "blue", person));
+		for (int index = 0; index < 2; index++) {
+			var department = departments.saveAndFlush(Department.create(club, term.id(), "Ban " + index, ""));
+			positions.saveAndFlush(PositionAssignment.customStanding(club, person, role, ScopeType.DEPARTMENT,
+				department.getId(), today.plusDays(index), term.endOn(), person, term.id()));
+		}
+		assertThat(queries.list(club, person).roles().stream().filter(item -> item.id().equals(role.getId())).findFirst().orElseThrow().holderCount()).isEqualTo(1);
+		var first = positionQueries.list(club, person, role.getId(), null, null, null, null, null, "CURRENT", 0, 1);
+		var second = positionQueries.list(club, person, role.getId(), null, null, null, null, null, "CURRENT", 1, 1);
+		assertThat(first.totalElements()).isEqualTo(2);
+		assertThat(first.totalPages()).isEqualTo(2);
+		assertThat(first.content()).singleElement().satisfies(item -> assertThat(item.status()).isEqualTo("ACTIVE"));
+		assertThat(second.content()).singleElement().satisfies(item -> assertThat(item.status()).isEqualTo("UPCOMING"));
 	}
 
 	@Test

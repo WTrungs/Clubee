@@ -58,6 +58,12 @@ function RoleCard({ vm, role }: { vm: RolesViewModel; role: RolesViewModel['role
         Phạm vi {scopeTypeLabel[role.scopeType]}, <span className="tabular-nums">{role.holderCount}</span> người giữ, <span className="tabular-nums">{role.permissions.length}</span> quyền nhỏ
       </p>
       <div className="mt-auto flex flex-wrap gap-2">
+        <Button asChild size="sm" variant="outline">
+          <Link to={`/clubs/${vm.clubId}/structure?tab=positions&roleId=${encodeURIComponent(role.id)}`} aria-label={`Xem người giữ role ${role.name}`}>
+            <UsersRound aria-hidden />
+            Xem người giữ
+          </Link>
+        </Button>
         <Button asChild size="sm" variant={editable ? 'primary' : 'outline'}>
           <Link to={`/clubs/${vm.clubId}/roles/${role.id}`} aria-label={`${editable ? 'Sửa' : 'Xem'} role ${role.name}`}>
             {editable ? <Pencil aria-hidden /> : <Search aria-hidden />}

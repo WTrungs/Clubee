@@ -115,6 +115,7 @@ function Controls({ vm }: { vm: PositionsLookupViewModel }) {
       <FilterBar
         search={<SearchInput label="Tìm theo tên người, ban hoặc sự kiện" placeholder="Tìm theo tên người, ban, sự kiện…" value={vm.keyword} onValueChange={vm.setKeyword} />}
         active={[
+          ...(vm.roleId ? [{ key: 'role', label: `Role: ${vm.roleLabel}`, onRemove: () => vm.setRoleId('') }] : []),
           ...(!vm.termFixed && vm.termId ? [{ key: 'term', label: term?.label ?? '', onRemove: () => vm.setTermId('') }] : []),
           ...(vm.holding !== 'CURRENT' ? [{ key: 'holding', label: holding?.label ?? '', onRemove: () => vm.setHolding('CURRENT') }] : []),
           ...(vm.scopeType ? [{ key: 'scope', label: scope?.label ?? '', onRemove: () => vm.setScopeType('') }] : []),
@@ -162,6 +163,7 @@ export function PositionsPanel({ active, termId, onRevoke }: { active: boolean; 
   return (
     <div className="space-y-4">
       <Controls vm={vm} />
+      {vm.roleId && vm.ownRoleOnly && <p className="text-sm text-muted-foreground">Bạn chỉ được xem các chức vụ của mình trong role này.</p>}
       {vm.closedTerm && (
         <p role="status" className="flex items-start gap-2 rounded-xl bg-muted/60 p-3 text-sm">
           <History aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />

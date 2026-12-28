@@ -73,6 +73,10 @@ class CustomEventPositionIT {
 		var assigned = positions.assign(f.club(), f.actor(), request(f, f.event(), f.today(), f.today().plusYears(2)));
 		assertThat(assigned.role()).isEqualTo(PositionRole.EVENT_CUSTOM);
 		assertThat(assigned.status()).isEqualTo("ACTIVE");
+		assertThat(positionQueries.list(f.club(), f.actor(), f.role(), null, null, null, null, null, "CURRENT", 0, 20).content())
+			.singleElement().satisfies(item -> assertThat(item.id()).isEqualTo(assigned.id()));
+		assertThat(positionQueries.list(f.club(), f.person(), f.role(), null, null, null, null, null, "CURRENT", 0, 20).content())
+			.singleElement().satisfies(item -> assertThat(item.id()).isEqualTo(assigned.id()));
 		assertThat(jdbc.queryForObject("select term_id is null from position_assignment where id = ?", Boolean.class, assigned.id())).isTrue();
 		assertThat(permissions.permissionsOf(f.club(), f.person(), "EVENT", f.event()).roleIdsByPermission()).containsKey("TASK-01");
 		assertThat(permissions.permissionsOf(f.club(), f.person(), "SUBCOMMITTEE", f.sub()).roleIdsByPermission()).containsKey("TASK-01");
@@ -134,7 +138,7 @@ class CustomEventPositionIT {
 		events.saveAndFlush(event);
 		recorder.finishEvent(f.club(), f.actor(), f.event(), "Đóng sự kiện");
 		assertThat(jdbc.queryForObject("select revoked_on < start_on from position_assignment where id = ?", Boolean.class, future.id())).isTrue();
-		assertThat(positionQueries.list(f.club(), f.actor(), null, "EVENT", f.event(), f.person(), null, "ENDED", 0, 20).content())
+		assertThat(positionQueries.list(f.club(), f.actor(), null, null, "EVENT", f.event(), f.person(), null, "ENDED", 0, 20).content())
 			.extracting(item -> item.id()).contains(future.id());
 	}
 

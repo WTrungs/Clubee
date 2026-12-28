@@ -2365,16 +2365,23 @@ paths:
       summary: Tra cứu ai đang giữ chức gì, chức vụ của nhiệm kỳ đã qua (FR-ORG-02, 06)
       description: |
         Mọi thành viên xem được tên, chức vụ, phạm vi, thời hạn (SRS 3.5); `revokeReason` cần quyền ORG-03.
+        Khi có `roleId`, lọc theo role thuộc CLB: người có ORG-04 xem được người giữ role, người còn lại chỉ nhận chức vụ của mình (FR-ORG-11).
+        `userId` chỉ thu hẹp kết quả; không mở rộng quyền xem. Lọc role và quyền trước phân trang; tổng số là số assignment, không phải số người duy nhất.
         Không có `termId` (hoặc `termId` của nhiệm kỳ đang phụ trách): chức vụ đang và sắp có hiệu lực mà người giữ còn đủ tư cách.
         `termId` của nhiệm kỳ Đã đóng: chức vụ thường trực từng có hiệu lực trong khoảng nhiệm kỳ đó, kể cả người đã rời CLB và
         chức bị thu hồi sớm; tên ban theo lúc nhiệm kỳ đóng (BR-DATA-02).
         `status`: `UPCOMING` khi chưa tới `startOn`, `ENDED` khi đã hết hạn hoặc bị thu hồi. `endOn` là ngày hiệu lực cuối.
         `allowedActions: [REVOKE]` với người có quyền gán chức vụ, chỉ ở chức vụ thường trực chưa kết thúc; chức vụ sự kiện đổi ở trang sự kiện.
         Sắp xếp theo chức vụ (Chủ nhiệm trước), tên phạm vi, ngày bắt đầu. Mặc định 50 dòng một trang.
-        Lỗi: 400 `VALIDATION` (`scopeType` sai, nhiệm kỳ Chuẩn bị); 403 `NOT_A_MEMBER`; 404 `TERM_NOT_FOUND` (nhiệm kỳ không thuộc CLB).
+        Lỗi: 400 `VALIDATION` (`roleId` sai định dạng UUID, `scopeType` sai, nhiệm kỳ Chuẩn bị); 403 `NOT_A_MEMBER`, `FORBIDDEN`;
+        404 `TERM_NOT_FOUND` (nhiệm kỳ không thuộc CLB), `ROLE_NOT_FOUND` (role không tồn tại hoặc không thuộc CLB).
         Backend trả 422 `ORG_DATA_INCONSISTENT` nếu dữ liệu cũ thiếu nguồn gán chức vụ sự kiện hoặc ảnh chụp lịch sử; không suy đoán ngày và tên cũ.
       parameters:
         - $ref: '#/components/parameters/ClubId'
+        - name: roleId
+          in: query
+          description: Lọc chức vụ theo ID role thuộc CLB, gồm role đã lưu trữ khi tra cứu lịch sử.
+          schema: { type: string, format: uuid }
         - name: termId
           in: query
           schema: { type: string }

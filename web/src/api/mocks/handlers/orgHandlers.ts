@@ -350,6 +350,11 @@ export const orgHandlers = [
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
     const url = new URL(request.url)
+    const roleId = url.searchParams.get('roleId')
+    if (roleId !== null && !db.roles.some((role) => role.clubId === clubId && role.id === roleId)) {
+      return problem(404, 'Không tìm thấy role.', 'ROLE_NOT_FOUND')
+    }
+    const ownOnly = roleId !== null && !can(user.value.id, clubId, 'ORG-04')
     const termId = url.searchParams.get('termId')
     const scopeType = url.searchParams.get('scopeType')
     const scopeId = url.searchParams.get('scopeId')
@@ -369,6 +374,7 @@ export const orgHandlers = [
     const closedTerm = term?.status === 'CLOSED' ? term : undefined
     const departmentNames = new Map((closedTerm?.closedDepartments ?? []).map((department) => [department.id, department.name]))
     const rows = db.positions
+      .filter((position) => position.clubId === clubId && (roleId === null || position.roleId === roleId) && (!ownOnly || position.userId === user.value.id))
       .filter((position) => (closedTerm ? heldDuringTerm(position, closedTerm) : position.clubId === clubId && matchesHolding(position, holding)))
       .map((position) => ({ position, dto: toPosition(position, user.value.id, departmentNames) }))
       .filter(({ position, dto }) => (!scopeId || position.scopeId === scopeId) && (!userId || position.userId === userId) && (!scopeType || dto.scope.type === scopeType))

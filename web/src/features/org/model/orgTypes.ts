@@ -130,6 +130,7 @@ export interface PositionCandidate extends PersonRef {
 export type PositionHolding = 'CURRENT' | 'ENDED' | 'ALL'
 
 export interface PositionQuery {
+  roleId?: string
   termId?: string
   holding?: PositionHolding
   scopeType?: PositionScopeType
