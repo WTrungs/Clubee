@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.common.exception.ErrorCode;
+import com.clubee.server.modules.account.api.StudentInfo;
 import com.clubee.server.modules.account.dto.RegisterRequest;
 import com.clubee.server.modules.account.entity.Account;
 import com.clubee.server.modules.account.entity.AccountStatus;
@@ -19,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -48,11 +50,14 @@ class AccountServiceTest {
 		when(accountRepository.existsByEmailIgnoreCase("an@example.com")).thenReturn(false);
 		when(accountRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-		Account account = accountService.register(new RegisterRequest("  Nguyễn An ", " An@Example.COM ", PASSWORD));
+		Account account = accountService.register(new RegisterRequest("  Nguyễn An ", " An@Example.COM ", PASSWORD,
+			" 23520001 ", "f-se", "KTPM2023.1"));
 
 		assertThat(account.getEmail()).isEqualTo("an@example.com");
 		assertThat(account.getFullName()).isEqualTo("Nguyễn An");
 		assertThat(account.getStatus()).isEqualTo(AccountStatus.PENDING_VERIFICATION);
+		assertThat(account.studentInfo())
+			.isEqualTo(new StudentInfo("23520001", "f-se", "Công nghệ phần mềm", "KTPM2023.1"));
 		assertThat(passwordEncoder.matches(PASSWORD, account.getPasswordHash())).isTrue();
 		verify(emailVerificationService).start(account);
 	}
@@ -61,12 +66,44 @@ class AccountServiceTest {
 	void registerRejectsTakenEmailWithFieldError() {
 		when(accountRepository.existsByEmailIgnoreCase("an@example.com")).thenReturn(true);
 
-		assertThatThrownBy(() -> accountService.register(new RegisterRequest("Nguyễn An", "an@example.com", PASSWORD)))
+		assertThatThrownBy(() -> accountService.register(new RegisterRequest("Nguyễn An", "an@example.com", PASSWORD,
+			"23520001", "f-se", "KTPM2023.1")))
 			.isInstanceOfSatisfying(BusinessException.class, ex -> {
 				assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.EMAIL_TAKEN);
 				assertThat(ex.getFieldErrorKeys()).containsKey("email");
 			});
 		verify(accountRepository, never()).saveAndFlush(any());
+	}
+
+	@Test
+	void registerRejectsTakenStudentId() {
+		when(accountRepository.existsByStudentIdIgnoreCase("23520001")).thenReturn(true);
+
+		assertThatThrownBy(() -> accountService.register(new RegisterRequest("Nguyễn An", "an@example.com", PASSWORD,
+			"23520001", "f-se", "KTPM2023.1")))
+			.isInstanceOfSatisfying(BusinessException.class, ex -> {
+				assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.STUDENT_ID_TAKEN);
+				assertThat(ex.getFieldErrorKeys()).containsKey("studentId");
+			});
+		verify(accountRepository, never()).saveAndFlush(any());
+	}
+
+	@Test
+	void registerReportsTheEmailFirstWhenTheSameFormIsSentTwice() {
+		when(accountRepository.existsByEmailIgnoreCase("an@example.com")).thenReturn(false, true);
+		when(accountRepository.existsByStudentIdIgnoreCase("23520001")).thenReturn(true);
+
+		assertError(() -> accountService.register(new RegisterRequest("Nguyễn An", "an@example.com", PASSWORD,
+			"23520001", "f-se", "KTPM2023.1")), ErrorCode.EMAIL_TAKEN);
+	}
+
+	@Test
+	void registerMapsStudentIdRaceToConflict() {
+		when(accountRepository.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException(
+			"duplicate key value violates unique constraint \"account_student_id_ux\""));
+
+		assertError(() -> accountService.register(new RegisterRequest("Nguyễn An", "an@example.com", PASSWORD,
+			"23520001", "f-se", "KTPM2023.1")), ErrorCode.STUDENT_ID_TAKEN);
 	}
 
 	@Test

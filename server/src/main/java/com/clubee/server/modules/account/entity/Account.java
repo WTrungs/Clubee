@@ -1,6 +1,9 @@
 package com.clubee.server.modules.account.entity;
 
 import com.clubee.server.common.entity.BaseEntity;
+import com.clubee.server.modules.account.api.StudentInfo;
+import com.clubee.server.modules.account.school.SchoolCatalog;
+import com.clubee.server.modules.account.school.StudentDetails;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -50,6 +53,15 @@ public class Account extends BaseEntity {
 	@Column(name = "profile_version", nullable = false)
 	private long profileVersion;
 
+	@Column(name = "student_id", length = 20)
+	private String studentId;
+
+	@Column(name = "faculty_id", length = 20)
+	private String facultyId;
+
+	@Column(name = "class_name", length = 30)
+	private String className;
+
 	public static Account register(String email, String fullName, String passwordHash) {
 		Account account = new Account();
 		account.email = email;
@@ -83,6 +95,18 @@ public class Account extends BaseEntity {
 		phone = newPhone;
 		birthDate = newBirthDate;
 		touchProfile();
+	}
+
+	public void updateStudent(StudentDetails student) {
+		studentId = student.studentId();
+		facultyId = student.facultyId();
+		className = student.className();
+	}
+
+	public StudentInfo studentInfo() {
+		return SchoolCatalog.findFaculty(facultyId)
+			.map(faculty -> new StudentInfo(studentId, faculty.id(), faculty.name(), className))
+			.orElse(null);
 	}
 
 	public void changeEmail(String newEmail) {

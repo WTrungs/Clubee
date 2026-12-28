@@ -6,6 +6,7 @@ import com.clubee.server.modules.account.dto.RegisterRequest;
 import com.clubee.server.modules.account.entity.Account;
 import com.clubee.server.modules.account.entity.AccountStatus;
 import com.clubee.server.modules.account.repository.AccountRepository;
+import com.clubee.server.modules.account.school.StudentDetails;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Locale;
@@ -22,6 +23,8 @@ public class AccountService {
 	private static final int BCRYPT_MAX_BYTES = 72;
 
 	static final String EMAIL_UNIQUE_INDEX = "account_email_ux";
+
+	static final String STUDENT_ID_UNIQUE_INDEX = "account_student_id_ux";
 
 	private final AccountRepository accountRepository;
 
@@ -45,13 +48,21 @@ public class AccountService {
 		if (accountRepository.existsByEmailIgnoreCase(email)) {
 			throw emailTaken();
 		}
+		StudentDetails student = request.student();
+		if (accountRepository.existsByStudentIdIgnoreCase(student.studentId())) {
+			throw accountRepository.existsByEmailIgnoreCase(email) ? emailTaken() : studentIdTaken();
+		}
 		Account account = Account.register(email, request.fullName().trim(), passwordEncoder.encode(request.password()));
+		account.updateStudent(student);
 		try {
 			account = accountRepository.saveAndFlush(account);
 		}
 		catch (DataIntegrityViolationException ex) {
-			if (ex.getMessage() != null && ex.getMessage().contains(EMAIL_UNIQUE_INDEX)) {
+			if (violates(ex, EMAIL_UNIQUE_INDEX)) {
 				throw emailTaken();
+			}
+			if (violates(ex, STUDENT_ID_UNIQUE_INDEX)) {
+				throw studentIdTaken();
 			}
 			throw ex;
 		}
@@ -96,6 +107,15 @@ public class AccountService {
 
 	private static String normalizeEmail(String email) {
 		return email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
+	}
+
+	static boolean violates(DataIntegrityViolationException ex, String index) {
+		return ex.getMessage() != null && ex.getMessage().contains(index);
+	}
+
+	static BusinessException studentIdTaken() {
+		return new BusinessException(ErrorCode.STUDENT_ID_TAKEN)
+			.withFieldError("studentId", "validation.student.id.taken");
 	}
 
 	private static BusinessException emailTaken() {

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
+import com.clubee.server.StudentFixtures;
 import com.clubee.server.TestcontainersConfig;
 import com.clubee.server.modules.account.entity.Account;
 import com.clubee.server.modules.account.repository.AccountRepository;
@@ -125,8 +126,8 @@ class DocumentFlowIT {
 		Session session = new Session();
 		session.sendJson("GET", "/me", null);
 		HttpResponse<String> register = session.sendJson("POST", "/auth/register", """
-			{"fullName": "Nguyễn Tài Liệu", "email": "%s", "password": "Password123"}
-			""".formatted(email));
+			{"fullName": "Nguyễn Tài Liệu", "email": "%s", "password": "Password123", %s}
+			""".formatted(email, StudentFixtures.fields(email)));
 		assertThat(register.statusCode()).isEqualTo(201);
 		Account account = accountRepository.findByEmailIgnoreCase(email).orElseThrow();
 		account.activate();

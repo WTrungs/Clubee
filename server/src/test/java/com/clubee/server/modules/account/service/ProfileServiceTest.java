@@ -30,6 +30,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -76,16 +77,60 @@ class ProfileServiceTest {
 		when(accountRepository.saveAndFlush(any())).thenReturn(account);
 
 		ProfileResponse profile = service.update(accountId,
-			new UpdateProfileRequest("Nguyễn Văn An", "0912345678", "2004-05-20", 0L));
+			new UpdateProfileRequest("Nguyễn Văn An", "0912345678", "2004-05-20", "23520002", "f-cs", "KHMT2023.1", 0L));
 
 		assertThat(profile.fullName()).isEqualTo("Nguyễn Văn An");
 		assertThat(profile.birthDate()).isEqualTo(LocalDate.of(2004, 5, 20));
 		assertThat(profile.version()).isEqualTo(1);
+		assertThat(profile.accountType()).isEqualTo("USER");
+		assertThat(profile.studentInfo().facultyName()).isEqualTo("Khoa học máy tính");
+	}
+
+	@Test
+	void updateReportsBirthDateAndStudentErrorsTogether() {
+		assertThatThrownBy(() -> service.update(accountId,
+			new UpdateProfileRequest("Nguyễn An", null, "2005-02-30", null, "f-cs", "KTPM2023.1", 0L)))
+			.isInstanceOfSatisfying(BusinessException.class, ex -> {
+				assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.VALIDATION);
+				assertThat(ex.getFieldErrorKeys()).containsOnlyKeys("birthDate", "studentId", "className");
+			});
+		verify(accountRepository, never()).saveAndFlush(any());
+	}
+
+	@Test
+	void updateRejectsStudentIdOfAnotherAccount() {
+		when(accountRepository.existsByStudentIdIgnoreCaseAndIdNot("23520002", accountId)).thenReturn(true);
+
+		assertError(() -> service.update(accountId,
+			new UpdateProfileRequest("Nguyễn An", null, null, "23520002", "f-cs", "KHMT2023.1", 0L)),
+			ErrorCode.STUDENT_ID_TAKEN);
+	}
+
+	@Test
+	void updateMapsStudentIdRaceToConflict() {
+		when(accountRepository.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException(
+			"duplicate key value violates unique constraint \"account_student_id_ux\""));
+
+		assertError(() -> service.update(accountId,
+			new UpdateProfileRequest("Nguyễn An", null, null, "23520002", "f-cs", "KHMT2023.1", 0L)),
+			ErrorCode.STUDENT_ID_TAKEN);
+	}
+
+	@Test
+	void administratorHasNoStudentFields() {
+		account.grantAdmin();
+		when(accountRepository.saveAndFlush(any())).thenReturn(account);
+
+		ProfileResponse profile = service.update(accountId,
+			new UpdateProfileRequest("Quản trị", null, null, "23520002", "f-cs", "KHMT2023.1", 0L));
+
+		assertThat(profile.accountType()).isEqualTo("ADMIN");
+		assertThat(profile.studentInfo()).isNull();
 	}
 
 	@Test
 	void updateRejectsStaleVersion() {
-		assertError(() -> service.update(accountId, new UpdateProfileRequest("Nguyễn An", null, null, 3L)),
+		assertError(() -> service.update(accountId, new UpdateProfileRequest("Nguyễn An", null, null, null, null, null, 3L)),
 			ErrorCode.VERSION_CONFLICT);
 		verify(accountRepository, never()).saveAndFlush(any());
 	}
@@ -93,7 +138,8 @@ class ProfileServiceTest {
 	@ParameterizedTest
 	@ValueSource(strings = {"1899-12-31", "2026-12-08", "2005-02-30", "hom-qua"})
 	void updateRejectsImpossibleBirthDate(String birthDate) {
-		assertError(() -> service.update(accountId, new UpdateProfileRequest("Nguyễn An", null, birthDate, 0L)),
+		assertError(() -> service.update(accountId, new UpdateProfileRequest("Nguyễn An", null, birthDate, "23520002", "f-cs",
+			"KHMT2023.1", 0L)),
 			ErrorCode.VALIDATION);
 	}
 

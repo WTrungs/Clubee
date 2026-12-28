@@ -3,6 +3,7 @@ package com.clubee.server.modules.statistics;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.clubee.server.StudentFixtures;
 import com.clubee.server.TestcontainersConfig;
 import com.clubee.server.common.config.ClockConfig;
 import com.clubee.server.modules.account.entity.Account;
@@ -781,8 +782,8 @@ class StatisticsFlowIT {
 		Session session = new Session(email);
 		session.send("GET", "/me", null);
 		String credentials = """
-			{"fullName": "%s", "email": "%s", "password": "matkhau123"}
-			""".formatted(fullName, email);
+			{"fullName": "%s", "email": "%s", "password": "matkhau123", %s}
+			""".formatted(fullName, email, StudentFixtures.fields(email));
 		assertThat(session.send("POST", "/auth/register", credentials).statusCode()).isEqualTo(201);
 		Account account = accountRepository.findByEmailIgnoreCase(email).orElseThrow();
 		account.activate();

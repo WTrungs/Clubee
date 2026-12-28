@@ -3,6 +3,7 @@ package com.clubee.server.seed;
 import com.clubee.server.modules.account.api.AccountProvisioning;
 import com.clubee.server.modules.account.api.NewAccount;
 import com.clubee.server.modules.account.api.NewAccount.Kind;
+import com.clubee.server.modules.account.api.StudentInfo;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
@@ -24,6 +25,10 @@ public class AccountSeeder {
 	private static final int PASSWORD_MIN_LENGTH = 8;
 
 	private static final int PASSWORD_MAX_BYTES = 72;
+
+	private static final List<String> STUDENT_FACULTIES = List.of("se", "cs", "is", "ce", "nc", "ie");
+
+	private static final List<String> STUDENT_CLASSES = List.of("KTPM", "KHMT", "HTTT", "KTMT", "MMTT", "KHDL");
 
 	private static final List<DemoAccount> ACCOUNTS = List.of(
 		member(SeedKeys.EMAIL_ANH, "Nguyễn Minh Anh", 0),
@@ -48,9 +53,11 @@ public class AccountSeeder {
 		member(SeedKeys.EMAIL_QUAN, "Trương Minh Quân", 19),
 		member(SeedKeys.EMAIL_PHUONG, "Lâm Thu Phương", 20),
 		member(SeedKeys.EMAIL_DAT, "Hồ Tấn Đạt", 21),
-		new DemoAccount(SeedKeys.EMAIL_ADMIN, "Quản trị hệ thống", Kind.ADMIN, null, null, -1, 9),
-		new DemoAccount(SeedKeys.EMAIL_KHANH, "Vương Gia Khánh", Kind.LOCKED_USER, null, null, -90, 21),
-		new DemoAccount(SeedKeys.EMAIL_LAN, "Tô Ngọc Lan", Kind.UNVERIFIED_USER, null, null, null, 0));
+		new DemoAccount(SeedKeys.EMAIL_ADMIN, "Quản trị hệ thống", Kind.ADMIN, null, null, -1, 9, null),
+		new DemoAccount(SeedKeys.EMAIL_KHANH, "Vương Gia Khánh", Kind.LOCKED_USER, null, null, -90, 21,
+			student(22)),
+		new DemoAccount(SeedKeys.EMAIL_LAN, "Tô Ngọc Lan", Kind.UNVERIFIED_USER, null, null, null, 0,
+			student(23)));
 
 	private final AccountProvisioning accountProvisioning;
 
@@ -88,7 +95,7 @@ public class AccountSeeder {
 			Instant lastLogin = account.lastLoginOffsetDays() == null ? null
 				: seedClock.dayAt(account.lastLoginOffsetDays(), account.lastLoginHour());
 			if (accountProvisioning.createIfMissing(new NewAccount(account.email(), account.fullName(), password,
-				account.kind(), account.phone(), account.birthDate(), lastLogin))) {
+				account.kind(), account.phone(), account.birthDate(), lastLogin, account.studentInfo()))) {
 				created++;
 			}
 			accountProvisioning.findIdByEmail(account.email())
@@ -103,7 +110,14 @@ public class AccountSeeder {
 		LocalDate birthDate = LocalDate.of(2003 + (index % 4), 1 + (index % 12), 5 + (index % 20));
 		int lastLoginOffset = SeedKeys.EMAIL_TAM.equals(email) ? -45 : -(index % 6);
 		int lastLoginHour = SeedKeys.EMAIL_TAM.equals(email) ? 20 : 8 + (index % 10);
-		return new DemoAccount(email, fullName, Kind.ACTIVE_USER, phone, birthDate, lastLoginOffset, lastLoginHour);
+		return new DemoAccount(email, fullName, Kind.ACTIVE_USER, phone, birthDate, lastLoginOffset, lastLoginHour,
+			student(index));
+	}
+
+	private static StudentInfo student(int index) {
+		int faculty = index % STUDENT_CLASSES.size();
+		return new StudentInfo(String.format("2600%04d", 1 + index), "f-" + STUDENT_FACULTIES.get(faculty), null,
+			STUDENT_CLASSES.get(faculty) + "2023." + (1 + index / STUDENT_CLASSES.size() % 2));
 	}
 
 	private record DemoAccount(
@@ -113,7 +127,8 @@ public class AccountSeeder {
 		String phone,
 		LocalDate birthDate,
 		Integer lastLoginOffsetDays,
-		int lastLoginHour) {
+		int lastLoginHour,
+		StudentInfo studentInfo) {
 	}
 
 }
