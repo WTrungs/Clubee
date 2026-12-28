@@ -1,29 +1,15 @@
 // Chạy bằng node --test tests/memberFeatures.test.cjs; dùng TypeScript đã có sẵn.
 const { test, beforeEach, afterEach, mock } = require('node:test')
 const assert = require('node:assert/strict')
-const fs = require('node:fs')
-const path = require('node:path')
-const vm = require('node:vm')
-const ts = require('typescript')
-const src = path.resolve(__dirname, '../src')
-const modules = new Map()
-function load(file) {
-  const full = `${file.replace(/\.ts$/, '')}.ts`
-  if (modules.has(full)) return modules.get(full).exports
-  const module = { exports: {} }
-  modules.set(full, module)
-  const code = ts.transpileModule(fs.readFileSync(full, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
-  vm.runInThisContext(`(function(require,module,exports){${code}\n})`, { filename: full })((id) => load(id.startsWith('@/') ? path.join(src, id.slice(2)) : path.resolve(path.dirname(full), id)), module, module.exports)
-  return module.exports
-}
-const { dispatchMemberFeatureMock: dispatch, resetMemberFeaturesMock } = load(path.join(src, 'api/mocks/memberFeaturesMock'))
-const { mockDb, createMockDb } = load(path.join(src, 'api/mocks/mockDb'))
-const { ApiError } = load(path.join(src, 'api/apiError'))
-const { monthDays, occursOn, shiftMonth } = load(path.join(src, 'features/schedule/viewModel/calendarDisplay'))
-const { validateUploadFile } = load(path.join(src, 'shared/lib/validateUploadFile'))
-const { mockDispatch } = load(path.join(src, 'api/mocks/mockRouter'))
-const { toggleValue } = load(path.join(src, 'shared/lib/toggleValue'))
-const { parseCustomPeriod, periodOptionsOf, resolvePeriodOption } = load(path.join(src, 'features/report/viewModel/periodFilter'))
+const { loadSrc } = require('./loadTs.cjs')
+const { dispatchMemberFeatureMock: dispatch, resetMemberFeaturesMock } = loadSrc('api/mocks/memberFeaturesMock')
+const { mockDb, createMockDb } = loadSrc('api/mocks/mockDb')
+const { ApiError } = loadSrc('api/apiError')
+const { monthDays, occursOn, shiftMonth } = loadSrc('features/schedule/viewModel/calendarDisplay')
+const { validateUploadFile } = loadSrc('shared/lib/validateUploadFile')
+const { mockDispatch } = loadSrc('api/mocks/mockRouter')
+const { toggleValue } = loadSrc('shared/lib/toggleValue')
+const { parseCustomPeriod, periodOptionsOf, resolvePeriodOption } = loadSrc('features/report/viewModel/periodFilter')
 function call(userId, method, url, body) {
   const [pathname, query] = url.split('?')
   const user = mockDb.users.find((u) => u.id === userId)
@@ -189,7 +175,7 @@ test('BR-MEM-05: tạm nghỉ vẫn xem khoản đóng và việc cũ, không đ
   assert.ok(!calendar.items.some((item) => item.relations.includes('OPEN') || item.relations.includes('AUDIENCE')))
 })
 test('lọc lịch sử đầy đủ qua phân trang, không bỏ sót trang sau', async () => {
-  const { collectPageContent } = load(path.join(src, 'api/pagination'))
+  const { collectPageContent } = loadSrc('api/pagination')
   const seen = []
   const rows = await collectPageContent({ content: ['a'], page: 0, size: 1, totalPages: 3, totalElements: 3 }, async (page) => {
     seen.push(page)
@@ -236,6 +222,21 @@ test('FR-FIN-13/KPI-04: chỉ trả dữ liệu của mình, tổng điểm đ�
   }
   error(() => get('/me/contributions?clubId=c-photo&period=MONTH&key=2026-11'), 403, 'NOT_A_MEMBER')
 })
+test('FR-FIN-13, FR-KPI-04: đổi CLB làm việc thì quỹ và điểm đổi theo', () => {
+  for (const [user, clubs] of [['u-ha', ['c-guitar', 'c-english']], ['u-anh', ['c-guitar', 'c-volunteer']]]) {
+    const [a, b] = clubs.map((clubId) => ({
+      dues: get(`/me/dues?clubId=${clubId}`, user),
+      points: get(`/me/contributions?clubId=${clubId}&period=MONTH&key=2026-11`, user),
+    }))
+    const amounts = ({ dues }) => dues.map((d) => `${d.amountDue}/${d.paidAmount}`)
+    assert.notDeepEqual(amounts(a), amounts(b))
+    assert.notEqual(a.points.total, b.points.total)
+    assert.notEqual(a.points.records.length, b.points.records.length)
+    const ids = [...a.dues, ...b.dues].map((d) => d.campaign.id)
+    assert.equal(new Set(ids).size, ids.length)
+    assert.ok([...a.dues, ...b.dues].every((d) => d.remaining === d.amountDue - d.paidAmount && (!d.overdue || d.remaining > 0)))
+  }
+})
 test('FR-RPT-02: bộ lọc kỳ mặc định tháng hiện tại, giữ kỳ đã chọn, không có kỳ thì trả rỗng', () => {
   const periods = get('/me/report-periods?clubId=c-guitar')
   const months = periodOptionsOf(periods, 'MONTH')
@@ -260,6 +261,37 @@ test('FR-RPT-02: khoảng ngày tùy chọn chỉ nhận ngày có thật, đún
   assert.equal(parseCustomPeriod('30/11/2026', '01/11/2026'), null)
   assert.equal(parseCustomPeriod('01/01/2020', '01/01/2026'), null)
   assert.equal(parseCustomPeriod('', '30/11/2026'), null)
+})
+test('FR-REC-08: nhận kết quả tuyển khi đang chờ duyệt gia nhập thì thành Thử việc, không kẹt Chờ duyệt', async () => {
+  await mockDispatch('POST', '/auth/login', { email: 'ha.le@demo.test', password: '12345678' })
+  const club = mockDb.clubs.find((c) => c.id === 'c-photo')
+  const countBefore = club.memberCount
+  await mockDispatch('POST', '/clubs/c-photo/join-requests', { introduction: 'Mình muốn tham gia nhóm hậu cần.', studentId: '26001003' })
+  const app = (await mockDispatch('GET', '/me/applications')).find((row) => row.id === 'app-ha-photo')
+  await mockDispatch('POST', '/me/applications/app-ha-photo/response', { decision: 'ACCEPT', version: app.version })
+  const mine = mockDb.memberships.filter((m) => m.userId === 'u-ha' && m.clubId === 'c-photo' && m.status !== 'LEFT')
+  assert.equal(mine.length, 1)
+  assert.equal(mine[0].status, 'PROBATION')
+  assert.equal(mine[0].departmentName, app.outcome.departmentName)
+  assert.equal(mine[0].version, 2)
+  assert.ok(mine[0].joinedOn)
+  assert.equal(club.memberCount, countBefore + 1)
+})
+test('FR-ACC-05: email mới chỉ dùng để đăng nhập sau khi xác thực', async () => {
+  const password = '12345678'
+  const login = (email) => mockDispatch('POST', '/auth/login', { email, password })
+  const confirm = () => mockDispatch('POST', '/me/email-change-requests/demo-confirm')
+  await login('ha.le@demo.test')
+  await assert.rejects(confirm, (e) => e.status === 422)
+  await mockDispatch('POST', '/me/email-change-requests', { newEmail: 'ha.moi@demo.test', currentPassword: password })
+  assert.equal((await mockDispatch('GET', '/me/profile')).email, 'ha.le@demo.test')
+  await assert.rejects(() => login('ha.moi@demo.test'), (e) => e.status === 401)
+  const profile = await confirm()
+  assert.equal(profile.email, 'ha.moi@demo.test')
+  assert.equal(profile.pendingEmail, null)
+  await mockDispatch('POST', '/auth/logout')
+  await assert.rejects(() => login('ha.le@demo.test'), (e) => e.status === 401)
+  assert.equal((await login('ha.moi@demo.test')).id, 'u-ha')
 })
 test('tích hợp mockRouter nền tảng: đăng nhập, API Người 2, đăng xuất không phá phiên', async () => {
   await mockDispatch('POST', '/auth/login', { email: 'ha.le@demo.test', password: '12345678' })

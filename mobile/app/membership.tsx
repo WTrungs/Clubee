@@ -1,15 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'expo-router'
 import { AlertTriangle, Building2, LogOut, PauseCircle, PlayCircle, Undo2 } from 'lucide-react-native'
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Text, View } from 'react-native'
-import { getErrorMessage } from '@/api/apiError'
 import { sessionQueryKey } from '@/api/queryClient'
 import { memberStatusDisplay } from '@/features/account/viewModel/memberStatus'
 import { useSession } from '@/features/club/viewModel/ClubContext'
 import { memberRepository } from '@/features/member/model/memberRepository'
 import type { ResignBlocker } from '@/features/member/model/memberTypes'
 import { formatDate, formatDateTime } from '@/shared/format/formatDate'
+import { useSaveError } from '@/shared/hooks/useSaveError'
 import { useAppTheme } from '@/shared/theme/ThemeProvider'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
@@ -48,10 +48,18 @@ export default function MembershipScreen() {
     enabled: clubId !== '',
   })
 
-  const refreshAll = async () => {
+  const refreshAll = useCallback(async () => {
     await queryClient.invalidateQueries({ queryKey: ['member', 'myMembership', clubId] })
     await refreshSession()
-  }
+  }, [queryClient, clubId, refreshSession])
+  const reloadAfterConflict = useCallback(async () => {
+    await refreshAll()
+    // Tư cách vừa đổi ở nơi khác: đóng hộp để người dùng xem lại trước khi xác nhận lần nữa.
+    setLeaveOpen(false)
+    setReturnOpen(false)
+    setResignOpen(false)
+  }, [refreshAll])
+  const onSaveError = useSaveError(reloadAfterConflict)
 
   const requestLeave = useMutation({
     mutationFn: (reason: string) => memberRepository.requestLeave(clubId, reason),
@@ -60,7 +68,7 @@ export default function MembershipScreen() {
       await refreshAll()
       toast.success('Đã gửi đơn xin tạm nghỉ. Ban chủ nhiệm sẽ xem xét.')
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: onSaveError,
   })
 
   const withdrawLeave = useMutation({
@@ -72,7 +80,7 @@ export default function MembershipScreen() {
       await refreshAll()
       toast.success('Đã rút đơn xin tạm nghỉ.')
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: onSaveError,
   })
 
   const returnActive = useMutation({
@@ -82,7 +90,7 @@ export default function MembershipScreen() {
       await refreshAll()
       toast.success('Chào mừng bạn quay lại sinh hoạt Chính thức!')
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: onSaveError,
   })
 
   const resign = useMutation({
@@ -95,7 +103,7 @@ export default function MembershipScreen() {
       toast.success(`Bạn đã rời ${activeClub?.clubName}. Lịch sử tham gia của bạn vẫn được giữ nguyên.`)
       router.replace('/(tabs)')
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: onSaveError,
   })
 
   if (!activeClub) {

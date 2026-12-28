@@ -34,6 +34,7 @@ Quét mã QR trên terminal bằng **Expo Go** (Android):
 |---|---|
 | `npm run start` | Khởi chạy Expo Dev Server |
 | `npm run typecheck` | Kiểm tra TypeScript strict (`tsc --noEmit`) |
+| `npm test` | Chạy mọi kiểm thử trong `tests/` (Node test runner, không thêm thư viện) |
 | `npm run test:member` | Kiểm thử nghiệp vụ và tích hợp mock của phần Người 2 (Node test runner, không thêm thư viện) |
 | `npm run export:android` | Đóng gói thử bundle Android (kiểm tra Babel + NativeWind + Expo Router) |
 
@@ -103,9 +104,11 @@ mobile/
 4. Tab **Việc**: tìm `thiet ke poster dem`, mở việc làm chính để nộp kết quả. Những thẻ **Bạn phối hợp** không có nút nộp nhưng bình luận được. Dữ liệu đủ nhiều để thử phân trang.
 5. **Cá nhân → Báo cáo cá nhân**: mở **Bộ lọc**, chọn CLB Nhiếp ảnh & Media (Đã rời), tháng 8/2026, rồi mở **Lịch sử tham gia**. Không cho vào nội dung nội bộ của CLB đã rời.
 
+6. **Cá nhân → Hồ sơ cá nhân → Đổi email**: gửi yêu cầu rồi bấm **Mô phỏng bấm link xác thực email** để email mới có hiệu lực. Nút này chỉ có ở mock.
+
 ### Kiểm tra trước PR
 
-Chạy trong `mobile/`: `npm run typecheck`, `npm run test:member`, `npm run export:android`.
+Chạy trong `mobile/`: `npm run typecheck`, `npm test`, `npm run export:android`.
 
 Đã kiểm tra bản web preview ở 360 px cho đăng ký danh sách chờ, tìm không dấu, nộp việc, báo cáo, điểm, lịch sử CLB đã rời và giao diện sáng/tối. Vẫn cần kiểm tra trên **Android thật**: bàn phím không che nút của form xin vắng/nộp việc/bình luận; chọn tệp đúng/sai định dạng và giới hạn 15 MB; đổi CLB/đổi tài khoản; camera QR và push của nền tảng. Chưa tạo PR hoặc xác nhận nghiệm thu trên thiết bị thật.
 

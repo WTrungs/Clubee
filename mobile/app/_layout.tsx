@@ -8,7 +8,6 @@ import {
   useFonts,
 } from '@expo-google-fonts/be-vietnam-pro'
 import { QueryClientProvider } from '@tanstack/react-query'
-import * as Notifications from 'expo-notifications'
 import { Stack, useRouter, useSegments } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
@@ -17,15 +16,11 @@ import { Platform, View } from 'react-native'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { createAppQueryClient } from '@/api/queryClient'
 import { SessionProvider, useSession } from '@/features/club/viewModel/ClubContext'
-import type { NotificationTarget } from '@/features/notification/model/notificationTypes'
-import {
-  checkNotificationAccess,
-  configureForegroundNotifications,
-  registerAndroidPushToken,
-} from '@/features/notification/viewModel/pushService'
+import { configureForegroundNotifications, registerAndroidPushToken } from '@/features/notification/viewModel/pushService'
+import { usePushNavigation } from '@/features/notification/viewModel/usePushNavigation'
 import { ThemeProvider, useAppTheme } from '@/shared/theme/ThemeProvider'
 import { LoadingScreen } from '@/shared/ui/LoadingScreen'
-import { ToastProvider, useToast } from '@/shared/ui/ToastProvider'
+import { ToastProvider } from '@/shared/ui/ToastProvider'
 
 void SplashScreen.preventAutoHideAsync()
 configureForegroundNotifications()
@@ -33,9 +28,8 @@ configureForegroundNotifications()
 const MIN_LOADING_MS = 900
 
 function AppNavigator() {
-  const { user, loading, selectClub, selectStaffEvent } = useSession()
+  const { user, loading } = useSession()
   const { colors, isDark } = useAppTheme()
-  const toast = useToast()
   const segments = useSegments()
   const router = useRouter()
   const [minTimePassed, setMinTimePassed] = useState(false)
@@ -60,28 +54,13 @@ function AppNavigator() {
     }
   }, [user, loading, inAuthGroup, router])
 
-  // FR-NOT-04 & BR-SEC-02: đăng ký token FCM sau khi đăng nhập, kiểm tra quyền và mở màn hình đích khi bấm thông báo đẩy.
+  // FR-NOT-04: đăng ký token FCM một lần cho mỗi tài khoản, không lặp lại khi hồ sơ hay tư cách CLB đổi.
+  const userId = user?.id
   useEffect(() => {
-    if (!user || Platform.OS === 'web') return
+    if (!userId || Platform.OS === 'web') return
     void registerAndroidPushToken()
-
-    const navigateFromNotification = (response: Notifications.NotificationResponse | null) => {
-      if (!response) return
-      const data = response.notification.request.content.data as { target?: NotificationTarget } | undefined
-      const access = checkNotificationAccess(data?.target ?? null, user)
-      if (!access.allowed) {
-        toast.error(access.reason)
-        return
-      }
-      if (access.switchClubId) selectClub(access.switchClubId)
-      else if (access.switchStaffEventId) selectStaffEvent(access.switchStaffEventId)
-      router.push(access.route)
-    }
-
-    void Notifications.getLastNotificationResponseAsync().then(navigateFromNotification).catch(() => {})
-    const sub = Notifications.addNotificationResponseReceivedListener(navigateFromNotification)
-    return () => sub.remove()
-  }, [user, router, selectClub, selectStaffEvent, toast])
+  }, [userId])
+  usePushNavigation()
 
   const showLoading = loading || !ready
 

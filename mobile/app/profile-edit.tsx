@@ -5,9 +5,11 @@ import { Camera, Mail, Save } from 'lucide-react-native'
 import { useEffect, useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { Text, View } from 'react-native'
-import { getErrorMessage } from '@/api/apiError'
+import { ApiError, getErrorMessage } from '@/api/apiError'
+import { USE_MOCK } from '@/api/config'
 import { sessionQueryKey } from '@/api/queryClient'
 import { accountRepository } from '@/features/account/model/accountRepository'
+import type { Profile } from '@/features/account/model/accountTypes'
 import {
   emailChangeSchema,
   profileSchema,
@@ -15,6 +17,7 @@ import {
   type ProfileValues,
 } from '@/features/account/viewModel/accountSchemas'
 import { formatDate, parseVnDate } from '@/shared/format/formatDate'
+import { useSaveError } from '@/shared/hooks/useSaveError'
 import { validateImageFile } from '@/shared/lib/validateUploadFile'
 import { useAppTheme } from '@/shared/theme/ThemeProvider'
 import { Avatar } from '@/shared/ui/Avatar'
@@ -26,6 +29,12 @@ import { FormAlert, FormField, Input, PasswordInput } from '@/shared/ui/Input'
 import { ScreenContainer } from '@/shared/ui/ScreenContainer'
 import { ErrorState, LoadingBlock } from '@/shared/ui/StateViews'
 import { useToast } from '@/shared/ui/ToastProvider'
+
+const toFormValues = (profile: Profile): ProfileValues => ({
+  fullName: profile.fullName,
+  phone: profile.phone ?? '',
+  birthDate: profile.birthDate ? formatDate(profile.birthDate) : '',
+})
 
 /** FR-ACC-05: Hồ sơ cá nhân dùng chung cho mọi CLB (họ tên, SĐT, ngày sinh, ảnh đại diện JPG/PNG ≤ 15 MB, đổi email xác thực lại). */
 export default function ProfileEditScreen() {
@@ -39,6 +48,8 @@ export default function ProfileEditScreen() {
     queryFn: accountRepository.getProfile,
   })
 
+  const onSaveError = useSaveError(profileQuery.refetch)
+
   const profileForm = useForm<ProfileValues>({
     resolver: zodResolver(profileSchema),
     defaultValues: { fullName: '', phone: '', birthDate: '' },
@@ -50,13 +61,8 @@ export default function ProfileEditScreen() {
   })
 
   useEffect(() => {
-    if (profileQuery.data) {
-      profileForm.reset({
-        fullName: profileQuery.data.fullName,
-        phone: profileQuery.data.phone ?? '',
-        birthDate: profileQuery.data.birthDate ? formatDate(profileQuery.data.birthDate) : '',
-      })
-    }
+    // Đổi ảnh hoặc đổi email cũng tải lại hồ sơ: chỉ cập nhật ô chưa sửa, giữ nguyên ô đang gõ dở.
+    if (profileQuery.data) profileForm.reset(toFormValues(profileQuery.data), { keepDirtyValues: true })
   }, [profileQuery.data, profileForm])
 
   const saveProfile = useMutation({
@@ -73,11 +79,12 @@ export default function ProfileEditScreen() {
       })
     },
     onSuccess: (updated) => {
+      profileForm.reset(toFormValues(updated))
       queryClient.setQueryData(['account', 'profile'], updated)
       void queryClient.invalidateQueries({ queryKey: sessionQueryKey })
       toast.success('Đã cập nhật hồ sơ cá nhân.')
     },
-    onError: (err) => toast.error(err instanceof Error && err.name !== 'ApiError' ? err.message : getErrorMessage(err)),
+    onError: (err) => (err instanceof ApiError ? onSaveError(err) : toast.error(err.message)),
   })
 
   const uploadAvatar = useMutation({
@@ -99,6 +106,23 @@ export default function ProfileEditScreen() {
       toast.success(`Đã gửi liên kết xác thực tới ${res.pendingEmail}.`)
     },
   })
+
+  const demoConfirmEmail = useMutation({
+    mutationFn: accountRepository.demoConfirmEmailChange,
+    onSuccess: (updated) => {
+      queryClient.setQueryData(['account', 'profile'], updated)
+      void queryClient.invalidateQueries({ queryKey: sessionQueryKey })
+      toast.success(`Đã xác thực. Từ giờ đăng nhập bằng ${updated.email}.`)
+    },
+    onError: onSaveError,
+  })
+
+  const closeEmailSheet = () => {
+    setEmailSheetOpen(false)
+    requestEmailChange.reset()
+    // Không giữ mật khẩu vừa gõ trong form sau khi đóng.
+    emailForm.reset()
+  }
 
   const pickAvatar = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync()
@@ -238,13 +262,18 @@ export default function ProfileEditScreen() {
                 </Text>
               </View>
             )}
+            {USE_MOCK && profile.pendingEmail && (
+              <Button variant="secondary" fullWidth loading={demoConfirmEmail.isPending} onPress={() => demoConfirmEmail.mutate()}>
+                Mô phỏng bấm link xác thực email (Demo)
+              </Button>
+            )}
           </Card>
         </View>
       )}
 
       <BottomSheet
         open={emailSheetOpen}
-        onClose={() => setEmailSheetOpen(false)}
+        onClose={closeEmailSheet}
         title="Đổi email tài khoản"
         description="Email cũ vẫn dùng để đăng nhập cho tới khi bạn xác thực email mới."
         footer={
