@@ -2,7 +2,6 @@ package com.clubee.server.modules.org.service;
 
 import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.common.exception.ErrorCode;
-import com.clubee.server.modules.club.api.ClubQuery;
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipQuery;
 import com.clubee.server.modules.org.api.*;
@@ -17,6 +16,7 @@ import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -33,7 +33,7 @@ class RecruitmentPositionService implements RecruitmentPositionRecorder {
     private final PositionQueryService queries;
     private final PositionJournal journal;
     private final RoleHolderService holders;
-    private final ClubQuery clubs;
+    private final ClubScopeQuery clubs;
     private final Clock clock;
 
     @Override
@@ -95,14 +95,20 @@ class RecruitmentPositionService implements RecruitmentPositionRecorder {
         finishMatching(clubId, actorId, recruitmentId, null, reason);
     }
 
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void finishForPerson(UUID clubId, UUID actorId, UUID accountId, String reason) {
+        finishMatching(clubId, actorId, null, accountId, reason);
+    }
+
     private void requireWritableClub(UUID clubId) {
-        var club = clubs.find(clubId).orElseThrow(() -> new BusinessException(ErrorCode.CLUB_NOT_FOUND));
-        if (club.dissolved()) throw new BusinessException(ErrorCode.CLUB_DISSOLVED);
+        if (clubs.nameOf(clubId).isEmpty()) throw new BusinessException(ErrorCode.CLUB_NOT_FOUND);
+        if (clubs.isDissolved(clubId)) throw new BusinessException(ErrorCode.CLUB_DISSOLVED);
     }
 
     private void finishMatching(UUID clubId, UUID actorId, UUID recruitmentId, UUID accountId, String reason) {
         for (var position : positions.findByClubId(clubId)) {
-            if (position.getRole() != PositionRole.JUDGE || !recruitmentId.equals(position.getScopeId())
+            if (position.getRole() != PositionRole.JUDGE || recruitmentId != null && !recruitmentId.equals(position.getScopeId())
                     || position.getRevokedAt() != null || accountId != null && !accountId.equals(position.getAccountId())) continue;
             var before = queries.response(position, actorId, false);
             position.finishRecruitment(LocalDate.now(clock), Instant.now(clock), reason);

@@ -12,8 +12,10 @@ import com.clubee.server.modules.account.entity.Account;
 import com.clubee.server.modules.account.repository.AccountRepository;
 import com.clubee.server.modules.club.dto.CreateClubRequest;
 import com.clubee.server.modules.club.service.ClubService;
+import com.clubee.server.modules.member.api.MainDepartment;
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipProvisioning;
+import com.clubee.server.modules.member.api.MembershipSeed;
 import com.clubee.server.modules.org.api.OrgProvisioning;
 import com.clubee.server.modules.org.api.AuditLog;
 import com.clubee.server.modules.org.api.PositionRole;
@@ -46,6 +48,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.util.AopTestUtils;
 
 @SpringBootTest
 @Import({TestcontainersConfig.class, InMemoryObjectStoreConfig.class})
@@ -71,7 +74,7 @@ class RecruitmentDataIT {
         var fixture = fixture();
         var created = create(fixture);
         var judge = account();
-        memberships.createIfMissing(fixture.club(), judge, MemberStatus.ACTIVE, LocalDate.now(clock), null, fixture.department());
+        join(fixture, judge);
 
         var assigned = service.update(fixture.club(), fixture.actor(), created.id(), update(created.version(), null, List.of(judge)));
         var originalSnapshot = positions.findByClubIdAndAccountId(fixture.club(), judge).getFirst().getAssignmentSnapshot();
@@ -119,7 +122,7 @@ class RecruitmentDataIT {
         var created = create(fixture);
         var existing = account();
         var invalid = account();
-        memberships.createIfMissing(fixture.club(), existing, MemberStatus.ACTIVE, LocalDate.now(clock), null, fixture.department());
+        join(fixture, existing);
         var assigned = service.update(fixture.club(), fixture.actor(), created.id(), update(created.version(), null, List.of(existing)));
         long audits = auditCount(created.id());
         long notices = notificationCount(existing);
@@ -143,7 +146,7 @@ class RecruitmentDataIT {
         var first = account();
         var second = account();
         for (var person : List.of(first, second)) {
-            memberships.createIfMissing(fixture.club(), person, MemberStatus.ACTIVE, LocalDate.now(clock), null, fixture.department());
+            join(fixture, person);
         }
         var start = new CountDownLatch(1);
         try (var executor = Executors.newFixedThreadPool(2)) {
@@ -198,7 +201,7 @@ class RecruitmentDataIT {
         var fixture = fixture();
         var created = create(fixture);
         var judge = account();
-        memberships.createIfMissing(fixture.club(), judge, MemberStatus.ACTIVE, LocalDate.now(clock), null, fixture.department());
+        join(fixture, judge);
         var assigned = service.update(fixture.club(), fixture.actor(), created.id(), update(created.version(), null, List.of(judge)));
         long audits = auditCount(created.id());
         long notifications = notificationCount(judge);
@@ -216,9 +219,14 @@ class RecruitmentDataIT {
         assertThat(jdbc.queryForObject("select count(*) from information_schema.tables where table_schema = current_schema() and table_name = 'recruitment_application'", Integer.class)).isZero();
     }
 
+    private void join(Fixture fixture, UUID person) {
+        memberships.createIfMissing(new MembershipSeed(fixture.club(), person, MemberStatus.ACTIVE, LocalDate.now(clock), null,
+            new MainDepartment(fixture.department(), "Ban chuyên môn"), clock.instant(), null, null, null, null, null, null, fixture.actor()));
+    }
+
     private Fixture fixture() {
         var actor = account();
-        var club = clubs.create(actor, new CreateClubRequest("CLB thử nghiệm " + UUID.randomUUID(), "TN", "Học thuật", "Câu lạc bộ dữ liệu thử nghiệm.")).id();
+        var club = UUID.fromString(clubs.create(actor, new CreateClubRequest("CLB thử nghiệm " + UUID.randomUUID(), "TN", "Học thuật", "Câu lạc bộ dữ liệu thử nghiệm.")).id());
         var term = terms.findCurrent(club).orElseThrow();
         var department = org.createDepartmentIfMissing(club, term.id(), "Ban chuyên môn", "", null, null);
         return new Fixture(club, actor, department);
@@ -231,7 +239,7 @@ class RecruitmentDataIT {
         var first = account();
         var second = account();
         for (var person : List.of(first, second)) {
-            memberships.createIfMissing(fixture.club(), person, MemberStatus.ACTIVE, LocalDate.now(clock), null, fixture.department());
+            join(fixture, person);
         }
         var assigned = service.update(fixture.club(), fixture.actor(), created.id(), update(created.version(), null, List.of(first)));
         long audits = auditCount(created.id());
@@ -257,13 +265,14 @@ class RecruitmentDataIT {
         var first = account();
         var second = account();
         for (var person : List.of(first, second)) {
-            memberships.createIfMissing(fixture.club(), person, MemberStatus.ACTIVE, LocalDate.now(clock), null, fixture.department());
+            join(fixture, person);
         }
         var assigned = service.update(fixture.club(), fixture.actor(), created.id(), update(created.version(), null, List.of(first)));
         long audits = auditCount(created.id());
         long firstNotices = notificationCount(first);
         long secondNotices = notificationCount(second);
-        doThrow(new IllegalStateException("Audit unavailable")).when(audit).record(argThat(entry -> "UPDATE_RECRUITMENT".equals(entry.action())));
+        AuditLog target = AopTestUtils.getUltimateTargetObject(audit);
+        doThrow(new IllegalStateException("Audit unavailable")).when(target).record(argThat(entry -> "UPDATE_RECRUITMENT".equals(entry.action())));
         assertThatThrownBy(() -> service.update(fixture.club(), fixture.actor(), created.id(), update(assigned.version(), "Tên thay đổi", List.of(second))))
             .hasMessage("Audit unavailable");
         var current = service.get(fixture.club(), fixture.actor(), created.id());

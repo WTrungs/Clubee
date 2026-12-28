@@ -9,8 +9,11 @@ import com.clubee.server.modules.account.repository.AccountRepository;
 import com.clubee.server.modules.club.dto.CreateClubRequest;
 import com.clubee.server.modules.club.service.ClubService;
 import com.clubee.server.modules.file.service.InMemoryObjectStoreConfig;
+import com.clubee.server.modules.member.api.MainDepartment;
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipProvisioning;
+import com.clubee.server.modules.member.api.MembershipRecords;
+import com.clubee.server.modules.member.api.MembershipSeed;
 import com.clubee.server.modules.org.api.ClubAccess;
 import com.clubee.server.modules.org.api.ClubPermissionQuery;
 import com.clubee.server.modules.org.api.OrgProvisioning;
@@ -22,6 +25,8 @@ import com.clubee.server.modules.recruitment.dto.RecruitmentRequest;
 import com.clubee.server.modules.recruitment.dto.RecruitmentResponse;
 import com.clubee.server.modules.recruitment.repository.RecruitmentJudgeRepository;
 import com.clubee.server.modules.recruitment.repository.RecruitmentRepository;
+import com.clubee.server.modules.roster.dto.MemberTransitionRequest;
+import com.clubee.server.modules.roster.service.MemberTransitionService;
 import com.clubee.server.modules.term.api.TermApi;
 import java.time.Clock;
 import java.time.Instant;
@@ -50,6 +55,8 @@ class RecruitmentLifecycleIT {
     @Autowired ClubService clubs;
     @Autowired AccountRepository accounts;
     @Autowired MembershipProvisioning memberships;
+    @Autowired MembershipRecords records;
+    @Autowired MemberTransitionService members;
     @Autowired OrgProvisioning org;
     @Autowired TermApi terms;
     @Autowired PlatformTransactionManager transactions;
@@ -58,7 +65,7 @@ class RecruitmentLifecycleIT {
     @Test
     void judgeAssignmentAndClosurePreserveExistingClubPermissions() {
         var actor = account();
-        var club = clubs.create(actor, new CreateClubRequest("CLB quyền " + UUID.randomUUID(), "Q", "Học thuật", "Dữ liệu kiểm thử.")).id();
+        var club = UUID.fromString(clubs.create(actor, new CreateClubRequest("CLB quyền " + UUID.randomUUID(), "Q", "Học thuật", "Dữ liệu kiểm thử.")).id());
         var term = terms.findCurrent(club).orElseThrow();
         var department = org.createDepartmentIfMissing(club, term.id(), "Ban chuyên môn", "", null, null);
         var before = permissions.permissionsOf(club, actor).roleIdsByPermission();
@@ -75,10 +82,10 @@ class RecruitmentLifecycleIT {
     void closingRealSourceEndsOnlyItsAssignmentsAndKeepsHistoryAndOtherScopes() {
         var actor = account();
         var person = account();
-        var club = clubs.create(actor, new CreateClubRequest("CLB vòng đời " + UUID.randomUUID(), "VD", "Học thuật", "Dữ liệu kiểm thử.")).id();
+        var club = UUID.fromString(clubs.create(actor, new CreateClubRequest("CLB vòng đời " + UUID.randomUUID(), "VD", "Học thuật", "Dữ liệu kiểm thử.")).id());
         var term = terms.findCurrent(club).orElseThrow();
         var department = org.createDepartmentIfMissing(club, term.id(), "Ban chuyên môn", "", null, null);
-        memberships.createIfMissing(club, person, MemberStatus.ACTIVE, LocalDate.now(clock), null, department);
+        join(club, person, department, actor);
         var first = create(club, actor, department, person);
         var second = create(club, actor, department, person);
         assertThat(scoped.permissionsOf(club, person, "RECRUITMENT", first.id()).roleIdsByPermission()).containsKey("REC-01");
@@ -119,6 +126,38 @@ class RecruitmentLifecycleIT {
         assertThat(scoped.permissionsOf(club, person, "RECRUITMENT", second.id()).roleIdsByPermission()).doesNotContainKey("REC-01");
         assertThat(positions.findByClubIdAndAccountId(club, person)).hasSize(2)
             .allSatisfy(position -> assertThat(position.getRevokedAt()).isNotNull());
+    }
+
+    @Test
+    void removedJudgeLosesTheAssignmentAndDoesNotGetItBackAfterRejoining() {
+        var actor = account();
+        var person = account();
+        var club = UUID.fromString(clubs.create(actor, new CreateClubRequest("CLB rời đi " + UUID.randomUUID(), "RD", "Học thuật", "Dữ liệu kiểm thử.")).id());
+        var department = org.createDepartmentIfMissing(club, terms.findCurrent(club).orElseThrow().id(), "Ban chuyên môn", "", null, null);
+        var membership = join(club, person, department, actor);
+        var recruitment = create(club, actor, department, person);
+        assertThat(scoped.permissionsOf(club, person, "RECRUITMENT", recruitment.id()).roleIdsByPermission()).containsKey("REC-01");
+
+        members.transition(club.toString(), actor, membership.toString(), new MemberTransitionRequest("REMOVE",
+            records.find(club, membership).orElseThrow().version(), "Vắng nhiều buổi không báo.", null));
+
+        assertThat(judges.findByClubIdAndRecruitmentId(club, recruitment.id())).singleElement()
+            .satisfies(judge -> assertThat(judge.getEndedAt()).isNotNull());
+        assertThat(positions.findByClubIdAndAccountId(club, person)).singleElement()
+            .satisfies(position -> assertThat(position.getRevokeReason()).isEqualTo("Vắng nhiều buổi không báo."));
+        join(club, person, department, actor);
+        assertThat(source.assigned(club, recruitment.id(), person)).isFalse();
+        assertThat(scoped.permissionsOf(club, person, "RECRUITMENT", recruitment.id()).roleIdsByPermission()).doesNotContainKey("REC-01");
+        assertThat(access.accessOf(club, person).roles()).doesNotContain(PositionRole.JUDGE);
+        var current = service.get(club, actor, recruitment.id());
+        assertThat(service.update(club, actor, recruitment.id(), new RecruitmentRequest(null, null, null, null, null, null, null,
+            List.of(person), null, current.version())).judges()).hasSize(1);
+        assertThat(scoped.permissionsOf(club, person, "RECRUITMENT", recruitment.id()).roleIdsByPermission()).containsKey("REC-01");
+    }
+
+    private UUID join(UUID club, UUID person, UUID department, UUID actor) {
+        return memberships.createIfMissing(new MembershipSeed(club, person, MemberStatus.ACTIVE, LocalDate.now(clock), null,
+            new MainDepartment(department, "Ban chuyên môn"), clock.instant(), null, null, null, null, null, null, actor));
     }
 
     private RecruitmentResponse create(UUID club, UUID actor, UUID department, UUID person) {

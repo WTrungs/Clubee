@@ -18,4 +18,10 @@ class ClubScopeQueryImpl implements ClubScopeQuery {
 	public Optional<String> nameOf(UUID clubId) {
 		return clubs.findById(clubId).map(club -> club.getName());
 	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public boolean isDissolved(UUID clubId) {
+		return clubs.findById(clubId).filter(club -> club.isDissolved()).isPresent();
+	}
 }

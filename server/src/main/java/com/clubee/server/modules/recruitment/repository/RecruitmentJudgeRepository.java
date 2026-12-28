@@ -8,5 +8,6 @@ import org.springframework.data.repository.Repository;
 public interface RecruitmentJudgeRepository extends Repository<RecruitmentJudge, UUID> {
     RecruitmentJudge saveAndFlush(RecruitmentJudge judge);
     List<RecruitmentJudge> findByClubIdAndRecruitmentId(UUID clubId, UUID recruitmentId);
+    List<RecruitmentJudge> findByClubIdAndAccountIdAndEndedAtIsNull(UUID clubId, UUID accountId);
     boolean existsByClubIdAndRecruitmentIdAndAccountIdAndEndedAtIsNull(UUID clubId, UUID recruitmentId, UUID accountId);
 }

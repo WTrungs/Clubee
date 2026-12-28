@@ -6,8 +6,6 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 import com.clubee.server.modules.member.api.MembershipQuery;
-import com.clubee.server.modules.club.api.ClubQuery;
-import com.clubee.server.modules.club.api.ClubSnapshot;
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipView;
 import com.clubee.server.modules.org.api.*;
@@ -47,7 +45,7 @@ class RecruitmentPositionServiceTest {
     @Mock PositionQueryService queries;
     @Mock PositionJournal journal;
     @Mock RoleHolderService holders;
-    @Mock ClubQuery clubs;
+    @Mock ClubScopeQuery clubs;
     private final UUID club = UUID.randomUUID();
     private final UUID actor = UUID.randomUUID();
     private final UUID person = UUID.randomUUID();
@@ -62,7 +60,7 @@ class RecruitmentPositionServiceTest {
         ReflectionTestUtils.setField(judgeRole, "id", UUID.randomUUID());
         service = new RecruitmentPositionService(access, authority, memberships, roles, permissions, positions,
             source, snapshots, queries, journal, holders, clubs, Clock.fixed(Instant.parse("2026-12-28T17:00:00Z"), ZoneId.of("Asia/Ho_Chi_Minh")));
-        lenient().when(clubs.find(club)).thenReturn(Optional.of(new ClubSnapshot(club, "CLB mẫu", day, false)));
+        lenient().when(clubs.nameOf(club)).thenReturn(Optional.of("CLB mẫu"));
     }
 
     @Test
@@ -128,6 +126,16 @@ class RecruitmentPositionServiceTest {
         assertThatThrownBy(() -> service.grant(club, actor, person, recruitment)).hasMessage("FORBIDDEN");
         verify(positions, never()).saveAndFlush(any());
         verifyNoInteractions(journal);
+    }
+
+    @Test
+    void missingOrDissolvedClubRejectsGrantAndRevokeBeforeWriting() {
+        when(clubs.isDissolved(club)).thenReturn(true);
+        assertThatThrownBy(() -> service.grant(club, actor, person, recruitment)).hasMessage("CLUB_DISSOLVED");
+        assertThatThrownBy(() -> service.revoke(club, actor, person, recruitment, "Gỡ phân công")).hasMessage("CLUB_DISSOLVED");
+        when(clubs.nameOf(club)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.grant(club, actor, person, recruitment)).hasMessage("CLUB_NOT_FOUND");
+        verifyNoInteractions(positions, snapshots, journal);
     }
 
     @Test
