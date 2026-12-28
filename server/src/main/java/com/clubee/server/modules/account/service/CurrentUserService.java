@@ -2,6 +2,8 @@ package com.clubee.server.modules.account.service;
 
 import com.clubee.server.modules.account.api.ClubMembershipSummary;
 import com.clubee.server.modules.account.api.ClubMembershipSummaryProvider;
+import com.clubee.server.modules.account.api.StaffEventProvider;
+import com.clubee.server.modules.account.api.StaffEventSummary;
 import com.clubee.server.modules.account.dto.CurrentUserResponse;
 import com.clubee.server.modules.account.entity.Account;
 import com.clubee.server.modules.account.entity.AccountType;
@@ -17,10 +19,14 @@ public class CurrentUserService {
 
 	private final ObjectProvider<ClubMembershipSummaryProvider> membershipProvider;
 
+	private final ObjectProvider<StaffEventProvider> staffEventProvider;
+
 	public CurrentUserService(AccountService accountService,
-		ObjectProvider<ClubMembershipSummaryProvider> membershipProvider) {
+		ObjectProvider<ClubMembershipSummaryProvider> membershipProvider,
+		ObjectProvider<StaffEventProvider> staffEventProvider) {
 		this.accountService = accountService;
 		this.membershipProvider = membershipProvider;
+		this.staffEventProvider = staffEventProvider;
 	}
 
 	public CurrentUserResponse current(UUID accountId) {
@@ -28,7 +34,7 @@ public class CurrentUserService {
 	}
 
 	public CurrentUserResponse describe(Account account) {
-		return CurrentUserResponse.from(account, membershipsOf(account));
+		return CurrentUserResponse.from(account, membershipsOf(account), staffEventsOf(account));
 	}
 
 	private List<ClubMembershipSummary> membershipsOf(Account account) {
@@ -37,6 +43,14 @@ public class CurrentUserService {
 		}
 		ClubMembershipSummaryProvider provider = membershipProvider.getIfAvailable();
 		return provider == null ? List.of() : provider.membershipsOf(account.getId());
+	}
+
+	private List<StaffEventSummary> staffEventsOf(Account account) {
+		if (account.getAccountType() == AccountType.ADMIN) {
+			return List.of();
+		}
+		StaffEventProvider provider = staffEventProvider.getIfAvailable();
+		return provider == null ? List.of() : provider.staffEventsOf(account.getId());
 	}
 
 }
