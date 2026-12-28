@@ -17,6 +17,7 @@ export default defineConfig({
     },
   },
   server: {
+    allowedHosts: process.env.E2E_ALLOWED_HOST === 'web' ? ['web'] : [],
     // Same origin as the Spring Boot API so the session cookie and CSRF token work without CORS.
     proxy: {
       '/api': process.env.API_PROXY_TARGET ?? 'http://localhost:8080',

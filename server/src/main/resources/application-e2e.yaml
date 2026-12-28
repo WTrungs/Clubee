@@ -1,0 +1,3 @@
+clubee:
+  seed:
+    password: ${E2E_PASSWORD}

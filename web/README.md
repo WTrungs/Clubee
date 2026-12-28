@@ -28,6 +28,17 @@ Tắt mock để gọi backend thật (Vite chuyển `/api` sang `http://localho
 
 `npm run e2e` cần Chromium của Playwright: `npx playwright install chromium`.
 
+Thử xác thực với API thật trong môi trường E2E riêng: cài Docker, tạo `server/.env` từ `server/.env.example` và cấu hình PostgreSQL. Trong `server/.env`, đặt `E2E_PASSWORD` là mật khẩu dành riêng cho dữ liệu thử (ít nhất 8 ký tự, tối đa 72 byte). Nếu tệp đã tồn tại, giữ các cấu hình hiện tại và thêm biến này.
+
+Từ thư mục gốc, chạy:
+
+```bash
+docker compose -p clubee-e2e -f compose.e2e.yaml up -d --build web
+docker compose -p clubee-e2e -f compose.e2e.yaml run --rm --build e2e npm run e2e -- e2e/authFlow.spec.ts
+```
+
+Server và Playwright dùng cùng mật khẩu đó. Nếu thay mật khẩu sau khi đã seed, cần tạo lại môi trường E2E riêng để dữ liệu seed được tạo lại. Spec xác thực chỉ được chọn khi `E2E_REAL_API=true`; các test mock vẫn chạy với cấu hình mock thông thường. Hai project Playwright kiểm tra 360 px và 1440 px.
+
 ## Chạy bằng Docker
 
 Trong Docker, web chạy bằng Vite dev server (stage `dev` của `Dockerfile`) ở http://localhost:5173, và chỉ khởi động khi server cùng PostgreSQL đã healthy. Cấu hình lấy từ `web/.env`. Tạo file này trước:
