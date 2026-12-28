@@ -1,6 +1,7 @@
 package com.clubee.server.modules.task.repository;
 
 import com.clubee.server.modules.task.entity.Task;
+import com.clubee.server.modules.task.entity.TaskScopeType;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.Collection;
@@ -42,6 +43,14 @@ public interface TaskRepository extends Repository<Task, UUID> {
 		""")
 	List<Task> findOpenInSubcommittees(@Param("subcommitteeIds") Collection<UUID> subcommitteeIds,
 		@Param("accountId") UUID accountId);
+
+	@Query("""
+		SELECT t FROM Task t
+		WHERE t.clubId = :clubId AND t.scopeType = :scopeType AND t.scopeId IN :scopeIds
+			AND t.status IN ('ASSIGNED', 'IN_PROGRESS', 'PENDING_REVIEW')
+		""")
+	List<Task> findOpenInScopes(@Param("clubId") UUID clubId, @Param("scopeType") TaskScopeType scopeType,
+		@Param("scopeIds") Collection<UUID> scopeIds);
 
 	List<Task> findByOwnerId(UUID ownerId);
 

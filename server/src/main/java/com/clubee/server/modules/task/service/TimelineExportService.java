@@ -35,7 +35,7 @@ public class TimelineExportService {
 
 	@Transactional
 	public ExportedFile export(UUID clubId, UUID accountId, TimelineExportRequest request) {
-		List<WorkloadScopeResponse> scopes = workload.requireScopes(clubId, accountId);
+		List<WorkloadScopeResponse> scopes = workload.requireTimelineScopes(clubId, accountId);
 		if (!ExportFormat.XLSX.extension().equals(request.format())) {
 			throw new BusinessException(ErrorCode.VALIDATION)
 				.withDetail("error.task.timeline.format")
@@ -54,7 +54,7 @@ public class TimelineExportService {
 				.withDetail("error.task.timeline.status")
 				.withFieldError("status", "validation.task.timeline.status"));
 
-		ExportDocument document = TimelineDocument.of(timeline, filter, guard.resolveClubName(clubId, accountId));
+		ExportDocument document = TimelineDocument.of(timeline, filter, guard.clubNameOf(clubId));
 		ExportedFile file = exporter.export(document, ExportFormat.XLSX, LocalDate.now(clock));
 		auditTrail.recordExport(accountId, clubId, document.title() + " " + timeline.scope().name(),
 			ExportFormat.XLSX, document.sheets().getFirst().rows().size());

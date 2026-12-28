@@ -2,6 +2,7 @@ package com.clubee.server.modules.task.service;
 
 import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.common.exception.ErrorCode;
+import com.clubee.server.modules.org.api.Permission;
 import com.clubee.server.modules.task.api.MemberTask;
 import com.clubee.server.modules.task.api.MemberTaskDetail;
 import com.clubee.server.modules.task.api.MemberTaskHandover;
@@ -80,6 +81,9 @@ class MemberTasksService implements MemberTasks {
 		if (part == MemberTaskPart.ASSIGNER) {
 			return working.stream().filter(id -> reviews(task, id)).collect(Collectors.toSet());
 		}
+		if (task.getScopeType() == TaskScopeType.DEPARTMENT) {
+			return Set.copyOf(guard.departmentMemberIds(clubId, task.getScopeId()));
+		}
 		return task.getScopeType() == TaskScopeType.CLUB ? working
 			: guard.eventScopeOf(clubId, task.getScopeType(), task.getScopeId())
 				.map(scope -> Set.copyOf(scope.memberIds()))
@@ -115,7 +119,7 @@ class MemberTasksService implements MemberTasks {
 	}
 
 	private boolean reviews(Task task, UUID accountId) {
-		return guard.canAssignInScope(task.getClubId(), task.getScopeType(), task.getScopeId(), accountId);
+		return guard.canInScope(Permission.TASK_01, task.getClubId(), task.getScopeType(), task.getScopeId(), accountId);
 	}
 
 	private void releaseCollaborator(Task task, MemberTaskHandover handover) {
