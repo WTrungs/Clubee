@@ -20,6 +20,9 @@ final class RecruitmentActions {
         if (grants.contains(Permission.REC_04) && !status.decided()) actions.add("REVIEW_ROUNDS");
         if (grants.contains(Permission.REC_05) && !status.decided()) actions.add("MANAGE_INTERVIEWS");
         if (judge && !status.decided()) actions.add("JUDGE");
+        if (grants.contains(Permission.REC_07) && status == RecruitmentStatus.REVIEWING) actions.add("FINALIZE");
+        if (grants.contains(Permission.REC_08) && status == RecruitmentStatus.RESULTS) actions.add("CALL_RESERVE");
+        if (grants.contains(Permission.REC_03) && status == RecruitmentStatus.RESULTS) actions.add("CLOSE");
         return List.copyOf(actions);
     }
 }

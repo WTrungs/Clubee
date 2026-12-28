@@ -2,6 +2,7 @@ package com.clubee.server.modules.recruitment.controller;
 
 import com.clubee.server.common.response.PageResponse;
 import com.clubee.server.common.security.CurrentUser;
+import com.clubee.server.modules.recruitment.dto.AdmissionResponseRequest;
 import com.clubee.server.modules.recruitment.dto.InterviewBookingRequest;
 import com.clubee.server.modules.recruitment.dto.MyApplication;
 import com.clubee.server.modules.recruitment.dto.MyInterview;
@@ -9,6 +10,7 @@ import com.clubee.server.modules.recruitment.dto.OpenRecruitmentResponse;
 import com.clubee.server.modules.recruitment.dto.PublicRecruitment;
 import com.clubee.server.modules.recruitment.dto.SubmitApplicationRequest;
 import com.clubee.server.modules.recruitment.dto.VersionRequest;
+import com.clubee.server.modules.recruitment.service.AdmissionService;
 import com.clubee.server.modules.recruitment.service.ApplicantService;
 import com.clubee.server.modules.recruitment.service.InterviewBookingService;
 import java.util.List;
@@ -30,6 +32,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class ApplicantController {
     private final ApplicantService service;
     private final InterviewBookingService interviews;
+    private final AdmissionService admissions;
 
     @GetMapping("/recruitments/open")
     PageResponse<OpenRecruitmentResponse> open(@RequestParam(required = false) String q, @RequestParam(defaultValue = "0") int page,
@@ -56,6 +59,11 @@ public class ApplicantController {
     @PostMapping("/me/applications/{applicationId}/withdrawal")
     MyApplication withdraw(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID applicationId, @RequestBody VersionRequest request) {
         return service.withdraw(applicationId, user.id(), request);
+    }
+
+    @PostMapping("/me/applications/{applicationId}/response")
+    MyApplication respond(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID applicationId, @RequestBody AdmissionResponseRequest request) {
+        return admissions.respond(applicationId, user.id(), request);
     }
 
     @GetMapping("/recruitments/{recruitmentId}/interview-slots")

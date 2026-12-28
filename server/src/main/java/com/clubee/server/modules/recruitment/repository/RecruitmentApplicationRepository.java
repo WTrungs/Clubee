@@ -1,6 +1,7 @@
 package com.clubee.server.modules.recruitment.repository;
 
 import com.clubee.server.modules.recruitment.entity.RecruitmentApplication;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -10,6 +11,7 @@ import org.springframework.data.repository.Repository;
 
 public interface RecruitmentApplicationRepository extends Repository<RecruitmentApplication, UUID> {
     RecruitmentApplication saveAndFlush(RecruitmentApplication application);
+    Optional<RecruitmentApplication> findById(UUID id);
     Optional<RecruitmentApplication> findByClubIdAndRecruitmentIdAndId(UUID clubId, UUID recruitmentId, UUID id);
     Optional<RecruitmentApplication> findByRecruitmentIdAndAccountId(UUID recruitmentId, UUID accountId);
     Optional<RecruitmentApplication> findByIdAndAccountId(UUID id, UUID accountId);
@@ -27,4 +29,10 @@ public interface RecruitmentApplicationRepository extends Repository<Recruitment
         from RecruitmentApplication a where a.recruitmentId in :recruitmentIds group by a.recruitmentId, a.status
         """)
     List<ApplicationCount> countByStatus(Collection<UUID> recruitmentIds);
+
+    @Query("""
+        select new com.clubee.server.modules.recruitment.repository.ExpiredAdmission(a.clubId, a.id) from RecruitmentApplication a
+        where a.status = com.clubee.server.modules.recruitment.entity.ApplicationStatus.ADMITTED and a.respondBy < :now order by a.respondBy, a.id
+        """)
+    List<ExpiredAdmission> findExpiredAdmissions(Instant now);
 }

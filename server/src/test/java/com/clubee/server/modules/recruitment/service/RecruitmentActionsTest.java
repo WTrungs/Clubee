@@ -30,6 +30,14 @@ class RecruitmentActionsTest {
     }
 
     @Test
+    void resultsOpenReserveCallsAndClosing() {
+        assertThat(RecruitmentActions.of(RecruitmentStatus.OPEN, BOARD, true, false)).doesNotContain("FINALIZE", "CALL_RESERVE", "CLOSE");
+        assertThat(RecruitmentActions.of(RecruitmentStatus.REVIEWING, BOARD, true, false)).contains("FINALIZE").doesNotContain("CALL_RESERVE", "CLOSE");
+        assertThat(RecruitmentActions.of(RecruitmentStatus.RESULTS, BOARD, true, false))
+            .containsExactly("ASSIGN_JUDGES", "VIEW_APPLICATIONS", "CALL_RESERVE", "CLOSE");
+    }
+
+    @Test
     void eachActionFollowsItsOwnPermission() {
         assertThat(RecruitmentActions.of(RecruitmentStatus.OPEN, Set.of(), false, false)).isEmpty();
         assertThat(RecruitmentActions.of(RecruitmentStatus.OPEN, Set.of(Permission.REC_01), false, false)).containsExactly("VIEW_APPLICATIONS");

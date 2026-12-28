@@ -4990,7 +4990,7 @@ paths:
       summary: Sửa đợt tuyển (FR-REC-01)
       description: |
         Quyền REC-03 để sửa nội dung; request chỉ gồm judgeIds và version yêu cầu REC-06. Thay đổi phân công trong request kết hợp cũng yêu cầu REC-06.
-        Kiểm cấp, trần quyền và quy tắc tự thu hồi khi gán/gỡ; các thay đổi REC–ORG nguyên tử. Backend yêu cầu đợt chưa đóng; mock đầy đủ còn khóa khi đã chốt kết quả. Chỉ gửi phần cần sửa; kiểm như lúc mở.
+        Kiểm cấp, trần quyền và quy tắc tự thu hồi khi gán/gỡ; các thay đổi REC–ORG nguyên tử. Đợt đã chốt kết quả chỉ còn sửa được phân công giám khảo; đợt đã đóng thì khóa hẳn. Chỉ gửi phần cần sửa; kiểm như lúc mở.
         Từ giờ mở (`structureLocked`): đổi giờ mở, vòng hoặc câu hỏi thì 422 `RECRUITMENT_STARTED` (gửi lại đúng giá trị cũ vẫn được);
         giờ đóng chỉ được lùi; tên, mô tả, chỉ tiêu, giám khảo vẫn sửa được.
 
@@ -5143,7 +5143,7 @@ paths:
         - 403 `NOT_A_MEMBER`, `FORBIDDEN`.
         - 404 `APPLICATION_NOT_FOUND`.
         - 409 `VERSION_CONFLICT` (`version` của đơn).
-        - 422 `RECRUITMENT_FINALIZED`, `APPLICATION_WITHDRAWN`, `ROUND_NOT_REACHED`, `ROUND_LOCKED`.
+        - 422 `CLUB_DISSOLVED`, `RECRUITMENT_FINALIZED`, `APPLICATION_WITHDRAWN`, `ROUND_NOT_REACHED`, `ROUND_LOCKED`.
       security:
         - sessionCookie: []
           csrfHeader: []
@@ -5201,8 +5201,8 @@ paths:
       operationId: finalizeRecruitment
       summary: Chốt kết quả tuyển (FR-REC-07)
       description: |
-        Chỉ ban chủ nhiệm, sau giờ đóng nhận đơn. Cần quyết định cho mọi đơn chưa rút; ban Trúng tuyển, Dự bị phải nằm trong nguyện vọng;
-        thứ tự dự bị không trùng trong một ban; đơn chưa đạt mọi vòng chỉ có thể Trượt. `responseDays` 1–30 (mặc định đề xuất 7) là hạn nhận
+        Chỉ ban chủ nhiệm, sau giờ đóng nhận đơn. Cần quyết định cho mọi đơn chưa rút; ban Trúng tuyển, Dự bị phải nằm trong nguyện vọng
+        và còn chỉ tiêu trong đợt; thứ tự dự bị không trùng trong một ban; đơn chưa đạt mọi vòng chỉ có thể Trượt. `responseDays` 1–30 (mặc định đề xuất 7) là hạn nhận
         kết quả của người Trúng tuyển. Báo từng ứng viên (đích `APPLICATION`) và ban chủ nhiệm (đích `RECRUITMENT`).
 
         Lỗi:
@@ -5211,7 +5211,7 @@ paths:
         - 403 `NOT_A_MEMBER`, `FORBIDDEN`.
         - 404 `RECRUITMENT_NOT_FOUND`.
         - 409 `VERSION_CONFLICT`.
-        - 422 `RECRUITMENT_STILL_OPEN`, `RECRUITMENT_FINALIZED`, `ROUNDS_INCOMPLETE`, `QUOTA_EXCEEDED`.
+        - 422 `CLUB_DISSOLVED`, `RECRUITMENT_STILL_OPEN`, `RECRUITMENT_FINALIZED`, `ROUNDS_INCOMPLETE`, `QUOTA_EXCEEDED`.
       security:
         - sessionCookie: []
           csrfHeader: []
@@ -5249,7 +5249,7 @@ paths:
         - 403 `NOT_A_MEMBER`, `FORBIDDEN`.
         - 404 `RECRUITMENT_NOT_FOUND`.
         - 409 `VERSION_CONFLICT`.
-        - 422 `RECRUITMENT_NOT_FINALIZED`, `NO_FREE_SLOT`, `NO_RESERVE`.
+        - 422 `CLUB_DISSOLVED`, `RECRUITMENT_NOT_FINALIZED`, `NO_FREE_SLOT`, `NO_RESERVE`.
       security:
         - sessionCookie: []
           csrfHeader: []
@@ -5290,7 +5290,7 @@ paths:
         - 403 `NOT_A_MEMBER`, `FORBIDDEN`.
         - 404 `RECRUITMENT_NOT_FOUND`.
         - 409 `VERSION_CONFLICT`.
-        - 422 `RECRUITMENT_NOT_FINALIZED`, `RESPONSES_PENDING`.
+        - 422 `CLUB_DISSOLVED`, `RECRUITMENT_NOT_FINALIZED`, `RESPONSES_PENDING`.
       security:
         - sessionCookie: []
           csrfHeader: []
@@ -5423,7 +5423,7 @@ paths:
         - 400 `VALIDATION`.
         - 404 `APPLICATION_NOT_FOUND`.
         - 409 `VERSION_CONFLICT`.
-        - 422 `APPLICATION_NOT_ADMITTED`, `RESPONSE_EXPIRED`, `ALREADY_MEMBER`, `DEPARTMENT_CLOSED`.
+        - 422 `APPLICATION_NOT_ADMITTED`, `RESPONSE_EXPIRED`; khi nhận còn có `CLUB_DISSOLVED`, `ALREADY_MEMBER`, `DEPARTMENT_CLOSED`.
       security:
         - sessionCookie: []
           csrfHeader: []
@@ -9146,7 +9146,7 @@ paths:
         Lỗi:
         - 403 `NOT_A_MEMBER`, `FORBIDDEN`.
         - 404 `RECRUITMENT_NOT_FOUND`.
-        - 422 `RECRUITMENT_FINALIZED`, `ROUND_NOT_FOUND`.
+        - 422 `CLUB_DISSOLVED`, `RECRUITMENT_FINALIZED`, `ROUND_NOT_FOUND`.
         - 400 `VALIDATION` theo ô.
       security:
         - sessionCookie: []
@@ -9182,7 +9182,7 @@ paths:
         - 403 `NOT_A_MEMBER`, `FORBIDDEN`.
         - 404 `SLOT_NOT_FOUND`.
         - 409 `VERSION_CONFLICT`.
-        - 422 `RECRUITMENT_FINALIZED`, `SLOT_CANCELLED`, `SLOT_STARTED`, `CAPACITY_BELOW_BOOKED`.
+        - 422 `CLUB_DISSOLVED`, `RECRUITMENT_FINALIZED`, `SLOT_CANCELLED`, `SLOT_STARTED`, `CAPACITY_BELOW_BOOKED`.
         - 400 `VALIDATION` theo ô.
       security:
         - sessionCookie: []
@@ -9223,7 +9223,7 @@ paths:
         - 403 `NOT_A_MEMBER`, `FORBIDDEN`.
         - 404 `SLOT_NOT_FOUND`.
         - 409 `VERSION_CONFLICT`.
-        - 422 `RECRUITMENT_FINALIZED`, `SLOT_CANCELLED`.
+        - 422 `CLUB_DISSOLVED`, `RECRUITMENT_FINALIZED`, `SLOT_CANCELLED`.
       security:
         - sessionCookie: []
           csrfHeader: []
@@ -10056,7 +10056,7 @@ components:
         `VIEW_SHARED_EVENTS`: thuộc ban chủ nhiệm, xem và trả lời lời mời đồng tổ chức ở tab Sự kiện chung (FR-EVT-08).
         `VIEW_DUES`: thuộc ban chủ nhiệm, xem tab Đóng quỹ (FR-FIN-09). `OPEN_DUES`: ban chủ nhiệm có `RECORD_LEDGER`, mở đợt đóng quỹ.
         `VIEW_FINANCE_REPORT`: thuộc ban chủ nhiệm, xem tab Báo cáo thu chi (FR-FIN-12).
-        `MANAGE_RECRUITMENT`: có REC-01 ở phạm vi CLB. `ASSIGN_RECRUITMENT_JUDGES`: có REC-06 ở phạm vi CLB. `VIEW_JUDGING`: Giám khảo còn hiệu lực của một đợt chưa đóng; backend nền mới hỗ trợ xem thông tin đợt.
+        `MANAGE_RECRUITMENT`: có REC-01 ở phạm vi CLB. `ASSIGN_RECRUITMENT_JUDGES`: có REC-06 ở phạm vi CLB. `VIEW_JUDGING`: Giám khảo còn hiệu lực của một đợt chưa đóng.
         `CHANGE_CLUB_STATUS`, `MANAGE_NEWS`, `EXPORT_MEMBERS`: ban chủ nhiệm (FR-CLB-04, 06, FR-MEM-11). `CREATE_RECRUITMENT`: có quyền Quản lý thành viên và CLB đang Hoạt động.
         CLB Tạm ngừng không có `CREATE_EVENT`, `PROPOSE_EVENT`, `CREATE_RECRUITMENT`; CLB Giải thể chỉ còn các hành động `VIEW_*`.
         `VIEW_CLUB_REPORT`, `VIEW_AUDIT_LOG`: ban chủ nhiệm (FR-RPT-04, 06). `VIEW_HIDDEN_DOCUMENTS`: ban chủ nhiệm (FR-DOC-04). `VIEW_WORKLOAD`: có ít nhất một phạm vi xem khối lượng việc (FR-TASK-08). `VIEW_TIMELINE`: có ít nhất một phạm vi xem timeline tiến độ (FR-TASK-10). `VIEW_DEPARTMENT_REPORTS`: ban chủ nhiệm, trưởng hoặc phó của một ban đang hoạt động (FR-RPT-03).

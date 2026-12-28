@@ -3,12 +3,11 @@ package com.clubee.server.modules.recruitment.service;
 import com.clubee.server.modules.account.api.AccountDirectory;
 import com.clubee.server.modules.account.api.PersonName;
 import com.clubee.server.modules.org.api.Permission;
-import com.clubee.server.modules.recruitment.dto.RecruitmentConfiguration;
 import com.clubee.server.modules.recruitment.dto.RecruitmentRequest;
 import com.clubee.server.modules.recruitment.dto.RecruitmentResponse;
 import com.clubee.server.modules.recruitment.dto.RecruitmentSummary;
-import com.clubee.server.modules.recruitment.dto.RoundStat;
 import com.clubee.server.modules.recruitment.entity.Recruitment;
+import com.clubee.server.modules.recruitment.entity.RecruitmentApplication;
 import com.clubee.server.modules.recruitment.entity.RecruitmentJudge;
 import com.clubee.server.modules.recruitment.entity.RecruitmentStatus;
 import com.clubee.server.modules.recruitment.repository.RecruitmentApplicationRepository;
@@ -55,16 +54,20 @@ class RecruitmentViews {
         var configuration = configurations.of(row);
         var grants = gate.grantsOf(row.getClubId(), viewerId);
         var tally = talliesOf(List.of(row)).getOrDefault(row.getId(), ApplicationTally.EMPTY);
+        var quotas = departments.quotasOf(row.getClubId(), configuration);
+        var visible = grants.contains(Permission.REC_01) ? applicationsOf(row) : List.<RecruitmentApplication>of();
         var people = activeJudges(row).stream().map(RecruitmentJudge::getAccountId).toList();
         var names = accounts.namesOf(people);
         return new RecruitmentResponse(row.getId(), row.getName(), row.getOpensAt(), row.getClosesAt(), status,
             quotaTotal(configuration.quotas()), configuration.rounds().size(), tally.live(), actionCount(status, grants, tally), row.getDescription(),
-            departments.quotasOf(row.getClubId(), configuration).stream()
+            quotas.stream()
                 .map(quota -> new RecruitmentResponse.Quota(quota.id(), quota.name(), quota.quota())).toList(),
             configuration.rounds(), configuration.questions(), people.stream().map(id -> personIn(names, id)).toList(),
             configuration.criteria(), judging.criteriaLocked(row), personIn(accounts.namesOf(List.of(row.getCreatedBy())), row.getCreatedBy()),
-            row.getCreatedAt(), !now.isBefore(row.getOpensAt()), grants.contains(Permission.REC_01) ? roundStats(row, configuration) : List.of(),
-            null, null, List.of(), row.getClosedAt(),
+            row.getCreatedAt(), !now.isBefore(row.getOpensAt()), ApplicationProgress.statsOf(configuration.rounds(), progress.of(visible, configuration))
+                .stream().filter(stat -> grants.contains(Permission.REC_01)).toList(),
+            row.getFinalizedAt(), row.getResponseDays(),
+            row.getFinalizedAt() == null || !grants.contains(Permission.REC_01) ? List.of() : DepartmentResults.of(quotas, visible), row.getClosedAt(),
             RecruitmentActions.of(status, grants, tally.hasAny(), judging.isJudge(row, viewerId) && !gate.dissolved(row.getClubId())), row.getVersion());
     }
 
@@ -76,9 +79,8 @@ class RecruitmentViews {
         return names.getOrDefault(id, new PersonName(id, UNKNOWN_PERSON));
     }
 
-    private List<RoundStat> roundStats(Recruitment row, RecruitmentConfiguration configuration) {
-        var rows = applications.findByClubIdAndRecruitmentIdOrderBySubmittedAtAscIdAsc(row.getClubId(), row.getId());
-        return ApplicationProgress.statsOf(configuration.rounds(), progress.of(rows, configuration));
+    private List<RecruitmentApplication> applicationsOf(Recruitment row) {
+        return applications.findByClubIdAndRecruitmentIdOrderBySubmittedAtAscIdAsc(row.getClubId(), row.getId());
     }
 
     private Map<UUID, ApplicationTally> talliesOf(List<Recruitment> rows) {

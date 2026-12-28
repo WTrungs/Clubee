@@ -138,6 +138,10 @@ describe('finalizing results (FR-REC-07)', () => {
     const eliminatedAdmitted = decisions.map((row) => (row.applicationId === 'ap-yen' ? { ...row, decision: 'RESERVE' as const, departmentId: 'd-media', reserveOrder: 1 } : row))
     expect(fields(await fail(send(eliminatedAdmitted)))).toEqual(['decisions[5].decision'])
     expect(fields(await fail(send(decisions.slice(1))))).toEqual(['decisions'])
+    const quotas = seeded().quotas
+    seeded().quotas = quotas.filter((quota) => quota.departmentId !== 'd-music')
+    expect(fields(await fail(send(decisions)))).toEqual(['decisions[0].departmentId', 'decisions[1].departmentId'])
+    seeded().quotas = quotas
 
     seeded().closesAt = vnDayAt(2, 22)
     expect(await fail(send(decisions))).toMatchObject({ status: 422, code: 'RECRUITMENT_STILL_OPEN' })

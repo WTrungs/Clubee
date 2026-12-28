@@ -107,6 +107,7 @@ public class RecruitmentService {
         var row = find(clubId, recruitmentId);
         version(request.version(), row.getVersion());
         if (row.getClosedAt() != null) throw new BusinessException(ErrorCode.RECRUITMENT_FINALIZED);
+        if (row.getFinalizedAt() != null && !judgesOnly) throw new BusinessException(ErrorCode.RECRUITMENT_FINALIZED).withDetail("error.recruitment.locked");
         validate(request);
         var old = configurations.of(row);
         boolean started = !Instant.now(clock).isBefore(row.getOpensAt());

@@ -12,6 +12,7 @@ import com.clubee.server.modules.recruitment.dto.ApplicationFilter;
 import com.clubee.server.modules.recruitment.dto.ApplicationSummary;
 import com.clubee.server.modules.recruitment.dto.RecruitmentConfiguration;
 import com.clubee.server.modules.recruitment.entity.ApplicationStatus;
+import com.clubee.server.modules.recruitment.entity.FinalDecision;
 import com.clubee.server.modules.recruitment.entity.Recruitment;
 import com.clubee.server.modules.recruitment.entity.RecruitmentApplication;
 import com.clubee.server.modules.recruitment.entity.RoundState;
@@ -43,6 +44,7 @@ public class ApplicationService {
     public PageResponse<ApplicationSummary> list(UUID clubId, UUID actorId, UUID recruitmentId, ApplicationFilter filter, int page, int size) {
         gate.read(clubId, actorId, Permission.REC_01, VIEW);
         var recruitment = recruitmentOf(clubId, recruitmentId);
+        var outcome = outcomeOf(filter.outcome());
         var status = statusOf(filter.status());
         var configuration = configurations.of(recruitment);
         var round = roundFilter(filter, configuration);
@@ -51,8 +53,10 @@ public class ApplicationService {
         var inRound = round == null ? all : progress.of(all, configuration).stream().filter(round).map(ApplicationProgress::application).toList();
         var rows = inRound.stream()
             .filter(row -> status == null || row.getStatus() == status)
+            .filter(row -> outcome == null || ApplicationOutcomes.groupOf(row) == outcome)
             .filter(row -> blank(filter.departmentId()) || QueryParams.uuid(filter.departmentId()).filter(row::chose).isPresent())
             .filter(row -> SearchText.normalize(row.getApplicantName()).contains(search)).toList();
+        if (outcome != null) rows = rows.stream().sorted(ApplicationOutcomes.byDepartmentThenOrder()).toList();
         return page(recruitment, rows, actorId, page, size);
     }
 
@@ -71,6 +75,12 @@ public class ApplicationService {
 
     private Recruitment recruitmentOf(UUID clubId, UUID recruitmentId) {
         return recruitments.findByClubIdAndId(clubId, recruitmentId).orElseThrow(() -> new BusinessException(ErrorCode.RECRUITMENT_NOT_FOUND));
+    }
+
+    private static FinalDecision outcomeOf(String value) {
+        if (blank(value)) return null;
+        return Arrays.stream(FinalDecision.values()).filter(group -> group.name().equals(value)).findFirst()
+            .orElseThrow(() -> new BusinessException(ErrorCode.VALIDATION).withDetail("error.application.filter.outcome"));
     }
 
     private static ApplicationStatus statusOf(String value) {

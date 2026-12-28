@@ -59,7 +59,8 @@ class ApplicationViews {
         var application = rounds.application();
         return new ApplicationSummary(application.getId(), new PersonName(application.getAccountId(), application.getApplicantName()),
             application.getStatus(), application.getChoices(), application.getSubmittedAt(), rounds.currentRoundId(),
-            rounds.orderedResults().stream().map(result -> resultOf(rounds, result, status)).toList(), rounds.totalScore(), null, prior.flags(),
+            rounds.orderedResults().stream().map(result -> resultOf(rounds, result, status)).toList(), rounds.totalScore(),
+            ApplicationOutcomes.of(application), prior.flags(),
             interviews, application.getVersion(), reviews && application.getStatus() == ApplicationStatus.SUBMITTED);
     }
 

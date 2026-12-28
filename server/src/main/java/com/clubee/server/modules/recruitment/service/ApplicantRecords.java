@@ -48,6 +48,7 @@ class ApplicantRecords {
         return new ApplicantHistory.PriorApplication(application.getId(), new ApplicantHistory.RecruitmentRef(recruitment.getId(), recruitment.getName()),
             application.getSubmittedAt(), application.getStatus(),
             results.stream().map(result -> new ApplicantHistory.PriorRoundResult(result.getRoundName(), result.getOutcome(), result.getScore(), result.getNote())).toList(),
-            rounds.totalScore(), results.stream().filter(result -> !result.passed()).findFirst().map(RoundResult::getNote).orElse(null), null);
+            rounds.totalScore(), results.stream().filter(result -> !result.passed()).findFirst().map(RoundResult::getNote).orElse(null),
+            ApplicationOutcomes.of(application));
     }
 }

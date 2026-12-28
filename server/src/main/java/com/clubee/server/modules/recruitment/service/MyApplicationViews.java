@@ -40,13 +40,14 @@ class MyApplicationViews {
     }
 
     MyApplication of(RecruitmentApplication application, Recruitment recruitment, ClubMembershipPolicy club) {
-        var status = recruitment.statusAt(Instant.now(clock));
+        var now = Instant.now(clock);
+        var status = recruitment.statusAt(now);
         var interview = desk.viewOf(application, recruitment, club);
         return new MyApplication(application.getId(),
             new MyApplication.RecruitmentRef(recruitment.getId(), recruitment.getName(), club.clubId(), club.name(), recruitment.getClosesAt(), status),
             application.getStatus(), application.getChoices(), answersOf(application, configurations.of(recruitment)),
             people.studentOf(club, application.getAccountId()).map(StudentInfo::studentId).orElse(null), application.getSubmittedAt(),
-            application.getWithdrawnAt(), null, interview.booking(), actionsOf(application, status, interview.canChange()), application.getVersion());
+            application.getWithdrawnAt(), ApplicationOutcomes.of(application), interview.booking(), actionsOf(application, status, now, interview.canChange()), application.getVersion());
     }
 
     static boolean withdrawable(RecruitmentApplication application, RecruitmentStatus status) {
@@ -59,9 +60,10 @@ class MyApplicationViews {
             .map(question -> new ApplicationAnswer(question.id(), question.text(), texts.getOrDefault(question.id(), ""))).toList();
     }
 
-    private static List<String> actionsOf(RecruitmentApplication application, RecruitmentStatus status, boolean bookable) {
+    private static List<String> actionsOf(RecruitmentApplication application, RecruitmentStatus status, Instant now, boolean bookable) {
         var actions = new ArrayList<String>();
         if (withdrawable(application, status)) actions.add("WITHDRAW");
+        if (application.respondableAt(now)) actions.add("RESPOND");
         if (bookable) actions.add("BOOK_INTERVIEW");
         return List.copyOf(actions);
     }
