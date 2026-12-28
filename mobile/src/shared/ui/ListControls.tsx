@@ -35,7 +35,7 @@ export function SearchInput({
         placeholderTextColor={colors.mutedForeground}
         returnKeyType="search"
         className="flex-1 font-sans text-sm"
-        style={{ color: colors.foreground, paddingVertical: 8 }}
+        style={{ color: colors.foreground, paddingVertical: 8, minWidth: 0 }}
       />
       {value.length > 0 && (
         <Pressable onPress={() => onChangeText('')} hitSlop={10} accessibilityLabel="Xóa từ khóa">

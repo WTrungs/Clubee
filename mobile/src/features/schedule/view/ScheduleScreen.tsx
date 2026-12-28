@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useRouter } from 'expo-router'
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react-native'
 import { useEffect, useState } from 'react'
-import { ScrollView, Text, TouchableOpacity, View } from 'react-native'
+import { Text, TouchableOpacity, View } from 'react-native'
 import { useSession } from '@/features/club/viewModel/ClubContext'
 import { formatLongDate, formatTimeRange, toVnDateKey } from '@/shared/format/formatDate'
 import { matchesKeyword } from '@/shared/lib/searchText'
@@ -11,13 +11,16 @@ import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
 import { Card } from '@/shared/ui/Card'
 import { ClubBannerHeader } from '@/shared/ui/ClubBannerHeader'
-import { FilterChip, LoadMoreFooter, SearchInput, SegmentedTabs } from '@/shared/ui/ListControls'
+import { FilterBar, FilterGroup, FilterSheet, toggleValue } from '@/shared/ui/FilterSheet'
+import { LoadMoreFooter, SearchInput, SegmentedTabs } from '@/shared/ui/ListControls'
 import { ScreenContainer } from '@/shared/ui/ScreenContainer'
 import { EmptyState, ErrorState, LoadingBlock } from '@/shared/ui/StateViews'
 import { scheduleRepository } from '../model/scheduleRepository'
 import { monthDays, occursOn, shiftMonth } from '../viewModel/calendarDisplay'
 
 const relationLabels = { AUDIENCE: 'Trong phạm vi', CREATOR: 'Bạn tạo', REGISTERED: 'Đã đăng ký', WAITLISTED: 'Đang chờ chỗ', STAFF: 'Ban tổ chức', OPEN: 'Mở đăng ký' }
+const kindOptions = [{ value: 'SESSION', label: 'Sinh hoạt' }, { value: 'EVENT', label: 'Sự kiện' }] as const
+type ActivityKind = (typeof kindOptions)[number]['value']
 export function ScheduleScreen() {
   const { user, activeClubId, activeWorkspace } = useSession()
   return <ScheduleContent key={`${user?.id}-${activeClubId}-${activeWorkspace?.kind === 'STAFF_EVENT' ? activeWorkspace.event.eventId : ''}`} />
@@ -26,7 +29,7 @@ function ScheduleContent() {
   const { user, activeClubId, activeWorkspace } = useSession(), { colors } = useAppTheme(), router = useRouter()
   const today = toVnDateKey(new Date())
   const [month, setMonth] = useState(today.slice(0, 7)), [selectedDay, setSelectedDay] = useState(today)
-  const [mode, setMode] = useState<'list' | 'month'>('list'), [keyword, setKeyword] = useState(''), [kinds, setKinds] = useState<string[]>([]), [page, setPage] = useState(0)
+  const [mode, setMode] = useState<'list' | 'month'>('list'), [keyword, setKeyword] = useState(''), [kinds, setKinds] = useState<ActivityKind[]>([]), [filterOpen, setFilterOpen] = useState(false), [page, setPage] = useState(0)
   const days = monthDays(month)
   const weeks = Array.from({ length: days.length / 7 }, (_, index) => days.slice(index * 7, index * 7 + 7))
   const calendar = useQuery({ queryKey: ['member', 'calendar', user?.id, activeClubId, month], queryFn: () => scheduleRepository.calendar(days[0]!, days[days.length - 1]!, activeClubId!), enabled: Boolean(activeClubId && user), refetchInterval: 30000 })
@@ -42,10 +45,9 @@ function ScheduleContent() {
         <TouchableOpacity accessibilityRole="button" accessibilityLabel="Về tháng hiện tại" onPress={() => { setMonth(today.slice(0, 7)); setSelectedDay(today) }} style={{ minHeight: 44, justifyContent: 'center' }}><Text className="font-bold text-base" maxFontSizeMultiplier={1.25} style={{ color: colors.foreground }}>Tháng {Number(month.slice(5))}/{month.slice(0, 4)}</Text></TouchableOpacity>
         <Button variant="outline" accessibilityLabel="Tháng sau" onPress={() => changeMonth(1)}><ChevronRight size={18} color={colors.foreground} /></Button>
       </View>
-      <SearchInput value={keyword} onChangeText={setKeyword} placeholder="Tìm hoạt động, địa điểm…" />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-        {[['SESSION', 'Sinh hoạt'], ['EVENT', 'Sự kiện']].map(([value, label]) => <FilterChip key={value} label={label!} selected={kinds.includes(value!)} onPress={() => setKinds((old) => old.includes(value!) ? old.filter((k) => k !== value) : [...old, value!])} />)}
-      </ScrollView>
+      <FilterBar activeCount={kinds.length} onOpen={() => setFilterOpen(true)}>
+        <SearchInput value={keyword} onChangeText={setKeyword} placeholder="Tìm hoạt động…" />
+      </FilterBar>
       {!activeClubId ? <EmptyState icon={CalendarDays} title="Chọn CLB hoặc sự kiện để xem lịch" /> : calendar.isPending ? <LoadingBlock /> : calendar.error ? <ErrorState error={calendar.error} onRetry={() => { void calendar.refetch() }} /> : <>
         {mode === 'month' && <Card padded={false} style={{ padding: 8 }}>
           <View className="flex-row">{['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map((day) => <Text key={day} className="font-semibold text-xs text-center" maxFontSizeMultiplier={1.2} style={{ flex: 1, color: colors.mutedForeground, paddingVertical: 8 }}>{day}</Text>)}</View>
@@ -69,5 +71,8 @@ function ScheduleContent() {
         <LoadMoreFooter page={page} totalPages={Math.ceil(visible.length / 10)} totalElements={visible.length} onLoadMore={() => setPage((p) => p + 1)} onPrevPage={() => setPage((p) => Math.max(0, p - 1))} />
       </>}
     </View>
+    <FilterSheet open={filterOpen} onClose={() => setFilterOpen(false)} activeCount={kinds.length} onClear={() => setKinds([])}>
+      <FilterGroup title="Loại hoạt động" options={kindOptions} selected={kinds} onSelect={(value) => setKinds((old) => toggleValue(old, value))} />
+    </FilterSheet>
   </ScreenContainer>
 }

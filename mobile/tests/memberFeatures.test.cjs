@@ -22,6 +22,7 @@ const { ApiError } = load(path.join(src, 'api/apiError'))
 const { monthDays, occursOn, shiftMonth } = load(path.join(src, 'features/schedule/viewModel/calendarDisplay'))
 const { validateUploadFile } = load(path.join(src, 'shared/lib/validateUploadFile'))
 const { mockDispatch } = load(path.join(src, 'api/mocks/mockRouter'))
+const { parseCustomPeriod, periodOptionsOf, resolvePeriodOption } = load(path.join(src, 'features/report/viewModel/periodFilter'))
 function call(userId, method, url, body) {
   const [pathname, query] = url.split('?')
   const user = mockDb.users.find((u) => u.id === userId)
@@ -233,6 +234,25 @@ test('FR-FIN-13/KPI-04: chỉ trả dữ liệu của mình, tổng điểm đ�
     assert.equal(summary.points, records.reduce((sum, row) => sum + row.points, 0))
   }
   error(() => get('/me/contributions?clubId=c-photo&period=MONTH&key=2026-11'), 403, 'NOT_A_MEMBER')
+})
+test('FR-RPT-02: bộ lọc kỳ mặc định tháng hiện tại, giữ kỳ đã chọn, không có kỳ thì trả rỗng', () => {
+  const periods = get('/me/report-periods?clubId=c-guitar')
+  const months = periodOptionsOf(periods, 'MONTH')
+  assert.equal(resolvePeriodOption(months, null, '2026-11').key, '2026-11')
+  assert.equal(resolvePeriodOption(months, '2026-09', '2026-11').key, '2026-09')
+  assert.equal(resolvePeriodOption(months, 'khong-con', '2026-11').key, '2026-11')
+  const terms = periodOptionsOf(periods, 'TERM')
+  assert.equal(resolvePeriodOption(terms, null, '2026-11').kind, 'TERM')
+  assert.equal(resolvePeriodOption(periodOptionsOf(undefined, 'MONTH'), null, '2026-11'), null)
+  assert.deepEqual(periodOptionsOf(periods, 'CUSTOM'), [])
+})
+test('FR-RPT-02: khoảng ngày tùy chọn chỉ nhận ngày có thật, đúng thứ tự, tối đa 5 năm', () => {
+  assert.deepEqual(parseCustomPeriod('01/11/2026', '30/11/2026'), { period: 'CUSTOM', from: '2026-11-01', to: '2026-11-30' })
+  assert.ok(parseCustomPeriod('15/11/2026', '15/11/2026'))
+  assert.equal(parseCustomPeriod('31/02/2026', '31/03/2026'), null)
+  assert.equal(parseCustomPeriod('30/11/2026', '01/11/2026'), null)
+  assert.equal(parseCustomPeriod('01/01/2020', '01/01/2026'), null)
+  assert.equal(parseCustomPeriod('', '30/11/2026'), null)
 })
 test('tích hợp mockRouter nền tảng: đăng nhập, API Người 2, đăng xuất không phá phiên', async () => {
   await mockDispatch('POST', '/auth/login', { email: 'ha.le@demo.test', password: '12345678' })
