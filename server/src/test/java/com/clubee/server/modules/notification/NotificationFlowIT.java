@@ -144,6 +144,21 @@ class NotificationFlowIT {
 	}
 
 	@Test
+	void deviceTokenFollowsTheAccountSignedInOnThatPhone() throws Exception {
+		String marker = UUID.randomUUID().toString().substring(0, 8);
+		Session an = signUp("not-device-an-" + marker + "@example.com", "Nguyễn Văn An");
+		Session binh = signUp("not-device-binh-" + marker + "@example.com", "Đỗ Thị Bình");
+		String body = "{\"token\": \"fcm:" + marker + "\", \"platform\": \"ANDROID\"}";
+
+		assertThat(json(an.send("POST", "/me/device-tokens", body)).path("registered").asBoolean()).isTrue();
+		assertThat(an.send("POST", "/me/device-tokens", body).statusCode()).isEqualTo(200);
+		assertThat(binh.send("POST", "/me/device-tokens", body).statusCode()).isEqualTo(200);
+
+		assertThat(jdbcTemplate.queryForList("SELECT account_id FROM notification_device_token WHERE token = ?",
+			UUID.class, "fcm:" + marker)).containsExactly(accountId(binh));
+	}
+
+	@Test
 	void financeAndContributionChangesNotifyTheRightPeople() throws Exception {
 		String marker = UUID.randomUUID().toString().substring(0, 8);
 		Session president = signUp("not-fin-president-" + marker + "@example.com", "Lê Chủ Nhiệm");
