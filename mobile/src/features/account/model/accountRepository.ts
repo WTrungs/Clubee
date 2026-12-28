@@ -36,5 +36,6 @@ export const accountRepository = {
     return httpClient.post<Profile>('/me/avatar', form)
   },
   requestEmailChange: (request: EmailChangeRequest) => httpClient.post<EmailChangeReceipt>('/me/email-change-requests', request),
+  demoConfirmEmailChange: () => httpClient.post<Profile>('/me/email-change-requests/demo-confirm'),
   changePassword: (request: ChangePasswordRequest) => httpClient.post<void>('/me/password', request),
 }

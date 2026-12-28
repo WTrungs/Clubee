@@ -89,6 +89,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return null
   }, [user, selectedKey])
 
+  // Chưa chọn CLB nào thì giữ luôn CLB mặc định. Nếu không, tải lại phiên lúc tư cách vừa đổi
+  // (ví dụ chuyển sang Tạm nghỉ) sẽ tự nhảy sang CLB khác ngay trên màn hình đang mở.
+  const defaultClub = activeWorkspace?.kind === 'CLUB' ? activeWorkspace.club : null
+  const defaultClubId = defaultClub && defaultClub.memberStatus !== 'PENDING' ? defaultClub.clubId : null
+  useEffect(() => {
+    if (selectedKey === null && defaultClubId) setSelectedKey(`CLUB:${defaultClubId}`)
+  }, [selectedKey, defaultClubId])
+
   const selectClub = useCallback(
     (clubId: string) => {
       persistKey(`CLUB:${clubId}`)

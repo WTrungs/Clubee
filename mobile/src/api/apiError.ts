@@ -32,6 +32,8 @@ export class ApiError extends Error {
 export const isUnauthorized = (error: unknown): boolean => error instanceof ApiError && error.status === 401
 export const isForbidden = (error: unknown): boolean => error instanceof ApiError && error.status === 403
 export const isConflict = (error: unknown): boolean => error instanceof ApiError && error.status === 409
+/** Bản ghi đã đổi phiên bản. Hẹp hơn isConflict, vì 409 còn dùng cho lỗi khác như email đã có người dùng. */
+export const isVersionConflict = (error: unknown): boolean => error instanceof ApiError && error.code === 'VERSION_CONFLICT'
 
 const fallbackMessages: Record<number, string> = {
   0: 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.',
@@ -52,3 +54,7 @@ export function getErrorMessage(error: unknown): string {
   }
   return 'Đã có lỗi xảy ra. Vui lòng thử lại.'
 }
+
+/** Câu thông báo khi lưu thất bại ở màn hình tự tải lại dữ liệu, nên không bảo người dùng phải tự tải lại. */
+export const getSaveErrorMessage = (error: unknown): string =>
+  isVersionConflict(error) ? 'Dữ liệu vừa được thay đổi ở nơi khác. Hãy kiểm tra lại rồi thử lần nữa.' : getErrorMessage(error)

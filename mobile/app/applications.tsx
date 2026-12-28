@@ -2,13 +2,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CircleCheck, CircleX, ClipboardCheck } from 'lucide-react-native'
 import { useState } from 'react'
 import { Text, View } from 'react-native'
-import { getErrorMessage } from '@/api/apiError'
+import { isConflict } from '@/api/apiError'
 import { sessionQueryKey } from '@/api/queryClient'
 import { useSession } from '@/features/club/viewModel/ClubContext'
 import { recruitmentRepository } from '@/features/recruitment/model/recruitmentRepository'
 import type { MyApplication } from '@/features/recruitment/model/recruitmentTypes'
 import { applicationStatusDisplay, choicesText } from '@/features/recruitment/viewModel/recruitmentDisplay'
 import { formatDateTime } from '@/shared/format/formatDate'
+import { useSaveError } from '@/shared/hooks/useSaveError'
 import { useAppTheme } from '@/shared/theme/ThemeProvider'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
@@ -31,6 +32,8 @@ export default function ApplicationsScreen() {
     queryFn: recruitmentRepository.myApplications,
   })
 
+  const onSaveError = useSaveError(appsQuery.refetch)
+
   const respond = useMutation({
     mutationFn: ({ application, decision }: { application: MyApplication; decision: 'ACCEPT' | 'DECLINE' }) =>
       recruitmentRepository.respond(application.id, { decision, version: application.version }),
@@ -45,7 +48,11 @@ export default function ApplicationsScreen() {
           : 'Đã ghi nhận từ chối nhận kết quả.',
       )
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: async (err) => {
+      await onSaveError(err)
+      // Hộp xác nhận đang giữ đơn cũ. Đóng lại để người dùng xem kết quả mới trước khi quyết định.
+      if (isConflict(err)) setRespondTarget(null)
+    },
   })
 
   const apps = appsQuery.data ?? []
