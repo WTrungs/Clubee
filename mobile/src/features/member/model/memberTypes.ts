@@ -1,5 +1,6 @@
 import type { PersonRef } from '@/api/commonTypes'
 import type { MemberStatus } from '@/features/account/model/accountTypes'
+import type { ClubPublicInfo, JoinAction, MyClubMembership } from '@/features/club/model/clubTypes'
 
 export interface DepartmentRef {
   id: string
@@ -54,7 +55,6 @@ export interface MyMembershipTransitionRequest {
 
 export interface CreateJoinRequest {
   introduction: string
-  studentId?: string
   invitationToken?: string
 }
 
@@ -66,12 +66,11 @@ export interface JoinRequestReceipt {
 
 export interface InvitationPreview {
   token: string
-  clubId: string
-  clubName: string
-  clubField: string
-  collectsStudentId: boolean
+  kind: 'LINK' | 'EMAIL'
+  status: 'ACTIVE' | 'EXPIRED' | 'REVOKED' | 'USED'
+  club: ClubPublicInfo
   invitedBy: PersonRef
   expiresAt: string
-  status: 'VALID' | 'EXPIRED' | 'REVOKED'
-  blocker: string | null
+  myMembership: MyClubMembership | null
+  allowedActions: JoinAction[]
 }
