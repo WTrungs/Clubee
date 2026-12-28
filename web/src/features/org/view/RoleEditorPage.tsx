@@ -1,6 +1,7 @@
 import { ArrowLeft, Check, ChevronDown, Lock, Minus, SearchX } from 'lucide-react'
 import { useId, useState } from 'react'
 import { Link } from 'react-router'
+import { getErrorMessage } from '@/api/apiError'
 import { permissionOf, type PermissionModule, type RoleScopeType } from '@/shared/lib/permissionCatalog'
 import { cn } from '@/shared/lib/cn'
 import { ROLE_COLORS } from '@/shared/lib/roleTemplates'
@@ -88,7 +89,9 @@ function ModuleSection({ vm, module, expanded, onExpand }: { vm: RoleEditorViewM
   )
 }
 
-function Editor({ vm, clubId }: { vm: RoleEditorViewModel; clubId: string }) {
+type GroupStatus = Pick<ReturnType<typeof useRoleEditorData>, 'groupsVisible' | 'groupsLoading' | 'groupsError' | 'retryGroups'>
+
+function Editor({ vm, clubId, groupsStatus }: { vm: RoleEditorViewModel; clubId: string; groupsStatus: GroupStatus }) {
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(vm.modules.filter((module) => module.enabledCount > 0).slice(0, 1).map((module) => module.key)))
   const toggleExpanded = (key: string) =>
     setExpanded((current) => {
@@ -175,9 +178,19 @@ function Editor({ vm, clubId }: { vm: RoleEditorViewModel; clubId: string }) {
           </fieldset>
         </section>
 
-        {vm.permissionGroups.length > 0 && (
+        {groupsStatus.groupsVisible && (
           <section aria-label="Nhóm quyền" className="space-y-3">
             <h2 className="text-base font-bold">Nhóm quyền</h2>
+            {groupsStatus.groupsLoading && <p role="status" className="text-sm text-muted-foreground">Đang tải nhóm quyền…</p>}
+            {(groupsStatus.groupsError || groupsStatus.groupsLoading) && (
+              <div role={groupsStatus.groupsError ? 'alert' : undefined} className="flex flex-wrap items-center gap-2 text-sm text-destructive">
+                {groupsStatus.groupsError && <span>Chưa tải được nhóm quyền. {getErrorMessage(groupsStatus.groupsError)}</span>}
+                <Button size="sm" variant="outline" onClick={groupsStatus.retryGroups} disabled={groupsStatus.groupsLoading}>Thử lại</Button>
+              </div>
+            )}
+            {!groupsStatus.groupsLoading && !groupsStatus.groupsError && vm.permissionGroups.length === 0 && (
+              <p className="text-sm text-muted-foreground">CLB chưa có nhóm quyền.</p>
+            )}
             <p className="text-sm text-muted-foreground">Nhóm là gói chọn nhanh. Tắt nhóm sẽ tắt cả quyền dùng chung với nhóm khác và các quyền phụ thuộc sau khi bạn xác nhận.</p>
             <ul className="divide-y rounded-2xl border bg-card">
               {vm.permissionGroups.map((group) => (
@@ -285,11 +298,11 @@ export function RoleEditorPage() {
 
 function EditorBody({ data }: { data: ReturnType<typeof useRoleEditorData> }) {
   if (!data.list || !data.catalog) return null
-  const key = data.role ? `${data.role.id}-${data.role.version}` : 'new'
-  return <EditorWithModel key={key} clubId={data.clubId} list={data.list} catalog={data.catalog} groups={data.groups} role={data.role} />
+  const key = `${data.clubId}-${data.role ? `${data.role.id}-${data.role.version}` : 'new'}`
+  return <EditorWithModel key={key} clubId={data.clubId} list={data.list} catalog={data.catalog} groups={data.groups} role={data.role} groupsStatus={data} />
 }
 
-function EditorWithModel(props: Parameters<typeof useRoleEditorViewModel>[0]) {
+function EditorWithModel(props: Parameters<typeof useRoleEditorViewModel>[0] & { groupsStatus: GroupStatus }) {
   const vm = useRoleEditorViewModel(props)
-  return <Editor vm={vm} clubId={props.clubId} />
+  return <Editor vm={vm} clubId={props.clubId} groupsStatus={props.groupsStatus} />
 }

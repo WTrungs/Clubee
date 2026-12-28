@@ -13,6 +13,37 @@ async function assignFromProfile(page: Page, person: RegExp, dialogName: string,
 }
 
 test.describe('Phân quyền', () => {
+  test('lỗi tải nhóm có thể thử lại mà không mất bản nháp', async ({ page }) => {
+    await loginAs(page, 'anh.nguyen@demo.test')
+    await page.goto('/clubs/c-guitar')
+    await expect(page.getByRole('button', { name: 'Mở menu' }).or(page.getByRole('navigation', { name: 'Điều hướng chính' })).first()).toBeVisible()
+    await page.evaluate(() => {
+      const original = window.fetch.bind(window)
+      let failed = false
+      window.fetch = async (input, init) => {
+        const url = new URL(input instanceof Request ? input.url : String(input), window.location.href)
+        if (url.pathname === '/api/v1/clubs/c-guitar/permission-groups' && !failed) {
+          failed = true
+          return Response.json({ status: 403, code: 'FORBIDDEN', detail: 'Nhóm tạm thời không khả dụng.' }, { status: 403 })
+        }
+        return original(input, init)
+      }
+      window.history.pushState({}, '', '/clubs/c-guitar/roles/new')
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+    const groups = page.getByRole('region', { name: 'Nhóm quyền', exact: true })
+    await expect(groups.getByRole('alert')).toContainText('Chưa tải được nhóm quyền')
+    await page.getByRole('textbox', { name: 'Tên role' }).fill('Bản nháp giữ nguyên')
+    const members = page.getByRole('checkbox', { name: 'Bật tất cả quyền Thành viên' })
+    await members.click()
+    await groups.getByRole('button', { name: 'Thử lại' }).click()
+    await expect(groups.getByRole('alert')).toHaveCount(0)
+    await expect(groups.getByRole('checkbox').first()).toBeVisible()
+    await expect(page.getByRole('textbox', { name: 'Tên role' })).toHaveValue('Bản nháp giữ nguyên')
+    await expect(members).toHaveAttribute('aria-checked', 'true')
+    await expectNoHorizontalScroll(page)
+  })
+
   test('nhóm chồng quyền phản ánh quyền nhỏ, xác nhận đầy đủ và lưu độc lập với nhóm', async ({ page }, testInfo) => {
     await loginAs(page, 'anh.nguyen@demo.test')
     await page.goto('/clubs/c-guitar/roles?tab=groups')

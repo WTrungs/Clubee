@@ -1,6 +1,6 @@
-import { act, renderHook, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/api/mocks/db'
 import { grantPosition } from '@/api/mocks/mockPermissions'
 import { vnDate } from '@/api/mocks/mockTime'
@@ -11,9 +11,12 @@ import { createTestWrapper, signInAs } from '@/testUtils'
 import { orgRepository } from '../model/orgRepository'
 import { roleRepository } from '../model/roleRepository'
 import type { PermissionGroupView } from '../model/roleTypes'
-import { useRoleEditorViewModel } from './useRoleEditorViewModel'
+import { useRoleEditorData, useRoleEditorViewModel } from './useRoleEditorViewModel'
 import { useAssignPositionViewModel } from './useAssignPositionViewModel'
 import { useRevokePositionViewModel } from './useRevokePositionViewModel'
+import { RoleEditorPage } from '../view/RoleEditorPage'
+
+afterEach(() => vi.restoreAllMocks())
 
 async function clubWrapper(clubId: string) {
   const club = await clubRepository.getClub(clubId)
@@ -26,6 +29,74 @@ async function clubWrapper(clubId: string) {
 }
 
 const roleId = (key: string) => `role-c-guitar-${key}`
+
+describe('role editor group loading', () => {
+  it('keeps the draft mounted through failed and successful retries without applying a late starting group', async () => {
+    signInAs('u-anh')
+    const loaded = await roleRepository.groups('c-guitar')
+    const source = loaded[0]!
+    const club = await clubRepository.getClub('c-guitar')
+    const { wrapper: Base } = createTestWrapper(`/?from=group:${source.id}`)
+    const groups = vi.spyOn(roleRepository, 'groups').mockRejectedValue(new Error('Nhóm tạm thời không khả dụng'))
+    render(<Base><ClubContext.Provider value={{ clubId: club.id, club }}><RoleEditorPage /></ClubContext.Provider></Base>)
+    await screen.findByText(/Chưa tải được nhóm quyền/)
+    expect(screen.queryByText('CLB chưa có nhóm quyền.')).not.toBeInTheDocument()
+    fireEvent.change(screen.getByRole('textbox', { name: 'Tên role' }), { target: { value: 'Bản nháp đang nhập' } })
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Bật tất cả quyền Thành viên' }))
+    const selected = screen.getByText(/^Đang bật \d+$/).textContent
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }))
+    await waitFor(() => expect(groups).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Thử lại' })).toBeEnabled())
+    expect(screen.getByRole('textbox', { name: 'Tên role' })).toHaveValue('Bản nháp đang nhập')
+    let finish: (value: PermissionGroupView[]) => void = () => undefined
+    groups.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve }))
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }))
+    await waitFor(() => expect(groups).toHaveBeenCalledTimes(3))
+    expect(screen.getByRole('button', { name: 'Thử lại' })).toBeDisabled()
+    expect(screen.getByRole('textbox', { name: 'Tên role' })).toHaveValue('Bản nháp đang nhập')
+    await act(async () => finish(loaded))
+    await screen.findByRole('checkbox', { name: `Nhóm quyền ${source.name}` })
+    expect(screen.getByRole('textbox', { name: 'Tên role' })).toHaveValue('Bản nháp đang nhập')
+    expect(screen.getByText(/^Đang bật \d+$/).textContent).toBe(selected)
+    expect(screen.getByRole('combobox', { name: 'Bắt đầu từ' })).toHaveValue('blank')
+    expect(groups.mock.calls.every(([clubId]) => clubId === 'c-guitar')).toBe(true)
+  })
+
+  it('shows a successful empty group list separately from an error', async () => {
+    signInAs('u-anh')
+    vi.spyOn(roleRepository, 'groups').mockResolvedValue([])
+    render(<RoleEditorPage />, { wrapper: await clubWrapper('c-guitar') })
+    await screen.findByText('CLB chưa có nhóm quyền.')
+    expect(screen.queryByText(/Chưa tải được nhóm quyền/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Thử lại' })).not.toBeInTheDocument()
+  })
+
+  it('does not request groups without visibility permission, including retry', async () => {
+    signInAs('u-ha')
+    const groups = vi.spyOn(roleRepository, 'groups')
+    const { result } = renderHook(() => useRoleEditorData(), { wrapper: await clubWrapper('c-guitar') })
+    await waitFor(() => expect(result.current.ready).toBe(true))
+    expect(result.current.groupsVisible).toBe(false)
+    act(() => result.current.retryGroups())
+    expect(groups).not.toHaveBeenCalled()
+  })
+
+  it('waits for the initial group query and initializes a group starting point', async () => {
+    signInAs('u-anh')
+    const loaded = await roleRepository.groups('c-guitar')
+    const source = loaded[0]!
+    const club = await clubRepository.getClub('c-guitar')
+    let finish: (value: PermissionGroupView[]) => void = () => undefined
+    const groups = vi.spyOn(roleRepository, 'groups').mockImplementation(() => new Promise((resolve) => { finish = resolve }))
+    const { wrapper: Base } = createTestWrapper(`/?from=group:${source.id}`)
+    render(<Base><ClubContext.Provider value={{ clubId: club.id, club }}><RoleEditorPage /></ClubContext.Provider></Base>)
+    await waitFor(() => expect(groups).toHaveBeenCalledOnce())
+    expect(screen.queryByRole('textbox', { name: 'Tên role' })).not.toBeInTheDocument()
+    await act(async () => finish(loaded))
+    expect(await screen.findByRole('combobox', { name: 'Bắt đầu từ' })).toHaveValue(`group:${source.id}`)
+    expect(screen.getByRole('checkbox', { name: `Nhóm quyền ${source.name}` })).toHaveAttribute('aria-checked', 'true')
+  })
+})
 
 describe('role editor permission groups (FR-ORG-05, BR-ACL-07, 08)', () => {
   const group = (id: string, permissions: string[]): PermissionGroupView => ({ id, name: id, permissions, usableCodes: permissions, allowedActions: [], createdBy: null, createdAt: '', version: 1 })

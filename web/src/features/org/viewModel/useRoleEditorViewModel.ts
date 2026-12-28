@@ -58,13 +58,19 @@ export function useRoleEditorData() {
   const catalog = useQuery({ queryKey: roleQueryKeys.catalog, queryFn: () => roleRepository.catalog(), staleTime: Infinity })
   const groups = useQuery({ queryKey: roleQueryKeys.groups(clubId), queryFn: () => roleRepository.groups(clubId), enabled: list.data?.seesAll === true })
   const role = roleId ? list.data?.roles.find((candidate) => candidate.id === roleId) : undefined
-  const groupsReady = list.data?.seesAll !== true || groups.data !== undefined || groups.error !== null
+  const groupsReady = list.data?.seesAll !== true || groups.isFetched
   return {
     clubId,
     roleId: roleId ?? null,
     list: list.data ?? null,
     catalog: catalog.data ?? null,
     groups: groups.data ?? [],
+    groupsVisible: list.data?.seesAll === true,
+    groupsLoading: groups.isFetching,
+    groupsError: groups.error,
+    retryGroups: () => {
+      if (list.data?.seesAll === true) void groups.refetch()
+    },
     role,
     ready: list.data !== undefined && catalog.data !== undefined && groupsReady,
     error: list.error ?? catalog.error,
