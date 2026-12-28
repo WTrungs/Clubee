@@ -2,6 +2,7 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { loadSrc } = require('./loadTs.cjs')
+const { ApiError, getSaveErrorMessage, isConflict, isVersionConflict } = loadSrc('api/apiError')
 const { createPushResponseGate } = loadSrc('features/notification/viewModel/responseGate')
 const { modalKeyboardOffset, trackModalFrame } = loadSrc('shared/lib/modalKeyboard')
 const { addToastHost, removeToastHost, topToastHost } = loadSrc('shared/lib/toastHosts')
@@ -39,6 +40,15 @@ test('hộp thoại: đóng bàn phím thì trở về chỗ cũ, xoay màn hìn
   assert.equal(trackModalFrame(closed, 360, 800), closed, 'không đổi thì giữ nguyên để khỏi vẽ lại')
   const rotated = trackModalFrame(closed, 800, 360)
   assert.deepEqual(rotated, { width: 800, full: 360, current: 360 })
+})
+test('chỉ VERSION_CONFLICT là trùng phiên bản, 409 khác giữ nguyên lý do máy chủ trả về', () => {
+  const stale = new ApiError(409, { code: 'VERSION_CONFLICT', detail: 'Hồ sơ vừa thay đổi. Tải lại rồi thử lại.' })
+  const taken = new ApiError(409, { code: 'EMAIL_EXISTS', detail: 'Email này đã có tài khoản sử dụng.' })
+  assert.ok(isConflict(stale) && isConflict(taken))
+  assert.equal(isVersionConflict(stale), true)
+  assert.equal(isVersionConflict(taken), false)
+  assert.equal(getSaveErrorMessage(taken), 'Email này đã có tài khoản sử dụng.')
+  assert.doesNotMatch(getSaveErrorMessage(stale), /tải lại/i)
 })
 test('FR-NOT-04: một lượt bấm thông báo đẩy chỉ mở màn hình một lần', () => {
   const pass = createPushResponseGate()
