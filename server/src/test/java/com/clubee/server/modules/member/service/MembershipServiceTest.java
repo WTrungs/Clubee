@@ -13,7 +13,10 @@ import com.clubee.server.common.security.ClubMutationLock;
 import com.clubee.server.modules.member.api.MembershipView;
 import com.clubee.server.modules.member.entity.Membership;
 import com.clubee.server.modules.member.repository.MembershipRepository;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -39,12 +42,14 @@ class MembershipServiceTest {
 	@Mock
 	private MembershipRepository membershipRepository;
 	@Mock private ClubMutationLock clubMutationLock;
+	@Mock private MembershipJournal journal;
 
 	private MembershipService service;
 
 	@BeforeEach
 	void setUp() {
-		service = new MembershipService(membershipRepository, clubMutationLock);
+		service = new MembershipService(membershipRepository, clubMutationLock, journal,
+			Clock.fixed(Instant.parse("2026-12-07T02:00:00Z"), ZoneOffset.UTC));
 	}
 
 	@Test

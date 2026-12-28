@@ -16,6 +16,21 @@ public interface MembershipRepository extends Repository<Membership, UUID> {
 
 	List<Membership> findByAccountId(UUID accountId);
 
+	Optional<Membership> findById(UUID id);
+
+	Optional<Membership> findByIdAndClubId(UUID id, UUID clubId);
+
+	List<Membership> findByAccountIdOrderByRequestedAtDesc(UUID accountId);
+
+	List<Membership> findByClubIdAndAccountIdInOrderByRequestedAtDesc(UUID clubId, Collection<UUID> accountIds);
+
+	@Query("""
+		select distinct extract(year from m.joinedOn) from Membership m
+		where m.clubId = :clubId and m.joinedOn is not null
+		order by 1 desc
+		""")
+	List<Integer> findJoinYears(@Param("clubId") UUID clubId);
+
 	Membership saveAndFlush(Membership membership);
 
 	Optional<Membership> findByClubIdAndAccountIdAndStatusNot(UUID clubId, UUID accountId, MemberStatus status);

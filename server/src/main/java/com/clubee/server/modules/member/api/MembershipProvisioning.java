@@ -7,7 +7,6 @@ public interface MembershipProvisioning {
 
 	MembershipView addFounder(UUID clubId, UUID accountId, LocalDate joinedOn);
 
-	UUID createIfMissing(UUID clubId, UUID accountId, MemberStatus status, LocalDate joinedOn, LocalDate leftOn,
-		UUID mainDepartmentId);
+	UUID createIfMissing(MembershipSeed seed);
 
 }
