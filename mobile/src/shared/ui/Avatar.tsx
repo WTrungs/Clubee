@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import { Image, Text, View } from 'react-native'
+import { assetSource } from '@/api/assetUrl'
 import { useAppTheme } from '@/shared/theme/ThemeProvider'
 
 interface AvatarProps {
@@ -20,11 +22,13 @@ function initialsOf(name: string): string {
 export function Avatar({ name, uri, size = 'md' }: AvatarProps) {
   const { colors } = useAppTheme()
   const dim = SIZES[size]
+  const [failedUri, setFailedUri] = useState<string | null>(null)
 
-  if (uri && uri !== 'mock-avatar') {
+  if (uri && uri !== 'mock-avatar' && uri !== failedUri) {
     return (
       <Image
-        source={{ uri }}
+        source={assetSource(uri)}
+        onError={() => setFailedUri(uri)}
         style={{ width: dim, height: dim, borderRadius: dim / 2, backgroundColor: colors.primarySoft }}
         accessibilityLabel={`Ảnh đại diện ${name}`}
       />

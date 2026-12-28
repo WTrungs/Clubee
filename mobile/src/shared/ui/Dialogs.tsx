@@ -88,7 +88,7 @@ export function ReasonDialog({
 }: ReasonDialogProps) {
   const { colors } = useAppTheme()
   const insets = useSafeAreaInsets()
-  const { onLayout, bottomOffset, visibleHeight } = useModalKeyboard()
+  const { onLayout, bottomOffset, visibleHeight } = useModalKeyboard(open)
   const [reason, setReason] = useState('')
   const [error, setError] = useState<string | undefined>()
 

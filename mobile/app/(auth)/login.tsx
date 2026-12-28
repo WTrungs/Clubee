@@ -5,11 +5,12 @@ import { StatusBar } from 'expo-status-bar'
 import { ArrowRight, FlaskConical } from 'lucide-react-native'
 import { Controller, useForm } from 'react-hook-form'
 import { Pressable, Text, TouchableOpacity, View } from 'react-native'
-import { getErrorMessage } from '@/api/apiError'
+import { ApiError, getErrorMessage } from '@/api/apiError'
 import { USE_MOCK } from '@/api/config'
 import { demoAccounts } from '@/api/mocks/demoAccounts'
 import { accountRepository } from '@/features/account/model/accountRepository'
 import { LOGIN_BANNER_OVERLAP, LoginBanner } from '@/features/account/view/LoginBanner'
+import { VerifyEmailForm } from '@/features/account/view/VerifyEmailForm'
 import { loginSchema, type LoginValues } from '@/features/account/viewModel/accountSchemas'
 import { useSession } from '@/features/club/viewModel/ClubContext'
 import { useAppTheme } from '@/shared/theme/ThemeProvider'
@@ -42,6 +43,8 @@ export default function LoginScreen() {
       signInUser(user)
     },
   })
+
+  const unverifiedEmail = login.error instanceof ApiError && login.error.code === 'EMAIL_NOT_VERIFIED' ? login.variables?.email : undefined
 
   const pickDemo = (email: string) => {
     setValue('email', email, { shouldValidate: true })
@@ -131,6 +134,15 @@ export default function LoginScreen() {
             Đăng nhập
           </Button>
         </Card>
+
+        {unverifiedEmail && login.variables && (
+          <Card className="gap-3">
+            <Text className="font-bold text-sm" style={{ color: colors.foreground }}>
+              Xác thực email để đăng nhập
+            </Text>
+            <VerifyEmailForm resendTo={unverifiedEmail} onVerified={() => login.mutate(login.variables)} />
+          </Card>
+        )}
 
         <View className="flex-row items-center justify-center gap-1">
           <Text className="font-sans text-sm" style={{ color: colors.mutedForeground }}>

@@ -8,13 +8,19 @@ import { Pressable, Text, View } from 'react-native'
 import { getErrorMessage } from '@/api/apiError'
 import { USE_MOCK } from '@/api/config'
 import { accountRepository } from '@/features/account/model/accountRepository'
+import { StudentInfoFields } from '@/features/account/view/StudentInfoFields'
+import { VerifyEmailForm } from '@/features/account/view/VerifyEmailForm'
 import { passwordStrength, registerSchema, type RegisterValues } from '@/features/account/viewModel/accountSchemas'
+import { applyServerFieldErrors } from '@/shared/form/applyServerFieldErrors'
 import { useAppTheme } from '@/shared/theme/ThemeProvider'
 import { Button } from '@/shared/ui/Button'
 import { Card } from '@/shared/ui/Card'
 import { FormAlert, FormField, Input, PasswordInput } from '@/shared/ui/Input'
 import { ScreenContainer } from '@/shared/ui/ScreenContainer'
+import { ThemeToggle } from '@/shared/ui/ThemeToggle'
 import { useToast } from '@/shared/ui/ToastProvider'
+
+const SERVER_FIELDS = ['fullName', 'email', 'studentId', 'facultyId', 'className', 'password'] as const
 
 /** FR-ACC-01: Đăng ký tài khoản -> Chờ xác thực email. */
 export default function RegisterScreen() {
@@ -22,15 +28,18 @@ export default function RegisterScreen() {
   const router = useRouter()
   const toast = useToast()
   const [registeredEmail, setRegisteredEmail] = useState<string | null>(null)
+  const [formError, setFormError] = useState<string | null>(null)
 
   const {
     control,
     handleSubmit,
     watch,
-    formState: { errors },
+    setValue,
+    setError,
+    formState: { errors, isSubmitted },
   } = useForm<RegisterValues>({
     resolver: zodResolver(registerSchema),
-    defaultValues: { fullName: '', email: '', password: '', confirmPassword: '' },
+    defaultValues: { fullName: '', email: '', studentId: '', facultyId: '', className: '', password: '', confirmPassword: '' },
   })
 
   const passwordVal = watch('password')
@@ -38,8 +47,19 @@ export default function RegisterScreen() {
 
   const registerMutation = useMutation({
     mutationFn: (values: RegisterValues) =>
-      accountRepository.register({ fullName: values.fullName.trim(), email: values.email.trim(), password: values.password }),
+      accountRepository.register({
+        fullName: values.fullName.trim(),
+        email: values.email.trim(),
+        password: values.password,
+        studentId: values.studentId.trim(),
+        facultyId: values.facultyId,
+        className: values.className,
+      }),
+    onMutate: () => setFormError(null),
     onSuccess: (res) => setRegisteredEmail(res.email),
+    onError: (error) => {
+      if (!applyServerFieldErrors(error, setError, SERVER_FIELDS)) setFormError(getErrorMessage(error))
+    },
   })
 
   const demoVerify = useMutation({
@@ -52,7 +72,10 @@ export default function RegisterScreen() {
 
   if (registeredEmail) {
     return (
-      <ScreenContainer edges={['top', 'bottom', 'left', 'right']}>
+      <ScreenContainer keyboard edges={['top', 'bottom', 'left', 'right']}>
+        <View className="items-end">
+          <ThemeToggle />
+        </View>
         <View className="flex-1 justify-center gap-5 py-6">
           <Card className="items-center gap-3 p-6">
             <View
@@ -75,8 +98,16 @@ export default function RegisterScreen() {
               <Text className="font-semibold" style={{ color: colors.foreground }}>
                 {registeredEmail}
               </Text>
-              . Bấm vào liên kết trong email để kích hoạt tài khoản trước khi đăng nhập.
+              . Mở liên kết trong email, hoặc dán liên kết đó vào đây để kích hoạt tài khoản.
             </Text>
+
+            <VerifyEmailForm
+              resendTo={registeredEmail}
+              onVerified={() => {
+                toast.success('Đã xác thực email. Bạn có thể đăng nhập ngay!')
+                router.replace('/(auth)/login')
+              }}
+            />
 
             {USE_MOCK && (
               <Button
@@ -89,7 +120,7 @@ export default function RegisterScreen() {
               </Button>
             )}
 
-            <Button fullWidth onPress={() => router.replace('/(auth)/login')}>
+            <Button fullWidth variant="ghost" onPress={() => router.replace('/(auth)/login')}>
               Quay lại đăng nhập
             </Button>
           </Card>
@@ -101,12 +132,15 @@ export default function RegisterScreen() {
   return (
     <ScreenContainer keyboard edges={['top', 'bottom', 'left', 'right']}>
       <View className="gap-4 pb-6">
-        <Pressable onPress={() => router.back()} className="flex-row items-center gap-1.5 self-start py-1" hitSlop={8}>
-          <ArrowLeft size={18} color={colors.primary} />
-          <Text className="font-semibold text-sm" style={{ color: colors.primary }}>
-            Đăng nhập
-          </Text>
-        </Pressable>
+        <View className="flex-row items-center justify-between">
+          <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/(auth)/login'))} className="flex-row items-center gap-1.5 py-1" hitSlop={8}>
+            <ArrowLeft size={18} color={colors.primary} />
+            <Text className="font-semibold text-sm" style={{ color: colors.primary }}>
+              Đăng nhập
+            </Text>
+          </Pressable>
+          <ThemeToggle />
+        </View>
 
         <View className="gap-1">
           <Text className="font-extrabold text-2xl" style={{ color: colors.foreground }}>
@@ -147,6 +181,12 @@ export default function RegisterScreen() {
             )}
           />
 
+          <StudentInfoFields
+            values={{ studentId: watch('studentId'), facultyId: watch('facultyId'), className: watch('className') }}
+            errors={errors}
+            onChange={(field, value) => setValue(field, value, { shouldValidate: isSubmitted, shouldDirty: true })}
+          />
+
           <Controller
             control={control}
             name="password"
@@ -178,7 +218,7 @@ export default function RegisterScreen() {
             )}
           />
 
-          <FormAlert message={registerMutation.error ? getErrorMessage(registerMutation.error) : null} />
+          <FormAlert message={formError} />
 
           <Button size="lg" fullWidth loading={registerMutation.isPending} onPress={handleSubmit((v) => registerMutation.mutate(v))}>
             Đăng ký

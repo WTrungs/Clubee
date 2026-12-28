@@ -1,34 +1,37 @@
 import '../global.css'
-import {
-  BeVietnamPro_400Regular,
-  BeVietnamPro_500Medium,
-  BeVietnamPro_600SemiBold,
-  BeVietnamPro_700Bold,
-  BeVietnamPro_800ExtraBold,
-  useFonts,
-} from '@expo-google-fonts/be-vietnam-pro'
+// Nhập từng kiểu chữ: nhập từ gốc thư viện sẽ kéo cả 18 tệp phông vào gói cài đặt.
+import { BeVietnamPro_400Regular } from '@expo-google-fonts/be-vietnam-pro/400Regular'
+import { BeVietnamPro_500Medium } from '@expo-google-fonts/be-vietnam-pro/500Medium'
+import { BeVietnamPro_600SemiBold } from '@expo-google-fonts/be-vietnam-pro/600SemiBold'
+import { BeVietnamPro_700Bold } from '@expo-google-fonts/be-vietnam-pro/700Bold'
+import { BeVietnamPro_800ExtraBold } from '@expo-google-fonts/be-vietnam-pro/800ExtraBold'
 import { QueryClientProvider } from '@tanstack/react-query'
+import { useFonts } from 'expo-font'
 import { Stack, useRouter, useSegments } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
 import { useEffect, useState } from 'react'
 import { Platform, View } from 'react-native'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
+import { refetchOnAppForeground } from '@/api/appFocus'
 import { createAppQueryClient } from '@/api/queryClient'
 import { SessionProvider, useSession } from '@/features/club/viewModel/ClubContext'
 import { configureForegroundNotifications, registerAndroidPushToken } from '@/features/notification/viewModel/pushService'
 import { usePushNavigation } from '@/features/notification/viewModel/usePushNavigation'
 import { ThemeProvider, useAppTheme } from '@/shared/theme/ThemeProvider'
 import { LoadingScreen } from '@/shared/ui/LoadingScreen'
+import { ScreenContainer } from '@/shared/ui/ScreenContainer'
+import { ErrorState } from '@/shared/ui/StateViews'
 import { ToastProvider } from '@/shared/ui/ToastProvider'
 
 void SplashScreen.preventAutoHideAsync()
 configureForegroundNotifications()
+refetchOnAppForeground()
 
 const MIN_LOADING_MS = 900
 
 function AppNavigator() {
-  const { user, loading } = useSession()
+  const { user, loading, connectionError, refreshSession } = useSession()
   const { colors, isDark } = useAppTheme()
   const segments = useSegments()
   const router = useRouter()
@@ -46,13 +49,13 @@ function AppNavigator() {
   }, [loading, minTimePassed, user, inAuthGroup])
 
   useEffect(() => {
-    if (loading) return
+    if (loading || connectionError) return
     if (!user && !inAuthGroup) {
       router.replace('/(auth)/login')
     } else if (user && inAuthGroup) {
       router.replace('/(tabs)')
     }
-  }, [user, loading, inAuthGroup, router])
+  }, [user, loading, connectionError, inAuthGroup, router])
 
   // FR-NOT-04: đăng ký token FCM một lần cho mỗi tài khoản, không lặp lại khi hồ sơ hay tư cách CLB đổi.
   const userId = user?.id
@@ -61,6 +64,17 @@ function AppNavigator() {
     void registerAndroidPushToken()
   }, [userId])
   usePushNavigation()
+
+  if (connectionError) {
+    return (
+      <ScreenContainer edges={['top', 'left', 'right', 'bottom']}>
+        <StatusBar style={isDark ? 'light' : 'dark'} />
+        <View className="flex-1 justify-center">
+          <ErrorState error={connectionError} onRetry={() => void refreshSession()} />
+        </View>
+      </ScreenContainer>
+    )
+  }
 
   const showLoading = loading || !ready
 

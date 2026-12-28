@@ -9,8 +9,9 @@ import type {
   RegisterRequest,
   UpdateProfileRequest,
 } from '@/features/account/model/accountTypes'
-import type { ClubDirectoryEntry } from '@/features/club/model/clubTypes'
-import type { CreateJoinRequest, MyMembership, MyMembershipAction, MyMembershipTransitionRequest } from '@/features/member/model/memberTypes'
+import type { StudentInfo } from '@/features/account/model/schoolTypes'
+import type { ClubDirectoryEntry, MyClubMembership } from '@/features/club/model/clubTypes'
+import type { CreateJoinRequest, InvitationPreview, MyMembership, MyMembershipAction, MyMembershipTransitionRequest } from '@/features/member/model/memberTypes'
 import type {
   DeviceTokenRequest,
   NotificationCategory,
@@ -22,7 +23,16 @@ import type { AdmissionResponseRequest } from '@/features/recruitment/model/recr
 import { nowIso, vnDayAt } from '@/shared/format/formatDate'
 import { REASON_MAX, REASON_MIN } from '@/shared/lib/reasonRules'
 import { matchesKeyword } from '@/shared/lib/searchText'
-import { ALL_NOTIFICATION_CATEGORIES, buildClubDetail, buildCurrentUser, mockDb, type MockMembership, type MockUser } from './mockDb'
+import {
+  ALL_NOTIFICATION_CATEGORIES,
+  buildCurrentUser,
+  FACULTIES,
+  latestMembershipOf,
+  mockDb,
+  toClubPublicInfo,
+  type MockMembership,
+  type MockUser,
+} from './mockDb'
 import { dispatchMemberFeatureMock } from './memberFeaturesMock'
 
 function delay(ms = 180): Promise<void> {
@@ -59,6 +69,18 @@ function nextId(prefix: string): string {
   return `${prefix}-${mockDb.nextId}`
 }
 
+const canJoin = (membership: MyClubMembership | null) => membership === null || membership.status === 'LEFT'
+
+function readStudentInfo(req: { studentId?: string; facultyId?: string; className?: string }, errors: FieldError[]): StudentInfo {
+  const studentId = (req.studentId ?? '').trim()
+  const className = req.className ?? ''
+  const faculty = FACULTIES.find((item) => item.id === req.facultyId)
+  if (!/^[A-Za-z0-9]{5,20}$/.test(studentId)) errors.push({ field: 'studentId', message: 'MSSV gồm 5–20 chữ hoặc số.' })
+  if (!faculty) errors.push({ field: 'facultyId', message: 'Chọn khoa trong danh sách.' })
+  else if (!faculty.classes.includes(className)) errors.push({ field: 'className', message: 'Chọn lớp thuộc khoa đã chọn.' })
+  return { studentId, facultyId: faculty?.id ?? '', facultyName: faculty?.name ?? '', className }
+}
+
 function toProfile(user: MockUser): Profile {
   return {
     fullName: user.fullName,
@@ -67,6 +89,8 @@ function toProfile(user: MockUser): Profile {
     phone: user.phone,
     birthDate: user.birthDate,
     avatarUrl: user.avatarUrl,
+    accountType: user.accountType,
+    studentInfo: user.studentInfo,
     version: user.version,
   }
 }
@@ -76,7 +100,7 @@ function toMyMembership(m: MockMembership): MyMembership {
   if (m.status === 'ACTIVE') {
     if (m.leaveRequest?.status === 'PENDING') {
       allowedActions.push('WITHDRAW_LEAVE_REQUEST')
-    } else if (m.leaveBlockers.length === 0) {
+    } else {
       allowedActions.push('REQUEST_LEAVE')
     }
     allowedActions.push('RESIGN')
@@ -124,6 +148,8 @@ export async function mockDispatch<T>(method: string, fullPath: string, body?: u
     return buildCurrentUser(user) as T
   }
 
+  if (method === 'GET' && path === '/school/faculties') return FACULTIES as T
+
   if (method === 'POST' && path === '/auth/login') {
     const req = (body ?? {}) as Partial<LoginRequest>
     const email = (req.email ?? '').trim().toLowerCase()
@@ -160,6 +186,7 @@ export async function mockDispatch<T>(method: string, fullPath: string, body?: u
     if (fullName.length < 2) errors.push({ field: 'fullName', message: 'Họ tên cần ít nhất 2 ký tự.' })
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.push({ field: 'email', message: 'Email không hợp lệ.' })
     if (password.length < 8) errors.push({ field: 'password', message: 'Mật khẩu cần ít nhất 8 ký tự.' })
+    const studentInfo = readStudentInfo(req, errors)
     if (errors.length > 0) problem(400, 'Thông tin đăng ký chưa hợp lệ.', 'VALIDATION', errors)
     if (mockDb.users.some((u) => u.email.toLowerCase() === email)) {
       problem(409, 'Email này đã được đăng ký.', 'EMAIL_EXISTS', [{ field: 'email', message: 'Email này đã có tài khoản.' }])
@@ -176,6 +203,7 @@ export async function mockDispatch<T>(method: string, fullPath: string, body?: u
       password,
       status: 'PENDING_VERIFICATION',
       accountType: 'USER',
+      studentInfo,
       lockReason: null,
       version: 1,
     })
@@ -194,6 +222,13 @@ export async function mockDispatch<T>(method: string, fullPath: string, body?: u
     if (!user) problem(404, 'Không tìm thấy tài khoản.', 'NOT_FOUND')
     user.status = 'ACTIVE'
     return { verified: true } as T
+  }
+
+  if (method === 'POST' && path === '/auth/email-verification-requests') return undefined as T
+
+  // Bản mock không gửi thư nên không có liên kết nào đúng, dùng nút mô phỏng thay cho việc dán liên kết.
+  if (method === 'POST' && /^\/auth\/email-verifications\/[^/]+\/completion$/.test(path)) {
+    problem(404, 'Liên kết xác thực không tồn tại.', 'VERIFICATION_LINK_NOT_FOUND')
   }
 
   if (method === 'POST' && path === '/auth/password-reset-requests') {
@@ -248,10 +283,12 @@ export async function mockDispatch<T>(method: string, fullPath: string, body?: u
     const fullName = (req.fullName ?? '').trim()
     const errors: FieldError[] = []
     if (fullName.length < 2 || fullName.length > 100) errors.push({ field: 'fullName', message: 'Họ tên từ 2 đến 100 ký tự.' })
-    if (req.phone && !/^[0-9\s+.-]{8,15}$/.test(req.phone.trim())) errors.push({ field: 'phone', message: 'Số điện thoại không hợp lệ.' })
+    if (req.phone && !/^0\d{9}$/.test(req.phone)) errors.push({ field: 'phone', message: 'Số điện thoại gồm 10 chữ số, bắt đầu bằng 0.' })
+    const studentInfo = user.accountType === 'USER' ? readStudentInfo(req, errors) : null
     if (errors.length > 0) problem(400, 'Thông tin hồ sơ chưa hợp lệ.', 'VALIDATION', errors)
     user.fullName = fullName
-    user.phone = req.phone?.trim() || null
+    user.phone = req.phone || null
+    user.studentInfo = studentInfo
     user.birthDate = req.birthDate || null
     user.version += 1
     return toProfile(user) as T
@@ -326,29 +363,10 @@ export async function mockDispatch<T>(method: string, fullPath: string, body?: u
     const rows: ClubDirectoryEntry[] = mockDb.clubs
       .filter((club) => club.status === 'ACTIVE' && matchesKeyword(`${club.name} ${club.shortName} ${club.field}`, q))
       .map((club) => {
-        const mem = mockDb.memberships.find((m) => m.userId === user.id && m.clubId === club.id && m.status !== 'LEFT')
-        return {
-          id: club.id,
-          name: club.name,
-          shortName: club.shortName,
-          field: club.field,
-          description: club.description,
-          logoUrl: club.logoUrl,
-          memberCount: club.memberCount,
-          collectsStudentId: club.collectsStudentId,
-          myMemberStatus: mem?.status ?? null,
-        }
+        const myMembership = latestMembershipOf(user.id, club.id)
+        return { ...toClubPublicInfo(club), myMembership, allowedActions: canJoin(myMembership) ? ['REQUEST_TO_JOIN'] : [] }
       })
     return paginate(rows, query, 20) as T
-  }
-
-  const clubDetailMatch = /^\/clubs\/([^/]+)$/.exec(path)
-  if (method === 'GET' && clubDetailMatch) {
-    requireUser()
-    const clubId = decodeURIComponent(clubDetailMatch[1] ?? '')
-    const club = mockDb.clubs.find((c) => c.id === clubId)
-    if (!club) problem(404, 'Không tìm thấy CLB.', 'CLUB_NOT_FOUND')
-    return buildClubDetail(club) as T
   }
 
   // --- INVITATIONS & JOIN CLUB (FR-MEM-02) ---
@@ -356,11 +374,18 @@ export async function mockDispatch<T>(method: string, fullPath: string, body?: u
   if (method === 'GET' && inviteMatch) {
     const user = requireUser()
     const token = decodeURIComponent(inviteMatch[1] ?? '')
-    const invite = mockDb.invitations.find((inv) => inv.token.toLowerCase() === token.toLowerCase())
-    if (!invite) problem(404, 'Liên kết hoặc mã mời không tồn tại.', 'INVITATION_NOT_FOUND')
-    const existing = mockDb.memberships.find((m) => m.userId === user.id && m.clubId === invite.clubId && m.status !== 'LEFT')
-    const blocker = invite.blocker ?? (existing ? 'Bạn đã có tư cách đang hoạt động hoặc đang chờ duyệt ở CLB này.' : null)
-    return { ...invite, blocker } as T
+    const invite = mockDb.invitations.find((inv) => inv.token === token)
+    const club = mockDb.clubs.find((c) => c.id === invite?.clubId)
+    if (!invite || !club) problem(404, 'Liên kết hoặc mã mời không tồn tại.', 'INVITATION_NOT_FOUND')
+    const { clubId: _clubId, ...rest } = invite
+    const myMembership = latestMembershipOf(user.id, club.id)
+    const preview: InvitationPreview = {
+      ...rest,
+      club: toClubPublicInfo(club),
+      myMembership,
+      allowedActions: invite.status === 'ACTIVE' && canJoin(myMembership) ? ['REQUEST_TO_JOIN'] : [],
+    }
+    return preview as T
   }
 
   const joinMatch = /^\/clubs\/([^/]+)\/join-requests$/.exec(path)
@@ -374,15 +399,14 @@ export async function mockDispatch<T>(method: string, fullPath: string, body?: u
     }
     const req = (body ?? {}) as Partial<CreateJoinRequest>
     const intro = (req.introduction ?? '').trim()
-    const studentId = (req.studentId ?? '').trim()
     const errors: FieldError[] = []
     if (intro.length < REASON_MIN || intro.length > REASON_MAX) {
       errors.push({ field: 'introduction', message: `Lời giới thiệu cần từ ${REASON_MIN} đến ${REASON_MAX} ký tự.` })
     }
-    if (club.collectsStudentId && studentId.length < 4) {
-      errors.push({ field: 'studentId', message: 'CLB này yêu cầu nhập mã số sinh viên (MSSV).' })
-    }
     if (errors.length > 0) problem(400, 'Yêu cầu gia nhập chưa hợp lệ.', 'VALIDATION', errors)
+    if (club.collectsStudentId && !user.studentInfo) {
+      problem(422, 'CLB này dùng MSSV của thành viên. Cập nhật MSSV, khoa, lớp trong hồ sơ trước khi gửi yêu cầu.', 'STUDENT_INFO_MISSING')
+    }
 
     const at = nowIso()
     const membership: MockMembership = {
@@ -394,7 +418,7 @@ export async function mockDispatch<T>(method: string, fullPath: string, body?: u
       departmentName: null,
       positionTitles: [],
       joinedOn: null,
-      studentId: club.collectsStudentId ? studentId : null,
+      studentId: club.collectsStudentId ? (user.studentInfo?.studentId ?? null) : null,
       introduction: intro,
       leaveRequest: null,
       leaveBlockers: [],
@@ -496,6 +520,7 @@ export async function mockDispatch<T>(method: string, fullPath: string, body?: u
         problem(400, `Lý do xin rời cần từ ${REASON_MIN} đến ${REASON_MAX} ký tự.`, 'VALIDATION', [{ field: 'reason', message: `Lý do từ ${REASON_MIN} đến ${REASON_MAX} ký tự.` }])
       }
       m.status = 'LEFT'
+      m.exitKind = 'RESIGNED'
       m.version += 1
       return toMyMembership(m) as T
     }
@@ -597,7 +622,6 @@ export async function mockDispatch<T>(method: string, fullPath: string, body?: u
     const id = decodeURIComponent(notifGetMatch[1] ?? '')
     const n = mockDb.notifications.find((item) => item.id === id && item.userId === user.id)
     if (!n) problem(404, 'Không tìm thấy thông báo hoặc bạn không còn quyền xem.', 'NOTIFICATION_NOT_FOUND')
-    if (!n.readAt) n.readAt = nowIso()
     const { userId: _userId, ...detail } = n
     return detail as T
   }

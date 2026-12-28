@@ -103,7 +103,7 @@ function createState() {
     tasks.push({ id: i === 1 ? 't-201' : `member-task-${i}`, clubId, clubName: clubName(clubId),
       title: i === 1 ? 'Thiết kế poster Đêm nhạc Mùa Thu' : `${['Thiết kế poster', 'Viết nội dung truyền thông', 'Chuẩn bị slide', 'Dựng video recap', 'Chuẩn bị danh sách thiết bị', 'Chốt kế hoạch'][i % 6]} ${i + 1}`,
       description: 'Chuẩn bị sản phẩm theo nội dung đã thống nhất. Đính kèm tệp hoặc ghi chú đường dẫn khi nộp kết quả để người giao nghiệm thu.',
-      scope: { type: 'DEPARTMENT', id: clubId === 'c-guitar' ? 'd-media' : 'd-en-content', name: clubId === 'c-guitar' ? 'Truyền thông' : 'Nội dung', eventId: null, eventName: null },
+      scope: { type: 'CLUB', id: null, name: 'Toàn CLB', eventId: null, eventName: null },
       assigner: person('u-anh'), owner, collaborators: owner.id === 'u-ha' ? [person('u-bao')] : [person('u-ha')], dueAt,
       priority: (['LOW', 'MEDIUM', 'HIGH', 'URGENT'] as const)[i % 4]!, status, overdue: false, dueSoon: false, allowedActions: [], version: 1,
       submission: status === 'PENDING_REVIEW' || status === 'DONE' ? { note: 'Đã gửi sản phẩm để nghiệm thu.', attachments: [], submittedAt: vnDayAt(-1, 17) } : null,
@@ -273,6 +273,22 @@ function tally(rows: AttendanceRow[]) {
 }
 
 /** Handler riêng của Người 2: không trộn dữ liệu hoặc sửa handler nền tảng. */
+function contributionsIn(userId: string, clubId: string, range: { from: string; to: string }): ContributionRecord[] {
+  return db().contributions.filter((r) => r.person.id === userId && r.clubId === clubId && toVnDateKey(r.at) >= range.from && toVnDateKey(r.at) <= range.to)
+    .sort((a, b) => b.at.localeCompare(a.at)).map(({ clubId: _club, ...record }) => record)
+}
+function contributionTotals(records: ContributionRecord[]): Pick<ContributionSummary, 'total' | 'bySource'> {
+  const totals = new Map<ContributionSource, ContributionSummary['bySource'][number]>()
+  let total = 0
+  for (const record of records) {
+    const row = totals.get(record.source) ?? { source: record.source, points: 0, count: 0 }
+    row.points += record.points
+    row.count++
+    totals.set(record.source, row)
+    total += record.points
+  }
+  return { total, bySource: [...totals.values()] }
+}
 export function dispatchMemberFeatureMock(method: string, path: string, query: URLSearchParams, body: unknown, currentUser: MockUser): unknown | undefined {
   const user = currentUser
   const req = (body ?? {}) as Record<string, unknown>
@@ -366,7 +382,7 @@ export function dispatchMemberFeatureMock(method: string, path: string, query: U
       if (reg) relations.push(reg.status === 'WAITLISTED' ? 'WAITLISTED' : 'REGISTERED')
       else if ((active || (staff && !currentMember(user.id, d.clubId))) && canRegister(a)) relations.push('OPEN')
       if (a.type === 'EVENT' && relations.length === 0) continue
-      const item: CalendarItem = { type: a.type, id: d.id, clubId: d.clubId, clubName: clubName(d.clubId), title: a.type === 'SESSION' ? a.detail.title : a.detail.name, startAt: d.startAt, endAt: d.endAt, location: d.location ?? 'Trực tuyến', cancelled: isCancelled(a), relations }
+      const item: CalendarItem = { type: a.type, id: d.id, clubId: d.clubId, clubName: clubName(d.clubId), title: a.type === 'SESSION' ? a.detail.title : a.detail.name, startAt: d.startAt, endAt: d.endAt, location: d.location ?? '', cancelled: isCancelled(a), relations }
       if (toVnDateKey(d.startAt) <= to && toVnDateKey(new Date(Date.parse(d.endAt) - 1)) >= from) items.push(item)
     }
     return { from, to, items: items.sort((a, b) => a.startAt.localeCompare(b.startAt)), clubs: mockDb.clubs.filter((c) => currentMember(user.id, c.id)).map((c) => ({ id: c.id, name: c.name })) }
@@ -440,25 +456,15 @@ export function dispatchMemberFeatureMock(method: string, path: string, query: U
       doneLate: tasks.filter((t) => t.status === 'DONE' && t.completedAt && within(t.completedAt) && t.completedAt > t.dueAt).length,
       open: tasks.filter((t) => !['DONE', 'CANCELLED'].includes(t.status)).length,
       overdue: tasks.filter((t) => !['DONE', 'CANCELLED'].includes(t.status) && !future(t.dueAt)).length,
-    }, dues: db().dues.filter((d) => d.userId === user.id && d.campaign.clubId === clubId && within(d.campaign.dueOn)).map((d) => ({ campaignId: d.campaign.id, name: d.campaign.name, dueOn: d.campaign.dueOn, amountDue: d.amountDue, paid: d.paidAmount, status: d.status })) }
+    }, dues: db().dues.filter((d) => d.userId === user.id && d.campaign.clubId === clubId && within(d.campaign.dueOn)).map((d) => ({ campaignId: d.campaign.id, name: d.campaign.name, dueOn: d.campaign.dueOn, amountDue: d.amountDue, paid: d.paidAmount, status: d.status })), contribution: contributionTotals(contributionsIn(user.id, clubId, range)) }
   }
   if (method === 'GET' && path === '/me/contributions') {
     const clubId = query.get('clubId') ?? ''
     if (!clubId) fail(400, 'VALIDATION', 'Thiếu mã CLB.')
     assertClub(user, clubId)
     const range = reportRange(query)
-    const records = db().contributions.filter((r) => r.person.id === user.id && r.clubId === clubId && toVnDateKey(r.at) >= range.from && toVnDateKey(r.at) <= range.to)
-      .sort((a, b) => b.at.localeCompare(a.at)).map(({ clubId: _club, ...record }) => record)
-    const totals = new Map<ContributionSource, ContributionSummary['bySource'][number]>()
-    let total = 0
-    for (const record of records) {
-      const row = totals.get(record.source) ?? { source: record.source, points: 0, count: 0 }
-      row.points += record.points
-      row.count++
-      totals.set(record.source, row)
-      total += record.points
-    }
-    return { person: person(user.id), range, total, bySource: [...totals.values()], records } satisfies ContributionSummary
+    const records = contributionsIn(user.id, clubId, range)
+    return { person: person(user.id), range, ...contributionTotals(records), records } satisfies ContributionSummary
   }
   return undefined
 }

@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router'
 import { CheckSquare } from 'lucide-react-native'
 import { useEffect, useState } from 'react'
 import { Text, View } from 'react-native'
+import { blockingError } from '@/api/apiError'
 import { useSession } from '@/features/club/viewModel/ClubContext'
 import { formatDateTime } from '@/shared/format/formatDate'
 import { toggleValue } from '@/shared/lib/toggleValue'
@@ -13,7 +14,7 @@ import { ClubBannerHeader } from '@/shared/ui/ClubBannerHeader'
 import { FilterBar, FilterGroup, FilterSheet } from '@/shared/ui/FilterSheet'
 import { LoadMoreFooter, SearchInput } from '@/shared/ui/ListControls'
 import { ScreenContainer } from '@/shared/ui/ScreenContainer'
-import { EmptyState, ErrorState, LoadingBlock } from '@/shared/ui/StateViews'
+import { EmptyState, ErrorState, LoadingBlock, RefreshNotice } from '@/shared/ui/StateViews'
 import { taskRepository } from '../model/taskRepository'
 import type { TaskPriority, TaskQuery, TaskStatus } from '../model/taskTypes'
 import { taskPriorities, taskStatuses } from '../viewModel/taskDisplay'
@@ -51,7 +52,8 @@ function TasksContent() {
       <FilterBar activeCount={activeCount} onOpen={() => setFilterOpen(true)}>
         <SearchInput value={keyword} onChangeText={setKeyword} placeholder="Tìm công việc…" />
       </FilterBar>
-      {list.isPending ? <LoadingBlock /> : list.error ? <ErrorState error={list.error} onRetry={() => { void list.refetch() }} /> : <>
+      <RefreshNotice query={list} />
+      {list.isPending ? <LoadingBlock /> : blockingError(list) || !list.data ? <ErrorState error={list.error} onRetry={() => { void list.refetch() }} /> : <>
         {list.data.content.length === 0 && <EmptyState icon={CheckSquare} title="Không có công việc phù hợp" description="Thử bỏ bớt bộ lọc hoặc tìm bằng từ khóa khác." />}
         {list.data.content.map((task) => <Card key={task.id} className="gap-2" onPress={() => router.push({ pathname: '/tasks/[id]', params: { id: task.id, clubId: task.clubId } })}>
           <View className="flex-row flex-wrap gap-2"><Badge label={taskStatuses[task.status].label} tone={taskStatuses[task.status].tone} /><Badge label={taskPriorities[task.priority].label} tone={taskPriorities[task.priority].tone} />{task.overdue && <Badge label="Quá hạn" tone="danger" />}{task.dueSoon && <Badge label="Sắp đến hạn" tone="warning" />}</View>

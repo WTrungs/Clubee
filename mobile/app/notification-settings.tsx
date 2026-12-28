@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BellRing, Save, Settings } from 'lucide-react-native'
 import { useEffect, useState } from 'react'
 import { Linking, Switch, Text, View } from 'react-native'
-import { getErrorMessage } from '@/api/apiError'
+import { blockingError, getSaveErrorMessage, isVersionConflict } from '@/api/apiError'
 import { notificationRepository } from '@/features/notification/model/notificationRepository'
 import type { NotificationChannelPreference } from '@/features/notification/model/notificationTypes'
 import { notificationCategoryDisplay } from '@/features/notification/viewModel/notificationDisplay'
@@ -54,7 +54,9 @@ export default function NotificationSettingsScreen() {
       toast.success('Đã lưu tùy chọn thông báo.')
     },
     onError: (err) => {
-      toast.error(getErrorMessage(err))
+      toast.error(getSaveErrorMessage(err))
+      // Mất mạng hay lỗi tạm thời thì giữ lựa chọn đang sửa để bấm lưu lại.
+      if (!isVersionConflict(err)) return
       void prefsQuery.refetch()
       setDirty(false)
       setBaseVersion(null)
@@ -107,7 +109,7 @@ export default function NotificationSettingsScreen() {
               {pushStatus.note}
             </Text>
           )}
-          {pushStatus && !pushStatus.granted && (
+          {pushStatus?.permissionDenied && (
             <Button
               size="sm"
               variant="outline"
@@ -121,7 +123,7 @@ export default function NotificationSettingsScreen() {
 
         {prefsQuery.isPending ? (
           <LoadingBlock label="Đang tải tùy chọn…" />
-        ) : prefsQuery.error ? (
+        ) : blockingError(prefsQuery) ? (
           <ErrorState error={prefsQuery.error} onRetry={() => void prefsQuery.refetch()} />
         ) : (
           <View className="gap-2.5">

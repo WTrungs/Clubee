@@ -14,11 +14,13 @@ import {
   type ForgotPasswordValues,
   type ResetPasswordValues,
 } from '@/features/account/viewModel/accountSchemas'
+import { extractToken } from '@/shared/lib/extractToken'
 import { useAppTheme } from '@/shared/theme/ThemeProvider'
 import { Button } from '@/shared/ui/Button'
 import { Card } from '@/shared/ui/Card'
 import { FormAlert, FormField, Input, PasswordInput } from '@/shared/ui/Input'
 import { ScreenContainer } from '@/shared/ui/ScreenContainer'
+import { ThemeToggle } from '@/shared/ui/ThemeToggle'
 import { useToast } from '@/shared/ui/ToastProvider'
 
 /** FR-ACC-03: Quên mật khẩu (gửi liên kết đặt lại 30 phút + đặt mật khẩu mới). */
@@ -28,7 +30,8 @@ export default function ForgotPasswordScreen() {
   const toast = useToast()
   const [step, setStep] = useState<'request' | 'sent' | 'reset'>('request')
   const [sentEmail, setSentEmail] = useState('')
-  const [resetToken, setResetToken] = useState('demo-reset-valid')
+  const [resetLink, setResetLink] = useState(USE_MOCK ? 'demo-reset-valid' : '')
+  const resetToken = extractToken(resetLink)
 
   const reqForm = useForm<ForgotPasswordValues>({
     resolver: zodResolver(forgotPasswordSchema),
@@ -49,22 +52,31 @@ export default function ForgotPasswordScreen() {
   })
 
   const completeReset = useMutation({
-    mutationFn: (v: ResetPasswordValues) => accountRepository.completePasswordReset(resetToken.trim(), { newPassword: v.newPassword }),
+    mutationFn: (v: ResetPasswordValues) => accountRepository.completePasswordReset(resetToken, { newPassword: v.newPassword }),
     onSuccess: () => {
       toast.success('Đã đặt lại mật khẩu mới. Hãy đăng nhập lại.')
       router.replace('/(auth)/login')
     },
   })
 
+  const goBack = () => {
+    if (step === 'reset') setStep('request')
+    else if (router.canGoBack()) router.back()
+    else router.replace('/(auth)/login')
+  }
+
   return (
     <ScreenContainer keyboard edges={['top', 'bottom', 'left', 'right']}>
       <View className="gap-4 pb-6">
-        <Pressable onPress={() => router.back()} className="flex-row items-center gap-1.5 self-start py-1" hitSlop={8}>
-          <ArrowLeft size={18} color={colors.primary} />
-          <Text className="font-semibold text-sm" style={{ color: colors.primary }}>
-            Quay lại
-          </Text>
-        </Pressable>
+        <View className="flex-row items-center justify-between">
+          <Pressable onPress={goBack} className="flex-row items-center gap-1.5 py-1" hitSlop={8}>
+            <ArrowLeft size={18} color={colors.primary} />
+            <Text className="font-semibold text-sm" style={{ color: colors.primary }}>
+              Quay lại
+            </Text>
+          </Pressable>
+          <ThemeToggle />
+        </View>
 
         {step === 'request' && (
           <>
@@ -99,6 +111,9 @@ export default function ForgotPasswordScreen() {
               <Button size="lg" fullWidth loading={sendReq.isPending} onPress={reqForm.handleSubmit((v) => sendReq.mutate(v))}>
                 Gửi liên kết đặt lại
               </Button>
+              <Button variant="ghost" fullWidth onPress={() => setStep('reset')}>
+                Tôi đã có liên kết đặt lại
+              </Button>
             </Card>
           </>
         )}
@@ -123,17 +138,14 @@ export default function ForgotPasswordScreen() {
             <Text className="font-sans text-sm text-center leading-5" style={{ color: colors.mutedForeground }}>
               Nếu email <Text className="font-semibold">{sentEmail}</Text> có tài khoản trên Clubee, bạn sẽ nhận được liên kết đặt lại mật khẩu có hạn 30 phút.
             </Text>
-            {USE_MOCK && (
-              <Button
-                variant="secondary"
-                fullWidth
-                leftIcon={<KeyRound size={16} color={colors.foreground} />}
-                onPress={() => setStep('reset')}
-              >
-                Mở form đặt mật khẩu mới (Demo)
-              </Button>
-            )}
-            <Button fullWidth onPress={() => router.replace('/(auth)/login')}>
+            <Button
+              fullWidth
+              leftIcon={<KeyRound size={16} color={colors.primaryForeground} />}
+              onPress={() => setStep('reset')}
+            >
+              Dán liên kết, đặt mật khẩu mới
+            </Button>
+            <Button fullWidth variant="ghost" onPress={() => router.replace('/(auth)/login')}>
               Về trang đăng nhập
             </Button>
           </Card>
@@ -150,8 +162,14 @@ export default function ForgotPasswordScreen() {
               </Text>
             </View>
             <Card className="gap-4">
-              <FormField label="Mã đặt lại (từ liên kết email)" required>
-                <Input value={resetToken} onChangeText={setResetToken} autoCapitalize="none" />
+              <FormField label="Liên kết đặt lại mật khẩu" required hint="Sao chép liên kết trong email rồi dán vào đây.">
+                <Input
+                  placeholder="https://…/reset-password?token=…"
+                  value={resetLink}
+                  onChangeText={setResetLink}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                />
               </FormField>
               <Controller
                 control={resetForm.control}
@@ -184,7 +202,7 @@ export default function ForgotPasswordScreen() {
                 )}
               />
               <FormAlert message={completeReset.error ? getErrorMessage(completeReset.error) : null} />
-              <Button size="lg" fullWidth loading={completeReset.isPending} onPress={resetForm.handleSubmit((v) => completeReset.mutate(v))}>
+              <Button size="lg" fullWidth disabled={resetToken === ''} loading={completeReset.isPending} onPress={resetForm.handleSubmit((v) => completeReset.mutate(v))}>
                 Lưu mật khẩu mới
               </Button>
             </Card>
