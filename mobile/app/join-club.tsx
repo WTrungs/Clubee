@@ -68,6 +68,7 @@ export default function JoinClubScreen() {
       setIntro('')
       setStudentId('')
       setFieldErr({})
+      submitJoin.reset()
     },
     onError: (err) => toast.error(getErrorMessage(err)),
   })
