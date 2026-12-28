@@ -18,11 +18,16 @@ interface ToastApi {
   info: (message: string) => void
 }
 
+interface ToastState {
+  toast: ToastItem | null
+  dismiss: () => void
+}
+
 const ToastContext = createContext<ToastApi | null>(null)
+/** Tách khỏi ToastContext để màn hình chỉ gọi toast không phải vẽ lại khi toast hiện hoặc tắt. */
+const ToastStateContext = createContext<ToastState | null>(null)
 
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const insets = useSafeAreaInsets()
-  const { colors } = useAppTheme()
   const [toast, setToast] = useState<ToastItem | null>(null)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const idRef = useRef(0)
@@ -47,52 +52,68 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     [show],
   )
 
-  const palette =
-    toast?.tone === 'success'
-      ? colors.status.success
-      : toast?.tone === 'error'
-        ? colors.status.danger
-        : colors.status.info
-
-  const Icon = toast?.tone === 'success' ? CheckCircle2 : toast?.tone === 'error' ? XCircle : Info
+  const dismiss = useCallback(() => setToast(null), [])
+  const state = useMemo<ToastState>(() => ({ toast, dismiss }), [toast, dismiss])
 
   return (
     <ToastContext.Provider value={api}>
-      {children}
-      {toast && (
-        <View
-          pointerEvents="box-none"
-          style={{ position: 'absolute', left: 16, right: 16, top: insets.top + 10, zIndex: 100 }}
-        >
-          <Pressable
-            onPress={() => setToast(null)}
-            style={{
-              backgroundColor: colors.card,
-              borderColor: palette.fg,
-              borderWidth: 1,
-              borderRadius: 14,
-              paddingHorizontal: 14,
-              paddingVertical: 12,
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 10,
-              elevation: 6,
-            }}
-            accessibilityRole="alert"
-          >
-            <Icon size={18} color={palette.fg} />
-            <Text
-              className="flex-1 font-medium text-sm"
-              style={{ color: colors.foreground }}
-              maxFontSizeMultiplier={1.3}
-            >
-              {toast.message}
-            </Text>
-          </Pressable>
-        </View>
-      )}
+      <ToastStateContext.Provider value={state}>
+        {children}
+        <ToastViewport />
+      </ToastStateContext.Provider>
     </ToastContext.Provider>
   )
+}
+
+/** Chỗ vẽ toast đang hiện, nằm sát mép trên của khung chứa nó. */
+function ToastViewport() {
+  const insets = useSafeAreaInsets()
+  const { colors } = useAppTheme()
+  const { toast, dismiss } = useToastState()
+  if (!toast) return null
+
+  const palette =
+    toast.tone === 'success' ? colors.status.success : toast.tone === 'error' ? colors.status.danger : colors.status.info
+  const Icon = toast.tone === 'success' ? CheckCircle2 : toast.tone === 'error' ? XCircle : Info
+
+  return (
+    <View
+      pointerEvents="box-none"
+      style={{ position: 'absolute', left: 16, right: 16, top: insets.top + 10, zIndex: 100 }}
+    >
+      <Pressable
+        onPress={dismiss}
+        style={{
+          backgroundColor: colors.card,
+          borderColor: palette.fg,
+          borderWidth: 1,
+          borderRadius: 14,
+          paddingHorizontal: 14,
+          paddingVertical: 12,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 10,
+          elevation: 6,
+        }}
+        accessibilityRole="alert"
+      >
+        <Icon size={18} color={palette.fg} />
+        <Text
+          className="flex-1 font-medium text-sm"
+          style={{ color: colors.foreground }}
+          maxFontSizeMultiplier={1.3}
+        >
+          {toast.message}
+        </Text>
+      </Pressable>
+    </View>
+  )
+}
+
+function useToastState(): ToastState {
+  const ctx = useContext(ToastStateContext)
+  if (!ctx) throw new Error('ToastViewport must be used inside ToastProvider')
+  return ctx
 }
 
 export function useToast(): ToastApi {
