@@ -34,6 +34,7 @@ Quét mã QR trên terminal bằng **Expo Go** (Android):
 |---|---|
 | `npm run start` | Khởi chạy Expo Dev Server |
 | `npm run typecheck` | Kiểm tra TypeScript strict (`tsc --noEmit`) |
+| `npm test` | Chạy mọi kiểm thử trong `tests/` (Node test runner, không thêm thư viện) |
 | `npm run test:member` | Kiểm thử nghiệp vụ và tích hợp mock của phần Người 2 (Node test runner, không thêm thư viện) |
 | `npm run export:android` | Đóng gói thử bundle Android (kiểm tra Babel + NativeWind + Expo Router) |
 
@@ -105,7 +106,7 @@ mobile/
 
 ### Kiểm tra trước PR
 
-Chạy trong `mobile/`: `npm run typecheck`, `npm run test:member`, `npm run export:android`.
+Chạy trong `mobile/`: `npm run typecheck`, `npm test`, `npm run export:android`.
 
 Đã kiểm tra bản web preview ở 360 px cho đăng ký danh sách chờ, tìm không dấu, nộp việc, báo cáo, điểm, lịch sử CLB đã rời và giao diện sáng/tối. Vẫn cần kiểm tra trên **Android thật**: bàn phím không che nút của form xin vắng/nộp việc/bình luận; chọn tệp đúng/sai định dạng và giới hạn 15 MB; đổi CLB/đổi tài khoản; camera QR và push của nền tảng. Chưa tạo PR hoặc xác nhận nghiệm thu trên thiết bị thật.
 

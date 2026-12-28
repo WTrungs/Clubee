@@ -1,29 +1,15 @@
 // Chạy bằng node --test tests/memberFeatures.test.cjs; dùng TypeScript đã có sẵn.
 const { test, beforeEach, afterEach, mock } = require('node:test')
 const assert = require('node:assert/strict')
-const fs = require('node:fs')
-const path = require('node:path')
-const vm = require('node:vm')
-const ts = require('typescript')
-const src = path.resolve(__dirname, '../src')
-const modules = new Map()
-function load(file) {
-  const full = `${file.replace(/\.ts$/, '')}.ts`
-  if (modules.has(full)) return modules.get(full).exports
-  const module = { exports: {} }
-  modules.set(full, module)
-  const code = ts.transpileModule(fs.readFileSync(full, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
-  vm.runInThisContext(`(function(require,module,exports){${code}\n})`, { filename: full })((id) => load(id.startsWith('@/') ? path.join(src, id.slice(2)) : path.resolve(path.dirname(full), id)), module, module.exports)
-  return module.exports
-}
-const { dispatchMemberFeatureMock: dispatch, resetMemberFeaturesMock } = load(path.join(src, 'api/mocks/memberFeaturesMock'))
-const { mockDb, createMockDb } = load(path.join(src, 'api/mocks/mockDb'))
-const { ApiError } = load(path.join(src, 'api/apiError'))
-const { monthDays, occursOn, shiftMonth } = load(path.join(src, 'features/schedule/viewModel/calendarDisplay'))
-const { validateUploadFile } = load(path.join(src, 'shared/lib/validateUploadFile'))
-const { mockDispatch } = load(path.join(src, 'api/mocks/mockRouter'))
-const { toggleValue } = load(path.join(src, 'shared/lib/toggleValue'))
-const { parseCustomPeriod, periodOptionsOf, resolvePeriodOption } = load(path.join(src, 'features/report/viewModel/periodFilter'))
+const { loadSrc } = require('./loadTs.cjs')
+const { dispatchMemberFeatureMock: dispatch, resetMemberFeaturesMock } = loadSrc('api/mocks/memberFeaturesMock')
+const { mockDb, createMockDb } = loadSrc('api/mocks/mockDb')
+const { ApiError } = loadSrc('api/apiError')
+const { monthDays, occursOn, shiftMonth } = loadSrc('features/schedule/viewModel/calendarDisplay')
+const { validateUploadFile } = loadSrc('shared/lib/validateUploadFile')
+const { mockDispatch } = loadSrc('api/mocks/mockRouter')
+const { toggleValue } = loadSrc('shared/lib/toggleValue')
+const { parseCustomPeriod, periodOptionsOf, resolvePeriodOption } = loadSrc('features/report/viewModel/periodFilter')
 function call(userId, method, url, body) {
   const [pathname, query] = url.split('?')
   const user = mockDb.users.find((u) => u.id === userId)
@@ -189,7 +175,7 @@ test('BR-MEM-05: tạm nghỉ vẫn xem khoản đóng và việc cũ, không đ
   assert.ok(!calendar.items.some((item) => item.relations.includes('OPEN') || item.relations.includes('AUDIENCE')))
 })
 test('lọc lịch sử đầy đủ qua phân trang, không bỏ sót trang sau', async () => {
-  const { collectPageContent } = load(path.join(src, 'api/pagination'))
+  const { collectPageContent } = loadSrc('api/pagination')
   const seen = []
   const rows = await collectPageContent({ content: ['a'], page: 0, size: 1, totalPages: 3, totalElements: 3 }, async (page) => {
     seen.push(page)
