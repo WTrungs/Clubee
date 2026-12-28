@@ -3,17 +3,19 @@ import { useLocalSearchParams, useRouter } from 'expo-router'
 import { Bell, ExternalLink, Pin } from 'lucide-react-native'
 import { useEffect, useState } from 'react'
 import { Text, View } from 'react-native'
-import { getErrorMessage } from '@/api/apiError'
+import { blockingError, getErrorMessage } from '@/api/apiError'
+import { USE_MOCK } from '@/api/config'
 import { useSession } from '@/features/club/viewModel/ClubContext'
 import { notificationRepository } from '@/features/notification/model/notificationRepository'
 import type { NotificationCategory, NotificationSummary } from '@/features/notification/model/notificationTypes'
 import { NOTIFICATION_CATEGORIES, notificationCategoryDisplay } from '@/features/notification/viewModel/notificationDisplay'
 import {
-  checkNotificationAccess,
+  checkFreshNotificationAccess,
   resolveNotificationRoute,
   triggerDemoPushNotification,
 } from '@/features/notification/viewModel/pushService'
 import { formatDateTime } from '@/shared/format/formatDate'
+import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue'
 import { useAppTheme } from '@/shared/theme/ThemeProvider'
 import { Badge } from '@/shared/ui/Badge'
 import { BottomSheet } from '@/shared/ui/BottomSheet'
@@ -22,7 +24,7 @@ import { Card } from '@/shared/ui/Card'
 import { FilterBar, FilterGroup, FilterSheet } from '@/shared/ui/FilterSheet'
 import { LoadMoreFooter, SearchInput } from '@/shared/ui/ListControls'
 import { ScreenContainer } from '@/shared/ui/ScreenContainer'
-import { EmptyState, ErrorState, LoadingBlock } from '@/shared/ui/StateViews'
+import { EmptyState, ErrorState, LoadingBlock, RefreshNotice } from '@/shared/ui/StateViews'
 import { useToast } from '@/shared/ui/ToastProvider'
 
 const readOptions = [
@@ -39,7 +41,7 @@ const categoryOptions: Array<{ value: NotificationCategory | 'ALL'; label: strin
 export default function NotificationsScreen() {
   const { open: openParam } = useLocalSearchParams<{ open?: string }>()
   const { colors } = useAppTheme()
-  const { user, selectClub, selectStaffEvent } = useSession()
+  const { user, selectClub, selectStaffEvent, refreshSession } = useSession()
   const router = useRouter()
   const toast = useToast()
   const queryClient = useQueryClient()
@@ -55,13 +57,14 @@ export default function NotificationsScreen() {
     if (openParam) setOpenedId(openParam)
   }, [openParam])
 
+  const search = useDebouncedValue(keyword.trim())
   const listQuery = useQuery({
-    queryKey: ['notifications', 'list', { category, unreadOnly, keyword: keyword.trim(), page }],
+    queryKey: ['notifications', 'list', { category, unreadOnly, search, page }],
     queryFn: () =>
       notificationRepository.list({
         category,
         unread: unreadOnly,
-        q: keyword.trim() || undefined,
+        q: search || undefined,
         page,
         size: 20,
       }),
@@ -71,15 +74,24 @@ export default function NotificationsScreen() {
     queryKey: ['notifications', 'detail', openedId],
     queryFn: () => notificationRepository.get(openedId ?? ''),
     enabled: openedId !== null,
+    // Quyền xem có thể đã đổi, nên lần nào mở cũng hỏi lại máy chủ (BR-SEC-02).
+    staleTime: 0,
+    gcTime: 0,
   })
 
+  const { mutate: markRead } = useMutation({
+    mutationFn: notificationRepository.markRead,
+    onSuccess: () => {
+      for (const part of ['list', 'unreadCount', 'recent']) {
+        void queryClient.invalidateQueries({ queryKey: ['notifications', part] })
+      }
+    },
+  })
+
+  const unreadDetailId = detailQuery.data?.readAt === null ? detailQuery.data.id : null
   useEffect(() => {
-    if (detailQuery.data) {
-      void queryClient.invalidateQueries({ queryKey: ['notifications', 'list'] })
-      void queryClient.invalidateQueries({ queryKey: ['notifications', 'unreadCount'] })
-      void queryClient.invalidateQueries({ queryKey: ['notifications', 'recent'] })
-    }
-  }, [detailQuery.data, queryClient])
+    if (unreadDetailId) markRead(unreadDetailId)
+  }, [unreadDetailId, markRead])
 
   const markAll = useMutation({
     mutationFn: notificationRepository.markAllRead,
@@ -103,6 +115,20 @@ export default function NotificationsScreen() {
       toast.error(res.message)
     }
   }
+
+  const openTarget = useMutation({
+    mutationFn: () => checkFreshNotificationAccess(detailQuery.data?.target ?? null, user, refreshSession),
+    onSuccess: (access) => {
+      if (!access.allowed) {
+        toast.error(access.reason)
+        return
+      }
+      if (access.switchClubId) selectClub(access.switchClubId)
+      else if (access.switchStaffEventId) selectStaffEvent(access.switchStaffEventId)
+      setOpenedId(null)
+      router.push(access.route)
+    },
+  })
 
   const rows = listQuery.data?.content ?? []
   const detail = detailQuery.data ?? null
@@ -133,11 +159,13 @@ export default function NotificationsScreen() {
               Đọc tất cả
             </Button>
           </View>
-          <View className="flex-1">
-            <Button size="sm" variant="outline" fullWidth onPress={() => void sendTestPush()}>
-              Thử Push
-            </Button>
-          </View>
+          {USE_MOCK && (
+            <View className="flex-1">
+              <Button size="sm" variant="outline" fullWidth onPress={() => void sendTestPush()}>
+                Thử Push
+              </Button>
+            </View>
+          )}
           <View className="flex-1">
             <Button size="sm" variant="outline" fullWidth onPress={() => router.push('/notification-settings')}>
               Tùy chọn
@@ -145,9 +173,10 @@ export default function NotificationsScreen() {
           </View>
         </View>
 
+        <RefreshNotice query={listQuery} />
         {listQuery.isPending ? (
           <LoadingBlock label="Đang tải thông báo…" />
-        ) : listQuery.error ? (
+        ) : blockingError(listQuery) ? (
           <ErrorState error={listQuery.error} onRetry={() => void listQuery.refetch()} />
         ) : rows.length === 0 ? (
           <EmptyState
@@ -192,17 +221,17 @@ export default function NotificationsScreen() {
                 </Card>
               )
             })}
-            {listQuery.data && (
-              <LoadMoreFooter
-                page={listQuery.data.page}
-                totalPages={listQuery.data.totalPages}
-                totalElements={listQuery.data.totalElements}
-                loading={listQuery.isFetching}
-                onPrevPage={() => setPage((p) => Math.max(0, p - 1))}
-                onLoadMore={() => setPage((p) => p + 1)}
-              />
-            )}
           </View>
+        )}
+        {listQuery.data && (
+          <LoadMoreFooter
+            page={listQuery.data.page}
+            totalPages={listQuery.data.totalPages}
+            totalElements={listQuery.data.totalElements}
+            loading={listQuery.isFetching}
+            onPrevPage={() => setPage((p) => Math.max(0, p - 1))}
+            onLoadMore={() => setPage((p) => p + 1)}
+          />
         )}
       </View>
 
@@ -246,17 +275,8 @@ export default function NotificationsScreen() {
             <Button
               fullWidth
               rightIcon={<ExternalLink size={16} color={colors.primaryForeground} />}
-              onPress={() => {
-                const access = checkNotificationAccess(detail?.target ?? null, user)
-                if (!access.allowed) {
-                  toast.error(access.reason)
-                  return
-                }
-                if (access.switchClubId) selectClub(access.switchClubId)
-                else if (access.switchStaffEventId) selectStaffEvent(access.switchStaffEventId)
-                setOpenedId(null)
-                router.push(access.route)
-              }}
+              loading={openTarget.isPending}
+              onPress={() => openTarget.mutate()}
             >
               Mở màn hình liên quan
             </Button>

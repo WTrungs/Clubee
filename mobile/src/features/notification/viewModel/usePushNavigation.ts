@@ -5,12 +5,12 @@ import { Platform } from 'react-native'
 import { useSession } from '@/features/club/viewModel/ClubContext'
 import { useToast } from '@/shared/ui/ToastProvider'
 import type { NotificationTarget } from '../model/notificationTypes'
-import { checkNotificationAccess } from './pushService'
+import { checkFreshNotificationAccess } from './pushService'
 import { createPushResponseGate } from './responseGate'
 
 /** FR-NOT-04 & BR-SEC-02: bấm thông báo đẩy thì kiểm tra quyền rồi mở màn hình đích, mỗi lượt bấm đúng một lần. */
 export function usePushNavigation(): void {
-  const { user, selectClub, selectStaffEvent } = useSession()
+  const { user, selectClub, selectStaffEvent, refreshSession } = useSession()
   const router = useRouter()
   const toast = useToast()
   const [passGate] = useState(createPushResponseGate)
@@ -26,12 +26,13 @@ export function usePushNavigation(): void {
     if (!userId || Platform.OS === 'web') return
     let active = true
 
-    const openTarget = (response: Notifications.NotificationResponse | null) => {
+    const openTarget = async (response: Notifications.NotificationResponse | null) => {
       if (!active || !response || !passGate(response)) return
       // Xóa lượt bấm đã xử lý, nếu không lần mở app hoặc đăng nhập sau sẽ nhảy lại màn hình cũ.
       void Notifications.clearLastNotificationResponseAsync().catch(() => {})
       const data = response.notification.request.content.data as { target?: NotificationTarget } | undefined
-      const access = checkNotificationAccess(data?.target ?? null, userRef.current)
+      const access = await checkFreshNotificationAccess(data?.target ?? null, userRef.current, refreshSession)
+      if (!active) return
       if (!access.allowed) {
         toast.error(access.reason)
         return
@@ -42,10 +43,10 @@ export function usePushNavigation(): void {
     }
 
     void Notifications.getLastNotificationResponseAsync().then(openTarget).catch(() => {})
-    const sub = Notifications.addNotificationResponseReceivedListener(openTarget)
+    const sub = Notifications.addNotificationResponseReceivedListener((response) => void openTarget(response))
     return () => {
       active = false
       sub.remove()
     }
-  }, [userId, passGate, router, selectClub, selectStaffEvent, toast])
+  }, [userId, passGate, router, selectClub, selectStaffEvent, refreshSession, toast])
 }

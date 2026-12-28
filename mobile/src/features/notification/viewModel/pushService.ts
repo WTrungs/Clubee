@@ -3,6 +3,8 @@ import * as Device from 'expo-device'
 import * as Notifications from 'expo-notifications'
 import type { Href } from 'expo-router'
 import { Platform } from 'react-native'
+import { getErrorMessage } from '@/api/apiError'
+import { USE_MOCK } from '@/api/config'
 import type { CurrentUser } from '@/features/account/model/accountTypes'
 import { notificationRepository } from '../model/notificationRepository'
 import type { NotificationCategory, NotificationTarget } from '../model/notificationTypes'
@@ -33,7 +35,8 @@ export function checkNotificationAccess(
   }
 
   const membership = user.memberships.find((m) => m.clubId === target.clubId)
-  if (membership) {
+  // Chờ duyệt thì chỉ mở được màn hình tư cách, nơi báo yêu cầu đang chờ.
+  if (membership && (membership.memberStatus !== 'PENDING' || target.type === 'CLUB')) {
     return { allowed: true, route, switchClubId: membership.clubId }
   }
 
@@ -44,8 +47,22 @@ export function checkNotificationAccess(
 
   return {
     allowed: false,
-    reason: 'Bạn không còn quyền truy cập nội dung thuộc CLB này.',
+    reason: membership
+      ? 'Yêu cầu gia nhập CLB này đang chờ duyệt nên bạn chưa xem được nội dung.'
+      : 'Bạn không còn quyền truy cập nội dung thuộc CLB này.',
   }
+}
+
+/** Vừa được duyệt vào CLB hay thêm vào BTC thì máy này chưa kịp biết, nên hỏi lại máy chủ trước khi từ chối. */
+export async function checkFreshNotificationAccess(
+  target: NotificationTarget | null,
+  user: CurrentUser | null,
+  refreshSession: () => Promise<CurrentUser | null>,
+): Promise<NotificationAccessResult> {
+  const access = checkNotificationAccess(target, user)
+  if (!user || !target || !resolveNotificationRoute(target)) return access
+  const awaitingApproval = user.memberships.some((m) => m.clubId === target.clubId && m.memberStatus === 'PENDING')
+  return access.allowed && !awaitingApproval ? access : checkNotificationAccess(target, await refreshSession())
 }
 
 /** Ánh xạ trang đích khi bấm thông báo trong app hoặc bấm Push FCM (FR-NOT-03, FR-NOT-04, BR-SEC-02). */
@@ -99,13 +116,14 @@ export function configureForegroundNotifications(): void {
 
 export interface PushRegistrationState {
   granted: boolean
-  token: string | null
+  /** Người dùng chưa cho quyền thông báo, mở Cài đặt Android mới bật được. */
+  permissionDenied: boolean
   note: string
 }
 
 /**
  * FR-NOT-04 (IF-04): xin quyền thông báo trên Android 13+, tạo kênh FCM và đăng ký token thiết bị với máy chủ.
- * Chạy an toàn cả trên Expo Go (mock), Web preview lẫn bản APK dev client (FCM thật).
+ * Expo Go không cấp được mã thiết bị thật nên không đăng ký với máy chủ, chỉ bản APK mới đăng ký.
  */
 const ANDROID_CHANNEL_ID = 'clubee-alerts'
 
@@ -123,56 +141,39 @@ async function ensureAndroidChannel(): Promise<void> {
 }
 
 export async function registerAndroidPushToken(): Promise<PushRegistrationState> {
-  if (Platform.OS === 'web') {
-    return { granted: false, token: null, note: 'Push FCM chỉ hoạt động trên ứng dụng Android.' }
-  }
+  const off = (note: string, permissionDenied = false): PushRegistrationState => ({ granted: false, permissionDenied, note })
+  if (Platform.OS === 'web') return off('Thông báo đẩy chỉ hoạt động trên ứng dụng Android.')
 
   try {
     await ensureAndroidChannel()
 
     const existing = await Notifications.getPermissionsAsync()
-    let finalStatus = existing.status
-    if (finalStatus !== 'granted') {
-      const asked = await Notifications.requestPermissionsAsync()
-      finalStatus = asked.status
-    }
-    if (finalStatus !== 'granted') {
-      return {
-        granted: false,
-        token: null,
-        note: 'Chưa cấp quyền thông báo cho Expo Go / Clubee. Mở Cài đặt Android → Ứng dụng → Expo Go → Thông báo để bật.',
-      }
+    const status = existing.status === 'granted' ? existing.status : (await Notifications.requestPermissionsAsync()).status
+    if (status !== 'granted') {
+      return off('Chưa cấp quyền thông báo. Mở Cài đặt Android → Ứng dụng → Expo Go / Clubee → Thông báo để bật.', true)
     }
 
-    const isExpoGo = Constants.appOwnership === 'expo'
-    if (!Device.isDevice || isExpoGo) {
-      const fallback = isExpoGo ? 'expo-go-local-demo-token' : 'android-emulator-fcm-demo-token'
-      await notificationRepository.registerDeviceToken({ token: fallback, platform: 'ANDROID' }).catch(() => {})
-      return {
-        granted: true,
-        token: fallback,
-        note: isExpoGo
-          ? 'Đang chạy trên Expo Go: hỗ trợ thử thông báo đẩy cục bộ; bản APK có google-services.json sẽ nhận FCM thật.'
-          : 'Đang chạy trên máy ảo: đã bật kênh thông báo cục bộ và đăng ký mã demo.',
-      }
-    }
-
-    const devicePush = await Notifications.getDevicePushTokenAsync()
-    const token = typeof devicePush.data === 'string' ? devicePush.data : JSON.stringify(devicePush.data)
-    await notificationRepository.registerDeviceToken({ token, platform: 'ANDROID' }).catch(() => {})
-    return {
-      granted: true,
-      token,
-      note: 'Đã đăng ký mã thiết bị FCM để nhận thông báo đẩy.',
+    if (Constants.appOwnership === 'expo' || !Device.isDevice) {
+      return USE_MOCK
+        ? { granted: true, permissionDenied: false, note: 'Đang thử thông báo ngay trên máy.' }
+        : off('Expo Go và máy ảo không nhận được thông báo đẩy từ máy chủ, cần cài bản APK. Thông báo vẫn có đủ trong Hộp thông báo.')
     }
   } catch {
-    const fallback = 'android-local-demo-token'
-    await notificationRepository.registerDeviceToken({ token: fallback, platform: 'ANDROID' }).catch(() => {})
-    return {
-      granted: true,
-      token: fallback,
-      note: 'Chưa gắn google-services.json: vẫn dùng được thông báo cục bộ; bản APK cấu hình Firebase sẽ nhận FCM thật.',
-    }
+    return off('Không bật được thông báo trên máy này. Hãy thử mở lại ứng dụng.')
+  }
+
+  let token: string
+  try {
+    const devicePush = await Notifications.getDevicePushTokenAsync()
+    token = typeof devicePush.data === 'string' ? devicePush.data : JSON.stringify(devicePush.data)
+  } catch {
+    return off('Bản cài này chưa cấu hình Firebase nên chưa nhận được thông báo đẩy.')
+  }
+  try {
+    await notificationRepository.registerDeviceToken({ token, platform: 'ANDROID' })
+    return { granted: true, permissionDenied: false, note: 'Đã đăng ký thiết bị nhận thông báo đẩy.' }
+  } catch (error) {
+    return off(`Chưa đăng ký được thiết bị với máy chủ. ${getErrorMessage(error)}`)
   }
 }
 
