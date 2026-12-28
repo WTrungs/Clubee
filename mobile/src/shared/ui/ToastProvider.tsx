@@ -1,7 +1,8 @@
 import { CheckCircle2, Info, XCircle } from 'lucide-react-native'
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { addToastHost, removeToastHost, topToastHost, type ToastHosts } from '@/shared/lib/toastHosts'
 import { useAppTheme } from '@/shared/theme/ThemeProvider'
 
 type ToastTone = 'success' | 'error' | 'info'
@@ -21,6 +22,8 @@ interface ToastApi {
 interface ToastState {
   toast: ToastItem | null
   dismiss: () => void
+  topHost: string | null
+  registerHost: (id: string) => () => void
 }
 
 const ToastContext = createContext<ToastApi | null>(null)
@@ -29,6 +32,7 @@ const ToastStateContext = createContext<ToastState | null>(null)
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<ToastItem | null>(null)
+  const [hosts, setHosts] = useState<ToastHosts>([])
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const idRef = useRef(0)
 
@@ -53,20 +57,36 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   )
 
   const dismiss = useCallback(() => setToast(null), [])
-  const state = useMemo<ToastState>(() => ({ toast, dismiss }), [toast, dismiss])
+  const registerHost = useCallback((id: string) => {
+    setHosts((current) => addToastHost(current, id))
+    return () => setHosts((current) => removeToastHost(current, id))
+  }, [])
+  const topHost = topToastHost(hosts)
+  const state = useMemo<ToastState>(() => ({ toast, dismiss, topHost, registerHost }), [toast, dismiss, topHost, registerHost])
 
   return (
     <ToastContext.Provider value={api}>
       <ToastStateContext.Provider value={state}>
         {children}
-        <ToastViewport />
+        {topHost === null && <ToastCard />}
       </ToastStateContext.Provider>
     </ToastContext.Provider>
   )
 }
 
-/** Chỗ vẽ toast đang hiện, nằm sát mép trên của khung chứa nó. */
-function ToastViewport() {
+/**
+ * Đặt bên trong mỗi Modal để toast hiện trên hộp thoại thay vì bị hộp thoại che.
+ * `active` là trạng thái mở của hộp: đóng thì trả toast về gốc app ngay, không đợi hết hiệu ứng.
+ */
+export function ToastViewport({ active }: { active: boolean }) {
+  const id = useId()
+  const { topHost, registerHost } = useToastState()
+  useEffect(() => (active ? registerHost(id) : undefined), [active, id, registerHost])
+  return topHost === id ? <ToastCard /> : null
+}
+
+/** Thẻ toast đang hiện, nằm sát mép trên của khung chứa nó. */
+function ToastCard() {
   const insets = useSafeAreaInsets()
   const { colors } = useAppTheme()
   const { toast, dismiss } = useToastState()
