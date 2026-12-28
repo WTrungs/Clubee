@@ -39,6 +39,22 @@ function notify(userId: string, clubId: string, category: 'TASK' | 'EVENT' | 'SE
   mockDb.notifications.unshift({ id: nextId('n'), userId, clubId, clubName: clubName(clubId), kind: 'SYSTEM', category, title, body: title, createdAt: nowIso(), readAt: null, sender: null, target: { type, clubId, id }, pinned: false })
 }
 
+interface ClubFinance {
+  /** Mức đóng của một đợt quỹ. */
+  fee: number
+  /** Phần đã nộp của đợt tháng này và đợt học kỳ. */
+  paidRatio: readonly [number, number]
+  pointCount: number
+  pointValue: number
+}
+/** Mỗi CLB có mức quỹ và nhịp hoạt động riêng, để đổi CLB làm việc thì quỹ và điểm cũng đổi theo. */
+const DEFAULT_CLUB_FINANCE: ClubFinance = { fee: 100000, paidRatio: [0.5, 1], pointCount: 18, pointValue: 5 }
+const CLUB_FINANCE: Record<string, ClubFinance> = {
+  'c-guitar': DEFAULT_CLUB_FINANCE,
+  'c-english': { fee: 60000, paidRatio: [1, 0.5], pointCount: 12, pointValue: 4 },
+  'c-volunteer': { fee: 40000, paidRatio: [0, 1], pointCount: 9, pointValue: 6 },
+  'c-photo': { fee: 80000, paidRatio: [1, 1], pointCount: 15, pointValue: 3 },
+}
 function createState() {
   const now = Date.now()
   const activities: Activity[] = []
@@ -107,23 +123,24 @@ function createState() {
   const dues: Array<MyDuesItem & { userId: string }> = []
   const contributions: Array<ContributionRecord & { clubId: string }> = []
   for (const m of mockDb.memberships.filter((row) => ['ACTIVE', 'PROBATION', 'ON_LEAVE'].includes(row.status))) {
+    const { fee, paidRatio, pointCount, pointValue } = CLUB_FINANCE[m.clubId] ?? DEFAULT_CLUB_FINANCE
     for (let i = 0; i < 4; i++) {
-      const amountDue = i === 3 ? 0 : i === 2 ? 50000 : 100000
-      const paidAmount = i === 0 ? 50000 : i === 1 ? 100000 : 0
-      dues.push({ id: `${m.id}-dues-${i}`, userId: m.userId, campaign: { id: `dues-${i}`, clubId: m.clubId, clubName: clubName(m.clubId), name: ['Quỹ sinh hoạt tháng này', 'Quỹ hoạt động học kỳ', 'Quỹ giao lưu CLB', 'Quỹ hỗ trợ sự kiện'][i]!, amount: 100000, dueOn: toVnDateKey(vnDayAt(i === 0 ? -3 : i + 3, 12)), status: 'OPEN' },
-        amountDue, paidAmount, remaining: amountDue - paidAmount, status: amountDue === 0 ? 'EXEMPT' : paidAmount === amountDue ? 'PAID' : paidAmount > 0 ? 'PARTIAL' : 'UNPAID', overdue: i === 0,
+      const amountDue = i === 3 ? 0 : i === 2 ? fee / 2 : fee
+      const paidAmount = i < 2 ? fee * paidRatio[i]! : 0
+      dues.push({ id: `${m.id}-dues-${i}`, userId: m.userId, campaign: { id: `dues-${m.clubId}-${i}`, clubId: m.clubId, clubName: clubName(m.clubId), name: ['Quỹ sinh hoạt tháng này', 'Quỹ hoạt động học kỳ', 'Quỹ giao lưu CLB', 'Quỹ hỗ trợ sự kiện'][i]!, amount: fee, dueOn: toVnDateKey(vnDayAt(i === 0 ? -3 : i + 3, 12)), status: 'OPEN' },
+        amountDue, paidAmount, remaining: amountDue - paidAmount, status: amountDue === 0 ? 'EXEMPT' : paidAmount === amountDue ? 'PAID' : paidAmount > 0 ? 'PARTIAL' : 'UNPAID', overdue: i === 0 && paidAmount < amountDue,
         exemption: i === 3 ? { kind: 'EXEMPT', reason: 'Hỗ trợ thành viên theo quyết định CLB.' } : i === 2 ? { kind: 'REDUCED', reason: 'Hỗ trợ 50% mức đóng.' } : null,
         payments: paidAmount > 0 ? [{ id: nextId('payment'), amount: paidAmount, paidOn: toVnDateKey(vnDayAt(-5, 12)), confirmedBy: person('u-mai'), confirmedAt: vnDayAt(-5, 12), transactionId: nextId('tx') }] : [] })
     }
     const sources: ContributionSource[] = ['ATTENDANCE', 'ATTENDANCE_EDIT', 'TASK', 'EVENT_ROLE', 'MANUAL']
     const labels = ['Tham gia sinh hoạt', 'Cập nhật điểm danh', 'Hoàn thành công việc', 'Hỗ trợ ban tổ chức', 'Điều chỉnh điểm đóng góp']
-    for (let i = 0; i < 18; i++) {
+    for (let i = 0; i < pointCount; i++) {
       const index = i % sources.length
       const source = sources[index]!
       const adjusted = source === 'MANUAL' || source === 'ATTENDANCE_EDIT'
       contributions.push({
         id: nextId('point'), clubId: m.clubId, person: person(m.userId), source, ref: null,
-        refLabel: labels[index]!, detail: labels[index]!, points: i % 7 === 0 ? -2 : 5, at: vnDayAt(-i, 18),
+        refLabel: labels[index]!, detail: labels[index]!, points: i % 7 === 0 ? -2 : pointValue, at: vnDayAt(-i, 18),
         adjustedBy: adjusted ? person('u-anh') : null,
         reason: source === 'MANUAL' ? 'Hỗ trợ quay dựng video recap của CLB.' : source === 'ATTENDANCE_EDIT' ? 'Cập nhật theo biên bản điểm danh.' : null,
       })

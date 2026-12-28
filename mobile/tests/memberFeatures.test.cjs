@@ -222,6 +222,21 @@ test('FR-FIN-13/KPI-04: chỉ trả dữ liệu của mình, tổng điểm đ�
   }
   error(() => get('/me/contributions?clubId=c-photo&period=MONTH&key=2026-11'), 403, 'NOT_A_MEMBER')
 })
+test('FR-FIN-13, FR-KPI-04: đổi CLB làm việc thì quỹ và điểm đổi theo', () => {
+  for (const [user, clubs] of [['u-ha', ['c-guitar', 'c-english']], ['u-anh', ['c-guitar', 'c-volunteer']]]) {
+    const [a, b] = clubs.map((clubId) => ({
+      dues: get(`/me/dues?clubId=${clubId}`, user),
+      points: get(`/me/contributions?clubId=${clubId}&period=MONTH&key=2026-11`, user),
+    }))
+    const amounts = ({ dues }) => dues.map((d) => `${d.amountDue}/${d.paidAmount}`)
+    assert.notDeepEqual(amounts(a), amounts(b))
+    assert.notEqual(a.points.total, b.points.total)
+    assert.notEqual(a.points.records.length, b.points.records.length)
+    const ids = [...a.dues, ...b.dues].map((d) => d.campaign.id)
+    assert.equal(new Set(ids).size, ids.length)
+    assert.ok([...a.dues, ...b.dues].every((d) => d.remaining === d.amountDue - d.paidAmount && (!d.overdue || d.remaining > 0)))
+  }
+})
 test('FR-RPT-02: bộ lọc kỳ mặc định tháng hiện tại, giữ kỳ đã chọn, không có kỳ thì trả rỗng', () => {
   const periods = get('/me/report-periods?clubId=c-guitar')
   const months = periodOptionsOf(periods, 'MONTH')
