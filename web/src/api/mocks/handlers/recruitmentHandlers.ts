@@ -137,7 +137,7 @@ export const recruitmentHandlers = [
     if (!judgesOnly && !can(user.value.id, clubId, 'REC-03')) return forbidden(clubId, 'REC-03', 'sửa đợt tuyển')
     if (body.version !== recruitment.version) return problem(409, 'Đợt tuyển vừa được người khác cập nhật. Tải lại để xem thông tin mới nhất.', 'VERSION_CONFLICT')
     const status = recruitmentStatusOf(recruitment)
-    if (status === 'RESULTS' || status === 'CLOSED') return problem(422, 'Đợt tuyển đã chốt kết quả nên không sửa được nữa.', 'RECRUITMENT_FINALIZED')
+    if (status === 'CLOSED' || (status === 'RESULTS' && !judgesOnly)) return problem(422, 'Đợt tuyển đã chốt kết quả nên không sửa được nữa.', 'RECRUITMENT_FINALIZED')
     if (structureLocked(recruitment) && changesStructure(recruitment, body)) {
       return problem(422, 'Đợt tuyển đã mở nên không đổi được giờ mở, các vòng và câu hỏi.', 'RECRUITMENT_STARTED')
     }
@@ -324,7 +324,7 @@ export const recruitmentHandlers = [
     if (recruitment.closedAt !== null) return problem(422, 'Đợt tuyển đã đóng.', 'INVALID_TRANSITION')
     const reason = typeof body.reason === 'string' ? body.reason.trim() : ''
     if (reason.length < REASON_MIN || reason.length > REASON_MAX) return problem(400, 'Nhập lý do từ 5 đến 500 ký tự.', 'VALIDATION', [{ field: 'reason', message: 'Lý do từ 5 đến 500 ký tự.' }])
-    if (db.applications.some((row) => row.recruitmentId === recruitment.id)) return problem(422, 'Đợt tuyển đã có đơn nên không thể đóng sớm.', 'RECRUITMENT_HAS_APPLICATIONS')
+    if (db.applications.some((row) => row.clubId === clubId && row.recruitmentId === recruitment.id)) return problem(422, 'Đợt tuyển đã có đơn nên không thể đóng sớm.', 'RECRUITMENT_HAS_APPLICATIONS')
     const before = { closedAt: recruitment.closedAt, judgeIds: [...recruitment.judgeIds] }
     finishJudgePositions(recruitment, user.value.id, reason)
     recruitment.closedAt = nowIso()

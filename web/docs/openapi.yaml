@@ -13724,7 +13724,8 @@ components:
                 `EDIT` yêu cầu REC-03 khi đợt chưa chốt kết quả; `VIEW_APPLICATIONS` cho người có REC-01 ở phạm vi CLB (SRS 3.5);
                 `REVIEW_ROUNDS`, `MANAGE_INTERVIEWS` cho ban chủ nhiệm khi đợt chưa chốt; `JUDGE` cho giám khảo khi đợt chưa chốt; `FINALIZE` cho ban chủ nhiệm khi đợt Đang xét;
                 `CALL_RESERVE`, `CLOSE` cho ban chủ nhiệm khi đợt Đã có kết quả.
-                `ASSIGN_JUDGES` yêu cầu REC-06 khi đợt chưa đóng. `EARLY_CLOSE` chỉ được cấp khi có nguồn
+                `ASSIGN_JUDGES` yêu cầu REC-06 khi đợt chưa đóng, kể cả sau khi chốt kết quả; khi đó chỉ được sửa phân công Giám khảo.
+                `EARLY_CLOSE` chỉ được cấp khi có nguồn
                 kiểm tra số đơn thực tế và đợt chưa có đơn; backend hiện chưa cấp action này.
               items:
                 type: string

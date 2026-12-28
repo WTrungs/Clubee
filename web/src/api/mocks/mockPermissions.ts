@@ -238,7 +238,8 @@ export function endPositions(
     const lastDay = shiftDate(handoverOn, -1)
     const end = effectiveEndOf(position)
     const before = { endOn: position.endOn }
-    position.endOn = position.role === 'JUDGE' ? (handoverOn < position.startOn ? position.startOn : handoverOn)
+    const judgeEnd = handoverOn < position.startOn ? position.startOn : handoverOn
+    position.endOn = position.role === 'JUDGE' ? (end !== null && end < judgeEnd ? end : judgeEnd)
       : end !== null && end < lastDay ? end : lastDay
     position.revokedAt = nowIso()
     position.revokeReason = reason

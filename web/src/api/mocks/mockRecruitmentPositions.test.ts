@@ -49,6 +49,21 @@ describe('recruitment positions', () => {
     expect(can('u-vy', 'c-guitar', 'REC-01', scope)).toBe(true)
   })
 
+  it('allows judge changes after results are finalized until the recruitment closes', async () => {
+    signInAs('u-anh')
+    const recruitment = db.recruitments.find((row) => row.id === 'rec-guitar-k1')!
+    recruitment.finalizedAt = nowIso()
+    const detail = await recruitmentRepository.get('c-guitar', recruitment.id)
+    expect(detail.allowedActions).toContain('ASSIGN_JUDGES')
+    expect(detail.allowedActions).not.toContain('EDIT')
+    const updated = await recruitmentRepository.update('c-guitar', recruitment.id, { judgeIds: ['u-vy'], version: detail.version })
+    expect(updated.judges.map((judge) => judge.id)).toEqual(['u-vy'])
+    expect(can('u-vy', 'c-guitar', 'REC-01', { type: 'RECRUITMENT', id: recruitment.id })).toBe(true)
+    recruitment.closedAt = nowIso()
+    const closed = await recruitmentRepository.get('c-guitar', recruitment.id)
+    expect(closed.allowedActions).not.toContain('ASSIGN_JUDGES')
+  })
+
   it('blocks self revocation of the highest role and protects a higher club holder', () => {
     const recruitment = db.recruitments.find((row) => row.id === 'rec-guitar-k1')!
     const template = db.roles.find((role) => role.clubId === 'c-guitar' && role.templateKey === 'PRESIDENT')!
@@ -60,7 +75,7 @@ describe('recruitment positions', () => {
   })
 
   it('finishes every judge once and seed periods never end before they start', () => {
-    expect(db.positions.filter((position) => position.role === 'JUDGE').every((position) => position.endOn === null || position.endOn >= position.startOn)).toBe(true)
+    expect(db.positions.every((position) => position.endOn === null || position.endOn >= position.startOn)).toBe(true)
     const recruitment = db.recruitments.find((row) => row.id === 'rec-guitar-k1')!
     finishJudgePositions(recruitment, 'u-anh', 'Đợt tuyển đã đóng')
     const count = db.notificationRecipients.length
@@ -68,5 +83,16 @@ describe('recruitment positions', () => {
     expect(db.notificationRecipients).toHaveLength(count)
     expect(can('u-linh', 'c-guitar', 'REC-01', { type: 'RECRUITMENT', id: recruitment.id })).toBe(false)
     expect(db.positions.filter((position) => position.role === 'JUDGE' && position.scopeId === recruitment.id).every((position) => position.revokedAt !== null)).toBe(true)
+  })
+
+  it('preserves an earlier assignment end date when the recruitment closes', () => {
+    const recruitment = db.recruitments.find((row) => row.id === 'rec-guitar-k1')!
+    const position = db.positions.find((row) => row.role === 'JUDGE' && row.scopeId === recruitment.id && row.revokedAt === null)!
+    position.startOn = vnDayAt(-10, 8).slice(0, 10)
+    position.endOn = vnDayAt(-5, 8).slice(0, 10)
+    const previousEnd = position.endOn
+    finishJudgePositions(recruitment, 'u-anh', 'Đợt tuyển đã đóng')
+    expect(position.endOn).toBe(previousEnd)
+    expect(position.revokedAt).not.toBeNull()
   })
 })

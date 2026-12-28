@@ -161,6 +161,7 @@ describe('position display', () => {
     expect(positionPeriod({ startOn: '2026-09-01', endOn: '2027-08-31', untilHandover: false })).toBe('01/09/2026 – 31/08/2027')
     expect(positionPeriod({ startOn: '2026-09-01', endOn: '2027-08-31', untilHandover: true })).toBe('Từ 01/09/2026, đến khi bàn giao xong')
     expect(positionPeriod({ startOn: '2026-11-01', endOn: null, untilHandover: false })).toBe('Từ 01/11/2026, đến khi sự kiện đóng')
+    expect(positionPeriod({ role: 'JUDGE', startOn: '2026-11-01', endOn: null, untilHandover: false })).toBe('Từ 01/11/2026, đến khi đợt tuyển đóng')
     expect(positionPeriod({ startOn: '2026-11-20', endOn: '2026-11-15', untilHandover: false })).toBe('Hủy trước ngày bắt đầu 20/11/2026')
     expect(positionEndNote({ revokedOn: '2026-03-02', revokeReason: 'Xin thôi chức.' })).toBe('Thu hồi ngày 02/03/2026: Xin thôi chức.')
     expect(positionEndNote({ revokedOn: '2026-03-02', revokeReason: null })).toBe('Thu hồi ngày 02/03/2026')
