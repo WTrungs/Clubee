@@ -247,6 +247,21 @@ test('FR-RPT-02: khoảng ngày tùy chọn chỉ nhận ngày có thật, đún
   assert.equal(parseCustomPeriod('01/01/2020', '01/01/2026'), null)
   assert.equal(parseCustomPeriod('', '30/11/2026'), null)
 })
+test('FR-REC-08: nhận kết quả tuyển khi đang chờ duyệt gia nhập thì thành Thử việc, không kẹt Chờ duyệt', async () => {
+  await mockDispatch('POST', '/auth/login', { email: 'ha.le@demo.test', password: '12345678' })
+  const club = mockDb.clubs.find((c) => c.id === 'c-photo')
+  const countBefore = club.memberCount
+  await mockDispatch('POST', '/clubs/c-photo/join-requests', { introduction: 'Mình muốn tham gia nhóm hậu cần.', studentId: '26001003' })
+  const app = (await mockDispatch('GET', '/me/applications')).find((row) => row.id === 'app-ha-photo')
+  await mockDispatch('POST', '/me/applications/app-ha-photo/response', { decision: 'ACCEPT', version: app.version })
+  const mine = mockDb.memberships.filter((m) => m.userId === 'u-ha' && m.clubId === 'c-photo' && m.status !== 'LEFT')
+  assert.equal(mine.length, 1)
+  assert.equal(mine[0].status, 'PROBATION')
+  assert.equal(mine[0].departmentName, app.outcome.departmentName)
+  assert.equal(mine[0].version, 2)
+  assert.ok(mine[0].joinedOn)
+  assert.equal(club.memberCount, countBefore + 1)
+})
 test('tích hợp mockRouter nền tảng: đăng nhập, API Người 2, đăng xuất không phá phiên', async () => {
   await mockDispatch('POST', '/auth/login', { email: 'ha.le@demo.test', password: '12345678' })
   assert.ok((await mockDispatch('GET', '/me/tasks')).content.length > 0)

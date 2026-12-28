@@ -654,23 +654,32 @@ export async function mockDispatch<T>(method: string, fullPath: string, body?: u
       app.allowedActions = []
       app.version += 1
       const club = mockDb.clubs.find((c) => c.id === app.recruitment.clubId)
-      if (club && !mockDb.memberships.some((m) => m.userId === user.id && m.clubId === club.id && m.status !== 'LEFT')) {
-        mockDb.memberships.push({
-          id: nextId('m'),
-          userId: user.id,
-          clubId: club.id,
-          status: 'PROBATION',
+      const current = mockDb.memberships.find((m) => m.userId === user.id && m.clubId === app.recruitment.clubId && m.status !== 'LEFT')
+      // Đã gửi yêu cầu gia nhập trước đó thì nâng chính bản ghi chờ duyệt, không để lại hai tư cách ở một CLB.
+      if (club && (!current || current.status === 'PENDING')) {
+        const admitted = {
+          status: 'PROBATION' as const,
           departmentId: app.outcome?.departmentId ?? null,
           departmentName: app.outcome?.departmentName ?? null,
-          positionTitles: [],
           joinedOn: nowIso().slice(0, 10),
-          studentId: app.studentId,
-          introduction: null,
-          leaveRequest: null,
-          leaveBlockers: [],
-          resignBlockers: [],
-          version: 1,
-        })
+          studentId: app.studentId ?? current?.studentId ?? null,
+        }
+        if (current) {
+          Object.assign(current, admitted, { version: current.version + 1 })
+        } else {
+          mockDb.memberships.push({
+            id: nextId('m'),
+            userId: user.id,
+            clubId: club.id,
+            ...admitted,
+            positionTitles: [],
+            introduction: null,
+            leaveRequest: null,
+            leaveBlockers: [],
+            resignBlockers: [],
+            version: 1,
+          })
+        }
         club.memberCount += 1
       }
     } else if (req.decision === 'DECLINE') {
