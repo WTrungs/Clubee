@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Modal, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native'
+import { Modal, Pressable, ScrollView, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { useKeyboardHeight } from '@/shared/hooks/useKeyboardHeight'
+import { useModalKeyboard } from '@/shared/hooks/useModalKeyboard'
 import { REASON_MAX, REASON_MIN } from '@/shared/lib/reasonRules'
 import { useAppTheme } from '@/shared/theme/ThemeProvider'
 import { Button, type ButtonVariant } from './Button'
@@ -88,9 +88,7 @@ export function ReasonDialog({
 }: ReasonDialogProps) {
   const { colors } = useAppTheme()
   const insets = useSafeAreaInsets()
-  const { height: windowHeight } = useWindowDimensions()
-  const keyboardHeight = useKeyboardHeight()
-  const bottomOffset = keyboardHeight > 0 ? keyboardHeight + (Platform.OS === 'android' ? insets.bottom + 10 : 0) : 0
+  const { onLayout, bottomOffset, visibleHeight } = useModalKeyboard()
   const [reason, setReason] = useState('')
   const [error, setError] = useState<string | undefined>()
 
@@ -116,6 +114,7 @@ export function ReasonDialog({
       <View
         className="flex-1 items-center justify-center px-5"
         style={{ backgroundColor: colors.overlay, paddingBottom: bottomOffset }}
+        onLayout={onLayout}
       >
         <Pressable style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }} onPress={() => !pending && onClose()} />
         <View
@@ -124,7 +123,7 @@ export function ReasonDialog({
             backgroundColor: colors.card,
             borderWidth: 1,
             borderColor: colors.border,
-            maxHeight: Math.max(240, windowHeight - bottomOffset - insets.top - 32),
+            maxHeight: Math.max(240, visibleHeight - insets.top - 32),
           }}
         >
           <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
