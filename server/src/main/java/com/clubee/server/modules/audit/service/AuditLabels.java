@@ -80,7 +80,11 @@ final class AuditLabels {
 		Map.entry("joinedOn", "Ngày gia nhập"), Map.entry("closedAt", "Thời điểm đóng"),
 		Map.entry("finalizedAt", "Thời điểm chốt"), Map.entry("admitted", "Số người trúng tuyển"),
 		Map.entry("reserve", "Số người dự bị"), Map.entry("notAdmitted", "Số người trượt"),
-		Map.entry("responseDays", "Số ngày nhận kết quả"));
+		Map.entry("responseDays", "Số ngày nhận kết quả"), Map.entry("name", "Tên"),
+		Map.entry("description", "Mô tả"), Map.entry("opensAt", "Giờ mở nhận đơn"),
+		Map.entry("closesAt", "Giờ đóng nhận đơn"), Map.entry("quotas", "Chỉ tiêu"),
+		Map.entry("rounds", "Vòng tuyển"), Map.entry("questions", "Câu hỏi"),
+		Map.entry("criteria", "Tiêu chí chấm"), Map.entry("judges", "Giám khảo"));
 
 	private static final Map<AuditObjectType, Map<String, String>> STATUSES = new EnumMap<>(Map.of(
 		AuditObjectType.MEMBERSHIP, Map.of("PENDING", "Chờ duyệt", "PROBATION", "Thử việc", "ACTIVE", "Chính thức",

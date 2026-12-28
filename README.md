@@ -90,4 +90,13 @@ Email đã có trong database thì được giữ nguyên. Đổi `DEMO_PASSWORD
 | CLB Tiếng Anh Giao tiếp | `tu.chau@demo.test` |
 | Đội Tình nguyện Xanh | `tam.duong@demo.test` |
 
-CLB mẫu được nhận diện theo tên: CLB đã có thì được giữ nguyên, CLB đã đổi tên thì CLB mẫu được tạo lại. Chưa có tài khoản chủ nhiệm thì CLB đó được bỏ qua. Khi chạy profile `dev`, `SeedRunner` tự tạo thêm dữ liệu mẫu cho nhiệm kỳ, ban chuyên môn, thành viên, chức vụ/role/nhóm quyền, tin tức, sự kiện (kèm ảnh bìa), buổi sinh hoạt & điểm danh, công việc & timeline, tài sản & phiếu mượn, quỹ/thu chi/đóng quỹ/tạm ứng, điểm đóng góp, tài liệu, thông báo và nhật ký (idempotent khi khởi động lại).
+CLB mẫu được nhận diện theo tên: CLB đã có thì được giữ nguyên, CLB đã đổi tên thì CLB mẫu được tạo lại. Chưa có tài khoản chủ nhiệm thì CLB đó được bỏ qua. Khi chạy profile `dev`, `SeedRunner` tự tạo thêm dữ liệu mẫu cho nhiệm kỳ, ban chuyên môn, thành viên, chức vụ/role/nhóm quyền, tin tức, sự kiện (kèm ảnh bìa), buổi sinh hoạt & điểm danh, công việc & timeline, tài sản & phiếu mượn, quỹ/thu chi/đóng quỹ/tạm ứng, điểm đóng góp, tài liệu, tuyển thành viên, thông báo và nhật ký (idempotent khi khởi động lại).
+
+Bốn đợt tuyển mẫu đủ để đi hết luồng tuyển thành viên. Đợt mẫu cũng được nhận diện theo tên, nên đổi tên rồi khởi động lại thì đợt đó được tạo lại:
+
+| CLB | Trạng thái đợt | Dùng để thử |
+|---|---|---|
+| CLB Guitar Sinh viên | Đang mở | Nộp đơn (`tam.duong@demo.test` chưa nộp), xét vòng, ca phỏng vấn, chấm phiếu (giám khảo `linh.dang@demo.test`, `ha.le@demo.test`) |
+| CLB Tiếng Anh Giao tiếp | Đang xét | Đề xuất và chốt kết quả, các đơn đã xét xong mọi vòng |
+| Đội Tình nguyện Xanh | Đã có kết quả | Nhận hoặc từ chối kết quả (`vy.hoang@demo.test`), gọi người dự bị vào một chỗ trống, đóng đợt |
+| CLB Guitar Sinh viên | Đã đóng (năm học trước) | Cảnh báo ứng viên cũ ở đơn của `dat.ho@demo.test` |

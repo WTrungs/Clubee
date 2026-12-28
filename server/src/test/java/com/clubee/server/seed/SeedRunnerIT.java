@@ -73,6 +73,13 @@ class SeedRunnerIT {
 		"club_document",
 		"club_document_tag",
 		"club_document_version",
+		"recruitment",
+		"recruitment_judge",
+		"recruitment_application",
+		"recruitment_round_result",
+		"recruitment_interview_slot",
+		"recruitment_interview_booking",
+		"recruitment_scorecard",
 		"notification",
 		"notification_recipient",
 		"notification_preference",
@@ -115,6 +122,13 @@ class SeedRunnerIT {
 		assertThat(before.get("contribution_record")).isGreaterThanOrEqualTo(25);
 		assertThat(before.get("club_document")).isEqualTo(5);
 		assertThat(before.get("club_document_version")).isEqualTo(6);
+		assertThat(before.get("recruitment")).isEqualTo(4);
+		assertThat(before.get("recruitment_judge")).isEqualTo(3);
+		assertThat(before.get("recruitment_application")).isEqualTo(12);
+		assertThat(before.get("recruitment_round_result")).isEqualTo(15);
+		assertThat(before.get("recruitment_interview_slot")).isEqualTo(4);
+		assertThat(before.get("recruitment_interview_booking")).isEqualTo(4);
+		assertThat(before.get("recruitment_scorecard")).isEqualTo(5);
 		assertThat(before.get("notification")).isEqualTo(7);
 		assertThat(before.get("audit_log")).isGreaterThanOrEqualTo(9);
 		assertThat(before.get("stored_file")).isGreaterThanOrEqualTo(20);
@@ -132,6 +146,14 @@ class SeedRunnerIT {
 		assertThat(runningTermsPerClub()).containsExactly(1, 1, 1);
 		assertThat(clubsWithBothImages()).isEqualTo(3);
 		assertThat(eventsWithCover()).isEqualTo(12);
+		assertThat(recruitmentsByPhase()).containsExactlyInAnyOrder("CLB Guitar Sinh viên: CLOSED", "CLB Guitar Sinh viên: OPEN",
+			"CLB Tiếng Anh Giao tiếp: REVIEWING", "Đội Tình nguyện Xanh: RESULTS");
+		assertThat(jdbcTemplate.queryForObject("""
+			SELECT COUNT(*) FROM position_assignment p JOIN recruitment r ON r.id = p.scope_id
+			WHERE p.role = 'JUDGE' AND p.revoked_at IS NULL AND p.start_on < r.opens_at::date
+			""", Integer.class)).isEqualTo(3);
+		assertThat(applicationsByStatus()).containsExactlyInAnyOrder("ADMITTED 1", "DECLINED 1", "ELIMINATED 1", "NOT_ADMITTED 2",
+			"RESERVE 2", "SUBMITTED 5");
 
 		assertThat(accountService.authenticate("anh.nguyen@demo.test", "matkhau123").getAccountType())
 			.isEqualTo(AccountType.USER);
@@ -181,6 +203,19 @@ class SeedRunnerIT {
 		return jdbcTemplate.queryForObject(
 			"SELECT COUNT(*) FROM club_event WHERE cover_file_id IS NOT NULL",
 			Integer.class);
+	}
+
+	private List<String> recruitmentsByPhase() {
+		return jdbcTemplate.queryForList("""
+			SELECT c.name || ': ' || CASE WHEN r.closed_at IS NOT NULL THEN 'CLOSED' WHEN r.finalized_at IS NOT NULL THEN 'RESULTS'
+				WHEN r.closes_at <= now() THEN 'REVIEWING' WHEN r.opens_at <= now() THEN 'OPEN' ELSE 'UPCOMING' END
+			FROM recruitment r JOIN club c ON c.id = r.club_id WHERE r.created_at < r.opens_at
+			""", String.class);
+	}
+
+	private List<String> applicationsByStatus() {
+		return jdbcTemplate.queryForList(
+			"SELECT status || ' ' || COUNT(*) FROM recruitment_application GROUP BY status", String.class);
 	}
 
 	private void assertLoginError(String email, ErrorCode expected) {

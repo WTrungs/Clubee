@@ -12,6 +12,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -21,10 +22,23 @@ import org.springframework.stereotype.Component;
 class RecruitmentAudit {
     static final String CLOSE = "CLOSE_RECRUITMENT";
     static final String EARLY_CLOSE = "EARLY_CLOSE_RECRUITMENT";
+    private static final String CREATE = "CREATE_RECRUITMENT";
+    private static final String UPDATE = "UPDATE_RECRUITMENT";
     private static final String FINALIZE = "FINALIZE_RECRUITMENT";
     private static final String CALL_RESERVE = "CALL_RESERVE";
 
     private final AuditTrail trail;
+
+    void created(Recruitment row, UUID actorId, Map<String, Object> fields) {
+        var after = new LinkedHashMap<>(fields);
+        after.values().removeIf(value -> value == null || List.of().equals(value));
+        record(row, actorId, CREATE, null, after, null);
+    }
+
+    void updated(Recruitment row, UUID actorId, Map<String, Object> before, Map<String, Object> after) {
+        var changed = after.keySet().stream().filter(field -> !Objects.equals(before.get(field), after.get(field))).toList();
+        record(row, actorId, UPDATE, only(before, changed), only(after, changed), null);
+    }
 
     void closed(Recruitment row, UUID actorId, String action, String reason) {
         var before = new LinkedHashMap<String, Object>();
@@ -49,6 +63,12 @@ class RecruitmentAudit {
     void memberAdmitted(MembershipRecord member, String fullName, MemberStatus from, String reason) {
         trail.record(new AuditRecord(member.clubId(), member.accountId(), "CHANGE_MEMBER_STATUS", AuditObjectType.MEMBERSHIP, member.id().toString(),
             "Tư cách thành viên của " + fullName, from == null ? null : Map.of("status", from.name()), Map.of("status", member.status().name()), reason));
+    }
+
+    private static Map<String, Object> only(Map<String, Object> fields, List<String> names) {
+        var kept = new LinkedHashMap<>(fields);
+        kept.keySet().retainAll(names);
+        return kept;
     }
 
     private void record(Recruitment row, UUID actorId, String action, Map<String, Object> before, Map<String, Object> after, String reason) {

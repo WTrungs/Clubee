@@ -30,6 +30,7 @@ class SeedRunnerTest {
 	@Mock private FinanceSeeder financeSeeder;
 	@Mock private ContributionSeeder contributionSeeder;
 	@Mock private DocumentSeeder documentSeeder;
+	@Mock private RecruitmentSeeder recruitmentSeeder;
 	@Mock private NotificationSeeder notificationSeeder;
 	@Mock private AuditSeeder auditSeeder;
 
@@ -39,7 +40,7 @@ class SeedRunnerTest {
 	void setUp() {
 		runner = new SeedRunner(accountSeeder, clubSeeder, termSeeder, departmentSeeder, memberSeeder, orgSeeder,
 			clubNewsSeeder, eventSeeder, attendanceSeeder, taskSeeder, assetSeeder, financeSeeder,
-			contributionSeeder, documentSeeder, notificationSeeder, auditSeeder);
+			contributionSeeder, documentSeeder, recruitmentSeeder, notificationSeeder, auditSeeder);
 	}
 
 	@Test
@@ -50,7 +51,7 @@ class SeedRunnerTest {
 
 		verifyNoInteractions(clubSeeder, termSeeder, departmentSeeder, memberSeeder, orgSeeder, clubNewsSeeder,
 			eventSeeder, attendanceSeeder, taskSeeder, assetSeeder, financeSeeder, contributionSeeder,
-			documentSeeder, notificationSeeder, auditSeeder);
+			documentSeeder, recruitmentSeeder, notificationSeeder, auditSeeder);
 	}
 
 	@Test
@@ -61,7 +62,7 @@ class SeedRunnerTest {
 
 		InOrder order = inOrder(accountSeeder, clubSeeder, termSeeder, departmentSeeder, memberSeeder, orgSeeder,
 			clubNewsSeeder, eventSeeder, attendanceSeeder, taskSeeder, assetSeeder, financeSeeder,
-			contributionSeeder, documentSeeder, notificationSeeder, auditSeeder);
+			contributionSeeder, documentSeeder, recruitmentSeeder, notificationSeeder, auditSeeder);
 		order.verify(accountSeeder).seed(any());
 		order.verify(clubSeeder).seed(any());
 		order.verify(termSeeder).seed(any());
@@ -76,6 +77,7 @@ class SeedRunnerTest {
 		order.verify(financeSeeder).seed(any());
 		order.verify(contributionSeeder).seed(any());
 		order.verify(documentSeeder).seed(any());
+		order.verify(recruitmentSeeder).seed(any());
 		order.verify(notificationSeeder).seed(any());
 		order.verify(auditSeeder).seed(any());
 	}

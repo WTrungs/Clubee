@@ -93,6 +93,15 @@ const fieldLabels: Record<string, string> = {
   reserve: 'Số người dự bị',
   notAdmitted: 'Số người trượt',
   responseDays: 'Số ngày nhận kết quả',
+  name: 'Tên',
+  description: 'Mô tả',
+  opensAt: 'Giờ mở nhận đơn',
+  closesAt: 'Giờ đóng nhận đơn',
+  quotas: 'Chỉ tiêu',
+  rounds: 'Vòng tuyển',
+  questions: 'Câu hỏi',
+  criteria: 'Tiêu chí chấm',
+  judges: 'Giám khảo',
 }
 /** Trường kỹ thuật, không có ý nghĩa với người đọc. */
 const HIDDEN_FIELDS = new Set(['positionIds'])

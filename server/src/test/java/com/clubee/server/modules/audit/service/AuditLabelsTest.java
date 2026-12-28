@@ -56,6 +56,20 @@ class AuditLabelsTest {
 	}
 
 	@Test
+	void recruitmentFieldsHaveVietnameseLabels() {
+		Map<String, Object> after = new LinkedHashMap<>();
+		after.put("name", "Tuyển đợt 2");
+		after.put("opensAt", "08:00 01/02/2027");
+		after.put("closesAt", "22:00 15/02/2027");
+		after.put("quotas", List.of("Chuyên môn (3 người)", "Hậu cần (2 người)"));
+		after.put("judges", List.of("Lê Thu Hà"));
+
+		assertThat(AuditLabels.changes(AuditObjectType.RECRUITMENT, Map.of(), null, after)).isEqualTo(
+			"Tên: — → Tuyển đợt 2; Giờ mở nhận đơn: — → 08:00 01/02/2027; Giờ đóng nhận đơn: — → 22:00 15/02/2027; "
+				+ "Chỉ tiêu: — → Chuyên môn (3 người), Hậu cần (2 người); Giám khảo: — → Lê Thu Hà");
+	}
+
+	@Test
 	void earlyClosedRecruitmentIsReadable() {
 		Map<String, Object> before = new LinkedHashMap<>();
 		before.put("closedAt", null);

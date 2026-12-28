@@ -11,13 +11,13 @@ import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.modules.account.entity.Account;
 import com.clubee.server.modules.account.repository.AccountRepository;
 import com.clubee.server.modules.club.dto.CreateClubRequest;
+import com.clubee.server.modules.audit.api.AuditTrail;
 import com.clubee.server.modules.club.service.ClubService;
 import com.clubee.server.modules.member.api.MainDepartment;
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipProvisioning;
 import com.clubee.server.modules.member.api.MembershipSeed;
 import com.clubee.server.modules.org.api.OrgProvisioning;
-import com.clubee.server.modules.org.api.AuditLog;
 import com.clubee.server.modules.org.api.PositionRole;
 import com.clubee.server.modules.org.api.RecruitmentRoleSource;
 import com.clubee.server.modules.org.api.RecruitmentPositionRecorder;
@@ -66,7 +66,7 @@ class RecruitmentDataIT {
     @Autowired RecruitmentJudgeRepository judges;
     @Autowired JdbcTemplate jdbc;
     @Autowired Clock clock;
-    @MockitoSpyBean AuditLog audit;
+    @MockitoSpyBean AuditTrail audit;
     @MockitoSpyBean RecruitmentPositionRecorder recorder;
 
     @Test
@@ -285,7 +285,7 @@ class RecruitmentDataIT {
         long audits = auditCount(created.id());
         long firstNotices = notificationCount(first);
         long secondNotices = notificationCount(second);
-        AuditLog target = AopTestUtils.getUltimateTargetObject(audit);
+        AuditTrail target = AopTestUtils.getUltimateTargetObject(audit);
         doThrow(new IllegalStateException("Audit unavailable")).when(target).record(argThat(entry -> "UPDATE_RECRUITMENT".equals(entry.action())));
         assertThatThrownBy(() -> service.update(fixture.club(), fixture.actor(), created.id(), update(assigned.version(), "Tên thay đổi", List.of(second))))
             .hasMessage("Audit unavailable");
@@ -300,6 +300,29 @@ class RecruitmentDataIT {
         assertThat(auditCount(created.id())).isEqualTo(audits);
         assertThat(notificationCount(first)).isEqualTo(firstNotices);
         assertThat(notificationCount(second)).isEqualTo(secondNotices);
+    }
+
+    @Test
+    void auditKeepsOnlyReadableChangedFields() {
+        var fixture = fixture();
+        var created = create(fixture);
+        assertThat(auditFields(created.id(), "CREATE_RECRUITMENT", "after_data")).contains("name", "opensAt", "closesAt", "quotas", "rounds")
+            .doesNotContain("id", "version", "allowedActions", "judges");
+        var judge = account();
+        join(fixture, judge);
+        service.update(fixture.club(), fixture.actor(), created.id(), update(created.version(), "Tên thay đổi", List.of(judge)));
+        assertThat(auditFields(created.id(), "UPDATE_RECRUITMENT", "before_data")).containsExactlyInAnyOrder("name", "judges");
+        assertThat(auditFields(created.id(), "UPDATE_RECRUITMENT", "after_data")).containsExactlyInAnyOrder("name", "judges");
+        assertThat(jdbc.queryForObject("select after_data::text from audit_log where object_id = ? and action = 'UPDATE_RECRUITMENT'", String.class, created.id().toString()))
+            .contains("Tên thay đổi", "Thành viên mẫu").doesNotContain(judge.toString());
+        assertThat(jdbc.queryForObject("select after_data ->> 'quotas' from audit_log where object_id = ? and action = 'CREATE_RECRUITMENT'", String.class, created.id().toString()))
+            .contains("Ban chuyên môn (");
+        assertThat(jdbc.queryForObject("select after_data ->> 'opensAt' from audit_log where object_id = ? and action = 'CREATE_RECRUITMENT'", String.class, created.id().toString()))
+            .matches("08:00 \\d{2}/\\d{2}/\\d{4}");
+    }
+
+    private List<String> auditFields(UUID id, String action, String column) {
+        return jdbc.queryForList("select jsonb_object_keys(" + column + "::jsonb) from audit_log where object_id = ? and action = ?", String.class, id.toString(), action);
     }
 
     private UUID account() {

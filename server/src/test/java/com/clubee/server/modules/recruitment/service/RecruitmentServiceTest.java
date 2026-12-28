@@ -59,7 +59,6 @@ class RecruitmentServiceTest {
     @Mock AccountDirectory accounts;
     @Mock ClubMutationLock locks;
     @Mock RecruitmentPositionRecorder positions;
-    @Mock AuditLog audit;
     @Mock AuditTrail trail;
     @Mock RecruitmentApplicationRepository applications;
     @Mock RoundResultRepository results;
@@ -79,13 +78,15 @@ class RecruitmentServiceTest {
     void setup() {
         var clock = Clock.fixed(now, ZoneId.of("Asia/Ho_Chi_Minh"));
         var configurations = new RecruitmentConfigurations(json);
+        var names = new RecruitmentDepartments(departments);
+        var audit = new RecruitmentAudit(trail);
         var gate = new RecruitmentGate(memberships, permissions, scoped, clubs, locks);
         var judging = new RecruitmentJudging(judges, scorecards, gate);
-        var views = new RecruitmentViews(configurations, new RecruitmentDepartments(departments), gate, judges, applications,
+        var views = new RecruitmentViews(configurations, names, gate, judges, applications,
             new ApplicationProgressReader(results), judging, accounts, clock);
-        var lifecycle = new RecruitmentLifecycle(positions, judges, recruitments, clock, locks, new RecruitmentAudit(trail));
-        service = new RecruitmentService(recruitments, judges, memberships, departments, accounts, locks, positions, audit, json,
-            VALIDATORS.getValidator(), clubs, clubDirectory, clock, applications, configurations, gate, views, lifecycle, judging);
+        var lifecycle = new RecruitmentLifecycle(positions, judges, recruitments, clock, locks, audit);
+        service = new RecruitmentService(recruitments, judges, memberships, departments, accounts, locks, positions, audit,
+            new RecruitmentSnapshots(configurations, names, views, accounts), VALIDATORS.getValidator(), clubs, clubDirectory, clock, applications, configurations, gate, views, lifecycle, judging);
     }
 
     @AfterAll
@@ -104,7 +105,7 @@ class RecruitmentServiceTest {
         assertThatThrownBy(() -> service.earlyClose(club, actor, recruitmentId, new EarlyClosureRequest(0L, "Dừng tuyển")))
             .isInstanceOf(BusinessException.class).hasMessage("CLUB_DISSOLVED");
         verify(locks, times(3)).acquire(club);
-        verifyNoInteractions(positions, judges, recruitments, audit);
+        verifyNoInteractions(positions, judges, recruitments, trail);
     }
 
     @Test
@@ -112,7 +113,7 @@ class RecruitmentServiceTest {
         ready();
         assertThatThrownBy(() -> service.create(club, actor, request(List.of())))
             .isInstanceOf(BusinessException.class).hasMessage("INVALID_TRANSITION");
-        verifyNoInteractions(recruitments, positions, audit);
+        verifyNoInteractions(recruitments, positions, trail);
     }
 
     @Test
@@ -134,7 +135,7 @@ class RecruitmentServiceTest {
         when(permissions.permissionsOf(club, actor)).thenReturn(new ClubPermissionResult(ClubPermissionResult.Status.RESOLVED, Map.of()));
         assertThatThrownBy(() -> service.update(club, actor, recruitmentId, request(List.of())))
             .isInstanceOf(BusinessException.class).hasMessage("FORBIDDEN");
-        verifyNoInteractions(recruitments, positions, audit);
+        verifyNoInteractions(recruitments, positions, trail);
     }
 
     @Test
@@ -150,7 +151,7 @@ class RecruitmentServiceTest {
         assertThat(row.getAssignmentRevision()).isZero();
         verify(recruitments, never()).saveAndFlush(any());
         verify(judges, never()).saveAndFlush(any());
-        verifyNoInteractions(positions, audit);
+        verifyNoInteractions(positions, trail);
     }
 
     @Test
@@ -159,6 +160,7 @@ class RecruitmentServiceTest {
         var row = existing(now.plusSeconds(60), now.plusSeconds(120));
         var judge = UUID.randomUUID();
         when(memberships.findCurrent(club, judge)).thenReturn(Optional.of(membership(judge)));
+        when(judges.findByClubIdAndRecruitmentId(club, recruitmentId)).thenReturn(List.of(), List.of(), List.of(RecruitmentJudge.assign(club, recruitmentId, judge, actor)));
         doAnswer(invocation -> {
             assertThat(row.getAssignmentRevision()).isZero();
             return null;
@@ -166,7 +168,8 @@ class RecruitmentServiceTest {
         service.update(club, actor, recruitmentId, request(List.of(judge)));
         assertThat(row.getAssignmentRevision()).isEqualTo(1);
         verify(recruitments).saveAndFlush(row);
-        verify(audit).record(any());
+        verify(trail).record(argThat(entry -> entry.action().equals("UPDATE_RECRUITMENT") && entry.before().equals(Map.of("judges", List.of()))
+            && entry.after().equals(Map.of("judges", List.of("Không xác định")))));
     }
 
     @Test
@@ -180,7 +183,7 @@ class RecruitmentServiceTest {
         row.close(now, "Dừng tuyển");
         assertThatThrownBy(() -> service.update(club, actor, recruitmentId, request(List.of())))
             .isInstanceOf(BusinessException.class).hasMessage("RECRUITMENT_FINALIZED");
-        verifyNoInteractions(positions, audit);
+        verifyNoInteractions(positions, trail);
         verify(recruitments, never()).saveAndFlush(any());
     }
 
@@ -194,7 +197,7 @@ class RecruitmentServiceTest {
             .satisfies(error -> assertThat(((BusinessException) error).getStatus().value()).isEqualTo(422));
         assertThat(row.getClosedAt()).isNull();
         verify(recruitments, never()).saveAndFlush(any());
-        verifyNoInteractions(positions, judges, audit, trail);
+        verifyNoInteractions(positions, judges, trail);
     }
 
     @Test
@@ -224,7 +227,7 @@ class RecruitmentServiceTest {
             assertThatThrownBy(() -> service.earlyClose(club, actor, recruitmentId, new EarlyClosureRequest(action, 0L, "Dừng tuyển")))
                 .isInstanceOfSatisfying(BusinessException.class, error -> assertThat(error.getDetailKey()).isEqualTo("error.recruitment.action"));
         }
-        verifyNoInteractions(positions, judges, audit);
+        verifyNoInteractions(positions, judges, trail);
     }
 
     @Test
@@ -256,7 +259,7 @@ class RecruitmentServiceTest {
         assertThatThrownBy(() -> service.update(club, actor, recruitmentId, request(List.of())))
             .hasMessage("RECRUITMENT_NOT_FOUND");
         verify(recruitments).findByClubIdAndId(club, recruitmentId);
-        verifyNoInteractions(positions, judges, audit);
+        verifyNoInteractions(positions, judges, trail);
     }
 
     private void ready() {

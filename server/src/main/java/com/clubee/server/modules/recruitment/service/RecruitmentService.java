@@ -23,7 +23,6 @@ import java.util.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.json.JsonMapper;
 
 @Service
 @RequiredArgsConstructor
@@ -38,8 +37,8 @@ public class RecruitmentService {
     private final AccountDirectory accounts;
     private final ClubMutationLock locks;
     private final RecruitmentPositionRecorder positions;
-    private final AuditLog audit;
-    private final JsonMapper json;
+    private final RecruitmentAudit audit;
+    private final RecruitmentSnapshots snapshots;
     private final Validator validator;
     private final ClubQuery clubs;
     private final ClubDirectoryQuery clubDirectory;
@@ -92,7 +91,7 @@ public class RecruitmentService {
         var row = recruitments.saveAndFlush(Recruitment.create(clubId, actorId, request.name(), request.description(), request.opensAt(), request.closesAt(), configurations.write(config)));
         validateDepartments(clubId, config);
         syncJudges(row, actorId, request.judgeIds());
-        record(row, actorId, "CREATE_RECRUITMENT", null, null);
+        audit.created(row, actorId, snapshots.of(row));
         return views.detail(row, actorId);
     }
 
@@ -123,7 +122,7 @@ public class RecruitmentService {
         var closes = request.closesAt() == null ? row.getClosesAt() : request.closesAt();
         if (!closes.isAfter(opens) || started && closes.isBefore(row.getClosesAt())) invalid("closesAt");
         if (!started && !opens.isAfter(Instant.now(clock))) invalid("opensAt");
-        String before = json.writeValueAsString(views.detail(row, actorId));
+        var before = snapshots.of(row);
         var config = normalize(old, request);
         if (request.quotas() != null) validateDepartments(clubId, config);
         boolean assignmentsChanged = request.judgeIds() != null && syncJudges(row, actorId, request.judgeIds());
@@ -131,7 +130,7 @@ public class RecruitmentService {
         if (!contentChanged && !assignmentsChanged) return views.detail(row, actorId);
         if (assignmentsChanged) row.changeAssignments();
         recruitments.saveAndFlush(row);
-        record(row, actorId, "UPDATE_RECRUITMENT", before, null);
+        audit.updated(row, actorId, before, snapshots.of(row));
         return views.detail(row, actorId);
     }
 
@@ -227,5 +226,4 @@ public class RecruitmentService {
     private void require(UUID clubId, UUID actorId, Permission permission) { gate.enter(clubId, actorId); if (!has(clubId, actorId, permission)) throw new BusinessException(ErrorCode.FORBIDDEN); }
     private void version(Long expected, long actual) { if (!Objects.equals(expected, actual)) throw new BusinessException(ErrorCode.VERSION_CONFLICT); }
     private void invalid(String field) { throw new BusinessException(ErrorCode.VALIDATION).withFieldError(field, "validation.recruitment.field"); }
-    private void record(Recruitment row, UUID actorId, String action, String before, String reason) { audit.record(new AuditEntry(row.getClubId(), actorId, action, "RECRUITMENT", row.getId(), reason, before, json.writeValueAsString(views.detail(row, actorId)))); }
 }

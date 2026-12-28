@@ -159,6 +159,24 @@ class OrgProvisioningService implements OrgProvisioning {
 		return true;
 	}
 
+	@Override
+	@Transactional
+	public boolean assignJudgeIfMissing(UUID clubId, UUID accountId, UUID recruitmentId, LocalDate startOn,
+		UUID assignedBy) {
+		clubMutationLock.acquire(clubId);
+		boolean exists = positionRepository.findByClubIdAndAccountId(clubId, accountId).stream()
+			.anyMatch(position -> position.getRole() == PositionRole.JUDGE
+				&& Objects.equals(position.getScopeId(), recruitmentId));
+		if (exists) {
+			return false;
+		}
+		ClubRole role = resolveRole(clubId, PositionRole.JUDGE, null);
+		PositionAssignment position = PositionAssignment.judge(clubId, accountId, role, recruitmentId, startOn, assignedBy);
+		snapshots.capture(position, role);
+		positionRepository.saveAndFlush(position);
+		return true;
+	}
+
 	private ClubRole resolveRole(UUID clubId, PositionRole templateRole, UUID customRoleId) {
 		if (customRoleId != null) {
 			return clubRoleRepository.findByClubIdAndIdIn(clubId, List.of(customRoleId)).stream()
