@@ -33,6 +33,18 @@ async function assignFromProfile(page: Page, person: RegExp, dialogName: string,
 }
 
 test.describe('Phân quyền', () => {
+  test('xem người giữ role Giám khảo theo đợt tuyển', async ({ page }) => {
+    await loginAs(page, 'anh.nguyen@demo.test')
+    await page.goto('/clubs/c-guitar')
+    await openNavLink(page, 'Phân quyền')
+    const card = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: 'Xem người giữ role Giám khảo', exact: true }) }).last()
+    await expect(card).toContainText(/đợt tuyển/i)
+    await card.getByRole('link', { name: 'Xem người giữ role Giám khảo', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Bỏ lọc Role: Giám khảo' })).toBeVisible()
+    await expect(page.getByText(/Giám khảo - /).first()).toBeVisible()
+    await expectNoHorizontalScroll(page)
+  })
+
   test('sửa phạm vi và thời hạn role, xác nhận tác động và giữ dữ liệu khi mở lại', async ({ page }) => {
     await loginAs(page, 'anh.nguyen@demo.test')
     await page.goto('/clubs/c-guitar')

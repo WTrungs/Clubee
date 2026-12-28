@@ -49,6 +49,27 @@ describe('recruitment form conflict handling', () => {
 })
 
 describe('early closure conflict handling', () => {
+  it('blocks duplicate closure requests and invalidates related caches after success', async () => {
+    signInAs('u-anh')
+    const detail = await recruitmentRepository.get('c-guitar', 'rec-guitar-k1')
+    vi.spyOn(recruitmentRepository, 'get').mockResolvedValue({ ...detail, allowedActions: ['EARLY_CLOSE'] })
+    let finish!: (value: typeof detail) => void
+    const close = vi.spyOn(recruitmentRepository, 'earlyClose').mockImplementation(() => new Promise((resolve) => { finish = resolve }))
+    const { wrapper, queryClient } = createTestWrapper()
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+    const { result } = renderHook(() => useRecruitmentDetailViewModel(), { wrapper })
+    await waitFor(() => expect(result.current.recruitment).not.toBeNull())
+    act(() => result.current.earlyClose('Dừng đợt tuyển'))
+    await waitFor(() => expect(result.current.closePending).toBe(true))
+    act(() => result.current.earlyClose('Dừng đợt tuyển'))
+    expect(close).toHaveBeenCalledTimes(1)
+    await act(async () => { finish({ ...detail, status: 'CLOSED' }) })
+    await waitFor(() => expect(result.current.closePending).toBe(false))
+    for (const key of [['recruitments'], ['roles'], ['org']]) {
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: key })
+    }
+  })
+
   it('keeps the dialog open and blocks another request until the user reloads', async () => {
     signInAs('u-anh')
     const detail = await recruitmentRepository.get('c-guitar', 'rec-guitar-k1')

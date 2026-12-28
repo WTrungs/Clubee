@@ -51,6 +51,15 @@ class PositionFlowIT {
 	@MockitoSpyBean AuditLog audit;
 
 	@Test
+	void judgeCannotBeAssignedThroughStandingPositionFlow() {
+		var f = fixture();
+		var request = new CreatePositionRequest(f.other(), "JUDGE", null, UUID.randomUUID(), f.today(), f.term().endOn());
+		assertThatThrownBy(() -> service.assign(f.club(), f.actor(), request))
+			.isInstanceOf(BusinessException.class).hasMessage("VALIDATION");
+		assertThat(service.assignable(f.club(), f.actor())).noneMatch(role -> role.kind() == com.clubee.server.modules.org.api.PositionRole.JUDGE);
+	}
+
+	@Test
 	void roleLookupFiltersBeforePagingAndOrdinaryMembersOnlySeeTheirOwnAssignments() {
 		var f = fixture();
 		var upcoming = service.assign(f.club(), f.actor(), request(f, f.today().plusDays(2)));

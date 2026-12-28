@@ -18,6 +18,7 @@ import com.clubee.server.modules.org.api.OrgProvisioning;
 import com.clubee.server.modules.org.api.AuditLog;
 import com.clubee.server.modules.org.api.PositionRole;
 import com.clubee.server.modules.org.api.RecruitmentRoleSource;
+import com.clubee.server.modules.org.api.RecruitmentPositionRecorder;
 import com.clubee.server.modules.org.entity.PositionAssignment;
 import com.clubee.server.modules.org.entity.ScopeType;
 import com.clubee.server.modules.org.repository.ClubRolePermissionRepository;
@@ -63,6 +64,7 @@ class RecruitmentDataIT {
     @Autowired JdbcTemplate jdbc;
     @Autowired Clock clock;
     @MockitoSpyBean AuditLog audit;
+    @MockitoSpyBean RecruitmentPositionRecorder recorder;
 
     @Test
     void judgeOnlyAndCombinedUpdatesIncrementOnceWhileNoOpAndStaleRequestsDoNotWrite() {
@@ -220,6 +222,32 @@ class RecruitmentDataIT {
         var term = terms.findCurrent(club).orElseThrow();
         var department = org.createDepartmentIfMissing(club, term.id(), "Ban chuyên môn", "", null, null);
         return new Fixture(club, actor, department);
+    }
+
+    @Test
+    void assignmentWriteFailureRollsBackBothModules() {
+        var fixture = fixture();
+        var created = create(fixture);
+        var first = account();
+        var second = account();
+        for (var person : List.of(first, second)) {
+            memberships.createIfMissing(fixture.club(), person, MemberStatus.ACTIVE, LocalDate.now(clock), null, fixture.department());
+        }
+        var assigned = service.update(fixture.club(), fixture.actor(), created.id(), update(created.version(), null, List.of(first)));
+        long audits = auditCount(created.id());
+        long notices = notificationCount(first);
+        doThrow(new IllegalStateException("Assignment unavailable")).when(recorder).grant(fixture.club(), fixture.actor(), second, created.id());
+        assertThatThrownBy(() -> service.update(fixture.club(), fixture.actor(), created.id(), update(assigned.version(), null, List.of(second))))
+            .hasMessage("Assignment unavailable");
+        assertThat(service.get(fixture.club(), fixture.actor(), created.id()).version()).isEqualTo(assigned.version());
+        assertThat(source.assigned(fixture.club(), created.id(), first)).isTrue();
+        assertThat(source.assigned(fixture.club(), created.id(), second)).isFalse();
+        assertThat(judges.findByClubIdAndRecruitmentId(fixture.club(), created.id())).hasSize(1);
+        assertThat(positions.findByClubIdAndAccountId(fixture.club(), first)).singleElement()
+            .satisfies(position -> assertThat(position.getRevokedAt()).isNull());
+        assertThat(positions.findByClubIdAndAccountId(fixture.club(), second)).isEmpty();
+        assertThat(auditCount(created.id())).isEqualTo(audits);
+        assertThat(notificationCount(first)).isEqualTo(notices);
     }
 
     @Test

@@ -56,6 +56,22 @@ class RecruitmentLifecycleIT {
     @Autowired Clock clock;
 
     @Test
+    void judgeAssignmentAndClosurePreserveExistingClubPermissions() {
+        var actor = account();
+        var club = clubs.create(actor, new CreateClubRequest("CLB quyền " + UUID.randomUUID(), "Q", "Học thuật", "Dữ liệu kiểm thử.")).id();
+        var term = terms.findCurrent(club).orElseThrow();
+        var department = org.createDepartmentIfMissing(club, term.id(), "Ban chuyên môn", "", null, null);
+        var before = permissions.permissionsOf(club, actor).roleIdsByPermission();
+        assertThat(before).isNotEmpty();
+        var recruitment = create(club, actor, department, actor);
+        assertThat(permissions.permissionsOf(club, actor).roleIdsByPermission()).isEqualTo(before);
+        assertThat(scoped.permissionsOf(club, actor, "RECRUITMENT", recruitment.id()).roleIdsByPermission()).containsKey("REC-01");
+        new TransactionTemplate(transactions).executeWithoutResult(transaction ->
+            lifecycle.finish(recruitments.findByClubIdAndId(club, recruitment.id()).orElseThrow(), actor, "Đợt tuyển đã đóng"));
+        assertThat(permissions.permissionsOf(club, actor).roleIdsByPermission()).isEqualTo(before);
+    }
+
+    @Test
     void closingRealSourceEndsOnlyItsAssignmentsAndKeepsHistoryAndOtherScopes() {
         var actor = account();
         var person = account();

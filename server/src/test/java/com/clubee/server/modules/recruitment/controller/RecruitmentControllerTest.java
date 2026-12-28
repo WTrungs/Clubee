@@ -80,6 +80,19 @@ class RecruitmentControllerTest {
     }
 
     @Test
+    void assignmentUpdateRequiresAuthenticationAndCsrf() throws Exception {
+        var user = new CurrentUser(UUID.randomUUID(), "USER");
+        var auth = UsernamePasswordAuthenticationToken.authenticated(user, null, user.authorities());
+        var path = "/api/v1/clubs/" + UUID.randomUUID() + "/recruitments/" + UUID.randomUUID();
+        var body = "{\"judgeIds\":[],\"version\":0}";
+        mvc.perform(patch(path).with(csrf()).contentType("application/json").content(body))
+            .andExpect(status().isUnauthorized());
+        mvc.perform(patch(path).with(authentication(auth)).contentType("application/json").content(body))
+            .andExpect(status().isForbidden());
+        verifyNoInteractions(service);
+    }
+
+    @Test
     void propagatesPermissionAndVersionErrorsForAssignmentUpdates() throws Exception {
         var user = new CurrentUser(UUID.randomUUID(), "USER");
         var auth = UsernamePasswordAuthenticationToken.authenticated(user, null, user.authorities());

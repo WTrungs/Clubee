@@ -21,6 +21,12 @@ test.describe('Tuyển thành viên', () => {
     await sheet.getByRole('button', { name: 'Lưu thay đổi' }).click()
     await expect(sheet).not.toBeVisible()
     await expect(page.getByRole('list', { name: 'Giám khảo', exact: true })).not.toContainText('Hoàng Thảo Vy')
+    await page.getByRole('button', { name: 'Sửa đợt tuyển' }).click()
+    await expect(sheet.getByRole('checkbox', { name: /Hoàng Thảo Vy/ })).not.toBeChecked()
+    await sheet.getByRole('checkbox', { name: /Hoàng Thảo Vy/ }).check()
+    await sheet.getByRole('button', { name: 'Lưu thay đổi' }).click()
+    await expect(sheet).not.toBeVisible()
+    await expect(page.getByRole('list', { name: 'Giám khảo', exact: true })).toContainText('Hoàng Thảo Vy')
     await expectNoHorizontalScroll(page)
   })
 

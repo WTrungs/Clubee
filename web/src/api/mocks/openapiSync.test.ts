@@ -92,4 +92,11 @@ describe('docs/openapi.yaml khớp với mock MSW', () => {
     expect(fromMocks.filter((operation) => !fromSpec.includes(operation)), 'Route mock chưa có trong docs/openapi.yaml').toEqual([])
     expect(fromSpec.filter((operation) => !fromMocks.includes(operation)), 'docs/openapi.yaml có route mock không xử lý').toEqual([])
   })
+
+  it('mô tả phạm vi Giám khảo và thao tác phân công, đóng sớm', () => {
+    expect(spec).toMatch(/PositionScope:\s*[\s\S]*?enum: \[CLUB, DEPARTMENT, EVENT, SUBCOMMITTEE, RECRUITMENT\]/)
+    expect(spec).toMatch(/RoleScopeType:\s*[\s\S]*?enum: \[CLUB, DEPARTMENT, EVENT, SUBCOMMITTEE, RECRUITMENT\]/)
+    expect(spec).toMatch(/enum: \[EDIT, ASSIGN_JUDGES, EARLY_CLOSE, VIEW_APPLICATIONS, REVIEW_ROUNDS, MANAGE_INTERVIEWS, JUDGE, FINALIZE, CALL_RESERVE, CLOSE\]/)
+    expect(mockOperations()).toContain('POST /clubs/{clubId}/recruitments/{recruitmentId}/transitions')
+  })
 })
