@@ -79,8 +79,6 @@ mobile/
 - **P2:** `FR-ACC-07` Tùy chọn thông báo 10 loại.
 
 ### Hướng dẫn và phạm vi Người 2
-> **Lưu ý cho Người 2 & AI Agent:** Đọc đầy đủ tài liệu chi tiết tại [`HANDOFF_PERSON2.md`](./HANDOFF_PERSON2.md) (có đủ bảng 13 FR kèm file tham chiếu bên `web/`, quy tắc tránh conflict và 7 lỗi NativeWind/Android cần tránh).
-
 1. Pull nhánh nền tảng về máy, chạy `cd mobile && npm install && npx expo start`.
 2. Tách nhánh riêng (ví dụ `mobile/p0-schedule-tasks`).
 3. Code phần thành viên nằm trong các thư mục độc lập ở `src/features/` (`schedule/`, `event/`, `task/`, `finance/`, `contribution/`, `report/`). Mock riêng tại `src/api/mocks/memberFeaturesMock.ts`, được nối vào cuối `mockRouter.ts`. Ba route chính dùng lại màn hình feature:
