@@ -55,6 +55,7 @@ export function ConfirmDialog({
             </Button>
           </View>
         </View>
+        <ToastViewport active={open} />
       </View>
     </Modal>
   )
