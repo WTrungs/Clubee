@@ -42,7 +42,7 @@ function ReportContent({ club }: { club: ClubHistory }) {
   const rows = (attendance.data?.content ?? []).filter((r) => matchesKeyword(r.activity.title, keyword) && (status === 'ALL' || r.status === status))
   const selectedQuery = tab === 'report' ? report : attendance
   return <View className="gap-4">
-    <Text className="font-medium text-sm" style={{ color: colors.foreground }}>{club.clubName}{club.status === 'LEFT' ? ' · Đã rời CLB, chỉ xem lịch sử cá nhân' : ''}</Text>
+    <Text className="font-medium text-sm" style={{ color: colors.foreground }}>{club.clubName}{club.status === 'LEFT' ? ' (đã rời CLB, chỉ xem lịch sử cá nhân)' : ''}</Text>
     <PeriodPicker clubId={club.clubId} value={period} onChange={(value) => { setPage(0); setPeriod(value) }} />
     <SegmentedTabs options={[{ value: 'report', label: 'Báo cáo' }, { value: 'history', label: 'Lịch sử tham gia' }]} value={tab} onChange={setTab} />
     {!period ? <Text className="font-sans text-sm" style={{ color: colors.mutedForeground }}>Chọn kỳ hợp lệ để xem dữ liệu.</Text> : selectedQuery.isPending ? <LoadingBlock /> : selectedQuery.error ? <ErrorState error={selectedQuery.error} onRetry={() => { void selectedQuery.refetch() }} /> : tab === 'report' && report.data ? <>
@@ -59,13 +59,13 @@ function ReportContent({ club }: { club: ClubHistory }) {
       </>}
       <Text className="font-bold text-base" style={{ color: colors.foreground }}>Đóng quỹ trong kỳ</Text>
       {report.data.dues.length === 0 && <Text className="font-sans text-sm" style={{ color: colors.mutedForeground }}>Không có đợt đóng quỹ trong kỳ này.</Text>}
-      {report.data.dues.map((d) => <Card key={d.campaignId} className="gap-2"><Text className="font-semibold text-sm" style={{ color: colors.foreground }}>{d.name}</Text><Text className="font-sans text-sm" style={{ color: colors.mutedForeground }}>Đã nộp {formatMoney(d.paid)} / {formatMoney(d.amountDue)} · Hạn {formatDate(d.dueOn)}</Text></Card>)}
+      {report.data.dues.map((d) => <Card key={d.campaignId} className="gap-2"><Text className="font-semibold text-sm" style={{ color: colors.foreground }}>{d.name}</Text><Text className="font-sans text-sm" style={{ color: colors.mutedForeground }}>Đã nộp {formatMoney(d.paid)} / {formatMoney(d.amountDue)}, hạn {formatDate(d.dueOn)}</Text></Card>)}
     </> : attendance.data ? <>
       <AttendanceStats tally={attendance.data.tally} />
       <SearchInput value={keyword} onChangeText={(value) => { setKeyword(value); setPage(0) }} placeholder="Tìm trong lịch sử của kỳ…" />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>{[{ key: 'ALL', label: 'Tất cả' }, ...Object.entries(attendanceLabels).map(([key, label]) => ({ key, label }))].map((s) => <FilterChip key={s.key} label={s.label} selected={s.key === status} onPress={() => { setStatus(s.key); setPage(0) }} />)}</ScrollView>
       {rows.length === 0 && <EmptyState icon={History} title="Không có điểm danh phù hợp" />}
-      {rows.slice(page * 10, (page + 1) * 10).map((r) => <Card key={r.id} className="gap-2"><Text className="font-semibold text-sm" style={{ color: colors.foreground }}>{r.activity.title}</Text><Text className="font-sans text-xs" style={{ color: colors.mutedForeground }}>{formatDate(r.date)} · {r.activity.type === 'SESSION' ? 'Sinh hoạt' : 'Sự kiện'} · {r.method === 'QR' ? 'Quét QR' : 'Thủ công'}</Text><View className="flex-row flex-wrap gap-2"><Badge label={attendanceLabels[r.status]} tone={r.status === 'ABSENT' ? 'danger' : r.status === 'PRESENT' ? 'success' : 'warning'} />{r.edited && <Badge label="Đã sửa sau khi chốt" tone="info" />}</View></Card>)}
+      {rows.slice(page * 10, (page + 1) * 10).map((r) => <Card key={r.id} className="gap-2"><Text className="font-semibold text-sm" style={{ color: colors.foreground }}>{r.activity.title}</Text><Text className="font-sans text-xs" style={{ color: colors.mutedForeground }}>{r.activity.type === 'SESSION' ? 'Sinh hoạt' : 'Sự kiện'} ngày {formatDate(r.date)}, {r.method === 'QR' ? 'quét QR' : 'điểm danh thủ công'}</Text><View className="flex-row flex-wrap gap-2"><Badge label={attendanceLabels[r.status]} tone={r.status === 'ABSENT' ? 'danger' : r.status === 'PRESENT' ? 'success' : 'warning'} />{r.edited && <Badge label="Đã sửa sau khi chốt" tone="info" />}</View></Card>)}
       <LoadMoreFooter page={page} totalPages={Math.ceil(rows.length / 10)} totalElements={rows.length} loading={attendance.isFetching} onLoadMore={() => setPage((p) => p + 1)} onPrevPage={() => setPage((p) => Math.max(0, p - 1))} />
     </> : null}
   </View>

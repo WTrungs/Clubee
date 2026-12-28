@@ -100,7 +100,6 @@ export default function NotificationSettingsScreen() {
             <Badge
               label={pushStatus?.granted ? 'Đã bật' : 'Chưa bật'}
               tone={pushStatus?.granted ? 'success' : 'warning'}
-              dot
             />
           </View>
           <Text className="font-sans text-xs leading-5" style={{ color: colors.mutedForeground }}>

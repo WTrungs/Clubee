@@ -13,4 +13,4 @@ export const applicationStatusDisplay: Record<ApplicationStatus, { label: string
 }
 
 export const choicesText = (choices: DepartmentChoice[]) =>
-  choices.map((c, idx) => `NV${idx + 1}: ${c.departmentName}`).join(' · ')
+  choices.map((c, idx) => `NV${idx + 1}: ${c.departmentName}`).join(', ')

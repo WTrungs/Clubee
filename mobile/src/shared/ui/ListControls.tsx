@@ -188,7 +188,7 @@ export function LoadMoreFooter({
   return (
     <View className="items-center py-4 gap-2">
       <Text className="font-sans text-xs" style={{ color: colors.mutedForeground }}>
-        Trang {page + 1}/{totalPages} · {totalElements} mục
+        Trang {page + 1}/{totalPages}
       </Text>
       {(hasPrev || hasMore) && (
         <View className="flex-row items-center gap-2">

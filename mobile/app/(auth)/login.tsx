@@ -198,7 +198,7 @@ export default function LoginScreen() {
                   <Avatar name={account.fullName} size="sm" />
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text className="font-semibold text-sm" style={{ color: colors.foreground }} numberOfLines={1}>
-                      {account.roleLabel} · {account.fullName}
+                      {account.roleLabel}: {account.fullName}
                     </Text>
                     <Text className="font-sans text-xs" style={{ color: colors.mutedForeground }} numberOfLines={1}>
                       {account.description}

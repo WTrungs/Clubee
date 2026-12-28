@@ -81,7 +81,7 @@ export function ClubSwitcherSheet({ open, onClose }: { open: boolean; onClose: (
                         {m.clubName}
                       </Text>
                       <View className="flex-row flex-wrap items-center gap-1.5">
-                        <Badge label={badge.label} tone={badge.tone} dot />
+                        <Badge label={badge.label} tone={badge.tone} />
                         {m.departmentName && (
                           <Text className="font-sans text-xs" style={{ color: colors.mutedForeground }} numberOfLines={1}>
                             Ban {m.departmentName}
@@ -90,7 +90,7 @@ export function ClubSwitcherSheet({ open, onClose }: { open: boolean; onClose: (
                       </View>
                       {m.positionTitles.length > 0 && (
                         <Text className="font-medium text-xs" style={{ color: colors.primary }} numberOfLines={1}>
-                          {m.positionTitles.join(' · ')}
+                          {m.positionTitles.join(', ')}
                         </Text>
                       )}
                     </View>
@@ -138,7 +138,7 @@ export function ClubSwitcherSheet({ open, onClose }: { open: boolean; onClose: (
                         {ev.eventName}
                       </Text>
                       <Text className="font-sans text-xs" style={{ color: colors.mutedForeground }} numberOfLines={1}>
-                        {ev.clubName} · {ev.roleTitle}
+                        {ev.clubName}, {ev.roleTitle}
                       </Text>
                     </View>
                     {selected && <Check size={20} color={colors.primary} />}

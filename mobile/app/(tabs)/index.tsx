@@ -54,7 +54,7 @@ export default function HomeTabScreen() {
           <View className="flex-row items-start justify-between gap-3">
             <View className="flex-1 min-w-0 gap-1">
               <Text className="font-semibold text-xs uppercase tracking-wider" style={{ color: 'rgba(255,255,255,0.75)' }}>
-                Điểm danh nhanh · FR-ATT-06
+                Điểm danh nhanh
               </Text>
               <Text className="font-extrabold text-lg" style={{ color: colors.brandForeground }}>
                 Xin chào, {user?.fullName.split(' ').slice(-2).join(' ')}
@@ -114,7 +114,7 @@ export default function HomeTabScreen() {
                   Bạn có {pendingAdmissions.length} kết quả trúng tuyển chờ xác nhận!
                 </Text>
                 <Text className="font-sans text-xs" style={{ color: colors.status.success.fg }} numberOfLines={2}>
-                  {pendingAdmissions[0]?.recruitment.clubName} · Bấm để nhận hoặc từ chối kết quả.
+                  {pendingAdmissions[0]?.recruitment.clubName}. Bấm để nhận hoặc từ chối kết quả.
                 </Text>
               </View>
               <ChevronRight size={18} color={colors.status.success.fg} />
@@ -191,7 +191,6 @@ export default function HomeTabScreen() {
                 <Badge
                   label={memberStatusDisplay[activeWorkspace.club.memberStatus].label}
                   tone={memberStatusDisplay[activeWorkspace.club.memberStatus].tone}
-                  dot
                 />
               </View>
               <View className="flex-row flex-wrap items-center gap-3">
@@ -209,7 +208,7 @@ export default function HomeTabScreen() {
               </View>
               {activeWorkspace.club.positionTitles.length > 0 && (
                 <Text className="font-semibold text-xs" style={{ color: colors.primary }}>
-                  Chức vụ: {activeWorkspace.club.positionTitles.join(' · ')}
+                  Chức vụ: {activeWorkspace.club.positionTitles.join(', ')}
                 </Text>
               )}
             </Card>
@@ -267,7 +266,7 @@ export default function HomeTabScreen() {
                       {item.title}
                     </Text>
                     <Text className="font-sans text-xs" style={{ color: colors.mutedForeground }} numberOfLines={1}>
-                      {item.clubName ? `${item.clubName} · ` : ''}
+                      {item.clubName ? `${item.clubName}, ` : ''}
                       {formatDateTime(item.createdAt)}
                     </Text>
                   </View>

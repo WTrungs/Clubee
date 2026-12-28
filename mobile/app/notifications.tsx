@@ -80,8 +80,8 @@ export default function NotificationsScreen() {
 
   const sendTestPush = async () => {
     const res = await triggerDemoPushNotification({
-      title: 'Clubee · Kết quả tuyển thành viên',
-      body: 'Bấm vào thông báo đẩy này để mở thẳng màn hình Đơn ứng tuyển của bạn (FR-NOT-04).',
+      title: 'Clubee: Kết quả tuyển thành viên',
+      body: 'Bấm vào thông báo đẩy này để mở thẳng màn hình Đơn ứng tuyển của bạn.',
       category: 'RECRUITMENT',
       target: { type: 'APPLICATION', clubId: null, id: 'rec-photo-2026' },
     })
@@ -197,7 +197,7 @@ export default function NotificationsScreen() {
                 >
                   <View className="gap-1.5">
                     <View className="flex-row items-center justify-between gap-2">
-                      <Badge label={catInfo.label} tone={catInfo.tone} dot />
+                      <Badge label={catInfo.label} tone={catInfo.tone} />
                       <View className="flex-row items-center gap-1.5">
                         {item.pinned && <Pin size={13} color={colors.primary} />}
                         {!item.readAt && (
@@ -212,7 +212,7 @@ export default function NotificationsScreen() {
                       {item.title}
                     </Text>
                     <Text className="font-sans text-xs" style={{ color: colors.mutedForeground }}>
-                      {item.clubName ? `${item.clubName} · ` : ''}
+                      {item.clubName ? `${item.clubName}, ` : ''}
                       {formatDateTime(item.createdAt)}
                     </Text>
                   </View>
@@ -237,7 +237,7 @@ export default function NotificationsScreen() {
         open={openedId !== null}
         onClose={() => setOpenedId(null)}
         title={detail?.title ?? 'Chi tiết thông báo'}
-        description={detail ? `${detail.clubName ? `${detail.clubName} · ` : ''}${formatDateTime(detail.createdAt)}` : undefined}
+        description={detail ? `${detail.clubName ? `${detail.clubName}, ` : ''}${formatDateTime(detail.createdAt)}` : undefined}
         footer={
           targetRoute ? (
             <Button
@@ -267,7 +267,7 @@ export default function NotificationsScreen() {
         ) : detail ? (
           <View className="gap-3">
             <View className="flex-row flex-wrap items-center gap-2">
-              <Badge label={notificationCategoryDisplay[detail.category].label} tone={notificationCategoryDisplay[detail.category].tone} dot />
+              <Badge label={notificationCategoryDisplay[detail.category].label} tone={notificationCategoryDisplay[detail.category].tone} />
               {detail.sender && (
                 <Text className="font-sans text-xs" style={{ color: colors.mutedForeground }}>
                   Người gửi: {detail.sender.fullName}

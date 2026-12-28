@@ -99,7 +99,7 @@ function AppNavigator() {
         <Stack.Screen name="join-club" options={{ title: 'Tìm & gia nhập CLB' }} />
         <Stack.Screen name="membership" options={{ title: 'Tư cách thành viên' }} />
         <Stack.Screen name="applications" options={{ title: 'Đơn ứng tuyển của tôi' }} />
-        <Stack.Screen name="personal-hub" options={{ title: 'Đóng quỹ · Điểm · Báo cáo' }} />
+        <Stack.Screen name="personal-hub" options={{ title: 'Quỹ, điểm và báo cáo' }} />
         <Stack.Screen name="events/[id]" options={{ title: 'Sự kiện' }} />
         <Stack.Screen name="sessions/[id]" options={{ title: 'Buổi sinh hoạt' }} />
         <Stack.Screen name="tasks/[id]" options={{ title: 'Chi tiết công việc' }} />

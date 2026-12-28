@@ -8,9 +8,7 @@ import {
   HandCoins,
   KeyRound,
   LogOut,
-  Moon,
   SlidersHorizontal,
-  Sun,
   UserCog,
   UserPlus,
   UsersRound,
@@ -24,18 +22,17 @@ import { Card } from '@/shared/ui/Card'
 import { ClubBannerHeader } from '@/shared/ui/ClubBannerHeader'
 import { ConfirmDialog } from '@/shared/ui/Dialogs'
 import { ScreenContainer } from '@/shared/ui/ScreenContainer'
+import { SectionHeader } from '@/shared/ui/StateViews'
 
 function MenuRow({
   icon,
   title,
-  subtitle,
   onPress,
   danger = false,
   topBorder = false,
 }: {
   icon: ReactNode
   title: string
-  subtitle?: string
   onPress: () => void
   danger?: boolean
   topBorder?: boolean
@@ -73,20 +70,24 @@ function MenuRow({
         <Text className="font-semibold text-sm" style={{ color: danger ? colors.destructive : colors.foreground }} numberOfLines={1}>
           {title}
         </Text>
-        {Boolean(subtitle) && (
-          <Text className="font-sans text-xs" style={{ color: colors.mutedForeground }} numberOfLines={1}>
-            {subtitle}
-          </Text>
-        )}
       </View>
       <ChevronRight size={17} color={colors.mutedForeground} />
     </TouchableOpacity>
   )
 }
 
+function MenuGroup({ title, children }: { title?: string; children: ReactNode }) {
+  return (
+    <View>
+      {title && <SectionHeader title={title} />}
+      <Card padded={false}>{children}</Card>
+    </View>
+  )
+}
+
 export default function ProfileTabScreen() {
-  const { user, activeClub, logout } = useSession()
-  const { colors, isDark, toggleTheme } = useAppTheme()
+  const { user, logout } = useSession()
+  const { colors } = useAppTheme()
   const router = useRouter()
   const [confirmLogout, setConfirmLogout] = useState(false)
   const [loggingOut, setLoggingOut] = useState(false)
@@ -101,7 +102,7 @@ export default function ProfileTabScreen() {
 
   return (
     <ScreenContainer header={<ClubBannerHeader title="Cá nhân & cài đặt" />}>
-      <View className="gap-4 pb-6">
+      <View className="gap-5 pb-6">
         {/* Thông tin tài khoản */}
         <Card className="flex-row items-center gap-3.5">
           <Avatar name={user?.fullName ?? 'Clubee'} uri={user?.avatarUrl} size="lg" />
@@ -118,102 +119,82 @@ export default function ProfileTabScreen() {
           </View>
         </Card>
 
-        {/* Nhóm Tài khoản (FR-ACC-04, 05, 07) */}
-        <Card padded={false}>
+        <MenuGroup title="Tài khoản">
           <MenuRow
             icon={<UserCog size={17} color={colors.foreground} />}
             title="Hồ sơ cá nhân"
-            subtitle="Họ tên, SĐT, ngày sinh, ảnh đại diện, đổi email"
             onPress={() => router.push('/profile-edit')}
           />
           <MenuRow
             topBorder
             icon={<KeyRound size={17} color={colors.foreground} />}
             title="Đổi mật khẩu"
-            subtitle="Đổi mật khẩu và thu hồi phiên thiết bị khác"
             onPress={() => router.push('/change-password')}
           />
+        </MenuGroup>
+
+        <MenuGroup title="Thông báo">
           <MenuRow
-            topBorder
             icon={<Bell size={17} color={colors.foreground} />}
             title="Hộp thông báo"
-            subtitle="Xem, lọc theo loại và đánh dấu đã đọc"
             onPress={() => router.push('/notifications')}
           />
           <MenuRow
             topBorder
             icon={<SlidersHorizontal size={17} color={colors.foreground} />}
-            title="Tùy chọn thông báo & Push FCM"
-            subtitle="Bật/tắt email, thông báo đẩy Android theo 10 loại"
+            title="Tùy chọn thông báo"
             onPress={() => router.push('/notification-settings')}
           />
-        </Card>
+        </MenuGroup>
 
-        {/* Nhóm CLB & Tuyển thành viên (FR-MEM-02, 07, FR-REC-08) */}
-        <Card padded={false}>
+        <MenuGroup title="Câu lạc bộ">
           <MenuRow
             icon={<UsersRound size={17} color={colors.foreground} />}
-            title="Tư cách thành viên CLB"
-            subtitle={activeClub ? `${activeClub.clubName} · Xin tạm nghỉ, xin rời` : 'Chọn CLB để xem tư cách'}
+            title="Tư cách thành viên"
             onPress={() => router.push('/membership')}
           />
           <MenuRow
             topBorder
             icon={<UserPlus size={17} color={colors.foreground} />}
-            title="Tìm & xin gia nhập CLB"
-            subtitle="Danh bạ CLB công khai hoặc nhập mã mời"
+            title="Tìm và xin gia nhập CLB"
             onPress={() => router.push('/join-club')}
           />
           <MenuRow
             topBorder
             icon={<ClipboardCheck size={17} color={colors.foreground} />}
             title="Đơn ứng tuyển của tôi"
-            subtitle="Xem kết quả và xác nhận trúng tuyển"
             onPress={() => router.push('/applications')}
           />
-        </Card>
+        </MenuGroup>
 
-        {/* Nhóm Cá nhân do Người 2 triển khai (FR-FIN-13, FR-KPI-04, FR-RPT-02) */}
-        <Card padded={false}>
+        <MenuGroup title="Quỹ và đóng góp">
           <MenuRow
             icon={<HandCoins size={17} color={colors.foreground} />}
             title="Khoản đóng quỹ của tôi"
-            subtitle="Các đợt đóng quỹ, số đã nộp và còn thiếu"
             onPress={() => router.push('/personal-hub?section=dues')}
           />
           <MenuRow
             topBorder
             icon={<Award size={17} color={colors.foreground} />}
             title="Điểm đóng góp của tôi"
-            subtitle="Tổng điểm theo kỳ và nguồn từng điểm"
             onPress={() => router.push('/personal-hub?section=contribution')}
           />
           <MenuRow
             topBorder
             icon={<FileBarChart2 size={17} color={colors.foreground} />}
             title="Báo cáo cá nhân"
-            subtitle="Chuyên cần, công việc, quỹ và điểm theo kỳ"
             onPress={() => router.push('/personal-hub?section=report')}
           />
-        </Card>
+        </MenuGroup>
 
-        {/* Giao diện & Đăng xuất */}
-        <Card padded={false}>
+        <MenuGroup>
           <MenuRow
-            icon={isDark ? <Sun size={17} color={colors.foreground} /> : <Moon size={17} color={colors.foreground} />}
-            title={isDark ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
-            subtitle="Đồng bộ bảng màu Light / Dark như bản web"
-            onPress={toggleTheme}
-          />
-          <MenuRow
-            topBorder
             danger
             icon={<LogOut size={17} color={colors.destructive} />}
             title="Đăng xuất"
-            subtitle="Thu hồi phiên đăng nhập trên thiết bị này"
             onPress={() => setConfirmLogout(true)}
           />
-        </Card>
+        </MenuGroup>
       </View>
 
       <ConfirmDialog

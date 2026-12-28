@@ -24,7 +24,7 @@ export function MyDuesPanel({ clubId }: { clubId: string }) {
     <SearchInput value={keyword} onChangeText={(value) => { setKeyword(value); setPage(0) }} placeholder="Tìm đợt đóng quỹ…" />
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>{[{ key: 'ALL', label: 'Tất cả' }, ...Object.entries(statuses).map(([key, label]) => ({ key, label })), { key: 'OVERDUE', label: 'Quá hạn' }].map((s) => <FilterChip key={s.key} label={s.label} selected={status === s.key} onPress={() => { setStatus(s.key); setPage(0) }} />)}</ScrollView>
     {list.isPending ? <LoadingBlock /> : list.error ? <ErrorState error={list.error} onRetry={() => { void list.refetch() }} /> : <>
-      <Card className="gap-2"><Text className="font-bold text-lg" style={{ color: colors.foreground }}>Còn thiếu {formatMoney(open.reduce((sum, d) => sum + d.remaining, 0))}</Text><Text className="font-sans text-sm" style={{ color: colors.mutedForeground }}>{open.length} đợt đang mở · {open.filter((d) => d.overdue).length} đợt quá hạn. Nộp cho Thủ quỹ để được xác nhận.</Text></Card>
+      <Card className="gap-2"><Text className="font-bold text-lg" style={{ color: colors.foreground }}>Còn thiếu {formatMoney(open.reduce((sum, d) => sum + d.remaining, 0))}</Text><Text className="font-sans text-sm" style={{ color: colors.mutedForeground }}>{open.length} đợt đang mở, {open.filter((d) => d.overdue).length} đợt quá hạn. Nộp cho Thủ quỹ để được xác nhận.</Text></Card>
       {filtered.length === 0 && <EmptyState icon={HandCoins} title="Không có khoản đóng phù hợp" />}
       {filtered.slice(page * 10, (page + 1) * 10).map((d) => <Card key={d.id} className="gap-3">
         <Text className="font-bold text-base" style={{ color: colors.foreground }}>{d.campaign.name}</Text>
@@ -32,7 +32,7 @@ export function MyDuesPanel({ clubId }: { clubId: string }) {
         <Text className="font-sans text-sm" style={{ color: colors.mutedForeground }}>Hạn nộp {formatDate(d.campaign.dueOn)}</Text>
         <Text className="font-medium text-sm leading-6" style={{ color: colors.foreground }}>Phải đóng: {formatMoney(d.amountDue)}{'\n'}Đã nộp: {formatMoney(d.paidAmount)}{'\n'}Còn thiếu: {formatMoney(d.remaining)}</Text>
         {d.exemption && <Text className="font-sans text-sm" style={{ color: colors.foreground }}>{d.exemption.kind === 'EXEMPT' ? 'Miễn đóng' : `Giảm từ ${formatMoney(d.campaign.amount)}`}. Lý do: {d.exemption.reason}</Text>}
-        {d.payments.map((p) => <Text key={p.id} className="font-sans text-xs" style={{ color: colors.mutedForeground }}>Nộp {formatMoney(p.amount)} ngày {formatDate(p.paidOn)} · {p.confirmedBy.fullName} xác nhận</Text>)}
+        {d.payments.map((p) => <Text key={p.id} className="font-sans text-xs" style={{ color: colors.mutedForeground }}>Nộp {formatMoney(p.amount)} ngày {formatDate(p.paidOn)}, {p.confirmedBy.fullName} xác nhận</Text>)}
       </Card>)}
       <LoadMoreFooter page={page} totalPages={Math.ceil(filtered.length / 10)} totalElements={filtered.length} onLoadMore={() => setPage((p) => p + 1)} onPrevPage={() => setPage((p) => Math.max(0, p - 1))} />
     </>}

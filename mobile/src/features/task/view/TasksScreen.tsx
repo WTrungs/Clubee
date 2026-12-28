@@ -58,10 +58,10 @@ function TasksContent() {
       {list.isPending ? <LoadingBlock /> : list.error ? <ErrorState error={list.error} onRetry={() => { void list.refetch() }} /> : <>
         {list.data.content.length === 0 && <EmptyState icon={CheckSquare} title="Không có công việc phù hợp" description="Thử bỏ bớt bộ lọc hoặc tìm bằng từ khóa khác." />}
         {list.data.content.map((task) => <Card key={task.id} className="gap-2" onPress={() => router.push({ pathname: '/tasks/[id]', params: { id: task.id, clubId: task.clubId } })}>
-          <View className="flex-row flex-wrap gap-2"><Badge label={taskStatuses[task.status].label} tone={taskStatuses[task.status].tone} /><Badge label={taskPriorities[task.priority].label} tone={taskPriorities[task.priority].tone} />{task.overdue && <Badge label="Quá hạn" tone="danger" />}</View>
+          <View className="flex-row flex-wrap gap-2"><Badge label={taskStatuses[task.status].label} tone={taskStatuses[task.status].tone} /><Badge label={taskPriorities[task.priority].label} tone={taskPriorities[task.priority].tone} />{task.overdue && <Badge label="Quá hạn" tone="danger" />}{task.dueSoon && <Badge label="Sắp đến hạn" tone="warning" />}</View>
           <Text className="font-bold text-base" style={{ color: colors.foreground }}>{task.title}</Text>
-          <Text className="font-medium text-xs" style={{ color: colors.primary }}>{task.clubName} · {task.scope.name}</Text>
-          <Text className="font-sans text-xs" style={{ color: colors.mutedForeground }}>Hạn {formatDateTime(task.dueAt)}{task.dueSoon ? ' · Sắp đến hạn' : ''}</Text>
+          <Text className="font-medium text-xs" style={{ color: colors.primary }}>{task.clubName}, {task.scope.name}</Text>
+          <Text className="font-sans text-xs" style={{ color: colors.mutedForeground }}>Hạn {formatDateTime(task.dueAt)}</Text>
           <Badge label={task.owner.id === user?.id ? 'Bạn làm chính' : 'Bạn phối hợp'} tone="neutral" />
         </Card>)}
         <LoadMoreFooter page={list.data.page} totalPages={list.data.totalPages} totalElements={list.data.totalElements} loading={list.isFetching} onLoadMore={() => setQuery((old) => ({ ...old, page: (old.page ?? 0) + 1 }))} onPrevPage={() => setQuery((old) => ({ ...old, page: Math.max(0, (old.page ?? 0) - 1) }))} />

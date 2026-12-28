@@ -475,7 +475,7 @@ export async function mockDispatch<T>(method: string, fullPath: string, body?: u
     }
     if (req.action === 'RESIGN') {
       if (m.resignBlockers.length > 0) {
-        problem(422, `Bạn còn ${m.resignBlockers.length} khoản tồn đọng cần xử lý trước khi rời CLB (BR-MEM-03).`, 'RESIGN_BLOCKED')
+        problem(422, `Bạn còn ${m.resignBlockers.length} khoản tồn đọng cần xử lý trước khi rời CLB.`, 'RESIGN_BLOCKED')
       }
       const reason = (req.reason ?? '').trim()
       if (reason.length < REASON_MIN || reason.length > REASON_MAX) {
@@ -582,7 +582,7 @@ export async function mockDispatch<T>(method: string, fullPath: string, body?: u
     const user = requireUser()
     const id = decodeURIComponent(notifGetMatch[1] ?? '')
     const n = mockDb.notifications.find((item) => item.id === id && item.userId === user.id)
-    if (!n) problem(404, 'Không tìm thấy thông báo hoặc bạn không còn quyền xem (BR-SEC-02).', 'NOTIFICATION_NOT_FOUND')
+    if (!n) problem(404, 'Không tìm thấy thông báo hoặc bạn không còn quyền xem.', 'NOTIFICATION_NOT_FOUND')
     if (!n.readAt) n.readAt = nowIso()
     const { userId: _userId, ...detail } = n
     return detail as T

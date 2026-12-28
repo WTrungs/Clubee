@@ -199,7 +199,7 @@ export default function JoinClubScreen() {
                       {club.collectsStudentId && <Badge label="Cần MSSV" tone="neutral" />}
                     </View>
                     {hasActiveStatus && badge ? (
-                      <Badge label={badge.label} tone={badge.tone} dot />
+                      <Badge label={badge.label} tone={badge.tone} />
                     ) : (
                       <Button size="sm" onPress={() => openForClub(club)}>
                         Xin gia nhập
