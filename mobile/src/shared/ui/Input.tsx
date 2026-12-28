@@ -42,7 +42,7 @@ interface InputProps extends TextInputProps {
   rightElement?: ReactNode
 }
 
-export function Input({ hasError, rightElement, multiline, style, ...rest }: InputProps) {
+export function Input({ hasError, rightElement, multiline, style, onFocus, onBlur, ...rest }: InputProps) {
   const { colors } = useAppTheme()
   const [focused, setFocused] = useState(false)
 
@@ -64,11 +64,11 @@ export function Input({ hasError, rightElement, multiline, style, ...rest }: Inp
         placeholderTextColor={colors.mutedForeground}
         onFocus={(e) => {
           setFocused(true)
-          rest.onFocus?.(e)
+          onFocus?.(e)
         }}
         onBlur={(e) => {
           setFocused(false)
-          rest.onBlur?.(e)
+          onBlur?.(e)
         }}
         multiline={multiline}
         textAlignVertical={multiline ? 'top' : 'center'}
