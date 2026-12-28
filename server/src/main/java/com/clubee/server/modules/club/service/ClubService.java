@@ -2,8 +2,10 @@ package com.clubee.server.modules.club.service;
 
 import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.common.exception.ErrorCode;
+import com.clubee.server.modules.club.api.ClubActionSource;
 import com.clubee.server.modules.club.api.ClubEventQuery;
 import com.clubee.server.modules.club.api.ClubStatusChanged;
+import com.clubee.server.modules.club.api.GeneralFundQuery;
 import com.clubee.server.modules.club.dto.ClubDetailResponse;
 import com.clubee.server.modules.club.dto.ClubImageUrls;
 import com.clubee.server.modules.club.dto.ClubStatusChangeResponse;
@@ -24,7 +26,9 @@ import com.clubee.server.modules.member.api.MembershipQuery;
 import com.clubee.server.modules.member.api.MembershipView;
 import com.clubee.server.modules.org.api.AccessView;
 import com.clubee.server.modules.org.api.ClubAccess;
+import com.clubee.server.modules.org.api.Permission;
 import com.clubee.server.modules.org.api.PermissionKey;
+import com.clubee.server.modules.org.api.StandingPositions;
 import com.clubee.server.modules.term.api.TermApi;
 import com.clubee.server.modules.term.api.TermView;
 import jakarta.validation.ConstraintViolation;
@@ -64,7 +68,13 @@ public class ClubService {
 
 	private final ClubAccess clubAccess;
 
+	private final StandingPositions standingPositions;
+
+	private final List<ClubActionSource> actionSources;
+
 	private final ClubEventQuery clubEvents;
+
+	private final GeneralFundQuery generalFunds;
 
 	private final ApplicationEventPublisher eventPublisher;
 
@@ -97,8 +107,12 @@ public class ClubService {
 
 	@Transactional(readOnly = true)
 	public ClubDetailResponse get(UUID clubId, UUID accountId) {
-		ClubGuard.Entry entry = clubGuard.view(clubId, accountId);
-		return detail(entry.club(), entry.membership());
+		Club club = clubGuard.find(clubId);
+		boolean member = membershipQuery.findCurrent(clubId, accountId).filter(MembershipView::canAccessClub).isPresent();
+		if (!member && clubEvents.isGuest(clubId, accountId)) {
+			return guestDetail(club);
+		}
+		return detail(club, clubGuard.view(clubId, accountId).membership());
 	}
 
 	@Transactional
@@ -189,12 +203,47 @@ public class ClubService {
 			term == null ? null : new TermSummaryResponse(term.id().toString(), term.name(), term.startOn(),
 				term.endOn(), term.status().name()),
 			access.positionTitles(),
-			ClubActions.of(club.getStatus(), membership.status(), access, term, LocalDate.now(clock), hasPreparing),
-			"",
+			ClubActions.of(viewerOf(club, membership, access), term, hasPreparing, LocalDate.now(clock)),
+			generalFunds.generalFundOf(club.getId()).toString(),
 			"MEMBER",
 			club.getStatus().name(),
 			lastStatusChange,
 			club.getVersion());
+	}
+
+	private static ClubDetailResponse guestDetail(Club club) {
+		return new ClubDetailResponse(
+			club.getId().toString(),
+			club.getName(),
+			club.getShortName(),
+			club.getField(),
+			club.getDescription(),
+			club.getFoundedOn(),
+			ClubImageUrls.logo(club, false),
+			ClubImageUrls.cover(club, false),
+			club.getContactEmail(),
+			club.getContactPhone(),
+			club.getContactUrl(),
+			"",
+			club.isCollectsStudentId(),
+			0,
+			"",
+			null,
+			List.of(),
+			List.of(),
+			"",
+			"EVENT_GUEST",
+			club.getStatus().name(),
+			null,
+			club.getVersion());
+	}
+
+	private ClubActions.Viewer viewerOf(Club club, MembershipView membership, AccessView access) {
+		int assignLevel = standingPositions.authorityOf(club.getId(), membership.accountId(), Permission.ORG_11)
+			.orElse(Integer.MAX_VALUE);
+		return new ClubActions.Viewer(club.getStatus(), membership.status(), access, assignLevel, actionSources.stream()
+			.flatMap(source -> source.actionsFor(club.getId(), membership.accountId()).stream())
+			.toList());
 	}
 
 }

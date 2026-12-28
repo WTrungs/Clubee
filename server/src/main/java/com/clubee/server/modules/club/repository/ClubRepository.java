@@ -56,4 +56,6 @@ public interface ClubRepository extends Repository<Club, UUID> {
 	@Query("select distinct c.field from Club c where c.status = :status")
 	List<String> findFieldsByStatus(@Param("status") ClubStatus status);
 
+	boolean existsByIdAndStatus(UUID id, ClubStatus status);
+
 }

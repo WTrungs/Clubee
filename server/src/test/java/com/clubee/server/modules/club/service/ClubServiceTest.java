@@ -18,6 +18,7 @@ import com.clubee.server.common.exception.ErrorCode;
 import com.clubee.server.modules.account.api.AccountDirectory;
 import com.clubee.server.modules.club.api.ClubEventQuery;
 import com.clubee.server.modules.club.api.ClubStatusChanged;
+import com.clubee.server.modules.club.api.GeneralFundQuery;
 import com.clubee.server.modules.club.dto.ClubDetailResponse;
 import com.clubee.server.modules.club.dto.ClubTransitionRequest;
 import com.clubee.server.modules.club.dto.CreateClubRequest;
@@ -34,6 +35,7 @@ import com.clubee.server.modules.member.api.MembershipProvisioning;
 import com.clubee.server.modules.member.api.MembershipQuery;
 import com.clubee.server.modules.org.api.AccessView;
 import com.clubee.server.modules.org.api.ClubAccess;
+import com.clubee.server.modules.org.api.StandingPositions;
 import com.clubee.server.modules.term.api.TermApi;
 import com.clubee.server.modules.term.api.TermStatus;
 import com.clubee.server.modules.term.api.TermView;
@@ -41,6 +43,7 @@ import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validation;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -86,6 +89,14 @@ class ClubServiceTest {
 	@Mock
 	private ApplicationEventPublisher eventPublisher;
 
+	@Mock
+	private StandingPositions standingPositions;
+
+	@Mock
+	private GeneralFundQuery generalFunds;
+
+	private static final UUID GENERAL_FUND_ID = UUID.randomUUID();
+
 	private ClubService service;
 
 	private final Club club = ClubFixtures.club();
@@ -94,9 +105,11 @@ class ClubServiceTest {
 	void setUp() {
 		service = new ClubService(clubRepository, settingsRepository, statusChangeRepository,
 			new ClubGuard(clubRepository, membershipQuery), new PersonRefs(accountDirectory), membershipQuery,
-			membershipProvisioning, termApi, clubAccess, clubEvents, eventPublisher,
+			membershipProvisioning, termApi, clubAccess, standingPositions, List.of(), clubEvents, generalFunds, eventPublisher,
 			Validation.buildDefaultValidatorFactory().getValidator(), ClubFixtures.CLOCK);
 		lenient().when(clubRepository.findById(CLUB_ID)).thenReturn(Optional.of(club));
+		lenient().when(standingPositions.authorityOf(any(), any(), any())).thenReturn(OptionalInt.empty());
+		lenient().when(generalFunds.generalFundOf(CLUB_ID)).thenReturn(GENERAL_FUND_ID);
 		lenient().when(clubRepository.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
 		lenient().when(termApi.findCurrent(CLUB_ID)).thenReturn(Optional.empty());
 		lenient().when(statusChangeRepository.findFirstByClubIdOrderByCreatedAtDesc(CLUB_ID))
@@ -139,6 +152,32 @@ class ClubServiceTest {
 
 		when(membershipQuery.findCurrent(CLUB_ID, ACCOUNT_ID)).thenReturn(Optional.empty());
 		assertCode(() -> service.get(CLUB_ID, ACCOUNT_ID), ErrorCode.NOT_A_MEMBER);
+	}
+
+	@Test
+	void detailCarriesTheGeneralFundOfTheClub() {
+		ClubDetailResponse response = service.get(CLUB_ID, ACCOUNT_ID);
+
+		assertThat(response.generalFundId()).isEqualTo(GENERAL_FUND_ID.toString());
+		assertThat(response.viewerRole()).isEqualTo("MEMBER");
+	}
+
+	@Test
+	void eventGuestSeesOnlyThePublicProfile() {
+		when(membershipQuery.findCurrent(CLUB_ID, ACCOUNT_ID)).thenReturn(Optional.empty());
+		when(clubEvents.isGuest(CLUB_ID, ACCOUNT_ID)).thenReturn(true);
+
+		ClubDetailResponse response = service.get(CLUB_ID, ACCOUNT_ID);
+
+		assertThat(response.viewerRole()).isEqualTo("EVENT_GUEST");
+		assertThat(response.name()).isEqualTo(club.getName());
+		assertThat(response.rules()).isEmpty();
+		assertThat(response.memberCount()).isZero();
+		assertThat(response.currentTerm()).isNull();
+		assertThat(response.myPositionTitles()).isEmpty();
+		assertThat(response.allowedActions()).isEmpty();
+		assertThat(response.generalFundId()).isEmpty();
+		assertThat(response.lastStatusChange()).isNull();
 	}
 
 	@Test

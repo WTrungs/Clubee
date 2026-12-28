@@ -1,6 +1,7 @@
 package com.clubee.server.modules.event.service;
 
 import com.clubee.server.common.response.Pages;
+import com.clubee.server.modules.account.api.StaffEventProvider;
 import com.clubee.server.modules.club.api.ClubEventQuery;
 import com.clubee.server.modules.club.api.PublicActivity;
 import com.clubee.server.modules.event.entity.Event;
@@ -25,6 +26,8 @@ class ClubEventQueryService implements ClubEventQuery {
 
 	private final EventFunds eventFunds;
 
+	private final StaffEventProvider staffEvents;
+
 	private final Clock clock;
 
 	@Override
@@ -48,6 +51,12 @@ class ClubEventQueryService implements ClubEventQuery {
 	@Transactional(readOnly = true)
 	public List<String> unclosedEventNames(UUID clubId) {
 		return repository.findUnclosedNames(clubId, eventFunds.unsettledEventIds(clubId));
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public boolean isGuest(UUID clubId, UUID accountId) {
+		return staffEvents.staffEventsOf(accountId).stream().anyMatch(event -> event.clubId().equals(clubId));
 	}
 
 	private static PublicActivity toActivity(Event event) {
