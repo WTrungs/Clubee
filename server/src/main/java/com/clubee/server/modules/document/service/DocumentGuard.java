@@ -11,9 +11,13 @@ import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipQuery;
 import com.clubee.server.modules.member.api.MembershipView;
 import com.clubee.server.modules.org.api.ClubAccess;
-import com.clubee.server.modules.org.api.PermissionKey;
+import com.clubee.server.modules.org.api.ClubStanding;
+import com.clubee.server.modules.org.api.DepartmentQuery;
+import com.clubee.server.modules.org.api.DepartmentView;
+import com.clubee.server.modules.org.api.Permission;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -30,6 +34,8 @@ class DocumentGuard {
 
 	private final EventTaskScopeProvider eventScopeProvider;
 
+	private final DepartmentQuery departments;
+
 	MembershipView requireRosterMember(UUID clubId, UUID accountId) {
 		return membershipQuery.findCurrent(clubId, accountId)
 			.filter(MembershipView::canAccessClub)
@@ -42,34 +48,46 @@ class DocumentGuard {
 			.orElse(false);
 	}
 
-	boolean isBoardMember(UUID clubId, UUID accountId) {
-		return isActiveMember(clubId, accountId) && clubAccess.accessOf(clubId, accountId).isBoardMember();
+	Optional<ClubStanding> standingOf(UUID clubId, UUID accountId) {
+		return clubAccess.standingOf(clubId, accountId).filter(ClubStanding::working);
 	}
 
-	boolean canManageClubDocuments(UUID clubId, UUID accountId) {
-		return isActiveMember(clubId, accountId) && clubAccess.accessOf(clubId, accountId).can(PermissionKey.MANAGE_DOCUMENTS);
+	boolean seesHidden(UUID clubId, UUID accountId) {
+		return standingOf(clubId, accountId).filter(standing -> standing.has(Permission.DOC_04)).isPresent();
 	}
 
-	boolean canManageInOwner(UUID clubId, DocumentOwnerType ownerType, UUID ownerId, UUID accountId) {
-		if (!isActiveMember(clubId, accountId)) {
-			return false;
-		}
-		if (ownerType == DocumentOwnerType.CLUB) {
-			return canManageClubDocuments(clubId, accountId);
-		}
-		if (ownerType == DocumentOwnerType.EVENT && ownerId != null) {
-			return canManageClubDocuments(clubId, accountId)
-				|| eventScopeProvider.canManageEventScope(clubId, "EVENT", ownerId, accountId, false);
-		}
-		return false;
+	boolean can(Permission permission, UUID clubId, DocumentOwnerType ownerType, UUID ownerId, UUID accountId) {
+		UUID departmentId = ownerType == DocumentOwnerType.DEPARTMENT ? ownerId : null;
+		return standingOf(clubId, accountId)
+			.filter(standing -> standing.has(permission, departmentId)
+				|| ownerType == DocumentOwnerType.EVENT && ownerId != null
+					&& eventScopeProvider.can(permission, clubId, "EVENT", ownerId, accountId))
+			.isPresent();
+	}
+
+	boolean canManage(ClubDocument doc, UUID accountId) {
+		return can(Permission.DOC_02, doc.getClubId(), doc.getOwnerType(), doc.getOwnerId(), accountId)
+			|| can(Permission.DOC_03, doc.getClubId(), doc.getOwnerType(), doc.getOwnerId(), accountId);
+	}
+
+	List<DepartmentView> departmentsFor(ClubStanding standing) {
+		return departments.findActive(standing.clubId()).stream()
+			.filter(department -> standing.has(Permission.DOC_01, department.id()))
+			.toList();
+	}
+
+	Optional<DepartmentView> activeDepartment(UUID clubId, UUID departmentId) {
+		return departments.findActive(clubId).stream()
+			.filter(department -> department.id().equals(departmentId))
+			.findFirst();
 	}
 
 	boolean canViewDocument(ClubDocument doc, UUID viewerId) {
-		if (doc.isHidden()) {
-			return isBoardMember(doc.getClubId(), viewerId);
-		}
-		if (isBoardMember(doc.getClubId(), viewerId)) {
+		if (seesHidden(doc.getClubId(), viewerId)) {
 			return true;
+		}
+		if (doc.isHidden()) {
+			return false;
 		}
 		return switch (doc.getVisibility()) {
 			case CLUB -> true;
@@ -77,6 +95,11 @@ class DocumentGuard {
 			case OWNER -> {
 				if (doc.getOwnerType() == DocumentOwnerType.CLUB) {
 					yield true;
+				}
+				if (doc.getOwnerType() == DocumentOwnerType.DEPARTMENT) {
+					yield membershipQuery.findCurrent(doc.getClubId(), viewerId)
+						.filter(member -> doc.getOwnerId().equals(member.mainDepartmentId()))
+						.isPresent();
 				}
 				if (doc.getOwnerType() == DocumentOwnerType.EVENT && doc.getOwnerId() != null) {
 					yield eventScopeProvider.isEventParticipant(doc.getOwnerId(), viewerId);
@@ -87,13 +110,13 @@ class DocumentGuard {
 	}
 
 	boolean canUploadVersion(ClubDocument doc, UUID accountId) {
-		if (doc.isHidden() || !isActiveMember(doc.getClubId(), accountId)) {
-			return false;
-		}
-		if (canManageInOwner(doc.getClubId(), doc.getOwnerType(), doc.getOwnerId(), accountId)) {
-			return true;
-		}
-		return doc.getCreatedBy().equals(accountId) && canViewDocument(doc, accountId);
+		return !doc.isHidden() && isActiveMember(doc.getClubId(), accountId) && canViewDocument(doc, accountId)
+			&& (doc.getCreatedBy().equals(accountId)
+				|| can(Permission.DOC_02, doc.getClubId(), doc.getOwnerType(), doc.getOwnerId(), accountId));
+	}
+
+	boolean canHide(ClubDocument doc, UUID accountId) {
+		return can(Permission.DOC_03, doc.getClubId(), doc.getOwnerType(), doc.getOwnerId(), accountId);
 	}
 
 	String fullNameOf(UUID accountId) {

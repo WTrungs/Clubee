@@ -28,6 +28,8 @@ import com.clubee.server.modules.event.api.EventTaskScopeProvider;
 import com.clubee.server.modules.file.api.FileCategory;
 import com.clubee.server.modules.file.api.FileStorage;
 import com.clubee.server.modules.file.api.StoredFileContent;
+import com.clubee.server.modules.org.api.DepartmentView;
+import com.clubee.server.modules.org.api.Permission;
 import com.clubee.server.modules.term.api.TermApi;
 import com.clubee.server.modules.term.api.TermView;
 import java.io.IOException;
@@ -41,6 +43,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -109,16 +112,32 @@ public class DocumentService {
 			return List.of();
 		}
 		List<DocumentOwnerRef> scopes = new ArrayList<>();
-		boolean clubWide = guard.canManageClubDocuments(clubId, accountId);
-		if (clubWide) {
-			scopes.add(new DocumentOwnerRef("CLUB", null, "Toàn CLB"));
-		}
-		for (EventScopeInfo info : eventScopeProvider.listManagedEvents(clubId, accountId, clubWide)) {
+		guard.standingOf(clubId, accountId).ifPresent(standing -> {
+			if (standing.has(Permission.DOC_01)) {
+				scopes.add(new DocumentOwnerRef("CLUB", null, "Toàn CLB"));
+			}
+			guard.departmentsFor(standing).forEach(department -> scopes.add(
+				ownerRef(DocumentOwnerType.DEPARTMENT, department.id(), department.name())));
+		});
+		for (EventScopeInfo info : eventScopeProvider.listManagedEvents(clubId, accountId, Permission.DOC_01)) {
 			if (!info.readOnly()) {
-				scopes.add(new DocumentOwnerRef("EVENT", info.eventId(), info.eventName()));
+				scopes.add(ownerRef(DocumentOwnerType.EVENT, info.eventId(), info.eventName()));
 			}
 		}
 		return scopes;
+	}
+
+	private static DocumentOwnerRef ownerRefOf(ClubDocument doc) {
+		return ownerRef(doc.getOwnerType(), doc.getOwnerId(), doc.getOwnerName());
+	}
+
+	private static DocumentOwnerRef ownerRef(DocumentOwnerType type, UUID id, String name) {
+		String label = switch (type) {
+			case CLUB -> name;
+			case DEPARTMENT -> "Ban " + name;
+			case EVENT -> "Sự kiện " + name;
+		};
+		return new DocumentOwnerRef(type.name(), id, label);
 	}
 
 	@Transactional(readOnly = true)
@@ -134,7 +153,7 @@ public class DocumentService {
 			int page,
 			int size) {
 		guard.requireRosterMember(clubId, viewerId);
-		if (hidden && !guard.isBoardMember(clubId, viewerId)) {
+		if (hidden && !guard.seesHidden(clubId, viewerId)) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.document.forbidden.hidden");
 		}
 		List<ClubDocument> visible = visibleDocuments(clubId, viewerId, hidden);
@@ -183,7 +202,7 @@ public class DocumentService {
 	@Transactional(readOnly = true)
 	public DocumentFacetsResponse facets(UUID clubId, UUID viewerId, boolean hidden) {
 		guard.requireRosterMember(clubId, viewerId);
-		if (hidden && !guard.isBoardMember(clubId, viewerId)) {
+		if (hidden && !guard.seesHidden(clubId, viewerId)) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.document.forbidden.hidden");
 		}
 		List<ClubDocument> visible = visibleDocuments(clubId, viewerId, hidden);
@@ -198,7 +217,7 @@ public class DocumentService {
 				terms.putIfAbsent(doc.getTermId(), new DocumentTermRef(doc.getTermId(), doc.getTermName()));
 			}
 			String ownerKey = doc.getOwnerType().name() + ":" + (doc.getOwnerId() == null ? "CLUB" : doc.getOwnerId());
-			owners.putIfAbsent(ownerKey, new DocumentOwnerRef(doc.getOwnerType().name(), doc.getOwnerId(), doc.getOwnerName()));
+			owners.putIfAbsent(ownerKey, ownerRefOf(doc));
 		}
 		List<String> sortedTags = tags.stream().sorted(String.CASE_INSENSITIVE_ORDER).toList();
 		return new DocumentFacetsResponse(sortedTags, List.copyOf(terms.values()), List.copyOf(owners.values()));
@@ -227,9 +246,8 @@ public class DocumentService {
 			String rawVisibility) {
 		guard.requireRosterMember(clubId, actorId);
 		DocumentOwnerType ownerType = parseOwnerType(rawOwnerType);
-		if (ownerType == null || ownerType == DocumentOwnerType.DEPARTMENT) {
-			if (!guard.canManageClubDocuments(clubId, actorId)
-					&& eventScopeProvider.listManagedEvents(clubId, actorId, false).isEmpty()) {
+		if (ownerType == null) {
+			if (listScopes(clubId, actorId).isEmpty()) {
 				throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.document.forbidden.manage");
 			}
 			throw new BusinessException(ErrorCode.VALIDATION)
@@ -237,7 +255,7 @@ public class DocumentService {
 				.withFieldError("ownerType", "Chọn nơi sở hữu hợp lệ.");
 		}
 		UUID normalizedOwnerId = ownerType == DocumentOwnerType.CLUB ? null : ownerId;
-		if (!guard.canManageInOwner(clubId, ownerType, normalizedOwnerId, actorId)) {
+		if (!guard.can(Permission.DOC_01, clubId, ownerType, normalizedOwnerId, actorId)) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.document.forbidden.manage");
 		}
 
@@ -264,6 +282,13 @@ public class DocumentService {
 		}
 
 		String ownerName = "Toàn CLB";
+		if (ownerType == DocumentOwnerType.DEPARTMENT) {
+			Optional<DepartmentView> department = guard.activeDepartment(clubId, normalizedOwnerId);
+			if (department.isEmpty()) {
+				errors.put("ownerId", "Ban không tồn tại hoặc đã đóng.");
+			}
+			ownerName = department.map(DepartmentView::name).orElse(ownerName);
+		}
 		if (ownerType == DocumentOwnerType.EVENT) {
 			EventScopeInfo eventScope = normalizedOwnerId == null
 				? null
@@ -333,11 +358,11 @@ public class DocumentService {
 		guard.requireRosterMember(clubId, actorId);
 		ClubDocument doc = documentRepository.findByIdAndClubIdForUpdate(documentId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.DOCUMENT_NOT_FOUND));
-		if (doc.isHidden() && !guard.isBoardMember(clubId, actorId)) {
+		if (doc.isHidden() && !guard.seesHidden(clubId, actorId)) {
 			throw new BusinessException(ErrorCode.DOCUMENT_HIDDEN);
 		}
 		boolean canUpload = doc.isHidden()
-			? guard.canManageInOwner(clubId, doc.getOwnerType(), doc.getOwnerId(), actorId)
+			? guard.canManage(doc, actorId)
 			: guard.canUploadVersion(doc, actorId);
 		if (!canUpload) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.document.forbidden.version");
@@ -407,10 +432,13 @@ public class DocumentService {
 		guard.requireRosterMember(clubId, actorId);
 		ClubDocument doc = documentRepository.findByIdAndClubIdForUpdate(documentId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.DOCUMENT_NOT_FOUND));
-		if (doc.isHidden() && !guard.isBoardMember(clubId, actorId)) {
+		if (doc.isHidden() && !guard.seesHidden(clubId, actorId)) {
 			throw new BusinessException(ErrorCode.DOCUMENT_HIDDEN);
 		}
-		if (!guard.canManageInOwner(clubId, doc.getOwnerType(), doc.getOwnerId(), actorId)) {
+		if (!guard.canViewDocument(doc, actorId)) {
+			throw new BusinessException(ErrorCode.DOCUMENT_NOT_FOUND);
+		}
+		if (!guard.canHide(doc, actorId)) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.document.forbidden.manage");
 		}
 		DocumentGuard.requireVersion(request == null ? null : request.version(), doc.getVersion());
@@ -433,7 +461,7 @@ public class DocumentService {
 		guard.requireRosterMember(clubId, actorId);
 		ClubDocument doc = documentRepository.findByIdAndClubIdForUpdate(documentId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.DOCUMENT_NOT_FOUND));
-		if (!guard.isBoardMember(clubId, actorId)) {
+		if (!guard.seesHidden(clubId, actorId)) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.document.forbidden.hidden");
 		}
 		DocumentGuard.requireVersion(request == null ? null : request.version(), doc.getVersion());
@@ -447,7 +475,7 @@ public class DocumentService {
 
 	private void requireCanView(ClubDocument doc, UUID viewerId) {
 		if (doc.isHidden()) {
-			if (!guard.isBoardMember(doc.getClubId(), viewerId)) {
+			if (!guard.seesHidden(doc.getClubId(), viewerId)) {
 				throw new BusinessException(ErrorCode.DOCUMENT_HIDDEN);
 			}
 			return;
@@ -477,7 +505,7 @@ public class DocumentService {
 	}
 
 	private DocumentSummaryResponse toSummary(ClubDocument doc, List<String> tags, UUID viewerId) {
-		DocumentOwnerRef owner = new DocumentOwnerRef(doc.getOwnerType().name(), doc.getOwnerId(), doc.getOwnerName());
+		DocumentOwnerRef owner = ownerRefOf(doc);
 		DocumentTermRef term = doc.getTermId() == null ? null : new DocumentTermRef(doc.getTermId(), doc.getTermName());
 		DocumentPersonRef uploader = new DocumentPersonRef(doc.getUploadedBy(), doc.getUploadedByName());
 		DocumentHiddenInfo hiddenInfo = doc.isHidden()
@@ -490,10 +518,10 @@ public class DocumentService {
 		if (!doc.isHidden() && guard.canUploadVersion(doc, viewerId)) {
 			actions.add("UPLOAD_VERSION");
 		}
-		if (!doc.isHidden() && guard.canManageInOwner(doc.getClubId(), doc.getOwnerType(), doc.getOwnerId(), viewerId)) {
+		if (!doc.isHidden() && guard.canHide(doc, viewerId)) {
 			actions.add("HIDE");
 		}
-		if (doc.isHidden() && guard.isBoardMember(doc.getClubId(), viewerId)) {
+		if (doc.isHidden() && guard.seesHidden(doc.getClubId(), viewerId)) {
 			actions.add("RESTORE");
 		}
 		return new DocumentSummaryResponse(
