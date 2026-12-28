@@ -30,6 +30,7 @@ import com.clubee.server.modules.attendance.repository.SessionAttendanceRecordRe
 import com.clubee.server.modules.attendance.repository.SessionRegistrationRepository;
 import com.clubee.server.modules.attendance.repository.SessionRepository;
 import com.clubee.server.modules.club.api.ClubAttendanceSettings;
+import com.clubee.server.modules.org.api.Permission;
 import java.text.Collator;
 import java.time.Clock;
 import java.time.Duration;
@@ -96,7 +97,7 @@ public class SessionAttendanceService {
 		guard.requireRosterMember(clubId, viewerId);
 		Session session = sessionRepository.findByIdAndClubId(sessionId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.SESSION_NOT_FOUND));
-		guard.requireSessionManager(session, viewerId);
+		guard.requireManager(session, viewerId);
 		if (session.isCancelled()) {
 			throw new BusinessException(ErrorCode.SESSION_CANCELLED);
 		}
@@ -123,6 +124,7 @@ public class SessionAttendanceService {
 			.filter(id -> !excluded.contains(id))
 			.toList();
 		Map<UUID, AttendancePersonRef> names = guard.personRefsOf(candidateIds);
+		Map<UUID, String> departmentNames = guard.departmentNamesOf(clubId, candidateIds);
 		String keyword = q == null ? "" : AttendanceSearchText.normalize(q);
 		Collator collator = Collator.getInstance(Locale.forLanguageTag("vi-VN"));
 		return candidateIds.stream()
@@ -130,7 +132,7 @@ public class SessionAttendanceService {
 			.filter(p -> keyword.isEmpty() || AttendanceSearchText.normalize(p.fullName()).contains(keyword))
 			.sorted(Comparator.comparing(AttendancePersonRef::fullName, collator))
 			.limit(20)
-			.map(p -> new AttendanceCandidateResponse(p.id(), p.fullName(), null))
+			.map(p -> new AttendanceCandidateResponse(p.id(), p.fullName(), departmentNames.get(p.id())))
 			.toList();
 	}
 
@@ -140,7 +142,7 @@ public class SessionAttendanceService {
 		guard.requireRosterMember(clubId, actorId);
 		Session session = sessionRepository.findByIdAndClubIdForUpdate(sessionId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.SESSION_NOT_FOUND));
-		guard.requireSessionManager(session, actorId);
+		guard.requireManager(session, actorId);
 		if (session.isCancelled()) {
 			throw new BusinessException(ErrorCode.SESSION_CANCELLED);
 		}
@@ -167,6 +169,7 @@ public class SessionAttendanceService {
 			return editClosed(session, targetUserId, actorId, request, newStatus, existing, expectedSet, settings, now);
 		}
 
+		guard.require(Permission.ATT_05, session, actorId);
 		Instant opensAt = opensAtOf(session, settings);
 		if (now.isBefore(opensAt)) {
 			throw new BusinessException(ErrorCode.ATTENDANCE_NOT_OPEN);
@@ -197,7 +200,7 @@ public class SessionAttendanceService {
 		guard.requireRosterMember(clubId, actorId);
 		Session session = sessionRepository.findByIdAndClubIdForUpdate(sessionId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.SESSION_NOT_FOUND));
-		guard.requireSessionManager(session, actorId);
+		guard.require(Permission.ATT_06, session, actorId);
 		if (session.isCancelled()) {
 			throw new BusinessException(ErrorCode.SESSION_CANCELLED);
 		}
@@ -290,7 +293,8 @@ public class SessionAttendanceService {
 
 	private void requireClosedEditAllowed(
 			Session session, UUID actorId, ClubAttendanceSettings settings, Instant now) {
-		if (guard.isBoardMember(session.getClubId(), actorId)) {
+		SessionViewer viewer = guard.require(Permission.ATT_06, session, actorId);
+		if (viewer.editsAnytime()) {
 			return;
 		}
 		Instant editableUntil = editableUntilOf(session, settings);
@@ -347,6 +351,7 @@ public class SessionAttendanceService {
 			}
 		}
 		Map<UUID, AttendancePersonRef> people = guard.personRefsOf(peopleIds);
+		Map<UUID, String> departmentNames = guard.departmentNamesOf(session.getClubId(), allUserIds);
 
 		int expected = 0;
 		int present = 0;
@@ -392,7 +397,7 @@ public class SessionAttendanceService {
 					&& !AttendanceSearchText.normalize(person.fullName()).contains(normalizedKeyword)) {
 				continue;
 			}
-			filtered.add(toRow(userId, isExtra, rec, changesByRecord, absenceByUser.get(userId), people));
+			filtered.add(toRow(userId, isExtra, rec, changesByRecord, absenceByUser.get(userId), people, departmentNames));
 		}
 
 		Collator collator = Collator.getInstance(Locale.forLanguageTag("vi-VN"));
@@ -409,9 +414,10 @@ public class SessionAttendanceService {
 
 		Instant opensAt = opensAtOf(session, settings);
 		Instant editableUntil = editableUntilOf(session, settings);
+		SessionViewer viewer = guard.viewerOf(session.getClubId(), viewerId);
 		List<String> actions = new ArrayList<>(
-			allowedActions(session, viewerId, settings, opensAt, editableUntil, now));
-		if (guard.canExportSession(session, viewerId)) {
+			allowedActions(session, viewer, opensAt, editableUntil, now));
+		if (viewer.holds(Permission.ATT_08, session)) {
 			actions.add("EXPORT");
 		}
 		AttendancePersonRef closedBy = session.getAttendanceClosedBy() == null
@@ -445,7 +451,8 @@ public class SessionAttendanceService {
 		Map<UUID, AttendancePersonRef> people = guard.personRefsOf(peopleIds);
 		AttendanceAbsenceNoteResponse absenceNote = absenceNotesByUser(
 			absenceRepository.findBySessionIdOrderByCreatedAtDescIdDesc(session.getId())).get(userId);
-		return toRow(userId, record.isExtra(), record, Map.of(record.getId(), changes), absenceNote, people);
+		return toRow(userId, record.isExtra(), record, Map.of(record.getId(), changes), absenceNote, people,
+			guard.departmentNamesOf(session.getClubId(), Set.of(userId)));
 	}
 
 	private AttendanceRowResponse toRow(
@@ -454,7 +461,8 @@ public class SessionAttendanceService {
 			SessionAttendanceRecord rec,
 			Map<UUID, List<SessionAttendanceChange>> changesByRecord,
 			AttendanceAbsenceNoteResponse absenceNote,
-			Map<UUID, AttendancePersonRef> people) {
+			Map<UUID, AttendancePersonRef> people,
+			Map<UUID, String> departmentNames) {
 		AttendanceRecordDetailResponse detail = null;
 		if (rec != null) {
 			List<AttendanceChangeResponse> changes = changesByRecord.getOrDefault(rec.getId(), List.of()).stream()
@@ -473,29 +481,34 @@ public class SessionAttendanceService {
 				changes,
 				recordVersionOf(rec));
 		}
-		return new AttendanceRowResponse(personOf(people, userId), null, extra, detail, absenceNote);
+		return new AttendanceRowResponse(personOf(people, userId), departmentNames.get(userId), extra, detail, absenceNote);
 	}
 
 	private List<String> allowedActions(
 			Session session,
-			UUID viewerId,
-			ClubAttendanceSettings settings,
+			SessionViewer viewer,
 			Instant opensAt,
 			Instant editableUntil,
 			Instant now) {
 		if (session.isAttendanceClosed()) {
-			if (guard.isBoardMember(session.getClubId(), viewerId)) {
-				return List.of("EDIT");
-			}
-			if (editableUntil == null || now.isBefore(editableUntil)) {
-				return List.of("EDIT");
-			}
-			return List.of();
+			boolean inTime = editableUntil == null || now.isBefore(editableUntil);
+			return viewer.can(Permission.ATT_06, session) && (viewer.editsAnytime() || inTime) ? List.of("EDIT")
+				: List.of();
 		}
 		if (now.isBefore(opensAt)) {
 			return List.of();
 		}
-		return List.of("MARK", "SHOW_QR", "CLOSE");
+		List<String> actions = new ArrayList<>();
+		if (viewer.can(Permission.ATT_05, session)) {
+			actions.add("MARK");
+		}
+		if (viewer.can(Permission.ATT_04, session)) {
+			actions.add("SHOW_QR");
+		}
+		if (viewer.can(Permission.ATT_06, session)) {
+			actions.add("CLOSE");
+		}
+		return actions;
 	}
 
 	private List<UUID> expectedAccountIdsOf(Session session) {

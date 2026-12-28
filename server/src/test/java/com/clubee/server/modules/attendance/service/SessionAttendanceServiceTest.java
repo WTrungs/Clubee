@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -41,9 +42,12 @@ import com.clubee.server.modules.member.api.MembershipView;
 import com.clubee.server.modules.org.api.AccessScope;
 import com.clubee.server.modules.org.api.AccessView;
 import com.clubee.server.modules.org.api.ClubAccess;
+import com.clubee.server.modules.org.api.DepartmentQuery;
+import com.clubee.server.modules.org.api.MemberDepartments;
 import com.clubee.server.modules.org.api.Permission;
 import com.clubee.server.modules.org.api.PermissionKey;
 import com.clubee.server.modules.org.api.PositionRole;
+import com.clubee.server.modules.org.api.Standings;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -117,7 +121,8 @@ class SessionAttendanceServiceTest {
 	void setUp() {
 		Clock clock = Clock.fixed(NOW, ZoneId.of("Asia/Ho_Chi_Minh"));
 		lenient().when(clubSettingsQuery.attendanceSettingsOf(CLUB_ID)).thenReturn(ClubAttendanceSettings.DEFAULTS);
-		SessionGuard guard = new SessionGuard(membershipQuery, clubAccess, accountDirectory, clubSettingsQuery);
+		SessionGuard guard = new SessionGuard(membershipQuery, clubAccess, accountDirectory, clubSettingsQuery,
+			mock(DepartmentQuery.class), mock(MemberDepartments.class));
 		service = new SessionAttendanceService(
 			sessionRepository, recordRepository, changeRepository, registrationRepository, absenceRepository, guard,
 			new AttendancePoints(ledger), edits, clock);
@@ -239,8 +244,7 @@ class SessionAttendanceServiceTest {
 		assertThat(service.getSheet(CLUB_ID, session.getId(), CREATOR_ID, null, null, 0, 50).allowedActions())
 			.containsExactly("MARK", "SHOW_QR", "CLOSE");
 
-		when(clubAccess.can(CLUB_ID, CREATOR_ID, Permission.ATT_08, AccessScope.department(departmentId)))
-			.thenReturn(true);
+		Standings.given(clubAccess, CREATOR_ID, Standings.inDepartment(CLUB_ID, departmentId, Permission.ATT_08));
 		assertThat(service.getSheet(CLUB_ID, session.getId(), CREATOR_ID, null, null, 0, 50).allowedActions())
 			.containsExactly("MARK", "SHOW_QR", "CLOSE", "EXPORT");
 		session.closeAttendance(CREATOR_ID, NOW.minus(Duration.ofDays(30)));
@@ -284,7 +288,7 @@ class SessionAttendanceServiceTest {
 		lenient().when(membershipQuery.findCurrent(CLUB_ID, accountId))
 			.thenReturn(Optional.of(new MembershipView(
 				UUID.randomUUID(), CLUB_ID, accountId, MemberStatus.ACTIVE, LocalDate.of(2026, 1, 1))));
-		lenient().when(clubAccess.accessOf(CLUB_ID, accountId)).thenReturn(access);
+		Standings.given(clubAccess, CLUB_ID, accountId, MemberStatus.ACTIVE, access);
 	}
 
 }

@@ -16,6 +16,7 @@ import com.clubee.server.modules.attendance.entity.Session;
 import com.clubee.server.modules.attendance.repository.AbsenceRequestRepository;
 import com.clubee.server.modules.attendance.repository.SessionRegistrationRepository;
 import com.clubee.server.modules.attendance.repository.SessionRepository;
+import com.clubee.server.modules.org.api.Permission;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Comparator;
@@ -55,7 +56,7 @@ public class AbsenceRequestService {
 		guard.requireRosterMember(clubId, accountId);
 		Session session = sessionRepository.findByIdAndClubId(sessionId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.SESSION_NOT_FOUND));
-		guard.requireSessionManager(session, accountId);
+		boolean decides = guard.requireManager(session, accountId).can(Permission.ATT_03, session);
 
 		List<AbsenceRequest> requests = absenceRepository.findBySessionIdOrderByCreatedAtDescIdDesc(sessionId).stream()
 			.sorted(Comparator
@@ -72,7 +73,7 @@ public class AbsenceRequestService {
 		}
 		Map<UUID, AttendancePersonRef> people = guard.personRefsOf(peopleIds);
 		return requests.stream()
-			.map(req -> toRow(session, req, people))
+			.map(req -> toRow(session, req, people, decides))
 			.toList();
 	}
 
@@ -92,7 +93,7 @@ public class AbsenceRequestService {
 			throw new BusinessException(ErrorCode.INVALID_TRANSITION).withDetail("error.session.started");
 		}
 		boolean eligible = session.getCapacity() == null
-			? guard.isActiveMember(clubId, accountId)
+			? guard.viewerOf(clubId, accountId).belongsTo(session)
 			: registrationRepository.findActive(sessionId, accountId)
 				.map(reg -> reg.getStatus() == RegistrationStatus.CONFIRMED)
 				.orElse(false);
@@ -146,7 +147,7 @@ public class AbsenceRequestService {
 		guard.requireRosterMember(clubId, accountId);
 		Session session = sessionRepository.findByIdAndClubId(sessionId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.SESSION_NOT_FOUND));
-		guard.requireSessionManager(session, accountId);
+		guard.require(Permission.ATT_03, session, accountId);
 		if (session.isCancelled()) {
 			throw new BusinessException(ErrorCode.SESSION_CANCELLED);
 		}
@@ -191,20 +192,22 @@ public class AbsenceRequestService {
 		notices.absenceDecided(session, req);
 
 		Map<UUID, AttendancePersonRef> people = guard.personRefsOf(Set.of(req.getAccountId(), accountId));
-		return toRow(session, req, people);
+		return toRow(session, req, people, true);
 	}
 
 	private static AbsenceRequestRowResponse toRow(
 			Session session,
 			AbsenceRequest req,
-			Map<UUID, AttendancePersonRef> people) {
+			Map<UUID, AttendancePersonRef> people,
+			boolean decides) {
 		AbsenceDecisionResponse decision = req.getDecidedBy() == null
 			? null
 			: new AbsenceDecisionResponse(
 				people.getOrDefault(req.getDecidedBy(), new AttendancePersonRef(req.getDecidedBy(), "")),
 				req.getDecidedAt(),
 				req.getDecisionNote());
-		boolean canDecide = !session.isCancelled()
+		boolean canDecide = decides
+			&& !session.isCancelled()
 			&& !session.isAttendanceClosed()
 			&& req.getStatus() == AbsenceRequestStatus.PENDING;
 		return new AbsenceRequestRowResponse(

@@ -46,7 +46,7 @@ public class SessionRegistrationService {
 		guard.requireRosterMember(clubId, accountId);
 		Session session = sessionRepository.findByIdAndClubId(sessionId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.SESSION_NOT_FOUND));
-		guard.requireSessionManager(session, accountId);
+		guard.requireManager(session, accountId);
 
 		List<SessionRegistration> active = registrationRepository.findAllActiveBySessionId(sessionId);
 		Set<UUID> accountIds = new HashSet<>();
@@ -92,7 +92,7 @@ public class SessionRegistrationService {
 		guard.requireRosterMember(clubId, accountId);
 		Session session = sessionRepository.findByIdAndClubIdForUpdate(sessionId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.SESSION_NOT_FOUND));
-		if (!guard.isActiveMember(clubId, accountId)) {
+		if (!guard.viewerOf(clubId, accountId).belongsTo(session)) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.session.forbidden.register");
 		}
 		if (session.isCancelled()) {
