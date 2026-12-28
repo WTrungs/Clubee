@@ -106,6 +106,11 @@ export default function ProfileEditScreen() {
     },
   })
 
+  const closeEmailSheet = () => {
+    setEmailSheetOpen(false)
+    requestEmailChange.reset()
+  }
+
   const pickAvatar = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync()
     if (!perm.granted) {
@@ -250,7 +255,7 @@ export default function ProfileEditScreen() {
 
       <BottomSheet
         open={emailSheetOpen}
-        onClose={() => setEmailSheetOpen(false)}
+        onClose={closeEmailSheet}
         title="Đổi email tài khoản"
         description="Email cũ vẫn dùng để đăng nhập cho tới khi bạn xác thực email mới."
         footer={
