@@ -1,6 +1,9 @@
 import { expect, type ConsoleMessage, type Locator, type Page, type TestInfo } from '@playwright/test'
 
 function testPassword(): string {
+  if (process.env.E2E_REAL_API === 'true' && !process.env.E2E_PASSWORD) {
+    throw new Error('Cần đặt E2E_PASSWORD trong server/.env để chạy E2E với API thật')
+  }
   return process.env.E2E_PASSWORD || crypto.randomUUID()
 }
 

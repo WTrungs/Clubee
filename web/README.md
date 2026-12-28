@@ -28,9 +28,9 @@ Tắt mock để gọi backend thật (Vite chuyển `/api` sang `http://localho
 
 `npm run e2e` cần Chromium của Playwright: `npx playwright install chromium`.
 
-Thử xác thực với API thật trong môi trường E2E riêng: cài Docker, tạo `server/.env` từ `server/.env.example` và cấu hình PostgreSQL. Từ thư mục gốc, đặt biến môi trường `E2E_PASSWORD` với mật khẩu dành riêng cho dữ liệu thử (ít nhất 8 ký tự, tối đa 72 byte), rồi chạy:
+Thử xác thực với API thật trong môi trường E2E riêng: cài Docker, tạo `server/.env` từ `server/.env.example` và cấu hình PostgreSQL. Trong `server/.env`, đặt `E2E_PASSWORD` là mật khẩu dành riêng cho dữ liệu thử (ít nhất 8 ký tự, tối đa 72 byte). Nếu tệp đã tồn tại, giữ các cấu hình hiện tại và thêm biến này.
 
-Trong PowerShell, có thể tạo mật khẩu tạm cho phiên hiện tại bằng `$env:E2E_PASSWORD = [guid]::NewGuid().ToString()`.
+Từ thư mục gốc, chạy:
 
 ```bash
 docker compose -p clubee-e2e -f compose.e2e.yaml up -d --build web
