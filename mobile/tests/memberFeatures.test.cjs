@@ -262,6 +262,22 @@ test('FR-REC-08: nhận kết quả tuyển khi đang chờ duyệt gia nhập t
   assert.ok(mine[0].joinedOn)
   assert.equal(club.memberCount, countBefore + 1)
 })
+test('FR-ACC-05: email mới chỉ dùng để đăng nhập sau khi xác thực', async () => {
+  const password = '12345678'
+  const login = (email) => mockDispatch('POST', '/auth/login', { email, password })
+  const confirm = () => mockDispatch('POST', '/me/email-change-requests/demo-confirm')
+  await login('ha.le@demo.test')
+  await assert.rejects(confirm, (e) => e.status === 422)
+  await mockDispatch('POST', '/me/email-change-requests', { newEmail: 'ha.moi@demo.test', currentPassword: password })
+  assert.equal((await mockDispatch('GET', '/me/profile')).email, 'ha.le@demo.test')
+  await assert.rejects(() => login('ha.moi@demo.test'), (e) => e.status === 401)
+  const profile = await confirm()
+  assert.equal(profile.email, 'ha.moi@demo.test')
+  assert.equal(profile.pendingEmail, null)
+  await mockDispatch('POST', '/auth/logout')
+  await assert.rejects(() => login('ha.le@demo.test'), (e) => e.status === 401)
+  assert.equal((await login('ha.moi@demo.test')).id, 'u-ha')
+})
 test('tích hợp mockRouter nền tảng: đăng nhập, API Người 2, đăng xuất không phá phiên', async () => {
   await mockDispatch('POST', '/auth/login', { email: 'ha.le@demo.test', password: '12345678' })
   assert.ok((await mockDispatch('GET', '/me/tasks')).content.length > 0)

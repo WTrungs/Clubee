@@ -287,6 +287,20 @@ export async function mockDispatch<T>(method: string, fullPath: string, body?: u
     return { pendingEmail: newEmail } as T
   }
 
+  // Thay cho việc bấm liên kết trong hộp thư, chỉ có ở mock.
+  if (method === 'POST' && path === '/me/email-change-requests/demo-confirm') {
+    const user = requireUser()
+    const { pendingEmail } = user
+    if (!pendingEmail) problem(422, 'Không có email nào đang chờ xác thực.', 'NO_PENDING_EMAIL')
+    if (mockDb.users.some((u) => u.id !== user.id && u.email.toLowerCase() === pendingEmail)) {
+      problem(409, 'Email này đã có tài khoản sử dụng.', 'EMAIL_EXISTS')
+    }
+    user.email = pendingEmail
+    user.pendingEmail = null
+    user.version += 1
+    return toProfile(user) as T
+  }
+
   if (method === 'POST' && path === '/me/password') {
     const user = requireUser()
     const req = (body ?? {}) as Partial<ChangePasswordRequest>
