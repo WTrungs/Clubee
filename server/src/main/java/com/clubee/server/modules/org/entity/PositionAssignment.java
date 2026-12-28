@@ -90,8 +90,10 @@ public class PositionAssignment extends BaseEntity {
         if (role != PositionRole.JUDGE || revokedAt != null || reason == null || reason.isBlank()) {
             throw new IllegalArgumentException("Invalid judge ending");
         }
-        endOn = day.isBefore(startOn) ? startOn : day;
-        revokedOn = day.isBefore(startOn) ? startOn.minusDays(1) : day;
+        LocalDate ending = day.isBefore(startOn) ? startOn : day;
+        if (endOn == null || ending.isBefore(endOn)) endOn = ending;
+        LocalDate lastEffective = day.isBefore(startOn) ? startOn.minusDays(1) : day;
+        revokedOn = lastEffective.isAfter(endOn) ? endOn : lastEffective;
         revokedAt = Objects.requireNonNull(now);
         revokeReason = reason.trim();
     }

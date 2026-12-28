@@ -34,6 +34,18 @@ class RecruitmentPositionPeriodTest {
         assertThat(RecruitmentPositionPeriod.effective(position, day.plusDays(1))).isFalse();
     }
 
+    @Test
+    void endingAnAlreadyExpiredAssignmentDoesNotExtendItsHistory() {
+        var start = LocalDate.of(2026, 12, 1);
+        var position = position(start);
+        var end = start.plusDays(2);
+        ReflectionTestUtils.setField(position, "endOn", end);
+        position.finishRecruitment(start.plusDays(5), Instant.parse("2026-12-06T05:00:00Z"), "Đóng đợt tuyển");
+        assertThat(position.getEndOn()).isEqualTo(end);
+        assertThat(position.getRevokedOn()).isEqualTo(end);
+        assertThat(RecruitmentPositionPeriod.effective(position, start.plusDays(5))).isFalse();
+    }
+
     private PositionAssignment position(LocalDate day) {
         var club = UUID.randomUUID();
         var role = ClubRole.template(club, PositionRole.JUDGE, 5, ScopeType.RECRUITMENT, "violet");

@@ -97,6 +97,12 @@ class RecruitmentLifecycleIT {
             lifecycle.finish(recruitments.findByClubIdAndId(club, first.id()).orElseThrow(), actor, "Đợt tuyển đã đóng")))
             .hasMessage("INVALID_TRANSITION");
         assertThat(positions.findByClubIdAndAccountId(club, person)).hasSize(2);
+        new TransactionTemplate(transactions).executeWithoutResult(transaction ->
+            lifecycle.finish(recruitments.findByClubIdAndId(club, second.id()).orElseThrow(), actor, "Đợt tuyển đã đóng"));
+        assertThat(access.accessOf(club, person).roles()).doesNotContain(PositionRole.JUDGE);
+        assertThat(scoped.permissionsOf(club, person, "RECRUITMENT", second.id()).roleIdsByPermission()).doesNotContainKey("REC-01");
+        assertThat(positions.findByClubIdAndAccountId(club, person)).hasSize(2)
+            .allSatisfy(position -> assertThat(position.getRevokedAt()).isNotNull());
     }
 
     private RecruitmentResponse create(UUID club, UUID actor, UUID department, UUID person) {
