@@ -161,7 +161,7 @@ describe('role editor permission groups (FR-ORG-05, BR-ACL-07, 08)', () => {
     const save = vi.spyOn(roleRepository, 'createRole')
     act(() => result.current.save())
     await waitFor(() => expect(save).toHaveBeenCalledOnce())
-    expect(save.mock.calls[0]).toEqual(['c-guitar', { name: 'Nhóm thử nghiệm', color: 'blue', level: 9, scopeType: 'CLUB', permissions: ['MEM-01', 'FIN-04', 'FIN-15'] }])
+    expect(save.mock.calls[0]).toEqual(['c-guitar', { name: 'Nhóm thử nghiệm', color: 'blue', level: 9, scopeType: 'CLUB', permissions: ['MEM-01', 'FIN-04', 'FIN-15'], validFrom: null, validUntil: null }])
     await waitFor(() => expect(result.current.pending).toBe(false))
     save.mockRestore()
   })

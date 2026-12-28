@@ -25,6 +25,7 @@ export const auditObjectTypeLabel: Record<AuditObjectType, string> = {
   CLUB: 'Thông tin CLB',
   ACCOUNT: 'Tài khoản',
   CONTRIBUTION: 'Điểm đóng góp',
+  RECRUITMENT: 'Đợt tuyển',
 }
 
 export const AUDIT_OBJECT_TYPES = Object.keys(auditObjectTypeLabel) as AuditObjectType[]
@@ -58,6 +59,10 @@ const actionLabels: Record<string, string> = {
   EXPORT_REPORT: 'Xuất báo cáo',
   EXPORT_ATTENDANCE: 'Xuất danh sách điểm danh',
   ADJUST_CONTRIBUTION: 'Điều chỉnh điểm đóng góp',
+  CREATE_RECRUITMENT: 'Mở đợt tuyển',
+  UPDATE_RECRUITMENT: 'Sửa đợt tuyển',
+  CLOSE_RECRUITMENT: 'Đóng đợt tuyển',
+  EARLY_CLOSE_RECRUITMENT: 'Đóng sớm đợt tuyển',
 }
 
 /** Thao tác chưa có nhãn thì hiện mã để không mất thông tin. */

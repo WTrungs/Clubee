@@ -85,7 +85,9 @@ describe('role period and scope', () => {
     const input = await fixture(['ORG-04', 'ORG-06', 'ORG-11'])
     grantPosition({ clubId: 'c-guitar', userId: 'u-ha', role: 'CUSTOM', roleId: input.role.id, scopeId: 'c-guitar', assignedBy: 'u-anh' })
     const president = db.roles.find((role) => role.clubId === 'c-guitar' && role.templateKey === 'PRESIDENT')!
-    president.permissions = president.permissions.filter((code) => code !== 'ORG-11')
+    for (const role of db.roles.filter((candidate) => candidate.clubId === 'c-guitar' && candidate.templateKey !== null)) role.permissions = role.permissions.filter((code) => code !== 'ORG-11')
+    db.roles.push({ ...president, id: 'role-assigner', templateKey: null, name: 'Người gán chức vụ', permissions: ['ORG-04', 'ORG-11'] })
+    grantPosition({ clubId: 'c-guitar', userId: 'u-anh', role: 'CUSTOM', roleId: 'role-assigner', scopeId: 'c-guitar', assignedBy: 'u-anh' })
     const before = structuredClone(db.roles.find((role) => role.id === input.role.id)!)
     const audits = db.auditLogs.length
     const notices = db.notifications.length

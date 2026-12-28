@@ -18,7 +18,7 @@ import { rolesTabLabel, useRolesViewModel, type RolesViewModel } from '../viewMo
 import { EffectivePermissionsPanel } from './EffectivePermissionsPanel'
 import { PermissionGroupSheet } from './PermissionGroupSheet'
 
-const SCOPE_NAMES = { CLUB: 'CLB', DEPARTMENT: 'ban', EVENT: 'sự kiện', SUBCOMMITTEE: 'tiểu ban' } as const
+const SCOPE_NAMES = { CLUB: 'CLB', DEPARTMENT: 'ban', EVENT: 'sự kiện', SUBCOMMITTEE: 'tiểu ban', RECRUITMENT: 'đợt tuyển' } as const
 
 function RolesTab({ vm }: { vm: RolesViewModel }) {
   const list = vm.list

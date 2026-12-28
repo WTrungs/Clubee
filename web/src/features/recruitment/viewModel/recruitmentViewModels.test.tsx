@@ -111,7 +111,7 @@ describe('useRecruitmentFormViewModel (FR-REC-01, NFR-REL-03)', () => {
     await waitFor(() => expect(result.current.judgeOptions.find((candidate) => candidate.id === 'u-linh')).toMatchObject({ note: 'Không còn là thành viên Chính thức' }))
   })
 
-  it('puts a server error on its row and closes on a version conflict', async () => {
+  it('puts a server error on its row and keeps the draft on a version conflict', async () => {
     const first = await renderForm('rec-guitar-k1')
     act(() => first.result.current.form.setValue('quotas.0.departmentId', 'd-photo'))
     // Ban đã đóng không có trong ô chọn; gửi thẳng mã ban để máy chủ trả lỗi theo dòng.
@@ -123,7 +123,8 @@ describe('useRecruitmentFormViewModel (FR-REC-01, NFR-REL-03)', () => {
     const current = db.recruitments.find((recruitment) => recruitment.id === 'rec-guitar-k1')
     if (current) current.version += 1
     await act(() => stale.result.current.submit())
-    await waitFor(() => expect(stale.onDone).toHaveBeenCalled())
-    expect(failure).toHaveBeenCalledWith(expect.stringContaining('vừa được người khác cập nhật'))
+    await waitFor(() => expect(stale.result.current.conflicted).toBe(true))
+    expect(stale.onDone).not.toHaveBeenCalled()
+    expect(failure).toHaveBeenCalledWith(expect.stringContaining('Bản nháp của bạn vẫn được giữ'))
   })
 })

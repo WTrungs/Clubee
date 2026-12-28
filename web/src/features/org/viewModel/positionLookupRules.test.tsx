@@ -276,7 +276,7 @@ describe('usePositionsLookupViewModel', () => {
 
     const running = await renderLookup('/clubs/c-guitar/structure?tab=positions&term=t-guitar-2026&scope=EVENT')
     expect(running.result.current.scopeType).toBe('EVENT')
-    expect(running.result.current.scopeFilters).toHaveLength(5)
+    expect(running.result.current.scopeFilters.map((filter) => filter.value)).toEqual(['', 'CLUB', 'DEPARTMENT', 'EVENT', 'SUBCOMMITTEE', 'RECRUITMENT'])
   })
 
   it('drops an event scope when switching to a closed term, since closed terms only list standing positions', async () => {
