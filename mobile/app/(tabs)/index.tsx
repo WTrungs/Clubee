@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useRouter } from 'expo-router'
-import { Award, Bell, Building2, CalendarDays, CheckSquare, ChevronRight, ClipboardCheck, HandCoins, QrCode, UserPlus, UsersRound } from 'lucide-react-native'
+import { Award, Bell, Building2, CalendarDays, CheckSquare, ChevronRight, ClipboardCheck, HandCoins, IdCard, QrCode, UserPlus, UsersRound } from 'lucide-react-native'
 import { Pressable, Text, TouchableOpacity, View } from 'react-native'
 import { memberStatusDisplay } from '@/features/account/viewModel/memberStatus'
 import { useSession } from '@/features/club/viewModel/ClubContext'
@@ -54,7 +54,7 @@ export default function HomeTabScreen() {
           <View className="flex-row items-start justify-between gap-3">
             <View className="flex-1 min-w-0 gap-1">
               <Text className="font-semibold text-xs uppercase tracking-wider" style={{ color: 'rgba(255,255,255,0.75)' }}>
-                Điểm danh nhanh · FR-ATT-06
+                Điểm danh nhanh
               </Text>
               <Text className="font-extrabold text-lg" style={{ color: colors.brandForeground }}>
                 Xin chào, {user?.fullName.split(' ').slice(-2).join(' ')}
@@ -89,15 +89,6 @@ export default function HomeTabScreen() {
             >
               Quét QR điểm danh
             </Button>
-            {activeWorkspace?.kind === 'CLUB' && (
-              <Button
-                size="sm"
-                variant="secondary"
-                onPress={() => router.push('/membership')}
-              >
-                Tư cách CLB
-              </Button>
-            )}
           </View>
         </View>
 
@@ -114,12 +105,51 @@ export default function HomeTabScreen() {
                   Bạn có {pendingAdmissions.length} kết quả trúng tuyển chờ xác nhận!
                 </Text>
                 <Text className="font-sans text-xs" style={{ color: colors.status.success.fg }} numberOfLines={2}>
-                  {pendingAdmissions[0]?.recruitment.clubName} · Bấm để nhận hoặc từ chối kết quả.
+                  {pendingAdmissions[0]?.recruitment.clubName}. Bấm để nhận hoặc từ chối kết quả.
                 </Text>
               </View>
               <ChevronRight size={18} color={colors.status.success.fg} />
             </View>
           </Card>
+        )}
+
+        {/* Thông tin CLB đang chọn */}
+        {activeWorkspace?.kind === 'CLUB' && (
+          <View>
+            <SectionHeader title="CLB hiện hành" />
+            <Card className="gap-2.5">
+              <View className="flex-row items-center justify-between gap-2">
+                <View className="flex-row items-center gap-2 flex-1 min-w-0">
+                  <Building2 size={18} color={colors.primary} />
+                  <Text className="font-bold text-base flex-1" style={{ color: colors.foreground }} numberOfLines={1}>
+                    {activeWorkspace.club.clubName}
+                  </Text>
+                </View>
+                <Badge
+                  label={memberStatusDisplay[activeWorkspace.club.memberStatus].label}
+                  tone={memberStatusDisplay[activeWorkspace.club.memberStatus].tone}
+                />
+              </View>
+              <View className="flex-row flex-wrap items-center gap-3">
+                <View className="flex-row items-center gap-1">
+                  <UsersRound size={14} color={colors.mutedForeground} />
+                  <Text className="font-sans text-xs" style={{ color: colors.mutedForeground }}>
+                    {activeWorkspace.club.memberCount} thành viên
+                  </Text>
+                </View>
+                {activeWorkspace.club.departmentName && (
+                  <Text className="font-sans text-xs" style={{ color: colors.mutedForeground }}>
+                    Ban {activeWorkspace.club.departmentName}
+                  </Text>
+                )}
+              </View>
+              {activeWorkspace.club.positionTitles.length > 0 && (
+                <Text className="font-semibold text-xs" style={{ color: colors.primary }}>
+                  Chức vụ: {activeWorkspace.club.positionTitles.join(', ')}
+                </Text>
+              )}
+            </Card>
+          </View>
         )}
 
         {/* Lối tắt chức năng mobile */}
@@ -133,6 +163,7 @@ export default function HomeTabScreen() {
               { label: 'Đơn tuyển', icon: ClipboardCheck, onPress: () => router.push('/applications') },
               { label: 'Đóng quỹ', icon: HandCoins, onPress: () => router.push('/personal-hub?section=dues') },
               { label: 'Điểm & Báo cáo', icon: Award, onPress: () => router.push('/personal-hub?section=contribution') },
+              ...(activeWorkspace?.kind === 'CLUB' ? [{ label: 'Tư cách CLB', icon: IdCard, onPress: () => router.push('/membership') }] : []),
             ].map((item) => {
               const Icon = item.icon
               return (
@@ -175,46 +206,6 @@ export default function HomeTabScreen() {
             })}
           </View>
         </View>
-
-        {/* Thông tin CLB đang chọn */}
-        {activeWorkspace?.kind === 'CLUB' && (
-          <View>
-            <SectionHeader title="CLB hiện hành" />
-            <Card className="gap-2.5">
-              <View className="flex-row items-center justify-between gap-2">
-                <View className="flex-row items-center gap-2 flex-1 min-w-0">
-                  <Building2 size={18} color={colors.primary} />
-                  <Text className="font-bold text-base flex-1" style={{ color: colors.foreground }} numberOfLines={1}>
-                    {activeWorkspace.club.clubName}
-                  </Text>
-                </View>
-                <Badge
-                  label={memberStatusDisplay[activeWorkspace.club.memberStatus].label}
-                  tone={memberStatusDisplay[activeWorkspace.club.memberStatus].tone}
-                  dot
-                />
-              </View>
-              <View className="flex-row flex-wrap items-center gap-3">
-                <View className="flex-row items-center gap-1">
-                  <UsersRound size={14} color={colors.mutedForeground} />
-                  <Text className="font-sans text-xs" style={{ color: colors.mutedForeground }}>
-                    {activeWorkspace.club.memberCount} thành viên
-                  </Text>
-                </View>
-                {activeWorkspace.club.departmentName && (
-                  <Text className="font-sans text-xs" style={{ color: colors.mutedForeground }}>
-                    Ban {activeWorkspace.club.departmentName}
-                  </Text>
-                )}
-              </View>
-              {activeWorkspace.club.positionTitles.length > 0 && (
-                <Text className="font-semibold text-xs" style={{ color: colors.primary }}>
-                  Chức vụ: {activeWorkspace.club.positionTitles.join(' · ')}
-                </Text>
-              )}
-            </Card>
-          </View>
-        )}
 
         {/* Thông báo gần đây */}
         <View>
@@ -267,7 +258,7 @@ export default function HomeTabScreen() {
                       {item.title}
                     </Text>
                     <Text className="font-sans text-xs" style={{ color: colors.mutedForeground }} numberOfLines={1}>
-                      {item.clubName ? `${item.clubName} · ` : ''}
+                      {item.clubName ? `${item.clubName}, ` : ''}
                       {formatDateTime(item.createdAt)}
                     </Text>
                   </View>

@@ -91,21 +91,22 @@ export default function NotificationSettingsScreen() {
       <View className="gap-4 pb-6">
         <Card className="gap-2.5">
           <View className="flex-row items-center justify-between gap-2">
-            <View className="flex-row items-center gap-2">
+            <View className="flex-1 min-w-0 flex-row items-center gap-2">
               <BellRing size={18} color={colors.primary} />
-              <Text className="font-bold text-sm" style={{ color: colors.foreground }}>
-                Thông báo đẩy Android (FCM)
+              <Text className="flex-1 font-bold text-sm" style={{ color: colors.foreground }}>
+                Thông báo đẩy Android
               </Text>
             </View>
             <Badge
-              label={pushStatus?.granted ? 'Đã bật' : 'Chưa bật'}
-              tone={pushStatus?.granted ? 'success' : 'warning'}
-              dot
+              label={!pushStatus ? 'Đang kiểm tra' : pushStatus.granted ? 'Đã bật' : 'Chưa bật'}
+              tone={!pushStatus ? 'neutral' : pushStatus.granted ? 'success' : 'warning'}
             />
           </View>
-          <Text className="font-sans text-xs leading-5" style={{ color: colors.mutedForeground }}>
-            {pushStatus?.note ?? 'Đang kiểm tra quyền thông báo trên thiết bị…'}
-          </Text>
+          {pushStatus && !pushStatus.granted && (
+            <Text className="font-sans text-xs leading-5" style={{ color: colors.mutedForeground }}>
+              {pushStatus.note}
+            </Text>
+          )}
           {pushStatus && !pushStatus.granted && (
             <Button
               size="sm"
@@ -116,9 +117,6 @@ export default function NotificationSettingsScreen() {
               Mở Cài đặt thông báo Android
             </Button>
           )}
-          <Text className="font-sans text-xs" style={{ color: colors.mutedForeground }}>
-            Thông báo trong hộp thư ứng dụng luôn bật. Tùy chọn bên dưới áp dụng cho Email và Push Android.
-          </Text>
         </Card>
 
         {prefsQuery.isPending ? (
@@ -131,14 +129,9 @@ export default function NotificationSettingsScreen() {
               const info = notificationCategoryDisplay[pref.category]
               return (
                 <Card key={pref.category} className="gap-3">
-                  <View className="gap-0.5">
-                    <Text className="font-bold text-sm" style={{ color: colors.foreground }}>
-                      {info.label}
-                    </Text>
-                    <Text className="font-sans text-xs leading-4" style={{ color: colors.mutedForeground }}>
-                      {info.description}
-                    </Text>
-                  </View>
+                  <Text className="font-bold text-sm" style={{ color: colors.foreground }}>
+                    {info.label}
+                  </Text>
                   <View className="flex-row items-center justify-between gap-4 pt-1" style={{ borderTopWidth: 1, borderTopColor: colors.border }}>
                     <View className="flex-row items-center gap-2">
                       <Text className="font-semibold text-xs" style={{ color: colors.foreground }}>

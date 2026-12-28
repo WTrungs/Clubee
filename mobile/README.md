@@ -65,7 +65,7 @@ mobile/
 ```
 
 ### Đã hoàn thiện (Người 1 — Nền tảng + 13 FR)
-- **Foundation:** Expo Router, NativeWind v4, Light/Dark Theme copy bảng màu từ `web/src/shared/styles/theme.css`, font `Be Vietnam Pro`, bộ UI Kit tương thích màn hình nhỏ 360dp → tablet (`ScreenContainer`, `ClubBannerHeader`, `Button`, `Card`, `Badge`, `Input`, `BottomSheet`, `ConfirmDialog`, `ReasonDialog`, `SearchInput`, `FilterChip`, `SegmentedTabs`, `LoadMoreFooter`, `FilePickerButton` ≤ 15 MB, `Toast`).
+- **Foundation:** Expo Router, NativeWind v4, Light/Dark Theme copy bảng màu từ `web/src/shared/styles/theme.css`, font `Be Vietnam Pro`, bộ UI Kit tương thích màn hình nhỏ 360dp → tablet (`ScreenContainer`, `ClubBannerHeader`, `Button`, `Card`, `Badge`, `Input`, `BottomSheet`, `ConfirmDialog`, `ReasonDialog`, `SearchInput`, `FilterChip`, `SegmentedTabs`, `FilterBar`, `FilterSheet`, `FilterGroup`, `LoadMoreFooter`, `FilePickerButton` ≤ 15 MB, `Toast`).
 - **P0:** `FR-ACC-01` Đăng ký, `FR-ACC-02` Đăng nhập/xuất, `FR-ACC-03` Quên MK, `FR-ACC-05` Hồ sơ + avatar, `FR-ACC-06` Chọn CLB làm việc, `FR-MEM-02` Xin gia nhập CLB / mã mời (`DEMO-INVITE-PHOTO`), `FR-ATT-06` Quét QR điểm danh bằng camera (`NFR-USA-02` ≤ 2 thao tác), `FR-NOT-03` Hộp thông báo.
 - **P1:** `FR-ACC-04` Đổi MK, `FR-MEM-07` Tạm nghỉ / Xin rời + tồn đọng `BR-MEM-03`, `FR-REC-08` Nhận kết quả tuyển (thử bằng tài khoản `Lê Thu Hà`), `FR-NOT-04` Push Notification & Deep Link Android.
 - **P2:** `FR-ACC-07` Tùy chọn thông báo 10 loại.
@@ -101,10 +101,21 @@ mobile/
 2. **Workshop Acoustic cuối tuần** đã đủ 2 chỗ: đăng ký sẽ vào danh sách chờ. **Ngày hội Guitar mở rộng** còn chỗ. **Giao lưu các CLB âm nhạc** cần xác nhận lại; **Mini show tối nay** có đăng ký đã qua hạn hủy.
 3. Buổi **Workshop luyện nhịp & hòa âm** có giới hạn chỗ. Buổi **Tập dượt Đêm nhạc Mùa Thu** cho thử gửi/rút đơn xin phép vắng trước giờ bắt đầu.
 4. Tab **Việc**: tìm `thiet ke poster dem`, mở việc làm chính để nộp kết quả. Những thẻ **Bạn phối hợp** không có nút nộp nhưng bình luận được. Dữ liệu đủ nhiều để thử phân trang.
-5. **Cá nhân → Báo cáo**: chọn CLB Nhiếp ảnh & Media (Đã rời), tháng 8/2026, mở **Lịch sử tham gia**. Không cho vào nội dung nội bộ của CLB đã rời.
+5. **Cá nhân → Báo cáo cá nhân**: mở **Bộ lọc**, chọn CLB Nhiếp ảnh & Media (Đã rời), tháng 8/2026, rồi mở **Lịch sử tham gia**. Không cho vào nội dung nội bộ của CLB đã rời.
 
 ### Kiểm tra trước PR
 
 Chạy trong `mobile/`: `npm run typecheck`, `npm run test:member`, `npm run export:android`.
 
 Đã kiểm tra bản web preview ở 360 px cho đăng ký danh sách chờ, tìm không dấu, nộp việc, báo cáo, điểm, lịch sử CLB đã rời và giao diện sáng/tối. Vẫn cần kiểm tra trên **Android thật**: bàn phím không che nút của form xin vắng/nộp việc/bình luận; chọn tệp đúng/sai định dạng và giới hạn 15 MB; đổi CLB/đổi tài khoản; camera QR và push của nền tảng. Chưa tạo PR hoặc xác nhận nghiệm thu trên thiết bị thật.
+
+## 5. Nguồn ảnh
+
+| Tệp | Tác giả | Ảnh gốc |
+|---|---|---|
+| `assets/loginBanner/musicNight.webp` | ActionVance | https://unsplash.com/photos/eXVd7gDPO9A |
+| `assets/loginBanner/campfire.webp` | Marcus Woodbridge | https://unsplash.com/photos/xOmGOa6n6c8 |
+| `assets/loginBanner/beachCleanup.webp` | OCG Saving The Ocean | https://unsplash.com/photos/bWAArZ5M4Ag |
+| `assets/loginBanner/footballHuddle.webp` | Maximilian Müller | https://unsplash.com/photos/TdjvE-SnB34 |
+
+Logo trong `assets/` và `src/shared/ui/LogoMark.tsx` lấy từ logo của bản web.

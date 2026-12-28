@@ -86,10 +86,10 @@ function ActivityContent({ kind, clubId, id }: { kind: 'SESSION' | 'EVENT'; club
       {Boolean(event?.lastScheduleChange) && <Card className="gap-2"><Badge label="Sự kiện đã dời lịch" tone="warning" /><Text className="font-sans text-sm" style={{ color: colors.foreground }}>Lịch cũ: {formatDateTime(event!.lastScheduleChange!.fromStartAt)}{'\n'}Lịch mới: {formatDateTime(event!.lastScheduleChange!.toStartAt)}</Text><Text className="font-sans text-sm" style={{ color: colors.mutedForeground }}>{event!.lastScheduleChange!.reason}</Text></Card>}
       <Card className="gap-3">
         <Text className="font-bold text-base" style={{ color: colors.foreground }}>Đăng ký tham dự</Text>
-        <Text className="font-sans text-sm" style={{ color: colors.foreground }}>{data.capacity === null ? 'Không giới hạn chỗ' : `${count}/${data.capacity} chỗ đã nhận · ${waitlist} người chờ`}</Text>
+        <Text className="font-sans text-sm" style={{ color: colors.foreground }}>{data.capacity === null ? 'Không giới hạn chỗ' : `${count}/${data.capacity} chỗ đã nhận, ${waitlist} người chờ`}</Text>
         {(event || data.capacity !== null) && <Text className="font-sans text-xs" style={{ color: colors.mutedForeground }}>Hạn đăng ký: {formatDateTime(data.registrationDeadline ?? data.startAt)}</Text>}
         {reg ? <>
-          <Badge label={reg.status === 'CONFIRMED' ? 'Đã nhận chỗ' : reg.status === 'WAITLISTED' ? `Danh sách chờ · vị trí ${reg.waitlistPosition ?? '—'}` : reg.status === 'RECONFIRM_PENDING' ? 'Cần xác nhận lại' : 'Đã hủy'} tone={reg.status === 'CONFIRMED' ? 'success' : 'warning'} />
+          <Badge label={reg.status === 'CONFIRMED' ? 'Đã nhận chỗ' : reg.status === 'WAITLISTED' ? `Danh sách chờ, vị trí ${reg.waitlistPosition ?? '—'}` : reg.status === 'RECONFIRM_PENDING' ? 'Cần xác nhận lại' : 'Đã hủy'} tone={reg.status === 'CONFIRMED' ? 'success' : 'warning'} />
           <Text className="font-sans text-xs" style={{ color: colors.mutedForeground }}>Đăng ký lúc {formatDateTime(reg.registeredAt)}</Text>
           {Boolean(reg.promotedAt) && <Text className="font-sans text-xs" style={{ color: colors.primary }}>Được đôn nhận chỗ lúc {formatDateTime(reg.promotedAt!)}</Text>}
           {reg.status === 'RECONFIRM_PENDING' && reg.reconfirmDeadline != null && <Text className="font-medium text-sm" style={{ color: colors.status.warning.fg }}>Xác nhận trước {formatDateTime(reg.reconfirmDeadline)} để giữ chỗ.</Text>}
@@ -101,7 +101,7 @@ function ActivityContent({ kind, clubId, id }: { kind: 'SESSION' | 'EVENT'; club
       {session && (session.myAbsenceRequest || session.allowedActions.includes('REQUEST_ABSENCE')) && <Card className="gap-3">
         <Text className="font-bold text-base" style={{ color: colors.foreground }}>Xin phép vắng</Text>
         {session.myAbsenceRequest && <><Badge label={absenceLabels[session.myAbsenceRequest.status]} tone={absenceTone[session.myAbsenceRequest.status]} /><Text className="font-sans text-sm" style={{ color: colors.foreground }}>{session.myAbsenceRequest.reason}</Text>
-          {Boolean(session.myAbsenceRequest.decision) && <Text className="font-sans text-sm" style={{ color: colors.mutedForeground }}>{session.myAbsenceRequest.decision!.by.fullName} · {formatDateTime(session.myAbsenceRequest.decision!.at)}{session.myAbsenceRequest.decision!.note ? `\n${session.myAbsenceRequest.decision!.note}` : ''}</Text>}
+          {Boolean(session.myAbsenceRequest.decision) && <Text className="font-sans text-sm" style={{ color: colors.mutedForeground }}>{session.myAbsenceRequest.decision!.by.fullName}, {formatDateTime(session.myAbsenceRequest.decision!.at)}{session.myAbsenceRequest.decision!.note ? `\n${session.myAbsenceRequest.decision!.note}` : ''}</Text>}
           {session.myAbsenceRequest.allowedActions.includes('WITHDRAW') && <Button variant="outline" disabled={pending} onPress={() => setConfirm('WITHDRAW')}>Rút đơn xin phép</Button>}</>}
         {session.allowedActions.includes('REQUEST_ABSENCE') && Date.parse(session.startAt) > Date.now() && <Button variant="outline" disabled={pending} onPress={() => setAbsenceOpen(true)}>Gửi đơn xin phép vắng</Button>}
       </Card>}
