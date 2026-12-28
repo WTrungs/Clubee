@@ -70,7 +70,7 @@ export function PeriodPlaceholder({ filter }: { filter: PeriodFilter }) {
   if (filter.kind !== 'CUSTOM' && filter.loadError) return <ErrorState error={filter.loadError} onRetry={filter.retry} />
   return (
     <Text className="font-sans text-sm" style={{ color: colors.mutedForeground }}>
-      {filter.kind === 'CUSTOM' ? 'Nhập khoảng ngày trong bộ lọc để xem dữ liệu.' : 'Chọn kỳ khác trong bộ lọc để xem dữ liệu.'}
+      {filter.kind === 'CUSTOM' ? 'Mở bộ lọc, nhập khoảng ngày rồi bấm “Áp dụng khoảng ngày” để xem dữ liệu.' : 'Chọn kỳ khác trong bộ lọc để xem dữ liệu.'}
     </Text>
   )
 }

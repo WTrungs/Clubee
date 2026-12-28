@@ -25,7 +25,6 @@ import { ScreenContainer } from '@/shared/ui/ScreenContainer'
 import { EmptyState, ErrorState, LoadingBlock } from '@/shared/ui/StateViews'
 import { useToast } from '@/shared/ui/ToastProvider'
 
-/** FR-NOT-03 & FR-NOT-04: Hộp thông báo (lọc 10 loại, chưa đọc, tìm kiếm, phân trang, mở chi tiết kiểm quyền BR-SEC-02). */
 const readOptions = [
   { value: 'ALL', label: 'Tất cả' },
   { value: 'UNREAD', label: 'Chưa đọc' },
@@ -36,6 +35,7 @@ const categoryOptions: Array<{ value: NotificationCategory | 'ALL'; label: strin
   ...NOTIFICATION_CATEGORIES.map((value) => ({ value, label: notificationCategoryDisplay[value].label })),
 ]
 
+/** FR-NOT-03 & FR-NOT-04: Hộp thông báo (lọc 10 loại, chưa đọc, tìm kiếm, phân trang, mở chi tiết kiểm quyền BR-SEC-02). */
 export default function NotificationsScreen() {
   const { open: openParam } = useLocalSearchParams<{ open?: string }>()
   const { colors } = useAppTheme()

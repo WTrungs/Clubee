@@ -27,7 +27,7 @@ export function MyReportPanel() {
   const clubs = useQuery({ queryKey: ['member', 'report', 'clubs', user?.id], queryFn: reportRepository.clubs, enabled: Boolean(user) })
   const defaultClub = clubs.data?.find((c) => c.clubId === activeClubId) ?? clubs.data?.[0]
   return <View className="gap-4">
-    {clubs.isPending ? <LoadingBlock /> : clubs.error ? <ErrorState error={clubs.error} onRetry={() => { void clubs.refetch() }} /> : !defaultClub ? <EmptyState icon={History} title="Bạn chưa có lịch sử thành viên" /> : <ReportContent clubs={clubs.data} defaultClub={defaultClub} />}
+    {clubs.isPending ? <LoadingBlock /> : defaultClub ? <ReportContent clubs={clubs.data ?? []} defaultClub={defaultClub} /> : clubs.error ? <ErrorState error={clubs.error} onRetry={() => { void clubs.refetch() }} /> : <EmptyState icon={History} title="Bạn chưa có lịch sử thành viên" />}
   </View>
 }
 function ReportContent({ clubs, defaultClub }: { clubs: ClubHistory[]; defaultClub: ClubHistory }) {
@@ -38,11 +38,11 @@ function ReportContent({ clubs, defaultClub }: { clubs: ClubHistory[]; defaultCl
   const periodFilter = usePeriodFilter(club.clubId, () => setPage(0)), period = periodFilter.period
   const activeCount = (club.clubId === defaultClub.clubId ? 0 : 1) + (periodFilter.isDefault ? 0 : 1) + (tab === 'history' && status !== 'ALL' ? 1 : 0)
   const selectStatus = (value: string) => { setStatus(value); setPage(0) }
-  const clearFilters = () => { setClubId(defaultClub.clubId); selectStatus('ALL'); periodFilter.reset() }
-  const selectClub = (value: string) => {
-    if (value === club.clubId) return
-    clearFilters(); setKeyword(''); setClubId(value)
+  const resetFilters = (nextClubId: string) => {
+    if (nextClubId !== club.clubId) setKeyword('')
+    setClubId(nextClubId); selectStatus('ALL'); periodFilter.reset()
   }
+  const selectClub = (value: string) => { if (value !== club.clubId) resetFilters(value) }
   const report = useQuery({ queryKey: ['member', 'report', user?.id, club.clubId, period], queryFn: () => reportRepository.report(club.clubId, period!), enabled: Boolean(period && tab === 'report') })
   const showPoints = club.status !== 'LEFT'
   const points = useQuery({ queryKey: ['member', 'report', 'contributions', user?.id, club.clubId, period], queryFn: () => contributionRepository.mine(club.clubId, period!), enabled: Boolean(period && tab === 'report' && showPoints) })
@@ -78,7 +78,7 @@ function ReportContent({ clubs, defaultClub }: { clubs: ClubHistory[]; defaultCl
       {rows.slice(page * 10, (page + 1) * 10).map((r) => <Card key={r.id} className="gap-2"><Text className="font-semibold text-sm" style={{ color: colors.foreground }}>{r.activity.title}</Text><Text className="font-sans text-xs" style={{ color: colors.mutedForeground }}>{r.activity.type === 'SESSION' ? 'Sinh hoạt' : 'Sự kiện'} ngày {formatDate(r.date)}, {r.method === 'QR' ? 'quét QR' : 'điểm danh thủ công'}</Text><View className="flex-row flex-wrap gap-2"><Badge label={attendanceLabels[r.status]} tone={r.status === 'ABSENT' ? 'danger' : r.status === 'PRESENT' ? 'success' : 'warning'} />{r.edited && <Badge label="Đã sửa sau khi chốt" tone="info" />}</View></Card>)}
       <LoadMoreFooter page={page} totalPages={Math.ceil(rows.length / 10)} totalElements={rows.length} loading={attendance.isFetching} onLoadMore={() => setPage((p) => p + 1)} onPrevPage={() => setPage((p) => Math.max(0, p - 1))} />
     </> : null}
-    <FilterSheet open={filterOpen} onClose={() => setFilterOpen(false)} activeCount={activeCount} onClear={clearFilters}>
+    <FilterSheet open={filterOpen} onClose={() => setFilterOpen(false)} activeCount={activeCount} onClear={() => resetFilters(defaultClub.clubId)}>
       {clubs.length > 1 && <FilterGroup title="Câu lạc bộ" options={clubs.map((c) => ({ value: c.clubId, label: `${c.clubName}${c.status === 'LEFT' ? ' (Đã rời)' : ''}` }))} selected={[club.clubId]} onSelect={selectClub} />}
       <PeriodPicker filter={periodFilter} />
       {tab === 'history' && <FilterGroup title="Kết quả điểm danh" options={statusOptions} selected={[status]} onSelect={selectStatus} />}

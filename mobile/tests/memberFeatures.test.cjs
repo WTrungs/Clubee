@@ -22,6 +22,7 @@ const { ApiError } = load(path.join(src, 'api/apiError'))
 const { monthDays, occursOn, shiftMonth } = load(path.join(src, 'features/schedule/viewModel/calendarDisplay'))
 const { validateUploadFile } = load(path.join(src, 'shared/lib/validateUploadFile'))
 const { mockDispatch } = load(path.join(src, 'api/mocks/mockRouter'))
+const { toggleValue } = load(path.join(src, 'shared/lib/toggleValue'))
 const { parseCustomPeriod, periodOptionsOf, resolvePeriodOption } = load(path.join(src, 'features/report/viewModel/periodFilter'))
 function call(userId, method, url, body) {
   const [pathname, query] = url.split('?')
@@ -245,6 +246,12 @@ test('FR-RPT-02: bộ lọc kỳ mặc định tháng hiện tại, giữ kỳ �
   assert.equal(resolvePeriodOption(terms, null, '2026-11').kind, 'TERM')
   assert.equal(resolvePeriodOption(periodOptionsOf(undefined, 'MONTH'), null, '2026-11'), null)
   assert.deepEqual(periodOptionsOf(periods, 'CUSTOM'), [])
+})
+test('FR-RPT-01: chọn thêm, bỏ chọn trong bộ lọc nhiều lựa chọn không đổi mảng cũ', () => {
+  const selected = ['ASSIGNED']
+  assert.deepEqual(toggleValue(selected, 'DONE'), ['ASSIGNED', 'DONE'])
+  assert.deepEqual(toggleValue(selected, 'ASSIGNED'), [])
+  assert.deepEqual(selected, ['ASSIGNED'])
 })
 test('FR-RPT-02: khoảng ngày tùy chọn chỉ nhận ngày có thật, đúng thứ tự, tối đa 5 năm', () => {
   assert.deepEqual(parseCustomPeriod('01/11/2026', '30/11/2026'), { period: 'CUSTOM', from: '2026-11-01', to: '2026-11-30' })

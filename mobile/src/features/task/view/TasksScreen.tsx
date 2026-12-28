@@ -5,11 +5,12 @@ import { useEffect, useState } from 'react'
 import { Text, View } from 'react-native'
 import { useSession } from '@/features/club/viewModel/ClubContext'
 import { formatDateTime } from '@/shared/format/formatDate'
+import { toggleValue } from '@/shared/lib/toggleValue'
 import { useAppTheme } from '@/shared/theme/ThemeProvider'
 import { Badge } from '@/shared/ui/Badge'
 import { Card } from '@/shared/ui/Card'
 import { ClubBannerHeader } from '@/shared/ui/ClubBannerHeader'
-import { FilterBar, FilterGroup, FilterSheet, toggleValue } from '@/shared/ui/FilterSheet'
+import { FilterBar, FilterGroup, FilterSheet } from '@/shared/ui/FilterSheet'
 import { LoadMoreFooter, SearchInput } from '@/shared/ui/ListControls'
 import { ScreenContainer } from '@/shared/ui/ScreenContainer'
 import { EmptyState, ErrorState, LoadingBlock } from '@/shared/ui/StateViews'
@@ -71,7 +72,8 @@ function TasksContent() {
       <FilterGroup title="Trạng thái" options={statusOptions} selected={statuses} onSelect={(value) => setFilter({ status: toggleValue(statuses, value) })} />
       <FilterGroup title="Mức ưu tiên" options={priorityOptions} selected={priorities} onSelect={(value) => setFilter({ priority: toggleValue(priorities, value) })} />
       <FilterGroup title="Hạn hoàn thành" options={dueOptions} selected={[query.due ?? 'ALL']} onSelect={(value) => setFilter({ due: value === 'ALL' ? undefined : value })} />
-      {facets.error ? <ErrorState error={facets.error} onRetry={() => { void facets.refetch() }} /> : <>
+      {facets.error && <ErrorState error={facets.error} onRetry={() => { void facets.refetch() }} />}
+      {facets.data && <>
         <FilterGroup title="Câu lạc bộ" options={clubOptions} selected={[query.clubId ?? 'ALL']} onSelect={(value) => setFilter({ clubId: value === 'ALL' ? undefined : value, eventId: undefined })} />
         {eventOptions.length > 1 && <FilterGroup title="Sự kiện" options={eventOptions} selected={[query.eventId ?? 'ALL']} onSelect={(value) => setFilter(value === 'ALL' ? { eventId: undefined } : { eventId: value, clubId: undefined })} />}
       </>}
