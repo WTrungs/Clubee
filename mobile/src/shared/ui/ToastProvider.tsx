@@ -1,5 +1,5 @@
 import { CheckCircle2, Info, XCircle } from 'lucide-react-native'
-import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useAppTheme } from '@/shared/theme/ThemeProvider'
@@ -37,11 +37,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     }, 3400)
   }, [])
 
-  const api: ToastApi = {
-    success: (m) => show('success', m),
-    error: (m) => show('error', m),
-    info: (m) => show('info', m),
-  }
+  // Giữ nguyên một đối tượng để effect phụ thuộc vào toast không chạy lại mỗi lần toast hiện hoặc tắt.
+  const api = useMemo<ToastApi>(
+    () => ({
+      success: (m) => show('success', m),
+      error: (m) => show('error', m),
+      info: (m) => show('info', m),
+    }),
+    [show],
+  )
 
   const palette =
     toast?.tone === 'success'
