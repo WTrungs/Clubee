@@ -1,8 +1,8 @@
 import { X } from 'lucide-react-native'
 import type { ReactNode } from 'react'
-import { Modal, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native'
+import { Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { useKeyboardHeight } from '@/shared/hooks/useKeyboardHeight'
+import { useModalKeyboard } from '@/shared/hooks/useModalKeyboard'
 import { useAppTheme } from '@/shared/theme/ThemeProvider'
 import { ToastViewport } from './ToastProvider'
 
@@ -15,24 +15,21 @@ interface BottomSheetProps {
   footer?: ReactNode
 }
 
-/**
- * Trang trượt từ đáy màn hình (tương đương Sheet của web).
- * Cộng thêm `insets.bottom` khi bàn phím mở trên Android (vì Modal statusBarTranslucent tính từ mép đáy vật lý gồm cả thanh 3 nút).
- */
+/** Trang trượt từ đáy màn hình (tương đương Sheet của web), tự nằm trên bàn phím khi gõ. */
 export function BottomSheet({ open, onClose, title, description, children, footer }: BottomSheetProps) {
   const { colors } = useAppTheme()
   const insets = useSafeAreaInsets()
   const { height: windowHeight } = useWindowDimensions()
-  const keyboardHeight = useKeyboardHeight()
+  const { onLayout, bottomOffset, visibleHeight, keyboardOpen } = useModalKeyboard()
 
-  const bottomOffset = keyboardHeight > 0 ? keyboardHeight + (Platform.OS === 'android' ? insets.bottom : 0) : 0
-  const availableHeight = Math.max(220, windowHeight - bottomOffset - insets.top - 16)
+  const availableHeight = Math.max(220, visibleHeight - insets.top - 16)
   const sheetMaxHeight = Math.min(windowHeight * 0.88, availableHeight)
 
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <View
         className="flex-1 justify-end"
+        onLayout={onLayout}
         style={{ paddingBottom: bottomOffset }}
       >
         <Pressable
@@ -48,7 +45,7 @@ export function BottomSheet({ open, onClose, title, description, children, foote
             borderTopWidth: 1,
             borderColor: colors.border,
             maxHeight: sheetMaxHeight,
-            paddingBottom: keyboardHeight > 0 ? 20 : Math.max(insets.bottom, 16),
+            paddingBottom: keyboardOpen ? 20 : Math.max(insets.bottom, 16),
           }}
         >
           <View className="items-center pt-2.5 pb-1">
