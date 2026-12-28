@@ -2,7 +2,7 @@ import * as DocumentPicker from 'expo-document-picker'
 import { Paperclip, X } from 'lucide-react-native'
 import { Pressable, Text, View } from 'react-native'
 import type { PickedFile } from '@/api/commonTypes'
-import { formatFileSize, resolveAllowedMimeType, UPLOAD_HINT, validateUploadFile } from '@/shared/lib/validateUploadFile'
+import { formatFileSize, normalizeMimeType, UPLOAD_HINT, validateUploadFile } from '@/shared/lib/validateUploadFile'
 import { useAppTheme } from '@/shared/theme/ThemeProvider'
 import { Button } from './Button'
 import { useToast } from './ToastProvider'
@@ -39,6 +39,8 @@ export function FilePickerButton({
           'image/png',
           'application/pdf',
           'application/octet-stream',
+          'application/zip',
+          'application/x-zip-compressed',
           'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
           'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
           'application/vnd.openxmlformats-officedocument.presentationml.presentation',
@@ -47,10 +49,7 @@ export function FilePickerButton({
       if (result.canceled) return
       const valid: PickedFile[] = []
       for (const asset of result.assets) {
-        const reportedMime = asset.mimeType?.trim().toLowerCase()
-        const mimeType = !reportedMime || reportedMime === 'application/octet-stream'
-          ? resolveAllowedMimeType(asset.name)
-          : reportedMime
+        const mimeType = normalizeMimeType(asset.name, asset.mimeType)
         const check = validateUploadFile({ name: asset.name, size: asset.size, mimeType })
         if (!check.ok) {
           toast.error(check.message)
@@ -60,7 +59,7 @@ export function FilePickerButton({
           uri: asset.uri,
           name: asset.name,
           size: asset.size ?? 0,
-          mimeType: mimeType ?? 'application/octet-stream',
+          mimeType,
         })
       }
       const next = [...files, ...valid].slice(0, maxFiles)
