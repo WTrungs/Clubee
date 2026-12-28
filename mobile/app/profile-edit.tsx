@@ -109,6 +109,8 @@ export default function ProfileEditScreen() {
   const closeEmailSheet = () => {
     setEmailSheetOpen(false)
     requestEmailChange.reset()
+    // Không giữ mật khẩu vừa gõ trong form sau khi đóng.
+    emailForm.reset()
   }
 
   const pickAvatar = async () => {
