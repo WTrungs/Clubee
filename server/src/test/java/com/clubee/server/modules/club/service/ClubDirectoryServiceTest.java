@@ -8,7 +8,9 @@ import static com.clubee.server.modules.club.service.FakeActivitySource.recruitm
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.clubee.server.common.exception.BusinessException;
@@ -17,6 +19,7 @@ import com.clubee.server.modules.club.api.ClubEventQuery;
 import com.clubee.server.modules.club.api.OpenActivityType;
 import com.clubee.server.modules.club.api.PublicActivity;
 import com.clubee.server.modules.club.dto.ClubDirectoryEntryResponse;
+import com.clubee.server.modules.club.dto.MyClubMembershipResponse;
 import com.clubee.server.modules.club.dto.OpenRecruitmentResponse;
 import com.clubee.server.modules.club.dto.PublicActivityResponse;
 import com.clubee.server.modules.club.dto.PublicClubProfileResponse;
@@ -26,10 +29,14 @@ import com.clubee.server.modules.club.entity.Club;
 import com.clubee.server.modules.club.entity.ClubStatus;
 import com.clubee.server.modules.club.repository.ClubRepository;
 import com.clubee.server.modules.member.api.MemberStatus;
+import com.clubee.server.modules.member.api.MembershipExit;
 import com.clubee.server.modules.member.api.MembershipQuery;
+import com.clubee.server.modules.member.api.MembershipRecord;
+import com.clubee.server.modules.member.api.MembershipRecords;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -52,6 +59,9 @@ class ClubDirectoryServiceTest {
 	private MembershipQuery membershipQuery;
 
 	@Mock
+	private MembershipRecords records;
+
+	@Mock
 	private PublicNewsService publicNews;
 
 	@Mock
@@ -71,7 +81,7 @@ class ClubDirectoryServiceTest {
 
 	@BeforeEach
 	void setUp() {
-		service = new ClubDirectoryService(clubRepository, membershipQuery,
+		service = new ClubDirectoryService(clubRepository, records,
 			new ClubGuard(clubRepository, membershipQuery), publicNews,
 			new OpenActivityFeed(List.of(events, recruitments)), clubEvents);
 		club.changeLogo(logoId);
@@ -83,11 +93,11 @@ class ClubDirectoryServiceTest {
 
 	@Test
 	void directoryHidesImagesOfSuspendedClubFromOutsiders() {
-		assertImages(entrySeenAs(null), true);
+		assertImages(entrySeenAs(), true);
 
 		club.changeStatus(ClubStatus.SUSPENDED);
 
-		assertImages(entrySeenAs(null), false);
+		assertImages(entrySeenAs(), false);
 		assertImages(entrySeenAs(MemberStatus.PENDING), false);
 		assertImages(entrySeenAs(MemberStatus.ACTIVE), true);
 	}
@@ -151,10 +161,43 @@ class ClubDirectoryServiceTest {
 		assertThat(events.asked).isEmpty();
 	}
 
+	@Test
+	void directoryShowsTheLatestMembershipAndWhyARequestWasRejected() {
+		assertThat(entrySeenAs().myMembership()).isNull();
+		assertThat(entrySeenAs().allowedActions()).containsExactly("REQUEST_TO_JOIN");
+
+		ClubDirectoryEntryResponse rejected = entrySeenAs(record(MemberStatus.LEFT, MembershipExit.REJECTED),
+			record(MemberStatus.LEFT, MembershipExit.REMOVED));
+
+		assertThat(rejected.myMembership())
+			.isEqualTo(new MyClubMembershipResponse("LEFT", "REJECTED", "Lý do của câu lạc bộ"));
+		assertThat(rejected.allowedActions()).containsExactly("REQUEST_TO_JOIN");
+		assertThat(entrySeenAs(record(MemberStatus.LEFT, MembershipExit.REMOVED)).myMembership())
+			.isEqualTo(new MyClubMembershipResponse("LEFT", "REMOVED", null));
+		assertThat(entrySeenAs(MemberStatus.PENDING).allowedActions()).isEmpty();
+	}
+
+	@Test
+	void directoryKeepsDissolvedClubsOnlyForCurrentMembers() {
+		entrySeenAs(record(MemberStatus.LEFT, MembershipExit.RESIGNED));
+		verify(clubRepository).searchDirectory(any(), eq(Set.of()), any(), any());
+
+		entrySeenAs(MemberStatus.ON_LEAVE);
+		verify(clubRepository).searchDirectory(any(), eq(Set.of(CLUB_ID)), any(), any());
+	}
+
 	private ClubDirectoryEntryResponse entrySeenAs(MemberStatus status) {
-		when(membershipQuery.findCurrentByAccount(ACCOUNT_ID))
-			.thenReturn(status == null ? List.of() : List.of(ClubFixtures.membership(status)));
+		return entrySeenAs(record(status, null));
+	}
+
+	private ClubDirectoryEntryResponse entrySeenAs(MembershipRecord... newestFirst) {
+		when(records.findByAccount(ACCOUNT_ID)).thenReturn(List.of(newestFirst));
 		return service.directory(ACCOUNT_ID, null, 0, 12).content().getFirst();
+	}
+
+	private static MembershipRecord record(MemberStatus status, MembershipExit exit) {
+		return new MembershipRecord(UUID.randomUUID(), CLUB_ID, ACCOUNT_ID, status, null, null, null, "", Instant.EPOCH,
+			null, null, exit, exit == null ? null : "Lý do của câu lạc bộ", null, 0);
 	}
 
 	private void assertImages(ClubDirectoryEntryResponse entry, boolean shown) {

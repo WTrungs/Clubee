@@ -33,6 +33,8 @@ class GovernanceContinuity {
 	private final ClubRolePermissionRepository permissions;
 	private final Clock clock;
 
+	static final Set<String> ADMINISTRATION = Set.of("ORG-06", "ORG-11");
+
 	record Interval(LocalDate start, LocalDate end) {
 	}
 
@@ -62,7 +64,7 @@ class GovernanceContinuity {
 					? position.getRole() != PositionRole.CUSTOM : role.getTemplateKey() != position.getRole())) {
 				throw new BusinessException(ErrorCode.FORBIDDEN);
 			}
-			if (!codes.getOrDefault(role.getId(), Set.of()).containsAll(Set.of("ORG-06", "ORG-11"))) continue;
+			if (!codes.getOrDefault(role.getId(), Set.of()).containsAll(ADMINISTRATION)) continue;
 			LocalDate end = position.getRevokedOn() != null ? position.getRevokedOn() : position.getEndOn();
 			if (position.getRevokedOn() == null && end.equals(term.endOn())) end = LocalDate.MAX;
 			LocalDate start = position.getStartOn();

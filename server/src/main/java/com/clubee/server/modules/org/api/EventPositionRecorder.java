@@ -8,4 +8,5 @@ public interface EventPositionRecorder {
 	void finishEvent(UUID clubId, UUID actorId, UUID eventId, String reason);
 	void finishIneligibleForPerson(UUID clubId, UUID actorId, UUID eventId, UUID accountId, String reason);
 	void transferForHandover(UUID clubId, UUID actorId, UUID accountId, UUID eventId);
+	void replaceHolder(UUID clubId, UUID actorId, UUID accountId, PositionRole role, UUID eventId, UUID scopeId, String reason);
 }

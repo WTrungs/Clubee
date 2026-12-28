@@ -8,7 +8,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.clubee.server.common.config.SecurityConfig;
 import com.clubee.server.common.exception.ProblemFactory;
 import com.clubee.server.common.security.*;
-import com.clubee.server.modules.member.service.MembershipLifecycleService;
+import com.clubee.server.modules.roster.controller.MyMembershipController;
+import com.clubee.server.modules.roster.service.MyMembershipService;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -20,12 +21,12 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
-@WebMvcTest(controllers = MembershipLifecycleController.class)
+@WebMvcTest(controllers = MyMembershipController.class)
 @Import({SecurityConfig.class, ProblemFactory.class, ProblemResponseWriter.class, ProblemAuthenticationEntryPoint.class,
     ProblemAccessDeniedHandler.class, SessionAuthenticator.class})
 class MembershipLifecycleControllerTest {
     @Autowired MockMvc mvc;
-    @MockitoBean MembershipLifecycleService service;
+    @MockitoBean MyMembershipService service;
     private final UUID club = UUID.randomUUID();
     private final UUID actor = UUID.randomUUID();
 

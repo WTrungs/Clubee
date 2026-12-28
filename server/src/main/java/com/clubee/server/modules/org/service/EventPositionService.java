@@ -127,22 +127,36 @@ class EventPositionService implements EventPositionRecorder {
 	@Override
 	@Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
 	public void transferForHandover(UUID clubId, UUID actorId, UUID accountId, UUID eventId) {
+		replace(clubId, actorId, accountId, PositionRole.EVENT_LEAD, eventId, eventId, "Thay Trưởng BTC khi hoàn tất bàn giao",
+			"Nhận bàn giao Trưởng BTC");
+	}
+
+	@Override
+	@Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+	public void replaceHolder(UUID clubId, UUID actorId, UUID accountId, PositionRole role, UUID eventId, UUID scopeId, String reason) {
+		if (role.isStanding()) throw new BusinessException(ErrorCode.VALIDATION);
+		replace(clubId, actorId, accountId, role, eventId, scopeId, reason, reason);
+	}
+
+	private void replace(UUID clubId, UUID actorId, UUID accountId, PositionRole kind, UUID eventId, UUID scopeId,
+			String finishReason, String grantReason) {
 		locks.acquire(clubId);
 		if (!memberships.findCurrent(clubId, accountId).map(member -> MemberStatus.WORKING.contains(member.status())).orElse(false)
-			|| sources.findByClub(clubId).stream().noneMatch(holder -> holder.role() == PositionRole.EVENT_LEAD
-				&& eventId.equals(holder.eventId()) && accountId.equals(holder.accountId()))) throw new BusinessException(ErrorCode.NOT_ELIGIBLE);
-		var role = roles.findByClubIdAndTemplateKeyAndArchivedAtIsNull(clubId, PositionRole.EVENT_LEAD)
+			|| sources.findByClub(clubId).stream().noneMatch(holder -> holder.role() == kind && eventId.equals(holder.eventId())
+				&& scopeId.equals(holder.subcommitteeId() == null ? holder.eventId() : holder.subcommitteeId())
+				&& accountId.equals(holder.accountId()))) throw new BusinessException(ErrorCode.NOT_ELIGIBLE);
+		var role = roles.findByClubIdAndTemplateKeyAndArchivedAtIsNull(clubId, kind)
 			.orElseThrow(() -> new BusinessException(ErrorCode.ROLE_MISSING));
 		for (var position : positions.findByClubId(clubId)) {
-			if (position.getRole() == PositionRole.EVENT_LEAD && eventId.equals(position.getEventId()) && position.getRevokedAt() == null) {
+			if (position.getRole() == kind && scopeId.equals(position.getScopeId()) && position.getRevokedAt() == null) {
 				if (position.getAssignmentSnapshot() == null) snapshots.capture(position, role);
-				finish(position, actorId, "Thay Trưởng BTC khi hoàn tất bàn giao", false);
-				finishIneligibleForPerson(clubId, actorId, eventId, position.getAccountId(), "Kết thúc role tùy chỉnh do không còn là Trưởng BTC hoặc nhân sự sự kiện");
+finish(position, actorId, finishReason, false);
+				finishIneligibleForPerson(clubId, actorId, eventId, position.getAccountId(), "K?t th?c role t?y ch?nh do kh?ng c?n l? Tr??ng BTC ho?c nh?n s? s? ki?n");
 			}
 		}
-		var position = PositionAssignment.assigned(clubId, accountId, role, eventId, LocalDate.now(clock), null, actorId, null, eventId);
+		var position = PositionAssignment.assigned(clubId, accountId, role, scopeId, LocalDate.now(clock), null, actorId, null, eventId);
 		snapshots.capture(position, role);
 		positions.saveAndFlush(position);
-		journal.record(position, actorId, "GRANT_ROLE", position.getStartOn(), null, queries.response(position, actorId, false), "Nhận bàn giao Trưởng BTC");
+		journal.record(position, actorId, "GRANT_ROLE", position.getStartOn(), null, queries.response(position, actorId, false), grantReason);
 	}
 }

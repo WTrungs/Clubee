@@ -25,6 +25,24 @@ public interface TaskRepository extends Repository<Task, UUID> {
 
 	List<Task> findByClubId(UUID clubId);
 
+	@Query("""
+		SELECT t FROM Task t
+		WHERE t.clubId = :clubId AND (t.ownerId = :accountId OR t.assignerId = :accountId)
+			AND t.status IN ('ASSIGNED', 'IN_PROGRESS', 'PENDING_REVIEW')
+		ORDER BY t.dueAt ASC, t.id ASC
+		""")
+	List<Task> findOpenInClub(@Param("clubId") UUID clubId, @Param("accountId") UUID accountId);
+
+	@Query("""
+		SELECT t FROM Task t
+		WHERE t.scopeType = 'SUBCOMMITTEE' AND t.scopeId IN :subcommitteeIds
+			AND (t.ownerId = :accountId OR t.assignerId = :accountId)
+			AND t.status IN ('ASSIGNED', 'IN_PROGRESS', 'PENDING_REVIEW')
+		ORDER BY t.dueAt ASC, t.id ASC
+		""")
+	List<Task> findOpenInSubcommittees(@Param("subcommitteeIds") Collection<UUID> subcommitteeIds,
+		@Param("accountId") UUID accountId);
+
 	List<Task> findByOwnerId(UUID ownerId);
 
 	List<Task> findByIdIn(Collection<UUID> ids);

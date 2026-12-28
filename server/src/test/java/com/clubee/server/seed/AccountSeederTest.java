@@ -8,6 +8,8 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.clubee.server.modules.account.api.AccountProvisioning;
 import com.clubee.server.modules.account.api.NewAccount;
+import com.clubee.server.modules.account.api.StudentInfo;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
@@ -39,6 +41,17 @@ class AccountSeederTest {
 			.containsEntry(NewAccount.Kind.ADMIN, 1L)
 			.containsEntry(NewAccount.Kind.LOCKED_USER, 1L)
 			.containsEntry(NewAccount.Kind.UNVERIFIED_USER, 1L);
+		assertThat(accounts.getAllValues().stream()
+			.map(NewAccount::studentInfo)
+			.filter(Objects::nonNull)
+			.map(StudentInfo::studentId))
+			.isNotEmpty()
+			.doesNotHaveDuplicates()
+			.allMatch(studentId -> studentId.matches("2600\\d{4}"));
+		assertThat(accounts.getAllValues())
+			.filteredOn(account -> account.kind() == NewAccount.Kind.ADMIN)
+			.extracting(NewAccount::studentInfo)
+			.containsOnlyNulls();
 	}
 
 	@Test

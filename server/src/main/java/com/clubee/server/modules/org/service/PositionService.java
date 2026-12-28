@@ -24,7 +24,6 @@ import com.clubee.server.modules.org.repository.ClubRoleRepository;
 import com.clubee.server.modules.org.repository.DepartmentRepository;
 import com.clubee.server.modules.org.repository.PositionAssignmentRepository;
 import com.clubee.server.modules.term.api.TermApi;
-import com.clubee.server.modules.term.api.TermStatus;
 import com.clubee.server.modules.term.api.TermView;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validator;
@@ -248,10 +247,9 @@ public class PositionService {
 	}
 
 	TermView running(UUID clubId) {
-		var term = terms.findCurrent(clubId).orElseThrow(() -> new BusinessException(ErrorCode.NO_RUNNING_TERM));
-		if (term.status() == TermStatus.HANDING_OVER) throw new BusinessException(ErrorCode.HANDOVER_IN_PROGRESS);
-		if (LocalDate.now(clock).isAfter(term.endOn())) throw new BusinessException(ErrorCode.TERM_OVERDUE);
-		if (term.status() != TermStatus.RUNNING || LocalDate.now(clock).isBefore(term.startOn())) throw new BusinessException(ErrorCode.NO_RUNNING_TERM);
+		var term = terms.findCurrent(clubId).orElse(null);
+		var block = StandingPositionPeriod.assignmentBlock(term, LocalDate.now(clock));
+		if (block != null) throw new BusinessException(block);
 		return term;
 	}
 
@@ -262,7 +260,7 @@ public class PositionService {
 		throw new BusinessException(ErrorCode.VALIDATION).withFieldError("scopeId", "validation.position.scope");
 	}
 
-	private boolean eligible(MembershipView member, ClubRole role, UUID scopeId) {
+	static boolean eligible(MembershipView member, ClubRole role, UUID scopeId) {
 		return role.getClubId().equals(member.clubId()) && member.status() == MemberStatus.ACTIVE
 			&& ((role.getTemplateKey() != PositionRole.DEPARTMENT_HEAD && role.getTemplateKey() != PositionRole.DEPARTMENT_VICE_HEAD) || scopeId.equals(member.mainDepartmentId()));
 	}

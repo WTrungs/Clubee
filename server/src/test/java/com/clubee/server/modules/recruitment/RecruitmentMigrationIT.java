@@ -20,7 +20,7 @@ class RecruitmentMigrationIT {
     @Test
     void upgradesExistingClubWithConflictingNamesWithoutFabricatingApplications() {
         var schema = "rec" + UUID.randomUUID().toString().replace("-", "");
-        Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).target("53").load().migrate();
+        Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).target("56").load().migrate();
         var jdbc = new JdbcTemplate(dataSource);
         var club = UUID.randomUUID();
         jdbc.update("""
@@ -36,7 +36,7 @@ class RecruitmentMigrationIT {
                 values (?, ?, null, ?, 5, 'CLUB', 'violet', now(), now(), 0, 0)
                 """.formatted(schema), UUID.randomUUID(), club, name);
         }
-        Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).target("54").load().migrate();
+        Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).target("57").load().migrate();
         var role = jdbc.queryForMap("select id, name, role_level, scope_type from " + schema + ".org_club_role where club_id = ? and template_key = 'JUDGE'", club);
         assertThat(role).containsEntry("name", "Giám khảo (2)").containsEntry("role_level", 5).containsEntry("scope_type", "RECRUITMENT");
         assertThat(jdbc.queryForList("select permission_code from " + schema + ".org_role_permission where role_id = ?", String.class, role.get("id")))

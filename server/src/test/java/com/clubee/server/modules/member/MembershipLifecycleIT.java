@@ -84,7 +84,7 @@ class MembershipLifecycleIT {
         var created = member.call("POST", f.base() + "/my-membership/leave-requests", Map.of("reason", "Tạm nghỉ để đi thực tập"), 201);
         var request = created.path("leaveRequest");
         assertThat(created.path("status").asString()).isEqualTo("ACTIVE");
-        assertThat(created.path("allowedActions")).noneSatisfy(action -> assertThat(action.asString()).isEqualTo("RESIGN"));
+        assertThat(created.path("allowedActions")).anySatisfy(action -> assertThat(action.asString()).isEqualTo("RESIGN"));
         member.error("POST", f.base() + "/my-membership/leave-requests", Map.of("reason", "Gửi yêu cầu lần nữa"), 409, "LEAVE_REQUEST_EXISTS");
         var listing = board.call("GET", f.base() + "/leave-requests", null, 200);
         assertThat(listing.path("content").get(0).path("actionRequired").asBoolean()).isTrue();
@@ -200,7 +200,7 @@ class MembershipLifecycleIT {
         var denied = member.send("POST", f.base() + "/my-membership/leave-requests", Map.of("reason", "Thiếu mã bảo vệ CSRF"), false);
         assertThat(denied.statusCode()).isEqualTo(403);
         assertThat(json.readTree(denied.body()).path("code").asString()).isEqualTo("CSRF");
-        assertThat(jdbc.queryForObject("select count(*) from member_leave_request where club_id = ?", Long.class, f.club())).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from leave_request where club_id = ?", Long.class, f.club())).isZero();
     }
 
     @Test
@@ -222,7 +222,7 @@ class MembershipLifecycleIT {
             Map.of("action", "APPROVE", "version", request.path("version").asLong()), 500);
         assertThat(jdbc.queryForObject("select status from membership where id = ?", String.class, f.person().membership())).isEqualTo("ACTIVE");
         assertThat(jdbc.queryForObject("select revoked_at is null from position_assignment where id = ?", Boolean.class, position.id())).isTrue();
-        assertThat(jdbc.queryForObject("select status from member_leave_request where club_id = ?", String.class, f.club())).isEqualTo("PENDING");
+        assertThat(jdbc.queryForObject("select status from leave_request where club_id = ?", String.class, f.club())).isEqualTo("PENDING");
         assertThat(jdbc.queryForObject("select count(*) from membership_status_change where club_id = ?", Long.class, f.club())).isZero();
         assertThat(jdbc.queryForObject("select count(*) from notification where club_id = ?", Long.class, f.club())).isEqualTo(beforeNotices);
     }
@@ -250,7 +250,7 @@ class MembershipLifecycleIT {
             gate.countDown();
             assertThat(List.of(approval.get().statusCode(), withdrawal.get().statusCode())).containsExactlyInAnyOrder(200, 409);
         }
-        assertThat(jdbc.queryForObject("select count(*) from member_leave_request where club_id = ?", Long.class, f.club())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from leave_request where club_id = ?", Long.class, f.club())).isEqualTo(1);
         var finalStatus = memberA.call("GET", f.base() + "/my-membership", null, 200);
         assertThat(finalStatus.path("leaveRequest").path("status").asString()).isIn("APPROVED", "WITHDRAWN");
     }
@@ -275,7 +275,7 @@ class MembershipLifecycleIT {
     }
 
     @Test
-    void readsActualTaskAdvanceAndLoanBlockersWithoutOfferingResignation() throws Exception {
+    void readsActualTaskAdvanceAndLoanBlockersBeforeResignation() throws Exception {
         var f = fixture();
         var now = Instant.now(clock);
         var today = LocalDate.now(clock);
@@ -295,7 +295,7 @@ class MembershipLifecycleIT {
         var refs = new ArrayList<String>();
         mine.path("resignBlockers").forEach(blocker -> refs.add(blocker.path("refId").asString()));
         assertThat(refs).contains(task.getId().toString(), advance.getId().toString(), loan.getId().toString());
-        assertThat(mine.path("allowedActions")).noneSatisfy(action -> assertThat(action.asString()).isEqualTo("RESIGN"));
+        assertThat(mine.path("allowedActions")).anySatisfy(action -> assertThat(action.asString()).isEqualTo("RESIGN"));
     }
 
     private Fixture fixture() {

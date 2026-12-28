@@ -47,7 +47,7 @@ class AccountDirectoryService implements AccountDirectory {
 	@Override
 	@Transactional(readOnly = true)
 	public Optional<com.clubee.server.modules.account.api.AccountProfile> profileOf(UUID accountId) {
-		return accountRepository.findById(accountId).map(account -> new com.clubee.server.modules.account.api.AccountProfile(account.getEmail(), account.getPhone()));
+		return accountRepository.findById(accountId).map(account -> new com.clubee.server.modules.account.api.AccountProfile(account.getId(), account.getFullName(), account.getEmail(), account.getPhone(), account.studentInfo()));
 	}
 
 	@Override

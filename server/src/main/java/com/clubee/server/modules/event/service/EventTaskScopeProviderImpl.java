@@ -107,7 +107,9 @@ class EventTaskScopeProviderImpl implements EventTaskScopeProvider {
 	@Transactional(readOnly = true)
 	public boolean isEventParticipant(UUID eventId, UUID accountId) {
 		if (eventRepository.findById(eventId)
-				.map(e -> Objects.equals(e.getLeadAccountId(), accountId)).orElse(false)) {
+				.filter(e -> Objects.equals(e.getLeadAccountId(), accountId))
+				.filter(e -> guard.isRosterMember(e.getClubId(), accountId))
+				.isPresent()) {
 			return true;
 		}
 		return staffRepository.existsByEventIdAndAccountIdAndLeftAtIsNull(eventId, accountId);

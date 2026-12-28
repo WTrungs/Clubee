@@ -7,6 +7,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.clubee.server.modules.account.api.NewAccount;
+import com.clubee.server.modules.account.api.StudentInfo;
 import com.clubee.server.modules.account.entity.Account;
 import com.clubee.server.modules.account.entity.AccountStatus;
 import com.clubee.server.modules.account.entity.AccountType;
@@ -91,13 +92,41 @@ class AccountProvisioningServiceTest {
 
 	@Test
 	void skipsExistingEmail() {
-		when(accountRepository.existsByEmailIgnoreCase("an@example.com")).thenReturn(true);
+		when(accountRepository.findByEmailIgnoreCase("an@example.com"))
+			.thenReturn(Optional.of(Account.register("an@example.com", "Nguyễn An", "hash")));
 
 		boolean created = service.createIfMissing(
 			new NewAccount("an@example.com", "Nguyễn An", PASSWORD, NewAccount.Kind.ACTIVE_USER));
 
 		assertThat(created).isFalse();
 		verify(accountRepository, never()).saveAndFlush(any());
+	}
+
+	@Test
+	void leavesStudentInfoBlankWhenTheStudentIdIsAlreadyUsed() {
+		when(accountRepository.existsByStudentIdIgnoreCase("23520001")).thenReturn(true);
+
+		boolean created = service.createIfMissing(new NewAccount("an@example.com", "Nguyễn An", PASSWORD,
+			NewAccount.Kind.ACTIVE_USER, null, null, null, new StudentInfo("23520001", "f-se", null, "KTPM2023.1")));
+
+		ArgumentCaptor<Account> saved = ArgumentCaptor.forClass(Account.class);
+		verify(accountRepository).saveAndFlush(saved.capture());
+		assertThat(created).isTrue();
+		assertThat(saved.getValue().getStudentId()).isNull();
+	}
+
+	@Test
+	void fillsStudentInfoOfExistingAccountOnce() {
+		Account account = Account.register("an@example.com", "Nguyễn An", "hash");
+		when(accountRepository.findByEmailIgnoreCase("an@example.com")).thenReturn(Optional.of(account));
+		NewAccount seeded = new NewAccount("an@example.com", "Nguyễn An", PASSWORD, NewAccount.Kind.ACTIVE_USER, null,
+			null, null, new StudentInfo("23520001", "f-se", null, "KTPM2023.1"));
+
+		assertThat(service.createIfMissing(seeded)).isFalse();
+		assertThat(service.createIfMissing(seeded)).isFalse();
+
+		assertThat(account.getStudentId()).isEqualTo("23520001");
+		verify(accountRepository).saveAndFlush(account);
 	}
 
 }

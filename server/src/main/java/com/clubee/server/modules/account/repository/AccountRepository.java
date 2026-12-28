@@ -27,6 +27,10 @@ public interface AccountRepository extends Repository<Account, UUID> {
 
 	boolean existsByEmailIgnoreCase(String email);
 
+	boolean existsByStudentIdIgnoreCase(String studentId);
+
+	boolean existsByStudentIdIgnoreCaseAndIdNot(String studentId, UUID id);
+
 	boolean existsByIdAndStatus(UUID id, AccountStatus status);
 
 	@Lock(LockModeType.PESSIMISTIC_WRITE)

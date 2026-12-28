@@ -11,12 +11,15 @@ import com.clubee.server.modules.club.entity.Club;
 import com.clubee.server.modules.club.entity.ClubStatus;
 import com.clubee.server.modules.club.entity.SearchText;
 import com.clubee.server.modules.club.repository.ClubRepository;
-import com.clubee.server.modules.member.api.MembershipQuery;
-import com.clubee.server.modules.member.api.MembershipView;
+import com.clubee.server.modules.member.api.MemberStatus;
+import com.clubee.server.modules.member.api.MembershipExit;
+import com.clubee.server.modules.member.api.MembershipRecord;
+import com.clubee.server.modules.member.api.MembershipRecords;
 import java.text.Collator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -38,7 +41,7 @@ public class ClubDirectoryService {
 
 	private final ClubRepository clubRepository;
 
-	private final MembershipQuery membershipQuery;
+	private final MembershipRecords records;
 
 	private final ClubGuard clubGuard;
 
@@ -50,12 +53,15 @@ public class ClubDirectoryService {
 
 	@Transactional(readOnly = true)
 	public PageResponse<ClubDirectoryEntryResponse> directory(UUID accountId, String keyword, int page, int size) {
-		Map<UUID, MembershipView> memberships = membershipQuery.findCurrentByAccount(accountId).stream()
-			.collect(Collectors.toMap(MembershipView::clubId, Function.identity()));
+		Map<UUID, MembershipRecord> latest = records.findByAccount(accountId).stream()
+			.collect(Collectors.toMap(MembershipRecord::clubId, Function.identity(), (newer, older) -> newer));
+		Set<UUID> currentClubs = latest.values().stream()
+			.filter(ClubDirectoryService::isCurrent)
+			.map(MembershipRecord::clubId)
+			.collect(Collectors.toSet());
 		return PageResponse.from(clubRepository
-			.searchDirectory(ClubStatus.DISSOLVED, memberships.keySet(), SearchText.normalize(keyword),
-				pageOf(page, size))
-			.map(club -> entry(club, memberships.get(club.getId()))));
+			.searchDirectory(ClubStatus.DISSOLVED, currentClubs, SearchText.normalize(keyword), pageOf(page, size))
+			.map(club -> entry(club, latest.get(club.getId()))));
 	}
 
 	@Transactional(readOnly = true)
@@ -84,13 +90,24 @@ public class ClubDirectoryService {
 			openActivities.events(ownId), clubEvents.ongoingActivities(clubId));
 	}
 
-	private static ClubDirectoryEntryResponse entry(Club club, MembershipView membership) {
-		MyClubMembershipResponse mine = membership == null
-			? null
-			: new MyClubMembershipResponse(membership.status().name(), null, null);
-		List<String> actions = membership == null && !club.isDissolved() ? List.of(REQUEST_TO_JOIN) : List.of();
-		boolean member = membership != null && membership.canAccessClub();
-		return ClubDirectoryEntryResponse.from(club, member, mine, actions);
+	private static ClubDirectoryEntryResponse entry(Club club, MembershipRecord latest) {
+		boolean canJoin = !isCurrent(latest) && !club.isDissolved();
+		boolean member = latest != null && latest.status().onRoster();
+		return ClubDirectoryEntryResponse.from(club, member, mine(latest),
+			canJoin ? List.of(REQUEST_TO_JOIN) : List.of());
+	}
+
+	private static MyClubMembershipResponse mine(MembershipRecord latest) {
+		if (latest == null) {
+			return null;
+		}
+		return new MyClubMembershipResponse(latest.status().name(),
+			latest.exitKind() == null ? null : latest.exitKind().name(),
+			latest.exitKind() == MembershipExit.REJECTED ? latest.leaveReason() : null);
+	}
+
+	private static boolean isCurrent(MembershipRecord membership) {
+		return membership != null && membership.status() != MemberStatus.LEFT;
 	}
 
 	private static PageRequest pageOf(int page, int size) {

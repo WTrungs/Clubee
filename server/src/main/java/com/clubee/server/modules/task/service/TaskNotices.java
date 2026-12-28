@@ -50,6 +50,10 @@ class TaskNotices {
 		scheduleChanged(without(participants(task, collaboratorIds), newcomers), task, before, why, actorId);
 	}
 
+	void handedOver(Task task, UUID recipientId, String title, UUID actorId) {
+		send(List.of(recipientId), task, title, dueLine(task), actorId);
+	}
+
 	void changesRequested(Task task, UUID actorId) {
 		send(List.of(task.getOwnerId()), task, "Việc bị trả lại: " + task.getTitle(),
 			"Nhận xét: " + task.getReviewComment(), actorId);

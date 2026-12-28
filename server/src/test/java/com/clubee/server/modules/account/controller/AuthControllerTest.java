@@ -15,6 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.clubee.server.StudentFixtures;
 import com.clubee.server.common.config.SecurityConfig;
 import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.common.exception.ErrorCode;
@@ -52,7 +53,8 @@ import org.springframework.test.web.servlet.MockMvc;
 class AuthControllerTest {
 
 	private static final String VALID_REGISTER = """
-		{"fullName": "Nguyễn An", "email": "an@example.com", "password": "matkhau123"}
+		{"fullName": "Nguyễn An", "email": "an@example.com", "password": "matkhau123", "studentId": "23520001", "facultyId": "f-se",
+			"className": "KTPM2023.1"}
 		""";
 
 	@Autowired
@@ -77,7 +79,8 @@ class AuthControllerTest {
 	void registerRejectsInvalidFields() throws Exception {
 		mockMvc.perform(post("/api/v1/auth/register").with(csrf()).contentType(MediaType.APPLICATION_JSON)
 				.content("""
-					{"fullName": "A", "email": "khong-phai-email", "password": "ngan"}
+					{"fullName": "A", "email": "khong-phai-email", "password": "ngan", "studentId": "23520001", "facultyId": "f-se",
+						"className": "KTPM2023.1"}
 					"""))
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.code").value("VALIDATION"))
@@ -88,7 +91,8 @@ class AuthControllerTest {
 	void registerTrimsFullNameBeforeValidating() throws Exception {
 		mockMvc.perform(post("/api/v1/auth/register").with(csrf()).contentType(MediaType.APPLICATION_JSON)
 				.content("""
-					{"fullName": " A ", "email": "an@example.com", "password": "matkhau123"}
+					{"fullName": " A ", "email": "an@example.com", "password": "matkhau123", "studentId": "23520001", "facultyId": "f-se",
+						"className": "KTPM2023.1"}
 					"""))
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.errors[0].field").value("fullName"));
@@ -100,7 +104,8 @@ class AuthControllerTest {
 
 		mockMvc.perform(post("/api/v1/auth/register").with(csrf()).contentType(MediaType.APPLICATION_JSON)
 				.content("""
-					{"fullName": "Nguyễn An", "email": " an@example.com ", "password": "matkhau123"}
+					{"fullName": "Nguyễn An", "email": " an@example.com ", "password": "matkhau123", "studentId": "23520001", "facultyId": "f-se",
+						"className": "KTPM2023.1"}
 					"""))
 			.andExpect(status().isCreated());
 	}
@@ -109,7 +114,8 @@ class AuthControllerTest {
 	void registerRejectsEmailWithoutDomainDot() throws Exception {
 		mockMvc.perform(post("/api/v1/auth/register").with(csrf()).contentType(MediaType.APPLICATION_JSON)
 				.content("""
-					{"fullName": "Nguyễn An", "email": "an@example", "password": "matkhau123"}
+					{"fullName": "Nguyễn An", "email": "an@example", "password": "matkhau123", "studentId": "23520001", "facultyId": "f-se",
+						"className": "KTPM2023.1"}
 					"""))
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.errors[0].field").value("email"));
@@ -120,10 +126,41 @@ class AuthControllerTest {
 		String password = "ắ".repeat(30);
 
 		mockMvc.perform(post("/api/v1/auth/register").with(csrf()).contentType(MediaType.APPLICATION_JSON)
-				.content("{\"fullName\": \"Nguyễn An\", \"email\": \"an@example.com\", \"password\": \"" + password + "\"}"))
+				.content("{\"fullName\": \"Nguyễn An\", \"email\": \"an@example.com\", \"password\": \"" + password + "\", "
+					+ StudentFixtures.fields("an@example.com") + "}"))
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.code").value("VALIDATION"))
 			.andExpect(jsonPath("$.errors[0].field").value("password"));
+	}
+
+	@Test
+	void registerReportsEveryInvalidFieldTogether() throws Exception {
+		mockMvc.perform(post("/api/v1/auth/register").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+				.content("""
+					{"fullName": "Nguyễn An", "email": "an@example.com", "password": "ngan", "studentId": "23-52",
+						"facultyId": "f-khac", "className": "KTPM2023.1"}
+					"""))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.errors[*].field").value(containsInAnyOrder("password", "studentId", "facultyId")));
+	}
+
+	@Test
+	void registerRejectsClassOfAnotherFaculty() throws Exception {
+		mockMvc.perform(post("/api/v1/auth/register").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+				.content("""
+					{"fullName": "Nguyễn An", "email": "an@example.com", "password": "matkhau123",
+						"studentId": "23520001", "facultyId": "f-se", "className": "KHMT2023.1"}
+					"""))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.errors[0].field").value("className"));
+	}
+
+	@Test
+	void registerRequiresStudentFields() throws Exception {
+		mockMvc.perform(post("/api/v1/auth/register").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"fullName\": \"Nguyễn An\", \"email\": \"an@example.com\", \"password\": \"matkhau123\"}"))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.errors[*].field").value(containsInAnyOrder("studentId", "facultyId")));
 	}
 
 	@Test

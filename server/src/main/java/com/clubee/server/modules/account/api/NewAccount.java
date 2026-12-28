@@ -10,10 +10,11 @@ public record NewAccount(
 	Kind kind,
 	String phone,
 	LocalDate birthDate,
-	Instant lastLoginAt) {
+	Instant lastLoginAt,
+	StudentInfo studentInfo) {
 
 	public NewAccount(String email, String fullName, String rawPassword, Kind kind) {
-		this(email, fullName, rawPassword, kind, null, null, null);
+		this(email, fullName, rawPassword, kind, null, null, null, null);
 	}
 
 	public enum Kind {

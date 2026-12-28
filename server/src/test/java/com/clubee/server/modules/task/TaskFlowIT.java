@@ -2,6 +2,7 @@ package com.clubee.server.modules.task;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.clubee.server.StudentFixtures;
 import com.clubee.server.TestcontainersConfig;
 import com.clubee.server.common.config.ClockConfig;
 import com.clubee.server.common.export.ExportedSheet;
@@ -238,8 +239,8 @@ class TaskFlowIT {
 		Session session = new Session();
 		session.send("GET", "/me", null);
 		HttpResponse<String> register = session.send("POST", "/auth/register", """
-			{"fullName": "Nguyễn Công Việc", "email": "%s", "password": "Password123"}
-			""".formatted(email));
+			{"fullName": "Nguyễn Công Việc", "email": "%s", "password": "Password123", %s}
+			""".formatted(email, StudentFixtures.fields(email)));
 		assertThat(register.statusCode()).isEqualTo(201);
 		Account account = accountRepository.findByEmailIgnoreCase(email).orElseThrow();
 		account.activate();

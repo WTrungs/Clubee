@@ -4,6 +4,7 @@ import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.common.exception.ErrorCode;
 import com.clubee.server.common.response.PageResponse;
 import com.clubee.server.common.response.Pages;
+import com.clubee.server.common.security.ClubMutationLock;
 import com.clubee.server.common.text.DateText;
 import com.clubee.server.modules.asset.dto.ApproveLoanRequest;
 import com.clubee.server.modules.asset.dto.AssetLoanResponse;
@@ -71,10 +72,13 @@ public class AssetLoanService {
 
 	private final AssetNotices notices;
 
+	private final ClubMutationLock locks;
+
 	private final Clock clock;
 
 	@Transactional
 	public AssetLoanResponse requestLoan(UUID clubId, UUID assetId, UUID accountId, CreateLoanRequest request) {
+		locks.acquire(clubId);
 		guard.requireRosterMember(clubId, accountId);
 		Asset asset = assetRepository.findByIdAndClubId(assetId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.ASSET_NOT_FOUND));
@@ -168,6 +172,7 @@ public class AssetLoanService {
 
 	@Transactional
 	public AssetLoanResponse approve(UUID clubId, UUID loanId, UUID accountId, ApproveLoanRequest request) {
+		locks.acquire(clubId);
 		AssetLoan loan = requireManagedLoan(clubId, loanId, accountId, request.version());
 		requirePending(loan);
 		if (!guard.isActiveMember(clubId, loan.getBorrowerId())) {
@@ -204,6 +209,7 @@ public class AssetLoanService {
 
 	@Transactional
 	public AssetLoanResponse withdraw(UUID clubId, UUID loanId, UUID accountId, WithdrawLoanRequest request) {
+		locks.acquire(clubId);
 		guard.requireRosterMember(clubId, accountId);
 		AssetLoan loan = loanRepository.findByIdAndClubId(loanId, clubId)
 			.filter(found -> found.getBorrowerId().equals(accountId))
@@ -216,6 +222,7 @@ public class AssetLoanService {
 
 	@Transactional
 	public AssetLoanResponse reject(UUID clubId, UUID loanId, UUID accountId, LoanDecisionRequest request) {
+		locks.acquire(clubId);
 		AssetLoan loan = requireManagedLoan(clubId, loanId, accountId, request.version());
 		requirePending(loan);
 		if (request.reason().length() < REASON_MIN || request.reason().length() > REASON_MAX) {
