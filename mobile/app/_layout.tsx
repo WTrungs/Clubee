@@ -54,11 +54,12 @@ function AppNavigator() {
     }
   }, [user, loading, inAuthGroup, router])
 
-  // FR-NOT-04: đăng ký token FCM sau khi đăng nhập.
+  // FR-NOT-04: đăng ký token FCM một lần cho mỗi tài khoản, không lặp lại khi hồ sơ hay tư cách CLB đổi.
+  const userId = user?.id
   useEffect(() => {
-    if (!user || Platform.OS === 'web') return
+    if (!userId || Platform.OS === 'web') return
     void registerAndroidPushToken()
-  }, [user])
+  }, [userId])
   usePushNavigation()
 
   const showLoading = loading || !ready
