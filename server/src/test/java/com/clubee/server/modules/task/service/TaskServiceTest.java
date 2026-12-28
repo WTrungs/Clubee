@@ -5,12 +5,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.common.exception.ErrorCode;
+import com.clubee.server.common.response.PageResponse;
 import com.clubee.server.common.security.ClubMutationLock;
 import com.clubee.server.modules.account.api.AccountDirectory;
 import com.clubee.server.modules.account.api.ClubMembershipSummaryProvider;
@@ -30,11 +32,14 @@ import com.clubee.server.modules.org.api.PermissionKey;
 import com.clubee.server.modules.org.api.PositionRole;
 import com.clubee.server.modules.task.dto.CreateTaskRequest;
 import com.clubee.server.modules.task.dto.TaskDetailResponse;
+import com.clubee.server.modules.task.dto.TaskSummaryResponse;
 import com.clubee.server.modules.task.dto.TaskTransitionRequest;
 import com.clubee.server.modules.task.entity.Task;
+import com.clubee.server.modules.task.entity.TaskCollaborator;
 import com.clubee.server.modules.task.entity.TaskOverdueRecord;
 import com.clubee.server.modules.task.entity.TaskPriority;
 import com.clubee.server.modules.task.entity.TaskScopeType;
+import com.clubee.server.modules.task.entity.TaskStatus;
 import com.clubee.server.modules.task.repository.TaskAttachmentRepository;
 import com.clubee.server.modules.task.repository.TaskChangeRepository;
 import com.clubee.server.modules.task.repository.TaskCollaboratorRepository;
@@ -219,6 +224,42 @@ class TaskServiceTest {
 
 		assertThat(cancelled.status()).isEqualTo("CANCELLED");
 		verify(notices).cancelled(entity, Set.of(), ASSIGNER_ID);
+	}
+
+	@Test
+	void attentionFlagFollowsTheListBeingRead() {
+		mockMember(OWNER_ID, AccessView.NONE);
+		when(accountDirectory.namesOf(any())).thenReturn(Map.of());
+		Task assigned = givenTask("Mới giao", OWNER_ID, ASSIGNER_ID, TaskStatus.ASSIGNED);
+		Task started = givenTask("Đang làm", OWNER_ID, ASSIGNER_ID, TaskStatus.IN_PROGRESS);
+		Task toReview = givenTask("Chờ tôi nghiệm thu", ASSIGNER_ID, OWNER_ID, TaskStatus.PENDING_REVIEW);
+		TaskCollaborator helping = mock(TaskCollaborator.class);
+		when(helping.getTaskId()).thenReturn(toReview.getId());
+		when(taskRepository.findByOwnerId(OWNER_ID)).thenReturn(List.of(assigned, started));
+		when(collaboratorRepository.findByAccountIdAndActiveTrue(OWNER_ID)).thenReturn(List.of(helping));
+		when(taskRepository.findByIdIn(any())).thenReturn(List.of(toReview));
+		when(taskRepository.findByClubId(CLUB_ID)).thenReturn(List.of(assigned, started, toReview));
+
+		assertThat(flagged(taskService.listMyTasks(OWNER_ID, null, null, null, null, null, null, 0, 20)))
+			.containsExactly("Mới giao");
+		assertThat(flagged(taskService.listClubTasks(CLUB_ID, OWNER_ID, null, null, null, null, null, null, 0, 20)))
+			.containsExactlyInAnyOrder("Mới giao", "Chờ tôi nghiệm thu");
+	}
+
+	private static List<String> flagged(PageResponse<TaskSummaryResponse> page) {
+		assertThat(page.content()).hasSize(3);
+		return page.content().stream()
+			.filter(TaskSummaryResponse::actionRequired)
+			.map(TaskSummaryResponse::title)
+			.toList();
+	}
+
+	private static Task givenTask(String title, UUID ownerId, UUID assignerId, TaskStatus status) {
+		Task task = Task.create(CLUB_ID, "CLB", TaskScopeType.CLUB, null, title, "", assignerId, ownerId, NOW,
+			NOW.plus(Duration.ofDays(3)), TaskPriority.MEDIUM);
+		ReflectionTestUtils.setField(task, "id", UUID.randomUUID());
+		ReflectionTestUtils.setField(task, "status", status);
+		return task;
 	}
 
 	private void mockMember(UUID accountId, AccessView access) {

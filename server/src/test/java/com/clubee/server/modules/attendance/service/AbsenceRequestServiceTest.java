@@ -131,6 +131,10 @@ class AbsenceRequestServiceTest {
 		when(sessionRepository.findByIdAndClubId(sessionId, CLUB_ID)).thenReturn(Optional.of(session));
 		when(absenceRepository.findByIdAndSessionIdAndClubId(reqId, sessionId, CLUB_ID)).thenReturn(Optional.of(req));
 
+		when(absenceRepository.findBySessionIdOrderByCreatedAtDescIdDesc(sessionId)).thenReturn(List.of(req));
+		assertThat(absenceService.list(CLUB_ID, sessionId, MANAGER_ID)).singleElement()
+			.satisfies(row -> assertThat(row.actionRequired()).isTrue());
+
 		assertThatThrownBy(() -> absenceService.decide(
 			CLUB_ID, sessionId, reqId, MANAGER_ID, new AbsenceDecisionRequest("REJECT", "", 0L)))
 			.isInstanceOf(BusinessException.class)
@@ -147,6 +151,7 @@ class AbsenceRequestServiceTest {
 		assertThat(approved.status()).isEqualTo("APPROVED");
 		verify(notices).absenceDecided(session, req);
 		assertThat(approved.allowedActions()).isEmpty();
+		assertThat(approved.actionRequired()).isFalse();
 	}
 
 	private void mockMember(UUID accountId, AccessView access) {

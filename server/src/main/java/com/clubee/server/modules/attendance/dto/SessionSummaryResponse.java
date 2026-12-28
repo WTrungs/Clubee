@@ -15,5 +15,6 @@ public record SessionSummaryResponse(
 		Instant registrationDeadline,
 		boolean attendanceClosed,
 		SessionSeriesInfoResponse series,
-		boolean cancelled) {
+		boolean cancelled,
+		int actionCount) {
 }
