@@ -126,11 +126,32 @@ class MembershipLifecycleIT {
         assertThat(member.call("GET", f.base() + "/my-membership", null, 200).path("leaveRequest").path("status").asString()).isEqualTo("APPROVED");
         board.error("POST", path, body, 409, "VERSION_CONFLICT");
         board.call("POST", path, Map.of("action", "RETURN", "reason", "Quay lại sinh hoạt", "version", paused.path("version").asLong()), 200);
-        assertThat(jdbc.queryForObject("select count(*) from notification where club_id = ? and category = 'MEMBERSHIP'", Long.class, f.club())).isEqualTo(3);
+        assertThat(jdbc.queryForObject("select count(*) from notification where club_id = ? and category = 'MEMBERSHIP'", Long.class, f.club())).isEqualTo(1);
         var visible = member.call("GET", f.base() + "/members/" + f.board().membership(), null, 200);
         assertThat(visible.path("contact").isNull()).isTrue();
         assertThat(visible.path("history").isNull()).isTrue();
         assertThat(visible.path("pastMemberships").isNull()).isTrue();
+    }
+
+    @Test
+    void removalEndsCustomAssignmentsWithoutLeavingThemInTheBacklog() throws Exception {
+        var f = fixture();
+        var today = LocalDate.now(clock);
+        var event = assign(f, role(f, "EVENT"), f.event(), today, today.plusDays(10));
+        var sub = assign(f, role(f, "SUBCOMMITTEE"), f.sub(), today.plusDays(2), today.plusDays(10));
+        var mine = signedIn(f.person()).call("GET", f.base() + "/my-membership", null, 200);
+        var titles = new ArrayList<String>();
+        mine.path("resignBlockers").forEach(blocker -> titles.add(blocker.path("title").asString()));
+        assertThat(titles).containsExactlyInAnyOrder("Điều phối EVENT", "Điều phối SUBCOMMITTEE");
+
+        signedIn(f.board()).call("POST", f.base() + "/members/" + f.person().membership() + "/transitions",
+            Map.of("action", "REMOVE", "version", mine.path("version").asLong(), "reason", "Vắng nhiều buổi không báo"), 200);
+
+        for (var id : List.of(event.id(), sub.id())) {
+            assertThat(jdbc.queryForObject("select revoked_at is not null from position_assignment where id = ?", Boolean.class, id)).isTrue();
+        }
+        assertThat(jdbc.queryForObject("select count(*) from member_backlog_item where club_id = ?", Long.class, f.club())).isZero();
+        assertThat(jdbc.queryForObject("select lead_account_id from club_event where id = ?", UUID.class, f.event())).isEqualTo(f.board().id());
     }
 
     @Test
@@ -189,7 +210,7 @@ class MembershipLifecycleIT {
         new Browser().error("GET", f.base() + "/my-membership", null, 401, "UNAUTHENTICATED");
         board.error("POST", f.base() + "/members/" + f.board().membership() + "/transitions",
             Map.of("action", "PUT_ON_LEAVE", "version", 0, "reason", "Tự chuyển tạm nghỉ"), 422, "SELF_TRANSITION");
-        board.error("POST", path, Map.of("action", "REMOVE", "version", 0, "reason", "Thao tác ngoài phạm vi"), 400, "VALIDATION");
+        board.error("POST", path, Map.of("action", "ARCHIVE", "version", 0, "reason", "Thao tác ngoài phạm vi"), 400, "VALIDATION");
         member.error("POST", f.base() + "/my-membership/transitions", Map.of("action", "RESIGN", "version", 0), 400, "VALIDATION");
         member.error("POST", f.base() + "/my-membership/leave-requests", Map.of("reason", "abc"), 400, "VALIDATION");
         var other = fixture();
@@ -271,7 +292,7 @@ class MembershipLifecycleIT {
         jdbc.update("update membership set status = 'PROBATION' where id = ?", probation.person().membership());
         var probationary = signedIn(probation.person());
         probationary.error("POST", probation.base() + "/my-membership/leave-requests", Map.of("reason", "Xin tạm nghỉ thử việc"), 422, "INVALID_TRANSITION");
-        member.error("GET", f.base() + "/leave-requests?size=201", null, 400, "VALIDATION");
+        assertThat(member.call("GET", f.base() + "/leave-requests?size=201", null, 200).path("size").asInt()).isEqualTo(200);
     }
 
     @Test
@@ -305,6 +326,11 @@ class MembershipLifecycleIT {
     private Fixture fixtureFor(Actor board, Actor person) {
         UUID club = UUID.randomUUID();
         var today = LocalDate.now(clock);
+        jdbc.update("""
+            insert into club (id, name, short_name, field, description, founded_on, rules, collects_student_id, status,
+                search_name, search_directory, created_at, updated_at, version)
+            values (?, ?, 'KT', 'Học thuật', 'Dữ liệu kiểm thử', ?, '', false, 'ACTIVE', ?, ?, now(), now(), 0)
+            """, club, "CLB kiểm thử " + club, today, "clb kiem thu " + club, "clb kiem thu " + club);
         var boardMembership = memberships.saveAndFlush(Membership.of(club, board.id(), MemberStatus.ACTIVE, today, null, null));
         var personMembership = memberships.saveAndFlush(Membership.of(club, person.id(), MemberStatus.ACTIVE, today, null, null));
         board = new Actor(board.id(), board.email(), board.password(), boardMembership.getId());

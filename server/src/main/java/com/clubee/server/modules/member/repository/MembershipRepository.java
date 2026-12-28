@@ -36,8 +36,6 @@ public interface MembershipRepository extends Repository<Membership, UUID> {
 
 	Membership saveAndFlush(Membership membership);
 
-	Optional<Membership> findByIdAndClubId(UUID id, UUID clubId);
-
 	Optional<Membership> findByClubIdAndAccountIdAndStatusNot(UUID clubId, UUID accountId, MemberStatus status);
 
 	List<Membership> findByAccountIdAndStatusNot(UUID accountId, MemberStatus status);

@@ -8,6 +8,7 @@ import com.clubee.server.modules.event.api.MemberEventDuties;
 import com.clubee.server.modules.finance.api.MemberAdvances;
 import com.clubee.server.modules.member.api.MembershipRecord;
 import com.clubee.server.modules.org.api.EventPosition;
+import com.clubee.server.modules.org.api.PositionInfo;
 import com.clubee.server.modules.org.api.StandingPositions;
 import com.clubee.server.modules.roster.dto.ResignBlockerResponse;
 import com.clubee.server.modules.roster.dto.ResignBlockerResponse.Kind;
@@ -53,9 +54,10 @@ class ResignBlockers {
 			.forEach(blockers::add);
 		List<EventPosition> own = positions.openEventPositionsOf(clubId, accountId);
 		Map<UUID, EventDutyScope> scopes = duties.describe(own.stream().map(EventPosition::scopeId).toList());
+		Map<UUID, PositionInfo> named = positions.describe(clubId, own.stream().map(EventPosition::id).toList());
 		own.stream()
 			.map(position -> new ResignBlockerResponse(Kind.POSITION, position.id(), clubId,
-				titleOf(position, scopes.get(position.scopeId()))))
+				titleOf(position, scopes.get(position.scopeId()), named.get(position.id()))))
 			.forEach(blockers::add);
 		blockers.addAll(taskBlockers(tasks.activeInClub(clubId, accountId), accountId));
 		blockers.addAll(coHostBlockers(clubId, accountId));
@@ -101,8 +103,11 @@ class ResignBlockers {
 			.toList();
 	}
 
-	private static String titleOf(EventPosition position, EventDutyScope scope) {
-		return scope == null ? position.role().title() : scope.title();
+	private static String titleOf(EventPosition position, EventDutyScope scope, PositionInfo info) {
+		if (scope != null && MemberDepartures.LEAD_ROLES.contains(position.role())) {
+			return scope.title();
+		}
+		return info == null ? position.role().title() : info.title();
 	}
 
 	private static String sharedTitleOf(EventPosition position, EventDutyScope scope, String hostName) {

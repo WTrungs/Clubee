@@ -70,7 +70,7 @@ class EventPositionService implements EventPositionRecorder {
 	public void finishScope(UUID clubId, UUID actorId, UUID scopeId, String reason) {
 		locks.acquire(clubId);
 		for (var position : positions.findByClubId(clubId)) {
-			if (position.getRole() == PositionRole.SUBCOMMITTEE_LEAD && position.getRevokedAt() == null && scopeId.equals(position.getScopeId())) finish(position, actorId, reason);
+			if (!position.getRole().isStanding() && position.getRole() != PositionRole.EVENT_CUSTOM && position.getRevokedAt() == null && scopeId.equals(position.getScopeId())) finish(position, actorId, reason);
 		}
 	}
 
@@ -150,8 +150,8 @@ class EventPositionService implements EventPositionRecorder {
 		for (var position : positions.findByClubId(clubId)) {
 			if (position.getRole() == kind && scopeId.equals(position.getScopeId()) && position.getRevokedAt() == null) {
 				if (position.getAssignmentSnapshot() == null) snapshots.capture(position, role);
-finish(position, actorId, finishReason, false);
-				finishIneligibleForPerson(clubId, actorId, eventId, position.getAccountId(), "K?t th?c role t?y ch?nh do kh?ng c?n l? Tr??ng BTC ho?c nh?n s? s? ki?n");
+				finish(position, actorId, finishReason, false);
+				finishIneligibleForPerson(clubId, actorId, eventId, position.getAccountId(), "Kết thúc role tùy chỉnh do không còn là Trưởng BTC hoặc nhân sự sự kiện");
 			}
 		}
 		var position = PositionAssignment.assigned(clubId, accountId, role, scopeId, LocalDate.now(clock), null, actorId, null, eventId);

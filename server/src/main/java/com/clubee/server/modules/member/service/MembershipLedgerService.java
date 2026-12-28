@@ -10,6 +10,7 @@ import com.clubee.server.modules.member.api.MembershipChange;
 import com.clubee.server.modules.member.api.MembershipExit;
 import com.clubee.server.modules.member.api.MembershipLedger;
 import com.clubee.server.modules.member.api.MembershipRecord;
+import com.clubee.server.modules.member.api.MembershipStatusChanged;
 import com.clubee.server.modules.member.entity.Membership;
 import com.clubee.server.modules.member.entity.MembershipInfoChange;
 import com.clubee.server.modules.member.repository.MembershipInfoChangeRepository;
@@ -20,6 +21,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,7 +37,7 @@ class MembershipLedgerService implements MembershipLedger {
 
 	private final MembershipJournal journal;
 
-	private final org.springframework.context.ApplicationEventPublisher events;
+	private final ApplicationEventPublisher events;
 
 	@Override
 	public MembershipRecord request(UUID clubId, UUID accountId, String introduction, UUID invitationId, Instant at) {
@@ -64,6 +66,7 @@ class MembershipLedgerService implements MembershipLedger {
 		membership.changeStatus(status);
 		memberships.saveAndFlush(membership);
 		journal.statusChanged(membership, from, change.actorId(), change.reason(), change.at());
+		publish(membership, from, change);
 		return MembershipRecordsService.toRecord(membership);
 	}
 
@@ -75,6 +78,7 @@ class MembershipLedgerService implements MembershipLedger {
 		memberships.saveAndFlush(membership);
 		journal.closeStint(membership, change.on());
 		journal.statusChanged(membership, from, change.actorId(), change.reason(), change.at());
+		publish(membership, from, change);
 		return MembershipRecordsService.toRecord(membership);
 	}
 
@@ -115,6 +119,11 @@ class MembershipLedgerService implements MembershipLedger {
 
 	private static String text(Object value) {
 		return value == null ? null : value.toString();
+	}
+
+	private void publish(Membership membership, MemberStatus from, MembershipChange change) {
+		events.publishEvent(new MembershipStatusChanged(membership.getClubId(), membership.getId(),
+			membership.getAccountId(), change.actorId(), from, membership.getStatus(), change.reason(), change.at()));
 	}
 
 	private Membership require(UUID membershipId) {
