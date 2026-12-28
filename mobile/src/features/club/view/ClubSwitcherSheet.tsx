@@ -23,7 +23,6 @@ export function ClubSwitcherSheet({ open, onClose }: { open: boolean; onClose: (
       open={open}
       onClose={onClose}
       title="Chọn CLB làm việc"
-      description="Tên CLB đang chọn luôn hiển thị ở đầu màn hình; mọi thao tác ghi gắn vào CLB này."
       footer={
         <Button
           variant="outline"
