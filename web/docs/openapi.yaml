@@ -791,6 +791,35 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/NavCounts' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /me/device-tokens:
+    post:
+      tags: [NOT]
+      operationId: registerDeviceToken
+      summary: Đăng ký mã thiết bị nhận thông báo đẩy (FR-NOT-04, IF-04)
+      description: |
+        Ứng dụng Android gọi sau khi đăng nhập và mỗi lần mở ứng dụng. Gọi lại với cùng mã thì cập nhật; mã đang thuộc tài khoản
+        khác thì chuyển sang người gọi. Mã gắn với phiên đăng nhập: phiên kết thúc (đăng xuất, hết hạn, máy khác đổi mật khẩu,
+        đặt lại mật khẩu, bị khóa tài khoản) thì máy chủ xóa mã. Máy chủ cũng xóa mã khi FCM báo mã không còn hợp lệ.
+        Tin FCM có tiêu đề, nội dung và khóa `data.body` là chuỗi JSON `{"target": NotificationTarget | null, "category": NotificationCategory}`
+        để ứng dụng mở đúng màn hình; kênh Android là `clubee-alerts`.
+        Lỗi: 400 `VALIDATION` (`token` trống hoặc quá 4096 ký tự, `platform` khác `ANDROID`).
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DeviceTokenRequest' }
+      responses:
+        '200':
+          description: Đã đăng ký.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeviceTokenRegistration' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /me/notifications/{notificationId}:
     get:
       tags: [NOT]
@@ -12583,6 +12612,17 @@ components:
       required: [count]
       properties:
         count: { type: integer, minimum: 0 }
+    DeviceTokenRequest:
+      type: object
+      required: [token, platform]
+      properties:
+        token: { type: string, minLength: 1, maxLength: 4096, description: 'Mã đăng ký FCM của máy.' }
+        platform: { type: string, enum: [ANDROID] }
+    DeviceTokenRegistration:
+      type: object
+      required: [registered]
+      properties:
+        registered: { type: boolean }
     NavCounts:
       type: object
       required: [items, clubs, detail]

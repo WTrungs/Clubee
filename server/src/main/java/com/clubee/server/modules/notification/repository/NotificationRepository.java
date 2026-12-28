@@ -12,6 +12,8 @@ public interface NotificationRepository extends Repository<Notification, UUID> {
 
 	Notification saveAndFlush(Notification notification);
 
+	Optional<Notification> findById(UUID id);
+
 	boolean existsByClubIdAndTitle(UUID clubId, String title);
 
 	Optional<Notification> findByIdAndClubIdAndKind(UUID id, UUID clubId, NotificationKind kind);

@@ -4,8 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 import com.clubee.server.common.config.ClockConfig;
 import com.clubee.server.common.exception.BusinessException;
@@ -32,6 +32,8 @@ class DeviceTokenServiceTest {
 
 	private static final UUID ACCOUNT_ID = UUID.randomUUID();
 
+	private static final String SESSION_ID = UUID.randomUUID().toString();
+
 	@Mock
 	private DeviceTokenRepository repository;
 
@@ -44,17 +46,25 @@ class DeviceTokenServiceTest {
 
 	@Test
 	void savesTrimmedTokenForTheSignedInAccount() {
-		assertThat(service.register(ACCOUNT_ID, new RegisterDeviceTokenRequest(" fcm:abc ", "ANDROID")).registered())
-			.isTrue();
+		when(repository.register(any(UUID.class), eq(ACCOUNT_ID), eq(SESSION_ID), eq("fcm:abc"), eq("ANDROID"), eq(NOW)))
+			.thenReturn(1);
 
-		verify(repository).register(any(UUID.class), eq(ACCOUNT_ID), eq("fcm:abc"), eq("ANDROID"), eq(NOW));
+		assertThat(service.register(ACCOUNT_ID, SESSION_ID, new RegisterDeviceTokenRequest(" fcm:abc ", "ANDROID"))
+			.registered()).isTrue();
+	}
+
+	@Test
+	void sessionThatJustEndedCannotRegister() {
+		assertThatExceptionOfType(BusinessException.class)
+			.isThrownBy(() -> service.register(ACCOUNT_ID, SESSION_ID, new RegisterDeviceTokenRequest("fcm:abc", "ANDROID")))
+			.satisfies(ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.UNAUTHENTICATED));
 	}
 
 	@ParameterizedTest
 	@MethodSource("invalidRequests")
 	void rejectsInvalidRequests(RegisterDeviceTokenRequest request) {
 		assertThatExceptionOfType(BusinessException.class)
-			.isThrownBy(() -> service.register(ACCOUNT_ID, request))
+			.isThrownBy(() -> service.register(ACCOUNT_ID, SESSION_ID, request))
 			.satisfies(ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.VALIDATION));
 
 		verifyNoInteractions(repository);

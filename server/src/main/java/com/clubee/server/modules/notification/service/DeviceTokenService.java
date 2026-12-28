@@ -23,7 +23,7 @@ public class DeviceTokenService {
 	private final Clock clock;
 
 	@Transactional
-	public DeviceTokenResponse register(UUID accountId, RegisterDeviceTokenRequest request) {
+	public DeviceTokenResponse register(UUID accountId, String sessionId, RegisterDeviceTokenRequest request) {
 		String token = request.token() == null ? "" : request.token().strip();
 		if (token.isEmpty() || token.length() > DeviceToken.TOKEN_MAX) {
 			throw new BusinessException(ErrorCode.VALIDATION)
@@ -33,7 +33,11 @@ public class DeviceTokenService {
 			throw new BusinessException(ErrorCode.VALIDATION)
 				.withFieldError("platform", "validation.notification.devicePlatform");
 		}
-		repository.register(UUID.randomUUID(), accountId, token, request.platform(), Instant.now(clock));
+		int saved = repository.register(UUID.randomUUID(), accountId, sessionId, token, request.platform(),
+			Instant.now(clock));
+		if (saved == 0) {
+			throw new BusinessException(ErrorCode.UNAUTHENTICATED);
+		}
 		return new DeviceTokenResponse(true);
 	}
 
