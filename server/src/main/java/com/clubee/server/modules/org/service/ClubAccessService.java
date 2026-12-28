@@ -185,6 +185,12 @@ class ClubAccessService implements ClubAccess {
 
 	@Override
 	@Transactional(readOnly = true)
+	public Optional<ClubStanding> standingOf(UUID clubId, UUID accountId) {
+		return standings.of(clubId, accountId);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
 	public boolean can(UUID clubId, UUID accountId, Permission permission, AccessScope scope) {
 		return permissionsAt(clubId, accountId, scope).contains(permission);
 	}
