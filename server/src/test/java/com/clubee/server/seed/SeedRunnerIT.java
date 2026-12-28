@@ -144,6 +144,7 @@ class SeedRunnerIT {
 			"CLB Tiếng Anh Giao tiếp: tu.chau@demo.test",
 			"Đội Tình nguyện Xanh: tam.duong@demo.test");
 		assertThat(runningTermsPerClub()).containsExactly(1, 1, 1);
+		assertThat(activeDepartmentsOutsideRunningTerm()).isZero();
 		assertThat(clubsWithBothImages()).isEqualTo(3);
 		assertThat(eventsWithCover()).isEqualTo(12);
 		assertThat(recruitmentsByPhase()).containsExactlyInAnyOrder("CLB Guitar Sinh viên: CLOSED", "CLB Guitar Sinh viên: OPEN",
@@ -190,6 +191,13 @@ class SeedRunnerIT {
 			FROM club c
 			LEFT JOIN term t ON t.club_id = c.id AND t.status = 'RUNNING'
 			GROUP BY c.id
+			""", Integer.class);
+	}
+
+	private Integer activeDepartmentsOutsideRunningTerm() {
+		return jdbcTemplate.queryForObject("""
+			SELECT COUNT(*) FROM org_department d JOIN term t ON t.id = d.term_id
+			WHERE d.status = 'ACTIVE' AND t.status <> 'RUNNING'
 			""", Integer.class);
 	}
 
