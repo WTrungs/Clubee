@@ -27,6 +27,7 @@ import com.clubee.server.modules.recruitment.repository.RecruitmentApplicationRe
 import com.clubee.server.modules.recruitment.repository.RecruitmentJudgeRepository;
 import com.clubee.server.modules.recruitment.repository.RecruitmentRepository;
 import com.clubee.server.modules.recruitment.repository.RoundResultRepository;
+import com.clubee.server.modules.recruitment.repository.ScorecardRepository;
 import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
 import java.time.Clock;
@@ -62,6 +63,7 @@ class RecruitmentServiceTest {
     @Mock AuditTrail trail;
     @Mock RecruitmentApplicationRepository applications;
     @Mock RoundResultRepository results;
+    @Mock ScorecardRepository scorecards;
     @Mock ClubQuery clubs;
     @Mock ClubDirectoryQuery clubDirectory;
 
@@ -78,11 +80,12 @@ class RecruitmentServiceTest {
         var clock = Clock.fixed(now, ZoneId.of("Asia/Ho_Chi_Minh"));
         var configurations = new RecruitmentConfigurations(json);
         var gate = new RecruitmentGate(memberships, permissions, scoped, clubs, locks);
+        var judging = new RecruitmentJudging(judges, scorecards, gate);
         var views = new RecruitmentViews(configurations, new RecruitmentDepartments(departments), gate, judges, applications,
-            new ApplicationProgressReader(results), accounts, clock);
+            new ApplicationProgressReader(results), judging, accounts, clock);
         var lifecycle = new RecruitmentLifecycle(positions, judges, recruitments, clock, locks, new RecruitmentAudit(trail));
         service = new RecruitmentService(recruitments, judges, memberships, departments, accounts, locks, positions, audit, json,
-            VALIDATORS.getValidator(), clubs, clubDirectory, clock, applications, configurations, gate, views, lifecycle);
+            VALIDATORS.getValidator(), clubs, clubDirectory, clock, applications, configurations, gate, views, lifecycle, judging);
     }
 
     @AfterAll

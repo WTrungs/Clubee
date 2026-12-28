@@ -13,20 +13,26 @@ class RecruitmentActionsTest {
 
     @Test
     void earlyCloseNeedsAnEmptyRecruitmentThatIsStillOpen() {
-        assertThat(RecruitmentActions.of(RecruitmentStatus.UPCOMING, BOARD, false)).contains("EARLY_CLOSE");
-        assertThat(RecruitmentActions.of(RecruitmentStatus.OPEN, BOARD, true)).doesNotContain("EARLY_CLOSE");
-        assertThat(RecruitmentActions.of(RecruitmentStatus.CLOSED, BOARD, false)).doesNotContain("EARLY_CLOSE");
+        assertThat(RecruitmentActions.of(RecruitmentStatus.UPCOMING, BOARD, false, false)).contains("EARLY_CLOSE");
+        assertThat(RecruitmentActions.of(RecruitmentStatus.OPEN, BOARD, true, false)).doesNotContain("EARLY_CLOSE");
+        assertThat(RecruitmentActions.of(RecruitmentStatus.CLOSED, BOARD, false, false)).doesNotContain("EARLY_CLOSE");
     }
 
     @Test
     void closedRecruitmentOnlyKeepsReading() {
-        assertThat(RecruitmentActions.of(RecruitmentStatus.CLOSED, BOARD, false)).containsExactly("VIEW_APPLICATIONS");
+        assertThat(RecruitmentActions.of(RecruitmentStatus.CLOSED, BOARD, false, false)).containsExactly("VIEW_APPLICATIONS");
+    }
+
+    @Test
+    void judgesScoreUntilResultsAreDecided() {
+        assertThat(RecruitmentActions.of(RecruitmentStatus.OPEN, Set.of(), true, true)).containsExactly("JUDGE");
+        assertThat(RecruitmentActions.of(RecruitmentStatus.RESULTS, Set.of(), true, true)).isEmpty();
     }
 
     @Test
     void eachActionFollowsItsOwnPermission() {
-        assertThat(RecruitmentActions.of(RecruitmentStatus.OPEN, Set.of(), false)).isEmpty();
-        assertThat(RecruitmentActions.of(RecruitmentStatus.OPEN, Set.of(Permission.REC_01), false)).containsExactly("VIEW_APPLICATIONS");
-        assertThat(RecruitmentActions.of(RecruitmentStatus.OPEN, Set.of(Permission.REC_06), false)).containsExactly("ASSIGN_JUDGES");
+        assertThat(RecruitmentActions.of(RecruitmentStatus.OPEN, Set.of(), false, false)).isEmpty();
+        assertThat(RecruitmentActions.of(RecruitmentStatus.OPEN, Set.of(Permission.REC_01), false, false)).containsExactly("VIEW_APPLICATIONS");
+        assertThat(RecruitmentActions.of(RecruitmentStatus.OPEN, Set.of(Permission.REC_06), false, false)).containsExactly("ASSIGN_JUDGES");
     }
 }

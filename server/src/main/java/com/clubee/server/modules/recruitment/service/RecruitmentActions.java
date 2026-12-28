@@ -10,7 +10,7 @@ final class RecruitmentActions {
     private RecruitmentActions() {
     }
 
-    static List<String> of(RecruitmentStatus status, Set<Permission> grants, boolean hasApplications) {
+    static List<String> of(RecruitmentStatus status, Set<Permission> grants, boolean hasApplications, boolean judge) {
         var actions = new ArrayList<String>();
         boolean closed = status == RecruitmentStatus.CLOSED;
         if (grants.contains(Permission.REC_03) && !status.decided()) actions.add("EDIT");
@@ -19,6 +19,7 @@ final class RecruitmentActions {
         if (grants.contains(Permission.REC_01)) actions.add("VIEW_APPLICATIONS");
         if (grants.contains(Permission.REC_04) && !status.decided()) actions.add("REVIEW_ROUNDS");
         if (grants.contains(Permission.REC_05) && !status.decided()) actions.add("MANAGE_INTERVIEWS");
+        if (judge && !status.decided()) actions.add("JUDGE");
         return List.copyOf(actions);
     }
 }

@@ -33,6 +33,7 @@ class RecruitmentViews {
     private final RecruitmentJudgeRepository judges;
     private final RecruitmentApplicationRepository applications;
     private final ApplicationProgressReader progress;
+    private final RecruitmentJudging judging;
     private final AccountDirectory accounts;
     private final Clock clock;
 
@@ -61,10 +62,10 @@ class RecruitmentViews {
             departments.quotasOf(row.getClubId(), configuration).stream()
                 .map(quota -> new RecruitmentResponse.Quota(quota.id(), quota.name(), quota.quota())).toList(),
             configuration.rounds(), configuration.questions(), people.stream().map(id -> personIn(names, id)).toList(),
-            configuration.criteria(), false, personIn(accounts.namesOf(List.of(row.getCreatedBy())), row.getCreatedBy()),
+            configuration.criteria(), judging.criteriaLocked(row), personIn(accounts.namesOf(List.of(row.getCreatedBy())), row.getCreatedBy()),
             row.getCreatedAt(), !now.isBefore(row.getOpensAt()), grants.contains(Permission.REC_01) ? roundStats(row, configuration) : List.of(),
             null, null, List.of(), row.getClosedAt(),
-            RecruitmentActions.of(status, grants, tally.hasAny()), row.getVersion());
+            RecruitmentActions.of(status, grants, tally.hasAny(), judging.isJudge(row, viewerId) && !gate.dissolved(row.getClubId())), row.getVersion());
     }
 
     List<RecruitmentJudge> activeJudges(Recruitment row) {

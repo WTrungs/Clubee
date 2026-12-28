@@ -49,6 +49,7 @@ public class RecruitmentService {
     private final RecruitmentGate gate;
     private final RecruitmentViews views;
     private final RecruitmentLifecycle lifecycle;
+    private final RecruitmentJudging judging;
 
     public record JudgeCandidate(UUID id, String fullName, String departmentName) {
     }
@@ -113,6 +114,9 @@ public class RecruitmentService {
                 || request.rounds() != null && !request.rounds().equals(old.rounds())
                 || request.questions() != null && !request.questions().equals(old.questions()))) {
             throw new BusinessException(ErrorCode.RECRUITMENT_STARTED);
+        }
+        if (request.criteria() != null && !request.criteria().equals(old.criteria()) && judging.criteriaLocked(row)) {
+            throw new BusinessException(ErrorCode.CRITERIA_IN_USE);
         }
         var opens = request.opensAt() == null ? row.getOpensAt() : request.opensAt();
         var closes = request.closesAt() == null ? row.getClosesAt() : request.closesAt();
