@@ -30,7 +30,7 @@ import { nowIso } from '../mockTime'
 
 const NAME_MIN = 2
 const NAME_MAX = 50
-const SCOPE_TYPES: RoleScopeType[] = ['CLUB', 'DEPARTMENT', 'EVENT', 'SUBCOMMITTEE']
+const SCOPE_TYPES: RoleScopeType[] = ['CLUB', 'DEPARTMENT', 'EVENT', 'SUBCOMMITTEE', 'RECRUITMENT']
 const LEVEL_MAX = 9
 
 const notMember = () => problem(403, 'Bạn không phải thành viên của CLB này.', 'NOT_A_MEMBER')
@@ -105,6 +105,7 @@ function notifyHolders(role: DbRole, actorId: string, title: string, body?: stri
 }
 
 function scopeNameOf(clubId: string, role: DbRole, scopeId: string): string {
+  if (role.scopeType === 'RECRUITMENT') return db.recruitments.find((row) => row.id === scopeId && row.clubId === clubId)?.name ?? 'Đợt tuyển'
   if (role.scopeType === 'CLUB') return db.clubs.find((club) => club.id === clubId)?.name ?? 'CLB'
   if (role.scopeType === 'DEPARTMENT') return `Ban ${db.departments.find((department) => department.id === scopeId)?.name ?? ''}`.trim()
   if (role.scopeType === 'EVENT') return db.events.find((event) => event.id === scopeId)?.name ?? 'Sự kiện'
@@ -163,6 +164,7 @@ export const roleHandlers = [
       ...(!Number.isInteger(level) || level < 1 || level > LEVEL_MAX ? [{ field: 'level', message: `Cấp là số nguyên từ 1 đến ${LEVEL_MAX}.` }] : []),
       ...(!SCOPE_TYPES.includes(scopeType) ? [{ field: 'scopeType', message: 'Chọn loại phạm vi.' }] : []),
     ]
+    if (scopeType === 'RECRUITMENT') return problem(400, 'Phạm vi đợt tuyển hiện dùng cho mẫu Giám khảo.', 'VALIDATION')
     if (shapeErrors.length > 0) return problem(400, 'Thông tin role chưa hợp lệ.', 'VALIDATION', shapeErrors)
     if (!outranksRole(userId, clubId, 'ORG-05', level)) return levelTooHigh(clubId, userId, 'ORG-05', 'tạo role')
     const errors = permissionErrors(permissions, scopeType, permissions, grantableCodes(userId, clubId))
@@ -215,6 +217,7 @@ export const roleHandlers = [
     const scopeChanged = nextScope !== role.scopeType
     const periodChanged = (body.validFrom ?? null) !== (role.validFrom ?? null) || (body.validUntil ?? null) !== (role.validUntil ?? null)
     if (!SCOPE_TYPES.includes(nextScope)) return problem(400, 'Chọn loại phạm vi hợp lệ.', 'VALIDATION')
+    if (scopeChanged && nextScope === 'RECRUITMENT') return problem(400, 'Phạm vi đợt tuyển chỉ dành cho role Giám khảo mẫu.', 'VALIDATION')
     const own = heldBy(userId, role)
     const removed = role.permissions.filter((code) => !permissions.includes(code))
     const added = permissions.filter((code) => !role.permissions.includes(code))

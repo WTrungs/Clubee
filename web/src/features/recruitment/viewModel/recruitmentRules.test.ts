@@ -34,7 +34,7 @@ describe('opening a recruitment (FR-REC-01)', () => {
     signInAs('u-anh')
     expect((await clubRepository.getClub('c-guitar')).allowedActions).toContain('MANAGE_RECRUITMENT')
     const created = await recruitmentRepository.create('c-guitar', request())
-    expect(created).toMatchObject({ status: 'UPCOMING', quotaTotal: 4, roundCount: 2, structureLocked: false, allowedActions: ['EDIT', 'VIEW_APPLICATIONS', 'REVIEW_ROUNDS', 'MANAGE_INTERVIEWS'], judges: [{ id: 'u-linh' }], version: 1 })
+    expect(created).toMatchObject({ status: 'UPCOMING', quotaTotal: 4, roundCount: 2, structureLocked: false, allowedActions: ['EDIT', 'ASSIGN_JUDGES', 'EARLY_CLOSE', 'VIEW_APPLICATIONS', 'REVIEW_ROUNDS', 'MANAGE_INTERVIEWS'], judges: [{ id: 'u-linh' }], version: 1 })
     expect(created.rounds.every((round) => round.id.length > 0)).toBe(true)
     const list = await recruitmentRepository.list('c-guitar')
     expect(list.content.map((row) => [row.id, row.status])).toEqual(expect.arrayContaining([[created.id, 'UPCOMING'], ['rec-guitar-k1', 'OPEN']]))
@@ -86,6 +86,19 @@ describe('opening a recruitment (FR-REC-01)', () => {
 })
 
 describe('editing a recruitment (FR-REC-01, NFR-REL-03)', () => {
+  it('does not change version, assignments or audit for the same judges in another order', async () => {
+    signInAs('u-anh')
+    const detail = await recruitmentRepository.get('c-guitar', 'rec-guitar-k1')
+    const positions = structuredClone(db.positions)
+    const audits = structuredClone(db.auditLogs)
+    const saved = await recruitmentRepository.update('c-guitar', detail.id, {
+      judgeIds: detail.judges.map((judge) => judge.id).reverse(), version: detail.version,
+    })
+    expect(saved.version).toBe(detail.version)
+    expect(db.positions).toEqual(positions)
+    expect(db.auditLogs).toEqual(audits)
+  })
+
   it('edits everything before it opens, keeping the ids of rounds that stay', async () => {
     signInAs('u-anh')
     const created = await recruitmentRepository.create('c-guitar', request())

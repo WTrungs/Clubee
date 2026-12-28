@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { formatDateTime } from '@/shared/format/formatDate'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
+import { ReasonDialog } from '@/shared/ui/ReasonDialog'
 import { PageHeader } from '@/shared/ui/PageHeader'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { ErrorState } from '@/shared/ui/StateViews'
@@ -124,6 +125,7 @@ export function RecruitmentDetailPage() {
               <Badge tone={recruitmentStatusDisplay[recruitment.status].tone}>
                 {recruitmentStatusDisplay[recruitment.status].label}
               </Badge>
+              {vm.canEarlyClose && <Button variant="outline" onClick={() => vm.setCloseOpen(true)}>Đóng sớm</Button>}
               {vm.canEdit && (
                 <Button variant="outline" onClick={vm.openEdit}>
                   <Pencil aria-hidden />
@@ -159,6 +161,7 @@ export function RecruitmentDetailPage() {
           </TabsContent>
         </Tabs>
       )}
+      <ReasonDialog open={vm.closeOpen} onOpenChange={vm.setCloseOpen} title="Đóng sớm đợt tuyển?" description="Chỉ đóng sớm khi chưa có đơn. Quyền Giám khảo của đợt kết thúc ngay; lịch sử phân công được giữ lại." confirmLabel="Đóng đợt tuyển" pending={vm.closePending} onConfirm={vm.earlyClose} />
       {recruitment && vm.canEdit && <RecruitmentFormSheet open={vm.editOpen} editing={recruitment} onClose={vm.closeEdit} />}
     </div>
   )

@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest'
+import { signInAs } from '@/testUtils'
+import { recruitmentRepository } from '@/features/recruitment/model/recruitmentRepository'
+import { orgRepository } from '@/features/org/model/orgRepository'
+import { db } from './db'
+import { can } from './mockAccess'
+import { finishJudgePositions, judgeChangeError } from './mockRecruitmentPositions'
+import { grantPosition } from './mockPermissions'
+import { nowIso, vnDayAt } from './mockTime'
+
+describe('recruitment positions', () => {
+  it.each(['early', 'normal'] as const)('ends scoped positions through the %s closure endpoint', async (mode) => {
+    signInAs('u-anh')
+    const created = await recruitmentRepository.create('c-guitar', {
+      name: 'Đợt tuyển kiểm tra đóng', description: '', opensAt: vnDayAt(2, 8), closesAt: vnDayAt(5, 22),
+      quotas: [{ departmentId: 'd-media', quota: 5 }], rounds: [{ id: null, name: 'Lọc đơn' }], questions: [], judgeIds: ['u-vy'],
+    })
+    if (mode === 'normal') db.recruitments.find((row) => row.id === created.id)!.finalizedAt = nowIso()
+    const closed = mode === 'early'
+      ? await recruitmentRepository.earlyClose('c-guitar', created.id, created.version, 'Dừng đợt tuyển')
+      : await recruitmentRepository.close('c-guitar', created.id, created.version)
+    expect(closed.status).toBe('CLOSED')
+    expect(can('u-vy', 'c-guitar', 'REC-01', { type: 'RECRUITMENT', id: created.id })).toBe(false)
+    expect(db.positions.filter((position) => position.scopeId === created.id && position.role === 'JUDGE')).toEqual([
+      expect.objectContaining({ revokedAt: expect.any(String), assignmentSnapshot: expect.objectContaining({ scope: { type: 'RECRUITMENT', id: created.id, name: created.name } }) }),
+    ])
+  })
+
+  it('assigns, removes and reassigns with scoped permissions and preserved history', async () => {
+    signInAs('u-anh')
+    const created = await recruitmentRepository.create('c-guitar', {
+      name: 'Đợt tuyển phân công', description: '', opensAt: vnDayAt(2, 8), closesAt: vnDayAt(5, 22),
+      quotas: [{ departmentId: 'd-media', quota: 5 }], rounds: [{ id: null, name: 'Lọc đơn' }], questions: [], judgeIds: ['u-vy'],
+    })
+    const scope = { type: 'RECRUITMENT' as const, id: created.id }
+    expect(can('u-vy', 'c-guitar', 'REC-01', scope)).toBe(true)
+    expect(can('u-vy', 'c-guitar', 'REC-01')).toBe(false)
+    expect(can('u-vy', 'c-guitar', 'REC-01', { type: 'RECRUITMENT', id: 'rec-guitar-k1' })).toBe(false)
+    expect(can('u-vy', 'c-english', 'REC-01', scope)).toBe(false)
+    const current = await orgRepository.positions('c-guitar', { scopeType: 'RECRUITMENT', scopeId: created.id })
+    expect(current.content).toEqual([expect.objectContaining({ role: 'JUDGE', status: 'ACTIVE', scope: { type: 'RECRUITMENT', id: created.id, name: created.name }, allowedActions: [] })])
+    const removed = await recruitmentRepository.update('c-guitar', created.id, { judgeIds: [], version: created.version })
+    expect(can('u-vy', 'c-guitar', 'REC-01', scope)).toBe(false)
+    const ended = await orgRepository.positions('c-guitar', { scopeType: 'RECRUITMENT', scopeId: created.id, holding: 'ENDED' })
+    expect(ended.content).toHaveLength(1)
+    expect(ended.content[0]).toMatchObject({ status: 'ENDED', scope: { name: created.name } })
+    await recruitmentRepository.update('c-guitar', created.id, { judgeIds: ['u-vy'], version: removed.version })
+    expect(db.positions.filter((position) => position.userId === 'u-vy' && position.scopeId === created.id)).toHaveLength(2)
+    expect(can('u-vy', 'c-guitar', 'REC-01', scope)).toBe(true)
+  })
+
+  it('blocks self revocation of the highest role and protects a higher club holder', () => {
+    const recruitment = db.recruitments.find((row) => row.id === 'rec-guitar-k1')!
+    const template = db.roles.find((role) => role.clubId === 'c-guitar' && role.templateKey === 'PRESIDENT')!
+    db.roles.push({ ...template, id: 'rec-manager', templateKey: null, name: 'Điều phối tuyển', level: 5, permissions: ['REC-01', 'REC-06'] })
+    grantPosition({ userId: 'u-ha', clubId: 'c-guitar', role: 'CUSTOM', roleId: 'rec-manager', scopeId: 'c-guitar', assignedBy: 'u-anh' })
+    expect(judgeChangeError(recruitment, 'u-ha', ['u-linh'])?.status).toBe(403)
+    expect(judgeChangeError(recruitment, 'u-ha', [])?.status).toBe(403)
+    expect(judgeChangeError(recruitment, 'u-anh', ['u-ha'])).toBeNull()
+  })
+
+  it('finishes every judge once and seed periods never end before they start', () => {
+    expect(db.positions.filter((position) => position.role === 'JUDGE').every((position) => position.endOn === null || position.endOn >= position.startOn)).toBe(true)
+    const recruitment = db.recruitments.find((row) => row.id === 'rec-guitar-k1')!
+    finishJudgePositions(recruitment, 'u-anh', 'Đợt tuyển đã đóng')
+    const count = db.notificationRecipients.length
+    finishJudgePositions(recruitment, 'u-anh', 'Đợt tuyển đã đóng')
+    expect(db.notificationRecipients).toHaveLength(count)
+    expect(can('u-linh', 'c-guitar', 'REC-01', { type: 'RECRUITMENT', id: recruitment.id })).toBe(false)
+    expect(db.positions.filter((position) => position.role === 'JUDGE' && position.scopeId === recruitment.id).every((position) => position.revokedAt !== null)).toBe(true)
+  })
+})

@@ -53,7 +53,7 @@ import { createDepartmentSeed, createPositionSeed, createTermSeed, type DbDepart
 import { createAttachmentSeed, createTaskCommentSeed, createTaskSeed, type DbAttachment, type DbTask } from './seed/taskSeed'
 import type { DbHandover, DbHandoverItem } from './seed/termSeed'
 
-/** Dữ liệu tổng hợp, không phải người thật (security.md); bản ghi ở dạng phía máy chủ, handler map sang DTO. */
+/** Dữ liệu tổng hợp, không phải người thật; bản ghi ở dạng phía máy chủ, handler map sang DTO. */
 export type { DbAbsenceRequest, DbAttendance, DbAttendanceCode, DbAttendanceSheet, DbSession, DbSessionRegistration } from './seed/attendanceSeed'
 export type { DbClub } from './seed/clubSeed'
 export type { DbDocument, DbDocumentFile, DbDocumentVersion } from './seed/documentSeed'
@@ -224,6 +224,18 @@ export function createSeed(): MockDb {
   seed.documentVersions = createDocumentVersionSeed(seed.documents)
   seedLoanHistory(seed.assets, seed.assetLoans)
   seed.contributionRecords = createContributionRecordSeed(seed, seed.contributionRuleSets)
+  for (const recruitment of seed.recruitments) {
+    const role = seed.roles.find((candidate) => candidate.clubId === recruitment.clubId && candidate.templateKey === 'JUDGE')
+    if (!role) continue
+    for (const userId of recruitment.judgeIds) {
+      const person = (id: string) => ({ id, fullName: seed.users.find((user) => user.id === id)?.fullName ?? 'Không xác định' })
+      seed.positions.push({ id: 'judge-' + recruitment.id + '-' + userId, clubId: recruitment.clubId, role: 'JUDGE', roleId: role.id,
+        termId: null, scopeId: recruitment.id, userId, startOn: recruitment.createdAt.slice(0, 10), endOn: recruitment.closedAt?.slice(0, 10) ?? null,
+        assignedBy: recruitment.createdBy, revokedAt: recruitment.closedAt, revokeReason: recruitment.closedAt ? 'Đợt tuyển đã đóng' : null, version: 1,
+        assignmentSnapshot: { roleRef: { id: role.id, name: role.name, color: role.color, level: role.level, templateKey: role.templateKey },
+          scope: { type: 'RECRUITMENT', id: recruitment.id, name: recruitment.name }, holder: person(userId), assignedBy: person(recruitment.createdBy) } })
+    }
+  }
   return seed
 }
 

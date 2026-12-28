@@ -6,6 +6,7 @@ import { db, type DbApplication, type DbRecruitment } from './db'
 import { currentRoundOf } from './mockApplications'
 import { canAccessClub, personRef } from './mockMembers'
 import { recruitmentStatusOf } from './mockRecruitments'
+import { can } from './mockAccess'
 import type { DbScorecard } from './seed/scorecardSeed'
 
 /** Đợt không khai tiêu chí thì phiếu có một tiêu chí chung tối đa 100. */
@@ -17,7 +18,7 @@ const recruitmentOf = (card: DbScorecard) => db.recruitments.find((recruitment) 
 
 /** Giám khảo được phân của đợt chưa đóng, còn tư cách ở CLB. */
 export const isJudgeOf = (userId: string, recruitment: DbRecruitment) =>
-  recruitment.judgeIds.includes(userId) && recruitmentStatusOf(recruitment) !== 'CLOSED' && canAccessClub(userId, recruitment.clubId)
+  recruitment.judgeIds.includes(userId) && recruitmentStatusOf(recruitment) !== 'CLOSED' && canAccessClub(userId, recruitment.clubId) && can(userId, recruitment.clubId, 'REC-01', { type: 'RECRUITMENT', id: recruitment.id })
 
 export const judgesAnyRecruitment = (userId: string, clubId: string) => db.recruitments.some((recruitment) => recruitment.clubId === clubId && isJudgeOf(userId, recruitment))
 

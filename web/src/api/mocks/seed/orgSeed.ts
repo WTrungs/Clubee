@@ -69,6 +69,7 @@ export type PositionRole =
   | 'SUBCOMMITTEE_LEAD'
   | 'CUSTOM'
   | 'EVENT_CUSTOM'
+  | 'JUDGE'
 
 /** Tên chức vụ; đặt ở seed (không đọc `db`) để cả nhãn nhật ký lúc dựng seed cũng dùng được. */
 export const positionTitles: Record<PositionRole, string> = {
@@ -79,6 +80,7 @@ export const positionTitles: Record<PositionRole, string> = {
   DEPARTMENT_VICE_HEAD: 'Phó ban',
   EVENT_LEAD: 'Trưởng BTC',
   SUBCOMMITTEE_LEAD: 'Trưởng tiểu ban',
+  JUDGE: 'Giám khảo',
   CUSTOM: 'Role tự tạo',
   EVENT_CUSTOM: 'Role sự kiện tự tạo',
 }

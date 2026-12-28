@@ -2389,10 +2389,10 @@ paths:
           in: query
           schema:
             type: string
-            enum: [CLUB, DEPARTMENT, EVENT, SUBCOMMITTEE]
+            enum: [CLUB, DEPARTMENT, EVENT, SUBCOMMITTEE, RECRUITMENT]
         - name: scopeId
           in: query
-          description: CLB, ban, sự kiện hoặc tiểu ban.
+          description: CLB, ban, sự kiện, tiểu ban hoặc đợt tuyển.
           schema: { type: string }
         - name: userId
           in: query
@@ -4919,7 +4919,7 @@ paths:
       tags: [REC]
       operationId: listRecruitments
       summary: Danh sách đợt tuyển của CLB (FR-REC-01)
-      description: Người có quyền Quản lý thành viên (`MANAGE_MEMBERS`) thấy mọi đợt; giám khảo chỉ thấy đợt chưa đóng mình được phân (FR-REC-06). Đợt chưa đóng trước, rồi theo giờ mở mới nhất. Lỗi 403 `NOT_A_MEMBER`, `FORBIDDEN`.
+      description: Người có REC-01 ở phạm vi CLB thấy mọi đợt; Giám khảo chỉ thấy đợt chưa đóng mình đang có quyền (FR-REC-06). Đợt chưa đóng trước, rồi theo giờ mở mới nhất. Lỗi 403 `NOT_A_MEMBER`, `FORBIDDEN`.
       security:
         - sessionCookie: []
       parameters:
@@ -4938,7 +4938,7 @@ paths:
       operationId: createRecruitment
       summary: Mở đợt tuyển (FR-REC-01)
       description: |
-        Quyền `MANAGE_MEMBERS`. Giờ đóng sau giờ mở và sau hiện tại; chỉ tiêu 1–500 cho các ban đang hoạt động, không trùng ban;
+        Quyền REC-02; nếu có phân công Giám khảo thì cần thêm REC-06. Giờ mở sau hiện tại, giờ đóng sau giờ mở; CLB phải đang hoạt động. Chỉ tiêu 1–500 cho các ban đang hoạt động, không trùng ban;
         1–5 vòng, tên 2–80 ký tự không trùng; 0–20 câu hỏi 3–300 ký tự; tối đa 20 giám khảo là thành viên Chính thức.
         Lỗi theo dòng dùng `field` dạng `quotas[0].quota`, `rounds[1].name`.
 
@@ -4969,7 +4969,7 @@ paths:
       tags: [REC]
       operationId: getRecruitment
       summary: Chi tiết đợt tuyển phía ban chủ nhiệm (FR-REC-01)
-      description: Quyền `MANAGE_MEMBERS`, hoặc giám khảo của đợt chưa đóng (chỉ có `JUDGE` trong `allowedActions`). Lỗi 403 `NOT_A_MEMBER`, `FORBIDDEN`; 404 `RECRUITMENT_NOT_FOUND`.
+      description: Quyền REC-01 ở phạm vi CLB hoặc đúng đợt chưa đóng. Backend nền chỉ hỗ trợ xem thông tin và phân công; chưa cấp hành động chấm hoặc xem đơn. Lỗi 403 `NOT_A_MEMBER`, `FORBIDDEN`; 404 `RECRUITMENT_NOT_FOUND`.
       security:
         - sessionCookie: []
       parameters:
@@ -4989,7 +4989,8 @@ paths:
       operationId: updateRecruitment
       summary: Sửa đợt tuyển (FR-REC-01)
       description: |
-        Quyền `MANAGE_MEMBERS`, đợt chưa chốt kết quả. Chỉ gửi phần cần sửa; kiểm như lúc mở.
+        Quyền REC-03 để sửa nội dung; request chỉ gồm judgeIds và version yêu cầu REC-06. Thay đổi phân công trong request kết hợp cũng yêu cầu REC-06.
+        Kiểm cấp, trần quyền và quy tắc tự thu hồi khi gán/gỡ; các thay đổi REC–ORG nguyên tử. Backend yêu cầu đợt chưa đóng; mock đầy đủ còn khóa khi đã chốt kết quả. Chỉ gửi phần cần sửa; kiểm như lúc mở.
         Từ giờ mở (`structureLocked`): đổi giờ mở, vòng hoặc câu hỏi thì 422 `RECRUITMENT_STARTED` (gửi lại đúng giá trị cũ vẫn được);
         giờ đóng chỉ được lùi; tên, mô tả, chỉ tiêu, giám khảo vẫn sửa được.
 
@@ -5013,6 +5014,45 @@ paths:
       responses:
         '200':
           description: Đợt tuyển sau khi sửa.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecruitmentDetail' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+  /clubs/{clubId}/recruitments/{recruitmentId}/transitions:
+    post:
+      tags: [REC]
+      operationId: earlyCloseRecruitment
+      summary: Đóng sớm đợt tuyển chưa có đơn
+      description: |
+        Quyền REC-03, version hiện tại và lý do 5–500 ký tự.
+        Backend chưa có nguồn đơn thực tế nên không cấp EARLY_CLOSE và trả 422
+        RECRUITMENT_APPLICATIONS_UNAVAILABLE sau khi kiểm quyền, version và dữ liệu đầu vào.
+        Mock có luồng đơn đầy đủ chỉ cho đóng khi chưa có đơn; có đơn trả RECRUITMENT_HAS_APPLICATIONS.
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/ClubId'
+        - $ref: '#/components/parameters/RecruitmentId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action, version, reason]
+              properties:
+                action: { type: string, enum: [EARLY_CLOSE] }
+                version: { type: integer, minimum: 0 }
+                reason: { type: string, minLength: 5, maxLength: 500 }
+      responses:
+        '200':
+          description: Đợt tuyển đã đóng khi nguồn đơn thực tế được hỗ trợ.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/RecruitmentDetail' }
@@ -10009,11 +10049,11 @@ components:
         `VIEW_SHARED_EVENTS`: thuộc ban chủ nhiệm, xem và trả lời lời mời đồng tổ chức ở tab Sự kiện chung (FR-EVT-08).
         `VIEW_DUES`: thuộc ban chủ nhiệm, xem tab Đóng quỹ (FR-FIN-09). `OPEN_DUES`: ban chủ nhiệm có `RECORD_LEDGER`, mở đợt đóng quỹ.
         `VIEW_FINANCE_REPORT`: thuộc ban chủ nhiệm, xem tab Báo cáo thu chi (FR-FIN-12).
-        `MANAGE_RECRUITMENT`: có quyền Quản lý thành viên, mở và quản lý đợt tuyển (FR-REC-01). `VIEW_JUDGING`: giám khảo của một đợt chưa đóng (FR-REC-06).
+        `MANAGE_RECRUITMENT`: có REC-01 ở phạm vi CLB. `ASSIGN_RECRUITMENT_JUDGES`: có REC-06 ở phạm vi CLB. `VIEW_JUDGING`: Giám khảo còn hiệu lực của một đợt chưa đóng; backend nền mới hỗ trợ xem thông tin đợt.
         `CHANGE_CLUB_STATUS`, `MANAGE_NEWS`, `EXPORT_MEMBERS`: ban chủ nhiệm (FR-CLB-04, 06, FR-MEM-11). `CREATE_RECRUITMENT`: có quyền Quản lý thành viên và CLB đang Hoạt động.
         CLB Tạm ngừng không có `CREATE_EVENT`, `PROPOSE_EVENT`, `CREATE_RECRUITMENT`; CLB Giải thể chỉ còn các hành động `VIEW_*`.
         `VIEW_CLUB_REPORT`, `VIEW_AUDIT_LOG`: ban chủ nhiệm (FR-RPT-04, 06). `VIEW_HIDDEN_DOCUMENTS`: ban chủ nhiệm (FR-DOC-04). `VIEW_WORKLOAD`: có ít nhất một phạm vi xem khối lượng việc (FR-TASK-08). `VIEW_TIMELINE`: có ít nhất một phạm vi xem timeline tiến độ (FR-TASK-10). `VIEW_DEPARTMENT_REPORTS`: ban chủ nhiệm, trưởng hoặc phó của một ban đang hoạt động (FR-RPT-03).
-      enum: [CREATE_EVENT, PROPOSE_EVENT, ASSIGN_TASK, MANAGE_MEMBERS, MANAGE_ORG, ASSIGN_PRESIDENCY, REQUEST_PRESIDENCY_TRANSFER, EDIT_CLUB, SEND_ANNOUNCEMENT, CREATE_TERM, ASSIGN_POSITION, VIEW_PERMISSIONS, VIEW_PERSONNEL_HISTORY, VIEW_SHARED_EVENTS, VIEW_DUES, OPEN_DUES, VIEW_FINANCE_REPORT, MANAGE_RECRUITMENT, VIEW_CLUB_REPORT, VIEW_DEPARTMENT_REPORTS, VIEW_AUDIT_LOG, VIEW_HIDDEN_DOCUMENTS, VIEW_WORKLOAD, VIEW_TIMELINE, CHANGE_CLUB_STATUS, CREATE_RECRUITMENT, MANAGE_NEWS, EXPORT_MEMBERS, MANAGE_ASSETS, MANAGE_CONTRIBUTIONS, VIEW_CONTRIBUTION_LEADERBOARD, VIEW_JUDGING]
+      enum: [CREATE_EVENT, PROPOSE_EVENT, ASSIGN_TASK, MANAGE_MEMBERS, MANAGE_ORG, ASSIGN_PRESIDENCY, REQUEST_PRESIDENCY_TRANSFER, EDIT_CLUB, SEND_ANNOUNCEMENT, CREATE_TERM, ASSIGN_POSITION, VIEW_PERMISSIONS, VIEW_PERSONNEL_HISTORY, VIEW_SHARED_EVENTS, VIEW_DUES, OPEN_DUES, VIEW_FINANCE_REPORT, MANAGE_RECRUITMENT, VIEW_CLUB_REPORT, VIEW_DEPARTMENT_REPORTS, VIEW_AUDIT_LOG, VIEW_HIDDEN_DOCUMENTS, VIEW_WORKLOAD, VIEW_TIMELINE, CHANGE_CLUB_STATUS, CREATE_RECRUITMENT, ASSIGN_RECRUITMENT_JUDGES, MANAGE_NEWS, EXPORT_MEMBERS, MANAGE_ASSETS, MANAGE_CONTRIBUTIONS, VIEW_CONTRIBUTION_LEADERBOARD, VIEW_JUDGING]
     TermSummary:
       type: object
       description: Nhiệm kỳ đang phụ trách CLB (Đang chạy hoặc Đang bàn giao).
@@ -10984,7 +11024,7 @@ components:
     PositionRole:
       type: string
       description: '`CUSTOM` là chức vụ thường trực tự tạo; `EVENT_CUSTOM` là chức vụ tự tạo phạm vi sự kiện hoặc tiểu ban. Tên và role được gán lấy theo `roleRef`.'
-      enum: [PRESIDENT, VICE_PRESIDENT, TREASURER, DEPARTMENT_HEAD, DEPARTMENT_VICE_HEAD, EVENT_LEAD, SUBCOMMITTEE_LEAD, CUSTOM, EVENT_CUSTOM]
+      enum: [PRESIDENT, VICE_PRESIDENT, TREASURER, DEPARTMENT_HEAD, DEPARTMENT_VICE_HEAD, EVENT_LEAD, SUBCOMMITTEE_LEAD, CUSTOM, EVENT_CUSTOM, JUDGE]
     AssignableRole:
       type: string
       enum: [PRESIDENT, VICE_PRESIDENT, TREASURER, DEPARTMENT_HEAD, DEPARTMENT_VICE_HEAD, CUSTOM, EVENT_CUSTOM]
@@ -11001,7 +11041,7 @@ components:
       properties:
         type:
           type: string
-          enum: [CLUB, DEPARTMENT, EVENT, SUBCOMMITTEE]
+          enum: [CLUB, DEPARTMENT, EVENT, SUBCOMMITTEE, RECRUITMENT]
         id: { type: string }
         name: { type: string }
     RoleRef:
@@ -11017,13 +11057,13 @@ components:
         level: { type: integer, minimum: 1 }
         templateKey:
           type: [string, 'null']
-          enum: [PRESIDENT, VICE_PRESIDENT, TREASURER, DEPARTMENT_HEAD, DEPARTMENT_VICE_HEAD, EVENT_LEAD, SUBCOMMITTEE_LEAD, null]
+          enum: [PRESIDENT, VICE_PRESIDENT, TREASURER, DEPARTMENT_HEAD, DEPARTMENT_VICE_HEAD, EVENT_LEAD, SUBCOMMITTEE_LEAD, JUDGE, null]
     RoleColor:
       type: string
       enum: [navy, blue, teal, green, amber, orange, rose, violet, slate]
     RoleScopeType:
       type: string
-      enum: [CLUB, DEPARTMENT, EVENT, SUBCOMMITTEE]
+      enum: [CLUB, DEPARTMENT, EVENT, SUBCOMMITTEE, RECRUITMENT]
     AssignableRoleOption:
       type: object
       required: [roleId, kind, name, color, level, scopeType, scopes, allowedActions]
@@ -11093,7 +11133,7 @@ components:
         scopeType: { $ref: '#/components/schemas/RoleScopeType' }
         templateKey:
           type: [string, 'null']
-          enum: [PRESIDENT, VICE_PRESIDENT, TREASURER, DEPARTMENT_HEAD, DEPARTMENT_VICE_HEAD, EVENT_LEAD, SUBCOMMITTEE_LEAD, null]
+          enum: [PRESIDENT, VICE_PRESIDENT, TREASURER, DEPARTMENT_HEAD, DEPARTMENT_VICE_HEAD, EVENT_LEAD, SUBCOMMITTEE_LEAD, JUDGE, null]
         permissions:
           type: array
           items: { type: string }
@@ -13681,12 +13721,14 @@ components:
             allowedActions:
               type: array
               description: |
-                `EDIT` cho người có quyền Quản lý thành viên khi đợt chưa chốt kết quả; `VIEW_APPLICATIONS` cho ban chủ nhiệm (SRS 3.5);
+                `EDIT` yêu cầu REC-03 khi đợt chưa chốt kết quả; `VIEW_APPLICATIONS` cho người có REC-01 ở phạm vi CLB (SRS 3.5);
                 `REVIEW_ROUNDS`, `MANAGE_INTERVIEWS` cho ban chủ nhiệm khi đợt chưa chốt; `JUDGE` cho giám khảo khi đợt chưa chốt; `FINALIZE` cho ban chủ nhiệm khi đợt Đang xét;
                 `CALL_RESERVE`, `CLOSE` cho ban chủ nhiệm khi đợt Đã có kết quả.
+                `ASSIGN_JUDGES` yêu cầu REC-06 khi đợt chưa đóng. `EARLY_CLOSE` chỉ được cấp khi có nguồn
+                kiểm tra số đơn thực tế và đợt chưa có đơn; backend hiện chưa cấp action này.
               items:
                 type: string
-                enum: [EDIT, VIEW_APPLICATIONS, REVIEW_ROUNDS, MANAGE_INTERVIEWS, JUDGE, FINALIZE, CALL_RESERVE, CLOSE]
+                enum: [EDIT, ASSIGN_JUDGES, EARLY_CLOSE, VIEW_APPLICATIONS, REVIEW_ROUNDS, MANAGE_INTERVIEWS, JUDGE, FINALIZE, CALL_RESERVE, CLOSE]
             version: { type: integer }
     RoundState:
       type: string

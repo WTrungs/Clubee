@@ -199,7 +199,7 @@ function JudgePicker({ vm }: { vm: RecruitmentFormViewModel }) {
                         type="checkbox"
                         className="size-4 shrink-0 accent-primary"
                         checked={checked}
-                        disabled={!checked && field.value.length >= RECRUITMENT_JUDGES_MAX}
+                        disabled={!vm.canAssignJudges || vm.pending || (!checked && field.value.length >= RECRUITMENT_JUDGES_MAX)}
                         onChange={() => field.onChange(checked ? field.value.filter((id) => id !== candidate.id) : [...field.value, candidate.id])}
                       />
                       <span className="min-w-0">
@@ -239,13 +239,14 @@ function RecruitmentForm({ editing, onClose, onPendingChange }: { editing: Recru
           <Button variant="ghost" onClick={onClose} disabled={vm.pending}>
             Hủy bỏ
           </Button>
-          <Button type="submit" form={formId} loading={vm.pending}>
+          <Button type="submit" form={formId} loading={vm.pending} disabled={vm.conflicted}>
             {editing ? 'Lưu thay đổi' : 'Mở đợt tuyển'}
           </Button>
         </>
       }
     >
       <form id={formId} noValidate onSubmit={vm.submit} className="space-y-6 p-5">
+        <fieldset disabled={vm.metadataReadOnly || vm.pending} className="space-y-6">
         <Section title="Thông tin">
           <FormField label="Tên đợt tuyển" required error={errors.name?.message}>
             <Input placeholder="Ví dụ: Tuyển thành viên học kỳ 1" maxLength={RECRUITMENT_NAME_MAX} {...register('name')} />
@@ -267,8 +268,15 @@ function RecruitmentForm({ editing, onClose, onPendingChange }: { editing: Recru
         <QuotaRows vm={vm} />
         <RoundRows vm={vm} />
         <QuestionRows vm={vm} />
-        <JudgePicker vm={vm} />
         <CriteriaRows vm={vm} />
+        </fieldset>
+        <JudgePicker vm={vm} />
+        {vm.conflicted && (
+          <div role="alert" className="space-y-2 text-sm">
+            <p>Dữ liệu đã thay đổi. Bản nháp vẫn được giữ; tải lại sẽ thay bản nháp bằng dữ liệu mới nhất.</p>
+            <Button type="button" variant="outline" onClick={() => void vm.reloadCurrent()} disabled={vm.pending}>Tải lại dữ liệu</Button>
+          </div>
+        )}
         <FormAlert message={vm.optionsError ? 'Chưa tải được danh sách ban hoặc giám khảo. Đóng rồi mở lại để thử lại.' : vm.errorMessage} />
       </form>
     </SheetContent>

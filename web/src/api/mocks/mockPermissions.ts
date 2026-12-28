@@ -37,6 +37,7 @@ export function isPositionActive(position: DbPosition, day: string = vnToday()):
 /** Người giữ phải còn đủ tư cách; trưởng tiểu ban được là nhân sự CLB đồng tổ chức (BR-ORG-01, BR-MEM-04, BR-MEM-05). */
 function holderEligible(position: DbPosition): boolean {
   const status = membershipOf(position.userId, position.clubId)?.status
+  if (position.role === 'JUDGE') return status === 'ACTIVE' && position.revokedAt === null && db.recruitments.some((row) => row.clubId === position.clubId && row.id === position.scopeId && row.closedAt === null && row.judgeIds.includes(position.userId))
   if (STANDING_ROLES.includes(position.role)) return status === 'ACTIVE'
   if (position.role === 'EVENT_CUSTOM') {
     const scopeType = db.roles.find((role) => role.id === position.roleId)?.scopeType ?? position.assignmentSnapshot?.scope.type
@@ -193,7 +194,8 @@ export function grantPosition(input: GrantPositionInput): DbPosition {
   db.positions.push(position)
   const role = db.roles.find((candidate) => candidate.id === position.roleId)
   if (role) {
-    const scopeName = role.scopeType === 'CLUB' ? db.clubs.find((club) => club.id === position.clubId)?.name
+    const scopeName = role.scopeType === 'RECRUITMENT' ? db.recruitments.find((row) => row.id === position.scopeId && row.clubId === position.clubId)?.name
+      : role.scopeType === 'CLUB' ? db.clubs.find((club) => club.id === position.clubId)?.name
       : role.scopeType === 'DEPARTMENT' ? db.departments.find((department) => department.id === position.scopeId)?.name
         : role.scopeType === 'EVENT' ? db.events.find((event) => event.id === position.scopeId)?.name
           : db.subcommittees.find((subcommittee) => subcommittee.id === position.scopeId)?.name
@@ -230,13 +232,14 @@ export function endPositions(
   matches: (position: DbPosition) => boolean,
   { reason, actorId, handoverOn = vnToday(), expired = false }: { reason: string; actorId: string; handoverOn?: string; expired?: boolean },
 ): DbPosition[] {
-  const ended = db.positions.filter((position) => matches(position) && isPositionOpen(position))
+  const ended = db.positions.filter((position) => matches(position) && (position.role === 'JUDGE' ? position.revokedAt === null : isPositionOpen(position)))
   for (const position of ended) {
     // Ngày hiệu lực cuối là trước ngày chuyển giao, không kéo dài quá hạn cũ; chuyển giao không muộn hơn ngày bắt đầu thì chức vụ bị hủy hẳn.
     const lastDay = shiftDate(handoverOn, -1)
     const end = effectiveEndOf(position)
     const before = { endOn: position.endOn }
-    position.endOn = end !== null && end < lastDay ? end : lastDay
+    position.endOn = position.role === 'JUDGE' ? (handoverOn < position.startOn ? position.startOn : handoverOn)
+      : end !== null && end < lastDay ? end : lastDay
     position.revokedAt = nowIso()
     position.revokeReason = reason
     position.version += 1

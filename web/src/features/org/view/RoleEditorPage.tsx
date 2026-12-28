@@ -129,7 +129,7 @@ function Editor({ vm, clubId, groupsStatus }: { vm: RoleEditorViewModel; clubId:
           </FormField>
           <FormField label="Phạm vi" required hint={vm.scopeLocked ? 'Role mẫu hoặc role còn chức vụ hiện tại/sắp hiệu lực không đổi được phạm vi.' : 'Đối tượng cụ thể được chọn khi gán chức vụ. Đổi phạm vi không tự bỏ quyền đang chọn.'}>
             <NativeSelect value={vm.scopeType} disabled={vm.scopeLocked} onChange={(event) => vm.setScopeType(event.target.value as RoleScopeType)}>
-              {SCOPE_TYPES.map((scope) => (
+              {(vm.scopeType === 'RECRUITMENT' ? [...SCOPE_TYPES, 'RECRUITMENT' as const] : SCOPE_TYPES).map((scope) => (
                 <option key={scope} value={scope}>
                   {scopeTypeLabel[scope]}
                 </option>

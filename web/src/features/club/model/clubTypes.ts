@@ -30,6 +30,7 @@ export type ClubAction =
   /** FR-FIN-12: ban chủ nhiệm xem tab Báo cáo thu chi. */
   | 'VIEW_FINANCE_REPORT'
   /** FR-REC-01: mở và quản lý đợt tuyển (quyền Quản lý thành viên). */
+  | 'ASSIGN_RECRUITMENT_JUDGES'
   | 'MANAGE_RECRUITMENT'
   /** FR-RPT-04: ban chủ nhiệm xem báo cáo CLB. */
   | 'VIEW_CLUB_REPORT'

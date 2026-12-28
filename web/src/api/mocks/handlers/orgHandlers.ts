@@ -104,6 +104,7 @@ function eventScopesFor(clubId: string, type: PositionScopeType) {
 
 /** Tên ban lấy theo lúc nhiệm kỳ đóng (`departmentNames`), không có thì theo tên hiện tại (BR-DATA-02). */
 function scopeOf(position: DbPosition, departmentNames?: ReadonlyMap<string, string>): PositionScope {
+  if (position.role === 'JUDGE') return { type: 'RECRUITMENT', id: position.scopeId, name: db.recruitments.find((row) => row.clubId === position.clubId && row.id === position.scopeId)?.name ?? 'Đợt tuyển' }
   if (position.role === 'EVENT_CUSTOM') {
     const role = db.roles.find((item) => item.id === position.roleId)
     if (role?.scopeType === 'EVENT') return { type: 'EVENT', id: position.scopeId, name: db.events.find((event) => event.id === position.scopeId)?.name ?? 'Sự kiện' }
@@ -138,7 +139,7 @@ export function roleRefOf(position: DbPosition): RoleRef {
 }
 
 function positionLifecycleStatus(position: DbPosition): PositionStatus {
-  if (!isPositionOpen(position) || position.role === 'EVENT_CUSTOM' && !isPositionListed(position)) return 'ENDED'
+  if (!isPositionOpen(position) || (position.role === 'EVENT_CUSTOM' || position.role === 'JUDGE') && !isPositionListed(position)) return 'ENDED'
   return position.startOn > vnToday() ? 'UPCOMING' : 'ACTIVE'
 }
 
@@ -174,12 +175,13 @@ function toPosition(position: DbPosition, viewerId: string, departmentNames?: Re
   }
 }
 
-const ROLE_ORDER: PositionRole[] = [...STANDING_ROLES, 'EVENT_LEAD', 'SUBCOMMITTEE_LEAD']
+const ROLE_ORDER: PositionRole[] = [...STANDING_ROLES, 'EVENT_LEAD', 'SUBCOMMITTEE_LEAD', 'JUDGE']
 const roleOrder = (position: DbPosition) => ROLE_ORDER.indexOf(position.role)
-const SCOPE_TYPES: PositionScopeType[] = ['CLUB', 'DEPARTMENT', 'EVENT', 'SUBCOMMITTEE']
+const SCOPE_TYPES: PositionScopeType[] = ['CLUB', 'DEPARTMENT', 'EVENT', 'SUBCOMMITTEE', 'RECRUITMENT']
 const HOLDING_FILTERS = ['CURRENT', 'ENDED', 'ALL']
 
 function endedThisTerm(position: DbPosition): boolean {
+  if (position.role === 'JUDGE') return positionLifecycleStatus(position) === 'ENDED'
   if (isPositionOpen(position)) return false
   const term = currentTermOf(position.clubId)
   if (!term) return false

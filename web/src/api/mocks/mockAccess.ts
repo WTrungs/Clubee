@@ -5,6 +5,7 @@ import { EVENT_STAFF_ACTIVE, isPositionEffective, isPositionListed, positionsIn 
 
 /** Phạm vi của tài nguyên đang thao tác (SRS 3.1); mặc định là cả CLB. */
 export type AccessScope =
+  | { type: 'RECRUITMENT'; id: string }
   | { type: 'CLUB' }
   | { type: 'DEPARTMENT'; id: string }
   | { type: 'EVENT'; id: string }
@@ -40,6 +41,7 @@ const eventActive = (eventId: string | undefined) => {
 
 /** Phạm vi phải thuộc đúng CLB đang xét, để ban chủ nhiệm CLB A không chạm được ban, sự kiện của CLB B (BR-SEC-01). */
 function scopeInClub(clubId: string, scope: AccessScope): boolean {
+  if (scope.type === 'RECRUITMENT') return db.recruitments.some((row) => row.id === scope.id && row.clubId === clubId)
   if (scope.type === 'CLUB') return true
   if (scope.type === 'DEPARTMENT') return db.departments.some((department) => department.id === scope.id && department.clubId === clubId)
   const eventId = scope.type === 'EVENT' ? scope.id : eventOfSubcommittee(scope.id)
@@ -48,6 +50,7 @@ function scopeInClub(clubId: string, scope: AccessScope): boolean {
 
 /** Quyền ở phạm vi cha có hiệu lực xuống phạm vi con, không ngược lại hay ngang hàng (SRS 3.1, BR-ACL-02). */
 function covers(scopeType: RoleScopeType, position: DbPosition, scope: AccessScope): boolean {
+  if (scopeType === 'RECRUITMENT') return scope.type === 'RECRUITMENT' && scope.id === position.scopeId
   if (scopeType === 'CLUB') return true
   if (scopeType === 'DEPARTMENT') return scope.type === 'DEPARTMENT' && scope.id === position.scopeId
   if (scopeType === 'EVENT') {
@@ -96,6 +99,7 @@ export function holdersOf(clubId: string, permission: PermissionRef, scope: Acce
 const BOARD_TEMPLATES: PositionRole[] = ['PRESIDENT', 'VICE_PRESIDENT', 'TREASURER']
 
 const SCOPES_REACHING: Record<AccessScope['type'], RoleScopeType[]> = {
+  RECRUITMENT: ['CLUB', 'RECRUITMENT'],
   CLUB: ['CLUB'],
   DEPARTMENT: ['CLUB', 'DEPARTMENT'],
   EVENT: ['CLUB', 'EVENT'],

@@ -5,6 +5,25 @@ import { closeFilters, expandNavGroups, expectNoHorizontalScroll, loginAs, openF
 const year = new Date().getFullYear() + 1
 
 test.describe('Tuyển thành viên', () => {
+  test('phân công và gỡ Giám khảo được giữ sau khi tải lại dữ liệu đợt', async ({ page }) => {
+    await loginAs(page, 'anh.nguyen@demo.test')
+    await page.goto('/clubs/c-guitar/recruitments/rec-guitar-k1')
+    await page.getByRole('button', { name: 'Sửa đợt tuyển' }).click()
+    const sheet = page.getByRole('dialog', { name: /^Sửa / })
+    await sheet.getByRole('list', { name: 'Chọn giám khảo' }).getByRole('checkbox', { name: /Hoàng Thảo Vy/ }).check()
+    await sheet.getByRole('button', { name: 'Lưu thay đổi' }).click()
+    await expect(sheet).not.toBeVisible()
+    await expect(page.getByRole('list', { name: 'Giám khảo', exact: true })).toContainText('Hoàng Thảo Vy')
+    await page.getByRole('button', { name: 'Sửa đợt tuyển' }).click()
+    await expect(sheet.getByRole('checkbox', { name: /Hoàng Thảo Vy/ })).toBeChecked()
+    await sheet.getByRole('checkbox', { name: /Hoàng Thảo Vy/ }).uncheck()
+    await expectNoHorizontalScroll(page)
+    await sheet.getByRole('button', { name: 'Lưu thay đổi' }).click()
+    await expect(sheet).not.toBeVisible()
+    await expect(page.getByRole('list', { name: 'Giám khảo', exact: true })).not.toContainText('Hoàng Thảo Vy')
+    await expectNoHorizontalScroll(page)
+  })
+
   test('ban chủ nhiệm mở đợt tuyển với chỉ tiêu, vòng, câu hỏi và giám khảo', async ({ page }, testInfo) => {
     await loginAs(page, 'anh.nguyen@demo.test')
     await page.goto('/clubs/c-guitar')

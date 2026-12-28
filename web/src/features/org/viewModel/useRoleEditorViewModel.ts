@@ -41,7 +41,7 @@ const BLANK: StartingOption = { value: 'blank', label: 'Trống', permissions: [
 export function startingOptions(groups: PermissionGroupView[]): StartingOption[] {
   return [
     BLANK,
-    ...ROLE_TEMPLATES.map((template) => ({ value: `template:${template.key}`, label: `Role mẫu: ${template.name}`, permissions: template.permissions, scopeType: template.scopeType })),
+    ...ROLE_TEMPLATES.filter((template) => template.key !== 'JUDGE').map((template) => ({ value: `template:${template.key}`, label: `Role mẫu: ${template.name}`, permissions: template.permissions, scopeType: template.scopeType })),
     ...groups.map((group) => ({ value: `group:${group.id}`, label: `Nhóm quyền: ${group.name}`, permissions: group.permissions, scopeType: null })),
   ]
 }

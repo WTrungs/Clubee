@@ -17,6 +17,7 @@ const SCOPE_NAMES: Record<RoleScopeType, string> = {
   DEPARTMENT: 'ban',
   EVENT: 'sự kiện',
   SUBCOMMITTEE: 'tiểu ban',
+  RECRUITMENT: 'đợt tuyển',
 }
 
 export const scopeTypeLabel: Record<RoleScopeType, string> = {
@@ -24,6 +25,7 @@ export const scopeTypeLabel: Record<RoleScopeType, string> = {
   DEPARTMENT: 'Theo ban',
   EVENT: 'Theo sự kiện',
   SUBCOMMITTEE: 'Theo tiểu ban',
+  RECRUITMENT: 'Theo đợt tuyển',
 }
 
 export function lockReasonText(reason: EditorLockReason, permission: PermissionDefinition | undefined): string {
