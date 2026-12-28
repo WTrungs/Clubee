@@ -6,6 +6,8 @@ import static org.mockito.Mockito.when;
 
 import com.clubee.server.modules.account.api.ClubMembershipSummary;
 import com.clubee.server.modules.account.api.ClubMembershipSummaryProvider;
+import com.clubee.server.modules.account.api.StaffEventProvider;
+import com.clubee.server.modules.account.api.StaffEventSummary;
 import com.clubee.server.modules.account.dto.CurrentUserResponse;
 import com.clubee.server.modules.account.entity.Account;
 import java.util.List;
@@ -29,20 +31,30 @@ class CurrentUserServiceTest {
 	@Mock
 	private ClubMembershipSummaryProvider provider;
 
+	@Mock
+	private ObjectProvider<StaffEventProvider> staffEventProvider;
+
+	@Mock
+	private StaffEventProvider staffEvents;
+
 	@Test
-	void currentUserIncludesClubMemberships() {
+	void currentUserIncludesClubMembershipsAndStaffEvents() {
 		Account account = activeAccount();
 		ClubMembershipSummary summary = new ClubMembershipSummary(UUID.randomUUID(), "CLB Guitar", "GTR", null, null,
 			"Âm nhạc", "ACTIVE", null, List.of("Chủ nhiệm"), 1, "ACTIVE");
 		when(accountService.getCurrent(account.getId())).thenReturn(account);
 		when(membershipProvider.getIfAvailable()).thenReturn(provider);
 		when(provider.membershipsOf(account.getId())).thenReturn(List.of(summary));
+		StaffEventSummary staffEvent = new StaffEventSummary(UUID.randomUUID(), "Đêm nhạc", UUID.randomUUID(),
+			"CLB Truyền thông", "Cộng tác viên");
+		when(staffEventProvider.getIfAvailable()).thenReturn(staffEvents);
+		when(staffEvents.staffEventsOf(account.getId())).thenReturn(List.of(staffEvent));
 
 		CurrentUserResponse response = service().current(account.getId());
 
 		assertThat(response.id()).isEqualTo(account.getId().toString());
 		assertThat(response.memberships()).containsExactly(summary);
-		assertThat(response.staffEvents()).isEmpty();
+		assertThat(response.staffEvents()).containsExactly(staffEvent);
 	}
 
 	@Test
@@ -50,7 +62,10 @@ class CurrentUserServiceTest {
 		Account account = activeAccount();
 		when(membershipProvider.getIfAvailable()).thenReturn(null);
 
-		assertThat(service().describe(account).memberships()).isEmpty();
+		CurrentUserResponse response = service().describe(account);
+
+		assertThat(response.memberships()).isEmpty();
+		assertThat(response.staffEvents()).isEmpty();
 	}
 
 	@Test
@@ -62,11 +77,12 @@ class CurrentUserServiceTest {
 
 		assertThat(response.accountType()).isEqualTo("ADMIN");
 		assertThat(response.memberships()).isEmpty();
-		verifyNoInteractions(membershipProvider);
+		assertThat(response.staffEvents()).isEmpty();
+		verifyNoInteractions(membershipProvider, staffEventProvider);
 	}
 
 	private CurrentUserService service() {
-		return new CurrentUserService(accountService, membershipProvider);
+		return new CurrentUserService(accountService, membershipProvider, staffEventProvider);
 	}
 
 	private static Account activeAccount() {

@@ -29,7 +29,27 @@ export class ApiError extends Error {
   }
 }
 
+/** Đọc lỗi máy chủ trả về. Trang lỗi của proxy không phải JSON nên không được để hỏng ở đây. */
+export function parseProblem(text: string): ProblemDetail {
+  try {
+    const parsed: unknown = JSON.parse(text)
+    return parsed !== null && typeof parsed === 'object' ? (parsed as ProblemDetail) : {}
+  } catch {
+    return {}
+  }
+}
+
 export const isUnauthorized = (error: unknown): boolean => error instanceof ApiError && error.status === 401
+/** Chưa hỏi được máy chủ (mất mạng, máy chủ tắt hoặc lỗi), nên chưa biết phiên đăng nhập còn hay hết. */
+export const isServerUnreachable = (error: unknown): boolean => error instanceof ApiError && (error.status === 0 || error.status >= 500)
+
+/**
+ * Lỗi phải thay cả màn hình. Màn đang có dữ liệu mà lần tải lại hỏng vì mạng chớp thì vẫn giữ nội dung cho người dùng xem và gõ tiếp;
+ * còn mất quyền hay dữ liệu đã bị xóa thì phải báo ngay.
+ */
+export function blockingError(query: { data: unknown; error: Error | null }): Error | null {
+  return query.data !== undefined && isServerUnreachable(query.error) ? null : query.error
+}
 export const isForbidden = (error: unknown): boolean => error instanceof ApiError && error.status === 403
 export const isConflict = (error: unknown): boolean => error instanceof ApiError && error.status === 409
 /** Bản ghi đã đổi phiên bản. Hẹp hơn isConflict, vì 409 còn dùng cho lỗi khác như email đã có người dùng. */

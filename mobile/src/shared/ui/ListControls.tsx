@@ -1,4 +1,5 @@
 import { Search, X } from 'lucide-react-native'
+import { useEffect } from 'react'
 import { Pressable, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { useAppTheme } from '@/shared/theme/ThemeProvider'
 import { Button } from './Button'
@@ -182,6 +183,11 @@ export function LoadMoreFooter({
   onPrevPage?: () => void
 }) {
   const { colors } = useAppTheme()
+  // Danh sách vừa ngắn lại (đọc hết, lọc khác) nên trang đang đứng không còn: lùi dần về trang cuối còn dữ liệu.
+  const beyondLast = totalPages > 0 && page >= totalPages
+  useEffect(() => {
+    if (beyondLast) onPrevPage?.()
+  }, [beyondLast, page, onPrevPage])
   if (totalElements === 0) return null
   const hasPrev = page > 0 && Boolean(onPrevPage)
   const hasMore = page + 1 < totalPages

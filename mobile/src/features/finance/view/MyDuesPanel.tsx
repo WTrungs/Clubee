@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { HandCoins } from 'lucide-react-native'
 import { useState } from 'react'
 import { Text, View } from 'react-native'
+import { blockingError } from '@/api/apiError'
 import { useSession } from '@/features/club/viewModel/ClubContext'
 import { formatDate } from '@/shared/format/formatDate'
 import { formatMoney } from '@/shared/format/formatMoney'
@@ -28,7 +29,7 @@ export function MyDuesPanel({ clubId }: { clubId: string }) {
     <FilterBar activeCount={activeCount} onOpen={() => setFilterOpen(true)}>
       <SearchInput value={keyword} onChangeText={(value) => { setKeyword(value); setPage(0) }} placeholder="Tìm đợt đóng quỹ…" />
     </FilterBar>
-    {list.isPending ? <LoadingBlock /> : list.error ? <ErrorState error={list.error} onRetry={() => { void list.refetch() }} /> : <>
+    {list.isPending ? <LoadingBlock /> : blockingError(list) ? <ErrorState error={list.error} onRetry={() => { void list.refetch() }} /> : <>
       <Card className="gap-2"><Text className="font-bold text-lg" style={{ color: colors.foreground }}>Còn thiếu {formatMoney(open.reduce((sum, d) => sum + d.remaining, 0))}</Text><Text className="font-sans text-sm" style={{ color: colors.mutedForeground }}>{open.length} đợt đang mở, {open.filter((d) => d.overdue).length} đợt quá hạn. Nộp cho Thủ quỹ để được xác nhận.</Text></Card>
       {filtered.length === 0 && <EmptyState icon={HandCoins} title="Không có khoản đóng phù hợp" />}
       {filtered.slice(page * 10, (page + 1) * 10).map((d) => <Card key={d.id} className="gap-3">

@@ -8,6 +8,8 @@ import com.clubee.server.modules.club.repository.ClubRepository;
 import com.clubee.server.modules.member.api.MembershipQuery;
 import com.clubee.server.modules.member.api.MembershipView;
 import com.clubee.server.modules.org.api.ClubAccess;
+import com.clubee.server.modules.org.api.DepartmentQuery;
+import com.clubee.server.modules.org.api.DepartmentView;
 import java.text.Collator;
 import java.util.Comparator;
 import java.util.List;
@@ -29,6 +31,8 @@ class ClubMembershipSummaryService implements ClubMembershipSummaryProvider {
 	private final MembershipQuery membershipQuery;
 
 	private final ClubAccess clubAccess;
+
+	private final DepartmentQuery departmentQuery;
 
 	@Override
 	@Transactional(readOnly = true)
@@ -58,10 +62,19 @@ class ClubMembershipSummaryService implements ClubMembershipSummaryProvider {
 			ClubImageUrls.cover(club, membership.canAccessClub()),
 			club.getField(),
 			membership.status().name(),
-			null,
+			departmentName(membership),
 			clubAccess.accessOf(club.getId(), membership.accountId()).positionTitles(),
 			membershipQuery.countRoster(club.getId()),
 			club.getStatus().name());
+	}
+
+	private String departmentName(MembershipView membership) {
+		if (membership.mainDepartmentId() == null) {
+			return null;
+		}
+		return departmentQuery.find(membership.clubId(), membership.mainDepartmentId())
+			.map(DepartmentView::name)
+			.orElse(null);
 	}
 
 }

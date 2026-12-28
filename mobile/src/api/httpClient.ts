@@ -1,4 +1,5 @@
-import { ApiError, type ProblemDetail } from './apiError'
+import { Platform } from 'react-native'
+import { ApiError, parseProblem } from './apiError'
 import { API_BASE_URL, USE_MOCK } from './config'
 import { cookieStore } from './cookieStore'
 import { mockDispatch } from './mocks/mockRouter'
@@ -11,11 +12,30 @@ export interface RequestOptions {
   signal?: AbortSignal
 }
 
+export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+
+/** Phần của phản hồi mà mọi đường gọi mạng (fetch, tải tệp lên) đều có. */
+export interface RawResponse {
+  status: number
+  body: string
+}
+
+export const ACCEPT_HEADER = 'application/json, application/problem+json'
+
+/** Android không tự ngắt khi server không trả lời (sai địa chỉ IP, tường lửa chặn), app sẽ đứng mãi ở màn chờ. */
+const REQUEST_TIMEOUT_MS = 20_000
+
 let unauthorizedHandler: (() => void) | null = null
 
 /** Đăng ký callback tự đẩy về màn Đăng nhập khi phiên bị 401 (khi nối Backend thật). */
 export function registerUnauthorizedHandler(handler: (() => void) | null): void {
   unauthorizedHandler = handler
+}
+
+/** Phiên không còn dùng được: dọn cookie phiên rồi báo cho ứng dụng. 401 của `/auth/...` là sai mật khẩu, không phải hết phiên. */
+export async function handleUnauthorized(path: string): Promise<void> {
+  await cookieStore.clearSession()
+  if (!path.startsWith('/auth/')) unauthorizedHandler?.()
 }
 
 function buildQuery(query?: QueryParams): string {
@@ -31,55 +51,69 @@ function buildQuery(query?: QueryParams): string {
   return parts.length > 0 ? `?${parts.join('&')}` : ''
 }
 
-async function request<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown, options: RequestOptions = {}): Promise<T> {
-  const fullPath = `${path}${buildQuery(options.query)}`
-
-  if (USE_MOCK) {
-    return mockDispatch<T>(method, fullPath, body)
-  }
-
+export async function sendRequest(method: Method, fullPath: string, body: unknown, signal?: AbortSignal): Promise<RawResponse> {
   const isFormData = typeof FormData !== 'undefined' && body instanceof FormData
-  const cookieHeaders = await cookieStore.getRequestHeaders(method)
   const headers: Record<string, string> = {
-    Accept: 'application/json, application/problem+json',
-    ...cookieHeaders,
+    Accept: ACCEPT_HEADER,
+    ...(await cookieStore.getRequestHeaders(method)),
     ...(body !== undefined && !isFormData ? { 'Content-Type': 'application/json' } : {}),
   }
-
-  let response: Response
+  const controller = new AbortController()
+  const abort = () => controller.abort()
+  const timer = setTimeout(abort, REQUEST_TIMEOUT_MS)
+  if (signal?.aborted) abort()
+  signal?.addEventListener('abort', abort)
   try {
-    response = await fetch(`${API_BASE_URL}${fullPath}`, {
+    const response = await fetch(`${API_BASE_URL}${fullPath}`, {
       method,
       headers,
-      credentials: 'include',
+      // Trên điện thoại, kho cookie của hệ điều hành sẽ ghi đè header Cookie của ta. Tắt đi để chỉ còn cookieStore giữ phiên.
+      credentials: Platform.OS === 'web' ? 'include' : 'omit',
       body: body === undefined ? undefined : isFormData ? (body as FormData) : JSON.stringify(body),
-      signal: options.signal,
+      signal: controller.signal,
     })
+    await cookieStore.captureFromResponse(response.headers)
+    return { status: response.status, body: response.status === 204 ? '' : await response.text() }
+  } catch (error) {
+    // Người dùng rời màn hình nên request bị hủy, không phải mất mạng.
+    if (signal?.aborted) throw error
+    throw new ApiError(0)
+  } finally {
+    clearTimeout(timer)
+    signal?.removeEventListener('abort', abort)
+  }
+}
+
+/**
+ * Gửi một request ghi dữ liệu. Mã CSRF có thể đã đổi (đăng nhập ở nơi khác, máy chủ khởi động lại),
+ * nên khi bị chặn thì xin mã mới bằng một lượt GET rồi gửi lại đúng một lần.
+ */
+export async function withCsrfRetry(attempt: () => Promise<RawResponse>): Promise<RawResponse> {
+  const first = await attempt()
+  if (first.status !== 403 || parseProblem(first.body).code !== 'CSRF') return first
+  await cookieStore.forgetXsrf()
+  await sendRequest('GET', '/me', undefined)
+  return attempt()
+}
+
+/** Đổi phản hồi thô thành dữ liệu, hoặc ném ApiError kèm lý do máy chủ trả về. */
+export async function readResponse<T>(path: string, response: RawResponse): Promise<T> {
+  if (response.status === 401) await handleUnauthorized(path)
+  if (response.status < 200 || response.status >= 300) throw new ApiError(response.status, parseProblem(response.body))
+  if (!response.body) return undefined as T
+  try {
+    return JSON.parse(response.body) as T
   } catch {
+    // Mã 200 mà không phải JSON thường là trang đăng nhập của Wi-Fi công cộng, tức là chưa tới được máy chủ.
     throw new ApiError(0)
   }
+}
 
-  await cookieStore.captureFromResponse(response.headers)
-
-  if (response.status === 401) {
-    await cookieStore.clear()
-    if (!path.startsWith('/auth/login') && !path.startsWith('/auth/me') && !path.startsWith('/auth/logout')) {
-      unauthorizedHandler?.()
-    }
-  }
-
-  if (response.status === 204) {
-    return undefined as T
-  }
-
-  const text = await response.text()
-  const json = text ? (JSON.parse(text) as unknown) : undefined
-
-  if (!response.ok) {
-    throw new ApiError(response.status, (json && typeof json === 'object' ? json : {}) as ProblemDetail)
-  }
-
-  return json as T
+async function request<T>(method: Method, path: string, body?: unknown, options: RequestOptions = {}): Promise<T> {
+  const fullPath = `${path}${buildQuery(options.query)}`
+  if (USE_MOCK) return mockDispatch<T>(method, fullPath, body)
+  const attempt = () => sendRequest(method, fullPath, body, options.signal)
+  return readResponse<T>(path, method === 'GET' ? await attempt() : await withCsrfRetry(attempt))
 }
 
 /** Lớp gọi mạng duy nhất của ứng dụng mobile (tự động rẽ mock / BE thật theo EXPO_PUBLIC_USE_MOCK). */

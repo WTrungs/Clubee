@@ -1,12 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
 import { useRouter } from 'expo-router'
-import { Bell, ChevronDown, Moon, Sun } from 'lucide-react-native'
+import { Bell, ChevronDown } from 'lucide-react-native'
 import { useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { ClubSwitcherSheet } from '@/features/club/view/ClubSwitcherSheet'
 import { useSession } from '@/features/club/viewModel/ClubContext'
 import { notificationRepository } from '@/features/notification/model/notificationRepository'
 import { useAppTheme } from '@/shared/theme/ThemeProvider'
+import { ThemeToggle } from './ThemeToggle'
 
 /**
  * Thanh đầu trang cố định (IF-01, FR-ACC-06):
@@ -15,7 +16,7 @@ import { useAppTheme } from '@/shared/theme/ThemeProvider'
  */
 export function ClubBannerHeader({ title }: { title?: string }) {
   const { user, activeWorkspace } = useSession()
-  const { colors, isDark, toggleTheme } = useAppTheme()
+  const { colors } = useAppTheme()
   const router = useRouter()
   const [switcherOpen, setSwitcherOpen] = useState(false)
 
@@ -98,21 +99,7 @@ export function ClubBannerHeader({ title }: { title?: string }) {
         </Pressable>
 
         <View className="flex-row items-center gap-1.5">
-          <Pressable
-            onPress={toggleTheme}
-            accessibilityRole="button"
-            accessibilityLabel={isDark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
-            style={{
-              width: 40,
-              height: 40,
-              borderRadius: 12,
-              backgroundColor: colors.muted,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            {isDark ? <Sun size={18} color={colors.foreground} /> : <Moon size={18} color={colors.foreground} />}
-          </Pressable>
+          <ThemeToggle />
           <Pressable
             onPress={() => router.push('/notifications')}
             accessibilityRole="button"

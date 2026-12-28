@@ -19,26 +19,24 @@ const ThemeContext = createContext<ThemeContextValue | null>(null)
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const system = useSystemColorScheme()
   const { setColorScheme } = useNativeWindColorScheme()
-  const [mode, setModeState] = useState<ThemeMode>(system === 'dark' ? 'dark' : 'light')
+  const [chosen, setChosen] = useState<ThemeMode | null>(null)
+  // Chưa tự chọn thì luôn theo máy, kể cả khi máy đổi sáng/tối lúc ứng dụng đang mở.
+  const mode: ThemeMode = chosen ?? (system === 'dark' ? 'dark' : 'light')
 
   useEffect(() => {
     void SecureStore.getItemAsync(THEME_STORAGE_KEY)
       .then((saved) => {
-        if (saved === 'light' || saved === 'dark') {
-          setModeState(saved)
-          setColorScheme(saved)
-        } else {
-          setColorScheme(system === 'dark' ? 'dark' : 'light')
-        }
+        if (saved === 'light' || saved === 'dark') setChosen((current) => current ?? saved)
       })
-      .catch(() => {
-        setColorScheme(system === 'dark' ? 'dark' : 'light')
-      })
-  }, [setColorScheme, system])
+      .catch(() => {})
+  }, [])
+
+  useEffect(() => {
+    setColorScheme(chosen ?? 'system')
+  }, [chosen, setColorScheme])
 
   const setMode = (next: ThemeMode) => {
-    setModeState(next)
-    setColorScheme(next)
+    setChosen(next)
     void SecureStore.setItemAsync(THEME_STORAGE_KEY, next).catch(() => {})
   }
 

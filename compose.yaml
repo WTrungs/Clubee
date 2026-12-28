@@ -42,6 +42,13 @@ services:
       MAIL_HOST: mailpit
       MAIL_PORT: 1025
       S3_ENDPOINT: http://seaweedfs:8333
+    depends_on:
+      postgres:
+        condition: service_healthy
+      seaweedfs:
+        condition: service_started
+      mailpit:
+        condition: service_started
     volumes:
       - server-m2:/root/.m2
     healthcheck:

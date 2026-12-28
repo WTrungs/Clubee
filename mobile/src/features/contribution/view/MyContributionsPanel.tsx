@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Award } from 'lucide-react-native'
 import { useState } from 'react'
 import { Text, View } from 'react-native'
-import { ApiError } from '@/api/apiError'
+import { ApiError, blockingError } from '@/api/apiError'
 import { useSession } from '@/features/club/viewModel/ClubContext'
 import { PeriodPicker, PeriodPlaceholder } from '@/features/report/view/PeriodPicker'
 import { usePeriodFilter } from '@/features/report/viewModel/usePeriodFilter'
@@ -37,7 +37,7 @@ export function MyContributionsPanel({ clubId }: { clubId: string }) {
     </FilterBar>
     {!period ? <PeriodPlaceholder filter={periodFilter} /> : list.isPending ? <LoadingBlock /> : list.error instanceof ApiError && list.error.status === 404
         ? <Text className="font-sans text-sm" style={{ color: colors.mutedForeground }}>Chức năng điểm đóng góp chưa sẵn sàng trên máy chủ.</Text>
-        : list.error ? <ErrorState error={list.error} onRetry={() => { void list.refetch() }} /> : list.data ? <>
+        : blockingError(list) ? <ErrorState error={list.error} onRetry={() => { void list.refetch() }} /> : list.data ? <>
       <Card className="gap-1"><Text className="font-sans text-sm" style={{ color: colors.mutedForeground }}>Tổng điểm ({periodFilter.label})</Text><Text className="font-bold text-3xl" style={{ color: colors.primary }}>{list.data.total}</Text>{list.data.bySource.map((row) => <Text key={row.source} className="font-medium text-sm" style={{ color: colors.foreground }}>{sources[row.source]}: {row.points} điểm ({row.count} bản ghi)</Text>)}</Card>
       {rows.length === 0 && <EmptyState icon={Award} title="Không có điểm phù hợp" description="Thử đổi kỳ hoặc bộ lọc; CLB cũng có thể chưa bật quy tắc tính điểm." />}
       {rows.slice(page * 10, (page + 1) * 10).map((entry) => <Card key={entry.id} className="gap-2"><Badge label={sources[entry.source]} tone={entry.points < 0 ? 'warning' : 'success'} /><Text className="font-bold text-base" style={{ color: colors.foreground }}>{entry.refLabel || entry.detail}</Text>{Boolean(entry.refLabel && entry.detail && entry.refLabel !== entry.detail) && <Text className="font-sans text-sm" style={{ color: colors.foreground }}>{entry.detail}</Text>}<Text className="font-bold text-xl" style={{ color: entry.points < 0 ? colors.status.danger.fg : colors.status.success.fg }}>{entry.points > 0 ? '+' : ''}{entry.points} điểm</Text><Text className="font-sans text-xs" style={{ color: colors.mutedForeground }}>{formatDateTime(entry.at)}</Text>{Boolean(entry.reason) && <Text className="font-sans text-sm" style={{ color: colors.foreground }}>Lý do: {entry.reason}</Text>}{entry.adjustedBy && <Text className="font-sans text-sm" style={{ color: colors.mutedForeground }}>Điều chỉnh bởi {entry.adjustedBy.fullName}</Text>}</Card>)}

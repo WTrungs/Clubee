@@ -28,6 +28,14 @@ export type ParsedAttendancePayload =
   | { ok: true; activity: AttendanceActivityRef; code: string; day: string | null }
   | { ok: false; message: string }
 
+function decodePart(value: string): string | null {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return null
+  }
+}
+
 /** Đọc nội dung mã QR điểm danh `clubee://attendance?type&club&id&code[&day]` (FR-ATT-05, FR-ATT-06). */
 export function parseAttendancePayload(text: string): ParsedAttendancePayload {
   const invalid = { ok: false as const, message: 'Đây không phải mã điểm danh Clubee.' }
@@ -39,8 +47,10 @@ export function parseAttendancePayload(text: string): ParsedAttendancePayload {
     if (!part) continue
     const idx = part.indexOf('=')
     if (idx === -1) continue
-    const key = decodeURIComponent(part.slice(0, idx))
-    const val = decodeURIComponent(part.slice(idx + 1).replace(/\+/g, ' '))
+    const key = decodePart(part.slice(0, idx))
+    const val = decodePart(part.slice(idx + 1).replace(/\+/g, ' '))
+    // Mã QR lạ có thể chứa ký tự % hỏng.
+    if (key === null || val === null) return invalid
     params.set(key, val)
   }
   const type = params.get('type')

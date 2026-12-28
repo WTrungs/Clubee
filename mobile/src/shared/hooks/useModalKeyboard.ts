@@ -1,5 +1,5 @@
-import { useCallback, useState } from 'react'
-import { Platform, useWindowDimensions, type LayoutChangeEvent } from 'react-native'
+import { useCallback, useEffect, useState } from 'react'
+import { Keyboard, Platform, useWindowDimensions, type LayoutChangeEvent } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { modalKeyboardOffset, trackModalFrame, type ModalFrame } from '@/shared/lib/modalKeyboard'
 import { useKeyboardHeight } from './useKeyboardHeight'
@@ -15,11 +15,16 @@ interface ModalKeyboard {
 }
 
 /** Tránh bàn phím cho nội dung trong Modal, đúng cả khi Android tự thu nhỏ khung lẫn khi không. */
-export function useModalKeyboard(): ModalKeyboard {
+export function useModalKeyboard(open: boolean): ModalKeyboard {
   const insets = useSafeAreaInsets()
   const { height: windowHeight } = useWindowDimensions()
   const keyboardHeight = useKeyboardHeight()
   const [frame, setFrame] = useState<ModalFrame | null>(null)
+
+  // Bàn phím của màn hình nền còn mở lúc này sẽ làm đo sai chiều cao hộp thoại.
+  useEffect(() => {
+    if (open) Keyboard.dismiss()
+  }, [open])
 
   const onLayout = useCallback((event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout

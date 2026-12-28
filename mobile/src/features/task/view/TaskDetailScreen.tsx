@@ -2,13 +2,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocalSearchParams } from 'expo-router'
 import { useRef, useState } from 'react'
 import { Text, TouchableOpacity, View } from 'react-native'
-import { ApiError, getErrorMessage, isConflict, isForbidden } from '@/api/apiError'
+import { ApiError, blockingError, getErrorMessage, isConflict, isForbidden } from '@/api/apiError'
 import { USE_MOCK } from '@/api/config'
 import type { FileRef, PickedFile } from '@/api/commonTypes'
 import { firstRouteParam } from '@/shared/lib/firstRouteParam'
 import { useSession } from '@/features/club/viewModel/ClubContext'
 import { formatDateTime } from '@/shared/format/formatDate'
-import { formatFileSize, resolveAllowedMimeType, validateUploadFile } from '@/shared/lib/validateUploadFile'
+import { formatFileSize, validateUploadFile } from '@/shared/lib/validateUploadFile'
 import { useAppTheme } from '@/shared/theme/ThemeProvider'
 import { Badge } from '@/shared/ui/Badge'
 import { BottomSheet } from '@/shared/ui/BottomSheet'
@@ -18,12 +18,20 @@ import { ConfirmDialog } from '@/shared/ui/Dialogs'
 import { FilePickerButton } from '@/shared/ui/FilePickerButton'
 import { FormAlert, FormField, Input } from '@/shared/ui/Input'
 import { ScreenContainer } from '@/shared/ui/ScreenContainer'
-import { ErrorState, LoadingBlock } from '@/shared/ui/StateViews'
+import { ErrorState, LoadingBlock, RefreshNotice } from '@/shared/ui/StateViews'
 import { useToast } from '@/shared/ui/ToastProvider'
 import { taskRepository } from '../model/taskRepository'
 import { saveTaskAttachment } from '../viewModel/saveTaskAttachment'
 import type { TaskComment } from '../model/taskTypes'
 import { taskPriorities, taskStatuses } from '../viewModel/taskDisplay'
+
+/** Giới hạn ghi chú nộp kết quả của máy chủ. */
+const NOTE_MAX = 3000
+
+/** Mất mạng thì giữ tệp đã tải để gửi lại; máy chủ từ chối thì tệp đó có thể không còn dùng được, lần sau tải mới. */
+function forgetRejectedUploads(error: unknown, uploaded: Map<string, string>) {
+  if (!(error instanceof ApiError) || error.status !== 0) uploaded.clear()
+}
 
 function FileNames({ files, onDownload, downloading }: {
   files: FileRef[]
@@ -63,7 +71,7 @@ function TaskContent({ clubId, id }: { clubId: string; id: string }) {
   const { user } = useSession(), { colors } = useAppTheme(), cache = useQueryClient(), toast = useToast()
   const key = ['member', 'tasks', 'detail', user?.id, clubId, id], commentKey = ['member', 'tasks', 'comments', user?.id, clubId, id]
   const detail = useQuery({ queryKey: key, queryFn: () => taskRepository.get(clubId, id), enabled: Boolean(user && clubId && id), refetchInterval: 30000 })
-  const comments = useQuery({ queryKey: commentKey, queryFn: () => taskRepository.comments(clubId, id), enabled: Boolean(detail.data && !detail.error), refetchInterval: 30000 })
+  const comments = useQuery({ queryKey: commentKey, queryFn: () => taskRepository.comments(clubId, id), enabled: Boolean(detail.data && !blockingError(detail)), refetchInterval: 30000 })
   const [submitOpen, setSubmitOpen] = useState(false), [note, setNote] = useState(''), [files, setFiles] = useState<PickedFile[]>([]), [formError, setFormError] = useState<string | null>(null)
   const [commentBody, setCommentBody] = useState(''), [commentFiles, setCommentFiles] = useState<PickedFile[]>([]), [commentError, setCommentError] = useState<string | null>(null), [hiding, setHiding] = useState<TaskComment | null>(null)
   const [conflict, setConflict] = useState(false)
@@ -74,10 +82,9 @@ function TaskContent({ clubId, id }: { clubId: string; id: string }) {
     for (const file of picked) {
       let idForFile = uploaded.get(file.uri)
       if (!idForFile) {
-        const mimeType = file.mimeType === 'application/octet-stream' ? resolveAllowedMimeType(file.name) : file.mimeType
-        const valid = validateUploadFile({ ...file, size: file.size === 0 ? undefined : file.size, mimeType })
+        const valid = validateUploadFile({ ...file, size: file.size === 0 ? undefined : file.size })
         if (!valid.ok) throw new ApiError(422, { detail: valid.message, code: 'INVALID_FILE' })
-        idForFile = (await taskRepository.upload(clubId, id, { ...file, mimeType: mimeType ?? file.mimeType })).id
+        idForFile = (await taskRepository.upload(clubId, id, file)).id
         uploaded.set(file.uri, idForFile)
       }
       ids.add(idForFile)
@@ -105,6 +112,7 @@ function TaskContent({ clubId, id }: { clubId: string; id: string }) {
       toast.success(action === 'START' ? 'Đã bắt đầu công việc.' : 'Đã nộp kết quả, chờ người giao nghiệm thu.')
     },
     onError: (error, action) => {
+      forgetRejectedUploads(error, submitUploads.current)
       const stale = isConflict(error)
       const forbidden = isForbidden(error)
       setConflict(stale)
@@ -120,7 +128,7 @@ function TaskContent({ clubId, id }: { clubId: string; id: string }) {
   const addComment = useMutation({
     mutationFn: async () => taskRepository.comment(clubId, id, commentBody.trim(), await uploadFiles(commentFiles, commentUploads.current)),
     onSuccess: async () => { commentUploads.current.clear(); setCommentBody(''); setCommentFiles([]); setCommentError(null); await cache.invalidateQueries({ queryKey: commentKey }); toast.success('Đã gửi bình luận.') },
-    onError: (error) => { setCommentError(getErrorMessage(error)); void refresh() },
+    onError: (error) => { forgetRejectedUploads(error, commentUploads.current); setCommentError(getErrorMessage(error)); void refresh() },
   })
   const hideComment = useMutation({
     mutationFn: (comment: TaskComment) => taskRepository.hideComment(clubId, id, comment.id),
@@ -148,13 +156,14 @@ function TaskContent({ clubId, id }: { clubId: string; id: string }) {
   }
   const roleMessage = task?.readOnlyReason ?? roleHint
   return <ScreenContainer keyboard edges={['left', 'right', 'bottom']} refreshing={detail.isRefetching} onRefresh={() => { void refresh() }}>
-    {detail.isPending ? <LoadingBlock /> : detail.error ? <ErrorState error={detail.error} onRetry={() => { void detail.refetch() }} /> : task ? <View className="gap-4 pb-4">
+    {detail.isPending ? <LoadingBlock /> : blockingError(detail) ? <ErrorState error={detail.error} onRetry={() => { void detail.refetch() }} /> : task ? <View className="gap-4 pb-4">
+      <RefreshNotice query={detail} />
       {conflict && <FormAlert message="Dữ liệu vừa thay đổi. Đã tải lại bản mới nhất; kiểm tra nội dung rồi thao tác lại." />}
       <Card className="gap-3">
         <View className="flex-row flex-wrap gap-2"><Badge label={taskStatuses[task.status].label} tone={taskStatuses[task.status].tone} /><Badge label={taskPriorities[task.priority].label} tone={taskPriorities[task.priority].tone} />{task.overdue && <Badge label="Quá hạn" tone="danger" />}</View>
         <Text className="font-bold text-xl" style={{ color: colors.foreground }}>{task.title}</Text>
         <Text className="font-medium text-sm" style={{ color: colors.primary }}>{task.clubName}, {task.scope.name}</Text>
-        {Boolean(task.scope.eventName) && <Text className="font-sans text-xs" style={{ color: colors.mutedForeground }}>{task.scope.eventName}</Text>}
+        {Boolean(task.scope.eventName) && task.scope.eventName !== task.scope.name && <Text className="font-sans text-xs" style={{ color: colors.mutedForeground }}>{task.scope.eventName}</Text>}
         <Text className="font-sans text-sm leading-6" style={{ color: colors.foreground }}>{task.description}</Text>
         <Text className="font-sans text-sm" style={{ color: colors.foreground }}>Hạn: {formatDateTime(task.dueAt)}{'\n'}Người giao: {task.assigner.fullName}{'\n'}Người chính: {task.owner.fullName}{'\n'}Phối hợp: {task.collaborators.map((p) => p.fullName).join(', ') || 'Không có'}</Text>
         {Boolean(roleMessage) && <Text className="font-medium text-sm" style={{ color: colors.mutedForeground }}>{roleMessage}</Text>}
@@ -163,10 +172,10 @@ function TaskContent({ clubId, id }: { clubId: string; id: string }) {
       </Card>
       {Boolean(task.reviewComment) && <Card className="gap-2"><Text className="font-bold text-sm" style={{ color: colors.status.warning.fg }}>Nhận xét nghiệm thu</Text><Text className="font-sans text-sm" style={{ color: colors.foreground }}>{task.reviewComment}</Text></Card>}
       {Boolean(task.cancelReason) && <FormAlert message={task.cancelReason} />}
-      {task.submission && <Card className="gap-2"><Text className="font-bold text-base" style={{ color: colors.foreground }}>Kết quả đã nộp</Text><Text className="font-sans text-xs" style={{ color: colors.mutedForeground }}>{formatDateTime(task.submission.submittedAt)}</Text><Text className="font-sans text-sm" style={{ color: colors.foreground }}>{task.submission.note}</Text><FileNames files={task.submission.attachments} onDownload={downloadFile} downloading={download.isPending} /></Card>}
+      {task.submission && <Card className="gap-2"><Text className="font-bold text-base" style={{ color: colors.foreground }}>Kết quả đã nộp</Text><Text className="font-sans text-xs" style={{ color: colors.mutedForeground }}>{formatDateTime(task.submission.submittedAt)}</Text>{Boolean(task.submission.note) && <Text className="font-sans text-sm" style={{ color: colors.foreground }}>{task.submission.note}</Text>}<FileNames files={task.submission.attachments} onDownload={downloadFile} downloading={download.isPending} /></Card>}
       <Card className="gap-3">
         <Text className="font-bold text-base" style={{ color: colors.foreground }}>Bình luận</Text>
-        {comments.isPending ? <LoadingBlock /> : comments.error ? <ErrorState error={comments.error} onRetry={() => { void comments.refetch() }} /> : <>
+        {comments.isPending ? <LoadingBlock /> : blockingError(comments) ? <ErrorState error={comments.error} onRetry={() => { void comments.refetch() }} /> : <>
           {comments.data?.comments.length === 0 && <Text className="font-sans text-sm" style={{ color: colors.mutedForeground }}>Chưa có bình luận.</Text>}
           {comments.data?.comments.map((c) => <View key={c.id} className="gap-2 rounded-xl p-3" style={{ backgroundColor: colors.muted }}>
             <Text className="font-semibold text-sm" style={{ color: colors.foreground }}>{c.author.fullName}</Text><Text className="font-sans text-xs" style={{ color: colors.mutedForeground }}>{formatDateTime(c.createdAt)}</Text>
@@ -187,7 +196,7 @@ function TaskContent({ clubId, id }: { clubId: string; id: string }) {
       </Card>
     </View> : null}
     <BottomSheet open={submitOpen} onClose={() => { if (!pending) setSubmitOpen(false) }} title="Nộp kết quả công việc" description="Nhập ghi chú hoặc đính kèm ít nhất một tệp kết quả." footer={<Button loading={pending} onPress={() => { if (!note.trim() && files.length === 0) { setFormError('Nhập ghi chú hoặc đính kèm ít nhất một tệp.'); return }; setFormError(null); mutation.mutate('SUBMIT') }}>Nộp kết quả</Button>}>
-      <View className="gap-4"><FormField label="Ghi chú kết quả"><Input multiline value={note} onChangeText={setNote} maxLength={2000} editable={!pending} placeholder="Mô tả kết quả hoặc đường dẫn sản phẩm…" /></FormField><FilePickerButton files={files} onChange={setFiles} disabled={pending} /><FormAlert message={formError} /></View>
+      <View className="gap-4"><FormField label="Ghi chú kết quả"><Input multiline value={note} onChangeText={setNote} maxLength={NOTE_MAX} editable={!pending} placeholder="Mô tả kết quả hoặc đường dẫn sản phẩm…" /></FormField><FilePickerButton files={files} onChange={setFiles} disabled={pending} /><FormAlert message={formError} /></View>
     </BottomSheet>
     <ConfirmDialog open={hiding !== null} onClose={() => { if (!hideComment.isPending) setHiding(null) }} title="Ẩn bình luận?" description="Nội dung và tệp không còn hiển thị; dữ liệu lịch sử vẫn được giữ." confirmLabel="Ẩn bình luận" pending={hideComment.isPending} onConfirm={() => { if (hiding) hideComment.mutate(hiding) }} />
   </ScreenContainer>
