@@ -6,6 +6,7 @@ import { REASON_MAX, REASON_MIN } from '@/shared/lib/reasonRules'
 import { useAppTheme } from '@/shared/theme/ThemeProvider'
 import { Button, type ButtonVariant } from './Button'
 import { FormField, Input } from './Input'
+import { ToastViewport } from './ToastProvider'
 
 interface ConfirmDialogProps {
   open: boolean
@@ -167,6 +168,7 @@ export function ReasonDialog({
             </View>
           </ScrollView>
         </View>
+        <ToastViewport active={open} />
       </View>
     </Modal>
   )
