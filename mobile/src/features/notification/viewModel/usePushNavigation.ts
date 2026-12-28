@@ -29,7 +29,11 @@ export function usePushNavigation(): void {
     const openTarget = async (response: Notifications.NotificationResponse | null) => {
       if (!active || !response || !passGate(response)) return
       // Xóa lượt bấm đã xử lý, nếu không lần mở app hoặc đăng nhập sau sẽ nhảy lại màn hình cũ.
-      void Notifications.clearLastNotificationResponseAsync().catch(() => {})
+      try {
+        Notifications.clearLastNotificationResponse()
+      } catch {
+        // Máy không hỗ trợ xóa thì vẫn mở màn hình đích.
+      }
       const data = response.notification.request.content.data as { target?: NotificationTarget } | undefined
       const access = await checkFreshNotificationAccess(data?.target ?? null, userRef.current, refreshSession)
       if (!active) return
