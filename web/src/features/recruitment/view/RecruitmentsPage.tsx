@@ -50,7 +50,7 @@ export function RecruitmentsPage() {
                     <span className="flex flex-wrap items-start justify-between gap-2">
                       <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">{row.name}</span>
                       <span className="flex flex-wrap gap-1.5">
-                        <PendingBadge count={row.actionCount} />
+                        {row.actionCount !== null && <PendingBadge count={row.actionCount} />}
                         <Badge tone={status.tone}>
                           {status.label}
                         </Badge>
@@ -59,7 +59,7 @@ export function RecruitmentsPage() {
                     <span className="text-sm text-muted-foreground">{recruitmentPeriod(row)}</span>
                     <span className="mt-auto flex items-center justify-between gap-2 text-sm">
                       <span>
-                        Chỉ tiêu {row.quotaTotal} - {row.roundCount} vòng - {row.applicationCount} đơn
+                        Chỉ tiêu {row.quotaTotal} - {row.roundCount} vòng - {row.applicationCount === null ? 'Chưa có dữ liệu đơn ứng tuyển' : `${row.applicationCount} đơn`}
                       </span>
                       <ArrowRight aria-hidden className="size-4 text-muted-foreground" />
                     </span>

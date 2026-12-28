@@ -13617,8 +13617,8 @@ components:
         status: { $ref: '#/components/schemas/RecruitmentStatus' }
         quotaTotal: { type: integer }
         roundCount: { type: integer }
-        applicationCount: { type: integer }
-        actionCount: { type: integer, minimum: 0, description: 'Số đơn ứng tuyển của đợt đang chờ người gọi xét.' }
+        applicationCount: { type: [integer, 'null'], minimum: 0, description: 'Số đơn ứng tuyển; null khi chưa có nguồn dữ liệu đơn thực tế.' }
+        actionCount: { type: [integer, 'null'], minimum: 0, description: 'Số đơn ứng tuyển của đợt đang chờ người gọi xét; null khi chưa có nguồn dữ liệu thực tế.' }
     RecruitmentDetail:
       allOf:
         - $ref: '#/components/schemas/RecruitmentSummary'

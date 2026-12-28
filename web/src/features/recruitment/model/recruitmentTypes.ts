@@ -32,8 +32,8 @@ export interface RecruitmentSummary {
   status: RecruitmentStatus
   quotaTotal: number
   roundCount: number
-  applicationCount: number
-  actionCount: number
+  applicationCount: number | null
+  actionCount: number | null
 }
 
 export interface RecruitmentDetail extends RecruitmentSummary {

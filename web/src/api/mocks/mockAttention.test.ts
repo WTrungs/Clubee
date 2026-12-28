@@ -57,7 +57,8 @@ async function listedCounts(clubId: string) {
   }
 
   const recruitments = (await readOr(`${base}/recruitments`, emptyPage<RecruitmentSummary>())).content
-  for (const recruitment of recruitments.filter((row) => row.actionCount > 0)) {
+  expect(recruitments.every((row) => row.actionCount !== null), 'Mock có nguồn đơn đầy đủ phải trả số lượng thực tế').toBe(true)
+  for (const recruitment of recruitments.filter((row) => row.actionCount !== null && row.actionCount > 0)) {
     const rows = (await readOr(`${base}/recruitments/${recruitment.id}/applications`, emptyPage<ApplicationSummary>())).content
     expect(flagged(rows), `đơn ứng tuyển của ${recruitment.id}`).toBe(recruitment.actionCount)
   }
@@ -103,7 +104,7 @@ async function listedCounts(clubId: string) {
       tasks,
       assets: loans,
       finance: total(funds),
-      recruitments: total(recruitments),
+      recruitments: recruitments.reduce((sum, row) => sum + (row.actionCount ?? 0), 0),
       terms,
     },
   }
