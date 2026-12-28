@@ -10,6 +10,8 @@ public interface MembershipRecords {
 
 	Optional<MembershipRecord> find(UUID clubId, UUID membershipId);
 
+	Optional<UUID> accountOf(UUID clubId, UUID membershipId);
+
 	List<MembershipRecord> findByClub(UUID clubId, Set<MemberStatus> statuses);
 
 	List<MembershipRecord> findByPerson(UUID clubId, UUID accountId);

@@ -7,4 +7,6 @@ public interface ClubMembershipPolicyQuery {
 
 	Optional<ClubMembershipPolicy> find(UUID clubId);
 
+	Optional<ClubPublicInfo> findPublicInfo(UUID clubId, boolean member);
+
 }

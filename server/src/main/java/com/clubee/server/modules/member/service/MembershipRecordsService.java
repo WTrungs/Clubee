@@ -43,6 +43,11 @@ class MembershipRecordsService implements MembershipRecords {
 	}
 
 	@Override
+	public Optional<UUID> accountOf(UUID clubId, UUID membershipId) {
+		return memberships.findAccountId(clubId, membershipId);
+	}
+
+	@Override
 	public List<MembershipRecord> findByClub(UUID clubId, Set<MemberStatus> statuses) {
 		return statuses.isEmpty() ? List.of() : toRecords(memberships.findByClubIdAndStatusIn(clubId, statuses));
 	}
@@ -110,7 +115,7 @@ class MembershipRecordsService implements MembershipRecords {
 			membership.getStatus(), membership.getJoinedOn(), membership.getLeftOn(), membership.getMainDepartmentId(),
 			membership.getIntroduction(), membership.getRequestedAt(), membership.getDisplayTitle(),
 			membership.getInternalNote(), membership.getExitKind(), membership.getLeaveReason(),
-			membership.getVersion());
+			membership.getInvitationId(), membership.getVersion());
 	}
 
 	private static List<MembershipRecord> toRecords(List<Membership> rows) {

@@ -18,6 +18,7 @@ public record MembershipRecord(
 	String internalNote,
 	MembershipExit exitKind,
 	String leaveReason,
+	UUID invitationId,
 	long version) {
 
 	public boolean hasJoined() {

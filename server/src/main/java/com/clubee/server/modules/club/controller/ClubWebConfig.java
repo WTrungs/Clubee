@@ -14,7 +14,7 @@ public class ClubWebConfig implements WebMvcConfigurer {
 	@Override
 	public void addInterceptors(InterceptorRegistry registry) {
 		registry.addInterceptor(adminAccountInterceptor)
-			.addPathPatterns("/api/v1/clubs", "/api/v1/clubs/**");
+			.addPathPatterns("/api/v1/clubs", "/api/v1/clubs/**", "/api/v1/invitations/**");
 	}
 
 }

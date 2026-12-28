@@ -36,8 +36,9 @@ class MembershipLedgerService implements MembershipLedger {
 	private final MembershipJournal journal;
 
 	@Override
-	public MembershipRecord request(UUID clubId, UUID accountId, String introduction, Instant at) {
-		Membership membership = memberships.saveAndFlush(Membership.request(clubId, accountId, introduction, at));
+	public MembershipRecord request(UUID clubId, UUID accountId, String introduction, UUID invitationId, Instant at) {
+		Membership membership = memberships
+			.saveAndFlush(Membership.request(clubId, accountId, introduction, invitationId, at));
 		journal.statusChanged(membership, null, accountId, null, at);
 		return MembershipRecordsService.toRecord(membership);
 	}

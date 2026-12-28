@@ -6,6 +6,7 @@ import com.clubee.server.modules.audit.api.AuditObjectType;
 import com.clubee.server.modules.audit.api.AuditRecord;
 import com.clubee.server.modules.audit.api.AuditTrail;
 import com.clubee.server.modules.member.api.MemberInfoEntry;
+import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipRecord;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -30,6 +31,11 @@ class MemberAudit {
 			after.put(change.field().key(), change.to());
 		});
 		record(member, actorId, "UPDATE_MEMBER_INFO", before, after, null);
+	}
+
+	void statusChanged(MembershipRecord member, UUID actorId, MemberStatus from, String reason) {
+		record(member, actorId, "CHANGE_MEMBER_STATUS", from == null ? null : Map.of("status", from.name()),
+			Map.of("status", member.status().name()), reason);
 	}
 
 	void exported(RosterViewer viewer, long rows, String filters) {

@@ -115,7 +115,7 @@ class MemberActionsTest {
 
 	private static MembershipRecord member(UUID accountId, MemberStatus status) {
 		return new MembershipRecord(UUID.randomUUID(), CLUB, accountId, status,
-			status == MemberStatus.PENDING ? null : DAY, null, null, null, Instant.EPOCH, null, null, null, null, 0);
+			status == MemberStatus.PENDING ? null : DAY, null, null, null, Instant.EPOCH, null, null, null, null, null, 0);
 	}
 
 }

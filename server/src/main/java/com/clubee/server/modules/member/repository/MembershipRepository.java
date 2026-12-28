@@ -24,6 +24,9 @@ public interface MembershipRepository extends Repository<Membership, UUID> {
 
 	List<Membership> findByClubIdAndAccountIdInOrderByRequestedAtDesc(UUID clubId, Collection<UUID> accountIds);
 
+	@Query("select m.accountId from Membership m where m.clubId = :clubId and m.id = :id")
+	Optional<UUID> findAccountId(@Param("clubId") UUID clubId, @Param("id") UUID id);
+
 	@Query("""
 		select distinct extract(year from m.joinedOn) from Membership m
 		where m.clubId = :clubId and m.joinedOn is not null

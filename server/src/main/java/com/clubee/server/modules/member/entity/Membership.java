@@ -62,13 +62,18 @@ public class Membership extends BaseEntity {
 	@Column(name = "leave_reason", length = 500)
 	private String leaveReason;
 
+	@Column(name = "invitation_id", updatable = false)
+	private UUID invitationId;
+
 	public static Membership founder(UUID clubId, UUID accountId, LocalDate joinedOn) {
 		return of(clubId, accountId, MemberStatus.ACTIVE, joinedOn, null, null);
 	}
 
-	public static Membership request(UUID clubId, UUID accountId, String introduction, Instant requestedAt) {
+	public static Membership request(UUID clubId, UUID accountId, String introduction, UUID invitationId,
+		Instant requestedAt) {
 		Membership membership = of(clubId, accountId, MemberStatus.PENDING, null, null, null);
 		membership.introduction = introduction;
+		membership.invitationId = invitationId;
 		membership.requestedAt = requestedAt;
 		return membership;
 	}

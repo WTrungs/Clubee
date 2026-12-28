@@ -13,6 +13,8 @@ import com.clubee.server.modules.member.api.MembershipView;
 import com.clubee.server.modules.org.api.AccessScope;
 import com.clubee.server.modules.org.api.ClubAccess;
 import com.clubee.server.modules.org.api.Permission;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -36,8 +38,27 @@ class RosterGate {
 	}
 
 	RosterViewer enterForWrite(String clubId, UUID accountId) {
+		return enterForWrite(clubId, accountId, Set.of());
+	}
+
+	RosterViewer enterForWrite(String clubId, UUID accountId, Set<UUID> otherClubs) {
 		UUID id = QueryParams.uuid(clubId).orElseThrow(RosterGate::notMember);
+		Set<UUID> clubsToLock = new HashSet<>(otherClubs);
+		clubsToLock.add(id);
+		locks.acquireAll(clubsToLock);
+		return enter(id, accountId);
+	}
+
+	RosterViewer enterExisting(String clubId, UUID accountId) {
+		UUID id = clubIdOf(clubId);
+		requireClub(id);
+		return enter(id, accountId);
+	}
+
+	RosterViewer enterExistingForWrite(String clubId, UUID accountId) {
+		UUID id = clubIdOf(clubId);
 		locks.acquire(id);
+		requireClub(id);
 		return enter(id, accountId);
 	}
 
@@ -70,6 +91,20 @@ class RosterGate {
 			.filter(MembershipView::canAccessClub)
 			.orElseThrow(RosterGate::notMember);
 		return new RosterViewer(club, accountId, access.permissionsAt(clubId, accountId, AccessScope.club()));
+	}
+
+	private void requireClub(UUID clubId) {
+		if (clubs.find(clubId).isEmpty()) {
+			throw clubNotFound();
+		}
+	}
+
+	private static UUID clubIdOf(String clubId) {
+		return QueryParams.uuid(clubId).orElseThrow(RosterGate::clubNotFound);
+	}
+
+	static BusinessException clubNotFound() {
+		return new BusinessException(ErrorCode.CLUB_NOT_FOUND);
 	}
 
 	private static BusinessException notMember() {

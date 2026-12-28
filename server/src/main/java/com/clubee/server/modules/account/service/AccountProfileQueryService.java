@@ -6,6 +6,7 @@ import com.clubee.server.modules.account.entity.Account;
 import com.clubee.server.modules.account.repository.AccountRepository;
 import java.util.Collection;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +27,12 @@ class AccountProfileQueryService implements AccountProfileQuery {
 		}
 		return accounts.findByIdIn(accountIds).stream()
 			.collect(Collectors.toMap(Account::getId, AccountProfileQueryService::toProfile));
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public Optional<UUID> findIdByEmail(String email) {
+		return accounts.findByEmailIgnoreCase(email).map(Account::getId);
 	}
 
 	private static AccountProfile toProfile(Account account) {

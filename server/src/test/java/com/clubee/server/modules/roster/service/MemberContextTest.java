@@ -115,7 +115,7 @@ class MemberContextTest {
 
 	private static MembershipRecord member(UUID department, MemberStatus status) {
 		return new MembershipRecord(UUID.randomUUID(), CLUB, PERSON, status, DAY, null, department, null, Instant.EPOCH,
-			null, null, null, null, 0);
+			null, null, null, null, null, 0);
 	}
 
 }

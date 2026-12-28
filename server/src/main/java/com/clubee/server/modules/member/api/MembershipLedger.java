@@ -6,7 +6,8 @@ import java.util.UUID;
 
 public interface MembershipLedger {
 
-	MembershipRecord request(UUID clubId, UUID accountId, String introduction, Instant at);
+	MembershipRecord request(UUID clubId, UUID accountId, String introduction, UUID invitationId,
+		Instant at);
 
 	MembershipRecord approve(UUID membershipId, MemberStatus status, MainDepartment department, MembershipChange change);
 
