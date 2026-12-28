@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { Bell, BellRing, CheckCheck, ExternalLink, Pin, SlidersHorizontal } from 'lucide-react-native'
+import { Bell, ExternalLink, Pin } from 'lucide-react-native'
 import { useEffect, useState } from 'react'
-import { Pressable, ScrollView, Text, View } from 'react-native'
+import { Text, View } from 'react-native'
 import { getErrorMessage } from '@/api/apiError'
 import { useSession } from '@/features/club/viewModel/ClubContext'
 import { notificationRepository } from '@/features/notification/model/notificationRepository'
@@ -19,10 +19,21 @@ import { Badge } from '@/shared/ui/Badge'
 import { BottomSheet } from '@/shared/ui/BottomSheet'
 import { Button } from '@/shared/ui/Button'
 import { Card } from '@/shared/ui/Card'
-import { FilterChip, LoadMoreFooter, SearchInput } from '@/shared/ui/ListControls'
+import { FilterBar, FilterGroup, FilterSheet } from '@/shared/ui/FilterSheet'
+import { LoadMoreFooter, SearchInput } from '@/shared/ui/ListControls'
 import { ScreenContainer } from '@/shared/ui/ScreenContainer'
 import { EmptyState, ErrorState, LoadingBlock } from '@/shared/ui/StateViews'
 import { useToast } from '@/shared/ui/ToastProvider'
+
+const readOptions = [
+  { value: 'ALL', label: 'Tất cả' },
+  { value: 'UNREAD', label: 'Chưa đọc' },
+] as const
+
+const categoryOptions: Array<{ value: NotificationCategory | 'ALL'; label: string }> = [
+  { value: 'ALL', label: 'Tất cả loại' },
+  ...NOTIFICATION_CATEGORIES.map((value) => ({ value, label: notificationCategoryDisplay[value].label })),
+]
 
 /** FR-NOT-03 & FR-NOT-04: Hộp thông báo (lọc 10 loại, chưa đọc, tìm kiếm, phân trang, mở chi tiết kiểm quyền BR-SEC-02). */
 export default function NotificationsScreen() {
@@ -36,6 +47,7 @@ export default function NotificationsScreen() {
   const [keyword, setKeyword] = useState('')
   const [category, setCategory] = useState<NotificationCategory | undefined>(undefined)
   const [unreadOnly, setUnreadOnly] = useState(false)
+  const [filterOpen, setFilterOpen] = useState(false)
   const [page, setPage] = useState(0)
   const [openedId, setOpenedId] = useState<string | null>(openParam ?? null)
 
@@ -80,8 +92,8 @@ export default function NotificationsScreen() {
 
   const sendTestPush = async () => {
     const res = await triggerDemoPushNotification({
-      title: 'Clubee · Kết quả tuyển thành viên',
-      body: 'Bấm vào thông báo đẩy này để mở thẳng màn hình Đơn ứng tuyển của bạn (FR-NOT-04).',
+      title: 'Clubee: Kết quả tuyển thành viên',
+      body: 'Bấm vào thông báo đẩy này để mở thẳng màn hình Đơn ứng tuyển của bạn.',
       category: 'RECRUITMENT',
       target: { type: 'APPLICATION', clubId: null, id: 'rec-photo-2026' },
     })
@@ -94,6 +106,7 @@ export default function NotificationsScreen() {
 
   const rows = listQuery.data?.content ?? []
   const detail = detailQuery.data ?? null
+  const activeCount = (unreadOnly ? 1 : 0) + (category ? 1 : 0)
   const targetRoute = detail ? resolveNotificationRoute(detail.target) : null
 
   return (
@@ -103,73 +116,33 @@ export default function NotificationsScreen() {
       onRefresh={() => void listQuery.refetch()}
     >
       <View className="gap-3.5 pb-6">
-        <SearchInput
-          value={keyword}
-          onChangeText={(t) => {
-            setKeyword(t)
-            setPage(0)
-          }}
-          placeholder="Tìm theo tiêu đề, nội dung, CLB…"
-        />
-
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          <FilterChip
-            label="Chưa đọc"
-            selected={unreadOnly}
-            onPress={() => {
-              setUnreadOnly((v) => !v)
+        <FilterBar activeCount={activeCount} onOpen={() => setFilterOpen(true)}>
+          <SearchInput
+            value={keyword}
+            onChangeText={(t) => {
+              setKeyword(t)
               setPage(0)
             }}
+            placeholder="Tìm thông báo…"
           />
-          <FilterChip
-            label="Tất cả loại"
-            selected={category === undefined}
-            onPress={() => {
-              setCategory(undefined)
-              setPage(0)
-            }}
-          />
-          {NOTIFICATION_CATEGORIES.map((cat) => (
-            <FilterChip
-              key={cat}
-              label={notificationCategoryDisplay[cat].label}
-              selected={category === cat}
-              onPress={() => {
-                setCategory(category === cat ? undefined : cat)
-                setPage(0)
-              }}
-            />
-          ))}
-        </ScrollView>
+        </FilterBar>
 
-        <View className="flex-row flex-wrap items-center justify-between gap-2">
-          <View className="flex-row flex-wrap gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              loading={markAll.isPending}
-              leftIcon={<CheckCheck size={15} color={colors.foreground} />}
-              onPress={() => markAll.mutate()}
-            >
+        <View className="flex-row gap-2">
+          <View className="flex-1">
+            <Button size="sm" variant="outline" fullWidth loading={markAll.isPending} onPress={() => markAll.mutate()}>
               Đọc tất cả
             </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              leftIcon={<BellRing size={15} color={colors.foreground} />}
-              onPress={() => void sendTestPush()}
-            >
+          </View>
+          <View className="flex-1">
+            <Button size="sm" variant="outline" fullWidth onPress={() => void sendTestPush()}>
               Thử Push
             </Button>
           </View>
-          <Button
-            size="sm"
-            variant="ghost"
-            leftIcon={<SlidersHorizontal size={15} color={colors.primary} />}
-            onPress={() => router.push('/notification-settings')}
-          >
-            Tùy chọn
-          </Button>
+          <View className="flex-1">
+            <Button size="sm" variant="outline" fullWidth onPress={() => router.push('/notification-settings')}>
+              Tùy chọn
+            </Button>
+          </View>
         </View>
 
         {listQuery.isPending ? (
@@ -197,7 +170,7 @@ export default function NotificationsScreen() {
                 >
                   <View className="gap-1.5">
                     <View className="flex-row items-center justify-between gap-2">
-                      <Badge label={catInfo.label} tone={catInfo.tone} dot />
+                      <Badge label={catInfo.label} tone={catInfo.tone} />
                       <View className="flex-row items-center gap-1.5">
                         {item.pinned && <Pin size={13} color={colors.primary} />}
                         {!item.readAt && (
@@ -212,7 +185,7 @@ export default function NotificationsScreen() {
                       {item.title}
                     </Text>
                     <Text className="font-sans text-xs" style={{ color: colors.mutedForeground }}>
-                      {item.clubName ? `${item.clubName} · ` : ''}
+                      {item.clubName ? `${item.clubName}, ` : ''}
                       {formatDateTime(item.createdAt)}
                     </Text>
                   </View>
@@ -233,11 +206,41 @@ export default function NotificationsScreen() {
         )}
       </View>
 
+      <FilterSheet
+        open={filterOpen}
+        onClose={() => setFilterOpen(false)}
+        activeCount={activeCount}
+        onClear={() => {
+          setUnreadOnly(false)
+          setCategory(undefined)
+          setPage(0)
+        }}
+      >
+        <FilterGroup
+          title="Trạng thái"
+          options={readOptions}
+          selected={[unreadOnly ? 'UNREAD' : 'ALL']}
+          onSelect={(value) => {
+            setUnreadOnly(value === 'UNREAD')
+            setPage(0)
+          }}
+        />
+        <FilterGroup
+          title="Loại thông báo"
+          options={categoryOptions}
+          selected={[category ?? 'ALL']}
+          onSelect={(value) => {
+            setCategory(value === 'ALL' ? undefined : value)
+            setPage(0)
+          }}
+        />
+      </FilterSheet>
+
       <BottomSheet
         open={openedId !== null}
         onClose={() => setOpenedId(null)}
         title={detail?.title ?? 'Chi tiết thông báo'}
-        description={detail ? `${detail.clubName ? `${detail.clubName} · ` : ''}${formatDateTime(detail.createdAt)}` : undefined}
+        description={detail ? `${detail.clubName ? `${detail.clubName}, ` : ''}${formatDateTime(detail.createdAt)}` : undefined}
         footer={
           targetRoute ? (
             <Button
@@ -267,7 +270,7 @@ export default function NotificationsScreen() {
         ) : detail ? (
           <View className="gap-3">
             <View className="flex-row flex-wrap items-center gap-2">
-              <Badge label={notificationCategoryDisplay[detail.category].label} tone={notificationCategoryDisplay[detail.category].tone} dot />
+              <Badge label={notificationCategoryDisplay[detail.category].label} tone={notificationCategoryDisplay[detail.category].tone} />
               {detail.sender && (
                 <Text className="font-sans text-xs" style={{ color: colors.mutedForeground }}>
                   Người gửi: {detail.sender.fullName}

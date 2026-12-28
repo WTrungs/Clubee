@@ -81,7 +81,7 @@ export default function ApplicationsScreen() {
                       {app.recruitment.clubName}
                     </Text>
                   </View>
-                  <Badge label={status.label} tone={status.tone} dot />
+                  <Badge label={status.label} tone={status.tone} />
                 </View>
 
                 <Text className="font-sans text-xs" style={{ color: colors.mutedForeground }}>
@@ -98,7 +98,7 @@ export default function ApplicationsScreen() {
                         ? `Dự bị ban ${app.outcome.departmentName}, thứ tự ${app.outcome.reserveOrder}.`
                         : `Trúng tuyển ban ${app.outcome.departmentName}${
                             app.status === 'ADMITTED' && app.outcome.respondBy
-                              ? ` · Xác nhận trước ${formatDateTime(app.outcome.respondBy)}`
+                              ? `. Xác nhận trước ${formatDateTime(app.outcome.respondBy)}`
                               : ''
                           }.`}
                     </Text>

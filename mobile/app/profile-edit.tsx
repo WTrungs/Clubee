@@ -232,7 +232,7 @@ export default function ProfileEditScreen() {
             </View>
             {profile.pendingEmail && (
               <View className="rounded-xl p-3 gap-1" style={{ backgroundColor: colors.status.warning.bg }}>
-                <Badge label="Chờ xác thực email mới" tone="warning" dot />
+                <Badge label="Chờ xác thực email mới" tone="warning" />
                 <Text className="font-sans text-xs" style={{ color: colors.status.warning.fg }}>
                   Email mới ({profile.pendingEmail}) chỉ có hiệu lực sau khi bạn bấm liên kết xác thực trong hộp thư.
                 </Text>

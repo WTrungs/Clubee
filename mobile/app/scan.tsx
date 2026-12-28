@@ -195,7 +195,7 @@ export default function ScanQrScreen() {
                 <AlertTriangle size={30} color={colors.status.warning.fg} />
               )}
             </View>
-            <Badge label={STATUS_LABEL[phase.result.status]} tone={phase.result.status === 'PRESENT' ? 'success' : 'warning'} dot />
+            <Badge label={STATUS_LABEL[phase.result.status]} tone={phase.result.status === 'PRESENT' ? 'success' : 'warning'} />
             <Text className="font-extrabold text-xl text-center" style={{ color: colors.foreground }}>
               {outcome.title}
             </Text>
@@ -266,7 +266,7 @@ export default function ScanQrScreen() {
                 fullWidth
                 onPress={() => handlePayload('clubee://attendance?type=SESSION&club=c-guitar&id=ses-1&code=GUITAR-NOW')}
               >
-                Quét mã hợp lệ (Có mặt · CLB Guitar)
+                Quét mã Có mặt (CLB Guitar)
               </Button>
               <Button
                 size="sm"
@@ -282,7 +282,7 @@ export default function ScanQrScreen() {
                 fullWidth
                 onPress={() => handlePayload('clubee://attendance?type=SESSION&club=c-guitar&id=ses-1&code=GUITAR-EXPIRED')}
               >
-                Quét mã hết hạn (422 QR_EXPIRED)
+                Quét mã đã hết hạn
               </Button>
             </View>
           </View>

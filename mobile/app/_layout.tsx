@@ -13,7 +13,7 @@ import { Stack, useRouter, useSegments } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, Platform, View } from 'react-native'
+import { Platform, View } from 'react-native'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { createAppQueryClient } from '@/api/queryClient'
 import { SessionProvider, useSession } from '@/features/club/viewModel/ClubContext'
@@ -24,10 +24,13 @@ import {
   registerAndroidPushToken,
 } from '@/features/notification/viewModel/pushService'
 import { ThemeProvider, useAppTheme } from '@/shared/theme/ThemeProvider'
+import { LoadingScreen } from '@/shared/ui/LoadingScreen'
 import { ToastProvider, useToast } from '@/shared/ui/ToastProvider'
 
 void SplashScreen.preventAutoHideAsync()
 configureForegroundNotifications()
+
+const MIN_LOADING_MS = 900
 
 function AppNavigator() {
   const { user, loading, selectClub, selectStaffEvent } = useSession()
@@ -35,16 +38,27 @@ function AppNavigator() {
   const toast = useToast()
   const segments = useSegments()
   const router = useRouter()
+  const [minTimePassed, setMinTimePassed] = useState(false)
+  const [ready, setReady] = useState(false)
+  const inAuthGroup = segments[0] === '(auth)'
+
+  useEffect(() => {
+    const timer = setTimeout(() => setMinTimePassed(true), MIN_LOADING_MS)
+    return () => clearTimeout(timer)
+  }, [])
+
+  useEffect(() => {
+    if (!loading && minTimePassed && Boolean(user) !== inAuthGroup) setReady(true)
+  }, [loading, minTimePassed, user, inAuthGroup])
 
   useEffect(() => {
     if (loading) return
-    const inAuthGroup = segments[0] === '(auth)'
     if (!user && !inAuthGroup) {
       router.replace('/(auth)/login')
     } else if (user && inAuthGroup) {
       router.replace('/(tabs)')
     }
-  }, [user, loading, segments, router])
+  }, [user, loading, inAuthGroup, router])
 
   // FR-NOT-04 & BR-SEC-02: đăng ký token FCM sau khi đăng nhập, kiểm tra quyền và mở màn hình đích khi bấm thông báo đẩy.
   useEffect(() => {
@@ -69,42 +83,39 @@ function AppNavigator() {
     return () => sub.remove()
   }, [user, router, selectClub, selectStaffEvent, toast])
 
-  if (loading) {
-    return (
-      <View className="flex-1 items-center justify-center" style={{ backgroundColor: colors.background }}>
-        <ActivityIndicator size="large" color={colors.primary} />
-      </View>
-    )
-  }
+  const showLoading = loading || !ready
 
   return (
-    <>
-      <StatusBar style={isDark ? 'light' : 'dark'} />
-      <Stack
-        screenOptions={{
-          headerStyle: { backgroundColor: colors.card },
-          headerTintColor: colors.foreground,
-          headerTitleStyle: { fontFamily: 'BeVietnamPro_700Bold', fontSize: 16 },
-          headerShadowVisible: false,
-          contentStyle: { backgroundColor: colors.background },
-        }}
-      >
-        <Stack.Screen name="(auth)" options={{ headerShown: false }} />
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="scan" options={{ title: 'Quét QR điểm danh', presentation: 'modal' }} />
-        <Stack.Screen name="notifications" options={{ title: 'Hộp thông báo' }} />
-        <Stack.Screen name="notification-settings" options={{ title: 'Tùy chọn thông báo' }} />
-        <Stack.Screen name="profile-edit" options={{ title: 'Hồ sơ cá nhân' }} />
-        <Stack.Screen name="change-password" options={{ title: 'Đổi mật khẩu' }} />
-        <Stack.Screen name="join-club" options={{ title: 'Tìm & gia nhập CLB' }} />
-        <Stack.Screen name="membership" options={{ title: 'Tư cách thành viên' }} />
-        <Stack.Screen name="applications" options={{ title: 'Đơn ứng tuyển của tôi' }} />
-        <Stack.Screen name="personal-hub" options={{ title: 'Đóng quỹ · Điểm · Báo cáo' }} />
-        <Stack.Screen name="events/[id]" options={{ title: 'Sự kiện' }} />
-        <Stack.Screen name="sessions/[id]" options={{ title: 'Buổi sinh hoạt' }} />
-        <Stack.Screen name="tasks/[id]" options={{ title: 'Chi tiết công việc' }} />
-      </Stack>
-    </>
+    <View className="flex-1" style={{ backgroundColor: colors.background }}>
+      <StatusBar style={showLoading || isDark ? 'light' : 'dark'} />
+      {!loading && (
+        <Stack
+          screenOptions={{
+            headerStyle: { backgroundColor: colors.card },
+            headerTintColor: colors.foreground,
+            headerTitleStyle: { fontFamily: 'BeVietnamPro_700Bold', fontSize: 16 },
+            headerShadowVisible: false,
+            contentStyle: { backgroundColor: colors.background },
+          }}
+        >
+          <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="scan" options={{ title: 'Quét QR điểm danh', presentation: 'modal' }} />
+          <Stack.Screen name="notifications" options={{ title: 'Hộp thông báo' }} />
+          <Stack.Screen name="notification-settings" options={{ title: 'Tùy chọn thông báo' }} />
+          <Stack.Screen name="profile-edit" options={{ title: 'Hồ sơ cá nhân' }} />
+          <Stack.Screen name="change-password" options={{ title: 'Đổi mật khẩu' }} />
+          <Stack.Screen name="join-club" options={{ title: 'Tìm & gia nhập CLB' }} />
+          <Stack.Screen name="membership" options={{ title: 'Tư cách thành viên' }} />
+          <Stack.Screen name="applications" options={{ title: 'Đơn ứng tuyển của tôi' }} />
+          <Stack.Screen name="personal-hub" options={{ title: 'Quỹ, điểm và báo cáo' }} />
+          <Stack.Screen name="events/[id]" options={{ title: 'Sự kiện' }} />
+          <Stack.Screen name="sessions/[id]" options={{ title: 'Buổi sinh hoạt' }} />
+          <Stack.Screen name="tasks/[id]" options={{ title: 'Chi tiết công việc' }} />
+        </Stack>
+      )}
+      {showLoading && <LoadingScreen />}
+    </View>
   )
 }
 

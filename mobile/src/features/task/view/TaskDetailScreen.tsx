@@ -41,7 +41,7 @@ function FileNames({ files, onDownload, downloading }: {
       style={{ minHeight: 44, justifyContent: 'center' }}
     >
       <Text className="font-medium text-sm underline" style={{ color: colors.primary }}>
-        {file.name} · {file.size > 0 ? formatFileSize(file.size) : 'Chưa rõ dung lượng'}
+        {file.name} ({file.size > 0 ? formatFileSize(file.size) : 'chưa rõ dung lượng'})
       </Text>
     </TouchableOpacity>
   ))}</View>
@@ -153,7 +153,7 @@ function TaskContent({ clubId, id }: { clubId: string; id: string }) {
       <Card className="gap-3">
         <View className="flex-row flex-wrap gap-2"><Badge label={taskStatuses[task.status].label} tone={taskStatuses[task.status].tone} /><Badge label={taskPriorities[task.priority].label} tone={taskPriorities[task.priority].tone} />{task.overdue && <Badge label="Quá hạn" tone="danger" />}</View>
         <Text className="font-bold text-xl" style={{ color: colors.foreground }}>{task.title}</Text>
-        <Text className="font-medium text-sm" style={{ color: colors.primary }}>{task.clubName} · {task.scope.name}</Text>
+        <Text className="font-medium text-sm" style={{ color: colors.primary }}>{task.clubName}, {task.scope.name}</Text>
         {Boolean(task.scope.eventName) && <Text className="font-sans text-xs" style={{ color: colors.mutedForeground }}>{task.scope.eventName}</Text>}
         <Text className="font-sans text-sm leading-6" style={{ color: colors.foreground }}>{task.description}</Text>
         <Text className="font-sans text-sm" style={{ color: colors.foreground }}>Hạn: {formatDateTime(task.dueAt)}{'\n'}Người giao: {task.assigner.fullName}{'\n'}Người chính: {task.owner.fullName}{'\n'}Phối hợp: {task.collaborators.map((p) => p.fullName).join(', ') || 'Không có'}</Text>
@@ -183,7 +183,7 @@ function TaskContent({ clubId, id }: { clubId: string; id: string }) {
       </Card>
       <Card className="gap-3"><Text className="font-bold text-base" style={{ color: colors.foreground }}>Lịch sử công việc</Text>
         {task.overdueHistory.length > 0 && <Text className="font-medium text-xs" style={{ color: colors.status.danger.fg }}>Từng quá hạn {task.overdueHistory.length} lần; đổi hạn không xóa lịch sử.</Text>}
-        {task.history.map((h) => <View key={h.id} className="gap-1"><Text className="font-medium text-sm" style={{ color: colors.foreground }}>{h.actor.fullName} · {taskStatuses[h.toStatus].label}</Text><Text className="font-sans text-xs" style={{ color: colors.mutedForeground }}>{formatDateTime(h.at)}</Text>{Boolean(h.note) && <Text className="font-sans text-sm" style={{ color: colors.foreground }}>{h.note}</Text>}</View>)}
+        {task.history.map((h) => <View key={h.id} className="gap-1"><Text className="font-medium text-sm" style={{ color: colors.foreground }}>{h.actor.fullName}: {taskStatuses[h.toStatus].label}</Text><Text className="font-sans text-xs" style={{ color: colors.mutedForeground }}>{formatDateTime(h.at)}</Text>{Boolean(h.note) && <Text className="font-sans text-sm" style={{ color: colors.foreground }}>{h.note}</Text>}</View>)}
       </Card>
     </View> : null}
     <BottomSheet open={submitOpen} onClose={() => { if (!pending) setSubmitOpen(false) }} title="Nộp kết quả công việc" description="Nhập ghi chú hoặc đính kèm ít nhất một tệp kết quả." footer={<Button loading={pending} onPress={() => { if (!note.trim() && files.length === 0) { setFormError('Nhập ghi chú hoặc đính kèm ít nhất một tệp.'); return }; setFormError(null); mutation.mutate('SUBMIT') }}>Nộp kết quả</Button>}>

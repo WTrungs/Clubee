@@ -45,7 +45,7 @@ export default function ChangePasswordScreen() {
     <ScreenContainer keyboard edges={['bottom', 'left', 'right']}>
       <View className="gap-4 pb-6">
         <Text className="font-sans text-sm leading-5" style={{ color: colors.mutedForeground }}>
-          Sau khi đổi mật khẩu thành công, mọi phiên đăng nhập trên các thiết bị khác sẽ tự động đăng xuất (NFR-SEC-01).
+          Sau khi đổi mật khẩu thành công, mọi phiên đăng nhập trên các thiết bị khác sẽ tự động đăng xuất.
         </Text>
 
         <Card className="gap-4">

@@ -131,7 +131,7 @@ export default function MembershipScreen() {
               <Text className="font-bold text-base flex-1" style={{ color: colors.foreground }}>
                 {activeClub.clubName}
               </Text>
-              <Badge label={statusInfo.label} tone={statusInfo.tone} dot />
+              <Badge label={statusInfo.label} tone={statusInfo.tone} />
             </View>
             <View className="gap-1">
               <Text className="font-sans text-sm" style={{ color: colors.mutedForeground }}>
@@ -158,7 +158,7 @@ export default function MembershipScreen() {
               <View className="rounded-xl p-3 gap-1" style={{ backgroundColor: colors.status.warning.bg }}>
                 {data.leaveBlockers.map((reason) => (
                   <Text key={reason} className="font-medium text-xs" style={{ color: colors.status.warning.fg }}>
-                    • {reason}
+                    {reason}
                   </Text>
                 ))}
               </View>
@@ -166,7 +166,7 @@ export default function MembershipScreen() {
 
             {data.leaveRequest && data.leaveRequest.status === 'PENDING' && (
               <View className="rounded-xl p-3 gap-2" style={{ backgroundColor: colors.muted }}>
-                <Badge label="Đơn xin tạm nghỉ đang chờ BCN duyệt" tone="warning" dot />
+                <Badge label="Đơn xin tạm nghỉ đang chờ BCN duyệt" tone="warning" />
                 <Text className="font-sans text-sm" style={{ color: colors.foreground }}>
                   Lý do: {data.leaveRequest.reason}
                 </Text>
@@ -213,7 +213,7 @@ export default function MembershipScreen() {
               Rời câu lạc bộ
             </Text>
             <Text className="font-sans text-xs leading-5" style={{ color: colors.mutedForeground }}>
-              Theo quy tắc BR-MEM-03, bạn chỉ có thể tự xin rời khi đã hoàn tất bàn giao chức vụ, công việc, tạm ứng và tài sản đang mượn.
+              Bạn chỉ có thể tự xin rời khi đã hoàn tất bàn giao chức vụ, công việc, tạm ứng và tài sản đang mượn.
             </Text>
 
             {data.resignBlockers.length > 0 ? (
@@ -225,11 +225,11 @@ export default function MembershipScreen() {
                   </Text>
                 </View>
                 {data.resignBlockers.map((b) => (
-                  <View key={`${b.kind}-${b.refId}`} className="pl-1">
+                  <View key={`${b.kind}-${b.refId}`}>
                     <Text className="font-semibold text-xs" style={{ color: colors.status.danger.fg }}>
-                      • {BLOCKER_LABEL[b.kind]}
+                      {BLOCKER_LABEL[b.kind]}
                     </Text>
-                    <Text className="font-sans text-xs pl-3" style={{ color: colors.status.danger.fg }}>
+                    <Text className="font-sans text-xs" style={{ color: colors.status.danger.fg }}>
                       {b.title}
                     </Text>
                   </View>

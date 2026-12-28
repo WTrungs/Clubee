@@ -44,7 +44,7 @@ export function checkNotificationAccess(
 
   return {
     allowed: false,
-    reason: 'Bạn không còn quyền truy cập nội dung thuộc CLB này (BR-SEC-02).',
+    reason: 'Bạn không còn quyền truy cập nội dung thuộc CLB này.',
   }
 }
 
@@ -124,7 +124,7 @@ async function ensureAndroidChannel(): Promise<void> {
 
 export async function registerAndroidPushToken(): Promise<PushRegistrationState> {
   if (Platform.OS === 'web') {
-    return { granted: false, token: null, note: 'Push FCM chỉ hoạt động trên ứng dụng Android (IF-04).' }
+    return { granted: false, token: null, note: 'Push FCM chỉ hoạt động trên ứng dụng Android.' }
   }
 
   try {

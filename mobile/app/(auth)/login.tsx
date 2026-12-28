@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
-import { Link } from 'expo-router'
+import { Link, useIsFocused } from 'expo-router'
+import { StatusBar } from 'expo-status-bar'
 import { ArrowRight, FlaskConical } from 'lucide-react-native'
 import { Controller, useForm } from 'react-hook-form'
 import { Pressable, Text, TouchableOpacity, View } from 'react-native'
@@ -8,6 +9,7 @@ import { getErrorMessage } from '@/api/apiError'
 import { USE_MOCK } from '@/api/config'
 import { demoAccounts } from '@/api/mocks/demoAccounts'
 import { accountRepository } from '@/features/account/model/accountRepository'
+import { LOGIN_BANNER_OVERLAP, LoginBanner } from '@/features/account/view/LoginBanner'
 import { loginSchema, type LoginValues } from '@/features/account/viewModel/accountSchemas'
 import { useSession } from '@/features/club/viewModel/ClubContext'
 import { useAppTheme } from '@/shared/theme/ThemeProvider'
@@ -21,6 +23,7 @@ import { ScreenContainer } from '@/shared/ui/ScreenContainer'
 export default function LoginScreen() {
   const { colors } = useAppTheme()
   const { signInUser } = useSession()
+  const focused = useIsFocused()
 
   const {
     control,
@@ -46,33 +49,18 @@ export default function LoginScreen() {
   }
 
   return (
-    <ScreenContainer keyboard edges={['top', 'bottom', 'left', 'right']}>
-      <View className="gap-5 pt-4 pb-6">
-        <View className="flex-row items-center gap-3">
-          <View
-            style={{
-              width: 44,
-              height: 44,
-              borderRadius: 14,
-              backgroundColor: colors.brand,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Text className="font-extrabold text-lg" style={{ color: colors.brandForeground }}>
-              C
-            </Text>
-          </View>
-          <View>
-            <Text className="font-extrabold text-xl" style={{ color: colors.foreground }}>
-              Clubee
-            </Text>
-            <Text className="font-sans text-xs" style={{ color: colors.mutedForeground }}>
-              Quản lý câu lạc bộ, đội, nhóm
-            </Text>
-          </View>
-        </View>
-
+    <ScreenContainer keyboard padded={false} edges={['bottom', 'left', 'right']}>
+      {focused && <StatusBar style="light" />}
+      <LoginBanner active={focused} />
+      <View
+        className="flex-1 gap-5 px-[18px] pt-6 pb-7"
+        style={{
+          marginTop: -LOGIN_BANNER_OVERLAP,
+          borderTopLeftRadius: 24,
+          borderTopRightRadius: 24,
+          backgroundColor: colors.background,
+        }}
+      >
         <View className="gap-1">
           <Text className="font-extrabold text-2xl" style={{ color: colors.foreground }}>
             Chào mừng trở lại
@@ -198,7 +186,7 @@ export default function LoginScreen() {
                   <Avatar name={account.fullName} size="sm" />
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text className="font-semibold text-sm" style={{ color: colors.foreground }} numberOfLines={1}>
-                      {account.roleLabel} · {account.fullName}
+                      {account.roleLabel}: {account.fullName}
                     </Text>
                     <Text className="font-sans text-xs" style={{ color: colors.mutedForeground }} numberOfLines={1}>
                       {account.description}
