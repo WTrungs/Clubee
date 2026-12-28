@@ -8,6 +8,7 @@ import { Text, View } from 'react-native'
 import { getErrorMessage } from '@/api/apiError'
 import { sessionQueryKey } from '@/api/queryClient'
 import { accountRepository } from '@/features/account/model/accountRepository'
+import type { Profile } from '@/features/account/model/accountTypes'
 import {
   emailChangeSchema,
   profileSchema,
@@ -26,6 +27,12 @@ import { FormAlert, FormField, Input, PasswordInput } from '@/shared/ui/Input'
 import { ScreenContainer } from '@/shared/ui/ScreenContainer'
 import { ErrorState, LoadingBlock } from '@/shared/ui/StateViews'
 import { useToast } from '@/shared/ui/ToastProvider'
+
+const toFormValues = (profile: Profile): ProfileValues => ({
+  fullName: profile.fullName,
+  phone: profile.phone ?? '',
+  birthDate: profile.birthDate ? formatDate(profile.birthDate) : '',
+})
 
 /** FR-ACC-05: Hồ sơ cá nhân dùng chung cho mọi CLB (họ tên, SĐT, ngày sinh, ảnh đại diện JPG/PNG ≤ 15 MB, đổi email xác thực lại). */
 export default function ProfileEditScreen() {
@@ -50,13 +57,8 @@ export default function ProfileEditScreen() {
   })
 
   useEffect(() => {
-    if (profileQuery.data) {
-      profileForm.reset({
-        fullName: profileQuery.data.fullName,
-        phone: profileQuery.data.phone ?? '',
-        birthDate: profileQuery.data.birthDate ? formatDate(profileQuery.data.birthDate) : '',
-      })
-    }
+    // Đổi ảnh hoặc đổi email cũng tải lại hồ sơ: chỉ cập nhật ô chưa sửa, giữ nguyên ô đang gõ dở.
+    if (profileQuery.data) profileForm.reset(toFormValues(profileQuery.data), { keepDirtyValues: true })
   }, [profileQuery.data, profileForm])
 
   const saveProfile = useMutation({
@@ -73,6 +75,7 @@ export default function ProfileEditScreen() {
       })
     },
     onSuccess: (updated) => {
+      profileForm.reset(toFormValues(updated))
       queryClient.setQueryData(['account', 'profile'], updated)
       void queryClient.invalidateQueries({ queryKey: sessionQueryKey })
       toast.success('Đã cập nhật hồ sơ cá nhân.')
