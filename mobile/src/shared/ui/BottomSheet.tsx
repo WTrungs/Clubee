@@ -20,7 +20,7 @@ export function BottomSheet({ open, onClose, title, description, children, foote
   const { colors } = useAppTheme()
   const insets = useSafeAreaInsets()
   const { height: windowHeight } = useWindowDimensions()
-  const { onLayout, bottomOffset, visibleHeight, keyboardOpen } = useModalKeyboard()
+  const { onLayout, bottomOffset, visibleHeight, keyboardOpen } = useModalKeyboard(open)
 
   const availableHeight = Math.max(220, visibleHeight - insets.top - 16)
   const sheetMaxHeight = Math.min(windowHeight * 0.88, availableHeight)
