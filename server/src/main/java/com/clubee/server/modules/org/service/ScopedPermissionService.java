@@ -119,6 +119,7 @@ class ScopedPermissionService implements ScopedPermissionQuery {
 			if (role == null || definition.isEmpty() || !definition.get().scopes().contains(role.getScopeType())) {
 				return empty(Status.INCONSISTENT_DATA);
 			}
+			if (!role.effectiveOn(LocalDate.now(clock))) continue;
 			grants.computeIfAbsent(permission.getPermissionCode(), ignored -> new HashSet<>()).add(permission.getRoleId());
 		}
 		return new ClubPermissionResult(Status.RESOLVED, grants);

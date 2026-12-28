@@ -119,6 +119,23 @@ class RoleHolderServiceTest {
 		assertThat(service().find(club, List.of(role)).listed()).isEmpty();
 	}
 
+	@Test
+	void expiredRoleKeepsItsListedHolderAndWideningDoesNotResurrectRevokedAssignment() {
+		setup();
+		var role = role(ScopeType.CLUB);
+		var held = position(role, club, today, term.endOn());
+		when(positions.findByClubId(club)).thenReturn(List.of(held));
+		role.configurePeriod(null, today.minusDays(1));
+		var expired = service().find(club, List.of(role));
+		assertThat(expired.listed().get(role.getId())).containsExactly(person);
+		assertThat(expired.effective()).isEmpty();
+		role.configurePeriod(today, today);
+		assertThat(service().find(club, List.of(role)).effective().get(role.getId())).containsExactly(person);
+		held.revoke(today.minusDays(1), Instant.parse("2026-06-01T05:00:00Z"), "Canceled before start");
+		role.configurePeriod(null, null);
+		assertThat(service().find(club, List.of(role)).effective()).isEmpty();
+	}
+
 	private void setup() {
 		when(terms.findCurrent(club)).thenReturn(Optional.of(term));
 		when(memberships.findActiveByClub(club)).thenReturn(List.of(
@@ -136,6 +153,7 @@ class RoleHolderServiceTest {
 		position.bindTerm(term.id());
 		return position;
 	}
+
 
 	private RoleHolderService service() {
 		return new RoleHolderService(positions, departments, memberships, terms, events,

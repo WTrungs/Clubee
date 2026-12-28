@@ -33,6 +33,39 @@ async function assignFromProfile(page: Page, person: RegExp, dialogName: string,
 }
 
 test.describe('Phân quyền', () => {
+  test('sửa phạm vi và thời hạn role, xác nhận tác động và giữ dữ liệu khi mở lại', async ({ page }) => {
+    await loginAs(page, 'anh.nguyen@demo.test')
+    await page.goto('/clubs/c-guitar')
+    await expect(page.getByRole('main')).toBeVisible()
+    const dates = await page.evaluate(async () => {
+      const dbPath = '/src/api/mocks/db.ts'
+      const timePath = '/src/api/mocks/mockTime.ts'
+      const { db }: typeof import('../src/api/mocks/db.ts') = await import(dbPath)
+      const { vnDate }: typeof import('../src/api/mocks/mockTime.ts') = await import(timePath)
+      const source = db.roles.find((role) => role.id === 'role-c-guitar-secretary')!
+      db.roles.push({ ...source, id: 'role-period-editor', name: 'Cố vấn thời hạn', level: 3, permissions: ['MEM-01'], validFrom: null, validUntil: null })
+      return { from: vnDate(0), until: vnDate(2) }
+    })
+    await openNavLink(page, 'Phân quyền')
+    await page.getByRole('link', { name: 'Sửa role Cố vấn thời hạn', exact: true }).click()
+    await page.getByRole('combobox', { name: 'Phạm vi', exact: true }).selectOption('DEPARTMENT')
+    await page.getByLabel('Hiệu lực từ ngày', { exact: true }).fill(dates.from)
+    await page.getByLabel('Hiệu lực đến hết ngày', { exact: true }).fill(dates.until)
+    await page.getByRole('button', { name: 'Lưu role', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'Thay đổi thời hạn role?' })
+    await expect(dialog).toContainText('vẫn được giữ nguyên')
+    await dialog.getByRole('button', { name: 'Hủy bỏ', exact: true }).click()
+    await expect(page.getByLabel('Hiệu lực đến hết ngày', { exact: true })).toHaveValue(dates.until)
+    await page.getByRole('button', { name: 'Lưu role', exact: true }).click()
+    await dialog.getByRole('button', { name: 'Lưu thời hạn', exact: true }).click()
+    await expect(page).toHaveURL(/\/roles\?tab=roles$/)
+    await page.getByRole('link', { name: 'Sửa role Cố vấn thời hạn', exact: true }).click()
+    await expect(page.getByRole('combobox', { name: 'Phạm vi', exact: true })).toHaveValue('DEPARTMENT')
+    await expect(page.getByLabel('Hiệu lực từ ngày', { exact: true })).toHaveValue(dates.from)
+    await expect(page.getByLabel('Hiệu lực đến hết ngày', { exact: true })).toHaveValue(dates.until)
+    await expectNoHorizontalScroll(page)
+  })
+
   test('mở người giữ role, phân trang theo chức vụ và thử lại role rỗng', async ({ page }) => {
     await loginAs(page, 'anh.nguyen@demo.test')
     await page.goto('/clubs/c-guitar')

@@ -107,7 +107,7 @@ public class PositionService {
 			if (!position.getRole().isStanding()) throw new BusinessException(ErrorCode.EVENT_POSITION);
 		}
 		OrgMutationAccess.version(request.version(), position.getVersion());
-		if (position.getRevokedAt() != null || "ENDED".equals(queries.status(position))) throw new BusinessException(ErrorCode.INVALID_TRANSITION);
+		if (position.getRevokedAt() != null || "ENDED".equals(queries.lifecycleStatus(position))) throw new BusinessException(ErrorCode.INVALID_TRANSITION);
 		if (!queries.canRevoke(position, actorId)) throw new BusinessException(ErrorCode.LEVEL_TOO_HIGH);
 		var violations = validator.validate(request);
 		if (!violations.isEmpty()) throw new ConstraintViolationException(violations);
@@ -175,7 +175,7 @@ public class PositionService {
 			authority.requireLower(role.getLevel(), authority.require(clubId, actorId, "ORG-11", role.getScopeType().name(), scopeId));
 			var eligible = eventScopes.eligibleAccounts(clubId, role.getScopeType().name(), scopeId);
 			var held = positions.findByClubId(clubId).stream().filter(position -> role.getId().equals(position.getClubRoleId())
-				&& scopeId.equals(position.getScopeId()) && !"ENDED".equals(queries.status(position)))
+				&& scopeId.equals(position.getScopeId()) && !"ENDED".equals(queries.lifecycleStatus(position)))
 				.map(PositionAssignment::getAccountId).collect(java.util.stream.Collectors.toSet());
 			var names = accounts.namesOf(eligible);
 			return eligible.stream().filter(id -> !held.contains(id)).map(id -> new PositionCandidateResponse(id,
@@ -188,7 +188,7 @@ public class PositionService {
 		var term = terms.findCurrent(clubId).orElseThrow(() -> new BusinessException(ErrorCode.NO_RUNNING_TERM));
 		validateScope(clubId, role, scopeId, term);
 		var held = positions.findByClubId(clubId).stream().filter(position -> position.getClubRoleId().equals(role.getId()) && position.getScopeId().equals(scopeId))
-			.filter(position -> !"ENDED".equals(queries.status(position))).map(PositionAssignment::getAccountId).collect(java.util.stream.Collectors.toSet());
+			.filter(position -> !"ENDED".equals(queries.lifecycleStatus(position))).map(PositionAssignment::getAccountId).collect(java.util.stream.Collectors.toSet());
 		var eligible = memberships.findActiveByClub(clubId).stream().filter(member -> eligible(member, role, scopeId) && !held.contains(member.accountId())).toList();
 		var names = accounts.namesOf(eligible.stream().map(MembershipView::accountId).toList());
 		String department = role.getScopeType() == ScopeType.DEPARTMENT ? departments.findByClubIdAndIdIn(clubId, List.of(scopeId)).getFirst().getName() : null;

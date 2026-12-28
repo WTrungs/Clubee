@@ -74,12 +74,15 @@ public class RoleManagementService {
 				|| !effective.roleIdsByPermission().keySet().containsAll(requested)) {
 			throw new BusinessException(ErrorCode.VALIDATION).withFieldError("permissions", "validation.role.permissions");
 		}
-		ClubRole role = roles.saveAndFlush(ClubRole.custom(clubId, request.name(), request.level(), scopeType,
-				request.color(), actorId));
+		RolePeriod.validate(request.validFrom(), request.validUntil());
+		ClubRole role = ClubRole.custom(clubId, request.name(), request.level(), scopeType, request.color(), actorId);
+		role.configurePeriod(request.validFrom(), request.validUntil());
+		role = roles.saveAndFlush(role);
 		List<String> codes = requested.stream().sorted().toList();
-		codes.forEach(code -> permissions.save(ClubRolePermission.of(role.getId(), code)));
+		for (var code : codes) permissions.save(ClubRolePermission.of(role.getId(), code));
 		String snapshot = jsonMapper.writeValueAsString(Map.of("name", role.getName(), "color", role.getColor(),
-				"level", role.getLevel(), "scopeType", role.getScopeType(), "permissions", codes));
+				"level", role.getLevel(), "scopeType", role.getScopeType(), "permissions", codes, "validFrom", java.util.Objects.toString(role.getValidFrom(), ""),
+				"validUntil", java.util.Objects.toString(role.getValidUntil(), "")));
 		audit.record(new AuditEntry(clubId, actorId, "CREATE_ROLE", "ROLE", role.getId(), null, null, snapshot));
 		PersonName creator = accounts.namesOf(List.of(actorId)).get(actorId);
 		if (creator == null) {
@@ -93,7 +96,7 @@ public class RoleManagementService {
 			actions.add("DELETE");
 		}
 		return new RoleResponse(role.getId(), role.getName(), role.getColor(), role.getLevel(), role.getScopeType(),
-				null, codes, 0, false, creator, role.getCreatedAt(), List.copyOf(actions), role.getVersion());
+				null, codes, 0, false, creator, role.getCreatedAt(), List.copyOf(actions), role.getVersion(), role.getValidFrom(), role.getValidUntil(), true, true);
 	}
 
 	private int authority(ClubPermissionResult effective, Map<UUID, ClubRole> rolesById, String code) {

@@ -108,6 +108,9 @@ export function useRoleEditorViewModel({ clubId, list, catalog, groups, role }: 
   const [color, setColor] = useState<RoleColor>(role?.color ?? 'blue')
   const [level, setLevel] = useState<number>(role?.level ?? levels.at(-1) ?? LEVEL_MAX)
   const [scopeType, setScopeTypeState] = useState<RoleScopeType>(initialScope)
+  const [validFrom, setValidFrom] = useState(role?.validFrom ?? '')
+  const [validUntil, setValidUntil] = useState(role?.validUntil ?? '')
+  const [confirmPeriod, setConfirmPeriod] = useState(false)
   const [from, setFrom] = useState(initialOption.value)
   const [permissions, setPermissions] = useState<string[]>(() => role?.permissions ?? startingPermissions(initialOption.permissions, initialScope, grantable))
   const [pendingDisable, setPendingDisable] = useState<(DisablePlan & { labels: string[]; groupId?: string }) | null>(null)
@@ -177,7 +180,7 @@ export function useRoleEditorViewModel({ clubId, list, catalog, groups, role }: 
 
   const setScopeType = (value: RoleScopeType) => {
     setScopeTypeState(value)
-    setPermissions((current) => startingPermissions(current, value, grantable))
+    if (!editing) setPermissions((current) => startingPermissions(current, value, grantable))
   }
 
   const chooseStart = (value: string) => {
@@ -191,8 +194,8 @@ export function useRoleEditorViewModel({ clubId, list, catalog, groups, role }: 
   const mutation = useMutation({
     mutationFn: () =>
       role
-        ? roleRepository.updateRole(clubId, role.id, { name: name.trim(), color, level, permissions, version: role.version })
-        : roleRepository.createRole(clubId, { name: name.trim(), color, level, scopeType, permissions }),
+        ? roleRepository.updateRole(clubId, role.id, { name: name.trim(), color, level, scopeType, validFrom: validFrom || null, validUntil: validUntil || null, permissions, version: role.version })
+        : roleRepository.createRole(clubId, { name: name.trim(), color, level, scopeType, validFrom: validFrom || null, validUntil: validUntil || null, permissions }),
     meta: { silentError: true },
     onSuccess: async (saved) => {
       await queryClient.invalidateQueries({ queryKey: roleQueryKeys.all })
@@ -212,7 +215,10 @@ export function useRoleEditorViewModel({ clubId, list, catalog, groups, role }: 
   const trimmed = name.trim()
   const nameError = trimmed.length > 0 && trimmed.length < 2 ? 'Tên từ 2 đến 50 ký tự.' : fieldError('name')
   const summary = changeSummary(role?.permissions ?? [], permissions)
-  const dirty = !editing || trimmed !== role.name || color !== role.color || level !== role.level || summary.added.length > 0 || summary.removed.length > 0
+  const periodChanged = validFrom !== (role?.validFrom ?? '') || validUntil !== (role?.validUntil ?? '')
+  const periodError = validFrom && validUntil && validUntil < validFrom ? 'Ngày kết thúc phải từ ngày bắt đầu trở đi.' : fieldError('validUntil')
+  const invalidScope = permissions.some((code) => !permissionOf(code)?.scopes.includes(scopeType))
+  const dirty = periodChanged || (editing && scopeType !== role.scopeType) || !editing || trimmed !== role.name || color !== role.color || level !== role.level || summary.added.length > 0 || summary.removed.length > 0
 
   return {
     editing,
@@ -231,7 +237,12 @@ export function useRoleEditorViewModel({ clubId, list, catalog, groups, role }: 
     authority,
     scopeType,
     setScopeType,
-    scopeLocked: editing,
+    scopeLocked: readOnly || (editing && (!role.scopeEditable || context.ownRole)),
+    validFrom, setValidFrom, validUntil, setValidUntil, periodError,
+    periodLocked: readOnly || context.ownRole || role?.periodEditable === false,
+    confirmPeriod,
+    cancelPeriod: () => setConfirmPeriod(false),
+    confirmPeriodSave: () => { setConfirmPeriod(false); mutation.mutate() },
     from,
     startOptions: options,
     chooseStart,
@@ -256,10 +267,13 @@ export function useRoleEditorViewModel({ clubId, list, catalog, groups, role }: 
     cancelDisable: () => setPendingDisable(null),
     summary,
     dirty,
-    canSave: !readOnly && dirty && trimmed.length >= 2 && trimmed.length <= NAME_MAX && levels.length > 0,
-    save: () => mutation.mutate(),
+    canSave: !readOnly && !periodError && !invalidScope && dirty && trimmed.length >= 2 && trimmed.length <= NAME_MAX && levels.length > 0,
+    save: () => {
+      if (editing && periodChanged) setConfirmPeriod(true)
+      else mutation.mutate()
+    },
     pending: mutation.isPending,
-    permissionsError: fieldError('permissions'),
+    permissionsError: invalidScope ? 'Có quyền không phù hợp với phạm vi mới. Hãy tắt các quyền đó trước khi lưu.' : fieldError('permissions'),
     errorMessage: mutation.error && !isConflict(mutation.error) ? getErrorMessage(mutation.error) : null,
     conflict,
     reload: async () => {

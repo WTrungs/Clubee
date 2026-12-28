@@ -68,7 +68,9 @@ export function isPositionListed(position: DbPosition): boolean {
 
 /** Chức vụ đang cho quyền: trong thời hạn và người giữ còn đủ tư cách (SRS 3). */
 export function isPositionEffective(position: DbPosition): boolean {
-  return isPositionActive(position) && holderEligible(position)
+  const role = db.roles.find((candidate) => candidate.id === position.roleId && candidate.archivedAt === null)
+  const day = vnToday()
+  return role !== undefined && (!role.validFrom || role.validFrom <= day) && (!role.validUntil || role.validUntil >= day) && isPositionActive(position) && holderEligible(position)
 }
 
 export function positionsIn(userId: string, clubId: string): DbPosition[] {
@@ -131,8 +133,16 @@ export function presidentsCoverTerm(clubId: string, exclude: (position: DbPositi
   const horizon = today > term.endOn ? NO_END : term.endOn
   const intervals = [
     ...db.positions
-      .filter((position) => position.clubId === clubId && holdsRoleAdmin(position) && isPositionListed(position) && !exclude(position))
-      .map((position) => ({ startOn: position.startOn, endOn: effectiveEndOf(position) ?? NO_END })),
+      .filter((position) => position.clubId === clubId && STANDING_ROLES.includes(position.role) && holdsRoleAdmin(position) && isPositionListed(position) && !exclude(position))
+      .filter((position) => db.roles.some((role) => role.id === position.roleId && role.scopeType === 'CLUB'))
+      .map((position) => {
+        const role = db.roles.find((candidate) => candidate.id === position.roleId)!
+        const end = effectiveEndOf(position) ?? NO_END
+        return {
+          startOn: role.validFrom && role.validFrom > position.startOn ? role.validFrom : position.startOn,
+          endOn: role.validUntil && role.validUntil < end ? role.validUntil : end,
+        }
+      }),
     ...extra.filter((interval) => interval.startOn <= interval.endOn),
   ].toSorted((a, b) => a.startOn.localeCompare(b.startOn))
   let cursor = today

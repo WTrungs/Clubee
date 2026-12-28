@@ -91,6 +91,27 @@ class RoleControllerTest {
 		verifyNoInteractions(lifecycle);
 	}
 
+	@Test
+	void roundTripsRoleDatesAndEditCapabilities() throws Exception {
+		var roleId = UUID.randomUUID();
+		var date = java.time.LocalDate.of(2026, 12, 28);
+		when(lifecycle.update(eq(clubId), any(), eq(roleId), any())).thenReturn(
+			new com.clubee.server.modules.org.dto.RoleResponse(roleId, "Advisor", "blue", 3,
+				com.clubee.server.modules.org.entity.ScopeType.DEPARTMENT, null, List.of("MEM-01"), 0, false,
+				null, java.time.Instant.parse("2026-12-28T00:00:00Z"), List.of("EDIT"), 1, date, null, true, true));
+		mvc.perform(patch("/api/v1/clubs/{clubId}/roles/{roleId}", clubId, roleId).with(user()).with(csrf())
+			.contentType(MediaType.APPLICATION_JSON).content("""
+				{"name":"Advisor","color":"blue","level":3,"scopeType":"DEPARTMENT","permissions":["MEM-01"],"version":0,"validFrom":"2026-12-28","validUntil":null}
+				"""))
+			.andExpect(status().isOk()).andExpect(jsonPath("$.validFrom").value("2026-12-28"))
+			.andExpect(jsonPath("$.validUntil").value(nullValue())).andExpect(jsonPath("$.scopeEditable").value(true))
+			.andExpect(jsonPath("$.periodEditable").value(true));
+		var request = org.mockito.ArgumentCaptor.forClass(com.clubee.server.modules.org.dto.UpdateRoleRequest.class);
+		org.mockito.Mockito.verify(lifecycle).update(eq(clubId), any(), eq(roleId), request.capture());
+		org.assertj.core.api.Assertions.assertThat(request.getValue().validFrom()).isEqualTo(date);
+		org.assertj.core.api.Assertions.assertThat(request.getValue().scopeType()).isEqualTo("DEPARTMENT");
+	}
+
 	private RequestPostProcessor user() {
 		CurrentUser principal = new CurrentUser(UUID.randomUUID(), "USER");
 		return authentication(new UsernamePasswordAuthenticationToken(principal, null, principal.authorities()));

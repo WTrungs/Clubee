@@ -133,7 +133,9 @@ class ClubAccessService implements ClubAccess {
 		}
 		Set<PositionRole> roles = EnumSet.noneOf(PositionRole.class);
 		Set<String> customTitles = new HashSet<>();
+		var effectiveRoles = holders.find(clubId, clubRoles.findByClubIdAndArchivedAtIsNull(clubId)).effective();
 		for (PositionAssignment position : positions) {
+			if (!effectiveRoles.getOrDefault(position.getClubRoleId(), Set.of()).contains(accountId)) continue;
 			if (eligible(position.getRole(), status) && inEffect(position, today, currentTerm)) {
 				if (position.getRole() == PositionRole.CUSTOM) {
 					String name = customNames.get(position.getClubRoleId());

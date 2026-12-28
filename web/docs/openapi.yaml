@@ -11084,7 +11084,7 @@ components:
           items: { $ref: '#/components/schemas/PermissionDefinition' }
     RoleView:
       type: object
-      required: [id, name, color, level, scopeType, templateKey, permissions, holderCount, heldByMe, createdBy, createdAt, allowedActions, version]
+      required: [id, name, color, level, scopeType, templateKey, permissions, holderCount, heldByMe, createdBy, createdAt, allowedActions, version, validFrom, validUntil, scopeEditable, periodEditable]
       properties:
         id: { type: string }
         name: { type: string }
@@ -11109,6 +11109,14 @@ components:
           items:
             type: string
             enum: [EDIT, DELETE]
+        validFrom: { type: [string, 'null'], format: date }
+        validUntil: { type: [string, 'null'], format: date }
+        periodEditable:
+          type: boolean
+          description: Không cho sửa thời hạn khi người gọi đang hoặc sắp giữ role, kể cả khi role đang ngoài thời hạn hiệu lực.
+        scopeEditable:
+          type: boolean
+          description: Chỉ role tùy chỉnh không còn chức vụ hiện tại hoặc sắp hiệu lực mới đổi được loại phạm vi; quyền sửa vẫn theo allowedActions.
         version: { type: integer }
     RoleList:
       type: object
@@ -11142,6 +11150,8 @@ components:
       type: object
       required: [name, color, level, scopeType, permissions]
       properties:
+        validFrom: { type: [string, 'null'], format: date }
+        validUntil: { type: [string, 'null'], format: date }
         name: { type: string, minLength: 2, maxLength: 50 }
         color: { $ref: '#/components/schemas/RoleColor' }
         level: { type: integer, minimum: 1, maximum: 9 }
@@ -11153,6 +11163,9 @@ components:
       type: object
       required: [name, color, level, permissions, version]
       properties:
+        scopeType: { $ref: '#/components/schemas/RoleScopeType' }
+        validFrom: { type: [string, 'null'], format: date }
+        validUntil: { type: [string, 'null'], format: date }
         name: { type: string, minLength: 2, maxLength: 50 }
         color: { $ref: '#/components/schemas/RoleColor' }
         level: { type: integer, minimum: 1, maximum: 9 }

@@ -104,7 +104,7 @@ public class PositionQueryService {
 			.orElseThrow(() -> new BusinessException(ErrorCode.ORG_DATA_INCONSISTENT));
 		String status = status(position);
 		if (!"ENDED".equals(status) && role.getArchivedAt() != null) throw new BusinessException(ErrorCode.ORG_DATA_INCONSISTENT);
-		var snapshot = historical || "ENDED".equals(status) ? snapshots.historical(position) : snapshots.current(position, role);
+		var snapshot = historical || "ENDED".equals(lifecycleStatus(position)) ? snapshots.historical(position) : snapshots.current(position, role);
 		var term = position.getTermId() == null ? Optional.<TermView>empty() : terms.findById(position.getClubId(), position.getTermId());
 		boolean until = "ACTIVE".equals(status) && position.getRevokedOn() == null && term.isPresent()
 			&& LocalDate.now(clock).isAfter(term.get().endOn()) && position.getEndOn().equals(term.get().endOn());
@@ -118,6 +118,17 @@ public class PositionQueryService {
 	}
 
 	String status(PositionAssignment position) {
+		String status = lifecycleStatus(position);
+		if ("ENDED".equals(status)) return status;
+		var role = roles.findByClubIdAndIdIn(position.getClubId(), List.of(position.getClubRoleId())).stream().findFirst()
+			.orElseThrow(() -> new BusinessException(ErrorCode.ORG_DATA_INCONSISTENT));
+		LocalDate day = LocalDate.now(clock);
+		if (role.getValidUntil() != null && role.getValidUntil().isBefore(day)) return "ENDED";
+		if (role.getValidFrom() != null && role.getValidFrom().isAfter(day)) return "UPCOMING";
+		return status;
+	}
+
+	String lifecycleStatus(PositionAssignment position) {
 		LocalDate today = LocalDate.now(clock);
 		if (position.getRole() == com.clubee.server.modules.org.api.PositionRole.EVENT_CUSTOM) {
 			if (position.getEndOn() == null || position.getEndOn().isBefore(position.getStartOn())) throw new BusinessException(ErrorCode.ORG_DATA_INCONSISTENT);
@@ -147,7 +158,7 @@ public class PositionQueryService {
 
 	boolean canRevoke(PositionAssignment position, UUID actorId) {
 		boolean eventCustom = position.getRole() == com.clubee.server.modules.org.api.PositionRole.EVENT_CUSTOM;
-		if ((!position.getRole().isStanding() && !eventCustom) || position.getRevokedAt() != null || "ENDED".equals(status(position))) return false;
+		if ((!position.getRole().isStanding() && !eventCustom) || position.getRevokedAt() != null || "ENDED".equals(lifecycleStatus(position))) return false;
 		try {
 			int level = authority.require(position.getClubId(), actorId, "ORG-12", eventCustom ? position.getScopeType().name() : "CLUB", eventCustom ? position.getScopeId() : position.getClubId());
 			var activeRoles = roles.findByClubIdAndArchivedAtIsNull(position.getClubId());

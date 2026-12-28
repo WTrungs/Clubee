@@ -105,7 +105,7 @@ class RoleHolderService {
 					throw new BusinessException(ErrorCode.FORBIDDEN);
 				}
 				listed.computeIfAbsent(role.getId(), ignored -> new HashSet<>()).add(position.getAccountId());
-				if (StandingPositionPeriod.effective(position, term, today)) {
+				if (role.effectiveOn(today) && StandingPositionPeriod.effective(position, term, today)) {
 					effective.computeIfAbsent(role.getId(), ignored -> new HashSet<>()).add(position.getAccountId());
 				}
 			}
@@ -118,12 +118,12 @@ class RoleHolderService {
 			if (role.getTemplateKey() != null || role.getScopeType() != position.getScopeType()) throw new BusinessException(ErrorCode.FORBIDDEN);
 			if (!eventHolders.eligibleAccounts(clubId, position.getScopeType().name(), position.getScopeId()).contains(position.getAccountId())) continue;
 			listed.computeIfAbsent(role.getId(), ignored -> new HashSet<>()).add(position.getAccountId());
-			if (!position.getStartOn().isAfter(today)) effective.computeIfAbsent(role.getId(), ignored -> new HashSet<>()).add(position.getAccountId());
+			if (role.effectiveOn(today) && !position.getStartOn().isAfter(today)) effective.computeIfAbsent(role.getId(), ignored -> new HashSet<>()).add(position.getAccountId());
 		}
 		for (var holder : eventHolders.findByClub(clubId)) {
 			roles.stream().filter(role -> role.getTemplateKey() == holder.role()).forEach(role -> {
 				listed.computeIfAbsent(role.getId(), ignored -> new HashSet<>()).add(holder.accountId());
-				effective.computeIfAbsent(role.getId(), ignored -> new HashSet<>()).add(holder.accountId());
+				if (role.effectiveOn(today)) effective.computeIfAbsent(role.getId(), ignored -> new HashSet<>()).add(holder.accountId());
 			});
 		}
 		return new Holders(listed, effective);

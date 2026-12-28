@@ -82,7 +82,7 @@ public class OrgPermissionViewService {
 				if (position.getStartOn().isAfter(today) || position.getEndOn() == null || position.getEndOn().isBefore(today)
 					|| position.getRevokedOn() != null && position.getRevokedOn().isBefore(today)) continue;
 				var role = byId.get(position.getClubRoleId());
-				if (role != null && events.eligibleAccounts(clubId, position.getScopeType().name(), position.getScopeId()).contains(target)) {
+				if (role != null && role.effectiveOn(today) && events.eligibleAccounts(clubId, position.getScopeType().name(), position.getScopeId()).contains(target)) {
 					var scope = events.findScope(clubId, position.getScopeType().name(), position.getScopeId()).orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN));
 					held.add(view(role, scope.name()));
 				}
@@ -106,7 +106,7 @@ public class OrgPermissionViewService {
 		for (var holder : events.findByClub(clubId)) {
 			if (!target.equals(holder.accountId())) continue;
 			var role = activeRoles.stream().filter(item -> item.getTemplateKey() == holder.role()).findFirst();
-			if (role.isEmpty()) continue;
+			if (role.isEmpty() || !role.get().effectiveOn(LocalDate.now(clock))) continue;
 			UUID scopeId = holder.subcommitteeId() == null ? holder.eventId() : holder.subcommitteeId();
 			var scope = events.findScope(clubId, role.get().getScopeType().name(), scopeId).orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN));
 			held.add(view(role.get(), scope.name()));

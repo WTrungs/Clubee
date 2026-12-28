@@ -127,7 +127,7 @@ function Editor({ vm, clubId, groupsStatus }: { vm: RoleEditorViewModel; clubId:
               ))}
             </NativeSelect>
           </FormField>
-          <FormField label="Phạm vi" required hint={vm.scopeLocked ? 'Không đổi phạm vi sau khi tạo.' : 'Quyết định role có hiệu lực ở cả CLB, một ban, một sự kiện hay một tiểu ban.'}>
+          <FormField label="Phạm vi" required hint={vm.scopeLocked ? 'Role mẫu hoặc role còn chức vụ hiện tại/sắp hiệu lực không đổi được phạm vi.' : 'Đối tượng cụ thể được chọn khi gán chức vụ. Đổi phạm vi không tự bỏ quyền đang chọn.'}>
             <NativeSelect value={vm.scopeType} disabled={vm.scopeLocked} onChange={(event) => vm.setScopeType(event.target.value as RoleScopeType)}>
               {SCOPE_TYPES.map((scope) => (
                 <option key={scope} value={scope}>
@@ -147,6 +147,12 @@ function Editor({ vm, clubId, groupsStatus }: { vm: RoleEditorViewModel; clubId:
               </NativeSelect>
             </FormField>
           )}
+          <FormField label="Hiệu lực từ ngày" hint={vm.periodLocked && !vm.readOnly ? 'Bạn đang hoặc sắp giữ role này nên không đổi được thời hạn.' : 'Để trống nếu không giới hạn ngày bắt đầu.'}>
+            <Input type="date" value={vm.validFrom} disabled={vm.periodLocked || vm.pending} onChange={(event) => vm.setValidFrom(event.target.value)} />
+          </FormField>
+          <FormField label="Hiệu lực đến hết ngày" error={vm.periodError ?? undefined} hint="Giới hạn quyền ngay; không thay ngày trên chức vụ đã gán.">
+            <Input type="date" value={vm.validUntil} disabled={vm.periodLocked || vm.pending} onChange={(event) => vm.setValidUntil(event.target.value)} />
+          </FormField>
           <fieldset className="sm:col-span-2">
             <legend className="mb-2 text-sm font-semibold">Màu</legend>
             <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Màu role">
@@ -245,6 +251,15 @@ function Editor({ vm, clubId, groupsStatus }: { vm: RoleEditorViewModel; clubId:
         </div>
       )}
 
+      <ConfirmDialog
+        open={vm.confirmPeriod}
+        onOpenChange={(open) => { if (!open) vm.cancelPeriod() }}
+        title="Thay đổi thời hạn role?"
+        description="Thời hạn mới áp dụng ngay cho mọi người giữ role. Ngày trên chức vụ và lịch sử vẫn được giữ nguyên; nới thời hạn có thể khôi phục quyền của chức vụ chưa hết hiệu lực."
+        confirmLabel="Lưu thời hạn"
+        pending={vm.pending}
+        onConfirm={vm.confirmPeriodSave}
+      />
       <ConfirmDialog
         open={vm.pendingDisable !== null}
         onOpenChange={(open) => !open && vm.cancelDisable()}

@@ -140,9 +140,12 @@ class RoleLifecycleIT {
 		var role = creates.create(f.club(), f.actor(), request("Cố vấn", List.of("MEM-01")));
 		AuditLog target = AopTestUtils.getUltimateTargetObject(audit);
 		doThrow(new IllegalStateException("Audit unavailable")).when(target).record(any());
-		assertThatThrownBy(() -> lifecycle.update(f.club(), f.actor(), role.id(), update("Tên mới", List.of("TASK-01"), role.version())))
+		assertThatThrownBy(() -> lifecycle.update(f.club(), f.actor(), role.id(), new UpdateRoleRequest("Tên mới", "blue", 3, List.of("TASK-01"), role.version(), "DEPARTMENT", LocalDate.now(clock), LocalDate.now(clock).plusDays(1))))
 			.isInstanceOf(IllegalStateException.class);
 		assertThat(roleEntity(f.club(), role.id()).getName()).isEqualTo(role.name());
+		assertThat(roleEntity(f.club(), role.id()).getScopeType()).isEqualTo(ScopeType.CLUB);
+		assertThat(roleEntity(f.club(), role.id()).getValidFrom()).isNull();
+		assertThat(roleEntity(f.club(), role.id()).getValidUntil()).isNull();
 		assertThat(roleEntity(f.club(), role.id()).getVersion()).isEqualTo(role.version());
 		assertThat(permissions.findByRoleIdIn(List.of(role.id()))).extracting(ClubRolePermission::getPermissionCode).containsExactly("MEM-01");
 	}
@@ -157,6 +160,77 @@ class RoleLifecycleIT {
 		}
 		assertThatThrownBy(() -> lifecycle.update(f.club(), f.actor(), role.id(), new UpdateRoleRequest(role.name(), "blue", 1, role.permissions(), role.version())))
 			.isInstanceOf(BusinessException.class).extracting(error -> ((BusinessException) error).getErrorCode()).isEqualTo(ErrorCode.LEVEL_TOO_HIGH);
+	}
+
+	@Test
+	void roleWindowRevokesAndRestoresPermissionWithoutRewritingAssignment() {
+		var f = fixture();
+		var today = LocalDate.now(clock);
+		var recipient = UUID.randomUUID();
+		memberships.addFounder(f.club(), recipient, today);
+		var role = creates.create(f.club(), f.actor(), new CreateRoleRequest("Windowed", "blue", 3, "CLUB", List.of("MEM-01"), null, today.minusDays(1)));
+		var position = positions.saveAndFlush(PositionAssignment.customStanding(f.club(), recipient, roleEntity(f.club(), role.id()), ScopeType.CLUB,
+			f.club(), today, f.term().endOn(), f.actor(), f.term().id()));
+		assertThat(views.effective(f.club(), recipient, null).permissions()).noneMatch(grant -> grant.code().equals("MEM-01"));
+		assertThat(access.can(f.club(), recipient, com.clubee.server.modules.org.api.Permission.MEM_01, com.clubee.server.modules.org.api.AccessScope.club())).isFalse();
+		var widened = lifecycle.update(f.club(), f.actor(), role.id(), new UpdateRoleRequest(role.name(), "blue", 3, role.permissions(), role.version(), "CLUB", null, null));
+		assertThat(widened.version()).isGreaterThan(role.version());
+		assertThat(views.effective(f.club(), recipient, null).permissions()).anyMatch(grant -> grant.code().equals("MEM-01"));
+		assertThat(access.can(f.club(), recipient, com.clubee.server.modules.org.api.Permission.MEM_01, com.clubee.server.modules.org.api.AccessScope.club())).isTrue();
+		var unchanged = positions.findByClubId(f.club()).stream().filter(row -> row.getId().equals(position.getId())).findFirst().orElseThrow();
+		assertThat(unchanged.getStartOn()).isEqualTo(today);
+		assertThat(unchanged.getEndOn()).isEqualTo(f.term().endOn());
+		assertThat(unchanged.getVersion()).isEqualTo(position.getVersion());
+		unchanged.revoke(today.minusDays(1), Instant.now(clock), "Canceled assignment");
+		positions.saveAndFlush(unchanged);
+		lifecycle.update(f.club(), f.actor(), role.id(), new UpdateRoleRequest(role.name(), "blue", 3, role.permissions(), widened.version(), "CLUB", today.minusDays(30), null));
+		assertThat(views.effective(f.club(), recipient, null).permissions()).noneMatch(grant -> grant.code().equals("MEM-01"));
+	}
+
+	@Test
+	void scopeCanChangeOnlyAfterPendingAssignmentIsCanceledAndVersionIsCurrent() {
+		var f = fixture();
+		var today = LocalDate.now(clock);
+		var role = creates.create(f.club(), f.actor(), request("Scoped", List.of("MEM-01")));
+		var other = UUID.randomUUID();
+		memberships.addFounder(f.club(), other, today);
+		var position = positions.saveAndFlush(PositionAssignment.customStanding(f.club(), other, roleEntity(f.club(), role.id()), ScopeType.CLUB,
+			f.club(), today.plusDays(2), f.term().endOn(), f.actor(), f.term().id()));
+		var change = new UpdateRoleRequest(role.name(), "blue", 3, role.permissions(), role.version(), "DEPARTMENT", null, null);
+		assertThatThrownBy(() -> lifecycle.update(f.club(), f.actor(), role.id(), change))
+			.isInstanceOf(BusinessException.class).extracting(error -> ((BusinessException) error).getErrorCode()).isEqualTo(ErrorCode.ROLE_IN_USE);
+		position.revoke(today.plusDays(1), Instant.now(clock), "Canceled before start");
+		positions.saveAndFlush(position);
+		var updated = lifecycle.update(f.club(), f.actor(), role.id(), change);
+		assertThat(updated.scopeType()).isEqualTo(ScopeType.DEPARTMENT);
+		assertThatThrownBy(() -> lifecycle.update(f.club(), f.actor(), role.id(), change))
+			.isInstanceOf(BusinessException.class).extracting(error -> ((BusinessException) error).getErrorCode()).isEqualTo(ErrorCode.VERSION_CONFLICT);
+		assertThat(positions.findByClubId(f.club()).stream().filter(row -> row.getId().equals(position.getId())).findFirst().orElseThrow().getScopeType()).isEqualTo(ScopeType.CLUB);
+	}
+
+	@Test
+	void selfCannotReenableAnExpiredAssignedRoleByChangingItsWindow() {
+		var f = fixture();
+		var today = LocalDate.now(clock);
+		var role = creates.create(f.club(), f.actor(), new CreateRoleRequest("Expired own role", "blue", 3, "CLUB", List.of("MEM-01"), null, today.minusDays(1)));
+		positions.saveAndFlush(PositionAssignment.customStanding(f.club(), f.actor(), roleEntity(f.club(), role.id()), ScopeType.CLUB,
+			f.club(), today, f.term().endOn(), f.actor(), f.term().id()));
+		assertThatThrownBy(() -> lifecycle.update(f.club(), f.actor(), role.id(), new UpdateRoleRequest(role.name(), "blue", 3, role.permissions(), role.version(), "CLUB", null, null)))
+			.isInstanceOf(BusinessException.class).extracting(error -> ((BusinessException) error).getErrorCode()).isEqualTo(ErrorCode.OWN_ROLE);
+		assertThat(roleEntity(f.club(), role.id()).getValidUntil()).isEqualTo(today.minusDays(1));
+	}
+
+	@Test
+	void reversedDatesAndTemplateScopeChangesAreRejectedWithoutChangingVersion() {
+		var f = fixture();
+		var today = LocalDate.now(clock);
+		assertThatThrownBy(() -> creates.create(f.club(), f.actor(), new CreateRoleRequest("Reversed", "blue", 3, "CLUB", List.of("MEM-01"), today, today.minusDays(1))))
+			.isInstanceOf(BusinessException.class).extracting(error -> ((BusinessException) error).getErrorCode()).isEqualTo(ErrorCode.VALIDATION);
+		var template = roles.findByClubIdAndTemplateKeyAndArchivedAtIsNull(f.club(), PositionRole.DEPARTMENT_HEAD).orElseThrow();
+		assertThatThrownBy(() -> lifecycle.update(f.club(), f.actor(), template.getId(), new UpdateRoleRequest(template.getName(), template.getColor(), template.getLevel(), List.of(), template.getVersion(), "CLUB", null, null)))
+			.isInstanceOf(BusinessException.class).extracting(error -> ((BusinessException) error).getErrorCode()).isEqualTo(ErrorCode.ROLE_IN_USE);
+		assertThat(roleEntity(f.club(), template.getId()).getScopeType()).isEqualTo(ScopeType.DEPARTMENT);
+		assertThat(roleEntity(f.club(), template.getId()).getVersion()).isEqualTo(template.getVersion());
 	}
 
 	private ClubRole roleEntity(UUID club, UUID id) {

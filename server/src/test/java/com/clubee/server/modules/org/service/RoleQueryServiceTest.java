@@ -37,6 +37,7 @@ class RoleQueryServiceTest {
 	@Mock ClubPermissionQuery permissionQuery;
 	@Mock RoleHolderService holders;
 	@Mock AccountDirectory accounts;
+	@Mock com.clubee.server.modules.org.repository.PositionAssignmentRepository positions;
 	private final UUID club = UUID.randomUUID();
 	private final UUID person = UUID.randomUUID();
 
@@ -66,6 +67,10 @@ class RoleQueryServiceTest {
 		assertThat(result.roles().get(2).allowedActions()).containsExactly("EDIT");
 		assertThat(result.roles().get(2).holderCount()).isEqualTo(1);
 		assertThat(result.roles().get(2).heldByMe()).isFalse();
+		assertThat(result.roles().get(1).scopeEditable()).isTrue();
+		assertThat(result.roles().get(2).scopeEditable()).isFalse();
+		assertThat(result.roles().get(2).periodEditable()).isFalse();
+		assertThat(result.roles().get(1).validFrom()).isNull();
 		assertThat(result.authority().create()).isEqualTo(1);
 		assertThat(result.missingTemplates()).doesNotContain("Chủ nhiệm").contains("Trưởng BTC");
 		assertThat(result.allowedActions()).containsExactly("CREATE_ROLE", "RESTORE_TEMPLATES");
@@ -110,6 +115,6 @@ class RoleQueryServiceTest {
 	}
 
 	private RoleQueryService service() {
-		return new RoleQueryService(memberships, roles, permissions, permissionQuery, holders, accounts);
+		return new RoleQueryService(memberships, roles, permissions, permissionQuery, holders, positions, java.time.Clock.systemUTC(), accounts);
 	}
 }

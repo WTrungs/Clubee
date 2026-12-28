@@ -8,6 +8,8 @@ export interface DbRole {
   name: string
   color: RoleColor
   level: number
+  validFrom?: string | null
+  validUntil?: string | null
   scopeType: RoleScopeType
   permissions: string[]
   createdBy: string | null

@@ -137,16 +137,25 @@ export function roleRefOf(position: DbPosition): RoleRef {
   return { id: position.roleId, name: role?.name ?? positionTitles[position.role], color: role?.color ?? 'slate', level: role?.level ?? 5, templateKey: role?.templateKey ?? null }
 }
 
-function positionStatus(position: DbPosition): PositionStatus {
+function positionLifecycleStatus(position: DbPosition): PositionStatus {
   if (!isPositionOpen(position) || position.role === 'EVENT_CUSTOM' && !isPositionListed(position)) return 'ENDED'
   return position.startOn > vnToday() ? 'UPCOMING' : 'ACTIVE'
+}
+
+function positionStatus(position: DbPosition): PositionStatus {
+  const lifecycle = positionLifecycleStatus(position)
+  if (lifecycle === 'ENDED') return lifecycle
+  const role = db.roles.find((candidate) => candidate.id === position.roleId)
+  if (role?.validUntil && role.validUntil < vnToday()) return 'ENDED'
+  if (role?.validFrom && role.validFrom > vnToday()) return 'UPCOMING'
+  return lifecycle
 }
 
 /** Chức vụ sự kiện do module Sự kiện quản lý nên màn Cơ cấu chỉ thu hồi chức vụ thường trực; lý do thu hồi chỉ ban chủ nhiệm xem (SRS 3.5). */
 function toPosition(position: DbPosition, viewerId: string, departmentNames?: ReadonlyMap<string, string>): Position {
   const revocable = can(viewerId, position.clubId, 'ORG-12', position.role === 'EVENT_CUSTOM' ? accessScope(scopeOf(position).type, position.scopeId) : undefined)
-    && (STANDING_ROLES.includes(position.role) || position.role === 'EVENT_CUSTOM') && positionStatus(position) !== 'ENDED' && position.revokedAt === null && revokeBlockedReason(viewerId, position) === null
-  const snapshot = positionStatus(position) === 'ENDED' ? position.assignmentSnapshot : undefined
+    && (STANDING_ROLES.includes(position.role) || position.role === 'EVENT_CUSTOM') && positionLifecycleStatus(position) !== 'ENDED' && position.revokedAt === null && revokeBlockedReason(viewerId, position) === null
+  const snapshot = positionLifecycleStatus(position) === 'ENDED' ? position.assignmentSnapshot : undefined
   return {
     id: position.id,
     role: position.role,
@@ -179,9 +188,9 @@ function endedThisTerm(position: DbPosition): boolean {
 }
 
 function matchesHolding(position: DbPosition, holding: string): boolean {
-  if (holding === 'ENDED') return endedThisTerm(position)
+  if (holding === 'ENDED') return endedThisTerm(position) || (isPositionListed(position) && positionStatus(position) === 'ENDED')
   if (holding === 'ALL') return isPositionListed(position) || endedThisTerm(position)
-  return isPositionListed(position)
+  return isPositionListed(position) && positionStatus(position) !== 'ENDED'
 }
 
 /** Số việc đang mở của ban; quá hạn và sắp đến hạn tính như ở trang Công việc (BR-TASK-03, FR-TASK-06). */

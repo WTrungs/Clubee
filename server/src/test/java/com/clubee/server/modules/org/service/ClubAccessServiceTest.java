@@ -386,6 +386,11 @@ class ClubAccessServiceTest {
 
 	private void givenPositions(PositionAssignment... positions) {
 		fixturePositions = List.of(positions);
+		org.mockito.Mockito.lenient().when(holders.find(any(), any())).thenAnswer(invocation -> {
+			Map<UUID, Set<UUID>> effective = new java.util.HashMap<>();
+			fixturePositions.forEach(position -> effective.put(position.getClubRoleId(), Set.of(ACCOUNT_ID)));
+			return new RoleHolderService.Holders(effective, effective);
+		});
 		when(positionRepository.findByClubIdAndAccountId(CLUB_ID, ACCOUNT_ID))
 			.thenReturn(List.of(positions));
 	}
