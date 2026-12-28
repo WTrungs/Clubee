@@ -22,6 +22,7 @@ interface ReasonDialogProps {
   initialReason?: string
   children?: ReactNode
   pending?: boolean
+  confirmDisabled?: boolean
   onConfirm: (reason: string) => void
 }
 
@@ -40,6 +41,7 @@ export function ReasonDialog({
   initialReason = '',
   children,
   pending = false,
+  confirmDisabled = false,
   onConfirm,
 }: ReasonDialogProps) {
   const formId = useId()
@@ -76,7 +78,7 @@ export function ReasonDialog({
             <Button variant="ghost" onClick={() => handleOpenChange(false)} disabled={pending}>
               {dismissLabel}
             </Button>
-            <Button type="submit" form={formId} variant={confirmVariant} loading={pending}>
+            <Button type="submit" form={formId} variant={confirmVariant} loading={pending} disabled={confirmDisabled}>
               {confirmLabel}
             </Button>
           </>
@@ -88,7 +90,7 @@ export function ReasonDialog({
           onSubmit={(event) => {
             event.preventDefault()
             setTouched(true)
-            if (trimmed.length >= minLength) onConfirm(trimmed)
+            if (!pending && !confirmDisabled && trimmed.length >= minLength) onConfirm(trimmed)
           }}
           className="space-y-4"
         >

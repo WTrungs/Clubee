@@ -61,6 +61,8 @@ export function useRecruitmentDetailViewModel() {
   const [searchParams, setSearchParams] = useQueryParams()
   const [editOpen, setEditOpen] = useState(false)
   const [closeOpen, setCloseOpen] = useState(false)
+  const [closeConflicted, setCloseConflicted] = useState(false)
+  const [closeReloading, setCloseReloading] = useState(false)
   const queryClient = useQueryClient()
   const closeMutation = useMutation({
     mutationFn: (reason: string) => recruitmentRepository.earlyClose(clubId, recruitmentId, detail.data!.version, reason),
@@ -78,7 +80,7 @@ export function useRecruitmentDetailViewModel() {
     },
     onError: (error) => {
       toast.error(getErrorMessage(error))
-      if (isConflict(error)) { setCloseOpen(false); void detail.refetch() }
+      if (isConflict(error)) setCloseConflicted(true)
     },
   })
   const detail = useQuery({ queryKey: recruitmentQueryKeys.detail(clubId, recruitmentId), queryFn: () => recruitmentRepository.get(clubId, recruitmentId) })
@@ -105,9 +107,20 @@ export function useRecruitmentDetailViewModel() {
     canEdit: detail.data?.allowedActions.some((action) => action === 'EDIT' || action === 'ASSIGN_JUDGES') ?? false,
     canEarlyClose: detail.data?.allowedActions.includes('EARLY_CLOSE') ?? false,
     closeOpen,
-    setCloseOpen,
-    closePending: closeMutation.isPending,
-    earlyClose: (reason: string) => closeMutation.mutate(reason),
+    setCloseOpen: (open: boolean) => { setCloseOpen(open); if (!open) setCloseConflicted(false) },
+    closePending: closeMutation.isPending || closeReloading,
+    closeConflicted,
+    reloadClose: async () => {
+      if (closeReloading) return
+      setCloseReloading(true)
+      try {
+        const latest = await detail.refetch({ throwOnError: true })
+        if (latest.data?.allowedActions.includes('EARLY_CLOSE')) setCloseConflicted(false)
+        else toast.error('Đợt tuyển không còn đủ điều kiện đóng sớm.')
+      } catch (error) { toast.error(getErrorMessage(error)) }
+      finally { setCloseReloading(false) }
+    },
+    earlyClose: (reason: string) => { if (!closeConflicted && !closeMutation.isPending && !closeReloading) closeMutation.mutate(reason) },
     editOpen,
     openEdit: () => setEditOpen(true),
     closeEdit: () => setEditOpen(false),

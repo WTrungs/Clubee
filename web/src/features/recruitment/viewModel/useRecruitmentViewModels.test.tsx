@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/api/apiError'
 import { createTestWrapper, signInAs } from '@/testUtils'
 import { recruitmentRepository } from '../model/recruitmentRepository'
-import { useRecruitmentFormViewModel } from './useRecruitmentViewModels'
+import { useRecruitmentDetailViewModel, useRecruitmentFormViewModel } from './useRecruitmentViewModels'
 
 vi.mock('@/features/club/viewModel/clubContext', () => ({
   useCurrentClub: () => ({ clubId: 'c-guitar', club: { allowedActions: ['ASSIGN_RECRUITMENT_JUDGES'] } }),
@@ -45,5 +45,26 @@ describe('recruitment form conflict handling', () => {
     await waitFor(() => expect(onDone).toHaveBeenCalledOnce())
     expect(update).toHaveBeenCalledWith('c-guitar', detail.id, { judgeIds: ['u-vy'], version: detail.version })
     expect(result.current.metadataReadOnly).toBe(true)
+  })
+})
+
+describe('early closure conflict handling', () => {
+  it('keeps the dialog open and blocks another request until the user reloads', async () => {
+    signInAs('u-anh')
+    const detail = await recruitmentRepository.get('c-guitar', 'rec-guitar-k1')
+    vi.spyOn(recruitmentRepository, 'get').mockResolvedValue({ ...detail, allowedActions: ['EARLY_CLOSE'] })
+    const close = vi.spyOn(recruitmentRepository, 'earlyClose').mockRejectedValueOnce(new ApiError(409, { code: 'VERSION_CONFLICT' }))
+    const { wrapper } = createTestWrapper()
+    const { result } = renderHook(() => useRecruitmentDetailViewModel(), { wrapper })
+    await waitFor(() => expect(result.current.recruitment).not.toBeNull())
+    act(() => result.current.setCloseOpen(true))
+    act(() => result.current.earlyClose('Lý do vẫn được giữ'))
+    await waitFor(() => expect(result.current.closeConflicted).toBe(true))
+    expect(result.current.closeOpen).toBe(true)
+    act(() => result.current.earlyClose('Lý do vẫn được giữ'))
+    expect(close).toHaveBeenCalledTimes(1)
+    await act(() => result.current.reloadClose())
+    expect(result.current.closeConflicted).toBe(false)
+    expect(result.current.closeOpen).toBe(true)
   })
 })

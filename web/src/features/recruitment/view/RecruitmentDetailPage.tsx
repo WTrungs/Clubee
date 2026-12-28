@@ -161,7 +161,9 @@ export function RecruitmentDetailPage() {
           </TabsContent>
         </Tabs>
       )}
-      <ReasonDialog open={vm.closeOpen} onOpenChange={vm.setCloseOpen} title="Đóng sớm đợt tuyển?" description="Chỉ đóng sớm khi chưa có đơn. Quyền Giám khảo của đợt kết thúc ngay; lịch sử phân công được giữ lại." confirmLabel="Đóng đợt tuyển" pending={vm.closePending} onConfirm={vm.earlyClose} />
+      <ReasonDialog open={vm.closeOpen} onOpenChange={vm.setCloseOpen} title="Đóng sớm đợt tuyển?" description="Chỉ đóng sớm khi chưa có đơn. Quyền Giám khảo của đợt kết thúc ngay; lịch sử phân công được giữ lại." confirmLabel="Đóng đợt tuyển" pending={vm.closePending} confirmDisabled={vm.closeConflicted} onConfirm={vm.earlyClose}>
+        {vm.closeConflicted && <div className="space-y-2"><p>Dữ liệu đã thay đổi. Lý do của bạn vẫn được giữ; tải lại để kiểm tra điều kiện đóng.</p><Button type="button" variant="outline" disabled={vm.closePending} onClick={() => void vm.reloadClose()}>Tải lại</Button></div>}
+      </ReasonDialog>
       {recruitment && vm.canEdit && <RecruitmentFormSheet open={vm.editOpen} editing={recruitment} onClose={vm.closeEdit} />}
     </div>
   )
