@@ -91,3 +91,5 @@ Email đã có trong database thì được giữ nguyên. Đổi `DEMO_PASSWORD
 | Đội Tình nguyện Xanh | `tam.duong@demo.test` |
 
 CLB mẫu được nhận diện theo tên: CLB đã có thì được giữ nguyên, CLB đã đổi tên thì CLB mẫu được tạo lại. Chưa có tài khoản chủ nhiệm thì CLB đó được bỏ qua. Khi chạy profile `dev`, `SeedRunner` tự tạo thêm dữ liệu mẫu cho nhiệm kỳ, ban chuyên môn, thành viên, chức vụ/role/nhóm quyền, tin tức, sự kiện (kèm ảnh bìa), buổi sinh hoạt & điểm danh, công việc & timeline, tài sản & phiếu mượn, quỹ/thu chi/đóng quỹ/tạm ứng, điểm đóng góp, tài liệu, thông báo và nhật ký (idempotent khi khởi động lại).
+
+CLB Guitar có thêm ba đợt tuyển dụng ở các giai đoạn khác nhau và một đơn xin rời CLB đang chờ xử lý. Đợt tuyển dụng hiện chưa hỗ trợ đầy đủ quy trình ứng viên. Kho SeaweedFS cần sẵn sàng để tạo ảnh và tài liệu mẫu; khi kho không sẵn sàng, dữ liệu tệp có thể bị bỏ qua.

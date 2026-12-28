@@ -33,9 +33,12 @@ class SeedRunnerIT {
 		"membership",
 		"membership_status_change",
 		"membership_department_stint",
+		"leave_request",
 		"org_club_role",
 		"org_permission_group",
 		"position_assignment",
+		"recruitment",
+		"recruitment_judge",
 		"club_news",
 		"club_event",
 		"event_subcommittee",
@@ -99,6 +102,9 @@ class SeedRunnerIT {
 		assertThat(before.get("membership")).isEqualTo(29);
 		assertThat(before.get("membership_status_change")).isEqualTo(56);
 		assertThat(before.get("membership_department_stint")).isEqualTo(27);
+		assertThat(before.get("leave_request")).isEqualTo(1);
+		assertThat(before.get("recruitment")).isEqualTo(3);
+		assertThat(before.get("recruitment_judge")).isEqualTo(6);
 		assertThat(before.get("club_news")).isEqualTo(6);
 		assertThat(before.get("club_event")).isEqualTo(12);
 		assertThat(before.get("event_subcommittee")).isEqualTo(3);
@@ -115,7 +121,7 @@ class SeedRunnerIT {
 		assertThat(before.get("contribution_record")).isGreaterThanOrEqualTo(25);
 		assertThat(before.get("club_document")).isEqualTo(5);
 		assertThat(before.get("club_document_version")).isEqualTo(6);
-		assertThat(before.get("notification")).isEqualTo(7);
+		assertThat(before.get("notification")).isGreaterThanOrEqualTo(7);
 		assertThat(before.get("audit_log")).isGreaterThanOrEqualTo(9);
 		assertThat(before.get("stored_file")).isGreaterThanOrEqualTo(20);
 

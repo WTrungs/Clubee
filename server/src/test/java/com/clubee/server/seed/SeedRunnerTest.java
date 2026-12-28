@@ -22,6 +22,8 @@ class SeedRunnerTest {
 	@Mock private DepartmentSeeder departmentSeeder;
 	@Mock private MemberSeeder memberSeeder;
 	@Mock private OrgSeeder orgSeeder;
+	@Mock private RecruitmentSeeder recruitmentSeeder;
+	@Mock private RosterSeeder rosterSeeder;
 	@Mock private ClubNewsSeeder clubNewsSeeder;
 	@Mock private EventSeeder eventSeeder;
 	@Mock private AttendanceSeeder attendanceSeeder;
@@ -38,7 +40,7 @@ class SeedRunnerTest {
 	@BeforeEach
 	void setUp() {
 		runner = new SeedRunner(accountSeeder, clubSeeder, termSeeder, departmentSeeder, memberSeeder, orgSeeder,
-			clubNewsSeeder, eventSeeder, attendanceSeeder, taskSeeder, assetSeeder, financeSeeder,
+			recruitmentSeeder, rosterSeeder, clubNewsSeeder, eventSeeder, attendanceSeeder, taskSeeder, assetSeeder, financeSeeder,
 			contributionSeeder, documentSeeder, notificationSeeder, auditSeeder);
 	}
 
@@ -48,7 +50,7 @@ class SeedRunnerTest {
 
 		runner.run(new DefaultApplicationArguments());
 
-		verifyNoInteractions(clubSeeder, termSeeder, departmentSeeder, memberSeeder, orgSeeder, clubNewsSeeder,
+		verifyNoInteractions(clubSeeder, termSeeder, departmentSeeder, memberSeeder, orgSeeder, recruitmentSeeder, rosterSeeder, clubNewsSeeder,
 			eventSeeder, attendanceSeeder, taskSeeder, assetSeeder, financeSeeder, contributionSeeder,
 			documentSeeder, notificationSeeder, auditSeeder);
 	}
@@ -59,7 +61,7 @@ class SeedRunnerTest {
 
 		runner.run(new DefaultApplicationArguments());
 
-		InOrder order = inOrder(accountSeeder, clubSeeder, termSeeder, departmentSeeder, memberSeeder, orgSeeder,
+		InOrder order = inOrder(accountSeeder, clubSeeder, termSeeder, departmentSeeder, memberSeeder, orgSeeder, recruitmentSeeder, rosterSeeder,
 			clubNewsSeeder, eventSeeder, attendanceSeeder, taskSeeder, assetSeeder, financeSeeder,
 			contributionSeeder, documentSeeder, notificationSeeder, auditSeeder);
 		order.verify(accountSeeder).seed(any());
@@ -68,6 +70,8 @@ class SeedRunnerTest {
 		order.verify(departmentSeeder).seed(any());
 		order.verify(memberSeeder).seed(any());
 		order.verify(orgSeeder).seed(any());
+		order.verify(recruitmentSeeder).seed(any());
+		order.verify(rosterSeeder).seed(any());
 		order.verify(clubNewsSeeder).seed(any());
 		order.verify(eventSeeder).seed(any());
 		order.verify(attendanceSeeder).seed(any());
