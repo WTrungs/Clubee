@@ -20,6 +20,7 @@ import { Button } from '@/shared/ui/Button'
 import { Card } from '@/shared/ui/Card'
 import { FormAlert, FormField, Input, PasswordInput } from '@/shared/ui/Input'
 import { ScreenContainer } from '@/shared/ui/ScreenContainer'
+import { ThemeToggle } from '@/shared/ui/ThemeToggle'
 import { useToast } from '@/shared/ui/ToastProvider'
 
 /** FR-ACC-03: Quên mật khẩu (gửi liên kết đặt lại 30 phút + đặt mật khẩu mới). */
@@ -67,12 +68,15 @@ export default function ForgotPasswordScreen() {
   return (
     <ScreenContainer keyboard edges={['top', 'bottom', 'left', 'right']}>
       <View className="gap-4 pb-6">
-        <Pressable onPress={goBack} className="flex-row items-center gap-1.5 self-start py-1" hitSlop={8}>
-          <ArrowLeft size={18} color={colors.primary} />
-          <Text className="font-semibold text-sm" style={{ color: colors.primary }}>
-            Quay lại
-          </Text>
-        </Pressable>
+        <View className="flex-row items-center justify-between">
+          <Pressable onPress={goBack} className="flex-row items-center gap-1.5 py-1" hitSlop={8}>
+            <ArrowLeft size={18} color={colors.primary} />
+            <Text className="font-semibold text-sm" style={{ color: colors.primary }}>
+              Quay lại
+            </Text>
+          </Pressable>
+          <ThemeToggle />
+        </View>
 
         {step === 'request' && (
           <>

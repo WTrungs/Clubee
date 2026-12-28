@@ -17,6 +17,7 @@ import { Button } from '@/shared/ui/Button'
 import { Card } from '@/shared/ui/Card'
 import { FormAlert, FormField, Input, PasswordInput } from '@/shared/ui/Input'
 import { ScreenContainer } from '@/shared/ui/ScreenContainer'
+import { ThemeToggle } from '@/shared/ui/ThemeToggle'
 import { useToast } from '@/shared/ui/ToastProvider'
 
 const SERVER_FIELDS = ['fullName', 'email', 'studentId', 'facultyId', 'className', 'password'] as const
@@ -72,6 +73,9 @@ export default function RegisterScreen() {
   if (registeredEmail) {
     return (
       <ScreenContainer keyboard edges={['top', 'bottom', 'left', 'right']}>
+        <View className="items-end">
+          <ThemeToggle />
+        </View>
         <View className="flex-1 justify-center gap-5 py-6">
           <Card className="items-center gap-3 p-6">
             <View
@@ -128,12 +132,15 @@ export default function RegisterScreen() {
   return (
     <ScreenContainer keyboard edges={['top', 'bottom', 'left', 'right']}>
       <View className="gap-4 pb-6">
-        <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/(auth)/login'))} className="flex-row items-center gap-1.5 self-start py-1" hitSlop={8}>
-          <ArrowLeft size={18} color={colors.primary} />
-          <Text className="font-semibold text-sm" style={{ color: colors.primary }}>
-            Đăng nhập
-          </Text>
-        </Pressable>
+        <View className="flex-row items-center justify-between">
+          <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/(auth)/login'))} className="flex-row items-center gap-1.5 py-1" hitSlop={8}>
+            <ArrowLeft size={18} color={colors.primary} />
+            <Text className="font-semibold text-sm" style={{ color: colors.primary }}>
+              Đăng nhập
+            </Text>
+          </Pressable>
+          <ThemeToggle />
+        </View>
 
         <View className="gap-1">
           <Text className="font-extrabold text-2xl" style={{ color: colors.foreground }}>
