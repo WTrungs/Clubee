@@ -14,6 +14,7 @@ import {
 } from '@/features/qrScan/model/attendanceTypes'
 import { formatDateTime } from '@/shared/format/formatDate'
 import { useAppTheme } from '@/shared/theme/ThemeProvider'
+import type { Tone } from '@/shared/theme/tokens'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
 import { Card } from '@/shared/ui/Card'
@@ -30,6 +31,13 @@ const STATUS_LABEL: Record<AttendanceStatus, string> = {
   LATE: 'Đi muộn',
   EXCUSED: 'Vắng có phép',
   ABSENT: 'Vắng không phép',
+}
+
+const STATUS_TONE: Record<AttendanceStatus, Tone> = {
+  PRESENT: 'success',
+  LATE: 'warning',
+  EXCUSED: 'warning',
+  ABSENT: 'danger',
 }
 
 function outcomeOf(result: AttendanceCheckIn): { tone: 'success' | 'warning'; title: string; message: string } {
@@ -76,8 +84,9 @@ export default function ScanQrScreen() {
       checkIn.mutate(parsed, {
         onSuccess: (result) => {
           setPhase({ kind: 'done', result })
-          void queryClient.invalidateQueries({ queryKey: ['attendance'] })
-          void queryClient.invalidateQueries({ queryKey: ['member', 'report'] })
+          for (const part of ['report', 'activity', 'calendar']) {
+            void queryClient.invalidateQueries({ queryKey: ['member', part] })
+          }
         },
         onError: (err) => setPhase({ kind: 'failed', message: getErrorMessage(err) }),
       })
@@ -195,7 +204,7 @@ export default function ScanQrScreen() {
                 <AlertTriangle size={30} color={colors.status.warning.fg} />
               )}
             </View>
-            <Badge label={STATUS_LABEL[phase.result.status]} tone={phase.result.status === 'PRESENT' ? 'success' : 'warning'} />
+            <Badge label={STATUS_LABEL[phase.result.status]} tone={STATUS_TONE[phase.result.status]} />
             <Text className="font-extrabold text-xl text-center" style={{ color: colors.foreground }}>
               {outcome.title}
             </Text>

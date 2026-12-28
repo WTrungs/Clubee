@@ -1,5 +1,5 @@
-import { Platform } from 'react-native'
 import { httpClient } from '@/api/httpClient'
+import { uploadFile } from '@/api/multipartUpload'
 import { USE_MOCK } from '@/api/config'
 import type { FileRef, PickedFile } from '@/api/commonTypes'
 import type { Page } from '@/api/pagination'
@@ -12,16 +12,9 @@ export const taskRepository = {
   get: (clubId: string, id: string) => httpClient.get<TaskDetail>(taskPath(clubId, id)),
   transition: (clubId: string, id: string, input: { action: 'START' | 'SUBMIT'; version: number; note?: string; attachmentIds?: string[] }) =>
     httpClient.post<TaskDetail>(`${taskPath(clubId, id)}/transitions`, input),
-  upload: async (clubId: string, id: string, file: PickedFile) => {
-    if (USE_MOCK) return httpClient.post<FileRef>(`${taskPath(clubId, id)}/attachments`, file)
-    const form = new FormData()
-    if (Platform.OS === 'web') {
-      const response = await fetch(file.uri)
-      form.append('file', await response.blob(), file.name)
-    } else {
-      form.append('file', { uri: file.uri, name: file.name, type: file.mimeType } as unknown as Blob)
-    }
-    return httpClient.post<FileRef>(`${taskPath(clubId, id)}/attachments`, form)
+  upload: (clubId: string, id: string, file: PickedFile) => {
+    const path = `${taskPath(clubId, id)}/attachments`
+    return USE_MOCK ? httpClient.post<FileRef>(path, file) : uploadFile<FileRef>(path, file)
   },
   attachmentPath: (clubId: string, id: string, attachmentId: string) =>
     taskPath(clubId, id) + '/attachments/' + encodeURIComponent(attachmentId) + '/file',

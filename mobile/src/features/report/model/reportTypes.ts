@@ -1,5 +1,6 @@
 import type { Page } from '@/api/pagination'
 import type { MemberStatus } from '@/features/account/model/accountTypes'
+import type { ContributionSummary } from '@/features/contribution/model/contributionRepository'
 export type PeriodKind = 'MONTH' | 'SEMESTER' | 'TERM' | 'CUSTOM'
 export interface PeriodQuery { period: PeriodKind; key?: string; from?: string; to?: string }
 export interface PeriodOption { kind: Exclude<PeriodKind, 'CUSTOM'>; key: string; label: string; from: string; to: string }
@@ -12,4 +13,5 @@ export interface MyReport {
   club: { id: string; name: string }; range: { label: string; from: string; to: string }; attendance: AttendanceTally
   tasks: { doneOnTime: number; doneLate: number; open: number; overdue: number }
   dues: Array<{ campaignId: string; name: string; dueOn: string; amountDue: number; paid: number; status: 'UNPAID' | 'PARTIAL' | 'PAID' | 'EXEMPT' }>
+  contribution: Pick<ContributionSummary, 'total' | 'bySource'>
 }

@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CircleCheck, CircleX, ClipboardCheck } from 'lucide-react-native'
 import { useState } from 'react'
 import { Text, View } from 'react-native'
-import { isConflict } from '@/api/apiError'
+import { blockingError, isConflict } from '@/api/apiError'
 import { sessionQueryKey } from '@/api/queryClient'
 import { useSession } from '@/features/club/viewModel/ClubContext'
 import { recruitmentRepository } from '@/features/recruitment/model/recruitmentRepository'
@@ -65,7 +65,7 @@ export default function ApplicationsScreen() {
     >
       {appsQuery.isPending ? (
         <LoadingBlock label="Đang tải đơn ứng tuyển…" />
-      ) : appsQuery.error ? (
+      ) : blockingError(appsQuery) ? (
         <ErrorState error={appsQuery.error} onRetry={() => void appsQuery.refetch()} />
       ) : apps.length === 0 ? (
         <EmptyState

@@ -5,13 +5,13 @@ export type TaskPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT'
 export type TaskAction = 'START' | 'SUBMIT' | 'APPROVE' | 'REQUEST_CHANGES' | 'CANCEL' | 'REASSIGN' | 'CHANGE_DUE'
 export interface TaskSummary {
   id: string; clubId: string; clubName: string; title: string
-  scope: { type: 'DEPARTMENT' | 'SUBCOMMITTEE'; id: string; name: string; eventId: string | null; eventName: string | null }
+  scope: { type: 'CLUB' | 'EVENT' | 'SUBCOMMITTEE'; id: string | null; name: string; eventId: string | null; eventName: string | null }
   assigner: PersonRef; owner: PersonRef; collaborators: PersonRef[]
   dueAt: string; priority: TaskPriority; status: TaskStatus; overdue: boolean; dueSoon: boolean
   allowedActions: TaskAction[]; version: number
 }
 export interface TaskDetail extends TaskSummary {
-  description: string; submission: { note: string; attachments: FileRef[]; submittedAt: string } | null
+  description: string; submission: { note: string | null; attachments: FileRef[]; submittedAt: string } | null
   reviewComment: string | null; readOnlyReason: string | null; cancelReason: string | null
   history: Array<{ id: string; at: string; actor: PersonRef; fromStatus: TaskStatus | null; toStatus: TaskStatus; note: string | null }>
   overdueHistory: Array<{ dueAt: string; flaggedAt: string }>
