@@ -1,5 +1,7 @@
 package com.clubee.server.modules.event.service;
 
+import com.clubee.server.common.exception.BusinessException;
+import com.clubee.server.common.exception.ErrorCode;
 import com.clubee.server.modules.event.api.EventDutyScope;
 import com.clubee.server.modules.event.api.EventLifecycle;
 import com.clubee.server.modules.event.api.MemberEventDuties;
@@ -14,6 +16,7 @@ import com.clubee.server.modules.event.repository.EventRepository;
 import com.clubee.server.modules.event.repository.EventStaffRepository;
 import com.clubee.server.modules.event.repository.EventSubcommitteeRepository;
 import com.clubee.server.modules.org.api.EventPositionRecorder;
+import com.clubee.server.modules.org.api.PositionRole;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -21,6 +24,8 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -95,6 +100,67 @@ class MemberEventDutiesService implements MemberEventDuties {
 			}
 		});
 		return scopes;
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public Set<UUID> leadsOfSiblingSubcommittees(UUID subcommitteeId) {
+		return subcommittees.findByIdIn(List.of(subcommitteeId)).stream()
+			.flatMap(sub -> subcommittees.findByEventIdOrderByCreatedAtAscIdAsc(sub.getEventId()).stream())
+			.filter(sibling -> !sibling.getId().equals(subcommitteeId))
+			.map(EventSubcommittee::getLeadAccountId)
+			.filter(Objects::nonNull)
+			.collect(Collectors.toSet());
+	}
+
+	@Override
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void replaceLead(UUID clubId, UUID scopeId, UUID accountId, UUID actorId, String reason) {
+		Optional<EventSubcommittee> subcommittee = subcommittees.findByIdAndClubId(scopeId, clubId);
+		Event event = events
+			.findByIdAndClubIdForUpdate(subcommittee.map(EventSubcommittee::getEventId).orElse(scopeId), clubId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.EVENT_NOT_FOUND));
+		if (!event.effectiveStatus(Instant.now(clock)).isStaffActive()) {
+			throw new BusinessException(ErrorCode.EVENT_READ_ONLY);
+		}
+		if (subcommittee.isPresent()) {
+			replaceSubcommitteeLead(event, subcommittee.get(), accountId, actorId, reason);
+			return;
+		}
+		event.transferLead(accountId);
+		events.saveAndFlush(event);
+		positions.replaceHolder(clubId, actorId, accountId, PositionRole.EVENT_LEAD, event.getId(), event.getId(),
+			reason);
+		notices.leadChosen(event, actorId);
+	}
+
+	private void replaceSubcommitteeLead(Event event, EventSubcommittee subcommittee, UUID accountId, UUID actorId,
+		String reason) {
+		if (leadsOfSiblingSubcommittees(subcommittee.getId()).contains(accountId)) {
+			throw new BusinessException(ErrorCode.LEAD_TAKEN);
+		}
+		joinAsMember(event, subcommittee, accountId);
+		UUID previousLeadId = subcommittee.getLeadAccountId();
+		subcommittee.assignLead(accountId);
+		subcommittees.saveAndFlush(subcommittee);
+		positions.replaceHolder(event.getClubId(), actorId, accountId, PositionRole.SUBCOMMITTEE_LEAD, event.getId(),
+			subcommittee.getId(), reason);
+		notices.subcommitteeLeadChosen(event, subcommittee, previousLeadId, reason, actorId);
+	}
+
+	private void joinAsMember(Event event, EventSubcommittee subcommittee, UUID accountId) {
+		Optional<EventStaff> current = staff.findBySubcommitteeIdAndAccountIdAndLeftAtIsNull(subcommittee.getId(),
+			accountId);
+		if (current.filter(row -> row.getKind() == EventStaffKind.MEMBER).isPresent()) {
+			return;
+		}
+		Instant now = Instant.now(clock);
+		current.ifPresent(row -> {
+			row.leave(now);
+			staff.saveAndFlush(row);
+		});
+		staff.saveAndFlush(EventStaff.join(event.getId(), subcommittee.getId(), accountId, EventStaffKind.MEMBER, false,
+			now));
 	}
 
 	@Override

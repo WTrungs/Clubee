@@ -67,6 +67,11 @@ class MemberNotices {
 			NotificationTarget.members(club.clubId(), null), actorId);
 	}
 
+	void appointed(ClubMembershipPolicy club, UUID accountId, String title, UUID actorId) {
+		notifier.notify(List.of(accountId), new Notice(club.clubId(), NotificationCategory.POSITION,
+			"Bạn được gán chức " + title, null, NotificationTarget.structure(club.clubId()), actorId));
+	}
+
 	Collection<UUID> managersOf(UUID clubId) {
 		return access.holdersOf(clubId, Permission.MEM_05, AccessScope.club());
 	}

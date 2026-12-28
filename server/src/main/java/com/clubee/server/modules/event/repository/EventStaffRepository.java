@@ -14,6 +14,8 @@ public interface EventStaffRepository extends Repository<EventStaff, UUID> {
 
 	EventStaff save(EventStaff staff);
 
+	EventStaff saveAndFlush(EventStaff staff);
+
 	List<EventStaff> findByEventIdAndLeftAtIsNull(UUID eventId);
 
 	List<EventStaff> findByEventIdAndAccountIdAndLeftAtIsNull(UUID eventId, UUID accountId);

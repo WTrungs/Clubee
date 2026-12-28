@@ -15,6 +15,10 @@ public interface MemberEventDuties {
 
 	Map<UUID, EventDutyScope> describe(Collection<UUID> scopeIds);
 
+	Set<UUID> leadsOfSiblingSubcommittees(UUID subcommitteeId);
+
+	void replaceLead(UUID clubId, UUID scopeId, UUID accountId, UUID actorId, String reason);
+
 	void withdraw(UUID clubId, UUID accountId, UUID actorId, String reason);
 
 }

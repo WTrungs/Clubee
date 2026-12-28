@@ -25,12 +25,14 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -135,12 +137,13 @@ abstract class RosterFlow {
 	}
 
 	HttpResponse<String> createTask(Club club, Session assigner, Session owner, String scopeType, String scopeId,
-		String title) throws Exception {
+		String title, Session... collaborators) throws Exception {
 		Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
 		return assigner.send("POST", club.path("/tasks"), """
-			{"scopeType": "%s", "scopeId": %s, "title": "%s", "description": "", "ownerId": "%s", "collaboratorIds": [],
+			{"scopeType": "%s", "scopeId": %s, "title": "%s", "description": "", "ownerId": "%s", "collaboratorIds": [%s],
 			"startAt": "%s", "dueAt": "%s", "prerequisiteIds": [], "priority": "MEDIUM"}
-			""".formatted(scopeType, scopeId == null ? "null" : "\"" + scopeId + "\"", title, accountId(owner), now,
+			""".formatted(scopeType, scopeId == null ? "null" : "\"" + scopeId + "\"", title, accountId(owner),
+			Arrays.stream(collaborators).map(person -> quoted(accountId(person).toString())).collect(Collectors.joining(", ")), now,
 			now.plus(Duration.ofDays(3))));
 	}
 

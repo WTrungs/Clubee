@@ -1,7 +1,9 @@
 package com.clubee.server.modules.org.api;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
@@ -18,6 +20,8 @@ public interface StandingPositions {
 	boolean assignable(UUID clubId);
 
 	List<EventPosition> openEventPositionsOf(UUID clubId, UUID accountId);
+
+	Map<UUID, PositionInfo> describe(UUID clubId, Collection<UUID> positionIds);
 
 	boolean administers(UUID clubId, UUID accountId);
 

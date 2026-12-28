@@ -9,6 +9,7 @@ import com.clubee.server.modules.org.api.ClubPermissionQuery;
 import com.clubee.server.modules.org.api.ClubPermissionResult;
 import com.clubee.server.modules.org.api.EventPosition;
 import com.clubee.server.modules.org.api.Permission;
+import com.clubee.server.modules.org.api.PositionInfo;
 import com.clubee.server.modules.org.api.PositionRole;
 import com.clubee.server.modules.org.api.StandingPosition;
 import com.clubee.server.modules.org.api.StandingPositions;
@@ -24,10 +25,12 @@ import com.clubee.server.modules.org.repository.ClubRoleRepository;
 import com.clubee.server.modules.org.repository.DepartmentRepository;
 import com.clubee.server.modules.org.repository.PositionAssignmentRepository;
 import com.clubee.server.modules.term.api.TermApi;
+import com.clubee.server.modules.term.api.TermStatus;
 import com.clubee.server.modules.term.api.TermView;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -146,6 +149,34 @@ class StandingPositionsService implements StandingPositions {
 			.map(position -> new EventPosition(position.getId(), position.getClubId(), position.getRole(),
 				position.getEventId(), position.getScopeId()))
 			.toList();
+	}
+
+	@Override
+	public Map<UUID, PositionInfo> describe(UUID clubId, Collection<UUID> positionIds) {
+		if (positionIds.isEmpty()) {
+			return Map.of();
+		}
+		List<PositionAssignment> asked = positions.findByClubIdAndIdIn(clubId, positionIds);
+		Map<UUID, ClubRole> rolesById = roles
+			.findByClubIdAndIdIn(clubId, asked.stream().map(PositionAssignment::getClubRoleId).distinct().toList())
+			.stream()
+			.collect(Collectors.toMap(ClubRole::getId, Function.identity()));
+		Map<UUID, Department> departmentsById = departments.findByClubId(clubId).stream()
+			.collect(Collectors.toMap(Department::getId, Function.identity()));
+		Map<UUID, TermView> termsById = terms.listByClub(clubId).stream()
+			.collect(Collectors.toMap(TermView::id, Function.identity()));
+		LocalDate currentStart = terms.findCurrent(clubId).map(TermView::startOn).orElse(LocalDate.MIN);
+		return asked.stream().collect(Collectors.toMap(PositionAssignment::getId, position -> {
+			Department department = position.getScopeType() == ScopeType.DEPARTMENT
+				? departmentsById.get(position.getScopeId()) : null;
+			TermView term = termsById.get(position.getTermId());
+			return new PositionInfo(position.getId(), position.getRole(),
+				title(position, rolesById.get(position.getClubRoleId()), department),
+				department == null ? null : department.getName(),
+				department != null && department.getStatus() != DepartmentStatus.ACTIVE,
+				term != null && term.status() == TermStatus.CLOSED || position.getStartOn().isBefore(currentStart),
+				position.getScopeId());
+		}));
 	}
 
 	@Override

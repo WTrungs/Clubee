@@ -7,6 +7,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.util.Objects;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -37,7 +38,7 @@ public class Task extends BaseEntity {
 	@Column(name = "description", nullable = false, length = 5000)
 	private String description;
 
-	@Column(name = "assigner_id", nullable = false, updatable = false)
+	@Column(name = "assigner_id", nullable = false)
 	private UUID assignerId;
 
 	@Column(name = "owner_id", nullable = false)
@@ -111,6 +112,14 @@ public class Task extends BaseEntity {
 		this.ownerId = ownerId;
 		this.startAt = startAt;
 		this.dueAt = dueAt;
+	}
+
+	public void changeOwner(UUID ownerId) {
+		this.ownerId = Objects.requireNonNull(ownerId);
+	}
+
+	public void changeAssigner(UUID assignerId) {
+		this.assignerId = Objects.requireNonNull(assignerId);
 	}
 
 	public void start() {
