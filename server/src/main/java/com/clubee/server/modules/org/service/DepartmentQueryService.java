@@ -1,5 +1,6 @@
 package com.clubee.server.modules.org.service;
 
+import com.clubee.server.modules.org.api.ClubDepartment;
 import com.clubee.server.modules.org.api.DepartmentQuery;
 import com.clubee.server.modules.org.api.DepartmentView;
 import com.clubee.server.modules.org.api.PositionRole;
@@ -47,6 +48,18 @@ class DepartmentQueryService implements DepartmentQuery {
 			.sorted(Comparator.comparing(Department::getName, Collator.getInstance(Locale.of("vi")))
 				.thenComparing(Department::getId))
 			.map(DepartmentQueryService::view)
+			.toList();
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public List<ClubDepartment> findAll(UUID clubId) {
+		return departments.findByClubId(clubId).stream()
+			.map(department -> new ClubDepartment(department.getId(), department.getName(),
+				department.getStatus() == DepartmentStatus.CLOSED))
+			.sorted(Comparator.comparing(ClubDepartment::closed)
+				.thenComparing(ClubDepartment::name, Collator.getInstance(Locale.of("vi")))
+				.thenComparing(ClubDepartment::id))
 			.toList();
 	}
 

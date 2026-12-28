@@ -1,6 +1,7 @@
 package com.clubee.server.modules.account;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.clubee.server.TestcontainersConfig;
 import com.clubee.server.modules.account.dto.NotificationCategory;
@@ -30,6 +31,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -61,7 +63,7 @@ class AccountFlowIT {
 	void administratorManagesAccountsAndLockedSessionStopsWorking() throws Exception {
 		send("GET", "/me", null);
 		assertThat(send("POST", "/auth/register", """
-			{"fullName":"Quản trị","email":"acc-admin@example.com","password":"matkhau123"}
+			{"fullName":"Quản trị","email":"acc-admin@example.com","password":"matkhau123", "studentId": "23529001", "facultyId": "f-se", "className": "KTPM2023.1"}
 			""").statusCode()).isEqualTo(201);
 		assertThat(send("POST", "/auth/email-verifications/" + mailedToken("acc-admin@example.com", "verify-email")
 			+ "/completion", null).statusCode()).isEqualTo(204);
@@ -77,7 +79,7 @@ class AccountFlowIT {
 		member.jsonMapper = jsonMapper;
 		member.send("GET", "/me", null);
 		assertThat(member.send("POST", "/auth/register", """
-			{"fullName":"Trần Quân","email":"acc-target@example.com","password":"matkhau123"}
+			{"fullName":"Trần Quân","email":"acc-target@example.com","password":"matkhau123", "studentId": "23529002", "facultyId": "f-se", "className": "KTPM2023.1"}
 			""").statusCode()).isEqualTo(201);
 		assertThat(member.send("POST", "/auth/email-verifications/" + mailedToken("acc-target@example.com", "verify-email")
 			+ "/completion", null).statusCode()).isEqualTo(204);
@@ -94,6 +96,8 @@ class AccountFlowIT {
 		assertThat(detail.path("id").asString()).isEqualTo(id);
 		assertThat(detail.path("email").asString()).isEqualTo("acc-target@example.com");
 		assertThat(detail.has("memberships")).isFalse();
+		assertThat(detail.path("studentInfo").path("studentId").asString())
+			.isEqualTo("23529002");
 		String lock = "{\"action\":\"LOCK\",\"reason\":\"Vi phạm nội quy\",\"version\":" + version + "}";
 		var locked = send("POST", "/admin/accounts/" + id + "/transitions", lock);
 		assertThat(locked.statusCode()).isEqualTo(200);
@@ -121,7 +125,7 @@ class AccountFlowIT {
 	void notificationPreferencesPersistAndRejectStaleWrites() throws Exception {
 		assertThat(send("GET", "/me/notification-preferences", null).statusCode()).isEqualTo(401);
 		assertThat(send("POST", "/auth/register", """
-			{"fullName":"Nguyễn Tâm","email":"notification-flow@example.com","password":"matkhau123"}
+			{"fullName":"Nguyễn Tâm","email":"notification-flow@example.com","password":"matkhau123", "studentId": "23529003", "facultyId": "f-se", "className": "KTPM2023.1"}
 			""").statusCode()).isEqualTo(201);
 		assertThat(send("POST", "/auth/email-verifications/" + mailedToken("notification-flow@example.com", "verify-email")
 			+ "/completion", null).statusCode()).isEqualTo(204);
@@ -154,7 +158,7 @@ class AccountFlowIT {
 		assertThat(cookie("XSRF-TOKEN")).isPresent();
 
 		HttpResponse<String> registered = send("POST", "/auth/register", """
-			{"fullName": "Nguyễn An", "email": "An@Example.com", "password": "matkhau123"}
+			{"fullName": "Nguyễn An", "email": "An@Example.com", "password": "matkhau123", "studentId": "23529004", "facultyId": "f-se", "className": "KTPM2023.1"}
 			""");
 		assertThat(registered.statusCode()).isEqualTo(201);
 		assertThat(json(registered).path("email").asString()).isEqualTo("an@example.com");
@@ -218,7 +222,7 @@ class AccountFlowIT {
 	void changingOrResettingPasswordRevokesSessions() throws Exception {
 		send("GET", "/me", null);
 		send("POST", "/auth/register", """
-			{"fullName": "Trần Bình", "email": "binh@example.com", "password": "matkhau123"}
+			{"fullName": "Trần Bình", "email": "binh@example.com", "password": "matkhau123", "studentId": "23529005", "facultyId": "f-se", "className": "KTPM2023.1"}
 			""");
 		send("POST", "/auth/email-verifications/" + mailedToken("binh@example.com", "verify-email") + "/completion", null);
 		String login = """
@@ -257,10 +261,38 @@ class AccountFlowIT {
 	}
 
 	@Test
+	void databaseErrorsDoNotRevealPersonalData() {
+		String insert = """
+			insert into account (id, email, full_name, password_hash, status, account_type, student_id, faculty_id,
+				class_name, created_at, updated_at, version)
+			values (gen_random_uuid(), ?, 'Người Thử', 'x', 'ACTIVE', 'USER', 'LOG00001', 'f-se', 'KTPM2023.1', now(), now(), 0)
+			""";
+		jdbcTemplate.update(insert, "log-one@example.com");
+
+		assertThatThrownBy(() -> jdbcTemplate.update(insert, "log-two@example.com"))
+			.isInstanceOf(DataIntegrityViolationException.class)
+			.rootCause()
+			.message()
+			.contains("account_student_id_ux")
+			.doesNotContainIgnoringCase("LOG00001");
+	}
+
+	@Test
+	void schoolCatalogIsPublic() throws Exception {
+		JsonNode faculties = json(send("GET", "/school/faculties", null));
+		assertThat(faculties.size()).isEqualTo(6);
+		assertThat(faculties.get(0).path("id").asString()).isEqualTo("f-se");
+		assertThat(faculties.get(0).path("classes").size()).isEqualTo(8);
+		JsonNode locations = json(send("GET", "/school/locations", null));
+		assertThat(locations.size()).isEqualTo(13);
+		assertThat(locations.get(0).path("area").asString()).isEqualTo("Hội trường");
+	}
+
+	@Test
 	void profileAndEmailChange() throws Exception {
 		send("GET", "/me", null);
 		send("POST", "/auth/register", """
-			{"fullName": "Lê Chi", "email": "chi@example.com", "password": "matkhau123"}
+			{"fullName": "Lê Chi", "email": "chi@example.com", "password": "matkhau123", "studentId": "23529006", "facultyId": "f-se", "className": "KTPM2023.1"}
 			""");
 		send("POST", "/auth/email-verifications/" + mailedToken("chi@example.com", "verify-email") + "/completion", null);
 		String login = """
@@ -271,15 +303,27 @@ class AccountFlowIT {
 		send("POST", "/auth/login", login.formatted("chi@example.com"));
 
 		HttpResponse<String> updated = send("PATCH", "/me/profile", """
-			{"fullName": "Lê Mai Chi", "phone": "0912 345 678", "birthDate": "2004-05-20", "version": %d}
+			{"fullName": "Lê Mai Chi", "phone": "0912 345 678", "birthDate": "2004-05-20", "studentId": "2352abcd",
+				"facultyId": "f-cs", "className": "KHMT2024.2", "version": %d}
 			""".formatted(version));
 		assertThat(updated.statusCode()).isEqualTo(200);
 		assertThat(json(updated).path("phone").asString()).isEqualTo("0912345678");
 		assertThat(json(updated).path("birthDate").asString()).isEqualTo("2004-05-20");
 		assertThat(json(updated).has("pendingEmail")).isTrue();
+		assertThat(json(updated).path("studentInfo").path("facultyName").asString()).isEqualTo("Khoa học máy tính");
+		assertThat(json(send("GET", "/me", null)).path("studentInfo").path("className").asString())
+			.isEqualTo("KHMT2024.2");
+
+		HttpResponse<String> taken = send("POST", "/auth/register", """
+			{"fullName": "Lê Trùng", "email": "chi-trung@example.com", "password": "matkhau123", "studentId": "2352ABCD",
+				"facultyId": "f-cs", "className": "KHMT2024.2"}
+			""");
+		assertThat(taken.statusCode()).isEqualTo(409);
+		assertThat(json(taken).path("code").asString()).isEqualTo("STUDENT_ID_TAKEN");
 
 		HttpResponse<String> stale = send("PATCH", "/me/profile", """
-			{"fullName": "Lê Chi", "phone": null, "birthDate": null, "version": %d}
+			{"fullName": "Lê Chi", "phone": null, "birthDate": null, "studentId": "2352abcd",
+				"facultyId": "f-cs", "className": "KHMT2024.2", "version": %d}
 			""".formatted(version));
 		assertThat(stale.statusCode()).isEqualTo(409);
 		assertThat(json(stale).path("code").asString()).isEqualTo("VERSION_CONFLICT");
@@ -299,7 +343,7 @@ class AccountFlowIT {
 	void simultaneousResetRequestsSendOneMail() throws Exception {
 		send("GET", "/me", null);
 		send("POST", "/auth/register", """
-			{"fullName": "Phạm Dũng", "email": "dung@example.com", "password": "matkhau123"}
+			{"fullName": "Phạm Dũng", "email": "dung@example.com", "password": "matkhau123", "studentId": "23529007", "facultyId": "f-se", "className": "KTPM2023.1"}
 			""");
 		send("POST", "/auth/email-verifications/" + mailedToken("dung@example.com", "verify-email") + "/completion", null);
 		CountDownLatch start = new CountDownLatch(1);
@@ -326,7 +370,7 @@ class AccountFlowIT {
 	void expiredVerificationLinkCanBeReplaced() throws Exception {
 		send("GET", "/me", null);
 		send("POST", "/auth/register", """
-			{"fullName": "Đỗ Giang", "email": "giang@example.com", "password": "matkhau123"}
+			{"fullName": "Đỗ Giang", "email": "giang@example.com", "password": "matkhau123", "studentId": "23529008", "facultyId": "f-se", "className": "KTPM2023.1"}
 			""");
 		String first = mailedToken("giang@example.com", "verify-email");
 		String resend = """
@@ -356,7 +400,7 @@ class AccountFlowIT {
 	void lockingAnAccountEndsItsSession() throws Exception {
 		send("GET", "/me", null);
 		send("POST", "/auth/register", """
-			{"fullName": "Vũ Khoa", "email": "khoa@example.com", "password": "matkhau123"}
+			{"fullName": "Vũ Khoa", "email": "khoa@example.com", "password": "matkhau123", "studentId": "23529009", "facultyId": "f-se", "className": "KTPM2023.1"}
 			""");
 		send("POST", "/auth/email-verifications/" + mailedToken("khoa@example.com", "verify-email") + "/completion", null);
 		send("POST", "/auth/login", """

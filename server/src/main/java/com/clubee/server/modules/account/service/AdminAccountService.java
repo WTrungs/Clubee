@@ -62,7 +62,7 @@ public class AdminAccountService {
 		Account account = find(id);
 		event(user.id(), id, "VIEW_ACCOUNT", null);
 		return new AdminAccountDetail(view(account), tokens.pendingEmail(id).orElse(null), account.getPhone(),
-			account.getBirthDate(), account.getAvatarUrl(), null, history(id));
+			account.getBirthDate(), account.getAvatarUrl(), account.studentInfo(), history(id));
 	}
 
 	@Transactional

@@ -16,7 +16,9 @@ import com.clubee.server.modules.account.service.AccountService;
 import com.clubee.server.modules.account.service.PresidencyTransferService;
 import com.clubee.server.modules.club.entity.Club;
 import com.clubee.server.modules.club.repository.ClubRepository;
+import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipProvisioning;
+import com.clubee.server.modules.member.api.MembershipSeed;
 import com.clubee.server.modules.org.api.ClubAccess;
 import com.clubee.server.modules.term.api.TermApi;
 import java.time.Clock;
@@ -64,8 +66,8 @@ class PresidencyTransferFlowIT {
 		var f = fixture();
 		UUID probation = account(false);
 		UUID onLeave = account(false);
-		memberships.createIfMissing(f.club(), probation, com.clubee.server.modules.member.api.MemberStatus.PROBATION, LocalDate.now(clock), null, null);
-		memberships.createIfMissing(f.club(), onLeave, com.clubee.server.modules.member.api.MemberStatus.ON_LEAVE, LocalDate.now(clock), null, null);
+		memberships.createIfMissing(membershipSeed(f.club(), probation, MemberStatus.PROBATION));
+		memberships.createIfMissing(membershipSeed(f.club(), onLeave, MemberStatus.ON_LEAVE));
 		var request = create(f);
 		assertThat(service.list(f.admin())).extracting(PresidencyTransferView::id).contains(request.id());
 		assertThat(service.candidates(f.admin(), request.id())).extracting(PresidencyTransferService.Candidate::accountId).containsExactlyInAnyOrder(f.founder(), f.requester().id());
@@ -210,6 +212,10 @@ class PresidencyTransferFlowIT {
 	private int count(String sql, UUID id) { return jdbc.queryForObject(sql, Integer.class, id); }
 	private static void assertError(Runnable call, ErrorCode code) {
 		assertThatThrownBy(call::run).isInstanceOfSatisfying(BusinessException.class, error -> assertThat(error.getErrorCode()).isEqualTo(code));
+	}
+	private MembershipSeed membershipSeed(UUID clubId, UUID accountId, MemberStatus status) {
+		return new MembershipSeed(clubId, accountId, status, LocalDate.now(clock), null, null, clock.instant(), null, null,
+			null, null, null, null, null);
 	}
 	private UUID account(boolean admin) {
 		UUID id = UUID.randomUUID();

@@ -14,6 +14,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -23,8 +24,11 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 @RequiredArgsConstructor
 public class PersonnelHistoryService {
+	private static final Comparator<PersonnelChangeResponse> NEWEST_FIRST = Comparator
+		.comparing(PersonnelChangeResponse::at).thenComparing(PersonnelChangeResponse::id).reversed();
 	private final OrgMutationAccess access;
 	private final AuditHistoryQuery history;
+	private final MembershipChangeFeed memberships;
 	private final TermApi terms;
 	private final JsonMapper json;
 
@@ -35,12 +39,16 @@ public class PersonnelHistoryService {
 				|| from != null && to != null && from.isAfter(to)) throw new BusinessException(ErrorCode.VALIDATION);
 		var term = termId == null ? terms.findCurrent(clubId).orElse(null) : terms.findById(clubId, termId).orElseThrow(() -> new BusinessException(ErrorCode.TERM_NOT_FOUND));
 		if (term != null && term.status() == TermStatus.PREPARING) throw new BusinessException(ErrorCode.VALIDATION);
-		var entries = history.positionsIn(clubId).stream().map(entry -> {
+		var positions = history.positionsIn(clubId).stream().map(entry -> {
 			var snapshot = json.readValue(entry.afterValue(), PositionAuditSnapshot.class);
 			var before = entry.beforeValue() == null ? null : json.readValue(entry.beforeValue(), PositionResponse.class);
 			return new PersonnelChangeResponse(entry.id(), entry.at(), snapshot.effectiveOn(), snapshot.kind(), before == null ? snapshot.position().holder() : before.holder(),
 				label(before), "GRANT_ROLE".equals(snapshot.kind()) ? label(snapshot.position()) : null, snapshot.actor(), entry.reason());
-		}).filter(entry -> term != null && !entry.effectiveOn().isBefore(term.startOn()) && !entry.effectiveOn().isAfter(term.endOn())).toList();
+		});
+		var entries = Stream.concat(positions, memberships.of(clubId).stream())
+			.filter(entry -> term != null && !entry.effectiveOn().isBefore(term.startOn())
+				&& (term.status() != TermStatus.CLOSED || !entry.effectiveOn().isAfter(term.endOn())))
+			.sorted(NEWEST_FIRST).toList();
 		var peopleById = new java.util.LinkedHashMap<UUID, com.clubee.server.modules.account.api.PersonName>();
 		entries.forEach(entry -> peopleById.putIfAbsent(entry.person().id(), entry.person()));
 		var people = peopleById.values().stream().sorted(Comparator.comparing(person -> person.fullName())).toList();

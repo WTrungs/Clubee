@@ -11,6 +11,8 @@ public interface DepartmentQuery {
 
 	List<DepartmentView> findActive(UUID clubId);
 
+	List<ClubDepartment> findAll(UUID clubId);
+
 	Map<UUID, PositionRole> leadsOf(UUID clubId, UUID departmentId);
 
 }

@@ -13,6 +13,22 @@ public record NotificationTarget(NotificationTargetType type, UUID clubId, Strin
 		return new NotificationTarget(NotificationTargetType.CLUB, clubId, null);
 	}
 
+	public static NotificationTarget members(UUID clubId, String tab) {
+		return new NotificationTarget(NotificationTargetType.MEMBERS, clubId, tab);
+	}
+
+	public static NotificationTarget structure(UUID clubId) {
+		return new NotificationTarget(NotificationTargetType.STRUCTURE, clubId, null);
+	}
+
+	public static NotificationTarget invitation(UUID clubId, String token) {
+		return new NotificationTarget(NotificationTargetType.INVITATION, clubId, token);
+	}
+
+	public static NotificationTarget directory() {
+		return new NotificationTarget(NotificationTargetType.DIRECTORY, null, null);
+	}
+
 	public static NotificationTarget event(UUID clubId, UUID eventId) {
 		return new NotificationTarget(NotificationTargetType.EVENT, clubId, eventId.toString());
 	}

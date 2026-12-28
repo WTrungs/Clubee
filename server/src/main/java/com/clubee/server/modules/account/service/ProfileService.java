@@ -2,18 +2,22 @@ package com.clubee.server.modules.account.service;
 
 import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.common.exception.ErrorCode;
+import com.clubee.server.common.exception.FieldErrors;
 import com.clubee.server.modules.account.dto.EmailChangeReceipt;
 import com.clubee.server.modules.account.dto.EmailChangeRequest;
 import com.clubee.server.modules.account.dto.ProfileResponse;
 import com.clubee.server.modules.account.dto.UpdateProfileRequest;
 import com.clubee.server.modules.account.entity.Account;
+import com.clubee.server.modules.account.entity.AccountType;
 import com.clubee.server.modules.account.entity.TokenPurpose;
 import com.clubee.server.modules.account.repository.AccountRepository;
+import com.clubee.server.modules.account.school.StudentDetails;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,6 +26,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class ProfileService {
 
 	private static final LocalDate EARLIEST_BIRTH_DATE = LocalDate.of(1900, 1, 1);
+
+	private static final String INVALID_BIRTH_DATE = "validation.profile.birthDate.invalid";
 
 	private final AccountRepository accountRepository;
 
@@ -46,8 +52,29 @@ public class ProfileService {
 		if (request.version() == null || request.version() != account.getProfileVersion()) {
 			throw new BusinessException(ErrorCode.VERSION_CONFLICT).withDetail("error.account.version.profile");
 		}
-		account.updateProfile(request.fullName(), request.phone(), parseBirthDate(request.birthDate()));
-		return describe(accountRepository.saveAndFlush(account));
+		FieldErrors errors = new FieldErrors();
+		LocalDate birthDate = parseBirthDate(request.birthDate(), errors);
+		StudentDetails student = account.getAccountType() == AccountType.USER ? request.student() : null;
+		if (student != null) {
+			student.errors().forEach(errors::add);
+		}
+		errors.throwIfAny();
+		if (student != null) {
+			if (accountRepository.existsByStudentIdIgnoreCaseAndIdNot(student.studentId(), accountId)) {
+				throw AccountService.studentIdTaken();
+			}
+			account.updateStudent(student);
+		}
+		account.updateProfile(request.fullName(), request.phone(), birthDate);
+		try {
+			return describe(accountRepository.saveAndFlush(account));
+		}
+		catch (DataIntegrityViolationException ex) {
+			if (AccountService.violates(ex, AccountService.STUDENT_ID_UNIQUE_INDEX)) {
+				throw AccountService.studentIdTaken();
+			}
+			throw ex;
+		}
 	}
 
 	@Transactional
@@ -81,7 +108,7 @@ public class ProfileService {
 		return ProfileResponse.from(account, tokenService.pendingEmail(account.getId()).orElse(null));
 	}
 
-	private LocalDate parseBirthDate(String value) {
+	private LocalDate parseBirthDate(String value, FieldErrors errors) {
 		if (value == null) {
 			return null;
 		}
@@ -92,14 +119,11 @@ public class ProfileService {
 			}
 		}
 		catch (DateTimeParseException ex) {
-			throw invalidBirthDate();
+			errors.add("birthDate", INVALID_BIRTH_DATE);
+			return null;
 		}
-		throw invalidBirthDate();
-	}
-
-	private static BusinessException invalidBirthDate() {
-		return new BusinessException(ErrorCode.VALIDATION)
-			.withFieldError("birthDate", "validation.profile.birthDate.invalid");
+		errors.add("birthDate", INVALID_BIRTH_DATE);
+		return null;
 	}
 
 }

@@ -1,6 +1,7 @@
 package com.clubee.server.modules.account.dto;
 
 import com.clubee.server.modules.account.api.ClubMembershipSummary;
+import com.clubee.server.modules.account.api.StudentInfo;
 import com.clubee.server.modules.account.entity.Account;
 import java.util.List;
 
@@ -10,6 +11,7 @@ public record CurrentUserResponse(
 		String email,
 		String avatarUrl,
 		String accountType,
+		StudentInfo studentInfo,
 		List<ClubMembershipSummary> memberships,
 		List<Object> staffEvents) {
 
@@ -20,6 +22,7 @@ public record CurrentUserResponse(
 			account.getEmail(),
 			account.getAvatarUrl(),
 			account.getAccountType().name(),
+			account.studentInfo(),
 			List.copyOf(memberships),
 			List.of());
 	}

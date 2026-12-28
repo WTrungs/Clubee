@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -15,6 +16,7 @@ import static org.mockito.Mockito.when;
 import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.common.exception.ErrorCode;
 import com.clubee.server.common.response.PageResponse;
+import com.clubee.server.common.security.ClubMutationLock;
 import com.clubee.server.modules.account.api.AccountDirectory;
 import com.clubee.server.modules.account.api.PersonName;
 import com.clubee.server.modules.asset.dto.ApproveLoanRequest;
@@ -120,6 +122,9 @@ class AssetLoanServiceTest {
 	@Mock
 	private AssetNotices notices;
 
+	@Mock
+	private ClubMutationLock locks;
+
 	private AssetLoanService loanService;
 
 	@BeforeEach
@@ -131,7 +136,23 @@ class AssetLoanServiceTest {
 			incidentRepository, photoRepository, fileStorage, schedules, guard, clock);
 		loanService = new AssetLoanService(assetRepository, loanRepository, historyRepository, incidentService,
 			new LoanPrograms(eventPrograms, sessionPrograms, clock), schedules,
-			new AssetLoanViews(incidentRepository, schedules, guard, clock), guard, notices, clock);
+			new AssetLoanViews(incidentRepository, schedules, guard, clock), guard, notices, locks, clock);
+	}
+
+	@Test
+	void everyDecisionAboutALoanLocksTheClubFirst() {
+		UUID loanId = UUID.randomUUID();
+		doThrow(new IllegalStateException("locked")).when(locks).acquire(CLUB_ID);
+
+		assertThatThrownBy(() -> loanService.requestLoan(CLUB_ID, UUID.randomUUID(), MEMBER_ID, null))
+			.isInstanceOf(IllegalStateException.class);
+		assertThatThrownBy(() -> loanService.approve(CLUB_ID, loanId, MANAGER_ID, null))
+			.isInstanceOf(IllegalStateException.class);
+		assertThatThrownBy(() -> loanService.withdraw(CLUB_ID, loanId, MEMBER_ID, null))
+			.isInstanceOf(IllegalStateException.class);
+		assertThatThrownBy(() -> loanService.reject(CLUB_ID, loanId, MANAGER_ID, null))
+			.isInstanceOf(IllegalStateException.class);
+		verifyNoInteractions(membershipQuery, assetRepository, loanRepository);
 	}
 
 	@Test

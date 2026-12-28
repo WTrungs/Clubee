@@ -63,6 +63,8 @@ public class SecurityConfig {
 				.permitAll()
 				.requestMatchers(HttpMethod.GET, "/api/v1/auth/password-resets/*")
 				.permitAll()
+				.requestMatchers(HttpMethod.GET, "/api/v1/school/faculties", "/api/v1/school/locations")
+				.permitAll()
 				.requestMatchers(HttpMethod.GET, "/api/v1/public/**")
 				.permitAll()
 				.requestMatchers(HttpMethod.POST,

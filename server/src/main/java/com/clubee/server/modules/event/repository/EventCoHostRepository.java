@@ -6,7 +6,9 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
+import org.springframework.data.repository.query.Param;
 
 public interface EventCoHostRepository extends Repository<EventCoHost, UUID> {
 
@@ -15,6 +17,9 @@ public interface EventCoHostRepository extends Repository<EventCoHost, UUID> {
 	EventCoHost saveAndFlush(EventCoHost coHost);
 
 	Optional<EventCoHost> findByIdAndEventIdAndHostClubId(UUID id, UUID eventId, UUID hostClubId);
+
+	@Query("SELECT c.coHostClubId FROM EventCoHost c WHERE c.id = :id")
+	Optional<UUID> findCoHostClubId(@Param("id") UUID id);
 
 	Optional<EventCoHost> findByIdAndCoHostClubId(UUID id, UUID coHostClubId);
 
