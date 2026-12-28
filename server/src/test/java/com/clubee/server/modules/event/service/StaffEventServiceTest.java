@@ -106,7 +106,7 @@ class StaffEventServiceTest {
 		Event worked = event(HOST_CLUB, EventStatus.APPROVED);
 		Event invited = event(HOST_CLUB, EventStatus.APPROVED);
 		when(memberships.findCurrentByAccount(ACCOUNT_ID)).thenReturn(List.of(membership(MemberStatus.ACTIVE)));
-		when(guard.canScope(HOME_CLUB, ACCOUNT_ID, "EVT-13", "CLUB", HOME_CLUB)).thenReturn(true);
+		when(guard.representsCoHost(HOME_CLUB, ACCOUNT_ID)).thenReturn(true);
 		when(staff.findByAccountIdAndLeftAtIsNull(ACCOUNT_ID)).thenReturn(List.of(EventStaff.joinCoHost(worked.getId(),
 			UUID.randomUUID(), ACCOUNT_ID, HOME_CLUB, false, NOW)));
 		when(coHosts.findByCoHostClubIdOrderByInvitedAtDescIdDesc(HOME_CLUB))

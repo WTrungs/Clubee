@@ -64,7 +64,7 @@ class EventReportQueryService implements EventReportQuery {
 		if (!viewsReport) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.event.forbidden.report");
 		}
-		return new EventReportAccess(eventId, clubId, event.getName(), guard.isBoardMember(clubId, viewerId)
+		return new EventReportAccess(eventId, clubId, event.getName(), guard.can(event, viewerId, "RPT-03")
 			|| (status.isStaffActive() && guard.isEventLead(event, viewerId)));
 	}
 

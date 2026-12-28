@@ -113,7 +113,7 @@ class EventFundSourceServiceTest {
 		when(coHostRepository.findByHostClubIdAndStatus(CLUB_ID, EventCoHostStatus.ACCEPTED)).thenReturn(List.of(
 			coHost(other.getId(), PARTNER_CLUB_ID, 1), coHost(led.getId(), UUID.randomUUID(), 2),
 			coHost(UUID.randomUUID(), PARTNER_CLUB_ID, 3)));
-		when(guard.isBoardMember(PARTNER_CLUB_ID, partnerPresidentId)).thenReturn(true);
+		when(guard.representsCoHost(PARTNER_CLUB_ID, partnerPresidentId)).thenReturn(true);
 
 		assertThat(service.accessOf(CLUB_ID, partnerPresidentId))
 			.isEqualTo(new EventFundAccess(Set.of(), Set.of(other.getId())));

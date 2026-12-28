@@ -293,7 +293,7 @@ public class EventCoHostService {
 
 	boolean isCoHostBoardViewer(UUID eventId, UUID viewerId) {
 		for (EventCoHost ch : coHostRepository.findByEventIdAndStatus(eventId, EventCoHostStatus.ACCEPTED)) {
-			if (guard.canScope(ch.getCoHostClubId(), viewerId, "EVT-13", "CLUB", ch.getCoHostClubId())) {
+			if (guard.representsCoHost(ch.getCoHostClubId(), viewerId)) {
 				return true;
 			}
 		}

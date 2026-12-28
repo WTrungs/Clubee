@@ -17,6 +17,7 @@ import com.clubee.server.modules.account.api.ClubMembershipSummaryProvider;
 import com.clubee.server.modules.account.api.PersonName;
 import com.clubee.server.modules.club.api.ClubActivitySettings;
 import com.clubee.server.modules.club.api.ClubSettingsQuery;
+import com.clubee.server.modules.club.api.NewActivityGate;
 import com.clubee.server.modules.contribution.api.ActivityRef;
 import com.clubee.server.modules.contribution.api.ContributionLedger;
 import com.clubee.server.modules.contribution.api.ContributionRefType;
@@ -128,6 +129,9 @@ class EventServiceTest {
 	@Mock
 	private EventFunds eventFunds;
 
+	@Mock
+	private NewActivityGate activityGate;
+
 	private EventService eventService;
 	@Mock private com.clubee.server.common.security.ClubMutationLock locks;
 	@Mock private com.clubee.server.modules.org.api.EventPositionRecorder positionRecorder;
@@ -150,7 +154,7 @@ class EventServiceTest {
 		eventService = new EventService(
 			eventRepository, scheduleChangeRepository, registrationRepository, coHostRepository, fileStorage, guard,
 			new EventRolePoints(staffRepository, subcommitteeRepository, ledger), notices, eventFunds,
-			clock, locks, positionRecorder, terms);
+			activityGate, clock, locks, positionRecorder, terms);
 	}
 
 	@Test
@@ -346,7 +350,7 @@ class EventServiceTest {
 			new MembershipView(UUID.randomUUID(), partnerClubId, partnerId, MemberStatus.ACTIVE,
 				LocalDate.of(2026, 1, 1))));
 		lenient().when(clubAccess.accessOf(partnerClubId, partnerId)).thenReturn(new AccessView(
-			Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"), Set.of()));
+			Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"), Set.of(), Set.of("EVT-13")));
 		Event event = givenEvent(EventStatus.APPROVED, Duration.ofDays(-1));
 		when(eventRepository.findByIdAndClubId(event.getId(), CLUB_ID)).thenReturn(Optional.of(event));
 		EventCoHost coHost = EventCoHost.invite(event.getId(), CLUB_ID, partnerClubId, "CLB Nhảy", "", BOARD_ID, NOW);
@@ -431,7 +435,7 @@ class EventServiceTest {
 	@Test
 	void organizersSeeTheAttendanceTabOnceTheEventIsApproved() {
 		mockMember(BOARD_ID,
-			new AccessView(Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"), Set.of(), Set.of("MEM-01")));
+			new AccessView(Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"), Set.of(), Set.of("EVT-10")));
 		mockMember(MEMBER_ID, AccessView.NONE);
 		when(accountDirectory.namesOf(any())).thenReturn(Map.of(BOARD_ID, new PersonName(BOARD_ID, "Chủ nhiệm")));
 		when(registrationRepository.findActiveByEventId(any())).thenReturn(List.of());

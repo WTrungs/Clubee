@@ -12,6 +12,8 @@ public interface EventAttendanceQuery {
 
 	boolean isEventLeadOrBoard(UUID clubId, UUID eventId, UUID accountId);
 
+	boolean canExport(UUID clubId, UUID eventId, UUID accountId);
+
 	List<UUID> seatedMemberIds(UUID eventId);
 
 	List<EventGuestSummary> listGuestRegistrations(UUID eventId);

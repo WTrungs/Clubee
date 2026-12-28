@@ -56,8 +56,7 @@ public class EventRegistrationService {
 				return new BusinessException(ErrorCode.EVENT_NOT_FOUND);
 			});
 		boolean coHostBoard = coHostRepository.findByEventIdAndStatus(eventId, EventCoHostStatus.ACCEPTED).stream()
-			.anyMatch(ch -> guard.isActiveMember(ch.getCoHostClubId(), viewerId)
-				&& guard.accessOf(ch.getCoHostClubId(), viewerId).isBoardMember());
+			.anyMatch(ch -> guard.representsCoHost(ch.getCoHostClubId(), viewerId));
 		if (!coHostBoard && !guard.isRosterMember(clubId, viewerId) && !guard.isEventStaff(eventId, viewerId)) {
 			throw new BusinessException(ErrorCode.NOT_A_MEMBER);
 		}
