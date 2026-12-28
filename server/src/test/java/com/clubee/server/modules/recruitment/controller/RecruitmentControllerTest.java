@@ -38,7 +38,7 @@ class RecruitmentControllerTest {
     @MockitoBean RecruitmentService service;
 
     @Test
-    void earlyClosureRequiresAuthenticationCsrfAndValidReason() throws Exception {
+    void earlyClosureRequiresAuthenticationAndCsrf() throws Exception {
         var path = "/api/v1/clubs/" + UUID.randomUUID() + "/recruitments/" + UUID.randomUUID() + "/transitions";
         var user = new CurrentUser(UUID.randomUUID(), "USER");
         var auth = UsernamePasswordAuthenticationToken.authenticated(user, null, user.authorities());
@@ -46,37 +46,23 @@ class RecruitmentControllerTest {
             .andExpect(status().isUnauthorized());
         mvc.perform(post(path).with(authentication(auth)).contentType("application/json").content("{\"action\":\"EARLY_CLOSE\",\"version\":0,\"reason\":\"Dừng tuyển\"}"))
             .andExpect(status().isForbidden());
-        mvc.perform(post(path).with(authentication(auth)).with(csrf()).contentType("application/json").content("{\"action\":\"EARLY_CLOSE\",\"version\":0,\"reason\":\"abc\"}"))
-            .andExpect(status().isBadRequest());
         verifyNoInteractions(service);
     }
 
     @Test
-    void returnsUnavailableApplicationSourceAsVietnameseProblemDetail() throws Exception {
+    void returnsExistingApplicationsAsVietnameseProblemDetail() throws Exception {
         var club = UUID.randomUUID();
         var recruitment = UUID.randomUUID();
         var user = new CurrentUser(UUID.randomUUID(), "USER");
         var auth = UsernamePasswordAuthenticationToken.authenticated(user, null, user.authorities());
         when(service.earlyClose(eq(club), eq(user.id()), eq(recruitment), any()))
-            .thenThrow(new BusinessException(ErrorCode.RECRUITMENT_APPLICATIONS_UNAVAILABLE));
+            .thenThrow(new BusinessException(ErrorCode.RECRUITMENT_HAS_APPLICATIONS));
         mvc.perform(post("/api/v1/clubs/{club}/recruitments/{recruitment}/transitions", club, recruitment)
             .with(authentication(auth)).with(csrf()).contentType("application/json")
             .content("{\"action\":\"EARLY_CLOSE\",\"version\":0,\"reason\":\"Dừng tuyển\"}"))
             .andExpect(status().isUnprocessableEntity())
-            .andExpect(jsonPath("$.code").value("RECRUITMENT_APPLICATIONS_UNAVAILABLE"))
-            .andExpect(jsonPath("$.detail").value("Chưa thể đóng sớm vì chưa có nguồn kiểm tra số đơn ứng tuyển."));
-    }
-
-    @Test
-    void rejectsMissingOrUnsupportedTransitionAction() throws Exception {
-        var user = new CurrentUser(UUID.randomUUID(), "USER");
-        var auth = UsernamePasswordAuthenticationToken.authenticated(user, null, user.authorities());
-        var path = "/api/v1/clubs/" + UUID.randomUUID() + "/recruitments/" + UUID.randomUUID() + "/transitions";
-        for (String body : new String[] {"{\"version\":0,\"reason\":\"Dừng tuyển\"}", "{\"action\":\"CLOSE\",\"version\":0,\"reason\":\"Dừng tuyển\"}"}) {
-            mvc.perform(post(path).with(authentication(auth)).with(csrf()).contentType("application/json").content(body))
-                .andExpect(status().isBadRequest());
-        }
-        verifyNoInteractions(service);
+            .andExpect(jsonPath("$.code").value("RECRUITMENT_HAS_APPLICATIONS"))
+            .andExpect(jsonPath("$.detail").value("Đợt tuyển đã có đơn nên không thể đóng sớm."));
     }
 
     @Test

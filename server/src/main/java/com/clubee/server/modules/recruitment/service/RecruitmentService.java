@@ -5,7 +5,6 @@ import com.clubee.server.common.exception.ErrorCode;
 import com.clubee.server.common.response.PageResponse;
 import com.clubee.server.common.security.ClubMutationLock;
 import com.clubee.server.modules.account.api.AccountDirectory;
-import com.clubee.server.modules.account.api.PersonName;
 import com.clubee.server.modules.club.api.ClubQuery;
 import com.clubee.server.modules.club.api.ClubDirectoryQuery;
 import com.clubee.server.modules.member.api.MemberStatus;
@@ -14,6 +13,7 @@ import com.clubee.server.modules.org.api.*;
 import com.clubee.server.modules.recruitment.dto.*;
 import com.clubee.server.modules.recruitment.entity.Recruitment;
 import com.clubee.server.modules.recruitment.entity.RecruitmentJudge;
+import com.clubee.server.modules.recruitment.repository.RecruitmentApplicationRepository;
 import com.clubee.server.modules.recruitment.repository.RecruitmentRepository;
 import com.clubee.server.modules.recruitment.repository.RecruitmentJudgeRepository;
 import jakarta.validation.Validator;
@@ -23,59 +23,62 @@ import java.util.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.json.JsonMapper;
 
 @Service
 @RequiredArgsConstructor
 public class RecruitmentService {
+    private static final int REASON_MIN = 5;
+    private static final int REASON_MAX = 500;
+
     private final RecruitmentRepository recruitments;
     private final RecruitmentJudgeRepository judges;
     private final MembershipQuery memberships;
-    private final ClubPermissionQuery permissions;
-    private final ScopedPermissionQuery scoped;
     private final DepartmentQuery departments;
     private final AccountDirectory accounts;
     private final ClubMutationLock locks;
     private final RecruitmentPositionRecorder positions;
-    private final AuditLog audit;
-    private final JsonMapper json;
+    private final RecruitmentAudit audit;
+    private final RecruitmentSnapshots snapshots;
     private final Validator validator;
     private final ClubQuery clubs;
     private final ClubDirectoryQuery clubDirectory;
     private final Clock clock;
+    private final RecruitmentApplicationRepository applications;
+    private final RecruitmentConfigurations configurations;
+    private final RecruitmentGate gate;
+    private final RecruitmentViews views;
+    private final RecruitmentLifecycle lifecycle;
+    private final RecruitmentJudging judging;
 
     public record JudgeCandidate(UUID id, String fullName, String departmentName) {
     }
 
     @Transactional(readOnly = true)
     public PageResponse<RecruitmentSummary> list(UUID clubId, UUID actorId, int page, int size) {
-        member(clubId, actorId);
+        gate.enter(clubId, actorId);
         if (page < 0 || size < 1 || size > 100) throw new BusinessException(ErrorCode.VALIDATION);
-        var rows = recruitments.findByClubIdOrderByOpensAtDesc(clubId).stream()
+        var visible = recruitments.findByClubIdOrderByOpensAtDesc(clubId).stream()
             .sorted(Comparator.comparing((Recruitment row) -> row.getClosedAt() != null))
-            .filter(row -> canView(row, actorId)).map(row -> {
-            var config = configuration(row);
-            return new RecruitmentSummary(row.getId(), row.getName(), row.getOpensAt(), row.getClosesAt(), status(row),
-                config.quotas().stream().mapToInt(RecruitmentRequest.Quota::quota).sum(), config.rounds().size(), null, null);
-        }).toList();
-        if (rows.isEmpty() && !has(clubId, actorId, "REC-01")) throw new BusinessException(ErrorCode.FORBIDDEN);
+            .filter(row -> gate.canView(clubId, actorId, row.getId())).toList();
+        var rows = views.summaries(clubId, actorId, visible);
+        if (rows.isEmpty() && !has(clubId, actorId, Permission.REC_01)) throw new BusinessException(ErrorCode.FORBIDDEN);
         int from = (int) Math.min((long) page * size, rows.size());
         return new PageResponse<>(rows.subList(from, Math.min(from + size, rows.size())), page, size, rows.size(), (rows.size() + size - 1) / size);
     }
 
     @Transactional(readOnly = true)
     public RecruitmentResponse get(UUID clubId, UUID actorId, UUID recruitmentId) {
-        member(clubId, actorId);
+        gate.enter(clubId, actorId);
+        if (!has(clubId, actorId, Permission.REC_01) && !gate.canView(clubId, actorId, recruitmentId)) throw new BusinessException(ErrorCode.FORBIDDEN);
         var row = find(clubId, recruitmentId);
-        if (!canView(row, actorId)) throw new BusinessException(ErrorCode.FORBIDDEN);
-        return response(row, actorId);
+        return views.detail(row, actorId);
     }
 
     @Transactional
     public RecruitmentResponse create(UUID clubId, UUID actorId, RecruitmentRequest request) {
         locks.acquire(clubId);
         writableClub(clubId);
-        require(clubId, actorId, "REC-02");
+        require(clubId, actorId, Permission.REC_02);
         if (clubDirectory.findActiveClub(clubId).isEmpty()) {
             throw new BusinessException(ErrorCode.INVALID_TRANSITION).withDetail("error.recruitment.clubSuspended");
         }
@@ -85,63 +88,70 @@ public class RecruitmentService {
         if (!request.opensAt().isAfter(Instant.now(clock))) invalid("opensAt");
         if (!request.closesAt().isAfter(request.opensAt())) invalid("closesAt");
         var config = normalize(null, request);
-        var row = recruitments.saveAndFlush(Recruitment.create(clubId, actorId, request.name(), request.description(), request.opensAt(), request.closesAt(), json.writeValueAsString(config)));
+        var row = recruitments.saveAndFlush(Recruitment.create(clubId, actorId, request.name(), request.description(), request.opensAt(), request.closesAt(), configurations.write(config)));
         validateDepartments(clubId, config);
         syncJudges(row, actorId, request.judgeIds());
-        record(row, actorId, "CREATE_RECRUITMENT", null, null);
-        return response(row, actorId);
+        audit.created(row, actorId, snapshots.of(row));
+        return views.detail(row, actorId);
     }
 
     @Transactional
     public RecruitmentResponse update(UUID clubId, UUID actorId, UUID recruitmentId, RecruitmentRequest request) {
         locks.acquire(clubId);
         writableClub(clubId);
-        member(clubId, actorId);
+        gate.enter(clubId, actorId);
         boolean judgesOnly = request.name() == null && request.description() == null && request.opensAt() == null && request.closesAt() == null
             && request.quotas() == null && request.rounds() == null && request.questions() == null && request.criteria() == null && request.judgeIds() != null;
-        require(clubId, actorId, judgesOnly ? "REC-06" : "REC-03");
+        require(clubId, actorId, judgesOnly ? Permission.REC_06 : Permission.REC_03);
         var row = find(clubId, recruitmentId);
         version(request.version(), row.getVersion());
         if (row.getClosedAt() != null) throw new BusinessException(ErrorCode.RECRUITMENT_FINALIZED);
+        if (row.getFinalizedAt() != null && !judgesOnly) throw new BusinessException(ErrorCode.RECRUITMENT_FINALIZED).withDetail("error.recruitment.locked");
         validate(request);
-        var old = configuration(row);
+        var old = configurations.of(row);
         boolean started = !Instant.now(clock).isBefore(row.getOpensAt());
         if (started && (request.opensAt() != null && !request.opensAt().equals(row.getOpensAt())
                 || request.rounds() != null && !request.rounds().equals(old.rounds())
                 || request.questions() != null && !request.questions().equals(old.questions()))) {
             throw new BusinessException(ErrorCode.RECRUITMENT_STARTED);
         }
+        if (request.criteria() != null && !request.criteria().equals(old.criteria()) && judging.criteriaLocked(row)) {
+            throw new BusinessException(ErrorCode.CRITERIA_IN_USE);
+        }
         var opens = request.opensAt() == null ? row.getOpensAt() : request.opensAt();
         var closes = request.closesAt() == null ? row.getClosesAt() : request.closesAt();
         if (!closes.isAfter(opens) || started && closes.isBefore(row.getClosesAt())) invalid("closesAt");
         if (!started && !opens.isAfter(Instant.now(clock))) invalid("opensAt");
-        String before = json.writeValueAsString(response(row, actorId));
+        var before = snapshots.of(row);
         var config = normalize(old, request);
         if (request.quotas() != null) validateDepartments(clubId, config);
         boolean assignmentsChanged = request.judgeIds() != null && syncJudges(row, actorId, request.judgeIds());
-        boolean contentChanged = row.change(request.name() == null ? row.getName() : request.name(), request.description() == null ? row.getDescription() : request.description(), opens, closes, json.writeValueAsString(config));
-        if (!contentChanged && !assignmentsChanged) return response(row, actorId);
+        boolean contentChanged = row.change(request.name() == null ? row.getName() : request.name(), request.description() == null ? row.getDescription() : request.description(), opens, closes, configurations.write(config));
+        if (!contentChanged && !assignmentsChanged) return views.detail(row, actorId);
         if (assignmentsChanged) row.changeAssignments();
         recruitments.saveAndFlush(row);
-        record(row, actorId, "UPDATE_RECRUITMENT", before, null);
-        return response(row, actorId);
+        audit.updated(row, actorId, before, snapshots.of(row));
+        return views.detail(row, actorId);
     }
 
     @Transactional
     public RecruitmentResponse earlyClose(UUID clubId, UUID actorId, UUID recruitmentId, EarlyClosureRequest request) {
-        locks.acquire(clubId);
-        writableClub(clubId);
-        require(clubId, actorId, "REC-03");
+        gate.write(clubId, actorId, Permission.REC_03, "error.recruitment.forbidden.close");
         var row = find(clubId, recruitmentId);
-        version(request.version(), row.getVersion());
-        if (row.getClosedAt() != null) throw new BusinessException(ErrorCode.INVALID_TRANSITION);
-        if (!validator.validate(request).isEmpty()) invalid("reason");
-        throw new BusinessException(ErrorCode.RECRUITMENT_APPLICATIONS_UNAVAILABLE);
+        if (!"EARLY_CLOSE".equals(request.action())) throw new BusinessException(ErrorCode.VALIDATION).withDetail("error.recruitment.action");
+        RecruitmentGate.requireVersion(request.version(), row.getVersion(), "error.recruitment.version");
+        if (row.getClosedAt() != null) throw new BusinessException(ErrorCode.INVALID_TRANSITION).withDetail("error.recruitment.alreadyClosed");
+        if (request.reason() == null || !TextLength.within(request.reason(), REASON_MIN, REASON_MAX)) {
+            throw new BusinessException(ErrorCode.VALIDATION).withDetail("error.recruitment.reason").withFieldError("reason", "validation.recruitment.reason");
+        }
+        if (applications.existsByClubIdAndRecruitmentId(clubId, recruitmentId)) throw new BusinessException(ErrorCode.RECRUITMENT_HAS_APPLICATIONS);
+        lifecycle.finish(row, actorId, RecruitmentAudit.EARLY_CLOSE, request.reason());
+        return views.detail(row, actorId);
     }
 
     @Transactional(readOnly = true)
     public List<JudgeCandidate> candidates(UUID clubId, UUID actorId, String q) {
-        require(clubId, actorId, "REC-06");
+        require(clubId, actorId, Permission.REC_06);
         var members = memberships.findActiveByClub(clubId);
         var names = accounts.namesOf(members.stream().map(member -> member.accountId()).toList());
         String search = q == null ? "" : q.strip().toLowerCase(Locale.ROOT);
@@ -153,11 +163,11 @@ public class RecruitmentService {
     }
 
     private boolean syncJudges(Recruitment row, UUID actorId, List<UUID> requested) {
-        var current = activeJudges(row);
+        var current = views.activeJudges(row);
         var old = current.stream().map(RecruitmentJudge::getAccountId).collect(java.util.stream.Collectors.toSet());
         var next = new HashSet<>(requested);
         if (old.equals(next)) return false;
-        require(row.getClubId(), actorId, "REC-06");
+        require(row.getClubId(), actorId, Permission.REC_06);
         for (var id : next) {
             if (!old.contains(id) && memberships.findCurrent(row.getClubId(), id).map(member -> member.status() != MemberStatus.ACTIVE).orElse(true)) invalid("judgeIds");
         }
@@ -205,38 +215,15 @@ public class RecruitmentService {
         if (request.judgeIds() != null && new HashSet<>(request.judgeIds()).size() != request.judgeIds().size()) invalid("judgeIds");
     }
 
-    private RecruitmentResponse response(Recruitment row, UUID actorId) {
-        var config = configuration(row);
-        var people = activeJudges(row).stream().map(RecruitmentJudge::getAccountId).toList();
-        var names = accounts.namesOf(people);
-        var actions = new ArrayList<String>();
-        if (row.getClosedAt() == null && clubs.find(row.getClubId()).filter(club -> !club.dissolved()).isPresent()) {
-            if (has(row.getClubId(), actorId, "REC-03")) actions.add("EDIT");
-            if (has(row.getClubId(), actorId, "REC-06")) actions.add("ASSIGN_JUDGES");
-        }
-        return new RecruitmentResponse(row.getId(), row.getName(), row.getOpensAt(), row.getClosesAt(), status(row),
-            config.quotas().stream().mapToInt(RecruitmentRequest.Quota::quota).sum(), config.rounds().size(), null, null, row.getDescription(),
-            config.quotas().stream().map(quota -> new RecruitmentResponse.Quota(quota.departmentId(), departments.find(row.getClubId(), quota.departmentId()).map(DepartmentView::name).orElse("Ban đã đóng"), quota.quota())).toList(),
-            config.rounds(), config.questions(), people.stream().map(id -> names.getOrDefault(id, new PersonName(id, "Không xác định"))).toList(), config.criteria(), false,
-            accounts.namesOf(List.of(row.getCreatedBy())).getOrDefault(row.getCreatedBy(), new PersonName(row.getCreatedBy(), "Không xác định")),
-            row.getCreatedAt(), !Instant.now(clock).isBefore(row.getOpensAt()), List.of(), null, null, List.of(), row.getClosedAt(), List.copyOf(actions), row.getVersion());
-    }
-
     private Recruitment find(UUID clubId, UUID id) {
         return recruitments.findByClubIdAndId(clubId, id).orElseThrow(() -> new BusinessException(ErrorCode.RECRUITMENT_NOT_FOUND));
     }
-    private RecruitmentConfiguration configuration(Recruitment row) { return json.readValue(row.getConfiguration(), RecruitmentConfiguration.class); }
-    private List<RecruitmentJudge> activeJudges(Recruitment row) { return judges.findByClubIdAndRecruitmentId(row.getClubId(), row.getId()).stream().filter(judge -> judge.getEndedAt() == null).toList(); }
     private void writableClub(UUID clubId) {
         var club = clubs.find(clubId).orElseThrow(() -> new BusinessException(ErrorCode.CLUB_NOT_FOUND));
         if (club.dissolved()) throw new BusinessException(ErrorCode.CLUB_DISSOLVED);
     }
-    private boolean canView(Recruitment row, UUID actorId) { return scoped.permissionsOf(row.getClubId(), actorId, "RECRUITMENT", row.getId()).roleIdsByPermission().containsKey("REC-01"); }
-    private boolean has(UUID clubId, UUID actorId, String code) { var result = permissions.permissionsOf(clubId, actorId); return result.status() == ClubPermissionResult.Status.RESOLVED && result.roleIdsByPermission().containsKey(code); }
-    private void member(UUID clubId, UUID actorId) { if (!memberships.findCurrent(clubId, actorId).map(member -> member.status() == MemberStatus.ACTIVE).orElse(false)) throw new BusinessException(ErrorCode.NOT_A_MEMBER); }
-    private void require(UUID clubId, UUID actorId, String code) { member(clubId, actorId); if (!has(clubId, actorId, code)) throw new BusinessException(ErrorCode.FORBIDDEN); }
+    private boolean has(UUID clubId, UUID actorId, Permission permission) { return gate.grantsOf(clubId, actorId).contains(permission); }
+    private void require(UUID clubId, UUID actorId, Permission permission) { gate.enter(clubId, actorId); if (!has(clubId, actorId, permission)) throw new BusinessException(ErrorCode.FORBIDDEN); }
     private void version(Long expected, long actual) { if (!Objects.equals(expected, actual)) throw new BusinessException(ErrorCode.VERSION_CONFLICT); }
     private void invalid(String field) { throw new BusinessException(ErrorCode.VALIDATION).withFieldError(field, "validation.recruitment.field"); }
-    private String status(Recruitment row) { var now = Instant.now(clock); return row.getClosedAt() != null ? "CLOSED" : now.isBefore(row.getOpensAt()) ? "UPCOMING" : now.isBefore(row.getClosesAt()) ? "OPEN" : "REVIEWING"; }
-    private void record(Recruitment row, UUID actorId, String action, String before, String reason) { audit.record(new AuditEntry(row.getClubId(), actorId, action, "RECRUITMENT", row.getId(), reason, before, json.writeValueAsString(response(row, actorId)))); }
 }

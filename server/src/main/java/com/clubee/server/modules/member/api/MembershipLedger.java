@@ -9,6 +9,9 @@ public interface MembershipLedger {
 	MembershipRecord request(UUID clubId, UUID accountId, String introduction, UUID invitationId,
 		Instant at);
 
+	MembershipRecord admit(UUID clubId, UUID accountId, MemberStatus status, MainDepartment department,
+		MembershipChange change);
+
 	MembershipRecord approve(UUID membershipId, MemberStatus status, MainDepartment department, MembershipChange change);
 
 	MembershipRecord changeStatus(UUID membershipId, MemberStatus status, MembershipChange change);

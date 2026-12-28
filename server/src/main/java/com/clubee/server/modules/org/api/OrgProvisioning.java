@@ -24,4 +24,6 @@ public interface OrgProvisioning {
 	boolean assignEventPositionIfMissing(UUID clubId, UUID accountId, PositionRole kind, UUID eventId, UUID scopeId,
 		LocalDate startOn, UUID assignedBy, LocalDate finishedOn, Instant finishedAt, String finishReason);
 
+	boolean assignJudgeIfMissing(UUID clubId, UUID accountId, UUID recruitmentId, LocalDate startOn, UUID assignedBy);
+
 }
