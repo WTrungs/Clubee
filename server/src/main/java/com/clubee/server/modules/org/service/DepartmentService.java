@@ -20,7 +20,6 @@ import com.clubee.server.modules.org.repository.ClubRoleRepository;
 import com.clubee.server.modules.org.repository.DepartmentRepository;
 import com.clubee.server.modules.org.repository.PositionAssignmentRepository;
 import com.clubee.server.modules.term.api.TermApi;
-import com.clubee.server.modules.term.api.TermStatus;
 import com.clubee.server.modules.term.api.TermView;
 import java.text.Collator;
 import java.time.Clock;
@@ -188,18 +187,9 @@ public class DepartmentService {
 		return positions.findByClubId(clubId).stream()
 			.filter(position -> position.getScopeType() == ScopeType.DEPARTMENT)
 			.filter(position -> departmentIds.contains(position.getScopeId()))
-			.filter(position -> isOpen(position, termsById.get(position.getTermId()), today))
+			.filter(position -> StandingPositionPeriod.open(position, termsById.get(position.getTermId()), today))
 			.sorted(ROLE_ORDER)
 			.toList();
-	}
-
-	private static boolean isOpen(PositionAssignment position, TermView term, LocalDate today) {
-		if (term != null && term.status() == TermStatus.CLOSED) {
-			return false;
-		}
-		LocalDate last = position.getRevokedOn() == null ? position.getEndOn() : position.getRevokedOn();
-		boolean untilHandover = position.getRevokedOn() == null && term != null && term.endOn().equals(last);
-		return last == null || untilHandover || !last.isBefore(today) && !last.isBefore(position.getStartOn());
 	}
 
 	private String title(PositionAssignment position) {
@@ -255,7 +245,7 @@ public class DepartmentService {
 
 	private boolean canAssignStanding(UUID clubId) {
 		return terms.findCurrent(clubId)
-			.filter(term -> term.status() == TermStatus.RUNNING && !LocalDate.now(clock).isAfter(term.endOn()))
+			.filter(term -> StandingPositionPeriod.assignable(term, LocalDate.now(clock)))
 			.isPresent();
 	}
 

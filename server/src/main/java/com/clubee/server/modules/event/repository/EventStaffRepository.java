@@ -1,6 +1,7 @@
 package com.clubee.server.modules.event.repository;
 
 import com.clubee.server.modules.event.entity.EventStaff;
+import com.clubee.server.modules.event.entity.EventStaffKind;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -24,6 +25,8 @@ public interface EventStaffRepository extends Repository<EventStaff, UUID> {
 	Optional<EventStaff> findBySubcommitteeIdAndAccountIdAndLeftAtIsNull(UUID subcommitteeId, UUID accountId);
 
 	List<EventStaff> findByAccountIdAndLeftAtIsNull(UUID accountId);
+
+	List<EventStaff> findByAccountIdAndKind(UUID accountId, EventStaffKind kind);
 
 	List<EventStaff> findByEventIdAndSourceClubIdAndLeftAtIsNull(UUID eventId, UUID sourceClubId);
 

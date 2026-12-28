@@ -22,6 +22,28 @@ final class StandingPositionPeriod {
 					&& !position.getRevokedOn().isAfter(position.getEndOn()));
 	}
 
+	static boolean open(PositionAssignment position, TermView term, LocalDate today) {
+		if (term != null && term.status() == TermStatus.CLOSED) {
+			return false;
+		}
+		LocalDate last = lastDayOf(position);
+		boolean untilHandover = position.getRevokedOn() == null && term != null && term.endOn().equals(last);
+		return last == null || untilHandover || !last.isBefore(today) && !last.isBefore(position.getStartOn());
+	}
+
+	static boolean cancelled(PositionAssignment position) {
+		LocalDate last = lastDayOf(position);
+		return last != null && last.isBefore(position.getStartOn());
+	}
+
+	static boolean assignable(TermView term, LocalDate today) {
+		return term.status() == TermStatus.RUNNING && !today.isAfter(term.endOn());
+	}
+
+	private static LocalDate lastDayOf(PositionAssignment position) {
+		return position.getRevokedOn() == null ? position.getEndOn() : position.getRevokedOn();
+	}
+
 	static boolean effective(PositionAssignment position, TermView term, LocalDate day) {
 		if (!consistent(position, term) || !TermStatus.CURRENT.contains(term.status())
 				|| day.isBefore(term.startOn()) || day.isBefore(position.getStartOn())) {
