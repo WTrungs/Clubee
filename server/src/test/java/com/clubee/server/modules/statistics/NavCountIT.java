@@ -405,7 +405,7 @@ class NavCountIT {
 	}
 
 	private void assertListedTasksAndSessionsMatch(Busy club, UUID viewerId, NavCountsResponse counts) {
-		assertThat(taskService.listClubTasks(club.id(), viewerId, null, null, null, null, null, null, 0, 50).content()
+		assertThat(taskService.listClubTasks(club.id(), viewerId, null, null, null, null, null, null, null, 0, 50).content()
 			.stream().filter(TaskSummaryResponse::actionRequired)).hasSize(counts.items().tasks());
 		assertThat(flaggedOwnTasks(viewerId)).hasSize(counts.items().myTasks());
 		assertThat(sessionService.list(club.id(), viewerId, "UPCOMING", null, null, null, 0, 50).content().stream()
