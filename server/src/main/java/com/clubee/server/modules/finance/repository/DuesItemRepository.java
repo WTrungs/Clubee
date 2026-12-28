@@ -2,10 +2,13 @@ package com.clubee.server.modules.finance.repository;
 
 import com.clubee.server.modules.finance.entity.DuesExemptionKind;
 import com.clubee.server.modules.finance.entity.DuesItem;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
@@ -57,5 +60,36 @@ public interface DuesItemRepository extends Repository<DuesItem, UUID> {
 	default List<DuesCampaignTotals> totalsOf(Collection<UUID> campaignIds) {
 		return campaignIds.isEmpty() ? List.of() : totalsOf(campaignIds, DuesExemptionKind.EXEMPT);
 	}
+
+	@Query("""
+		select i from DuesItem i join DuesCampaign c on c.id = i.campaignId
+		where c.status = 'OPEN' and c.dueOn between :today and :lastDay
+			and i.paidAmount < i.amountDue and i.remindedSoonAt is null
+		order by c.dueOn, i.id
+		""")
+	List<DuesItem> findNotRemindedSoon(@Param("today") LocalDate today, @Param("lastDay") LocalDate lastDay);
+
+	@Query("""
+		select i from DuesItem i join DuesCampaign c on c.id = i.campaignId
+		where c.status = 'OPEN' and c.dueOn < :today
+			and i.paidAmount < i.amountDue and i.remindedOverdueAt is null
+		order by c.dueOn, i.id
+		""")
+	List<DuesItem> findNotRemindedOverdue(@Param("today") LocalDate today);
+
+	@Modifying
+	@Query("update DuesItem i set i.remindedSoonAt = :now where i.id = :id and i.remindedSoonAt is null")
+	int markRemindedSoon(@Param("id") UUID id, @Param("now") Instant now);
+
+	@Modifying
+	@Query("update DuesItem i set i.remindedOverdueAt = :now where i.id = :id and i.remindedOverdueAt is null")
+	int markRemindedOverdue(@Param("id") UUID id, @Param("now") Instant now);
+
+	@Modifying
+	@Query("""
+		update DuesItem i set i.remindedSoonAt = null, i.remindedOverdueAt = null
+		where i.campaignId = :campaignId
+		""")
+	int clearReminders(@Param("campaignId") UUID campaignId);
 
 }

@@ -267,6 +267,60 @@ class FinanceNoticesTest {
 		assertThat(sent.get(2).notice().body()).isEqualTo("Đã nhận 30.000 đ. Bạn đã nộp đủ.");
 	}
 
+	@Test
+	void advanceDeadlineNoticesComeFromTheSystem() {
+		Advance advance = FinanceFixtures.advance(fund, proposerId, 200_000);
+		givenHolders(Permission.FIN_09, treasurerId, proposerId);
+
+		notices.advanceDueSoon(advance);
+		notices.advanceOverdue(advance, true);
+
+		List<Sent> sent = sent(2);
+		assertThat(sent.get(0).recipients()).containsExactly(proposerId);
+		assertThat(sent.get(0).notice().title())
+			.isEqualTo("Tạm ứng sắp tới hạn quyết toán: Mua dây đàn cho buổi tập");
+		assertThat(sent.get(0).notice().body()).isEqualTo("200.000 đ, hạn 01/01/2027.");
+		assertThat(sent.get(1).recipients()).containsExactlyInAnyOrder(proposerId, treasurerId);
+		assertThat(sent.get(1).notice().title())
+			.isEqualTo("Tạm ứng quá hạn quyết toán: Mua dây đàn cho buổi tập");
+		assertThat(sent.get(1).notice().body()).isEqualTo("Nguyễn An, 200.000 đ, hạn 01/01/2027.");
+		assertThat(sent).allSatisfy(item -> {
+			assertThat(item.notice().actorId()).isNull();
+			assertThat(item.notice().category()).isEqualTo(NotificationCategory.FINANCE);
+			assertThat(item.notice().target()).isEqualTo(NotificationTarget.advance(CLUB_ID, advance.getId()));
+		});
+	}
+
+	@Test
+	void overdueAdvanceOfSomeoneWhoLeftOnlyReachesLedgerKeepers() {
+		Advance advance = FinanceFixtures.advance(fund, proposerId, 200_000);
+		givenHolders(Permission.FIN_09, treasurerId);
+
+		notices.advanceOverdue(advance, false);
+
+		assertThat(sent(1).getFirst().recipients()).containsExactly(treasurerId);
+	}
+
+	@Test
+	void duesRemindersTellHowMuchIsStillOwed() {
+		DuesCampaign campaign = DuesCampaign.open(CLUB_ID, "Học kỳ 1", 50_000, TODAY.plusDays(3), treasurerId, NOW);
+		ReflectionTestUtils.setField(campaign, "id", UUID.randomUUID());
+		DuesItem item = DuesItem.snapshot(campaign, UUID.randomUUID(), proposerId, "Nguyễn An", null);
+		item.recordPayment(20_000);
+
+		notices.duesDueSoon(campaign, item);
+		notices.duesOverdue(campaign, item);
+
+		List<Sent> sent = sent(2);
+		assertThat(sent.get(0).recipients()).containsExactly(proposerId);
+		assertThat(sent.get(0).notice().title()).isEqualTo("Sắp tới hạn đóng quỹ: Học kỳ 1");
+		assertThat(sent.get(0).notice().body()).isEqualTo("Bạn còn thiếu 30.000 đ, hạn nộp 21/12/2026.");
+		assertThat(sent.get(1).notice().title()).isEqualTo("Quá hạn đóng quỹ: Học kỳ 1");
+		assertThat(sent.get(1).notice().body())
+			.isEqualTo("Bạn còn thiếu 30.000 đ, hạn nộp đã qua ngày 21/12/2026.");
+		assertThat(sent.get(1).notice().target()).isEqualTo(NotificationTarget.dues(CLUB_ID, campaign.getId()));
+	}
+
 	private void givenHolders(Permission permission, UUID... holders) {
 		when(clubAccess.holdersOf(CLUB_ID, permission, AccessScope.club())).thenReturn(Set.of(holders));
 	}

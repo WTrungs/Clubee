@@ -7439,6 +7439,7 @@ paths:
           số dư còn lại, BR-FIN-08); `disbursedOn` không sau hôm nay, bỏ trống là hôm nay. Sinh khoản chi Đã ghi sổ gắn với tạm
           ứng, người duyệt của khoản chi là người duyệt tạm ứng, người ghi sổ là người ghi Đã ứng. Báo người ứng kèm hạn.
         - Việc theo giờ: nhắc người ứng khi còn 2 ngày tới hạn quyết toán; quá hạn thì báo một lần cho người ứng và người giữ sổ.
+          Người ứng đã rời CLB thì chỉ báo người giữ sổ; CLB đã giải thể thì không nhắc.
         Thứ tự kiểm: 403, 409, 422, 400.
         Lỗi: 400 `VALIDATION`; 403 `NOT_A_MEMBER`, `FORBIDDEN`, `SELF_APPROVAL`; 404 `ADVANCE_NOT_FOUND`; 409 `VERSION_CONFLICT`;
         422 `INVALID_TRANSITION`, `FUND_SETTLED`, `INSUFFICIENT_BALANCE`.
@@ -7793,7 +7794,8 @@ paths:
         tới số còn thiếu; ngày nộp không sau hôm nay. `version` là phiên bản của dòng; lệch thì 409, nên bấm hai lần không sinh
         hai khoản thu (NFR-REL-01). Mỗi lần sinh một khoản thu Đã ghi sổ ở Quỹ chung, hạng mục `MEMBER_DUES`, nội dung có tên kỳ
         và họ tên; báo người nộp. Việc theo giờ nhắc người còn thiếu một lần khi còn 3 ngày tới hạn và một lần khi quá hạn
-        (đợt đã đóng, người được miễn hoặc đã nộp đủ thì không nhắc). Thứ tự kiểm: 403, 409, 422, 400.
+        (đợt đã đóng, người được miễn hoặc đã nộp đủ thì không nhắc; người đã rời CLB và CLB đã giải thể cũng không nhắc). Đổi
+        hạn thì nhắc lại theo hạn mới. Thứ tự kiểm: 403, 409, 422, 400.
         Lỗi: 400 `VALIDATION` (`amount`, `paidOn`); 403 `NOT_A_MEMBER`, `FORBIDDEN`; 404 `ITEM_NOT_FOUND`; 409 `VERSION_CONFLICT`;
         422 `CAMPAIGN_CLOSED`, `ALREADY_PAID`.
       security:
