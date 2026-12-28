@@ -54,6 +54,7 @@ export default function MainTabsLayout() {
           tabBarLabelStyle: {
             fontFamily: 'BeVietnamPro_700Bold',
             fontSize: 11,
+            marginTop: 2,
             color: colors.primary,
           },
           tabBarIcon: () => (
@@ -61,6 +62,8 @@ export default function MainTabsLayout() {
               style={{
                 width: 44,
                 height: 36,
+                // Khung biểu tượng của thanh tab chỉ cao 28, kéo nút lên để không đè vào chữ.
+                marginTop: -8,
                 borderRadius: 12,
                 backgroundColor: colors.primary,
                 alignItems: 'center',
