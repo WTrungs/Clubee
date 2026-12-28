@@ -14,6 +14,7 @@ public interface RecruitmentApplicationRepository extends Repository<Recruitment
     Optional<RecruitmentApplication> findByRecruitmentIdAndAccountId(UUID recruitmentId, UUID accountId);
     Optional<RecruitmentApplication> findByIdAndAccountId(UUID id, UUID accountId);
     List<RecruitmentApplication> findByClubIdAndRecruitmentIdOrderBySubmittedAtAscIdAsc(UUID clubId, UUID recruitmentId);
+    List<RecruitmentApplication> findByIdIn(Collection<UUID> ids);
     List<RecruitmentApplication> findByAccountIdOrderBySubmittedAtDescIdDesc(UUID accountId);
     List<RecruitmentApplication> findByClubIdAndAccountIdInOrderBySubmittedAtDescIdDesc(UUID clubId, Collection<UUID> accountIds);
     boolean existsByClubIdAndRecruitmentId(UUID clubId, UUID recruitmentId);

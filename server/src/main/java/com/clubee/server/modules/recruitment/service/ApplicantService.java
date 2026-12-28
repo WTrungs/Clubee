@@ -46,6 +46,8 @@ public class ApplicantService {
     private final RecruitmentPeople people;
     private final RecruitmentGate gate;
     private final MyApplicationViews views;
+    private final InterviewDesk desk;
+    private final MyApplicationLock mine;
     private final MembershipQuery memberships;
     private final ClubMutationLock locks;
     private final Clock clock;
@@ -112,19 +114,15 @@ public class ApplicantService {
 
     @Transactional
     public MyApplication withdraw(UUID applicationId, UUID accountId, VersionRequest request) {
-        var application = lockMine(applicationId, accountId);
+        var application = mine.acquire(applicationId, accountId);
         RecruitmentGate.requireVersion(request.version(), application.getVersion(), "error.application.version");
         var row = recruitments.findByClubIdAndId(application.getClubId(), application.getRecruitmentId()).orElseThrow(ApplicantService::recruitmentNotFound);
         var now = Instant.now(clock);
         if (!MyApplicationViews.withdrawable(application, row.statusAt(now))) throw new BusinessException(ErrorCode.APPLICATION_NOT_WITHDRAWABLE);
         application.withdraw(now);
+        desk.releaseAll(application, now);
         applications.saveAndFlush(application);
         return views.of(application, row, clubs.of(row.getClubId()));
-    }
-
-    private RecruitmentApplication lockMine(UUID applicationId, UUID accountId) {
-        locks.acquire(applications.findClubIdOfMine(applicationId, accountId).orElseThrow(ApplicantService::notMine));
-        return applications.findByIdAndAccountId(applicationId, accountId).orElseThrow(ApplicantService::notMine);
     }
 
     private String blockerOf(ClubMembershipPolicy club, RecruitmentStatus status, UUID accountId) {
@@ -135,9 +133,5 @@ public class ApplicantService {
 
     private static BusinessException recruitmentNotFound() {
         return new BusinessException(ErrorCode.RECRUITMENT_NOT_FOUND);
-    }
-
-    private static BusinessException notMine() {
-        return new BusinessException(ErrorCode.APPLICATION_NOT_FOUND).withDetail("error.application.notMine");
     }
 }

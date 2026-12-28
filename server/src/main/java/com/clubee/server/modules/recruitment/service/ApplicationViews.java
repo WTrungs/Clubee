@@ -5,6 +5,7 @@ import com.clubee.server.modules.account.api.StudentInfo;
 import com.clubee.server.modules.org.api.Permission;
 import com.clubee.server.modules.recruitment.dto.ApplicationDetail;
 import com.clubee.server.modules.recruitment.dto.ApplicationSummary;
+import com.clubee.server.modules.recruitment.dto.InterviewBookingRef;
 import com.clubee.server.modules.recruitment.dto.RoundResultView;
 import com.clubee.server.modules.recruitment.entity.ApplicationStatus;
 import com.clubee.server.modules.recruitment.entity.Recruitment;
@@ -25,6 +26,7 @@ class ApplicationViews {
     private final RecruitmentConfigurations configurations;
     private final ApplicationProgressReader progress;
     private final ApplicantRecords records;
+    private final InterviewDesk desk;
     private final RecruitmentClubs clubs;
     private final RecruitmentPeople people;
     private final RecruitmentGate gate;
@@ -38,8 +40,9 @@ class ApplicationViews {
             Map<UUID, ApplicantRecord> prior) {
         var status = recruitment.statusAt(Instant.now(clock));
         boolean reviews = status.reviewable() && gate.grantsOf(recruitment.getClubId(), viewerId).contains(Permission.REC_04);
-        return progress.of(applications, configurations.of(recruitment)).stream()
-            .map(rounds -> summary(rounds, status, reviews, prior.get(rounds.application().getId()))).toList();
+        var interviews = desk.refsOf(recruitment, applications.stream().map(RecruitmentApplication::getId).toList());
+        return progress.of(applications, configurations.of(recruitment)).stream().map(rounds -> summary(rounds, status, reviews,
+            prior.get(rounds.application().getId()), interviews.getOrDefault(rounds.application().getId(), List.of()))).toList();
     }
 
     ApplicationDetail detail(Recruitment recruitment, RecruitmentApplication application, UUID viewerId) {
@@ -51,12 +54,13 @@ class ApplicationViews {
             student.map(StudentInfo::facultyName).orElse(null), student.map(StudentInfo::className).orElse(null), application.getWithdrawnAt());
     }
 
-    private static ApplicationSummary summary(ApplicationProgress rounds, RecruitmentStatus status, boolean reviews, ApplicantRecord prior) {
+    private static ApplicationSummary summary(ApplicationProgress rounds, RecruitmentStatus status, boolean reviews, ApplicantRecord prior,
+            List<InterviewBookingRef> interviews) {
         var application = rounds.application();
         return new ApplicationSummary(application.getId(), new PersonName(application.getAccountId(), application.getApplicantName()),
             application.getStatus(), application.getChoices(), application.getSubmittedAt(), rounds.currentRoundId(),
             rounds.orderedResults().stream().map(result -> resultOf(rounds, result, status)).toList(), rounds.totalScore(), null, prior.flags(),
-            List.of(), application.getVersion(), reviews && application.getStatus() == ApplicationStatus.SUBMITTED);
+            interviews, application.getVersion(), reviews && application.getStatus() == ApplicationStatus.SUBMITTED);
     }
 
     private static RoundResultView resultOf(ApplicationProgress rounds, RoundResult result, RecruitmentStatus status) {

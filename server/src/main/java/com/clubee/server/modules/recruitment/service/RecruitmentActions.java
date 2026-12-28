@@ -18,6 +18,7 @@ final class RecruitmentActions {
         if (grants.contains(Permission.REC_03) && !closed && !hasApplications) actions.add("EARLY_CLOSE");
         if (grants.contains(Permission.REC_01)) actions.add("VIEW_APPLICATIONS");
         if (grants.contains(Permission.REC_04) && !status.decided()) actions.add("REVIEW_ROUNDS");
+        if (grants.contains(Permission.REC_05) && !status.decided()) actions.add("MANAGE_INTERVIEWS");
         return List.copyOf(actions);
     }
 }
