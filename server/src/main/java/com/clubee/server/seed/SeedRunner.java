@@ -21,6 +21,8 @@ public class SeedRunner implements ApplicationRunner {
 
 	private final OrgSeeder orgSeeder;
 
+	private final RosterSeeder rosterSeeder;
+
 	private final ClubNewsSeeder clubNewsSeeder;
 
 	private final EventSeeder eventSeeder;
@@ -50,6 +52,7 @@ public class SeedRunner implements ApplicationRunner {
 		DepartmentSeeder departmentSeeder,
 		MemberSeeder memberSeeder,
 		OrgSeeder orgSeeder,
+		RosterSeeder rosterSeeder,
 		ClubNewsSeeder clubNewsSeeder,
 		EventSeeder eventSeeder,
 		AttendanceSeeder attendanceSeeder,
@@ -67,6 +70,7 @@ public class SeedRunner implements ApplicationRunner {
 		this.departmentSeeder = departmentSeeder;
 		this.memberSeeder = memberSeeder;
 		this.orgSeeder = orgSeeder;
+		this.rosterSeeder = rosterSeeder;
 		this.clubNewsSeeder = clubNewsSeeder;
 		this.eventSeeder = eventSeeder;
 		this.attendanceSeeder = attendanceSeeder;
@@ -91,6 +95,7 @@ public class SeedRunner implements ApplicationRunner {
 		departmentSeeder.seed(context);
 		memberSeeder.seed(context);
 		orgSeeder.seed(context);
+		rosterSeeder.seed(context);
 		clubNewsSeeder.seed(context);
 		eventSeeder.seed(context);
 		attendanceSeeder.seed(context);

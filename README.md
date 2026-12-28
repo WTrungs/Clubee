@@ -21,6 +21,8 @@ Chạy ở gốc repo:
 | `make check` | Lint, kiểm tra kiểu, unit test, build |
 | `make test` | Chạy unit test |
 | `make e2e` | Chạy test Playwright (cần `npx playwright install chromium` trong `web/`) |
+| `make e2eDocker` | Chạy toàn bộ E2E trong Docker với API thật và database riêng |
+| `make e2eDown` | Dừng môi trường E2E riêng và bỏ dữ liệu tạm |
 | `make up` | Build và chạy web, server, PostgreSQL, Mailpit, SeaweedFS bằng Docker |
 | `make watch` | Như `make up`, tự cập nhật khi sửa code: web cập nhật ngay, server biên dịch lại và khởi động lại |
 | `make down` | Dừng và xóa container Docker |
@@ -28,6 +30,14 @@ Chạy ở gốc repo:
 | `make ps` | Xem trạng thái container Docker |
 
 Không có `make` thì chạy lệnh npm trong `web/` (xem [web/README.md](web/README.md)).
+
+## E2E với API thật trong Docker
+
+Cần Docker Compose đang chạy, `make` và `server/.env` đã cấu hình `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` và `E2E_PASSWORD`. Tại gốc repo, chạy `make e2eDocker`. Lệnh tạo môi trường `clubee-e2e` riêng, chạy Playwright trên cả 360 px và 1440 px, và lưu kết quả vào `web/test-results/playwright`. Không cần cài Node.js hay Chromium trên máy.
+
+Database và kho tệp E2E dùng bộ nhớ tạm, tách khỏi các volume phát triển. Chạy `make e2eDown` để dừng môi trường và xóa dữ liệu tạm; lần chạy sau sẽ tạo lại dữ liệu mẫu. Giữa các lần chạy khi chưa dừng môi trường, dữ liệu đã thay đổi vẫn còn.
+
+Các bài trong `web/e2e` hiện vẫn dựa vào mock, bao gồm mật khẩu ngẫu nhiên và ID mẫu, nên có thể thất bại khi chạy với API thật. Lệnh trả mã lỗi khi có bài thất bại; xem kết quả trong terminal và `web/test-results/playwright`.
 
 ## Chạy bằng Docker
 
@@ -108,6 +118,8 @@ Email đã có trong database thì được giữ nguyên. Đổi `DEMO_PASSWORD
 | Đội Tình nguyện Xanh | `tam.duong@demo.test` |
 
 CLB mẫu được nhận diện theo tên: CLB đã có thì được giữ nguyên, CLB đã đổi tên thì CLB mẫu được tạo lại. Chưa có tài khoản chủ nhiệm thì CLB đó được bỏ qua. Khi chạy profile `dev`, `SeedRunner` tự tạo thêm dữ liệu mẫu cho nhiệm kỳ, ban chuyên môn, thành viên, chức vụ/role/nhóm quyền, tin tức, sự kiện (kèm ảnh bìa), buổi sinh hoạt & điểm danh, công việc & timeline, tài sản & phiếu mượn, quỹ/thu chi/đóng quỹ/tạm ứng, điểm đóng góp, tài liệu, tuyển thành viên, thông báo và nhật ký (idempotent khi khởi động lại).
+
+Bên cạnh đó, CLB Guitar có một đơn xin rời CLB đang chờ xử lý. Kho SeaweedFS cần sẵn sàng để tạo ảnh và tài liệu mẫu; khi kho không sẵn sàng, dữ liệu tệp có thể bị bỏ qua.
 
 Bốn đợt tuyển mẫu đủ để đi hết luồng tuyển thành viên. Đợt mẫu cũng được nhận diện theo tên, nên đổi tên rồi khởi động lại thì đợt đó được tạo lại:
 

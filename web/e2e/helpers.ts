@@ -1,10 +1,16 @@
 import { expect, type ConsoleMessage, type Locator, type Page, type TestInfo } from '@playwright/test'
 
-/** Đăng nhập bằng tài khoản demo của mock; mock nhận mọi mật khẩu từ 8 ký tự nên dùng chuỗi ngẫu nhiên. */
+function testPassword(): string {
+  if (process.env.E2E_REAL_API === 'true' && !process.env.E2E_PASSWORD) {
+    throw new Error('Cần đặt E2E_PASSWORD trong server/.env để chạy E2E với API thật')
+  }
+  return process.env.E2E_PASSWORD || crypto.randomUUID()
+}
+
 export async function loginAs(page: Page, email: string): Promise<void> {
   await page.goto('/login')
   await page.getByRole('textbox', { name: 'Email' }).fill(email)
-  await page.getByRole('textbox', { name: 'Mật khẩu', exact: true }).fill(crypto.randomUUID())
+  await page.getByRole('textbox', { name: 'Mật khẩu', exact: true }).fill(testPassword())
   await page.getByRole('button', { name: 'Đăng nhập' }).click()
   await page.waitForURL('**/clubs')
 }
@@ -13,7 +19,7 @@ export async function loginAs(page: Page, email: string): Promise<void> {
 export async function loginAsAdmin(page: Page): Promise<void> {
   await page.goto('/login')
   await page.getByRole('textbox', { name: 'Email' }).fill('admin@demo.test')
-  await page.getByRole('textbox', { name: 'Mật khẩu', exact: true }).fill(crypto.randomUUID())
+  await page.getByRole('textbox', { name: 'Mật khẩu', exact: true }).fill(testPassword())
   await page.getByRole('button', { name: 'Đăng nhập' }).click()
   await page.waitForURL('**/admin')
 }
@@ -89,7 +95,7 @@ export async function switchUser(page: Page, currentName: string, email: string)
   await page.getByRole('menuitem', { name: 'Đăng xuất' }).click()
   await page.waitForURL('**/login')
   await page.getByRole('textbox', { name: 'Email' }).fill(email)
-  await page.getByRole('textbox', { name: 'Mật khẩu', exact: true }).fill(crypto.randomUUID())
+  await page.getByRole('textbox', { name: 'Mật khẩu', exact: true }).fill(testPassword())
   await page.getByRole('button', { name: 'Đăng nhập' }).click()
   await page.waitForURL((url) => url.pathname.startsWith('/clubs'))
   page.off('console', recordSessionError)
