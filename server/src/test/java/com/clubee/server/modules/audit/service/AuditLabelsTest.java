@@ -56,6 +56,16 @@ class AuditLabelsTest {
 	}
 
 	@Test
+	void earlyClosedRecruitmentIsReadable() {
+		Map<String, Object> before = new LinkedHashMap<>();
+		before.put("closedAt", null);
+
+		assertThat(AuditLabels.action("EARLY_CLOSE_RECRUITMENT")).isEqualTo("Đóng sớm đợt tuyển");
+		assertThat(AuditLabels.changes(AuditObjectType.RECRUITMENT, Map.of(), before, Map.of("closedAt", "10:00 28/12/2026")))
+			.isEqualTo("Thời điểm đóng: — → 10:00 28/12/2026");
+	}
+
+	@Test
 	void unknownActionKeepsCodeAndEmptyChangesAreNull() {
 		assertThat(AuditLabels.action("EXPORT_REPORT")).isEqualTo("Xuất báo cáo");
 		assertThat(AuditLabels.action("SOMETHING_NEW")).isEqualTo("SOMETHING_NEW");

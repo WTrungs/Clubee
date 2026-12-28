@@ -41,7 +41,7 @@ public class RecruitmentController {
     }
 
     @PostMapping("/recruitments/{recruitmentId}/transitions")
-    RecruitmentResponse earlyClose(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID clubId, @PathVariable UUID recruitmentId, @Valid @RequestBody EarlyClosureRequest request) {
+    RecruitmentResponse earlyClose(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID clubId, @PathVariable UUID recruitmentId, @RequestBody EarlyClosureRequest request) {
         return service.earlyClose(clubId, user.id(), recruitmentId, request);
     }
 

@@ -3,11 +3,13 @@ package com.clubee.server.modules.recruitment.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.*;
 
 import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.common.security.ClubMutationLock;
 import com.clubee.server.modules.account.api.AccountDirectory;
+import com.clubee.server.modules.audit.api.AuditTrail;
 import com.clubee.server.modules.club.api.ClubDirectoryQuery;
 import com.clubee.server.modules.club.api.ClubQuery;
 import com.clubee.server.modules.club.api.ClubSnapshot;
@@ -17,7 +19,11 @@ import com.clubee.server.modules.member.api.MembershipView;
 import com.clubee.server.modules.org.api.*;
 import com.clubee.server.modules.recruitment.dto.*;
 import com.clubee.server.modules.recruitment.entity.Recruitment;
+import com.clubee.server.modules.recruitment.entity.ApplicationStatus;
 import com.clubee.server.modules.recruitment.entity.RecruitmentJudge;
+import com.clubee.server.modules.recruitment.entity.RecruitmentStatus;
+import com.clubee.server.modules.recruitment.repository.ApplicationCount;
+import com.clubee.server.modules.recruitment.repository.RecruitmentApplicationRepository;
 import com.clubee.server.modules.recruitment.repository.RecruitmentJudgeRepository;
 import com.clubee.server.modules.recruitment.repository.RecruitmentRepository;
 import jakarta.validation.Validation;
@@ -52,6 +58,8 @@ class RecruitmentServiceTest {
     @Mock ClubMutationLock locks;
     @Mock RecruitmentPositionRecorder positions;
     @Mock AuditLog audit;
+    @Mock AuditTrail trail;
+    @Mock RecruitmentApplicationRepository applications;
     @Mock ClubQuery clubs;
     @Mock ClubDirectoryQuery clubDirectory;
 
@@ -65,9 +73,13 @@ class RecruitmentServiceTest {
 
     @BeforeEach
     void setup() {
-        service = new RecruitmentService(recruitments, judges, memberships, permissions, scoped, departments,
-            accounts, locks, positions, audit, json, VALIDATORS.getValidator(), clubs, clubDirectory,
-            Clock.fixed(now, ZoneId.of("Asia/Ho_Chi_Minh")));
+        var clock = Clock.fixed(now, ZoneId.of("Asia/Ho_Chi_Minh"));
+        var configurations = new RecruitmentConfigurations(json);
+        var gate = new RecruitmentGate(memberships, permissions, scoped, clubs, locks);
+        var views = new RecruitmentViews(configurations, new RecruitmentDepartments(departments), gate, judges, applications, accounts, clock);
+        var lifecycle = new RecruitmentLifecycle(positions, judges, recruitments, clock, locks, new RecruitmentAudit(trail));
+        service = new RecruitmentService(recruitments, judges, memberships, departments, accounts, locks, positions, audit, json,
+            VALIDATORS.getValidator(), clubs, clubDirectory, clock, applications, configurations, gate, views, lifecycle);
     }
 
     @AfterAll
@@ -81,8 +93,11 @@ class RecruitmentServiceTest {
             .isInstanceOf(BusinessException.class).hasMessage("CLUB_NOT_FOUND");
         when(clubs.find(club)).thenReturn(Optional.of(new ClubSnapshot(club, "CLB mẫu", LocalDate.now(), true)));
         assertThatThrownBy(() -> service.earlyClose(club, actor, recruitmentId, new EarlyClosureRequest(0L, "Dừng tuyển")))
+            .isInstanceOf(BusinessException.class).hasMessage("NOT_A_MEMBER");
+        when(memberships.findCurrent(club, actor)).thenReturn(Optional.of(membership(actor)));
+        assertThatThrownBy(() -> service.earlyClose(club, actor, recruitmentId, new EarlyClosureRequest(0L, "Dừng tuyển")))
             .isInstanceOf(BusinessException.class).hasMessage("CLUB_DISSOLVED");
-        verify(locks, times(2)).acquire(club);
+        verify(locks, times(3)).acquire(club);
         verifyNoInteractions(positions, judges, recruitments, audit);
     }
 
@@ -164,46 +179,69 @@ class RecruitmentServiceTest {
     }
 
     @Test
-    void cannotCloseEarlyWithoutRealApplicationSource() {
+    void cannotCloseEarlyOnceAnyoneApplied() {
         ready();
         var row = existing(now.minusSeconds(120), now.minusSeconds(60));
+        when(applications.existsByClubIdAndRecruitmentId(club, recruitmentId)).thenReturn(true);
         assertThatThrownBy(() -> service.earlyClose(club, actor, recruitmentId, new EarlyClosureRequest(0L, "Dừng tuyển")))
-            .isInstanceOf(BusinessException.class).hasMessage("RECRUITMENT_APPLICATIONS_UNAVAILABLE")
+            .isInstanceOf(BusinessException.class).hasMessage("RECRUITMENT_HAS_APPLICATIONS")
             .satisfies(error -> assertThat(((BusinessException) error).getStatus().value()).isEqualTo(422));
         assertThat(row.getClosedAt()).isNull();
         verify(recruitments, never()).saveAndFlush(any());
-        verifyNoInteractions(positions, judges, audit);
+        verifyNoInteractions(positions, judges, audit, trail);
     }
 
     @Test
-    void validatesVersionAndReasonBeforeUnavailableClosureError() {
+    void closesEarlyWithItsOwnActionWhenNobodyApplied() {
+        ready();
+        var row = existing(now.minusSeconds(120), now.plusSeconds(60));
+        var closed = service.earlyClose(club, actor, recruitmentId, new EarlyClosureRequest(0L, " Dừng tuyển "));
+        assertThat(closed.status()).isEqualTo(RecruitmentStatus.CLOSED);
+        assertThat(closed.allowedActions()).containsExactly("VIEW_APPLICATIONS");
+        assertThat(row.getCloseReason()).isEqualTo("Dừng tuyển");
+        verify(positions).finish(club, actor, recruitmentId, "Dừng tuyển");
+        verify(trail).record(argThat(entry -> entry.action().equals("EARLY_CLOSE_RECRUITMENT") && entry.objectLabel().equals("Đợt tuyển mẫu")
+            && "Dừng tuyển".equals(entry.reason()) && entry.after().containsKey("closedAt")));
+    }
+
+    @Test
+    void validatesVersionAndReasonBeforeClosing() {
         ready();
         existing(now.minusSeconds(120), now.minusSeconds(60));
         assertThatThrownBy(() -> service.earlyClose(club, actor, recruitmentId, new EarlyClosureRequest(1L, "Dừng tuyển")))
             .hasMessage("VERSION_CONFLICT");
-        assertThatThrownBy(() -> service.earlyClose(club, actor, recruitmentId, new EarlyClosureRequest(0L, "abc")))
-            .hasMessage("VALIDATION");
+        for (String reason : new String[] {null, "abc", "a".repeat(501)}) {
+            assertThatThrownBy(() -> service.earlyClose(club, actor, recruitmentId, new EarlyClosureRequest(0L, reason)))
+                .isInstanceOfSatisfying(BusinessException.class, error -> assertThat(error.getFieldErrorKeys()).containsOnlyKeys("reason"));
+        }
+        for (String action : new String[] {null, "CLOSE"}) {
+            assertThatThrownBy(() -> service.earlyClose(club, actor, recruitmentId, new EarlyClosureRequest(action, 0L, "Dừng tuyển")))
+                .isInstanceOfSatisfying(BusinessException.class, error -> assertThat(error.getDetailKey()).isEqualTo("error.recruitment.action"));
+        }
         verifyNoInteractions(positions, judges, audit);
     }
 
     @Test
-    void returnsUnknownCountsWithoutEarlyCloseActionAndKeepsTimeBoundaries() {
+    void countsApplicationsAndKeepsTimeBoundaries() {
         ready();
         var row = existing(now.plusSeconds(30), now.plusSeconds(60));
-        when(scoped.permissionsOf(club, actor, "RECRUITMENT", recruitmentId))
-            .thenReturn(new ClubPermissionResult(ClubPermissionResult.Status.RESOLVED, Map.of("REC-01", Set.of(UUID.randomUUID()))));
-        assertThat(service.get(club, actor, recruitmentId).status()).isEqualTo("UPCOMING");
+        assertThat(service.get(club, actor, recruitmentId).status()).isEqualTo(RecruitmentStatus.UPCOMING);
         row.change(row.getName(), row.getDescription(), now, now.plusSeconds(60), row.getConfiguration());
         var opened = service.get(club, actor, recruitmentId);
-        assertThat(opened.status()).isEqualTo("OPEN");
+        assertThat(opened.status()).isEqualTo(RecruitmentStatus.OPEN);
         assertThat(opened.structureLocked()).isTrue();
-        assertThat(opened.applicationCount()).isNull();
-        assertThat(opened.actionCount()).isNull();
-        assertThat(opened.allowedActions()).contains("EDIT", "ASSIGN_JUDGES").doesNotContain("EARLY_CLOSE");
+        assertThat(opened.applicationCount()).isZero();
+        assertThat(opened.allowedActions()).containsExactly("EDIT", "ASSIGN_JUDGES", "EARLY_CLOSE", "VIEW_APPLICATIONS");
+        when(applications.countByStatus(List.of(recruitmentId))).thenReturn(List.of(
+            new ApplicationCount(recruitmentId, ApplicationStatus.SUBMITTED, 2), new ApplicationCount(recruitmentId, ApplicationStatus.WITHDRAWN, 1)));
+        var applied = service.get(club, actor, recruitmentId);
+        assertThat(applied.applicationCount()).isEqualTo(2);
+        assertThat(applied.actionCount()).isEqualTo(2);
+        assertThat(applied.allowedActions()).doesNotContain("EARLY_CLOSE");
         row.change(row.getName(), row.getDescription(), now.minusSeconds(60), now, row.getConfiguration());
-        assertThat(service.get(club, actor, recruitmentId).status()).isEqualTo("REVIEWING");
+        assertThat(service.get(club, actor, recruitmentId).status()).isEqualTo(RecruitmentStatus.REVIEWING);
         row.close(now, "Dừng tuyển");
-        assertThat(service.get(club, actor, recruitmentId).status()).isEqualTo("CLOSED");
+        assertThat(service.get(club, actor, recruitmentId).status()).isEqualTo(RecruitmentStatus.CLOSED);
     }
 
     @Test
@@ -220,7 +258,7 @@ class RecruitmentServiceTest {
         when(memberships.findCurrent(club, actor)).thenReturn(Optional.of(membership(actor)));
         var role = Set.of(UUID.randomUUID());
         when(permissions.permissionsOf(club, actor)).thenReturn(new ClubPermissionResult(ClubPermissionResult.Status.RESOLVED,
-            Map.of("REC-01", role, "REC-02", role, "REC-03", role, "REC-06", role)));
+            Map.of("REC-01", role, "REC-02", role, "REC-03", role, "REC-04", role, "REC-06", role)));
     }
 
     private Recruitment existing(Instant opens, Instant closes) {

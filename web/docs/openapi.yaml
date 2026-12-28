@@ -4969,7 +4969,7 @@ paths:
       tags: [REC]
       operationId: getRecruitment
       summary: Chi tiết đợt tuyển phía ban chủ nhiệm (FR-REC-01)
-      description: Quyền REC-01 ở phạm vi CLB hoặc đúng đợt chưa đóng. Backend nền chỉ hỗ trợ xem thông tin và phân công; chưa cấp hành động chấm hoặc xem đơn. Lỗi 403 `NOT_A_MEMBER`, `FORBIDDEN`; 404 `RECRUITMENT_NOT_FOUND`.
+      description: Quyền REC-01 ở phạm vi CLB hoặc đúng đợt chưa đóng. Lỗi 403 `NOT_A_MEMBER`, `FORBIDDEN`; 404 `RECRUITMENT_NOT_FOUND`.
       security:
         - sessionCookie: []
       parameters:
@@ -5029,10 +5029,15 @@ paths:
       operationId: earlyCloseRecruitment
       summary: Đóng sớm đợt tuyển chưa có đơn
       description: |
-        Quyền REC-03, version hiện tại và lý do 5–500 ký tự.
-        Backend chưa có nguồn đơn thực tế nên không cấp EARLY_CLOSE và trả 422
-        RECRUITMENT_APPLICATIONS_UNAVAILABLE sau khi kiểm quyền, version và dữ liệu đầu vào.
-        Mock có luồng đơn đầy đủ chỉ cho đóng khi chưa có đơn; có đơn trả RECRUITMENT_HAS_APPLICATIONS.
+        Quyền REC-03, version hiện tại và lý do 5–500 ký tự. Chỉ đóng sớm được khi đợt chưa có đơn nào, tính cả đơn đã rút.
+        Đóng xong thì phân công Giám khảo của đợt kết thúc và nhật ký ghi `EARLY_CLOSE_RECRUITMENT`.
+
+        Lỗi:
+        - 400 `VALIDATION`.
+        - 403 `NOT_A_MEMBER`, `FORBIDDEN`.
+        - 404 `RECRUITMENT_NOT_FOUND`.
+        - 409 `VERSION_CONFLICT`.
+        - 422 `CLUB_DISSOLVED`, `INVALID_TRANSITION` (đợt đã đóng), `RECRUITMENT_HAS_APPLICATIONS`.
       security:
         - sessionCookie: []
           csrfHeader: []
@@ -5052,7 +5057,7 @@ paths:
                 reason: { type: string, minLength: 5, maxLength: 500 }
       responses:
         '200':
-          description: Đợt tuyển đã đóng khi nguồn đơn thực tế được hỗ trợ.
+          description: Đợt tuyển sau khi đóng.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/RecruitmentDetail' }
@@ -5359,9 +5364,10 @@ paths:
 
         Lỗi:
         - 400 `VALIDATION`.
+        - 403 `ADMIN_ACCOUNT` (tài khoản Admin không thể là thành viên CLB).
         - 404 `RECRUITMENT_NOT_FOUND`.
         - 409 `ALREADY_APPLIED`.
-        - 422 `ALREADY_MEMBER` (đang có tư cách ở CLB, kể cả Chờ duyệt), `RECRUITMENT_NOT_OPEN`.
+        - 422 `ALREADY_MEMBER` (đang có tư cách ở CLB, kể cả Chờ duyệt), `CLUB_DISSOLVED`, `RECRUITMENT_NOT_OPEN`, `STUDENT_INFO_MISSING`.
       security:
         - sessionCookie: []
           csrfHeader: []
@@ -5380,6 +5386,7 @@ paths:
               schema: { $ref: '#/components/schemas/MyApplication' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/UnprocessableEntity' }
@@ -5408,7 +5415,7 @@ paths:
       description: |
         Chỉ đơn Trúng tuyển của chính mình, còn hạn (`outcome.respondBy`). Quá hạn thì việc theo giờ chuyển đơn sang Từ chối nhận và báo
         ứng viên, ban chủ nhiệm.
-        - `ACCEPT`: tạo tư cách thành viên Thử việc hoặc Chính thức theo `probationStep`, ban chính là ban trúng tuyển, MSSV lấy từ đơn,
+        - `ACCEPT`: tạo tư cách thành viên Thử việc hoặc Chính thức theo `probationStep`, ban chính là ban trúng tuyển, MSSV đọc từ hồ sơ tài khoản,
           ghi lịch sử tư cách và nhật ký; đang có yêu cầu gia nhập Chờ duyệt thì duyệt luôn yêu cầu đó. Báo ban chủ nhiệm.
         - `DECLINE`: đơn thành Từ chối nhận; báo ban chủ nhiệm để gọi dự bị.
 
@@ -9783,7 +9790,7 @@ components:
         accountType:
           type: string
           enum: [USER, ADMIN]
-          description: '`ADMIN` chỉ dùng khu `/admin`; mọi route `/clubs/**`, `/invitations/**` trả 403 `ADMIN_ACCOUNT` (SRS 3.4, NFR-SEC-06).'
+          description: '`ADMIN` chỉ dùng khu `/admin`; mọi route `/clubs/**`, `/invitations/**`, `/recruitments/**`, `/me/applications/**` trả 403 `ADMIN_ACCOUNT` (SRS 3.4, NFR-SEC-06).'
         memberships:
           type: array
           items: { $ref: '#/components/schemas/ClubMembershipSummary' }
@@ -13657,8 +13664,8 @@ components:
         status: { $ref: '#/components/schemas/RecruitmentStatus' }
         quotaTotal: { type: integer }
         roundCount: { type: integer }
-        applicationCount: { type: [integer, 'null'], minimum: 0, description: 'Số đơn ứng tuyển; null khi chưa có nguồn dữ liệu đơn thực tế.' }
-        actionCount: { type: [integer, 'null'], minimum: 0, description: 'Số đơn ứng tuyển của đợt đang chờ người gọi xét; null khi chưa có nguồn dữ liệu thực tế.' }
+        applicationCount: { type: integer, minimum: 0, description: Số đơn ứng tuyển chưa rút. }
+        actionCount: { type: integer, minimum: 0, description: Số đơn Đã nộp đang chờ người gọi xét; 0 khi người gọi không có REC-04 hoặc đợt đã chốt. }
     RecruitmentDetail:
       allOf:
         - $ref: '#/components/schemas/RecruitmentSummary'
@@ -13725,8 +13732,7 @@ components:
                 `REVIEW_ROUNDS`, `MANAGE_INTERVIEWS` cho ban chủ nhiệm khi đợt chưa chốt; `JUDGE` cho giám khảo khi đợt chưa chốt; `FINALIZE` cho ban chủ nhiệm khi đợt Đang xét;
                 `CALL_RESERVE`, `CLOSE` cho ban chủ nhiệm khi đợt Đã có kết quả.
                 `ASSIGN_JUDGES` yêu cầu REC-06 khi đợt chưa đóng, kể cả sau khi chốt kết quả; khi đó chỉ được sửa phân công Giám khảo.
-                `EARLY_CLOSE` chỉ được cấp khi có nguồn
-                kiểm tra số đơn thực tế và đợt chưa có đơn; backend hiện chưa cấp action này.
+                `EARLY_CLOSE` yêu cầu REC-03 khi đợt chưa đóng và chưa có đơn nào, tính cả đơn đã rút.
               items:
                 type: string
                 enum: [EDIT, ASSIGN_JUDGES, EARLY_CLOSE, VIEW_APPLICATIONS, REVIEW_ROUNDS, MANAGE_INTERVIEWS, JUDGE, FINALIZE, CALL_RESERVE, CLOSE]

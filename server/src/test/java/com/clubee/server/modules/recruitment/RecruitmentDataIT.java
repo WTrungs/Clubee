@@ -197,7 +197,7 @@ class RecruitmentDataIT {
     }
 
     @Test
-    void unavailableApplicationsBlockClosureWithoutChangingVersionAssignmentsOrAudit() {
+    void earlyCloseEndsJudgesOnceAndIsRefusedAfterAnApplication() {
         var fixture = fixture();
         var created = create(fixture);
         var judge = account();
@@ -205,18 +205,32 @@ class RecruitmentDataIT {
         var assigned = service.update(fixture.club(), fixture.actor(), created.id(), update(created.version(), null, List.of(judge)));
         long audits = auditCount(created.id());
         long notifications = notificationCount(judge);
+        assertThat(assigned.allowedActions()).contains("EARLY_CLOSE");
+        jdbc.update("""
+            insert into recruitment_application (id, club_id, recruitment_id, account_id, applicant_name, status, choices, answers,
+                submitted_at, withdrawn_at, created_at, updated_at, version)
+            values (?, ?, ?, ?, 'Ứng viên mẫu', 'WITHDRAWN', '[]', '[]', now(), now(), now(), now(), 0)
+            """, UUID.randomUUID(), fixture.club(), created.id(), judge);
         assertThatThrownBy(() -> service.earlyClose(fixture.club(), fixture.actor(), created.id(), new EarlyClosureRequest(assigned.version(), "Dừng tuyển")))
-            .hasMessage("RECRUITMENT_APPLICATIONS_UNAVAILABLE");
+            .hasMessage("RECRUITMENT_HAS_APPLICATIONS");
         var current = service.get(fixture.club(), fixture.actor(), created.id());
         assertThat(current.version()).isEqualTo(assigned.version());
         assertThat(current.closedAt()).isNull();
-        assertThat(current.applicationCount()).isNull();
-        assertThat(current.actionCount()).isNull();
+        assertThat(current.applicationCount()).isZero();
         assertThat(current.allowedActions()).doesNotContain("EARLY_CLOSE");
         assertThat(source.assigned(fixture.club(), created.id(), judge)).isTrue();
         assertThat(auditCount(created.id())).isEqualTo(audits);
         assertThat(notificationCount(judge)).isEqualTo(notifications);
-        assertThat(jdbc.queryForObject("select count(*) from information_schema.tables where table_schema = current_schema() and table_name = 'recruitment_application'", Integer.class)).isZero();
+
+        jdbc.update("delete from recruitment_application where recruitment_id = ?", created.id());
+        var closed = service.earlyClose(fixture.club(), fixture.actor(), created.id(), new EarlyClosureRequest(assigned.version(), "Dừng tuyển"));
+        assertThat(closed.closedAt()).isNotNull();
+        assertThat(source.assigned(fixture.club(), created.id(), judge)).isFalse();
+        assertThat(jdbc.queryForList("select action from audit_log where object_id = ? order by seq desc limit 1", String.class, created.id().toString()))
+            .containsExactly("EARLY_CLOSE_RECRUITMENT");
+        assertThatThrownBy(() -> service.earlyClose(fixture.club(), fixture.actor(), created.id(), new EarlyClosureRequest(closed.version(), "Dừng tuyển")))
+            .hasMessage("INVALID_TRANSITION");
+        assertThat(auditCount(created.id())).isEqualTo(audits + 1);
     }
 
     private void join(Fixture fixture, UUID person) {

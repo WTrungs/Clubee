@@ -85,6 +85,7 @@ const fieldLabels: Record<string, string> = {
   displayTitle: 'Chức danh hiển thị',
   internalNote: 'Ghi chú nội bộ',
   joinedOn: 'Ngày gia nhập',
+  closedAt: 'Thời điểm đóng',
 }
 /** Trường kỹ thuật, không có ý nghĩa với người đọc. */
 const HIDDEN_FIELDS = new Set(['positionIds'])

@@ -1,0 +1,76 @@
+package com.clubee.server.modules.recruitment.service;
+
+import com.clubee.server.common.exception.BusinessException;
+import com.clubee.server.common.exception.ErrorCode;
+import com.clubee.server.common.response.PageResponse;
+import com.clubee.server.common.response.Pages;
+import com.clubee.server.common.text.QueryParams;
+import com.clubee.server.common.text.SearchText;
+import com.clubee.server.modules.org.api.Permission;
+import com.clubee.server.modules.recruitment.dto.ApplicationDetail;
+import com.clubee.server.modules.recruitment.dto.ApplicationFilter;
+import com.clubee.server.modules.recruitment.dto.ApplicationSummary;
+import com.clubee.server.modules.recruitment.entity.ApplicationStatus;
+import com.clubee.server.modules.recruitment.entity.Recruitment;
+import com.clubee.server.modules.recruitment.entity.RecruitmentApplication;
+import com.clubee.server.modules.recruitment.repository.RecruitmentApplicationRepository;
+import com.clubee.server.modules.recruitment.repository.RecruitmentRepository;
+import java.util.Arrays;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.Function;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+public class ApplicationService {
+    private static final int PAGE_SIZE = 50;
+    private static final String VIEW = "error.recruitment.forbidden.applications";
+
+    private final RecruitmentRepository recruitments;
+    private final RecruitmentApplicationRepository applications;
+    private final RecruitmentGate gate;
+    private final ApplicationViews views;
+
+    @Transactional(readOnly = true)
+    public PageResponse<ApplicationSummary> list(UUID clubId, UUID actorId, UUID recruitmentId, ApplicationFilter filter, int page, int size) {
+        gate.read(clubId, actorId, Permission.REC_01, VIEW);
+        var recruitment = recruitmentOf(clubId, recruitmentId);
+        var status = statusOf(filter.status());
+        var search = SearchText.normalize(filter.q());
+        var rows = applications.findByClubIdAndRecruitmentIdOrderBySubmittedAtAscIdAsc(clubId, recruitmentId).stream()
+            .filter(row -> status == null || row.getStatus() == status)
+            .filter(row -> blank(filter.departmentId()) || QueryParams.uuid(filter.departmentId()).filter(row::chose).isPresent())
+            .filter(row -> SearchText.normalize(row.getApplicantName()).contains(search)).toList();
+        return page(recruitment, rows, actorId, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public ApplicationDetail get(UUID clubId, UUID actorId, UUID recruitmentId, UUID applicationId) {
+        gate.read(clubId, actorId, Permission.REC_01, VIEW);
+        var application = applications.findByClubIdAndRecruitmentIdAndId(clubId, recruitmentId, applicationId)
+            .orElseThrow(() -> new BusinessException(ErrorCode.APPLICATION_NOT_FOUND));
+        return views.detail(recruitmentOf(clubId, recruitmentId), application, actorId);
+    }
+
+    private PageResponse<ApplicationSummary> page(Recruitment recruitment, List<RecruitmentApplication> rows, UUID actorId, int page, int size) {
+        var slice = Pages.slice(rows, page, size, PAGE_SIZE, Function.identity());
+        return new PageResponse<>(views.summaries(recruitment, slice.content(), actorId), slice.page(), slice.size(), slice.totalElements(), slice.totalPages());
+    }
+
+    private Recruitment recruitmentOf(UUID clubId, UUID recruitmentId) {
+        return recruitments.findByClubIdAndId(clubId, recruitmentId).orElseThrow(() -> new BusinessException(ErrorCode.RECRUITMENT_NOT_FOUND));
+    }
+
+    private static ApplicationStatus statusOf(String value) {
+        if (blank(value)) return null;
+        return Arrays.stream(ApplicationStatus.values()).filter(status -> status.name().equals(value)).findFirst()
+            .orElseThrow(() -> new BusinessException(ErrorCode.VALIDATION).withDetail("error.application.filter.status"));
+    }
+
+    private static boolean blank(String value) {
+        return value == null || value.isBlank();
+    }
+}

@@ -60,6 +60,12 @@ public class Recruitment extends BaseEntity {
         return changed;
     }
 
+    public RecruitmentStatus statusAt(Instant now) {
+        if (closedAt != null) return RecruitmentStatus.CLOSED;
+        if (now.isBefore(opensAt)) return RecruitmentStatus.UPCOMING;
+        return now.isBefore(closesAt) ? RecruitmentStatus.OPEN : RecruitmentStatus.REVIEWING;
+    }
+
     public void changeAssignments() {
         if (closedAt != null) throw new IllegalStateException("Recruitment is closed");
         assignmentRevision++;

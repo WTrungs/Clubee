@@ -79,11 +79,14 @@ function blockAdmin() {
   return undefined
 }
 
-/** Đặt trước mọi handler khác để chặn Admin ở route CLB và lời mời. */
+/** Đặt trước mọi handler khác để chặn Admin ở route CLB, lời mời và ứng tuyển. */
 export const adminGuardHandlers = [
   http.all(`${API}/clubs`, blockAdmin),
   http.all(`${API}/clubs/*`, blockAdmin),
   http.all(`${API}/invitations/*`, blockAdmin),
+  http.all(`${API}/recruitments/*`, blockAdmin),
+  http.all(`${API}/me/applications`, blockAdmin),
+  http.all(`${API}/me/applications/*`, blockAdmin),
 ]
 
 export const adminHandlers = [
