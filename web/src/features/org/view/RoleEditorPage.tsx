@@ -29,7 +29,7 @@ function ModuleToggle({ state, disabled, label, onChange }: { state: ModuleState
       type="button"
       role="checkbox"
       aria-checked={state === 'ON' ? true : state === 'PARTIAL' ? 'mixed' : false}
-      aria-label={`Bật tất cả quyền ${label}`}
+      aria-label={label}
       disabled={disabled}
       onClick={() => onChange(state !== 'ON')}
       className={cn(
@@ -50,7 +50,7 @@ function ModuleSection({ vm, module, expanded, onExpand }: { vm: RoleEditorViewM
   return (
     <section className="rounded-2xl border bg-card">
       <div className="flex items-center gap-3 px-4 py-3">
-        <ModuleToggle state={module.state} disabled={allLocked || vm.pending} label={module.label} onChange={(next) => vm.toggleModule(module.key as PermissionModule, next)} />
+        <ModuleToggle state={module.state} disabled={allLocked || vm.pending} label={`Bật tất cả quyền ${module.label}`} onChange={(next) => vm.toggleModule(module.key as PermissionModule, next)} />
         <button type="button" aria-expanded={expanded} aria-controls={panelId} onClick={onExpand} className="flex min-w-0 flex-1 items-center justify-between gap-2 text-left">
           <span className="min-w-0">
             <span className="block font-semibold">{module.label}</span>
@@ -175,6 +175,27 @@ function Editor({ vm, clubId }: { vm: RoleEditorViewModel; clubId: string }) {
           </fieldset>
         </section>
 
+        {vm.permissionGroups.length > 0 && (
+          <section aria-label="Nhóm quyền" className="space-y-3">
+            <h2 className="text-base font-bold">Nhóm quyền</h2>
+            <p className="text-sm text-muted-foreground">Nhóm là gói chọn nhanh. Tắt nhóm sẽ tắt cả quyền dùng chung với nhóm khác và các quyền phụ thuộc sau khi bạn xác nhận.</p>
+            <ul className="divide-y rounded-2xl border bg-card">
+              {vm.permissionGroups.map((group) => (
+                <li key={group.id} className="flex items-start gap-3 p-4">
+                  <ModuleToggle state={group.state} disabled={vm.readOnly || vm.pending || group.total === 0 || group.blocked.length > 0} label={`Nhóm quyền ${group.name}`} onChange={(next) => vm.toggleGroup(group.id, next)} />
+                  <div className="min-w-0 text-sm">
+                    <span className="block break-words font-semibold">{group.name}</span>
+                    <span className="text-xs text-muted-foreground">{moduleStateLabel[group.state]} - {group.enabledCount}/{group.total} quyền</span>
+                    {group.blocked.map(({ code, reason }) => (
+                      <span key={code} className="mt-1 block break-words text-xs text-status-warning">{code} {permissionOf(code)?.label}: {lockReasonText(reason, permissionOf(code))}</span>
+                    ))}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         <section aria-label="Quyền của role" className="space-y-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-base font-bold">Quyền nhỏ</h2>
@@ -214,8 +235,8 @@ function Editor({ vm, clubId }: { vm: RoleEditorViewModel; clubId: string }) {
       <ConfirmDialog
         open={vm.pendingDisable !== null}
         onOpenChange={(open) => !open && vm.cancelDisable()}
-        title="Tắt cả các quyền phụ thuộc?"
-        description="Các quyền sau dựa trên quyền bạn vừa tắt nên cũng sẽ tắt:"
+        title={vm.pendingDisable?.groupId ? 'Tắt nhóm quyền?' : 'Tắt cả các quyền phụ thuộc?'}
+        description={vm.pendingDisable?.groupId ? 'Toàn bộ quyền sau sẽ bị tắt, kể cả quyền dùng chung với nhóm khác và quyền phụ thuộc:' : 'Các quyền sau dựa trên quyền bạn vừa tắt nên cũng sẽ tắt:'}
         confirmLabel="Tắt các quyền này"
         onConfirm={vm.confirmDisable}
       >

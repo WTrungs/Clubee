@@ -10,6 +10,8 @@ import { formatDate } from '@/shared/format/formatDate'
 import { createTestWrapper, signInAs } from '@/testUtils'
 import { orgRepository } from '../model/orgRepository'
 import { roleRepository } from '../model/roleRepository'
+import type { PermissionGroupView } from '../model/roleTypes'
+import { useRoleEditorViewModel } from './useRoleEditorViewModel'
 import { useAssignPositionViewModel } from './useAssignPositionViewModel'
 import { useRevokePositionViewModel } from './useRevokePositionViewModel'
 
@@ -24,6 +26,126 @@ async function clubWrapper(clubId: string) {
 }
 
 const roleId = (key: string) => `role-c-guitar-${key}`
+
+describe('role editor permission groups (FR-ORG-05, BR-ACL-07, 08)', () => {
+  const group = (id: string, permissions: string[]): PermissionGroupView => ({ id, name: id, permissions, usableCodes: permissions, allowedActions: [], createdBy: null, createdAt: '', version: 1 })
+  async function editorInput() {
+    signInAs('u-anh')
+    const [list, catalog] = await Promise.all([roleRepository.roles('c-guitar'), roleRepository.catalog()])
+    return { clubId: 'c-guitar', list, catalog, groups: [group('one', ['FIN-15']), group('two', ['FIN-04', 'MEM-01'])], role: undefined }
+  }
+
+  it('confirms the full removal list, cancels unchanged and recomputes overlapping groups', async () => {
+    const input = await editorInput()
+    const { result } = renderHook(() => useRoleEditorViewModel(input), { wrapper: createTestWrapper().wrapper })
+    act(() => result.current.toggleGroup('two', true))
+    expect(result.current.permissionGroups.map((item) => item.state)).toEqual(['ON', 'ON'])
+    act(() => result.current.toggleGroup('one', false))
+    expect(result.current.pendingDisable?.labels).toEqual(expect.arrayContaining([expect.stringContaining('FIN-04'), expect.stringContaining('FIN-15')]))
+    expect(result.current.pendingDisable?.labels).toHaveLength(2)
+    expect(result.current.enabledCount).toBe(3)
+    act(() => result.current.cancelDisable())
+    expect(result.current.enabledCount).toBe(3)
+    expect(result.current.pendingDisable).toBeNull()
+    act(() => result.current.toggleGroup('one', false))
+    act(() => result.current.confirmDisable())
+    expect(result.current.permissionGroups.map((item) => item.state)).toEqual(['OFF', 'PARTIAL'])
+    expect(result.current.enabledCount).toBe(1)
+    act(() => result.current.toggleGroup('two', true))
+    expect(result.current.permissionGroups.map((item) => item.state)).toEqual(['ON', 'ON'])
+  })
+
+  it('always confirms group removal even without dependents', async () => {
+    const input = { ...await editorInput(), groups: [group('members', ['MEM-01'])] }
+    const { result } = renderHook(() => useRoleEditorViewModel(input), { wrapper: createTestWrapper().wrapper })
+    act(() => result.current.toggleGroup('members', true))
+    act(() => result.current.toggleGroup('members', false))
+    expect(result.current.pendingDisable?.labels).toEqual([expect.stringContaining('MEM-01')])
+    expect(result.current.enabledCount).toBe(1)
+  })
+
+  it('recomputes all groups after individual and module permission changes', async () => {
+    const input = await editorInput()
+    const { result } = renderHook(() => useRoleEditorViewModel(input), { wrapper: createTestWrapper().wrapper })
+    act(() => result.current.toggle('FIN-04', true))
+    expect(result.current.permissionGroups.map((item) => item.state)).toEqual(['ON', 'PARTIAL'])
+    act(() => result.current.toggleModule('MEM', true))
+    expect(result.current.permissionGroups.map((item) => item.state)).toEqual(['ON', 'ON'])
+    act(() => result.current.toggle('MEM-01', false))
+    expect(result.current.permissionGroups.map((item) => item.state)).toEqual(['ON', 'PARTIAL'])
+  })
+
+  it('keeps selected permissions when groups change or disappear and saves only permission codes', async () => {
+    const input = await editorInput()
+    const { result, rerender } = renderHook(({ groups }) => useRoleEditorViewModel({ ...input, groups }), {
+      initialProps: { groups: input.groups }, wrapper: createTestWrapper().wrapper,
+    })
+    act(() => result.current.toggleGroup('two', true))
+    rerender({ groups: [group('two', ['MEM-02'])] })
+    expect(result.current.enabledCount).toBe(3)
+    expect(result.current.permissionGroups[0]?.state).toBe('OFF')
+    rerender({ groups: [] })
+    expect(result.current.enabledCount).toBe(3)
+    act(() => result.current.setName('Nhóm thử nghiệm'))
+    const save = vi.spyOn(roleRepository, 'createRole')
+    act(() => result.current.save())
+    await waitFor(() => expect(save).toHaveBeenCalledOnce())
+    expect(save.mock.calls[0]).toEqual(['c-guitar', { name: 'Nhóm thử nghiệm', color: 'blue', level: 9, scopeType: 'CLUB', permissions: ['MEM-01', 'FIN-04', 'FIN-15'] }])
+    await waitFor(() => expect(result.current.pending).toBe(false))
+    save.mockRestore()
+  })
+
+  it('rejects a mixed grantable group and exposes the reason without selecting a subset', async () => {
+    const input = await editorInput()
+    input.list = { ...input.list, grantable: ['MEM-01'] }
+    const { result } = renderHook(() => useRoleEditorViewModel(input), { wrapper: createTestWrapper().wrapper })
+    expect(result.current.permissionGroups[1]?.blocked).toContainEqual({ code: 'FIN-04', reason: 'NOT_GRANTABLE' })
+    act(() => result.current.toggleGroup('two', true))
+    expect(result.current.enabledCount).toBe(0)
+  })
+
+  it('protects an own role and a read-only role while allowing own-role additions', async () => {
+    const input = await editorInput()
+    const role = input.list.roles.find((item) => item.name === 'Thư ký')!
+    const ownRole = { ...role, permissions: ['FIN-15'], heldByMe: true, allowedActions: ['EDIT'] as typeof role.allowedActions }
+    const groups = [group('existing', ['FIN-15']), group('new', ['MEM-01'])]
+    const { result, rerender } = renderHook(({ currentRole }) => useRoleEditorViewModel({ ...input, groups, role: currentRole }), {
+      initialProps: { currentRole: ownRole }, wrapper: createTestWrapper().wrapper,
+    })
+    expect(result.current.permissionGroups[0]?.blocked).toEqual([{ code: 'FIN-15', reason: 'OWN_ROLE' }])
+    act(() => result.current.toggleGroup('existing', false))
+    expect(result.current.pendingDisable).toBeNull()
+    act(() => result.current.toggleGroup('new', true))
+    expect(result.current.enabledCount).toBe(2)
+    rerender({ currentRole: { ...ownRole, allowedActions: [] } })
+    act(() => result.current.toggleGroup('new', false))
+    expect(result.current.pendingDisable).toBeNull()
+    expect(result.current.enabledCount).toBe(2)
+  })
+
+  it('does not apply an outdated confirmation after the group changes', async () => {
+    const input = await editorInput()
+    const { result, rerender } = renderHook(({ groups }) => useRoleEditorViewModel({ ...input, groups }), {
+      initialProps: { groups: input.groups }, wrapper: createTestWrapper().wrapper,
+    })
+    act(() => result.current.toggleGroup('two', true))
+    act(() => result.current.toggleGroup('one', false))
+    rerender({ groups: [group('one', ['MEM-01'])] })
+    act(() => result.current.confirmDisable())
+    expect(result.current.enabledCount).toBe(3)
+    expect(result.current.pendingDisable).toBeNull()
+  })
+
+  it('editing and archiving a source group never changes an existing role', async () => {
+    signInAs('u-anh')
+    const source = await roleRepository.createGroup('c-guitar', { name: 'Gói ban đầu', permissions: ['MEM-01'] })
+    const role = await roleRepository.createRole('c-guitar', { name: 'Role độc lập', color: 'blue', level: 5, scopeType: 'CLUB', permissions: source.permissions })
+    const edited = await roleRepository.updateGroup('c-guitar', source.id, { name: source.name, permissions: ['MEM-02'], version: source.version })
+    expect((await roleRepository.roles('c-guitar')).roles.find((item) => item.id === role.id)?.permissions).toEqual(['MEM-01'])
+    await roleRepository.archiveGroup('c-guitar', edited.id, edited.version)
+    expect((await roleRepository.roles('c-guitar')).roles.find((item) => item.id === role.id)?.permissions).toEqual(['MEM-01'])
+  })
+})
 
 describe('useAssignPositionViewModel (FR-ORG-02)', () => {
   it('assigns an event custom role with an explicit scope and dates beyond the term', async () => {

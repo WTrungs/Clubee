@@ -73,6 +73,23 @@ const ordered = (codes: Iterable<string>) => {
   return PERMISSION_CODES.filter((code) => set.has(code))
 }
 
+export function groupTogglePlan(codes: readonly string[], next: boolean, enabled: ReadonlySet<string>, context: EditorContext) {
+  const affected = next
+    ? [...new Set([...codes, ...withDependencies(codes)])].filter((code) => !enabled.has(code))
+    : [...new Set(codes.flatMap((code) => [code, ...dependentsOf(code)]))].filter((code) => enabled.has(code))
+  const blocked = affected.flatMap((code) => {
+    const reason = baseLock(code, enabled, context)
+    return reason ? [{ code, reason }] : []
+  })
+  return {
+    blocked,
+    removed: next ? [] : ordered(affected),
+    next: blocked.length > 0
+      ? ordered(enabled)
+      : next ? ordered([...enabled, ...affected]) : ordered([...enabled].filter((code) => !affected.includes(code))),
+  }
+}
+
 export function enableCodes(codes: readonly string[], enabled: ReadonlySet<string>, context: EditorContext): string[] {
   const allowed = codes.filter((code) => enabled.has(code) || lockReasonOf(code, enabled, context) === null)
   const added = withDependencies(allowed).filter((code) => !enabled.has(code) && context.grantable.has(code) && permissionOf(code)?.scopes.includes(context.scopeType))

@@ -17,6 +17,7 @@ import {
   disableCodes,
   enableCodes,
   groupByModule,
+  groupTogglePlan,
   lockReasonOf,
   moduleState,
   startingPermissions,
@@ -103,7 +104,7 @@ export function useRoleEditorViewModel({ clubId, list, catalog, groups, role }: 
   const [scopeType, setScopeTypeState] = useState<RoleScopeType>(initialScope)
   const [from, setFrom] = useState(initialOption.value)
   const [permissions, setPermissions] = useState<string[]>(() => role?.permissions ?? startingPermissions(initialOption.permissions, initialScope, grantable))
-  const [pendingDisable, setPendingDisable] = useState<(DisablePlan & { labels: string[] }) | null>(null)
+  const [pendingDisable, setPendingDisable] = useState<(DisablePlan & { labels: string[]; groupId?: string }) | null>(null)
   const [conflict, setConflict] = useState(false)
 
   const readOnly = editing && !role.allowedActions.includes('EDIT')
@@ -127,6 +128,33 @@ export function useRoleEditorViewModel({ clubId, list, catalog, groups, role }: 
       }
     })
   }, [catalog, enabled, context])
+
+  const permissionGroups = groups.map((group) => {
+    const state = moduleState(group.permissions, enabled)
+    const plan = groupTogglePlan(group.permissions, state !== 'ON', enabled, context)
+    return {
+      id: group.id,
+      name: group.name,
+      state,
+      enabledCount: group.permissions.filter((code) => enabled.has(code)).length,
+      total: group.permissions.length,
+      blocked: plan.blocked,
+    }
+  })
+
+  const toggleGroup = (id: string, next: boolean) => {
+    const group = groups.find((candidate) => candidate.id === id)
+    if (!group || group.permissions.length === 0 || readOnly) return
+    const plan = groupTogglePlan(group.permissions, next, enabled, context)
+    if (plan.blocked.length > 0) return
+    if (next) setPermissions(plan.next)
+    else setPendingDisable({
+      next: plan.next,
+      cascaded: [],
+      groupId: id,
+      labels: plan.removed.map((code) => `${code} ${permissionOf(code)?.label ?? ''}`.trim()),
+    })
+  }
 
   const requestDisable = (codes: string[]) => {
     const plan = disableCodes(codes, enabled, context)
@@ -202,12 +230,21 @@ export function useRoleEditorViewModel({ clubId, list, catalog, groups, role }: 
     startOptions: options,
     chooseStart,
     modules,
+    permissionGroups,
+    toggleGroup,
     enabledCount: permissions.length,
     toggle,
     toggleModule,
     pendingDisable,
     confirmDisable: () => {
-      if (pendingDisable) setPermissions(pendingDisable.next)
+      if (pendingDisable?.groupId) {
+        const group = groups.find((candidate) => candidate.id === pendingDisable.groupId)
+        if (group) {
+          const plan = groupTogglePlan(group.permissions, false, enabled, context)
+          const labels = plan.removed.map((code) => `${code} ${permissionOf(code)?.label ?? ''}`.trim())
+          if (plan.blocked.length === 0 && labels.join('\n') === pendingDisable.labels.join('\n')) setPermissions(plan.next)
+        }
+      } else if (pendingDisable) setPermissions(pendingDisable.next)
       setPendingDisable(null)
     },
     cancelDisable: () => setPendingDisable(null),
