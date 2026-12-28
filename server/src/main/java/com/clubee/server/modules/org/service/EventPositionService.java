@@ -87,6 +87,19 @@ class EventPositionService implements EventPositionRecorder {
 		finish(position, actorId, reason, true);
 	}
 
+	@org.springframework.context.event.EventListener
+	@Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+	public void membershipChanged(com.clubee.server.modules.member.api.MembershipStatusChanged change) {
+		if (!MemberStatus.WORKING.contains(change.fromStatus()) || MemberStatus.WORKING.contains(change.toStatus())) return;
+		locks.acquire(change.clubId());
+		LocalDate today = LocalDate.now(clock);
+		for (var position : positions.findByClubIdAndAccountId(change.clubId(), change.accountId())) {
+			if (position.getRole() != PositionRole.EVENT_CUSTOM || position.getEndOn().isBefore(today)
+				|| position.getRevokedOn() != null && (position.getRevokedOn().isBefore(today) || position.getRevokedOn().isBefore(position.getStartOn()))) continue;
+			finish(position, change.actorId(), change.reason() == null ? "Không còn tư cách thành viên hợp lệ" : change.reason());
+		}
+	}
+
 	@Override
 	@Transactional
 	public void finishIneligibleForPerson(UUID clubId, UUID actorId, UUID eventId, UUID accountId, String reason) {

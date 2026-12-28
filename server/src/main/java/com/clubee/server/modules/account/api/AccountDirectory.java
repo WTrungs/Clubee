@@ -9,6 +9,8 @@ public interface AccountDirectory {
 
 	Map<UUID, PersonName> namesOf(Collection<UUID> accountIds);
 
+	Optional<AccountProfile> profileOf(UUID accountId);
+
 	default boolean isActiveAdministrator(UUID accountId) {
 		return false;
 	}

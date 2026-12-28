@@ -104,7 +104,7 @@ public class PositionAssignment extends BaseEntity {
 	}
 
 	public void finishEvent(LocalDate day, Instant now, String reason) {
-		if (role.isStanding() || revokedAt != null || reason == null || reason.isBlank()) {
+		if (role.isStanding() || revokedAt != null && role != PositionRole.EVENT_CUSTOM || reason == null || reason.isBlank()) {
 			throw new IllegalArgumentException("Invalid event position ending");
 		}
 		LocalDate last = role == PositionRole.EVENT_CUSTOM
