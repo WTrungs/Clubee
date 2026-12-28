@@ -1,8 +1,14 @@
 package com.clubee.server.modules.member.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.clubee.server.modules.member.api.MainDepartment;
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipChange;
 import com.clubee.server.modules.member.api.MembershipExit;
@@ -52,7 +58,7 @@ class MembershipLedgerServiceTest {
 	void setUp() {
 		Membership membership = Membership.of(CLUB, PERSON, MemberStatus.ACTIVE, TODAY.minusDays(30), null, null);
 		ReflectionTestUtils.setField(membership, "id", MEMBERSHIP);
-		when(memberships.findById(MEMBERSHIP)).thenReturn(Optional.of(membership));
+		lenient().when(memberships.findById(MEMBERSHIP)).thenReturn(Optional.of(membership));
 	}
 
 	@Test
@@ -67,6 +73,24 @@ class MembershipLedgerServiceTest {
 		service.leave(MEMBERSHIP, MembershipExit.REMOVED, CHANGE);
 
 		verify(events).publishEvent(changed(MemberStatus.LEFT));
+	}
+
+	@Test
+	void admitsWithoutAPendingStepOrAnnouncement() {
+		var department = new MainDepartment(UUID.randomUUID(), "Chuyên môn");
+		when(memberships.saveAndFlush(any())).thenAnswer(call -> {
+			Membership saved = call.getArgument(0);
+			ReflectionTestUtils.setField(saved, "id", MEMBERSHIP);
+			return saved;
+		});
+
+		var member = service.admit(CLUB, PERSON, MemberStatus.PROBATION, department, CHANGE);
+
+		assertThat(member.status()).isEqualTo(MemberStatus.PROBATION);
+		assertThat(member.joinedOn()).isEqualTo(TODAY);
+		verify(journal).openStint(any(Membership.class), eq(department), eq(TODAY), eq(CHANGE.actorId()), eq(CHANGE.at()));
+		verify(journal).statusChanged(any(Membership.class), eq(null), eq(CHANGE.actorId()), eq(CHANGE.reason()), eq(CHANGE.at()));
+		verifyNoInteractions(events);
 	}
 
 	private static MembershipStatusChanged changed(MemberStatus to) {

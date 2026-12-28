@@ -37,6 +37,8 @@ public class SeedRunner implements ApplicationRunner {
 
 	private final DocumentSeeder documentSeeder;
 
+	private final RecruitmentSeeder recruitmentSeeder;
+
 	private final NotificationSeeder notificationSeeder;
 
 	private final AuditSeeder auditSeeder;
@@ -56,6 +58,7 @@ public class SeedRunner implements ApplicationRunner {
 		FinanceSeeder financeSeeder,
 		ContributionSeeder contributionSeeder,
 		DocumentSeeder documentSeeder,
+		RecruitmentSeeder recruitmentSeeder,
 		NotificationSeeder notificationSeeder,
 		AuditSeeder auditSeeder) {
 		this.accountSeeder = accountSeeder;
@@ -72,6 +75,7 @@ public class SeedRunner implements ApplicationRunner {
 		this.financeSeeder = financeSeeder;
 		this.contributionSeeder = contributionSeeder;
 		this.documentSeeder = documentSeeder;
+		this.recruitmentSeeder = recruitmentSeeder;
 		this.notificationSeeder = notificationSeeder;
 		this.auditSeeder = auditSeeder;
 	}
@@ -95,6 +99,7 @@ public class SeedRunner implements ApplicationRunner {
 		financeSeeder.seed(context);
 		contributionSeeder.seed(context);
 		documentSeeder.seed(context);
+		recruitmentSeeder.seed(context);
 		notificationSeeder.seed(context);
 		auditSeeder.seed(context);
 	}

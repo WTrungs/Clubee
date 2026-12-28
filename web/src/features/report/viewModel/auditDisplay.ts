@@ -63,6 +63,8 @@ const actionLabels: Record<string, string> = {
   UPDATE_RECRUITMENT: 'Sửa đợt tuyển',
   CLOSE_RECRUITMENT: 'Đóng đợt tuyển',
   EARLY_CLOSE_RECRUITMENT: 'Đóng sớm đợt tuyển',
+  FINALIZE_RECRUITMENT: 'Chốt kết quả tuyển',
+  CALL_RESERVE: 'Gọi người dự bị',
 }
 
 /** Thao tác chưa có nhãn thì hiện mã để không mất thông tin. */
@@ -85,6 +87,21 @@ const fieldLabels: Record<string, string> = {
   displayTitle: 'Chức danh hiển thị',
   internalNote: 'Ghi chú nội bộ',
   joinedOn: 'Ngày gia nhập',
+  closedAt: 'Thời điểm đóng',
+  finalizedAt: 'Thời điểm chốt',
+  admitted: 'Số người trúng tuyển',
+  reserve: 'Số người dự bị',
+  notAdmitted: 'Số người trượt',
+  responseDays: 'Số ngày nhận kết quả',
+  name: 'Tên',
+  description: 'Mô tả',
+  opensAt: 'Giờ mở nhận đơn',
+  closesAt: 'Giờ đóng nhận đơn',
+  quotas: 'Chỉ tiêu',
+  rounds: 'Vòng tuyển',
+  questions: 'Câu hỏi',
+  criteria: 'Tiêu chí chấm',
+  judges: 'Giám khảo',
 }
 /** Trường kỹ thuật, không có ý nghĩa với người đọc. */
 const HIDDEN_FIELDS = new Set(['positionIds'])

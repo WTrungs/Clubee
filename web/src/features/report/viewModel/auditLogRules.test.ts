@@ -119,6 +119,10 @@ describe('audit display (FR-RPT-06)', () => {
 
   it('pairs each field before and after, hiding technical ones', () => {
     expect(auditChanges({ ...entry, before: null, after: { status: 'PROBATION' } })).toEqual([{ field: 'status', label: 'Trạng thái', before: '—', after: 'Thử việc' }])
+    expect(auditChanges({ objectType: 'RECRUITMENT', names: {}, before: { quotas: ['Chuyên môn (3 người)'], judges: [] }, after: { quotas: ['Chuyên môn (5 người)', 'Hậu cần (2 người)'], judges: ['Lê Thu Hà'] } })).toEqual([
+      { field: 'quotas', label: 'Chỉ tiêu', before: 'Chuyên môn (3 người)', after: 'Chuyên môn (5 người), Hậu cần (2 người)' },
+      { field: 'judges', label: 'Giám khảo', before: '—', after: 'Lê Thu Hà' },
+    ])
     const term = auditChanges({ objectType: 'TERM', names: {}, before: { endOn: '2026-12-31' }, after: { endOn: '2027-03-31', movedPositions: 2, positionIds: ['p1', 'p2'] } })
     expect(term.map((change) => change.label)).toEqual(['Đến ngày', 'Số chức vụ được dời'])
   })

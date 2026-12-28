@@ -97,6 +97,10 @@ export function checkDecisions(recruitment: DbRecruitment, body: Partial<Finaliz
       errors.push({ field: at('departmentId'), message: 'Ban phải nằm trong nguyện vọng của ứng viên.' })
       return
     }
+    if (!recruitment.quotas.some((quota) => quota.departmentId === departmentId)) {
+      errors.push({ field: at('departmentId'), message: 'Ban này không còn chỉ tiêu trong đợt.' })
+      return
+    }
     if (row.decision === 'ADMITTED') admittedCount.set(departmentId, (admittedCount.get(departmentId) ?? 0) + 1)
     else {
       const order = row.reserveOrder

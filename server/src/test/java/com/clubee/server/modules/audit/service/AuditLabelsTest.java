@@ -56,6 +56,30 @@ class AuditLabelsTest {
 	}
 
 	@Test
+	void recruitmentFieldsHaveVietnameseLabels() {
+		Map<String, Object> after = new LinkedHashMap<>();
+		after.put("name", "Tuyển đợt 2");
+		after.put("opensAt", "08:00 01/02/2027");
+		after.put("closesAt", "22:00 15/02/2027");
+		after.put("quotas", List.of("Chuyên môn (3 người)", "Hậu cần (2 người)"));
+		after.put("judges", List.of("Lê Thu Hà"));
+
+		assertThat(AuditLabels.changes(AuditObjectType.RECRUITMENT, Map.of(), null, after)).isEqualTo(
+			"Tên: — → Tuyển đợt 2; Giờ mở nhận đơn: — → 08:00 01/02/2027; Giờ đóng nhận đơn: — → 22:00 15/02/2027; "
+				+ "Chỉ tiêu: — → Chuyên môn (3 người), Hậu cần (2 người); Giám khảo: — → Lê Thu Hà");
+	}
+
+	@Test
+	void earlyClosedRecruitmentIsReadable() {
+		Map<String, Object> before = new LinkedHashMap<>();
+		before.put("closedAt", null);
+
+		assertThat(AuditLabels.action("EARLY_CLOSE_RECRUITMENT")).isEqualTo("Đóng sớm đợt tuyển");
+		assertThat(AuditLabels.changes(AuditObjectType.RECRUITMENT, Map.of(), before, Map.of("closedAt", "10:00 28/12/2026")))
+			.isEqualTo("Thời điểm đóng: — → 10:00 28/12/2026");
+	}
+
+	@Test
 	void unknownActionKeepsCodeAndEmptyChangesAreNull() {
 		assertThat(AuditLabels.action("EXPORT_REPORT")).isEqualTo("Xuất báo cáo");
 		assertThat(AuditLabels.action("SOMETHING_NEW")).isEqualTo("SOMETHING_NEW");

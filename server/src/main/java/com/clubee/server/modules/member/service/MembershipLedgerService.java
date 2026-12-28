@@ -48,6 +48,16 @@ class MembershipLedgerService implements MembershipLedger {
 	}
 
 	@Override
+	public MembershipRecord admit(UUID clubId, UUID accountId, MemberStatus status, MainDepartment department,
+		MembershipChange change) {
+		Membership membership = memberships.saveAndFlush(
+			Membership.admit(clubId, accountId, status, department.id(), change.on(), change.at()));
+		journal.openStint(membership, department, change.on(), change.actorId(), change.at());
+		journal.statusChanged(membership, null, change.actorId(), change.reason(), change.at());
+		return MembershipRecordsService.toRecord(membership);
+	}
+
+	@Override
 	public MembershipRecord approve(UUID membershipId, MemberStatus status, MainDepartment department,
 		MembershipChange change) {
 		Membership membership = require(membershipId);

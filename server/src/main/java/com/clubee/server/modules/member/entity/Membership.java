@@ -78,6 +78,14 @@ public class Membership extends BaseEntity {
 		return membership;
 	}
 
+	public static Membership admit(UUID clubId, UUID accountId, MemberStatus status, UUID departmentId,
+		LocalDate joinedOn, Instant at) {
+		Membership membership = of(clubId, accountId, requireNotLeft(status), Objects.requireNonNull(joinedOn), null,
+			Objects.requireNonNull(departmentId));
+		membership.requestedAt = Objects.requireNonNull(at);
+		return membership;
+	}
+
 	public static Membership of(UUID clubId, UUID accountId, MemberStatus status, LocalDate joinedOn,
 		LocalDate leftOn, UUID mainDepartmentId) {
 		Membership membership = new Membership();

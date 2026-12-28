@@ -26,11 +26,11 @@ public class DepartmentSeeder {
 
 	public void seed(SeedContext context) {
 		List<DeptSpec> specs = List.of(
-			new DeptSpec(SeedKeys.DEPT_MEDIA, SeedKeys.CLUB_GUITAR, SeedKeys.TERM_GUITAR_2025,
+			new DeptSpec(SeedKeys.DEPT_MEDIA, SeedKeys.CLUB_GUITAR, SeedKeys.TERM_GUITAR_2026,
 				"Truyền thông", "Fanpage, poster, ảnh và video của CLB.", null, null),
-			new DeptSpec(SeedKeys.DEPT_LOGISTICS, SeedKeys.CLUB_GUITAR, SeedKeys.TERM_GUITAR_2025,
+			new DeptSpec(SeedKeys.DEPT_LOGISTICS, SeedKeys.CLUB_GUITAR, SeedKeys.TERM_GUITAR_2026,
 				"Hậu cần", "Phòng tập, nhạc cụ, âm thanh và đi lại.", null, null),
-			new DeptSpec(SeedKeys.DEPT_MUSIC, SeedKeys.CLUB_GUITAR, SeedKeys.TERM_GUITAR_2025,
+			new DeptSpec(SeedKeys.DEPT_MUSIC, SeedKeys.CLUB_GUITAR, SeedKeys.TERM_GUITAR_2026,
 				"Chuyên môn", "Dạy đàn, phối khí và tiết mục biểu diễn.", null, null),
 			new DeptSpec(SeedKeys.DEPT_EXTERNAL, SeedKeys.CLUB_GUITAR, SeedKeys.TERM_GUITAR_2026,
 				"Đối ngoại", "Liên hệ nhà tài trợ, CLB bạn và đơn vị đồng hành.", null, null),
