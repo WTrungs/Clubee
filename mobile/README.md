@@ -104,6 +104,8 @@ mobile/
 4. Tab **Việc**: tìm `thiet ke poster dem`, mở việc làm chính để nộp kết quả. Những thẻ **Bạn phối hợp** không có nút nộp nhưng bình luận được. Dữ liệu đủ nhiều để thử phân trang.
 5. **Cá nhân → Báo cáo cá nhân**: mở **Bộ lọc**, chọn CLB Nhiếp ảnh & Media (Đã rời), tháng 8/2026, rồi mở **Lịch sử tham gia**. Không cho vào nội dung nội bộ của CLB đã rời.
 
+6. **Cá nhân → Hồ sơ cá nhân → Đổi email**: gửi yêu cầu rồi bấm **Mô phỏng bấm link xác thực email** để email mới có hiệu lực. Nút này chỉ có ở mock.
+
 ### Kiểm tra trước PR
 
 Chạy trong `mobile/`: `npm run typecheck`, `npm test`, `npm run export:android`.

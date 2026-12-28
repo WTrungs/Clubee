@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { Text, View } from 'react-native'
 import { ApiError, getErrorMessage } from '@/api/apiError'
+import { USE_MOCK } from '@/api/config'
 import { sessionQueryKey } from '@/api/queryClient'
 import { accountRepository } from '@/features/account/model/accountRepository'
 import type { Profile } from '@/features/account/model/accountTypes'
@@ -104,6 +105,16 @@ export default function ProfileEditScreen() {
       emailForm.reset()
       toast.success(`Đã gửi liên kết xác thực tới ${res.pendingEmail}.`)
     },
+  })
+
+  const demoConfirmEmail = useMutation({
+    mutationFn: accountRepository.demoConfirmEmailChange,
+    onSuccess: (updated) => {
+      queryClient.setQueryData(['account', 'profile'], updated)
+      void queryClient.invalidateQueries({ queryKey: sessionQueryKey })
+      toast.success(`Đã xác thực. Từ giờ đăng nhập bằng ${updated.email}.`)
+    },
+    onError: onSaveError,
   })
 
   const closeEmailSheet = () => {
@@ -250,6 +261,11 @@ export default function ProfileEditScreen() {
                   Email mới ({profile.pendingEmail}) chỉ có hiệu lực sau khi bạn bấm liên kết xác thực trong hộp thư.
                 </Text>
               </View>
+            )}
+            {USE_MOCK && profile.pendingEmail && (
+              <Button variant="secondary" fullWidth loading={demoConfirmEmail.isPending} onPress={() => demoConfirmEmail.mutate()}>
+                Mô phỏng bấm link xác thực email (Demo)
+              </Button>
             )}
           </Card>
         </View>
