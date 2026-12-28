@@ -8,6 +8,7 @@ import com.clubee.server.modules.audit.api.AuditTrail;
 import com.clubee.server.modules.member.api.MemberInfoEntry;
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipRecord;
+import com.clubee.server.modules.roster.dto.DepartmentRefResponse;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -36,6 +37,12 @@ class MemberAudit {
 	void statusChanged(MembershipRecord member, UUID actorId, MemberStatus from, String reason) {
 		record(member, actorId, "CHANGE_MEMBER_STATUS", from == null ? null : Map.of("status", from.name()),
 			Map.of("status", member.status().name()), reason);
+	}
+
+	void transferred(MembershipRecord member, UUID actorId, DepartmentRefResponse from, String to) {
+		Map<String, Object> before = new LinkedHashMap<>();
+		before.put("department", from == null ? null : from.name());
+		record(member, actorId, "TRANSFER_DEPARTMENT", before, Map.of("department", to), null);
 	}
 
 	void exported(RosterViewer viewer, long rows, String filters) {

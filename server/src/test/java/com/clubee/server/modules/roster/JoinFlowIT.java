@@ -6,13 +6,7 @@ import com.clubee.server.StudentFixtures;
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipExit;
 import java.net.http.HttpResponse;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.Callable;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 
@@ -243,26 +237,6 @@ class JoinFlowIT extends RosterFlow {
 			.containsExactlyInAnyOrder(201, 409);
 		assertThat(jdbc.queryForObject("select use_count from member_invitation where token = ?", Integer.class, token))
 			.isEqualTo(1);
-	}
-
-	private List<Integer> together(Callable<HttpResponse<String>> one, Callable<HttpResponse<String>> two)
-		throws Exception {
-		CountDownLatch gate = new CountDownLatch(1);
-		List<Integer> statuses = new ArrayList<>();
-		try (var executor = Executors.newFixedThreadPool(2)) {
-			var first = executor.submit(() -> {
-				gate.await();
-				return one.call().statusCode();
-			});
-			var second = executor.submit(() -> {
-				gate.await();
-				return two.call().statusCode();
-			});
-			gate.countDown();
-			statuses.add(first.get(30, TimeUnit.SECONDS));
-			statuses.add(second.get(30, TimeUnit.SECONDS));
-		}
-		return statuses;
 	}
 
 	private HttpResponse<String> join(Club club, Session person, String introduction, String token) throws Exception {

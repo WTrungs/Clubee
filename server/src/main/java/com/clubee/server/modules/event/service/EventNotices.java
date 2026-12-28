@@ -144,6 +144,11 @@ class EventNotices {
 			invitation.getMessage(), actorId);
 	}
 
+	void coHostStaffLeft(Event event, String fullName, String homeClubName, UUID actorId) {
+		send(Arrays.asList(event.getLeadAccountId()), event, fullName + " thôi làm nhân sự " + event.getName(),
+			"Người này đã rời " + homeClubName + " nên không còn là nhân sự CLB đồng tổ chức.", actorId);
+	}
+
 	void coHostRemoved(Event event, EventCoHost coHost, Collection<UUID> removedStaffIds, UUID actorId) {
 		String reason = "Lý do: " + coHost.getRemoveReason();
 		toCoHostBoard(coHost, coHost.getCoHostClubName() + " không còn đồng tổ chức " + event.getName(), reason,

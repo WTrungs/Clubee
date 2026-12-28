@@ -1,25 +1,32 @@
 package com.clubee.server.modules.org.service;
 
+import com.clubee.server.common.exception.BusinessException;
+import com.clubee.server.common.exception.ErrorCode;
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipQuery;
 import com.clubee.server.modules.member.api.MembershipView;
 import com.clubee.server.modules.org.api.ClubPermissionQuery;
 import com.clubee.server.modules.org.api.ClubPermissionResult;
+import com.clubee.server.modules.org.api.EventPosition;
 import com.clubee.server.modules.org.api.Permission;
 import com.clubee.server.modules.org.api.PositionRole;
 import com.clubee.server.modules.org.api.StandingPosition;
 import com.clubee.server.modules.org.api.StandingPositions;
+import com.clubee.server.modules.org.dto.PositionResponse;
 import com.clubee.server.modules.org.entity.ClubRole;
+import com.clubee.server.modules.org.entity.ClubRolePermission;
 import com.clubee.server.modules.org.entity.Department;
 import com.clubee.server.modules.org.entity.DepartmentStatus;
 import com.clubee.server.modules.org.entity.PositionAssignment;
 import com.clubee.server.modules.org.entity.ScopeType;
+import com.clubee.server.modules.org.repository.ClubRolePermissionRepository;
 import com.clubee.server.modules.org.repository.ClubRoleRepository;
 import com.clubee.server.modules.org.repository.DepartmentRepository;
 import com.clubee.server.modules.org.repository.PositionAssignmentRepository;
 import com.clubee.server.modules.term.api.TermApi;
 import com.clubee.server.modules.term.api.TermView;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
@@ -32,6 +39,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -56,6 +64,16 @@ class StandingPositionsService implements StandingPositions {
 	private final ClubPermissionQuery permissions;
 
 	private final RoleHolderService holders;
+
+	private final ClubRolePermissionRepository rolePermissions;
+
+	private final GovernanceContinuity governance;
+
+	private final PositionSnapshots snapshots;
+
+	private final PositionQueryService queries;
+
+	private final PositionJournal journal;
 
 	private final Clock clock;
 
@@ -121,6 +139,62 @@ class StandingPositionsService implements StandingPositions {
 	}
 
 	@Override
+	public List<EventPosition> openEventPositionsOf(UUID clubId, UUID accountId) {
+		return positions.findByClubIdAndAccountIdAndRevokedAtIsNull(clubId, accountId).stream()
+			.filter(position -> !position.getRole().isStanding())
+			.sorted(ORDER)
+			.map(position -> new EventPosition(position.getId(), position.getClubId(), position.getRole(),
+				position.getEventId(), position.getScopeId()))
+			.toList();
+	}
+
+	@Override
+	public boolean administers(UUID clubId, UUID accountId) {
+		return openStandingOf(clubId, accountId).stream()
+			.filter(position -> position.getScopeType() == ScopeType.CLUB)
+			.anyMatch(position -> rolePermissions.findByRoleIdIn(List.of(position.getClubRoleId())).stream()
+				.map(ClubRolePermission::getPermissionCode)
+				.collect(Collectors.toSet())
+				.containsAll(GovernanceContinuity.ADMINISTRATION));
+	}
+
+	@Override
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void revokeAll(UUID clubId, UUID accountId, UUID actorId, String reason) {
+		LocalDate today = LocalDate.now(clock);
+		for (PositionAssignment position : openStandingOf(clubId, accountId)) {
+			if (position.getAssignmentSnapshot() == null) {
+				snapshots.capture(position, roles.findByClubIdAndIdIn(clubId, List.of(position.getClubRoleId()))
+					.stream()
+					.findFirst()
+					.orElseThrow(() -> new BusinessException(ErrorCode.ORG_DATA_INCONSISTENT)));
+			}
+			PositionResponse before = queries.response(position, actorId, false);
+			position.forceRevoke(StandingPositionPeriod.lastDayBefore(position, today), Instant.now(clock), reason);
+			positions.saveAndFlush(position);
+			journal.record(position, actorId, "REVOKE_ROLE", today, before, queries.response(position, actorId, false),
+				reason);
+		}
+	}
+
+	@Override
+	public boolean governed(UUID clubId) {
+		if (terms.findCurrent(clubId).isEmpty()) {
+			return true;
+		}
+		try {
+			governance.require(clubId);
+			return true;
+		}
+		catch (BusinessException error) {
+			if (error.getErrorCode() == ErrorCode.LAST_ROLE_ADMIN) {
+				return false;
+			}
+			throw error;
+		}
+	}
+
+	@Override
 	public Optional<LocalDate> firstStartOf(UUID clubId, UUID accountId, LocalDate since, Set<UUID> ignoredScopeIds) {
 		return positions.findByClubIdAndAccountId(clubId, accountId).stream()
 			.filter(position -> !ignoredScopeIds.contains(position.getScopeId()))
@@ -128,6 +202,17 @@ class StandingPositionsService implements StandingPositions {
 			.filter(position -> !StandingPositionPeriod.cancelled(position))
 			.map(PositionAssignment::getStartOn)
 			.min(Comparator.naturalOrder());
+	}
+
+	private List<PositionAssignment> openStandingOf(UUID clubId, UUID accountId) {
+		LocalDate today = LocalDate.now(clock);
+		Map<UUID, TermView> termsById = terms.listByClub(clubId).stream()
+			.collect(Collectors.toMap(TermView::id, Function.identity()));
+		return positions.findByClubIdAndAccountId(clubId, accountId).stream()
+			.filter(position -> position.getRole().isStanding())
+			.filter(position -> StandingPositionPeriod.open(position, termsById.get(position.getTermId()), today))
+			.sorted(ORDER)
+			.toList();
 	}
 
 	private static String title(PositionAssignment position, ClubRole role, Department department) {

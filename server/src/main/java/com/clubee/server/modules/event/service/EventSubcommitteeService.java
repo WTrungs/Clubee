@@ -187,7 +187,7 @@ public class EventSubcommitteeService {
 	@Transactional
 	public SubcommitteeResponse addMember(
 			UUID clubId, UUID eventId, UUID subcommitteeId, UUID actorId, AddSubcommitteeMemberRequest request) {
-		locks.acquire(clubId);
+		locks.acquireAll(clubsTouchedBy(clubId, request));
 		if (!guard.isRosterMember(clubId, actorId) && !guard.isEventStaff(eventId, actorId)) throw new BusinessException(ErrorCode.NOT_A_MEMBER);
 		Event event = eventRepository.findByIdAndClubIdForUpdate(eventId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.EVENT_NOT_FOUND));
@@ -405,6 +405,14 @@ public class EventSubcommitteeService {
 		if (active && guard.can(event, viewerId, "EVT-06")) actions.add("SET_LEAD");
 		return new SubcommitteeResponse(
 			sub.getId(), sub.getName(), sub.getDescription(), sub.getQuota(), lead, members, List.copyOf(actions));
+	}
+
+	private Set<UUID> clubsTouchedBy(UUID clubId, AddSubcommitteeMemberRequest request) {
+		Set<UUID> clubs = new HashSet<>(Set.of(clubId));
+		if (request != null && request.coHostId() != null) {
+			coHostRepository.findCoHostClubId(request.coHostId()).ifPresent(clubs::add);
+		}
+		return clubs;
 	}
 
 }

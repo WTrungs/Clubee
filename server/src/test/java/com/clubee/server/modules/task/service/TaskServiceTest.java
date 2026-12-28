@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 
 import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.common.exception.ErrorCode;
+import com.clubee.server.common.security.ClubMutationLock;
 import com.clubee.server.modules.account.api.AccountDirectory;
 import com.clubee.server.modules.account.api.ClubMembershipSummaryProvider;
 import com.clubee.server.modules.account.api.PersonName;
@@ -115,6 +116,9 @@ class TaskServiceTest {
 	@Mock
 	private TaskNotices notices;
 
+	@Mock
+	private ClubMutationLock locks;
+
 	private TaskService taskService;
 
 	@BeforeEach
@@ -127,7 +131,7 @@ class TaskServiceTest {
 		taskService = new TaskService(
 			taskRepository, collaboratorRepository, prerequisiteRepository, historyRepository,
 			changeRepository, overdueRecordRepository, attachmentRepository, eventScopeProvider, guard, ledger,
-			notices, clock);
+			notices, locks, clock);
 	}
 
 	@Test

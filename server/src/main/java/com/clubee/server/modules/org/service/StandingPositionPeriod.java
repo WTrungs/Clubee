@@ -31,6 +31,14 @@ final class StandingPositionPeriod {
 		return last == null || untilHandover || !last.isBefore(today) && !last.isBefore(position.getStartOn());
 	}
 
+	static LocalDate lastDayBefore(PositionAssignment position, LocalDate handoverOn) {
+		LocalDate lastDay = handoverOn.minusDays(1);
+		if (lastDay.isBefore(position.getStartOn())) {
+			return position.getStartOn().minusDays(1);
+		}
+		return lastDay.isAfter(position.getEndOn()) ? position.getEndOn() : lastDay;
+	}
+
 	static boolean cancelled(PositionAssignment position) {
 		LocalDate last = lastDayOf(position);
 		return last != null && last.isBefore(position.getStartOn());

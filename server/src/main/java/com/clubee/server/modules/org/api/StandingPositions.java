@@ -17,6 +17,14 @@ public interface StandingPositions {
 
 	boolean assignable(UUID clubId);
 
+	List<EventPosition> openEventPositionsOf(UUID clubId, UUID accountId);
+
+	boolean administers(UUID clubId, UUID accountId);
+
+	void revokeAll(UUID clubId, UUID accountId, UUID actorId, String reason);
+
+	boolean governed(UUID clubId);
+
 	Optional<LocalDate> firstStartOf(UUID clubId, UUID accountId, LocalDate since, Set<UUID> ignoredScopeIds);
 
 }

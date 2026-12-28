@@ -19,6 +19,8 @@ public interface AssetLoanRepository extends Repository<AssetLoan, UUID> {
 
 	Optional<AssetLoan> findByIdAndClubId(UUID id, UUID clubId);
 
+	List<AssetLoan> findByClubIdAndIdIn(UUID clubId, Collection<UUID> ids);
+
 	@Query("""
 		SELECT l FROM AssetLoan l
 		WHERE l.assetId IN :assetIds AND l.status IN ('PENDING', 'ON_LOAN')

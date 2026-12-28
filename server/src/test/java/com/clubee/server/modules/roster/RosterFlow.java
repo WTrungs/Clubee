@@ -20,10 +20,17 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -106,6 +113,80 @@ abstract class RosterFlow {
 			{"userId": "%s", "role": "%s", "roleId": %s, "scopeId": "%s", "startOn": "%s", "endOn": "%s"}
 			""".formatted(accountId(holder), role, roleId == null ? "null" : "\"" + roleId + "\"", scopeId, startOn,
 			terms.findCurrent(club.uuid()).orElseThrow().endOn())));
+	}
+
+	JsonNode event(Club club, Session lead) throws Exception {
+		Instant startAt = Instant.now().plus(Duration.ofDays(6)).truncatedTo(ChronoUnit.SECONDS);
+		return expect(201, club.president.send("POST", club.path("/events"), """
+			{"name": "Đêm nhạc", "description": "Đêm nhạc của CLB", "startAt": "%s", "endAt": "%s", "format": "OFFLINE",
+			"location": "Hội trường lớn", "capacity": 50, "openToGuests": false, "leadUserId": "%s"}
+			""".formatted(startAt, startAt.plus(Duration.ofHours(3)), accountId(lead))));
+	}
+
+	String subcommittee(Club club, String eventId, String name) throws Exception {
+		return expect(201, club.president.send("POST", club.path("/events/" + eventId + "/subcommittees"),
+			"{\"name\": \"%s\", \"description\": \"\", \"quota\": 5}".formatted(name))).path("id").asString();
+	}
+
+	void addStaff(Club club, String eventId, String subcommitteeId, Session member) throws Exception {
+		expect(200, club.president.send("POST",
+			club.path("/events/" + eventId + "/subcommittees/" + subcommitteeId + "/members"),
+			"{\"userId\": \"%s\"}".formatted(accountId(member))));
+	}
+
+	HttpResponse<String> createTask(Club club, Session assigner, Session owner, String scopeType, String scopeId,
+		String title) throws Exception {
+		Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+		return assigner.send("POST", club.path("/tasks"), """
+			{"scopeType": "%s", "scopeId": %s, "title": "%s", "description": "", "ownerId": "%s", "collaboratorIds": [],
+			"startAt": "%s", "dueAt": "%s", "prerequisiteIds": [], "priority": "MEDIUM"}
+			""".formatted(scopeType, scopeId == null ? "null" : "\"" + scopeId + "\"", title, accountId(owner), now,
+			now.plus(Duration.ofDays(3))));
+	}
+
+	JsonNode loan(Club club, Session borrower, String assetName, boolean approved) throws Exception {
+		String asset = expect(201, club.president.send("POST", club.path("/assets"), """
+			{"name": "%s", "category": "INSTRUMENT", "unitValue": 100000, "location": "Phòng A101", "custodianId": null,
+			"note": "", "quantities": {"good": 3, "damaged": 0, "lost": 0, "disposed": 0}}
+			""".formatted(assetName))).path("id").asString();
+		JsonNode loan = expect(201, borrower.send("POST", club.path("/assets/" + asset + "/loans"), """
+			{"quantity": 2, "purpose": "Tập luyện cho đêm nhạc", "borrowOn": "%s", "dueOn": "%s"}
+			""".formatted(TODAY, TODAY.plusDays(5))));
+		return approved ? expect(200, club.president.send("POST",
+			club.path("/asset-loans/" + loan.path("id").asString() + "/approval"),
+			"{\"version\": %d}".formatted(loan.path("version").asLong()))) : loan;
+	}
+
+	HttpResponse<String> transition(Club club, Session actor, String membershipId, String action, long version,
+		String reason, Department department) throws Exception {
+		return actor.send("POST", club.path("/members/" + membershipId + "/transitions"), """
+			{"action": "%s", "version": %d, "reason": %s, "departmentId": %s}
+			""".formatted(action, version, quoted(reason), quoted(department == null ? null : department.id())));
+	}
+
+	long versionOf(String membershipId) {
+		return jdbc.queryForObject("select version from membership where id = ?", Long.class,
+			UUID.fromString(membershipId));
+	}
+
+	static String quoted(String value) {
+		return value == null ? "null" : "\"" + value + "\"";
+	}
+
+	List<Integer> together(Callable<HttpResponse<String>> one, Callable<HttpResponse<String>> two) throws Exception {
+		CountDownLatch gate = new CountDownLatch(1);
+		try (var executor = Executors.newFixedThreadPool(2)) {
+			var first = executor.submit(() -> {
+				gate.await();
+				return one.call().statusCode();
+			});
+			var second = executor.submit(() -> {
+				gate.await();
+				return two.call().statusCode();
+			});
+			gate.countDown();
+			return List.of(first.get(30, TimeUnit.SECONDS), second.get(30, TimeUnit.SECONDS));
+		}
 	}
 
 	String membershipOf(Club club, Session session) {

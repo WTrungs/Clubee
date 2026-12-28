@@ -13,6 +13,7 @@ import com.clubee.server.modules.roster.dto.MemberDetailResponse.BoardView;
 import com.clubee.server.modules.roster.dto.MemberInfoChangeResponse;
 import com.clubee.server.modules.roster.dto.MemberStatusChangeResponse;
 import com.clubee.server.modules.roster.dto.PersonRefResponse;
+import com.clubee.server.modules.roster.repository.BacklogItemRepository;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -31,6 +32,8 @@ public class MemberDetailService {
 	private final MemberContexts contexts;
 
 	private final MemberActions actions;
+
+	private final BacklogItemRepository backlog;
 
 	@Transactional(readOnly = true)
 	public MemberDetailResponse find(String clubId, UUID accountId, String membershipId) {
@@ -61,7 +64,7 @@ public class MemberDetailService {
 				.filter(stint -> !stint.cancelledSameDay())
 				.map(stint -> toStint(context, stint))
 				.toList(),
-			0);
+			(int) backlog.findByMembershipId(member.id()).stream().filter(item -> !item.isResolved()).count());
 	}
 
 	private static MemberStatusChangeResponse toChange(MembershipStatusEntry entry) {

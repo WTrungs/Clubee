@@ -3,6 +3,7 @@ package com.clubee.server.modules.task.service;
 import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.common.exception.ErrorCode;
 import com.clubee.server.common.response.PageResponse;
+import com.clubee.server.common.security.ClubMutationLock;
 import com.clubee.server.modules.club.api.ClubActivitySettings;
 import com.clubee.server.modules.contribution.api.ActivityRef;
 import com.clubee.server.modules.contribution.api.ContributionLedger;
@@ -98,6 +99,8 @@ public class TaskService {
 	private final ContributionLedger contributionLedger;
 
 	private final TaskNotices notices;
+
+	private final ClubMutationLock locks;
 
 	private final Clock clock;
 
@@ -254,6 +257,7 @@ public class TaskService {
 
 	@Transactional
 	public TaskDetailResponse create(UUID clubId, UUID actorId, CreateTaskRequest request) {
+		locks.acquire(clubId);
 		guard.requireRosterMember(clubId, actorId);
 		TaskScopeType scopeType = parseScopeType(request.scopeType());
 		if (scopeType == null || (scopeType != TaskScopeType.CLUB && request.scopeId() == null)) {
@@ -322,6 +326,7 @@ public class TaskService {
 
 	@Transactional
 	public TaskDetailResponse update(UUID clubId, UUID taskId, UUID actorId, UpdateTaskRequest request) {
+		locks.acquire(clubId);
 		guard.requireRosterMember(clubId, actorId);
 		Task task = taskRepository.findByIdAndClubIdForUpdate(taskId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.TASK_NOT_FOUND));

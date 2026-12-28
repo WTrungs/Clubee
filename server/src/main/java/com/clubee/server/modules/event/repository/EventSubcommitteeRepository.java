@@ -11,6 +11,10 @@ public interface EventSubcommitteeRepository extends Repository<EventSubcommitte
 
 	EventSubcommittee save(EventSubcommittee subcommittee);
 
+	EventSubcommittee saveAndFlush(EventSubcommittee subcommittee);
+
+	List<EventSubcommittee> findByIdIn(Collection<UUID> ids);
+
 	Optional<EventSubcommittee> findByIdAndEventId(UUID id, UUID eventId);
 
 	Optional<EventSubcommittee> findByIdAndClubId(UUID id, UUID clubId);

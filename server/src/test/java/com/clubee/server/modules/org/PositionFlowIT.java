@@ -60,7 +60,8 @@ class PositionFlowIT {
 			.extracting(error -> ((BusinessException) error).getErrorCode()).isEqualTo(ErrorCode.ALREADY_HOLDS);
 		service.revoke(f.club(), f.actor(), assigned.id(), new RevokePositionRequest("Hủy phân công sắp tới", f.today(), assigned.version()));
 		assertThat(queries.list(f.club(), f.actor(), null, null, null, f.other(), null, "ALL", 0, 50).content()).isEmpty();
-		assertThat(history.list(f.club(), f.actor(), null, null, f.other(), null, null, 0, 20).content()).hasSize(2);
+		assertThat(history.list(f.club(), f.actor(), null, null, f.other(), null, null, 0, 20).content())
+			.extracting(change -> change.kind()).containsExactly("REVOKE_ROLE", "GRANT_ROLE", "JOIN");
 	}
 
 	@Test
