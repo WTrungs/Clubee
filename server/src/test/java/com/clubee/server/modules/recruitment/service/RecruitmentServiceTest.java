@@ -26,6 +26,7 @@ import com.clubee.server.modules.recruitment.repository.ApplicationCount;
 import com.clubee.server.modules.recruitment.repository.RecruitmentApplicationRepository;
 import com.clubee.server.modules.recruitment.repository.RecruitmentJudgeRepository;
 import com.clubee.server.modules.recruitment.repository.RecruitmentRepository;
+import com.clubee.server.modules.recruitment.repository.RoundResultRepository;
 import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
 import java.time.Clock;
@@ -60,6 +61,7 @@ class RecruitmentServiceTest {
     @Mock AuditLog audit;
     @Mock AuditTrail trail;
     @Mock RecruitmentApplicationRepository applications;
+    @Mock RoundResultRepository results;
     @Mock ClubQuery clubs;
     @Mock ClubDirectoryQuery clubDirectory;
 
@@ -76,7 +78,8 @@ class RecruitmentServiceTest {
         var clock = Clock.fixed(now, ZoneId.of("Asia/Ho_Chi_Minh"));
         var configurations = new RecruitmentConfigurations(json);
         var gate = new RecruitmentGate(memberships, permissions, scoped, clubs, locks);
-        var views = new RecruitmentViews(configurations, new RecruitmentDepartments(departments), gate, judges, applications, accounts, clock);
+        var views = new RecruitmentViews(configurations, new RecruitmentDepartments(departments), gate, judges, applications,
+            new ApplicationProgressReader(results), accounts, clock);
         var lifecycle = new RecruitmentLifecycle(positions, judges, recruitments, clock, locks, new RecruitmentAudit(trail));
         service = new RecruitmentService(recruitments, judges, memberships, departments, accounts, locks, positions, audit, json,
             VALIDATORS.getValidator(), clubs, clubDirectory, clock, applications, configurations, gate, views, lifecycle);
@@ -231,7 +234,7 @@ class RecruitmentServiceTest {
         assertThat(opened.status()).isEqualTo(RecruitmentStatus.OPEN);
         assertThat(opened.structureLocked()).isTrue();
         assertThat(opened.applicationCount()).isZero();
-        assertThat(opened.allowedActions()).containsExactly("EDIT", "ASSIGN_JUDGES", "EARLY_CLOSE", "VIEW_APPLICATIONS");
+        assertThat(opened.allowedActions()).containsExactly("EDIT", "ASSIGN_JUDGES", "EARLY_CLOSE", "VIEW_APPLICATIONS", "REVIEW_ROUNDS");
         when(applications.countByStatus(List.of(recruitmentId))).thenReturn(List.of(
             new ApplicationCount(recruitmentId, ApplicationStatus.SUBMITTED, 2), new ApplicationCount(recruitmentId, ApplicationStatus.WITHDRAWN, 1)));
         var applied = service.get(club, actor, recruitmentId);

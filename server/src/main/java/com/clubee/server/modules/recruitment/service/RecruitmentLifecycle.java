@@ -29,7 +29,7 @@ class RecruitmentLifecycle {
     public void finish(Recruitment row, UUID actorId, String action, String reason) {
         locks.acquire(row.getClubId());
         if (row.getClosedAt() != null) throw new BusinessException(ErrorCode.INVALID_TRANSITION);
-        if (reason == null || reason.trim().length() < 5 || reason.trim().length() > 500) {
+        if (reason == null || !TextLength.within(reason.trim(), 5, 500)) {
             throw new BusinessException(ErrorCode.VALIDATION);
         }
         positions.finish(row.getClubId(), actorId, row.getId(), reason);

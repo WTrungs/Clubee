@@ -137,7 +137,7 @@ public class RecruitmentService {
         if (!"EARLY_CLOSE".equals(request.action())) throw new BusinessException(ErrorCode.VALIDATION).withDetail("error.recruitment.action");
         RecruitmentGate.requireVersion(request.version(), row.getVersion(), "error.recruitment.version");
         if (row.getClosedAt() != null) throw new BusinessException(ErrorCode.INVALID_TRANSITION).withDetail("error.recruitment.alreadyClosed");
-        if (request.reason() == null || request.reason().length() < REASON_MIN || request.reason().length() > REASON_MAX) {
+        if (request.reason() == null || !TextLength.within(request.reason(), REASON_MIN, REASON_MAX)) {
             throw new BusinessException(ErrorCode.VALIDATION).withDetail("error.recruitment.reason").withFieldError("reason", "validation.recruitment.reason");
         }
         if (applications.existsByClubIdAndRecruitmentId(clubId, recruitmentId)) throw new BusinessException(ErrorCode.RECRUITMENT_HAS_APPLICATIONS);

@@ -15,6 +15,7 @@ public interface RecruitmentApplicationRepository extends Repository<Recruitment
     Optional<RecruitmentApplication> findByIdAndAccountId(UUID id, UUID accountId);
     List<RecruitmentApplication> findByClubIdAndRecruitmentIdOrderBySubmittedAtAscIdAsc(UUID clubId, UUID recruitmentId);
     List<RecruitmentApplication> findByAccountIdOrderBySubmittedAtDescIdDesc(UUID accountId);
+    List<RecruitmentApplication> findByClubIdAndAccountIdInOrderBySubmittedAtDescIdDesc(UUID clubId, Collection<UUID> accountIds);
     boolean existsByClubIdAndRecruitmentId(UUID clubId, UUID recruitmentId);
 
     @Query("select a.clubId from RecruitmentApplication a where a.id = :id and a.accountId = :accountId")

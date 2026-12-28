@@ -28,7 +28,7 @@ record ApplicationForm(List<UUID> choices, List<SavedAnswer> answers, List<Field
             var question = configuration.questions().get(index);
             var text = textOf(question, sent);
             if (question.required() && text.isEmpty()) errors.add(answerError(index, "Câu này bắt buộc trả lời."));
-            else if (text.length() > ANSWER_MAX) errors.add(answerError(index, "Tối đa " + ANSWER_MAX + " ký tự."));
+            else if (TextLength.of(text) > ANSWER_MAX) errors.add(answerError(index, "Tối đa " + ANSWER_MAX + " ký tự."));
             answers.add(new SavedAnswer(question.id(), text));
         }
         return new ApplicationForm(choices, List.copyOf(answers), List.copyOf(errors));

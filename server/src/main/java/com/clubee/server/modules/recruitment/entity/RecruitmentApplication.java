@@ -36,6 +36,8 @@ public class RecruitmentApplication extends BaseEntity {
     private Instant submittedAt;
     @Column(name = "withdrawn_at")
     private Instant withdrawnAt;
+    @Column(name = "review_revision", nullable = false)
+    private long reviewRevision;
 
     public static RecruitmentApplication submit(Recruitment recruitment, UUID accountId, String applicantName,
             List<DepartmentChoice> choices, List<SavedAnswer> answers, Instant at) {
@@ -54,6 +56,14 @@ public class RecruitmentApplication extends BaseEntity {
 
     public boolean chose(UUID departmentId) {
         return choices.stream().anyMatch(choice -> choice.departmentId().equals(departmentId));
+    }
+
+    public void reviewed(RoundOutcome outcome) {
+        if (status != ApplicationStatus.SUBMITTED && status != ApplicationStatus.ELIMINATED) {
+            throw new IllegalStateException("Application is not under review");
+        }
+        status = outcome == RoundOutcome.PASS ? ApplicationStatus.SUBMITTED : ApplicationStatus.ELIMINATED;
+        reviewRevision++;
     }
 
     public void withdraw(Instant at) {

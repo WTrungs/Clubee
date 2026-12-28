@@ -3,9 +3,11 @@ package com.clubee.server.modules.recruitment.service;
 import com.clubee.server.modules.account.api.AccountDirectory;
 import com.clubee.server.modules.account.api.PersonName;
 import com.clubee.server.modules.org.api.Permission;
+import com.clubee.server.modules.recruitment.dto.RecruitmentConfiguration;
 import com.clubee.server.modules.recruitment.dto.RecruitmentRequest;
 import com.clubee.server.modules.recruitment.dto.RecruitmentResponse;
 import com.clubee.server.modules.recruitment.dto.RecruitmentSummary;
+import com.clubee.server.modules.recruitment.dto.RoundStat;
 import com.clubee.server.modules.recruitment.entity.Recruitment;
 import com.clubee.server.modules.recruitment.entity.RecruitmentJudge;
 import com.clubee.server.modules.recruitment.entity.RecruitmentStatus;
@@ -30,6 +32,7 @@ class RecruitmentViews {
     private final RecruitmentGate gate;
     private final RecruitmentJudgeRepository judges;
     private final RecruitmentApplicationRepository applications;
+    private final ApplicationProgressReader progress;
     private final AccountDirectory accounts;
     private final Clock clock;
 
@@ -59,7 +62,8 @@ class RecruitmentViews {
                 .map(quota -> new RecruitmentResponse.Quota(quota.id(), quota.name(), quota.quota())).toList(),
             configuration.rounds(), configuration.questions(), people.stream().map(id -> personIn(names, id)).toList(),
             configuration.criteria(), false, personIn(accounts.namesOf(List.of(row.getCreatedBy())), row.getCreatedBy()),
-            row.getCreatedAt(), !now.isBefore(row.getOpensAt()), List.of(), null, null, List.of(), row.getClosedAt(),
+            row.getCreatedAt(), !now.isBefore(row.getOpensAt()), grants.contains(Permission.REC_01) ? roundStats(row, configuration) : List.of(),
+            null, null, List.of(), row.getClosedAt(),
             RecruitmentActions.of(status, grants, tally.hasAny()), row.getVersion());
     }
 
@@ -69,6 +73,11 @@ class RecruitmentViews {
 
     static PersonName personIn(Map<UUID, PersonName> names, UUID id) {
         return names.getOrDefault(id, new PersonName(id, UNKNOWN_PERSON));
+    }
+
+    private List<RoundStat> roundStats(Recruitment row, RecruitmentConfiguration configuration) {
+        var rows = applications.findByClubIdAndRecruitmentIdOrderBySubmittedAtAscIdAsc(row.getClubId(), row.getId());
+        return ApplicationProgress.statsOf(configuration.rounds(), progress.of(rows, configuration));
     }
 
     private Map<UUID, ApplicationTally> talliesOf(List<Recruitment> rows) {

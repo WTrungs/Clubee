@@ -1,17 +1,20 @@
 package com.clubee.server.modules.recruitment.service;
 
 import com.clubee.server.modules.account.api.PersonName;
+import com.clubee.server.modules.account.api.StudentInfo;
 import com.clubee.server.modules.org.api.Permission;
-import com.clubee.server.modules.recruitment.dto.ApplicantHistory;
 import com.clubee.server.modules.recruitment.dto.ApplicationDetail;
 import com.clubee.server.modules.recruitment.dto.ApplicationSummary;
-import com.clubee.server.modules.recruitment.dto.RecruitmentConfiguration;
+import com.clubee.server.modules.recruitment.dto.RoundResultView;
 import com.clubee.server.modules.recruitment.entity.ApplicationStatus;
 import com.clubee.server.modules.recruitment.entity.Recruitment;
 import com.clubee.server.modules.recruitment.entity.RecruitmentApplication;
+import com.clubee.server.modules.recruitment.entity.RecruitmentStatus;
+import com.clubee.server.modules.recruitment.entity.RoundResult;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -20,31 +23,44 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 class ApplicationViews {
     private final RecruitmentConfigurations configurations;
+    private final ApplicationProgressReader progress;
+    private final ApplicantRecords records;
     private final RecruitmentClubs clubs;
     private final RecruitmentPeople people;
     private final RecruitmentGate gate;
     private final Clock clock;
 
     List<ApplicationSummary> summaries(Recruitment recruitment, List<RecruitmentApplication> applications, UUID viewerId) {
-        var configuration = configurations.of(recruitment);
-        boolean reviews = recruitment.statusAt(Instant.now(clock)).reviewable()
-            && gate.grantsOf(recruitment.getClubId(), viewerId).contains(Permission.REC_04);
-        return applications.stream().map(application -> summary(application, configuration, reviews)).toList();
+        return summaries(recruitment, applications, viewerId, records.of(recruitment.getClubId(), applications));
+    }
+
+    private List<ApplicationSummary> summaries(Recruitment recruitment, List<RecruitmentApplication> applications, UUID viewerId,
+            Map<UUID, ApplicantRecord> prior) {
+        var status = recruitment.statusAt(Instant.now(clock));
+        boolean reviews = status.reviewable() && gate.grantsOf(recruitment.getClubId(), viewerId).contains(Permission.REC_04);
+        return progress.of(applications, configurations.of(recruitment)).stream()
+            .map(rounds -> summary(rounds, status, reviews, prior.get(rounds.application().getId()))).toList();
     }
 
     ApplicationDetail detail(Recruitment recruitment, RecruitmentApplication application, UUID viewerId) {
         var student = people.studentOf(clubs.of(recruitment.getClubId()), application.getAccountId());
-        return new ApplicationDetail(summaries(recruitment, List.of(application), viewerId).getFirst(),
-            new ApplicantHistory(List.of(), List.of()), MyApplicationViews.answersOf(application, configurations.of(recruitment)),
-            student.map(info -> info.studentId()).orElse(null), student.map(info -> info.facultyName()).orElse(null),
-            student.map(info -> info.className()).orElse(null), application.getWithdrawnAt());
+        var prior = records.of(recruitment.getClubId(), List.of(application));
+        return new ApplicationDetail(summaries(recruitment, List.of(application), viewerId, prior).getFirst(),
+            records.historyOf(prior.get(application.getId())),
+            MyApplicationViews.answersOf(application, configurations.of(recruitment)), student.map(StudentInfo::studentId).orElse(null),
+            student.map(StudentInfo::facultyName).orElse(null), student.map(StudentInfo::className).orElse(null), application.getWithdrawnAt());
     }
 
-    private static ApplicationSummary summary(RecruitmentApplication application, RecruitmentConfiguration configuration, boolean reviews) {
-        boolean submitted = application.getStatus() == ApplicationStatus.SUBMITTED;
+    private static ApplicationSummary summary(ApplicationProgress rounds, RecruitmentStatus status, boolean reviews, ApplicantRecord prior) {
+        var application = rounds.application();
         return new ApplicationSummary(application.getId(), new PersonName(application.getAccountId(), application.getApplicantName()),
-            application.getStatus(), application.getChoices(), application.getSubmittedAt(),
-            submitted ? configuration.rounds().getFirst().id() : null, List.of(), 0, null, null, List.of(), application.getVersion(),
-            reviews && submitted);
+            application.getStatus(), application.getChoices(), application.getSubmittedAt(), rounds.currentRoundId(),
+            rounds.orderedResults().stream().map(result -> resultOf(rounds, result, status)).toList(), rounds.totalScore(), null, prior.flags(),
+            List.of(), application.getVersion(), reviews && application.getStatus() == ApplicationStatus.SUBMITTED);
+    }
+
+    private static RoundResultView resultOf(ApplicationProgress rounds, RoundResult result, RecruitmentStatus status) {
+        return new RoundResultView(result.getRoundId(), result.getRoundName(), result.getOutcome(), result.getScore(), result.getNote(),
+            new PersonName(result.getReviewedBy(), result.getReviewerName()), result.getReviewedAt(), rounds.editable(result.getRoundId(), status));
     }
 }
