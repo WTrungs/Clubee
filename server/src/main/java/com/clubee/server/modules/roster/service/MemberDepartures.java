@@ -10,6 +10,7 @@ import com.clubee.server.modules.member.api.MembershipExit;
 import com.clubee.server.modules.member.api.MembershipLedger;
 import com.clubee.server.modules.member.api.MembershipRecord;
 import com.clubee.server.modules.org.api.EventPosition;
+import com.clubee.server.modules.org.api.PositionRole;
 import com.clubee.server.modules.org.api.StandingPosition;
 import com.clubee.server.modules.org.api.StandingPositions;
 import com.clubee.server.modules.roster.entity.BacklogItem;
@@ -34,6 +35,8 @@ import org.springframework.stereotype.Component;
 class MemberDepartures {
 
 	private static final String LOAN_REJECTED = "Người mượn đã rời CLB.";
+
+	static final Set<PositionRole> LEAD_ROLES = Set.of(PositionRole.EVENT_LEAD, PositionRole.SUBCOMMITTEE_LEAD);
 
 	private final MembershipLedger ledger;
 
@@ -103,6 +106,7 @@ class MemberDepartures {
 			.map(StandingPosition::id)
 			.forEach(id -> items.add(item(member, BacklogKind.POSITION, id)));
 		positions.openEventPositionsOf(clubId, accountId).stream()
+			.filter(position -> LEAD_ROLES.contains(position.role()))
 			.map(EventPosition::id)
 			.forEach(id -> items.add(item(member, BacklogKind.POSITION, id)));
 		for (MemberTask task : tasks.activeInClub(clubId, accountId)) {

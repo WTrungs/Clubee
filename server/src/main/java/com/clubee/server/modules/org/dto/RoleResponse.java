@@ -8,5 +8,5 @@ import java.util.UUID;
 
 public record RoleResponse(UUID id, String name, String color, int level, ScopeType scopeType, String templateKey,
 		List<String> permissions, int holderCount, boolean heldByMe, PersonName createdBy, Instant createdAt,
-		List<String> allowedActions, long version) {
+		List<String> allowedActions, long version, java.time.LocalDate validFrom, java.time.LocalDate validUntil, boolean scopeEditable, boolean periodEditable) {
 }

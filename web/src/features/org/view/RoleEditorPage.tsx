@@ -1,6 +1,7 @@
 import { ArrowLeft, Check, ChevronDown, Lock, Minus, SearchX } from 'lucide-react'
 import { useId, useState } from 'react'
 import { Link } from 'react-router'
+import { getErrorMessage } from '@/api/apiError'
 import { permissionOf, type PermissionModule, type RoleScopeType } from '@/shared/lib/permissionCatalog'
 import { cn } from '@/shared/lib/cn'
 import { ROLE_COLORS } from '@/shared/lib/roleTemplates'
@@ -29,7 +30,7 @@ function ModuleToggle({ state, disabled, label, onChange }: { state: ModuleState
       type="button"
       role="checkbox"
       aria-checked={state === 'ON' ? true : state === 'PARTIAL' ? 'mixed' : false}
-      aria-label={`Bật tất cả quyền ${label}`}
+      aria-label={label}
       disabled={disabled}
       onClick={() => onChange(state !== 'ON')}
       className={cn(
@@ -50,7 +51,7 @@ function ModuleSection({ vm, module, expanded, onExpand }: { vm: RoleEditorViewM
   return (
     <section className="rounded-2xl border bg-card">
       <div className="flex items-center gap-3 px-4 py-3">
-        <ModuleToggle state={module.state} disabled={allLocked || vm.pending} label={module.label} onChange={(next) => vm.toggleModule(module.key as PermissionModule, next)} />
+        <ModuleToggle state={module.state} disabled={allLocked || vm.pending} label={`Bật tất cả quyền ${module.label}`} onChange={(next) => vm.toggleModule(module.key as PermissionModule, next)} />
         <button type="button" aria-expanded={expanded} aria-controls={panelId} onClick={onExpand} className="flex min-w-0 flex-1 items-center justify-between gap-2 text-left">
           <span className="min-w-0">
             <span className="block font-semibold">{module.label}</span>
@@ -88,7 +89,9 @@ function ModuleSection({ vm, module, expanded, onExpand }: { vm: RoleEditorViewM
   )
 }
 
-function Editor({ vm, clubId }: { vm: RoleEditorViewModel; clubId: string }) {
+type GroupStatus = Pick<ReturnType<typeof useRoleEditorData>, 'groupsVisible' | 'groupsLoading' | 'groupsError' | 'retryGroups'>
+
+function Editor({ vm, clubId, groupsStatus }: { vm: RoleEditorViewModel; clubId: string; groupsStatus: GroupStatus }) {
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(vm.modules.filter((module) => module.enabledCount > 0).slice(0, 1).map((module) => module.key)))
   const toggleExpanded = (key: string) =>
     setExpanded((current) => {
@@ -124,9 +127,9 @@ function Editor({ vm, clubId }: { vm: RoleEditorViewModel; clubId: string }) {
               ))}
             </NativeSelect>
           </FormField>
-          <FormField label="Phạm vi" required hint={vm.scopeLocked ? 'Không đổi phạm vi sau khi tạo.' : 'Quyết định role có hiệu lực ở cả CLB, một ban, một sự kiện hay một tiểu ban.'}>
+          <FormField label="Phạm vi" required hint={vm.scopeLocked ? 'Role mẫu hoặc role còn chức vụ hiện tại/sắp hiệu lực không đổi được phạm vi.' : 'Đối tượng cụ thể được chọn khi gán chức vụ. Đổi phạm vi không tự bỏ quyền đang chọn.'}>
             <NativeSelect value={vm.scopeType} disabled={vm.scopeLocked} onChange={(event) => vm.setScopeType(event.target.value as RoleScopeType)}>
-              {SCOPE_TYPES.map((scope) => (
+              {(vm.scopeType === 'RECRUITMENT' ? [...SCOPE_TYPES, 'RECRUITMENT' as const] : SCOPE_TYPES).map((scope) => (
                 <option key={scope} value={scope}>
                   {scopeTypeLabel[scope]}
                 </option>
@@ -144,6 +147,12 @@ function Editor({ vm, clubId }: { vm: RoleEditorViewModel; clubId: string }) {
               </NativeSelect>
             </FormField>
           )}
+          <FormField label="Hiệu lực từ ngày" hint={vm.periodLocked && !vm.readOnly ? 'Bạn đang hoặc sắp giữ role này nên không đổi được thời hạn.' : 'Để trống nếu không giới hạn ngày bắt đầu.'}>
+            <Input type="date" value={vm.validFrom} disabled={vm.periodLocked || vm.pending} onChange={(event) => vm.setValidFrom(event.target.value)} />
+          </FormField>
+          <FormField label="Hiệu lực đến hết ngày" error={vm.periodError ?? undefined} hint="Giới hạn quyền ngay; không thay ngày trên chức vụ đã gán.">
+            <Input type="date" value={vm.validUntil} disabled={vm.periodLocked || vm.pending} onChange={(event) => vm.setValidUntil(event.target.value)} />
+          </FormField>
           <fieldset className="sm:col-span-2">
             <legend className="mb-2 text-sm font-semibold">Màu</legend>
             <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Màu role">
@@ -174,6 +183,37 @@ function Editor({ vm, clubId }: { vm: RoleEditorViewModel; clubId: string }) {
             </div>
           </fieldset>
         </section>
+
+        {groupsStatus.groupsVisible && (
+          <section aria-label="Nhóm quyền" className="space-y-3">
+            <h2 className="text-base font-bold">Nhóm quyền</h2>
+            {groupsStatus.groupsLoading && <p role="status" className="text-sm text-muted-foreground">Đang tải nhóm quyền…</p>}
+            {(groupsStatus.groupsError || groupsStatus.groupsLoading) && (
+              <div role={groupsStatus.groupsError ? 'alert' : undefined} className="flex flex-wrap items-center gap-2 text-sm text-destructive">
+                {groupsStatus.groupsError && <span>Chưa tải được nhóm quyền. {getErrorMessage(groupsStatus.groupsError)}</span>}
+                <Button size="sm" variant="outline" onClick={groupsStatus.retryGroups} disabled={groupsStatus.groupsLoading}>Thử lại</Button>
+              </div>
+            )}
+            {!groupsStatus.groupsLoading && !groupsStatus.groupsError && vm.permissionGroups.length === 0 && (
+              <p className="text-sm text-muted-foreground">CLB chưa có nhóm quyền.</p>
+            )}
+            <p className="text-sm text-muted-foreground">Nhóm là gói chọn nhanh. Tắt nhóm sẽ tắt cả quyền dùng chung với nhóm khác và các quyền phụ thuộc sau khi bạn xác nhận.</p>
+            <ul className="divide-y rounded-2xl border bg-card">
+              {vm.permissionGroups.map((group) => (
+                <li key={group.id} className="flex items-start gap-3 p-4">
+                  <ModuleToggle state={group.state} disabled={vm.readOnly || vm.pending || group.total === 0 || group.blocked.length > 0} label={`Nhóm quyền ${group.name}`} onChange={(next) => vm.toggleGroup(group.id, next)} />
+                  <div className="min-w-0 text-sm">
+                    <span className="block break-words font-semibold">{group.name}</span>
+                    <span className="text-xs text-muted-foreground">{moduleStateLabel[group.state]} - {group.enabledCount}/{group.total} quyền</span>
+                    {group.blocked.map(({ code, reason }) => (
+                      <span key={code} className="mt-1 block break-words text-xs text-status-warning">{code} {permissionOf(code)?.label}: {lockReasonText(reason, permissionOf(code))}</span>
+                    ))}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <section aria-label="Quyền của role" className="space-y-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -212,10 +252,19 @@ function Editor({ vm, clubId }: { vm: RoleEditorViewModel; clubId: string }) {
       )}
 
       <ConfirmDialog
+        open={vm.confirmPeriod}
+        onOpenChange={(open) => { if (!open) vm.cancelPeriod() }}
+        title="Thay đổi thời hạn role?"
+        description="Thời hạn mới áp dụng ngay cho mọi người giữ role. Ngày trên chức vụ và lịch sử vẫn được giữ nguyên; nới thời hạn có thể khôi phục quyền của chức vụ chưa hết hiệu lực."
+        confirmLabel="Lưu thời hạn"
+        pending={vm.pending}
+        onConfirm={vm.confirmPeriodSave}
+      />
+      <ConfirmDialog
         open={vm.pendingDisable !== null}
         onOpenChange={(open) => !open && vm.cancelDisable()}
-        title="Tắt cả các quyền phụ thuộc?"
-        description="Các quyền sau dựa trên quyền bạn vừa tắt nên cũng sẽ tắt:"
+        title={vm.pendingDisable?.groupId ? 'Tắt nhóm quyền?' : 'Tắt cả các quyền phụ thuộc?'}
+        description={vm.pendingDisable?.groupId ? 'Toàn bộ quyền sau sẽ bị tắt, kể cả quyền dùng chung với nhóm khác và quyền phụ thuộc:' : 'Các quyền sau dựa trên quyền bạn vừa tắt nên cũng sẽ tắt:'}
         confirmLabel="Tắt các quyền này"
         onConfirm={vm.confirmDisable}
       >
@@ -264,11 +313,11 @@ export function RoleEditorPage() {
 
 function EditorBody({ data }: { data: ReturnType<typeof useRoleEditorData> }) {
   if (!data.list || !data.catalog) return null
-  const key = data.role ? `${data.role.id}-${data.role.version}` : 'new'
-  return <EditorWithModel key={key} clubId={data.clubId} list={data.list} catalog={data.catalog} groups={data.groups} role={data.role} />
+  const key = `${data.clubId}-${data.role ? `${data.role.id}-${data.role.version}` : 'new'}`
+  return <EditorWithModel key={key} clubId={data.clubId} list={data.list} catalog={data.catalog} groups={data.groups} role={data.role} groupsStatus={data} />
 }
 
-function EditorWithModel(props: Parameters<typeof useRoleEditorViewModel>[0]) {
+function EditorWithModel(props: Parameters<typeof useRoleEditorViewModel>[0] & { groupsStatus: GroupStatus }) {
   const vm = useRoleEditorViewModel(props)
-  return <Editor vm={vm} clubId={props.clubId} />
+  return <Editor vm={vm} clubId={props.clubId} groupsStatus={props.groupsStatus} />
 }

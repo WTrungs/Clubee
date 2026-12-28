@@ -25,6 +25,7 @@ class PositionSnapshots {
 	private final ClubScopeQuery clubs;
 	private final DepartmentRepository departments;
 	private final EventRoleHolderQuery events;
+	private final com.clubee.server.modules.org.api.RecruitmentRoleSource recruitment;
 	private final JsonMapper json;
 
 	PersonName person(UUID id) {
@@ -36,6 +37,8 @@ class PositionSnapshots {
 		if (position.getScopeType() == ScopeType.CLUB) name = clubs.nameOf(position.getClubId()).orElse("CLB");
 		else if (position.getScopeType() == ScopeType.DEPARTMENT) name = departments.findByClubIdAndIdIn(position.getClubId(), List.of(position.getScopeId())).stream()
 			.map(department -> department.getName()).findFirst().orElseThrow(() -> new BusinessException(ErrorCode.ORG_DATA_INCONSISTENT));
+        else if (position.getScopeType() == ScopeType.RECRUITMENT) name = recruitment.findScope(position.getClubId(), position.getScopeId())
+            .map(scope -> scope.name()).orElseThrow(() -> new BusinessException(ErrorCode.ORG_DATA_INCONSISTENT));
 		else name = events.findScope(position.getClubId(), position.getScopeType().name(), position.getScopeId())
 			.map(scope -> scope.name()).orElseThrow(() -> new BusinessException(ErrorCode.ORG_DATA_INCONSISTENT));
 		return new PositionSnapshot(new PositionResponse.RoleRef(role.getId(), role.getName(), role.getColor(), role.getLevel(), role.getTemplateKey()),

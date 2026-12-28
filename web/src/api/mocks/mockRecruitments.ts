@@ -65,6 +65,9 @@ function recruitmentActions(recruitment: DbRecruitment, viewerId: string): Recru
   const status = recruitmentStatusOf(recruitment)
   return [
     ...(canManageRecruitment(viewerId, recruitment.clubId) && status !== 'RESULTS' && status !== 'CLOSED' ? (['EDIT'] as const) : []),
+    ...(can(viewerId, recruitment.clubId, 'REC-06') && status !== 'CLOSED' ? (['ASSIGN_JUDGES'] as const) : []),
+    ...(can(viewerId, recruitment.clubId, 'REC-03') && status !== 'CLOSED'
+      && !db.applications.some((row) => row.clubId === recruitment.clubId && row.recruitmentId === recruitment.id) ? (['EARLY_CLOSE'] as const) : []),
     ...(can(viewerId, recruitment.clubId, 'REC-01') ? (['VIEW_APPLICATIONS'] as const) : []),
     ...(can(viewerId, recruitment.clubId, 'REC-04') && status !== 'RESULTS' && status !== 'CLOSED' ? (['REVIEW_ROUNDS'] as const) : []),
     ...(can(viewerId, recruitment.clubId, 'REC-05') && status !== 'RESULTS' && status !== 'CLOSED' ? (['MANAGE_INTERVIEWS'] as const) : []),

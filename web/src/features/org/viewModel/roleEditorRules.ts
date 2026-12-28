@@ -17,6 +17,7 @@ const SCOPE_NAMES: Record<RoleScopeType, string> = {
   DEPARTMENT: 'ban',
   EVENT: 'sự kiện',
   SUBCOMMITTEE: 'tiểu ban',
+  RECRUITMENT: 'đợt tuyển',
 }
 
 export const scopeTypeLabel: Record<RoleScopeType, string> = {
@@ -24,6 +25,7 @@ export const scopeTypeLabel: Record<RoleScopeType, string> = {
   DEPARTMENT: 'Theo ban',
   EVENT: 'Theo sự kiện',
   SUBCOMMITTEE: 'Theo tiểu ban',
+  RECRUITMENT: 'Theo đợt tuyển',
 }
 
 export function lockReasonText(reason: EditorLockReason, permission: PermissionDefinition | undefined): string {
@@ -71,6 +73,23 @@ export function moduleState(codes: readonly string[], enabled: ReadonlySet<strin
 const ordered = (codes: Iterable<string>) => {
   const set = new Set(codes)
   return PERMISSION_CODES.filter((code) => set.has(code))
+}
+
+export function groupTogglePlan(codes: readonly string[], next: boolean, enabled: ReadonlySet<string>, context: EditorContext) {
+  const affected = next
+    ? [...new Set([...codes, ...withDependencies(codes)])].filter((code) => !enabled.has(code))
+    : [...new Set(codes.flatMap((code) => [code, ...dependentsOf(code)]))].filter((code) => enabled.has(code))
+  const blocked = affected.flatMap((code) => {
+    const reason = baseLock(code, enabled, context)
+    return reason ? [{ code, reason }] : []
+  })
+  return {
+    blocked,
+    removed: next ? [] : ordered(affected),
+    next: blocked.length > 0
+      ? ordered(enabled)
+      : next ? ordered([...enabled, ...affected]) : ordered([...enabled].filter((code) => !affected.includes(code))),
+  }
 }
 
 export function enableCodes(codes: readonly string[], enabled: ReadonlySet<string>, context: EditorContext): string[] {

@@ -85,7 +85,7 @@ class ClubPermissionService implements ClubPermissionQuery {
 			if (role == null) {
 				return empty(Status.INCONSISTENT_DATA);
 			}
-			if (role.getArchivedAt() != null) {
+			if (!role.effectiveOn(today)) {
 				continue;
 			}
 			if (!clubId.equals(position.getScopeId()) || role.getScopeType() != ScopeType.CLUB

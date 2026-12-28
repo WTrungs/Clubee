@@ -186,6 +186,9 @@ public class EventCoHostService {
 			s.leave(now);
 			staffRepository.save(s);
 		}
+		for (UUID accountId : removedAccountIds) {
+			positionRecorder.finishIneligibleForPerson(clubId, actorId, eventId, accountId, reason);
+		}
 		coHost.remove(actorId, reason, now);
 		coHost = coHostRepository.saveAndFlush(coHost);
 		audit.record(new com.clubee.server.modules.audit.api.AuditRecord(clubId, actorId, "REMOVE_CO_HOST", com.clubee.server.modules.audit.api.AuditObjectType.CLUB, coHost.getId().toString(), coHost.getCoHostClubName(), Map.of("status", "ACCEPTED"), Map.of("status", "REMOVED"), reason));

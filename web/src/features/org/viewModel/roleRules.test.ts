@@ -7,7 +7,7 @@ import { roleAdminsRemain } from '@/api/mocks/mockRoles'
 import { signInAs } from '@/testUtils'
 import { orgRepository } from '../model/orgRepository'
 import { roleRepository } from '../model/roleRepository'
-import { disableCodes, enableCodes, lockReasonOf, moduleState, startingPermissions, type EditorContext } from './roleEditorRules'
+import { disableCodes, enableCodes, groupTogglePlan, lockReasonOf, moduleState, startingPermissions, type EditorContext } from './roleEditorRules'
 import { levelOptions, startingOptions } from './useRoleEditorViewModel'
 
 const fail = (promise: Promise<unknown>) => promise.then(() => null).catch((caught: unknown) => caught as ApiError)
@@ -22,6 +22,55 @@ const context = (overrides: Partial<EditorContext> = {}): EditorContext => ({
 })
 
 describe('role editor rules (BR-ACL-02, 05, 07, 08)', () => {
+  it('enables a whole group with dependencies and derives overlapping group states', () => {
+    const enabled = new Set(groupTogglePlan(['FIN-04', 'MEM-01'], true, new Set(), context()).next)
+    expect([...enabled]).toEqual(['MEM-01', 'FIN-04', 'FIN-15'])
+    expect(moduleState(['FIN-04', 'MEM-01'], enabled)).toBe('ON')
+    expect(moduleState(['FIN-15', 'FIN-03'], enabled)).toBe('PARTIAL')
+    expect(moduleState(['MEM-02'], enabled)).toBe('OFF')
+    expect(moduleState([], enabled)).toBe('OFF')
+  })
+
+  it('removes shared permissions and all enabled dependents as one group operation', () => {
+    const enabled = new Set(['MEM-01', 'FIN-15', 'FIN-03', 'FIN-04'])
+    const plan = groupTogglePlan(['FIN-15'], false, enabled, context())
+    expect(plan.removed).toEqual(['FIN-03', 'FIN-04', 'FIN-15'])
+    expect(plan.next).toEqual(['MEM-01'])
+    expect(moduleState(['FIN-04', 'MEM-01'], new Set(plan.next))).toBe('PARTIAL')
+  })
+
+  it('blocks the entire enable when a target or its dependency exceeds grantable permissions', () => {
+    for (const grantable of [new Set(['MEM-01', 'FIN-15']), new Set(['MEM-01', 'FIN-04'])]) {
+      const plan = groupTogglePlan(['MEM-01', 'FIN-04'], true, new Set(), context({ grantable }))
+      expect(plan.next).toEqual([])
+      expect(plan.blocked).toHaveLength(1)
+      expect(plan.blocked[0]?.reason).toBe('NOT_GRANTABLE')
+    }
+  })
+
+  it('blocks scope, read-only and unknown permission changes without applying a subset', () => {
+    const scopePlan = groupTogglePlan(['MEM-01', 'FIN-04'], true, new Set(), context({ scopeType: 'DEPARTMENT' }))
+    expect(scopePlan.next).toEqual([])
+    expect(scopePlan.blocked).toContainEqual({ code: 'FIN-04', reason: 'SCOPE' })
+    expect(groupTogglePlan(['MEM-01'], true, new Set(), context({ readOnly: true })))
+      .toMatchObject({ next: [], blocked: [{ code: 'MEM-01', reason: 'READ_ONLY' }] })
+    expect(groupTogglePlan(['MEM-01', 'UNKNOWN'], true, new Set(), context()).next).toEqual([])
+  })
+
+  it('checks every removal including locked dependents and original own-role permissions', () => {
+    const enabled = new Set(['MEM-01', 'FIN-15', 'FIN-04'])
+    for (const overrides of [
+      { grantable: new Set(['MEM-01', 'FIN-15']) },
+      { ownRole: true, original: new Set(['FIN-04']) },
+      { readOnly: true },
+    ]) {
+      const plan = groupTogglePlan(['MEM-01', 'FIN-15'], false, enabled, context(overrides))
+      expect(new Set(plan.next)).toEqual(enabled)
+      expect(plan.blocked.length).toBeGreaterThan(0)
+    }
+    expect(groupTogglePlan(['MEM-02'], true, enabled, context({ ownRole: true, original: enabled })).next).toContain('MEM-02')
+  })
+
   it('shows a module as on, partial or off', () => {
     expect(moduleState(['A', 'B'], new Set(['A', 'B']))).toBe('ON')
     expect(moduleState(['A', 'B'], new Set(['A']))).toBe('PARTIAL')

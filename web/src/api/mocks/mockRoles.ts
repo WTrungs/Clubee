@@ -2,7 +2,7 @@ import type { PermissionGroupView, RoleAction, RoleLockReason, RoleView } from '
 import { permissionOf, withDependencies, type RoleScopeType } from '@/shared/lib/permissionCatalog'
 import { db, type DbPermissionGroup, type DbRole } from './db'
 import { authorityOf, can, clubRoles, type PermissionRef } from './mockAccess'
-import { isPositionEffective, isPositionListed, positionsIn } from './mockPermissions'
+import { isPositionListed, isPositionOpen, positionsIn, presidentsCoverTerm } from './mockPermissions'
 import { personRef } from './mockMembers'
 
 export const roleAdminCodes = ['ORG-06', 'ORG-11']
@@ -12,6 +12,8 @@ export const activeGroups = (clubId: string) => db.permissionGroups.filter((grou
 export const roleById = (clubId: string, roleId: unknown) => clubRoles(clubId).find((role) => role.id === roleId)
 
 export const holderIdsOf = (role: DbRole) => [...new Set(db.positions.filter((position) => position.roleId === role.id && isPositionListed(position)).map((position) => position.userId))]
+
+export const roleScopeInUse = (role: DbRole) => db.positions.some((position) => position.roleId === role.id && (isPositionListed(position) || isPositionOpen(position)))
 
 export const heldBy = (userId: string, role: DbRole) => positionsIn(userId, role.clubId).some((position) => position.roleId === role.id)
 
@@ -60,6 +62,10 @@ export function toRoleView(role: DbRole, viewerId: string): RoleView {
     createdAt: role.createdAt,
     allowedActions: roleActions(viewerId, role),
     version: role.version,
+    periodEditable: !db.positions.some((position) => position.roleId === role.id && position.userId === viewerId && isPositionListed(position)),
+    validFrom: role.validFrom ?? null,
+    validUntil: role.validUntil ?? null,
+    scopeEditable: role.templateKey === null && !heldBy(viewerId, role) && !roleScopeInUse(role),
   }
 }
 
@@ -79,13 +85,15 @@ export function toGroupView(group: DbPermissionGroup, viewerId: string): Permiss
 }
 
 export function roleAdminsRemain(clubId: string, roleId: string, nextPermissions: readonly string[] | null): boolean {
-  return db.positions.some((position) => {
-    if (position.clubId !== clubId || !isPositionEffective(position)) return false
-    const role = db.roles.find((candidate) => candidate.id === position.roleId && candidate.archivedAt === null)
-    if (!role) return false
-    const permissions = role.id === roleId ? nextPermissions : role.permissions
-    return permissions !== null && roleAdminCodes.every((code) => permissions.includes(code))
-  })
+  const role = db.roles.find((candidate) => candidate.id === roleId)
+  if (!role) return false
+  const previous = role.permissions
+  role.permissions = nextPermissions === null ? [] : [...nextPermissions]
+  try {
+    return presidentsCoverTerm(clubId, () => false)
+  } finally {
+    role.permissions = previous
+  }
 }
 
 export function invalidPermissions(codes: readonly string[], scopeType: RoleScopeType): { unknown: string[]; scope: string[]; missingDependencies: string[] } {

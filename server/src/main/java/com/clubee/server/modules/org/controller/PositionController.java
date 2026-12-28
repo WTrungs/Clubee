@@ -42,11 +42,11 @@ public class PositionController {
 
 	@GetMapping("/positions")
 	PageResponse<PositionResponse> list(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID clubId,
-			@RequestParam(required = false) UUID termId, @RequestParam(required = false) String scopeType,
+			@RequestParam(required = false) UUID roleId, @RequestParam(required = false) UUID termId, @RequestParam(required = false) String scopeType,
 			@RequestParam(required = false) UUID scopeId, @RequestParam(required = false) UUID userId,
 			@RequestParam(required = false) String q, @RequestParam(defaultValue = "CURRENT") String holding,
 			@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "50") int size) {
-		return queries.list(clubId, user.id(), termId, scopeType, scopeId, userId, q, holding, page, size);
+		return queries.list(clubId, user.id(), roleId, termId, scopeType, scopeId, userId, q, holding, page, size);
 	}
 
 	@PostMapping("/positions")

@@ -35,6 +35,7 @@ class RoleHolderService {
 	private final MembershipQuery memberships;
 	private final TermApi terms;
 	private final EventRoleHolderQuery eventHolders;
+	private final com.clubee.server.modules.org.api.RecruitmentRoleSource recruitment;
 	private final Clock clock;
 
 	record Holders(Map<UUID, Set<UUID>> listed, Map<UUID, Set<UUID>> effective) {
@@ -105,15 +106,34 @@ class RoleHolderService {
 					throw new BusinessException(ErrorCode.FORBIDDEN);
 				}
 				listed.computeIfAbsent(role.getId(), ignored -> new HashSet<>()).add(position.getAccountId());
-				if (StandingPositionPeriod.effective(position, term, today)) {
+				if (role.effectiveOn(today) && StandingPositionPeriod.effective(position, term, today)) {
 					effective.computeIfAbsent(role.getId(), ignored -> new HashSet<>()).add(position.getAccountId());
 				}
 			}
 		}
+		for (var position : positions.findByClubId(clubId)) {
+			if (position.getRole() != PositionRole.EVENT_CUSTOM || position.getEndOn() == null || position.getEndOn().isBefore(today)
+				|| position.getRevokedOn() != null && (position.getRevokedOn().isBefore(today) || position.getRevokedOn().isBefore(position.getStartOn()))) continue;
+			var role = byId.get(position.getClubRoleId());
+			if (role == null) continue;
+			if (role.getTemplateKey() != null || role.getScopeType() != position.getScopeType()) throw new BusinessException(ErrorCode.FORBIDDEN);
+			if (!eventHolders.eligibleAccounts(clubId, position.getScopeType().name(), position.getScopeId()).contains(position.getAccountId())) continue;
+			listed.computeIfAbsent(role.getId(), ignored -> new HashSet<>()).add(position.getAccountId());
+			if (role.effectiveOn(today) && !position.getStartOn().isAfter(today)) effective.computeIfAbsent(role.getId(), ignored -> new HashSet<>()).add(position.getAccountId());
+		}
+        for (var position : positions.findByClubId(clubId)) {
+            if (!RecruitmentPositionPeriod.listed(position, today)
+                    || !recruitment.assigned(clubId, position.getScopeId(), position.getAccountId())
+                    || memberships.findCurrent(clubId, position.getAccountId()).map(member -> member.status() != com.clubee.server.modules.member.api.MemberStatus.ACTIVE).orElse(true)) continue;
+            var role = byId.get(position.getClubRoleId());
+            if (role == null || role.getTemplateKey() != PositionRole.JUDGE || role.getScopeType() != ScopeType.RECRUITMENT) continue;
+            listed.computeIfAbsent(role.getId(), ignored -> new HashSet<>()).add(position.getAccountId());
+            if (role.effectiveOn(today) && RecruitmentPositionPeriod.effective(position, today)) effective.computeIfAbsent(role.getId(), ignored -> new HashSet<>()).add(position.getAccountId());
+        }
 		for (var holder : eventHolders.findByClub(clubId)) {
 			roles.stream().filter(role -> role.getTemplateKey() == holder.role()).forEach(role -> {
 				listed.computeIfAbsent(role.getId(), ignored -> new HashSet<>()).add(holder.accountId());
-				effective.computeIfAbsent(role.getId(), ignored -> new HashSet<>()).add(holder.accountId());
+				if (role.effectiveOn(today)) effective.computeIfAbsent(role.getId(), ignored -> new HashSet<>()).add(holder.accountId());
 			});
 		}
 		return new Holders(listed, effective);

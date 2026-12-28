@@ -49,7 +49,7 @@ public enum Permission {
 	TERM_04("TERM-04", Action.APPROVE, "Xác nhận mục bàn giao", "C"),
 	TERM_05("TERM-05", Action.APPROVE, "Hoàn tất bàn giao", "C", "TERM-04"),
 	TERM_06("TERM-06", Action.APPROVE, "Hoàn tất thay người không bàn giao", "C", "TERM-04"),
-	REC_01("REC-01", Action.VIEW, "Xem đợt tuyển, đơn ứng tuyển", "C"),
+	REC_01("REC-01", Action.VIEW, "Xem đợt tuyển, đơn ứng tuyển", "CR"),
 	REC_02("REC-02", Action.CREATE, "Tạo đợt tuyển", "C", "REC-01"),
 	REC_03("REC-03", Action.EDIT, "Sửa, đóng đợt tuyển", "C", "REC-01"),
 	REC_04("REC-04", Action.APPROVE, "Xét đơn theo vòng", "C", "REC-01"),
@@ -183,6 +183,7 @@ public enum Permission {
 				case 'D' -> AccessScope.Kind.DEPARTMENT;
 				case 'E' -> AccessScope.Kind.EVENT;
 				case 'S' -> AccessScope.Kind.SUBCOMMITTEE;
+				case 'R' -> AccessScope.Kind.RECRUITMENT;
 				default -> throw new IllegalArgumentException(letters);
 			});
 		}

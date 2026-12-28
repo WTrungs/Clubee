@@ -61,6 +61,7 @@ export const recruitmentRepository = {
   callReserve: (clubId: string, recruitmentId: string, departmentId: string, version: number) =>
     httpClient.post<RecruitmentDetail>(`${recruitments(clubId)}/${encodeURIComponent(recruitmentId)}/reserve-calls`, { departmentId, version }),
   /** FR-REC-08: đóng đợt; còn người trúng tuyển chưa trả lời thì 422 `RESPONSES_PENDING`. */
+  earlyClose: (clubId: string, recruitmentId: string, version: number, reason: string) => httpClient.post<RecruitmentDetail>(`${recruitments(clubId)}/${encodeURIComponent(recruitmentId)}/transitions`, { action: 'EARLY_CLOSE', version, reason }),
   close: (clubId: string, recruitmentId: string, version: number) => httpClient.post<RecruitmentDetail>(`${recruitments(clubId)}/${encodeURIComponent(recruitmentId)}/closure`, { version }),
   /** FR-REC-08: ứng viên nhận hoặc từ chối kết quả Trúng tuyển khi còn hạn. */
   respond: (applicationId: string, request: AdmissionResponseRequest) => httpClient.post<MyApplication>(`/me/applications/${encodeURIComponent(applicationId)}/response`, request),

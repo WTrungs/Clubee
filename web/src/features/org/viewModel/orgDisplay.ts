@@ -10,7 +10,9 @@ export const positionRoleLabel: Record<PositionRole, string> = {
   DEPARTMENT_VICE_HEAD: 'Phó ban',
   EVENT_LEAD: 'Trưởng BTC',
   SUBCOMMITTEE_LEAD: 'Trưởng tiểu ban',
+  JUDGE: 'Giám khảo',
   CUSTOM: 'Role tự tạo',
+  EVENT_CUSTOM: 'Role sự kiện tự tạo',
 }
 
 export const BOARD_ROLES = ['PRESIDENT', 'VICE_PRESIDENT', 'TREASURER'] as const satisfies readonly StandingRole[]
@@ -26,7 +28,7 @@ export function needsDepartment(role: StandingRole | ''): boolean {
 export function positionTitle(position: Pick<Position, 'roleRef' | 'scope'>): string {
   const role = position.roleRef.name
   if (position.scope.type === 'CLUB') return role
-  if (position.scope.type === 'EVENT') return `${role} - ${position.scope.name}`
+  if (position.scope.type === 'EVENT' || position.scope.type === 'RECRUITMENT') return `${role} - ${position.scope.name}`
   return `${role} ${position.scope.name}`
 }
 
@@ -42,8 +44,9 @@ export const positionStatusDisplay: Record<PositionStatus, { label: string; tone
 }
 
 /** Thời hạn chức vụ, ví dụ "01/09/2026 – 31/08/2027"; chức vụ sự kiện còn chạy chưa có ngày cuối. */
-export function positionPeriod(position: Pick<Position, 'startOn' | 'endOn' | 'untilHandover'>): string {
+export function positionPeriod(position: Pick<Position, 'startOn' | 'endOn' | 'untilHandover'> & Partial<Pick<Position, 'role'>>): string {
   if (position.untilHandover) return `Từ ${formatDate(position.startOn)}, đến khi bàn giao xong`
+  if (position.endOn === null && position.role === 'JUDGE') return `Từ ${formatDate(position.startOn)}, đến khi đợt tuyển đóng`
   if (position.endOn === null) return `Từ ${formatDate(position.startOn)}, đến khi sự kiện đóng`
   // Chức vụ bị hủy trước ngày bắt đầu thì ngày cuối sớm hơn ngày đầu; khoảng đó không có nghĩa.
   if (position.endOn < position.startOn) return `Hủy trước ngày bắt đầu ${formatDate(position.startOn)}`
@@ -69,6 +72,7 @@ export const POSITION_SCOPE_FILTERS: Array<{ value: PositionScopeType | ''; labe
   { value: 'DEPARTMENT', label: 'Ban chuyên môn' },
   { value: 'EVENT', label: 'Sự kiện' },
   { value: 'SUBCOMMITTEE', label: 'Tiểu ban' },
+  { value: 'RECRUITMENT', label: 'Đợt tuyển' },
 ]
 
 export type DepartmentHealth = 'OVERDUE' | 'DUE_SOON' | 'NO_HEAD' | 'ON_TRACK' | 'CLOSED'

@@ -13,7 +13,7 @@ import java.util.Set;
 
 final class ClubActions {
 
-	private static final Set<ClubAction> NEW_ACTIVITY = EnumSet.of(ClubAction.CREATE_EVENT, ClubAction.PROPOSE_EVENT);
+	private static final Set<ClubAction> NEW_ACTIVITY = EnumSet.of(ClubAction.CREATE_EVENT, ClubAction.PROPOSE_EVENT, ClubAction.CREATE_RECRUITMENT);
 
 	private static final java.util.Map<ClubAction, String> BOARD_ACTIONS = java.util.Map.of(
 		ClubAction.VIEW_PERMISSIONS, "ORG-04", ClubAction.VIEW_SHARED_EVENTS, "EVT-13",
@@ -60,6 +60,10 @@ final class ClubActions {
 		if (memberStatus == MemberStatus.ACTIVE || memberStatus == MemberStatus.PROBATION) {
 			actions.add(ClubAction.PROPOSE_EVENT);
 		}
+        if (access.canCode("REC-01")) actions.add(ClubAction.MANAGE_RECRUITMENT);
+        if (access.canCode("REC-02")) actions.add(ClubAction.CREATE_RECRUITMENT);
+        if (access.canCode("REC-06")) actions.add(ClubAction.ASSIGN_RECRUITMENT_JUDGES);
+        if (access.roles().contains(com.clubee.server.modules.org.api.PositionRole.JUDGE)) actions.add(ClubAction.VIEW_JUDGING);
 		BOARD_ACTIONS.forEach((action, code) -> { if (access.canCode(code)) actions.add(action); });
 		if (access.canCode("CLB-04") || access.canCode("CLB-05") || access.canCode("CLB-06") || access.canCode("CLB-07")) actions.add(ClubAction.MANAGE_NEWS);
 		return actions.stream()

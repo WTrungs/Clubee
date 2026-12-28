@@ -31,6 +31,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -133,7 +134,16 @@ class ClubAccessService implements ClubAccess {
 		}
 		Set<PositionRole> roles = EnumSet.noneOf(PositionRole.class);
 		Set<String> customTitles = new HashSet<>();
+		Map<UUID, ClubRole> activeRoles = clubRoles.findByClubIdAndArchivedAtIsNull(clubId).stream()
+			.collect(Collectors.toMap(ClubRole::getId, Function.identity()));
 		for (PositionAssignment position : positions) {
+			ClubRole definition = activeRoles.get(position.getClubRoleId());
+			if (definition == null || !definition.effectiveOn(today)) {
+				continue;
+			}
+			if (status == MemberStatus.ACTIVE && RecruitmentPositionPeriod.effective(position, today)) {
+				roles.add(PositionRole.JUDGE);
+			}
 			if (eligible(position.getRole(), status) && inEffect(position, today, currentTerm)) {
 				if (position.getRole() == PositionRole.CUSTOM) {
 					String name = customNames.get(position.getClubRoleId());
@@ -155,7 +165,7 @@ class ClubAccessService implements ClubAccess {
 		customTitles.stream().sorted().forEach(titles::add);
 		Set<PermissionKey> permissions = EnumSet.noneOf(PermissionKey.class);
 		var granted = permissionQuery.permissionsOf(clubId, accountId);
-		if (granted.status() != ClubPermissionResult.Status.RESOLVED) return AccessView.NONE;
+		if (granted.status() == ClubPermissionResult.Status.INCONSISTENT_DATA) return AccessView.NONE;
 		for (PermissionKey permission : PermissionKey.values()) {
 			if (permission.codes().stream().anyMatch(granted.roleIdsByPermission()::containsKey)) {
 				permissions.add(permission);

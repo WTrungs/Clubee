@@ -31,7 +31,7 @@ export const orgRepository = {
   /** FR-ORG-06: ai đang giữ chức gì, hoặc chức vụ của một nhiệm kỳ đã đóng; mặc định 50 dòng một trang. */
   positions: (clubId: string, query: PositionQuery) =>
     httpClient.get<Page<Position>>(`${club(clubId)}/positions`, {
-      query: { termId: query.termId, holding: query.holding, scopeType: query.scopeType, scopeId: query.scopeId, userId: query.userId, q: query.q, page: query.page, size: query.size },
+      query: { roleId: query.roleId, termId: query.termId, holding: query.holding, scopeType: query.scopeType, scopeId: query.scopeId, userId: query.userId, q: query.q, page: query.page, size: query.size },
     }),
   /** FR-ORG-02: người đủ điều kiện giữ chức vụ ở phạm vi đã chọn (BR-ORG-01). */
   candidates: (clubId: string, role: AssignableRole, scopeId: string, roleId?: string) =>

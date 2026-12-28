@@ -41,6 +41,7 @@ class ScopedPermissionService implements ScopedPermissionQuery {
 	private final ClubRoleRepository roles;
 	private final ClubRolePermissionRepository permissions;
 	private final EventRoleHolderQuery events;
+	private final com.clubee.server.modules.org.api.RecruitmentRoleSource recruitment;
 	private final PermissionCatalog catalog;
 	private final Clock clock;
 
@@ -87,10 +88,33 @@ class ScopedPermissionService implements ScopedPermissionQuery {
 					effective.add(role.getId());
 				}
 			}
+        } else if (scope == ScopeType.RECRUITMENT) {
+            var target = recruitment.findScope(clubId, scopeId);
+            if (target.isEmpty()) return empty(Status.INCONSISTENT_DATA);
+            if (!target.get().open()) return new ClubPermissionResult(Status.RESOLVED, grants);
+            if (memberships.findCurrent(clubId, accountId).map(member -> member.status() == MemberStatus.ACTIVE).orElse(false)
+                    && recruitment.assigned(clubId, scopeId, accountId)) {
+                for (var position : positions.findByClubIdAndAccountId(clubId, accountId)) {
+                    if (!scopeId.equals(position.getScopeId()) || !RecruitmentPositionPeriod.effective(position, LocalDate.now(clock))) continue;
+                    var role = byId.get(position.getClubRoleId());
+                    if (role == null || role.getTemplateKey() != PositionRole.JUDGE || role.getScopeType() != scope) return empty(Status.INCONSISTENT_DATA);
+                    effective.add(role.getId());
+                }
+            }
 		} else {
 			var target = events.findScope(clubId, scopeType, scopeId);
 			if (target.isEmpty()) return empty(Status.INCONSISTENT_DATA);
 			if (!target.get().active()) return new ClubPermissionResult(Status.RESOLVED, grants);
+			LocalDate today = LocalDate.now(clock);
+			for (var position : positions.findByClubIdAndAccountId(clubId, accountId)) {
+				if (position.getRole() != PositionRole.EVENT_CUSTOM || !target.get().eventId().equals(position.getEventId())) continue;
+				if (position.getScopeType() == ScopeType.SUBCOMMITTEE && (scope != ScopeType.SUBCOMMITTEE || !scopeId.equals(position.getScopeId()))) continue;
+				if (position.getStartOn().isAfter(today) || position.getEndOn() == null || position.getEndOn().isBefore(today)
+					|| position.getRevokedOn() != null && position.getRevokedOn().isBefore(today)) continue;
+				var role = byId.get(position.getClubRoleId());
+				if (role == null || role.getTemplateKey() != null || role.getScopeType() != position.getScopeType()) return empty(Status.INCONSISTENT_DATA);
+				if (events.eligibleAccounts(clubId, position.getScopeType().name(), position.getScopeId()).contains(accountId)) effective.add(role.getId());
+			}
 			for (var holder : events.findByClub(clubId)) {
 				if (!accountId.equals(holder.accountId()) || !target.get().eventId().equals(holder.eventId())) continue;
 				if (holder.role() == PositionRole.SUBCOMMITTEE_LEAD
@@ -109,6 +133,7 @@ class ScopedPermissionService implements ScopedPermissionQuery {
 			if (role == null || definition.isEmpty() || !definition.get().scopes().contains(role.getScopeType())) {
 				return empty(Status.INCONSISTENT_DATA);
 			}
+			if (!role.effectiveOn(LocalDate.now(clock))) continue;
 			grants.computeIfAbsent(permission.getPermissionCode(), ignored -> new HashSet<>()).add(permission.getRoleId());
 		}
 		return new ClubPermissionResult(Status.RESOLVED, grants);

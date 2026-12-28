@@ -1,10 +1,15 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { db, type DbApplication } from '@/api/mocks/db'
 import { nowIso, vnDayAt } from '@/api/mocks/mockTime'
 import { createTestWrapper, signInAs } from '@/testUtils'
 import { recruitmentRepository } from '../model/recruitmentRepository'
-import { useResultsViewModel } from './useResultsViewModel'
+import { useResultActionsViewModel, useResultsViewModel } from './useResultsViewModel'
+import { orgQueryKeys } from '@/features/org/viewModel/orgQueryKeys'
+import { roleQueryKeys } from '@/features/org/viewModel/roleQueryKeys'
+import { clubQueryKeys } from '@/features/club/viewModel/useClubDetail'
+import { sessionQueryKey } from '@/api/queryClient'
+import { recruitmentQueryKeys } from './recruitmentQueryKeys'
 
 /** Đợt đã đóng, hai đơn qua hết hai vòng; ban nhạc còn 1 chỉ tiêu. */
 function closedWithTwoPassed() {
@@ -48,4 +53,20 @@ describe('useResultsViewModel (FR-REC-07)', () => {
     await waitFor(() => expect(result.current.editing).toBe(false))
     expect(db.applications.find((candidate) => candidate.id === 'ap-dat')).toMatchObject({ status: 'RESERVE', outcome: { departmentId: 'd-music', reserveOrder: 1 } })
   })
+})
+
+it('refreshes recruitment and permission caches after closing a recruitment', async () => {
+  signInAs('u-anh')
+  const detail = await recruitmentRepository.get('c-guitar', 'rec-guitar-k1')
+  const close = vi.spyOn(recruitmentRepository, 'close').mockResolvedValue(detail)
+  const { wrapper, queryClient } = createTestWrapper()
+  const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+  const { result } = renderHook(() => useResultActionsViewModel('c-guitar', detail), { wrapper })
+  act(() => result.current.confirmClose())
+  await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: sessionQueryKey }))
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: recruitmentQueryKeys.all })
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: orgQueryKeys.all })
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: roleQueryKeys.all })
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: clubQueryKeys.detail('c-guitar') })
+  close.mockRestore()
 })

@@ -69,6 +69,37 @@ class EventRoleHolderQueryImpl implements EventRoleHolderQuery {
 
 	@Override
 	@Transactional(readOnly = true)
+	public List<EventRoleScope> scopes(UUID clubId, String scopeType) {
+		var active = events.findByClubIdOrderByStartAtDescIdDesc(clubId).stream()
+			.filter(event -> event.effectiveStatus(Instant.now(clock)).isStaffActive()).toList();
+		if ("EVENT".equals(scopeType)) return active.stream().map(event -> new EventRoleScope(event.getId(), true, event.getName())).toList();
+		if (!"SUBCOMMITTEE".equals(scopeType) || active.isEmpty()) return List.of();
+		var names = active.stream().collect(Collectors.toMap(event -> event.getId(), event -> event.getName()));
+		return subcommittees.findByEventIdInOrderByCreatedAtAscIdAsc(names.keySet()).stream()
+			.map(sub -> new EventRoleScope(sub.getEventId(), true, names.get(sub.getEventId()) + " — " + sub.getName(), sub.getId())).toList();
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public List<UUID> eligibleAccounts(UUID clubId, String scopeType, UUID scopeId) {
+		var scope = findScope(clubId, scopeType, scopeId);
+		if (scope.isEmpty() || !scope.get().active()) return List.of();
+		var working = memberships.findWorkingByClub(clubId).stream()
+			.filter(member -> MemberStatus.WORKING.contains(member.status()))
+			.map(MembershipView::accountId).collect(Collectors.toSet());
+		Set<UUID> result = staff.findByEventIdAndLeftAtIsNull(scope.get().eventId()).stream()
+			.filter(person -> person.getKind() == com.clubee.server.modules.event.entity.EventStaffKind.MEMBER)
+			.filter(person -> "EVENT".equals(scopeType) || scopeId.equals(person.getSubcommitteeId()))
+			.map(person -> person.getAccountId()).filter(working::contains).collect(Collectors.toSet());
+		if ("EVENT".equals(scopeType)) {
+			events.findByIdAndClubId(scope.get().eventId(), clubId).map(event -> event.getLeadAccountId())
+				.filter(working::contains).ifPresent(result::add);
+		}
+		return result.stream().sorted().toList();
+	}
+
+	@Override
+	@Transactional(readOnly = true)
 	public Optional<EventRoleScope> findScope(UUID clubId, String scopeType, UUID scopeId) {
 		if ("EVENT".equals(scopeType)) {
 			return events.findByIdAndClubId(scopeId, clubId)
@@ -77,6 +108,6 @@ class EventRoleHolderQueryImpl implements EventRoleHolderQuery {
 		if (!"SUBCOMMITTEE".equals(scopeType)) return Optional.empty();
 		return subcommittees.findByIdAndClubId(scopeId, clubId)
 			.flatMap(sub -> events.findByIdAndClubId(sub.getEventId(), clubId)
-				.map(event -> new EventRoleScope(event.getId(), event.effectiveStatus(Instant.now(clock)).isStaffActive(), "Tiểu ban " + sub.getName())));
+				.map(event -> new EventRoleScope(event.getId(), event.effectiveStatus(Instant.now(clock)).isStaffActive(), "Tiểu ban " + sub.getName(), sub.getId())));
 	}
 }

@@ -10,6 +10,7 @@ import { recordDepartmentTransfer, recordMembershipPersonnelChange } from './moc
 import { departmentNameOf as departmentNameIn } from './personnelRules'
 import { nowIso, shiftDate } from './mockTime'
 import { facultyOf } from './seed/schoolSeed'
+import { endPositions } from './mockPermissions'
 
 /** Nguồn chung về tư cách thành viên cho mọi handler (Công việc, Sự kiện, Thành viên, Cơ cấu). */
 export const ROSTER_STATUSES: MemberStatus[] = ['PROBATION', 'ACTIVE', 'ON_LEAVE']
@@ -67,6 +68,10 @@ export interface MembershipChangeInput {
 
 /** Ghi một lần chuyển trạng thái tư cách vào lịch sử của tư cách và vào nhật ký thao tác (BR-MEM-02, BR-DATA-03). */
 export function recordMembershipChange(membership: DbMembership, { actorId, fromStatus, toStatus, reason, at = nowIso() }: MembershipChangeInput): void {
+  if (fromStatus !== null && WORKING_STATUSES.includes(fromStatus) && !WORKING_STATUSES.includes(toStatus)) {
+    endPositions((position) => position.clubId === membership.clubId && position.userId === membership.userId && position.role === 'EVENT_CUSTOM',
+      { actorId, reason: reason || 'Kết thúc chức vụ sự kiện do không còn tư cách thành viên hợp lệ' })
+  }
   const change = { at, actorId, fromStatus, toStatus, reason }
   membership.history.push(change)
   recordMembershipPersonnelChange(membership, change)

@@ -44,7 +44,7 @@ public class MyMembershipController {
 
 	@PostMapping("/transitions")
 	MyMembershipResponse transition(@AuthenticationPrincipal CurrentUser user, @PathVariable String clubId,
-		@RequestBody MyMembershipTransitionRequest request) {
+		@jakarta.validation.Valid @RequestBody MyMembershipTransitionRequest request) {
 		return service.transition(clubId, user.id(), request);
 	}
 

@@ -143,8 +143,10 @@ class StandingPositionsService implements StandingPositions {
 
 	@Override
 	public List<EventPosition> openEventPositionsOf(UUID clubId, UUID accountId) {
+		LocalDate today = LocalDate.now(clock);
 		return positions.findByClubIdAndAccountIdAndRevokedAtIsNull(clubId, accountId).stream()
 			.filter(position -> !position.getRole().isStanding())
+			.filter(position -> position.getEndOn() == null || !position.getEndOn().isBefore(today))
 			.sorted(ORDER)
 			.map(position -> new EventPosition(position.getId(), position.getClubId(), position.getRole(),
 				position.getEventId(), position.getScopeId()))

@@ -54,13 +54,15 @@ class EventPositionService implements EventPositionRecorder {
 				|| !grants.roleIdsByPermission().keySet().containsAll(permissions.findByRoleIdIn(java.util.List.of(role.getId())).stream().map(permission -> permission.getPermissionCode()).toList())) {
 			throw new BusinessException(ErrorCode.VALIDATION).withFieldError("leadUserId", "validation.role.permissions");
 		}
-		var existing = positions.findByClubId(clubId).stream().filter(position -> !position.getRole().isStanding() && position.getRevokedAt() == null && position.getScopeId().equals(scopeId)).toList();
+		var existing = positions.findByClubId(clubId).stream().filter(position -> position.getRole() == kind && position.getRevokedAt() == null && position.getScopeId().equals(scopeId)).toList();
 		if (existing.size() == 1 && existing.getFirst().getAccountId().equals(accountId)) return;
 		for (var position : existing) finish(position, actorId, reason);
 		var position = PositionAssignment.assigned(clubId, accountId, role, scopeId, LocalDate.now(clock), null, actorId, null, eventId);
 		snapshots.capture(position, role);
 		positions.saveAndFlush(position);
-		journal.record(position, actorId, "GRANT_ROLE", position.getStartOn(), null, queries.response(position, actorId, false), reason);
+		var response = queries.response(position, actorId, false);
+		journal.record(position, actorId, "GRANT_ROLE", position.getStartOn(), null, response, reason);
+		journal.notifyChange(position, actorId, "GRANT_ROLE", position.getStartOn(), response);
 	}
 
 	@Override
@@ -68,7 +70,7 @@ class EventPositionService implements EventPositionRecorder {
 	public void finishScope(UUID clubId, UUID actorId, UUID scopeId, String reason) {
 		locks.acquire(clubId);
 		for (var position : positions.findByClubId(clubId)) {
-			if (!position.getRole().isStanding() && position.getRevokedAt() == null && scopeId.equals(position.getScopeId())) finish(position, actorId, reason);
+			if (!position.getRole().isStanding() && position.getRole() != PositionRole.EVENT_CUSTOM && position.getRevokedAt() == null && scopeId.equals(position.getScopeId())) finish(position, actorId, reason);
 		}
 	}
 
@@ -82,10 +84,44 @@ class EventPositionService implements EventPositionRecorder {
 	}
 
 	private void finish(PositionAssignment position, UUID actorId, String reason) {
+		finish(position, actorId, reason, true);
+	}
+
+	@org.springframework.context.event.EventListener
+	@Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+	public void membershipChanged(com.clubee.server.modules.member.api.MembershipStatusChanged change) {
+		if (!MemberStatus.WORKING.contains(change.fromStatus()) || MemberStatus.WORKING.contains(change.toStatus())) return;
+		locks.acquire(change.clubId());
+		LocalDate today = LocalDate.now(clock);
+		for (var position : positions.findByClubIdAndAccountId(change.clubId(), change.accountId())) {
+			if (position.getRole() != PositionRole.EVENT_CUSTOM || position.getEndOn().isBefore(today)
+				|| position.getRevokedOn() != null && (position.getRevokedOn().isBefore(today) || position.getRevokedOn().isBefore(position.getStartOn()))) continue;
+			finish(position, change.actorId(), change.reason() == null ? "Không còn tư cách thành viên hợp lệ" : change.reason());
+		}
+	}
+
+	@Override
+	@Transactional
+	public void finishIneligibleForPerson(UUID clubId, UUID actorId, UUID eventId, UUID accountId, String reason) {
+		locks.acquire(clubId);
+		for (var position : positions.findByClubIdAndAccountId(clubId, accountId)) {
+			if (!eventId.equals(position.getEventId()) || position.getRevokedAt() != null) continue;
+			var role = roles.findByClubIdAndIdIn(clubId, java.util.List.of(position.getClubRoleId())).stream().findFirst()
+				.orElseThrow(() -> new BusinessException(ErrorCode.ORG_DATA_INCONSISTENT));
+			if (role.getTemplateKey() != null) continue;
+			if (!sources.eligibleAccounts(clubId, position.getScopeType().name(), position.getScopeId()).contains(accountId)) {
+				finish(position, actorId, reason);
+			}
+		}
+	}
+
+	private void finish(PositionAssignment position, UUID actorId, String reason, boolean notify) {
 		var before = queries.response(position, actorId, false);
 		position.finishEvent(LocalDate.now(clock), Instant.now(clock), reason == null || reason.isBlank() ? "Kết thúc chức vụ sự kiện" : reason);
 		positions.saveAndFlush(position);
-		journal.record(position, actorId, "REVOKE_ROLE", LocalDate.now(clock), before, queries.response(position, actorId, false), position.getRevokeReason());
+		var after = queries.response(position, actorId, false);
+		journal.record(position, actorId, "REVOKE_ROLE", LocalDate.now(clock), before, after, position.getRevokeReason());
+		if (notify) journal.notifyChange(position, actorId, "REVOKE_ROLE", LocalDate.now(clock), after);
 	}
 
 	@Override
@@ -114,7 +150,8 @@ class EventPositionService implements EventPositionRecorder {
 		for (var position : positions.findByClubId(clubId)) {
 			if (position.getRole() == kind && scopeId.equals(position.getScopeId()) && position.getRevokedAt() == null) {
 				if (position.getAssignmentSnapshot() == null) snapshots.capture(position, role);
-				finish(position, actorId, finishReason);
+				finish(position, actorId, finishReason, false);
+				finishIneligibleForPerson(clubId, actorId, eventId, position.getAccountId(), "Kết thúc role tùy chỉnh do không còn là Trưởng BTC hoặc nhân sự sự kiện");
 			}
 		}
 		var position = PositionAssignment.assigned(clubId, accountId, role, scopeId, LocalDate.now(clock), null, actorId, null, eventId);

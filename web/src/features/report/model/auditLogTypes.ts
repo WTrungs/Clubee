@@ -15,6 +15,7 @@ export type AuditObjectType =
   | 'ATTENDANCE'
   | 'TERM'
   | 'HANDOVER_ITEM'
+  | 'RECRUITMENT'
 
 /** Một dòng nhật ký (FR-RPT-06): chỉ đọc; tên người làm và mô tả đối tượng chụp lúc ghi (BR-DATA-02). */
 export interface AuditLogEntry {

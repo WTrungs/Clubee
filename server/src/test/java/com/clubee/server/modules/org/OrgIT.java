@@ -197,9 +197,9 @@ class OrgIT {
 		clubAccess.initializeRoles(first);
 		clubAccess.initializeRoles(second);
 		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM org_club_role WHERE club_id = ?", Long.class, first))
-			.isEqualTo(7);
+			.isEqualTo(8);
 		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM org_club_role WHERE club_id = ?", Long.class, second))
-			.isEqualTo(7);
+			.isEqualTo(8);
 		jdbcTemplate.update("UPDATE org_club_role SET name = 'Mới' WHERE club_id = ? AND template_key = 'PRESIDENT'", first);
 		assertThat(jdbcTemplate.queryForObject("SELECT name FROM org_club_role WHERE club_id = ? AND template_key = 'PRESIDENT'", String.class, second))
 			.isEqualTo("Chủ nhiệm");

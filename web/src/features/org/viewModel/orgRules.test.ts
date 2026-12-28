@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest'
 import type { ApiError } from '@/api/apiError'
 import { db } from '@/api/mocks/db'
 import { hasPosition } from '@/api/mocks/mockPermissions'
+import { membershipOf, recordMembershipChange } from '@/api/mocks/mockMembers'
 import { vnDate } from '@/api/mocks/mockTime'
 import { clubRepository } from '@/features/club/model/clubRepository'
 import { memberRepository } from '@/features/member/model/memberRepository'
 import { taskRepository } from '@/features/task/model/taskRepository'
 import { signInAs } from '@/testUtils'
 import { orgRepository } from '../model/orgRepository'
+import { roleRepository } from '../model/roleRepository'
 
 const fail = (promise: Promise<unknown>) => promise.then(() => null).catch((caught: unknown) => caught as ApiError)
 const termOf = (clubId: string) => db.terms.find((term) => term.clubId === clubId && term.status === 'RUNNING')
@@ -23,6 +25,22 @@ const positionId = (userId: string, role: string, scopeId: string) =>
   db.positions.find((position) => position.userId === userId && position.role === role && position.scopeId === scopeId)?.id ?? ''
 
 describe('assigning positions (FR-ORG-02, BR-ORG-01, BR-ORG-03)', () => {
+  it('never restores an event custom assignment after a membership suspension and return', async () => {
+    signInAs('u-anh')
+    const role = await roleRepository.createRole('c-guitar', { name: 'Điều phối', color: 'blue', level: 5, scopeType: 'SUBCOMMITTEE', permissions: ['TASK-01'] })
+    const option = (await orgRepository.assignableRoles('c-guitar')).find((item) => item.roleId === role.id)!
+    const scope = option.scopes![0]!
+    const person = (await orgRepository.candidates('c-guitar', 'EVENT_CUSTOM', scope.scopeId, role.id))[0]!
+    const position = await orgRepository.assign('c-guitar', { role: 'EVENT_CUSTOM', roleId: role.id, userId: person.id, scopeId: scope.scopeId, startOn: vnDate(0), endOn: vnDate(30) })
+    const membership = membershipOf(person.id, 'c-guitar')!
+    const previous = membership.status
+    membership.status = 'ON_LEAVE'
+    recordMembershipChange(membership, { actorId: 'u-anh', fromStatus: previous, toStatus: 'ON_LEAVE', reason: 'Tạm nghỉ thử nghiệm' })
+    membership.status = previous
+    recordMembershipChange(membership, { actorId: 'u-anh', fromStatus: 'ON_LEAVE', toStatus: previous, reason: 'Quay lại thử nghiệm' })
+    expect(db.positions.find((item) => item.id === position.id)?.revokedAt).not.toBeNull()
+    expect(hasPosition(person.id, 'EVENT_CUSTOM', scope.scopeId)).toBe(false)
+  })
   it('offers only official members of that department', async () => {
     signInAs('u-anh')
     expect((await orgRepository.candidates('c-guitar', 'DEPARTMENT_HEAD', 'd-design')).map((candidate) => candidate.id)).toEqual(['u-hieu'])

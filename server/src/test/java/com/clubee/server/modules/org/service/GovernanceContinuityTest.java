@@ -74,6 +74,18 @@ class GovernanceContinuityTest {
 		service().require(club);
 	}
 
+	@Test
+	void finiteRoleWindowCannotLeaveGovernanceGapLaterInTerm() {
+		var role = role("Admin");
+		role.configurePeriod(null, today.plusDays(1));
+		setup(role);
+		when(permissions.findByRoleIdIn(any())).thenReturn(List.of(ClubRolePermission.of(role.getId(), "ORG-06"),
+			ClubRolePermission.of(role.getId(), "ORG-11")));
+		assertThatThrownBy(() -> service().require(club)).isInstanceOf(BusinessException.class)
+			.extracting(error -> ((BusinessException) error).getErrorCode())
+			.isEqualTo(com.clubee.server.common.exception.ErrorCode.LAST_ROLE_ADMIN);
+	}
+
 	private ClubRole role(String name) {
 		var result = ClubRole.custom(club, name, 3, ScopeType.CLUB, "blue", person);
 		ReflectionTestUtils.setField(result, "id", UUID.randomUUID());

@@ -30,7 +30,7 @@ describe('ACC-08 inactivity rules', () => {
   it('requires both permissions in one effective club role', async () => {
     const f = preparePresidencyTransferFixture()
     for (const role of db.roles.filter((item) => item.clubId === f.clubId)) role.permissions = role.permissions.filter((code) => !['ORG-06', 'ORG-11'].includes(code))
-    const role = db.roles.find((item) => item.clubId === f.clubId)
+    const role = db.roles.find((item) => item.clubId === f.clubId && item.scopeType === 'CLUB')
     const position = db.positions.find((item) => item.clubId === f.clubId && item.role === 'PRESIDENT' && item.revokedAt === null)
     if (!role || !position) throw new Error('Missing governance fixture')
     db.roles.push({ ...role, id: 'transfer-edit-role', templateKey: null, permissions: ['ORG-06'] }, { ...role, id: 'transfer-assign-role', templateKey: null, permissions: ['ORG-11'] })

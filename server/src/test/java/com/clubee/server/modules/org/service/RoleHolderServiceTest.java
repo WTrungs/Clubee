@@ -3,6 +3,7 @@ package com.clubee.server.modules.org.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 import com.clubee.server.common.exception.BusinessException;
@@ -119,11 +120,51 @@ class RoleHolderServiceTest {
 		assertThat(service().find(club, List.of(role)).listed()).isEmpty();
 	}
 
+	@Test
+	void expiredRoleKeepsItsListedHolderAndWideningDoesNotResurrectRevokedAssignment() {
+		setup();
+		var role = role(ScopeType.CLUB);
+		var held = position(role, club, today, term.endOn());
+		when(positions.findByClubId(club)).thenReturn(List.of(held));
+		role.configurePeriod(null, today.minusDays(1));
+		var expired = service().find(club, List.of(role));
+		assertThat(expired.listed().get(role.getId())).containsExactly(person);
+		assertThat(expired.effective()).isEmpty();
+		role.configurePeriod(today, today);
+		assertThat(service().find(club, List.of(role)).effective().get(role.getId())).containsExactly(person);
+		held.revoke(today.minusDays(1), Instant.parse("2026-06-01T05:00:00Z"), "Canceled before start");
+		role.configurePeriod(null, null);
+		assertThat(service().find(club, List.of(role)).effective()).isEmpty();
+	}
+
 	private void setup() {
 		when(terms.findCurrent(club)).thenReturn(Optional.of(term));
 		when(memberships.findActiveByClub(club)).thenReturn(List.of(
 			new MembershipView(UUID.randomUUID(), club, person, MemberStatus.ACTIVE, term.startOn())));
 	}
+
+    @Test
+    void judgeRolePeriodAndSourceAreIndependentFromCurrentTermAndKeepListedHolders() {
+        var role = ClubRole.template(club, PositionRole.JUDGE, 5, ScopeType.RECRUITMENT, "violet");
+        ReflectionTestUtils.setField(role, "id", UUID.randomUUID());
+        var scope = UUID.randomUUID();
+        var position = PositionAssignment.judge(club, person, role, scope, today, person);
+        when(positions.findByClubId(club)).thenReturn(List.of(position));
+        when(recruitment.assigned(club, scope, person)).thenReturn(true);
+        when(memberships.findCurrent(club, person)).thenReturn(Optional.of(new MembershipView(UUID.randomUUID(), club, person, MemberStatus.ACTIVE, today)));
+        role.configurePeriod(today.plusDays(1), null);
+        assertThat(service().find(club, List.of(role)).listed().get(role.getId())).containsExactly(person);
+        assertThat(service().find(club, List.of(role)).effective()).isEmpty();
+        role.configurePeriod(null, null);
+        assertThat(service().find(club, List.of(role)).effective().get(role.getId())).containsExactly(person);
+        when(memberships.findCurrent(club, person)).thenReturn(Optional.of(new MembershipView(UUID.randomUUID(), club, person, MemberStatus.LEFT, today)));
+        assertThat(service().find(club, List.of(role)).effective()).isEmpty();
+        lenient().when(memberships.findCurrent(club, person)).thenReturn(Optional.of(new MembershipView(UUID.randomUUID(), club, person, MemberStatus.ACTIVE, today)));
+        position.finishRecruitment(today, Instant.parse("2026-06-01T05:00:00Z"), "Đóng đợt tuyển");
+        role.configurePeriod(null, today.plusDays(10));
+        assertThat(service().find(club, List.of(role)).listed()).isEmpty();
+        assertThat(service().find(club, List.of(role)).effective()).isEmpty();
+    }
 
 	private ClubRole role(ScopeType scope) {
 		var role = ClubRole.custom(club, "Cố vấn", 3, scope, "blue", person);
@@ -137,8 +178,10 @@ class RoleHolderServiceTest {
 		return position;
 	}
 
+	@Mock com.clubee.server.modules.org.api.RecruitmentRoleSource recruitment;
+
 	private RoleHolderService service() {
-		return new RoleHolderService(positions, departments, memberships, terms, events,
+		return new RoleHolderService(positions, departments, memberships, terms, events, recruitment,
 			Clock.fixed(Instant.parse("2026-06-01T05:00:00Z"), ZoneId.of("Asia/Ho_Chi_Minh")));
 	}
 }

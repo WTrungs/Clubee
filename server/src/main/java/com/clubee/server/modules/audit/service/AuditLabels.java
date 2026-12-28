@@ -43,7 +43,8 @@ final class AuditLabels {
 		Map.entry(AuditObjectType.TRANSACTION, "Giao dịch quỹ"), Map.entry(AuditObjectType.ATTENDANCE, "Điểm danh"),
 		Map.entry(AuditObjectType.TERM, "Nhiệm kỳ"), Map.entry(AuditObjectType.HANDOVER_ITEM, "Mục bàn giao"),
 		Map.entry(AuditObjectType.CLUB, "Thông tin CLB"), Map.entry(AuditObjectType.ACCOUNT, "Tài khoản"),
-		Map.entry(AuditObjectType.CONTRIBUTION, "Điểm đóng góp")));
+		Map.entry(AuditObjectType.CONTRIBUTION, "Điểm đóng góp"),
+		Map.entry(AuditObjectType.RECRUITMENT, "Đợt tuyển")));
 
 	private static final Map<String, String> ACTIONS = Map.ofEntries(Map.entry("GRANT_POSITION", "Gán chức vụ"),
 		Map.entry("END_POSITION", "Kết thúc chức vụ"), Map.entry("CHANGE_MEMBER_STATUS", "Đổi trạng thái thành viên"),
@@ -63,7 +64,9 @@ final class AuditLabels {
 		Map.entry("VIEW_ACCOUNT", "Xem thông tin tài khoản"), Map.entry("CHANGE_CLUB_STATUS", "Đổi trạng thái CLB"),
 		Map.entry("EXPORT_MEMBERS", "Xuất danh sách thành viên"), Map.entry("EXPORT_REPORT", "Xuất báo cáo"),
 		Map.entry("EXPORT_ATTENDANCE", "Xuất danh sách điểm danh"),
-		Map.entry("ADJUST_CONTRIBUTION", "Điều chỉnh điểm đóng góp"));
+		Map.entry("ADJUST_CONTRIBUTION", "Điều chỉnh điểm đóng góp"),
+		Map.entry("CREATE_RECRUITMENT", "Mở đợt tuyển"), Map.entry("UPDATE_RECRUITMENT", "Sửa đợt tuyển"),
+		Map.entry("CLOSE_RECRUITMENT", "Đóng đợt tuyển"));
 
 	private static final Map<String, String> FIELDS = Map.ofEntries(Map.entry("status", "Trạng thái"),
 		Map.entry("startOn", "Từ ngày"), Map.entry("endOn", "Đến ngày"), Map.entry("enabled", "Được phép"),

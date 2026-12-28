@@ -1,6 +1,6 @@
 export type PermissionModule = 'CLB' | 'MEM' | 'ORG' | 'TERM' | 'REC' | 'ATT' | 'EVT' | 'TASK' | 'FIN' | 'AST' | 'DOC' | 'NOT' | 'KPI' | 'RPT'
 export type PermissionAction = 'VIEW' | 'CREATE' | 'EDIT' | 'DELETE' | 'APPROVE'
-export type RoleScopeType = 'CLUB' | 'DEPARTMENT' | 'EVENT' | 'SUBCOMMITTEE'
+export type RoleScopeType = 'CLUB' | 'DEPARTMENT' | 'EVENT' | 'SUBCOMMITTEE' | 'RECRUITMENT'
 
 export interface PermissionDefinition {
   code: string
@@ -94,7 +94,7 @@ export const PERMISSIONS: PermissionDefinition[] = [
   p('TERM-05', 'APPROVE', 'Hoàn tất bàn giao', C, ['TERM-04']),
   p('TERM-06', 'APPROVE', 'Hoàn tất thay người không bàn giao', C, ['TERM-04']),
 
-  p('REC-01', 'VIEW', 'Xem đợt tuyển, đơn ứng tuyển', C),
+  p('REC-01', 'VIEW', 'Xem đợt tuyển, đơn ứng tuyển', ['CLUB', 'RECRUITMENT']),
   p('REC-02', 'CREATE', 'Tạo đợt tuyển', C, ['REC-01']),
   p('REC-03', 'EDIT', 'Sửa, đóng đợt tuyển', C, ['REC-01']),
   p('REC-04', 'APPROVE', 'Xét đơn theo vòng', C, ['REC-01']),

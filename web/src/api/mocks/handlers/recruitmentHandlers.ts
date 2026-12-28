@@ -12,6 +12,8 @@ import { REASON_MAX, REASON_MIN } from '@/shared/lib/reasonRules'
 import { ROUND_NOTE_MAX, ROUND_SCORE_MAX, ROUND_SCORE_MIN } from '@/shared/lib/recruitmentRules'
 import { matchesKeyword } from '@/shared/lib/searchText'
 import { db, type DbRecruitment } from '../db'
+import { finishJudgePositions, judgeChangeError, syncJudgePositions } from '../mockRecruitmentPositions'
+import { audit } from '../mockAudit'
 import { dissolvedProblem, isClubDissolved, newActivityBlocked } from '../mockClubStatus'
 import { forbidden, can } from '../mockAccess'
 import { API, currentUser, networkDelay, newId, paginate, problem, writer } from '../mockHttp'
@@ -97,7 +99,12 @@ export const recruitmentHandlers = [
     const { value, errors } = parseRecruitment(clubId, body)
     if (errors.length > 0) return problem(400, 'Thông tin đợt tuyển chưa hợp lệ.', 'VALIDATION', errors)
     const recruitment: DbRecruitment = { id: newId('rec'), clubId, ...value, createdBy: user.value.id, createdAt: nowIso(), finalizedAt: null, responseDays: null, closedAt: null, version: 1 }
+    const requestedJudges = [...recruitment.judgeIds]
+    recruitment.judgeIds = []
+    const judgeError = judgeChangeError(recruitment, user.value.id, requestedJudges)
+    if (judgeError) return judgeError
     db.recruitments.push(recruitment)
+    syncJudgePositions(recruitment, user.value.id, requestedJudges)
     return HttpResponse.json(toRecruitmentDetail(recruitment, user.value.id), { status: 201 })
   }),
 
@@ -120,13 +127,17 @@ export const recruitmentHandlers = [
     if (!user.ok) return user.response
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
-    if (!canManageRecruitment(user.value.id, clubId)) return forbidden(clubId, 'REC-03', 'sửa đợt tuyển')
+    if (isClubDissolved(clubId)) return dissolvedProblem()
+    if (!canManageRecruitment(user.value.id, clubId) && !can(user.value.id, clubId, 'REC-06')) return forbidden(clubId, 'REC-03', 'sửa đợt tuyển')
     const recruitment = findRecruitment(clubId, params.recruitmentId)
     if (!recruitment) return problem(404, 'Không tìm thấy đợt tuyển.', 'RECRUITMENT_NOT_FOUND')
     const body = (await request.json()) as Partial<UpdateRecruitmentRequest>
+    const judgesOnly = Object.keys(body).every((key) => key === 'version' || key === 'judgeIds') && body.judgeIds !== undefined
+    if (judgesOnly && !can(user.value.id, clubId, 'REC-06')) return forbidden(clubId, 'REC-06', 'phân công Giám khảo')
+    if (!judgesOnly && !can(user.value.id, clubId, 'REC-03')) return forbidden(clubId, 'REC-03', 'sửa đợt tuyển')
     if (body.version !== recruitment.version) return problem(409, 'Đợt tuyển vừa được người khác cập nhật. Tải lại để xem thông tin mới nhất.', 'VERSION_CONFLICT')
     const status = recruitmentStatusOf(recruitment)
-    if (status === 'RESULTS' || status === 'CLOSED') return problem(422, 'Đợt tuyển đã chốt kết quả nên không sửa được nữa.', 'RECRUITMENT_FINALIZED')
+    if (status === 'CLOSED' || (status === 'RESULTS' && !judgesOnly)) return problem(422, 'Đợt tuyển đã chốt kết quả nên không sửa được nữa.', 'RECRUITMENT_FINALIZED')
     if (structureLocked(recruitment) && changesStructure(recruitment, body)) {
       return problem(422, 'Đợt tuyển đã mở nên không đổi được giờ mở, các vòng và câu hỏi.', 'RECRUITMENT_STARTED')
     }
@@ -144,6 +155,16 @@ export const recruitmentHandlers = [
     }
     const { value, errors } = parseRecruitment(clubId, merged, recruitment)
     if (errors.length > 0) return problem(400, 'Thông tin đợt tuyển chưa hợp lệ.', 'VALIDATION', errors)
+    const judgeError = judgeChangeError(recruitment, user.value.id, value.judgeIds)
+    if (judgeError) return judgeError
+    const unchanged = Object.entries(value).every(([key, next]) => {
+      const previous = recruitment[key as keyof typeof value]
+      return key === 'judgeIds'
+        ? JSON.stringify([...recruitment.judgeIds].sort()) === JSON.stringify([...value.judgeIds].sort())
+        : JSON.stringify(previous) === JSON.stringify(next)
+    })
+    if (unchanged) return HttpResponse.json(toRecruitmentDetail(recruitment, user.value.id))
+    syncJudgePositions(recruitment, user.value.id, value.judgeIds)
     Object.assign(recruitment, value)
     recruitment.version += 1
     return HttpResponse.json(toRecruitmentDetail(recruitment, user.value.id))
@@ -287,12 +308,38 @@ export const recruitmentHandlers = [
     return HttpResponse.json(toRecruitmentDetail(recruitment, user.value.id))
   }),
 
+  http.post(`${API}/clubs/:clubId/recruitments/:recruitmentId/transitions`, async ({ request, params }) => {
+    await networkDelay()
+    const user = writer(request)
+    if (!user.ok) return user.response
+    const clubId = String(params.clubId)
+    if (!canAccessClub(user.value.id, clubId)) return notMember()
+    if (isClubDissolved(clubId)) return dissolvedProblem()
+    if (!can(user.value.id, clubId, 'REC-03')) return forbidden(clubId, 'REC-03', 'đóng đợt tuyển')
+    const recruitment = findRecruitment(clubId, params.recruitmentId)
+    if (!recruitment) return problem(404, 'Không tìm thấy đợt tuyển.', 'RECRUITMENT_NOT_FOUND')
+    const body = await request.json() as { action?: string; version?: number; reason?: string }
+    if (body.action !== 'EARLY_CLOSE') return problem(400, 'Thao tác chuyển trạng thái không hợp lệ.', 'VALIDATION')
+    if (body.version !== recruitment.version) return problem(409, 'Đợt tuyển vừa được cập nhật. Tải lại để xem bản mới nhất.', 'VERSION_CONFLICT')
+    if (recruitment.closedAt !== null) return problem(422, 'Đợt tuyển đã đóng.', 'INVALID_TRANSITION')
+    const reason = typeof body.reason === 'string' ? body.reason.trim() : ''
+    if (reason.length < REASON_MIN || reason.length > REASON_MAX) return problem(400, 'Nhập lý do từ 5 đến 500 ký tự.', 'VALIDATION', [{ field: 'reason', message: 'Lý do từ 5 đến 500 ký tự.' }])
+    if (db.applications.some((row) => row.clubId === clubId && row.recruitmentId === recruitment.id)) return problem(422, 'Đợt tuyển đã có đơn nên không thể đóng sớm.', 'RECRUITMENT_HAS_APPLICATIONS')
+    const before = { closedAt: recruitment.closedAt, judgeIds: [...recruitment.judgeIds] }
+    finishJudgePositions(recruitment, user.value.id, reason)
+    recruitment.closedAt = nowIso()
+    recruitment.version += 1
+    audit({ actorId: user.value.id, clubId, action: 'EARLY_CLOSE_RECRUITMENT', objectType: 'RECRUITMENT', objectId: recruitment.id, objectLabel: recruitment.name, before, after: { closedAt: recruitment.closedAt }, reason })
+    return HttpResponse.json(toRecruitmentDetail(recruitment, user.value.id))
+  }),
+
   http.post(`${API}/clubs/:clubId/recruitments/:recruitmentId/closure`, async ({ request, params }) => {
     await networkDelay()
     const user = writer(request)
     if (!user.ok) return user.response
     const clubId = String(params.clubId)
     if (!canAccessClub(user.value.id, clubId)) return notMember()
+    if (isClubDissolved(clubId)) return dissolvedProblem()
     if (!can(user.value.id, clubId, 'REC-03')) return forbidden(clubId, 'REC-03', 'đóng đợt tuyển')
     const recruitment = findRecruitment(clubId, params.recruitmentId)
     if (!recruitment) return problem(404, 'Không tìm thấy đợt tuyển.', 'RECRUITMENT_NOT_FOUND')
@@ -301,6 +348,7 @@ export const recruitmentHandlers = [
     if (recruitmentStatusOf(recruitment) !== 'RESULTS') return problem(422, 'Chỉ đóng đợt sau khi đã chốt kết quả.', 'RECRUITMENT_NOT_FINALIZED')
     const waiting = db.applications.filter((application) => application.recruitmentId === recruitment.id && application.status === 'ADMITTED').length
     if (waiting > 0) return problem(422, `Còn ${waiting} người trúng tuyển chưa trả lời.`, 'RESPONSES_PENDING')
+    finishJudgePositions(recruitment, user.value.id, 'Đợt tuyển đã đóng')
     recruitment.closedAt = nowIso()
     recruitment.version += 1
     return HttpResponse.json(toRecruitmentDetail(recruitment, user.value.id))

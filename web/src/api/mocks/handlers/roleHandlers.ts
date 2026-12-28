@@ -9,7 +9,7 @@ import { audit } from '../mockAudit'
 import { API, currentUser, networkDelay, newId, problem, writer } from '../mockHttp'
 import { canAccessClub, personRef } from '../mockMembers'
 import { rolesTarget, notify } from '../mockNotifications'
-import { positionsIn } from '../mockPermissions'
+import { isPositionListed, positionsIn } from '../mockPermissions'
 import {
   activeGroups,
   grantableCodes,
@@ -18,6 +18,7 @@ import {
   invalidPermissions,
   outranksRole,
   roleAdminsRemain,
+  roleScopeInUse,
   roleById,
   roleAdminCodes,
   sortRoles,
@@ -29,7 +30,7 @@ import { nowIso } from '../mockTime'
 
 const NAME_MIN = 2
 const NAME_MAX = 50
-const SCOPE_TYPES: RoleScopeType[] = ['CLUB', 'DEPARTMENT', 'EVENT', 'SUBCOMMITTEE']
+const SCOPE_TYPES: RoleScopeType[] = ['CLUB', 'DEPARTMENT', 'EVENT', 'SUBCOMMITTEE', 'RECRUITMENT']
 const LEVEL_MAX = 9
 
 const notMember = () => problem(403, 'Bạn không phải thành viên của CLB này.', 'NOT_A_MEMBER')
@@ -88,8 +89,14 @@ function permissionErrors(codes: string[], scopeType: RoleScopeType, changed: st
   ]
 }
 
+function periodErrors(body: { validFrom?: string | null; validUntil?: string | null }): FieldError[] {
+  const valid = (value: string | null | undefined) => value == null || (/^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value)
+  if (!valid(body.validFrom) || !valid(body.validUntil) || (body.validFrom && body.validUntil && body.validUntil < body.validFrom)) return [{ field: 'validUntil', message: 'Khoảng ngày hiệu lực role chưa hợp lệ.' }]
+  return []
+}
+
 function snapshot(role: DbRole) {
-  return { name: role.name, color: role.color, level: role.level, scopeType: role.scopeType, permissions: [...role.permissions] }
+  return { name: role.name, color: role.color, level: role.level, scopeType: role.scopeType, validFrom: role.validFrom ?? null, validUntil: role.validUntil ?? null, permissions: [...role.permissions] }
 }
 
 function notifyHolders(role: DbRole, actorId: string, title: string, body?: string) {
@@ -98,6 +105,7 @@ function notifyHolders(role: DbRole, actorId: string, title: string, body?: stri
 }
 
 function scopeNameOf(clubId: string, role: DbRole, scopeId: string): string {
+  if (role.scopeType === 'RECRUITMENT') return db.recruitments.find((row) => row.id === scopeId && row.clubId === clubId)?.name ?? 'Đợt tuyển'
   if (role.scopeType === 'CLUB') return db.clubs.find((club) => club.id === clubId)?.name ?? 'CLB'
   if (role.scopeType === 'DEPARTMENT') return `Ban ${db.departments.find((department) => department.id === scopeId)?.name ?? ''}`.trim()
   if (role.scopeType === 'EVENT') return db.events.find((event) => event.id === scopeId)?.name ?? 'Sự kiện'
@@ -151,10 +159,12 @@ export const roleHandlers = [
     const permissions = codesOf(body.permissions)
     const shapeErrors: FieldError[] = [
       ...nameErrors(name, null, clubRoles(clubId)),
+      ...periodErrors(body),
       ...(!ROLE_COLORS.includes(body.color as RoleColor) ? [{ field: 'color', message: 'Chọn một màu.' }] : []),
       ...(!Number.isInteger(level) || level < 1 || level > LEVEL_MAX ? [{ field: 'level', message: `Cấp là số nguyên từ 1 đến ${LEVEL_MAX}.` }] : []),
       ...(!SCOPE_TYPES.includes(scopeType) ? [{ field: 'scopeType', message: 'Chọn loại phạm vi.' }] : []),
     ]
+    if (scopeType === 'RECRUITMENT') return problem(400, 'Phạm vi đợt tuyển hiện dùng cho mẫu Giám khảo.', 'VALIDATION')
     if (shapeErrors.length > 0) return problem(400, 'Thông tin role chưa hợp lệ.', 'VALIDATION', shapeErrors)
     if (!outranksRole(userId, clubId, 'ORG-05', level)) return levelTooHigh(clubId, userId, 'ORG-05', 'tạo role')
     const errors = permissionErrors(permissions, scopeType, permissions, grantableCodes(userId, clubId))
@@ -163,6 +173,8 @@ export const roleHandlers = [
       id: newId('role'),
       clubId,
       templateKey: null,
+      validFrom: body.validFrom ?? null,
+      validUntil: body.validUntil ?? null,
       name,
       color: body.color as RoleColor,
       level,
@@ -196,26 +208,37 @@ export const roleHandlers = [
     const permissions = codesOf(body.permissions)
     const shapeErrors: FieldError[] = [
       ...nameErrors(name, role.id, clubRoles(clubId)),
+      ...periodErrors(body),
       ...(!ROLE_COLORS.includes(body.color as RoleColor) ? [{ field: 'color', message: 'Chọn một màu.' }] : []),
       ...(!Number.isInteger(level) || level < 1 || level > LEVEL_MAX ? [{ field: 'level', message: `Cấp là số nguyên từ 1 đến ${LEVEL_MAX}.` }] : []),
     ]
     if (shapeErrors.length > 0) return problem(400, 'Thông tin role chưa hợp lệ.', 'VALIDATION', shapeErrors)
+    const nextScope = body.scopeType ?? role.scopeType
+    const scopeChanged = nextScope !== role.scopeType
+    const periodChanged = (body.validFrom ?? null) !== (role.validFrom ?? null) || (body.validUntil ?? null) !== (role.validUntil ?? null)
+    if (!SCOPE_TYPES.includes(nextScope)) return problem(400, 'Chọn loại phạm vi hợp lệ.', 'VALIDATION')
+    if (scopeChanged && nextScope === 'RECRUITMENT') return problem(400, 'Phạm vi đợt tuyển chỉ dành cho role Giám khảo mẫu.', 'VALIDATION')
     const own = heldBy(userId, role)
     const removed = role.permissions.filter((code) => !permissions.includes(code))
     const added = permissions.filter((code) => !role.permissions.includes(code))
-    if (own && (removed.length > 0 || level !== role.level)) {
-      return problem(403, 'Đây là role bạn đang giữ: chỉ được thêm quyền, không tắt quyền và không đổi cấp (BR-ACL-07).', 'OWN_ROLE')
+    if ((own && (removed.length > 0 || level !== role.level)) || ((scopeChanged || periodChanged) && db.positions.some((position) => position.roleId === role.id && position.userId === userId && isPositionListed(position)))) {
+      return problem(403, 'Đây là role bạn đang giữ: chỉ được thêm quyền, không tắt quyền, đổi cấp, phạm vi hoặc thời hạn (BR-ACL-07).', 'OWN_ROLE')
     }
+    if (scopeChanged && (role.templateKey !== null || roleScopeInUse(role))) return problem(422, 'Role mẫu hoặc role còn chức vụ không đổi được phạm vi.', 'ROLE_IN_USE')
     if (level !== role.level && !outranksRole(userId, clubId, 'ORG-06', level)) return levelTooHigh(clubId, userId, 'ORG-06', 'chuyển role sang cấp')
-    const errors = permissionErrors(permissions, role.scopeType, [...added, ...removed], grantableCodes(userId, clubId))
+    const errors = permissionErrors(permissions, nextScope, scopeChanged || periodChanged ? permissions : [...added, ...removed], grantableCodes(userId, clubId))
     if (errors.length > 0) return problem(400, 'Danh sách quyền chưa hợp lệ.', 'VALIDATION', errors)
     if (!roleAdminsRemain(clubId, role.id, permissions)) {
       return problem(422, `CLB phải luôn còn người giữ role có cả ${roleAdminCodes.join(' và ')} (Sửa role và Gán chức vụ, BR-ORG-02).`, 'LAST_ROLE_ADMIN')
     }
     const before = snapshot(role)
-    Object.assign(role, { name, color: body.color as RoleColor, level, permissions: withDependencies(permissions), version: role.version + 1 })
+    Object.assign(role, { name, color: body.color as RoleColor, level, scopeType: nextScope, validFrom: body.validFrom ?? null, validUntil: body.validUntil ?? null, permissions: withDependencies(permissions), version: role.version + 1 })
+    if (!roleAdminsRemain(clubId, role.id, permissions)) {
+      Object.assign(role, before, { version: role.version - 1 })
+      return problem(422, 'CLB phải luôn còn người có quyền quản trị role.', 'LAST_ROLE_ADMIN')
+    }
     audit({ actorId: userId, clubId, action: 'UPDATE_ROLE', objectType: 'ROLE', objectId: role.id, objectLabel: role.name, before, after: snapshot(role), reason: null })
-    if (added.length > 0 || removed.length > 0 || level !== before.level) {
+    if (added.length > 0 || removed.length > 0 || level !== before.level || scopeChanged || periodChanged) {
       notifyHolders(role, userId, `Role ${role.name} của bạn vừa được sửa`, [added.length > 0 ? `Thêm ${added.length} quyền` : '', removed.length > 0 ? `bỏ ${removed.length} quyền` : '', level !== before.level ? `cấp ${before.level} → ${level}` : ''].filter(Boolean).join(', '))
     }
     return HttpResponse.json(toRoleView(role, userId))

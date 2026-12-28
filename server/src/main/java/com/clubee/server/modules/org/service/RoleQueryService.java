@@ -36,6 +36,8 @@ public class RoleQueryService {
 	private final ClubRolePermissionRepository permissions;
 	private final ClubPermissionQuery permissionQuery;
 	private final RoleHolderService holders;
+	private final com.clubee.server.modules.org.repository.PositionAssignmentRepository positions;
+	private final java.time.Clock clock;
 	private final AccountDirectory accounts;
 
 	@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -60,6 +62,8 @@ public class RoleQueryService {
 		var codes = visible.isEmpty() ? Map.<UUID, List<ClubRolePermission>>of()
 			: permissions.findByRoleIdIn(visible.stream().map(ClubRole::getId).toList()).stream()
 				.collect(Collectors.groupingBy(ClubRolePermission::getRoleId));
+		var assignments = positions.findByClubId(clubId);
+		var today = java.time.LocalDate.now(clock);
 		var creators = accounts.namesOf(visible.stream().map(ClubRole::getCreatedBy)
 			.filter(java.util.Objects::nonNull).distinct().toList());
 		Collator collator = Collator.getInstance(Locale.forLanguageTag("vi-VN"));
@@ -77,7 +81,10 @@ public class RoleQueryService {
 					codes.getOrDefault(role.getId(), List.of()).stream().map(ClubRolePermission::getPermissionCode)
 						.sorted().toList(), count, mine,
 					role.getCreatedBy() == null ? null : creators.get(role.getCreatedBy()), role.getCreatedAt(),
-					List.copyOf(actions), role.getVersion());
+					List.copyOf(actions), role.getVersion(), role.getValidFrom(), role.getValidUntil(),
+					role.getTemplateKey() == null && !mine && count == 0
+						&& !RoleScopePolicy.hasPendingAssignment(assignments, role.getId(), today),
+					!held.listed().getOrDefault(role.getId(), Set.of()).contains(actorId));
 			}).toList();
 		var present = activeRoles.stream().map(ClubRole::getTemplateKey).collect(Collectors.toSet());
 		var missing = RoleTemplates.ALL.stream().filter(template -> !present.contains(template.key())

@@ -407,7 +407,8 @@
     "label": "Xem đợt tuyển, đơn ứng tuyển",
     "dependsOn": [],
     "scopes": [
-      "CLUB"
+      "CLUB",
+      "RECRUITMENT"
     ]
   },
   {

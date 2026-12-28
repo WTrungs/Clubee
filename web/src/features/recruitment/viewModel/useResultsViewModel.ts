@@ -2,6 +2,10 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { ApiError, getErrorMessage, isConflict, isForbidden } from '@/api/apiError'
+import { sessionQueryKey } from '@/api/queryClient'
+import { clubQueryKeys } from '@/features/club/viewModel/useClubDetail'
+import { orgQueryKeys } from '@/features/org/viewModel/orgQueryKeys'
+import { roleQueryKeys } from '@/features/org/viewModel/roleQueryKeys'
 import { RESPONSE_DAYS_MAX, RESPONSE_DAYS_MIN } from '@/shared/lib/recruitmentRules'
 import { recruitmentRepository } from '../model/recruitmentRepository'
 import type { FinalDecision, ProposalRow, RecruitmentDetail } from '../model/recruitmentTypes'
@@ -196,7 +200,7 @@ export function useResultActionsViewModel(clubId: string, recruitment: Recruitme
     mutationFn: () => recruitmentRepository.close(clubId, recruitment.id, recruitment.version),
     meta: { silentError: true },
     onSuccess: async () => {
-      await refresh()
+      await Promise.all([refresh(), queryClient.invalidateQueries({ queryKey: roleQueryKeys.all }), queryClient.invalidateQueries({ queryKey: orgQueryKeys.all }), queryClient.invalidateQueries({ queryKey: clubQueryKeys.detail(clubId) }), queryClient.invalidateQueries({ queryKey: sessionQueryKey })])
       toast.success('Đã đóng đợt tuyển.')
       setCloseOpen(false)
     },
@@ -216,7 +220,7 @@ export function useResultActionsViewModel(clubId: string, recruitment: Recruitme
     closeOpen,
     openClose: () => setCloseOpen(true),
     dismissClose: () => !close.isPending && setCloseOpen(false),
-    confirmClose: () => close.mutate(),
+    confirmClose: () => { if (!close.isPending) close.mutate() },
     closing: close.isPending,
   }
 }

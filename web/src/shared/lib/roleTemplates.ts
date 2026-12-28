@@ -1,6 +1,6 @@
 import type { RoleScopeType } from './permissionCatalog'
 
-export type RoleTemplateKey = 'PRESIDENT' | 'VICE_PRESIDENT' | 'TREASURER' | 'DEPARTMENT_HEAD' | 'DEPARTMENT_VICE_HEAD' | 'EVENT_LEAD' | 'SUBCOMMITTEE_LEAD'
+export type RoleTemplateKey = 'PRESIDENT' | 'VICE_PRESIDENT' | 'TREASURER' | 'DEPARTMENT_HEAD' | 'DEPARTMENT_VICE_HEAD' | 'EVENT_LEAD' | 'SUBCOMMITTEE_LEAD' | 'JUDGE'
 export type RoleColor = 'navy' | 'blue' | 'teal' | 'green' | 'amber' | 'orange' | 'rose' | 'violet' | 'slate'
 
 export const ROLE_COLORS: RoleColor[] = ['navy', 'blue', 'teal', 'green', 'amber', 'orange', 'rose', 'violet', 'slate']
@@ -49,6 +49,7 @@ const LEDGER = ['FIN-02', 'FIN-03', 'FIN-05', 'FIN-09', 'FIN-10', 'FIN-11', 'FIN
 const DEPARTMENT_LEAD = ['MEM-01', 'MEM-04', ...range('TASK', 1, 7), ...range('ATT', 1, 8), 'NOT-01', 'NOT-02', 'DOC-01', 'DOC-02', 'DOC-03', 'FIN-01', 'FIN-07', 'RPT-02']
 
 export const ROLE_TEMPLATES: RoleTemplate[] = [
+  { key: 'JUDGE', name: 'Giám khảo', level: 5, scopeType: 'RECRUITMENT', color: 'violet', permissions: ['REC-01'] },
   { key: 'PRESIDENT', name: 'Chủ nhiệm', level: 1, scopeType: 'CLUB', color: 'navy', permissions: [...BOARD_COMMON, ...ROLE_ADMIN] },
   { key: 'VICE_PRESIDENT', name: 'Phó chủ nhiệm', level: 2, scopeType: 'CLUB', color: 'blue', permissions: [...BOARD_COMMON, ...ROLE_ADMIN] },
   { key: 'TREASURER', name: 'Thủ quỹ', level: 2, scopeType: 'CLUB', color: 'green', permissions: [...BOARD_COMMON, ...LEDGER] },

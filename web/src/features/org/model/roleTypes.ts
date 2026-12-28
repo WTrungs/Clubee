@@ -12,6 +12,10 @@ export interface RoleView {
   color: RoleColor
   level: number
   scopeType: RoleScopeType
+  validFrom?: string | null
+  validUntil?: string | null
+  scopeEditable?: boolean
+  periodEditable?: boolean
   templateKey: RoleTemplateKey | null
   permissions: string[]
   holderCount: number
@@ -40,6 +44,8 @@ export interface RoleList {
 }
 
 export interface RoleRequest {
+  validFrom?: string | null
+  validUntil?: string | null
   name: string
   color: RoleColor
   level: number
@@ -48,6 +54,7 @@ export interface RoleRequest {
 }
 
 export interface UpdateRoleRequest extends Omit<RoleRequest, 'scopeType'> {
+  scopeType?: RoleScopeType
   version: number
 }
 

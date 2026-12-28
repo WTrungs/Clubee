@@ -67,7 +67,10 @@ class GovernanceContinuity {
 			if (!codes.getOrDefault(role.getId(), Set.of()).containsAll(ADMINISTRATION)) continue;
 			LocalDate end = position.getRevokedOn() != null ? position.getRevokedOn() : position.getEndOn();
 			if (position.getRevokedOn() == null && end.equals(term.endOn())) end = LocalDate.MAX;
-			intervals.add(new Interval(position.getStartOn(), end));
+			LocalDate start = position.getStartOn();
+			if (role.getValidFrom() != null && role.getValidFrom().isAfter(start)) start = role.getValidFrom();
+			if (role.getValidUntil() != null && role.getValidUntil().isBefore(end)) end = role.getValidUntil();
+			if (!end.isBefore(start)) intervals.add(new Interval(start, end));
 		}
 		LocalDate through = today.isAfter(term.endOn()) ? LocalDate.MAX : term.endOn();
 		if (!covers(intervals, today, through)) throw new BusinessException(ErrorCode.LAST_ROLE_ADMIN);

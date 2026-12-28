@@ -309,6 +309,34 @@ class ClubAccessServiceTest {
 	}
 
 	@Test
+	void roleOutsideItsPeriodGivesNoAccess() {
+		PositionAssignment position = president(TERM_START, TERM_END);
+		givenPositions(position);
+		givenMember(MemberStatus.ACTIVE);
+		givenCurrentTerm();
+		ClubRole expired = activeRole(position.getClubRoleId());
+		expired.configurePeriod(null, TERM_START);
+		when(clubRoles.findByClubIdAndArchivedAtIsNull(CLUB_ID)).thenReturn(List.of(expired));
+
+		assertThat(serviceOn(TERM_START).accessOf(CLUB_ID, ACCOUNT_ID).roles()).containsExactly(PositionRole.PRESIDENT);
+		assertThat(serviceOn(TERM_START.plusDays(1)).accessOf(CLUB_ID, ACCOUNT_ID)).isEqualTo(AccessView.NONE);
+	}
+
+	@Test
+	void judgeIsListedOnlyForAnActiveMemberWithoutReadingOtherHolders() {
+		ClubRole role = ClubRole.template(CLUB_ID, PositionRole.JUDGE, 5, ScopeType.RECRUITMENT, "violet");
+		ReflectionTestUtils.setField(role, "id", UUID.randomUUID());
+		givenPositions(PositionAssignment.judge(CLUB_ID, ACCOUNT_ID, role, UUID.randomUUID(), TERM_START, ACCOUNT_ID));
+		givenMember(MemberStatus.ACTIVE);
+		givenCurrentTerm();
+
+		assertThat(serviceOn(TERM_START).accessOf(CLUB_ID, ACCOUNT_ID).roles()).containsExactly(PositionRole.JUDGE);
+		givenMember(MemberStatus.ON_LEAVE);
+		assertThat(serviceOn(TERM_START).accessOf(CLUB_ID, ACCOUNT_ID)).isEqualTo(AccessView.NONE);
+		verifyNoInteractions(holders);
+	}
+
+	@Test
 	void positionExpiresWhenThereIsNoCurrentTerm() {
 		givenPositions(president(TERM_START, TERM_END));
 		givenMember(MemberStatus.ACTIVE);
@@ -386,6 +414,8 @@ class ClubAccessServiceTest {
 
 	private void givenPositions(PositionAssignment... positions) {
 		fixturePositions = List.of(positions);
+		org.mockito.Mockito.lenient().when(clubRoles.findByClubIdAndArchivedAtIsNull(CLUB_ID)).thenReturn(fixturePositions.stream()
+			.map(PositionAssignment::getClubRoleId).distinct().map(ClubAccessServiceTest::activeRole).toList());
 		when(positionRepository.findByClubIdAndAccountId(CLUB_ID, ACCOUNT_ID))
 			.thenReturn(List.of(positions));
 	}
@@ -407,6 +437,12 @@ class ClubAccessServiceTest {
 	private static ClubRole customRole(String name, ScopeType scope) {
 		ClubRole role = ClubRole.custom(CLUB_ID, name, 3, scope, "blue", ACCOUNT_ID);
 		ReflectionTestUtils.setField(role, "id", UUID.randomUUID());
+		return role;
+	}
+
+	private static ClubRole activeRole(UUID id) {
+		ClubRole role = ClubRole.custom(CLUB_ID, "Role", 3, ScopeType.CLUB, "blue", ACCOUNT_ID);
+		ReflectionTestUtils.setField(role, "id", id);
 		return role;
 	}
 

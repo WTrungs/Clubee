@@ -8,6 +8,9 @@ import { toast } from 'sonner'
 import { ApiError, getErrorMessage, isConflict, isForbidden } from '@/api/apiError'
 import { useCurrentClub } from '@/features/club/viewModel/clubContext'
 import { orgRepository } from '@/features/org/model/orgRepository'
+import { roleQueryKeys } from '@/features/org/viewModel/roleQueryKeys'
+import { clubQueryKeys } from '@/features/club/viewModel/useClubDetail'
+import { sessionQueryKey } from '@/api/queryClient'
 import { orgQueryKeys } from '@/features/org/viewModel/orgQueryKeys'
 import { recruitmentRepository } from '../model/recruitmentRepository'
 import type { RecruitmentDetail, UpdateRecruitmentRequest } from '../model/recruitmentTypes'
@@ -57,6 +60,29 @@ export function useRecruitmentDetailViewModel() {
   const { recruitmentId = '' } = useParams()
   const [searchParams, setSearchParams] = useQueryParams()
   const [editOpen, setEditOpen] = useState(false)
+  const [closeOpen, setCloseOpen] = useState(false)
+  const [closeConflicted, setCloseConflicted] = useState(false)
+  const [closeReloading, setCloseReloading] = useState(false)
+  const queryClient = useQueryClient()
+  const closeMutation = useMutation({
+    mutationFn: (reason: string) => recruitmentRepository.earlyClose(clubId, recruitmentId, detail.data!.version, reason),
+    meta: { silentError: true },
+    onSuccess: async () => {
+      setCloseOpen(false)
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: recruitmentQueryKeys.all }),
+        queryClient.invalidateQueries({ queryKey: roleQueryKeys.all }),
+        queryClient.invalidateQueries({ queryKey: orgQueryKeys.all }),
+        queryClient.invalidateQueries({ queryKey: clubQueryKeys.detail(clubId) }),
+        queryClient.invalidateQueries({ queryKey: sessionQueryKey }),
+      ])
+      toast.success('Đã đóng đợt tuyển và kết thúc quyền Giám khảo.')
+    },
+    onError: (error) => {
+      toast.error(getErrorMessage(error))
+      if (isConflict(error)) setCloseConflicted(true)
+    },
+  })
   const detail = useQuery({ queryKey: recruitmentQueryKeys.detail(clubId, recruitmentId), queryFn: () => recruitmentRepository.get(clubId, recruitmentId) })
   const canViewApplications = detail.data?.allowedActions.includes('VIEW_APPLICATIONS') ?? false
   const boardTabs = [
@@ -78,7 +104,23 @@ export function useRecruitmentDetailViewModel() {
     loading: detail.isPending,
     error: detail.error,
     refetch: () => void detail.refetch(),
-    canEdit: detail.data?.allowedActions.includes('EDIT') ?? false,
+    canEdit: detail.data?.allowedActions.some((action) => action === 'EDIT' || action === 'ASSIGN_JUDGES') ?? false,
+    canEarlyClose: detail.data?.allowedActions.includes('EARLY_CLOSE') ?? false,
+    closeOpen,
+    setCloseOpen: (open: boolean) => { setCloseOpen(open); if (!open) setCloseConflicted(false) },
+    closePending: closeMutation.isPending || closeReloading,
+    closeConflicted,
+    reloadClose: async () => {
+      if (closeReloading) return
+      setCloseReloading(true)
+      try {
+        const latest = await detail.refetch({ throwOnError: true })
+        if (latest.data?.allowedActions.includes('EARLY_CLOSE')) setCloseConflicted(false)
+        else toast.error('Đợt tuyển không còn đủ điều kiện đóng sớm.')
+      } catch (error) { toast.error(getErrorMessage(error)) }
+      finally { setCloseReloading(false) }
+    },
+    earlyClose: (reason: string) => { if (!closeConflicted && !closeMutation.isPending && !closeReloading) closeMutation.mutate(reason) },
     editOpen,
     openEdit: () => setEditOpen(true),
     closeEdit: () => setEditOpen(false),
@@ -86,18 +128,23 @@ export function useRecruitmentDetailViewModel() {
 }
 
 /** FR-REC-01: mở hoặc sửa đợt tuyển; sau giờ mở chỉ gửi phần còn sửa được (tên, mô tả, giờ đóng, chỉ tiêu, giám khảo). */
-export function useRecruitmentFormViewModel(editing: RecruitmentDetail | null, onDone: () => void) {
-  const { clubId } = useCurrentClub()
+export function useRecruitmentFormViewModel(initialEditing: RecruitmentDetail | null, onDone: () => void) {
+  const [editing, setEditing] = useState(initialEditing)
+  const [conflicted, setConflicted] = useState(false)
+  const [reloading, setReloading] = useState(false)
+  const { clubId, club } = useCurrentClub()
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const locked = editing?.structureLocked ?? false
+  const metadataReadOnly = editing !== null && !editing.allowedActions.includes('EDIT')
+  const canAssignJudges = editing ? editing.allowedActions.includes('ASSIGN_JUDGES') : club.allowedActions.includes('ASSIGN_RECRUITMENT_JUDGES')
   const form = useForm<RecruitmentFormValues>({ resolver: zodResolver(recruitmentFormSchema), defaultValues: toRecruitmentFormValues(editing) })
   const quotas = useFieldArray({ control: form.control, name: 'quotas' })
   const rounds = useFieldArray({ control: form.control, name: 'rounds' })
   const questions = useFieldArray({ control: form.control, name: 'questions' })
   const criteria = useFieldArray({ control: form.control, name: 'criteria' })
   const departments = useQuery({ queryKey: orgQueryKeys.departments(clubId, 'ACTIVE'), queryFn: () => orgRepository.departments(clubId, 'ACTIVE') })
-  const judges = useQuery({ queryKey: recruitmentQueryKeys.judges(clubId), queryFn: () => recruitmentRepository.judgeCandidates(clubId) })
+  const judges = useQuery({ queryKey: recruitmentQueryKeys.judges(clubId), queryFn: () => recruitmentRepository.judgeCandidates(clubId), enabled: canAssignJudges })
   const [fieldErrorsApplied, setFieldErrorsApplied] = useState(false)
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: recruitmentQueryKeys.all })
@@ -105,6 +152,7 @@ export function useRecruitmentFormViewModel(editing: RecruitmentDetail | null, o
     mutationFn: (values: RecruitmentFormValues) => {
       const request = toRecruitmentRequest(values)
       if (!editing) return recruitmentRepository.create(clubId, request)
+      if (metadataReadOnly) return recruitmentRepository.update(clubId, editing.id, { judgeIds: request.judgeIds, version: editing.version })
       const update: UpdateRecruitmentRequest = locked
         ? { name: request.name, description: request.description, closesAt: request.closesAt, quotas: request.quotas, judgeIds: request.judgeIds, version: editing.version }
         : { ...request, version: editing.version }
@@ -116,13 +164,18 @@ export function useRecruitmentFormViewModel(editing: RecruitmentDetail | null, o
     onMutate: () => setFieldErrorsApplied(false),
     onSuccess: async (saved) => {
       await refresh()
+      await Promise.all([queryClient.invalidateQueries({ queryKey: roleQueryKeys.all }), queryClient.invalidateQueries({ queryKey: orgQueryKeys.all }), queryClient.invalidateQueries({ queryKey: clubQueryKeys.detail(clubId) }), queryClient.invalidateQueries({ queryKey: sessionQueryKey })])
       toast.success(editing ? `Đã lưu ${saved.name}.` : `Đã mở đợt tuyển ${saved.name}.`)
       onDone()
       if (!editing) void navigate(recruitmentPath(clubId, saved.id))
     },
     onError: (error) => {
-      // Đợt vừa đổi ở nơi khác (409), đã mở hoặc đã chốt (422), mất quyền (403): báo, đóng và tải lại.
-      if (isConflict(error) || isForbidden(error) || (error instanceof ApiError && error.status === 422)) {
+      if (isConflict(error)) {
+        setConflicted(true)
+        toast.error('Dữ liệu đã thay đổi. Bản nháp của bạn vẫn được giữ; tải lại để lấy phiên bản mới nhất.')
+        return
+      }
+      if (isForbidden(error) || (error instanceof ApiError && error.status === 422)) {
         toast.error(getErrorMessage(error))
         void refresh()
         onDone()
@@ -134,11 +187,33 @@ export function useRecruitmentFormViewModel(editing: RecruitmentDetail | null, o
     },
   })
 
+  const reloadCurrent = async () => {
+    if (!editing || reloading) return
+    setReloading(true)
+    try {
+      const latest = await queryClient.fetchQuery({
+        queryKey: recruitmentQueryKeys.detail(clubId, editing.id),
+        queryFn: () => recruitmentRepository.get(clubId, editing.id),
+        staleTime: 0,
+      })
+      form.reset(toRecruitmentFormValues(latest))
+      setEditing(latest)
+      setConflicted(false)
+      mutation.reset()
+    } catch (error) {
+      toast.error(getErrorMessage(error))
+    } finally {
+      setReloading(false)
+    }
+  }
+
   const error = mutation.error
   return {
     form,
     editing: editing !== null,
     locked,
+    metadataReadOnly,
+    canAssignJudges,
     criteriaLocked: editing?.criteriaLocked ?? false,
     quotas,
     rounds,
@@ -154,12 +229,14 @@ export function useRecruitmentFormViewModel(editing: RecruitmentDetail | null, o
     judgeOptions: [
       ...(judges.data ?? []).map((candidate) => ({ ...candidate, note: null as string | null })),
       ...(editing?.judges ?? [])
-        .filter((judge) => judges.data !== undefined && !judges.data.some((candidate) => candidate.id === judge.id))
-        .map((judge) => ({ id: judge.id, fullName: judge.fullName, departmentName: null, note: 'Không còn là thành viên Chính thức' })),
+        .filter((judge) => (!canAssignJudges || judges.data !== undefined) && !judges.data?.some((candidate) => candidate.id === judge.id))
+        .map((judge) => ({ id: judge.id, fullName: judge.fullName, departmentName: null, note: canAssignJudges ? 'Không còn là thành viên Chính thức' : null })),
     ],
     optionsError: departments.error ?? judges.error,
-    submit: form.handleSubmit((values) => mutation.mutate(values)),
-    pending: mutation.isPending,
+    submit: form.handleSubmit((values) => { if (!conflicted && !mutation.isPending && !reloading) mutation.mutate(values) }),
+    conflicted,
+    reloadCurrent,
+    pending: mutation.isPending || reloading,
     errorMessage: error && !(fieldErrorsApplied && error instanceof ApiError) ? getErrorMessage(error) : null,
   }
 }

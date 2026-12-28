@@ -11,6 +11,7 @@ import com.clubee.server.modules.org.repository.ClubRoleRepository;
 import com.clubee.server.modules.org.repository.ClubRolePermissionRepository;
 import com.clubee.server.modules.org.api.AuditEntry;
 import com.clubee.server.modules.org.api.AuditLog;
+import com.clubee.server.modules.org.api.OrgRoleChanged;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validator;
 import java.text.Collator;
@@ -25,6 +26,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -36,6 +38,7 @@ public class RoleLifecycleService {
 	private final ClubRoleRepository roles;
 	private final ClubRolePermissionRepository permissions;
 	private final RoleHolderService holders;
+	private final com.clubee.server.modules.org.repository.PositionAssignmentRepository positions;
 	private final RoleQueryService queries;
 	private final PermissionCatalog catalog;
 	private final GovernanceContinuity governance;
@@ -43,6 +46,7 @@ public class RoleLifecycleService {
 	private final JsonMapper json;
 	private final Validator validator;
 	private final Clock clock;
+	private final ApplicationEventPublisher events;
 
 	@Transactional
 	public RoleResponse update(UUID clubId, UUID actorId, UUID roleId, UpdateRoleRequest request) {
@@ -54,27 +58,42 @@ public class RoleLifecycleService {
 		var violations = validator.validate(request);
 		if (!violations.isEmpty()) throw new ConstraintViolationException(violations);
 		uniqueName(clubId, roleId, request.name());
+		RolePeriod.validate(request.validFrom(), request.validUntil());
+		var scope = request.scopeType() == null ? role.getScopeType() : com.clubee.server.modules.org.entity.ScopeType.valueOf(request.scopeType());
+		boolean scopeChanged = scope != role.getScopeType();
+		if (scopeChanged && scope == com.clubee.server.modules.org.entity.ScopeType.RECRUITMENT) throw new BusinessException(ErrorCode.VALIDATION).withFieldError("scopeType", "validation.role.recruitmentScope");
+		boolean periodChanged = !java.util.Objects.equals(role.getValidFrom(), request.validFrom())
+			|| !java.util.Objects.equals(role.getValidUntil(), request.validUntil());
 		Set<String> old = codes(roleId);
 		Set<String> requested = Set.copyOf(request.permissions());
 		var held = holders.find(clubId, roles.findByClubIdAndArchivedAtIsNull(clubId));
+		if ((scopeChanged || periodChanged) && held.listed().getOrDefault(roleId, Set.of()).contains(actorId)) throw new BusinessException(ErrorCode.OWN_ROLE);
 		boolean mine = held.effective().getOrDefault(roleId, Set.of()).contains(actorId);
-		if (mine && (!requested.containsAll(old) || request.level() != role.getLevel())) throw new BusinessException(ErrorCode.OWN_ROLE);
+		if (mine && (!requested.containsAll(old) || request.level() != role.getLevel() || scopeChanged || periodChanged)) throw new BusinessException(ErrorCode.OWN_ROLE);
+		if (scopeChanged && (role.getTemplateKey() != null || !held.listed().getOrDefault(roleId, Set.of()).isEmpty()
+			|| RoleScopePolicy.hasPendingAssignment(positions.findByClubId(clubId), roleId, java.time.LocalDate.now(clock)))) {
+			throw new BusinessException(ErrorCode.ROLE_IN_USE);
+		}
 		authority.requireLower(request.level(), level);
 		Set<String> changed = new HashSet<>(old);
 		changed.addAll(requested);
 		Set<String> unchanged = new HashSet<>(old);
 		unchanged.retainAll(requested);
 		changed.removeAll(unchanged);
-		if (!catalog.validate(requested, role.getScopeType()).valid()
-				|| !grants.roleIdsByPermission().keySet().containsAll(changed)) {
+		if (!catalog.validate(requested, scope).valid()
+				|| !grants.roleIdsByPermission().keySet().containsAll(scopeChanged || periodChanged ? requested : changed)) {
 			throw new BusinessException(ErrorCode.VALIDATION).withFieldError("permissions", "validation.role.permissions");
 		}
 		String before = snapshot(role);
 		role.change(request.name(), request.color(), request.level());
+		role.changeScope(scope);
+		role.configurePeriod(request.validFrom(), request.validUntil());
 		replacePermissions(roleId, requested);
 		roles.saveAndFlush(role);
 		governance.require(clubId);
 		audit.record(new AuditEntry(clubId, actorId, "UPDATE_ROLE", "ROLE", roleId, null, before, snapshot(role)));
+		events.publishEvent(new OrgRoleChanged(clubId, actorId, roleId, role.getName(),
+			List.copyOf(held.listed().getOrDefault(roleId, Set.of()))));
 		return queries.list(clubId, actorId).roles().stream().filter(item -> item.id().equals(roleId)).findFirst().orElseThrow();
 	}
 
@@ -130,7 +149,8 @@ public class RoleLifecycleService {
 
 	private String snapshot(ClubRole role) {
 		return json.writeValueAsString(Map.of("name", role.getName(), "color", role.getColor(), "level", role.getLevel(),
-			"scopeType", role.getScopeType(), "permissions", codes(role.getId()).stream().sorted().toList()));
+			"scopeType", role.getScopeType(), "permissions", codes(role.getId()).stream().sorted().toList(),
+			"validFrom", java.util.Objects.toString(role.getValidFrom(), ""), "validUntil", java.util.Objects.toString(role.getValidUntil(), "")));
 	}
 
 	private void uniqueName(UUID clubId, UUID except, String name) {

@@ -8,6 +8,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Objects;
 import java.util.UUID;
 import lombok.AccessLevel;
@@ -48,6 +49,28 @@ public class ClubRole extends BaseEntity {
 
 	@Column(name = "configuration_revision", nullable = false)
 	private long configurationRevision;
+
+	@Column(name = "valid_from")
+	private LocalDate validFrom;
+
+	@Column(name = "valid_until")
+	private LocalDate validUntil;
+
+	public boolean effectiveOn(LocalDate day) {
+		return archivedAt == null && (validFrom == null || !day.isBefore(validFrom))
+			&& (validUntil == null || !day.isAfter(validUntil));
+	}
+
+	public void configurePeriod(LocalDate from, LocalDate until) {
+		if (from != null && until != null && until.isBefore(from)) throw new IllegalArgumentException("Invalid role period");
+		validFrom = from;
+		validUntil = until;
+	}
+
+	public void changeScope(ScopeType scope) {
+		if (templateKey != null && scope != scopeType) throw new IllegalArgumentException("Template scope cannot change");
+		scopeType = Objects.requireNonNull(scope);
+	}
 
 	public static ClubRole template(UUID clubId, PositionRole key, int level, ScopeType scope, String color) {
 		ClubRole role = new ClubRole();

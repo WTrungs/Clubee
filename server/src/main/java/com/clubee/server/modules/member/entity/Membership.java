@@ -110,6 +110,16 @@ public class Membership extends BaseEntity {
 		this.mainDepartmentId = departmentId;
 	}
 
+	public void putOnLeave() {
+		if (status != MemberStatus.ACTIVE) throw new IllegalStateException("Membership is not active");
+		status = MemberStatus.ON_LEAVE;
+	}
+
+	public void returnToActive() {
+		if (status != MemberStatus.ON_LEAVE) throw new IllegalStateException("Membership is not on leave");
+		status = MemberStatus.ACTIVE;
+	}
+
 	public void backdateJoinedOn(LocalDate joinedOn) {
 		this.joinedOn = joinedOn;
 		this.requestedAt = startOf(joinedOn);

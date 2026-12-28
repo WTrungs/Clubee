@@ -5,7 +5,7 @@ import type { MembershipExit } from '@/features/member/model/memberTypes'
 export type RecruitmentStatus = 'UPCOMING' | 'OPEN' | 'REVIEWING' | 'RESULTS' | 'CLOSED'
 
 /** `EDIT`: sửa đợt chưa chốt; `VIEW_APPLICATIONS`: ban chủ nhiệm xem đơn (SRS 3.5); `REVIEW_ROUNDS`: xét vòng khi chưa chốt; `MANAGE_INTERVIEWS`: tạo, sửa, hủy ca phỏng vấn khi chưa chốt; `JUDGE`: giám khảo chấm phiếu khi chưa chốt; `FINALIZE`: chốt kết quả sau giờ đóng. */
-export type RecruitmentAction = 'EDIT' | 'VIEW_APPLICATIONS' | 'REVIEW_ROUNDS' | 'MANAGE_INTERVIEWS' | 'JUDGE' | 'FINALIZE' | 'CALL_RESERVE' | 'CLOSE'
+export type RecruitmentAction = 'EARLY_CLOSE' | 'ASSIGN_JUDGES' | 'EDIT' | 'VIEW_APPLICATIONS' | 'REVIEW_ROUNDS' | 'MANAGE_INTERVIEWS' | 'JUDGE' | 'FINALIZE' | 'CALL_RESERVE' | 'CLOSE'
 
 export interface RecruitmentQuota {
   departmentId: string
@@ -32,8 +32,8 @@ export interface RecruitmentSummary {
   status: RecruitmentStatus
   quotaTotal: number
   roundCount: number
-  applicationCount: number
-  actionCount: number
+  applicationCount: number | null
+  actionCount: number | null
 }
 
 export interface RecruitmentDetail extends RecruitmentSummary {
