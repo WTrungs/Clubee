@@ -68,6 +68,23 @@ Chạy ở gốc repo: `docker compose up --build`, hoặc thêm `--watch` để
 - Ảnh đại diện lưu ở SeaweedFS, dữ liệu nằm trong volume `seaweedfs-data`. Server bỏ metadata của ảnh trước khi lưu.
 - Cấu hình SMTP và S3 khác mặc định: xem các biến trong `server/.env.example`. Để trống `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` thì SeaweedFS không yêu cầu xác thực, chỉ dùng cách này khi develop; profile `prod` bắt buộc có hai khóa này.
 
+## Thông báo đẩy Android
+
+Server gửi thông báo đẩy qua Firebase Cloud Messaging (FCM). Chưa cấu hình thì server vẫn chạy bình thường: thông báo vẫn vào hộp thông báo và email, chỉ không đẩy tới điện thoại.
+
+1. Trong Firebase Console, mở Cài đặt dự án → Tài khoản dịch vụ → Tạo khóa riêng tư mới, tải tệp JSON về. Không đưa tệp này lên git.
+2. Mã hóa tệp thành base64 trên một dòng rồi đặt vào `FCM_SERVICE_ACCOUNT_BASE64` trong `server/.env`:
+   - Linux: `base64 -w0 khoa.json`
+   - macOS: `base64 -i khoa.json`
+   - PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\khoa.json"))`
+3. Khởi động lại server. Log có dòng `Push is disabled` nghĩa là chưa đặt khóa hoặc khóa không đọc được.
+
+Cách hoạt động:
+
+- Chỉ gửi tới người bật kênh push cho loại thông báo đó và đã đăng nhập trên ứng dụng Android. Ứng dụng phải build từ cùng dự án Firebase.
+- Thông báo được gửi sau vài giây; gửi cho nhiều máy thì chia lượt, mỗi lượt 20 tin rồi nghỉ 5 giây. FCM lỗi tạm thời thì thử lại tối đa 3 lần (sau 1, 5, 15 phút, hoặc lâu hơn nếu FCM yêu cầu). FCM báo mã thiết bị không còn hợp lệ thì server xóa mã đó.
+- Mã thiết bị gắn với phiên đăng nhập. Đăng xuất hoặc phiên hết hạn (7 ngày không mở ứng dụng) thì máy đó ngừng nhận thông báo đẩy tới khi đăng nhập lại. Đổi mật khẩu thì các máy khác ngừng nhận; đặt lại mật khẩu hoặc bị khóa tài khoản thì mọi máy ngừng nhận.
+
 ## Dữ liệu mẫu (seed)
 
 Server chạy ở profile `dev` sẽ tự tạo các tài khoản và CLB mẫu mỗi lần khởi động. Docker Compose đã bật sẵn profile này. Không bật profile `dev` trên môi trường triển khai thật.

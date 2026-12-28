@@ -165,6 +165,7 @@ public class DuesCommands {
 		}
 		if (dueChanges) {
 			campaign.reschedule(dueOn.orElseThrow());
+			itemRepository.clearReminders(campaign.getId());
 		}
 		if (amountChanges) {
 			campaign.changeAmount(request.amount());

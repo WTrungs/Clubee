@@ -60,6 +60,10 @@ clubee:
   mail:
     from: ${MAIL_FROM:no-reply@clubee.local}
     dispatch-delay: 5s
+  push:
+    endpoint: https://fcm.googleapis.com
+    service-account: ${FCM_SERVICE_ACCOUNT_BASE64:}
+    dispatch-delay: 5s
   storage:
     endpoint: ${S3_ENDPOINT:http://localhost:8333}
     region: ${S3_REGION:us-east-1}

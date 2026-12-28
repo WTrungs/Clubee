@@ -34,6 +34,7 @@
 		<lombok-mapstruct-binding.version>0.2.0</lombok-mapstruct-binding.version>
 		<poi.version>6.0.1</poi.version>
 		<openpdf.version>3.0.8</openpdf.version>
+		<google-auth.version>1.61.0</google-auth.version>
 	</properties>
 	<dependencyManagement>
 		<dependencies>
@@ -117,6 +118,11 @@
 			<groupId>com.github.librepdf</groupId>
 			<artifactId>openpdf</artifactId>
 			<version>${openpdf.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>com.google.auth</groupId>
+			<artifactId>google-auth-library-oauth2-http</artifactId>
+			<version>${google-auth.version}</version>
 		</dependency>
 
 		<dependency>

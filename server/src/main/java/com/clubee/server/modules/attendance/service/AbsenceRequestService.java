@@ -215,7 +215,8 @@ public class AbsenceRequestService {
 			req.getCreatedAt(),
 			decision,
 			canDecide ? List.of("DECIDE") : List.of(),
-			req.getVersion());
+			req.getVersion(),
+			canDecide);
 	}
 
 	private static int statusRank(AbsenceRequestStatus status) {

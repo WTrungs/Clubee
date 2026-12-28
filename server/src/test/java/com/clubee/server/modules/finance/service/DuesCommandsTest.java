@@ -209,6 +209,20 @@ class DuesCommandsTest {
 	}
 
 	@Test
+	void onlyANewDueDateForgetsEarlierReminders() {
+		DuesCampaign campaign = givenCampaign(50_000L);
+		when(itemRepository.findByCampaignId(campaign.getId())).thenReturn(List.of());
+
+		commands.update(CLUB_ID, campaign.getId(), treasurerId,
+			new UpdateDuesCampaignRequest("Học kỳ 2", campaign.getDueOn().toString(), null, campaign.getVersion()));
+		verify(itemRepository, never()).clearReminders(any());
+
+		commands.update(CLUB_ID, campaign.getId(), treasurerId, new UpdateDuesCampaignRequest(null,
+			campaign.getDueOn().plusDays(5).toString(), null, campaign.getVersion()));
+		verify(itemRepository).clearReminders(campaign.getId());
+	}
+
+	@Test
 	void versionIsCheckedBeforeClosedState() {
 		DuesCampaign campaign = givenCampaign(50_000L);
 		campaign.close(treasurerId, NOW);

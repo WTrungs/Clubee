@@ -148,6 +148,23 @@ class FinanceNotices {
 			actorId, outcome);
 	}
 
+	void advanceDueSoon(Advance advance) {
+		advance(List.of(advance.getRequesterId()), advance,
+			"Tạm ứng sắp tới hạn quyết toán: " + advance.getPurpose(), null, MoneyText.format(advance.getAmount())
+				+ ", hạn " + DATE.format(advance.getSettleBy()) + ".");
+	}
+
+	void advanceOverdue(Advance advance, boolean tellRequester) {
+		Set<UUID> recipients = new LinkedHashSet<>();
+		if (tellRequester) {
+			recipients.add(advance.getRequesterId());
+		}
+		recipients.addAll(holders(advance.getClubId(), Permission.FIN_09));
+		advance(recipients, advance, "Tạm ứng quá hạn quyết toán: " + advance.getPurpose(), null,
+			name(advance.getRequesterId()) + ", " + MoneyText.format(advance.getAmount()) + ", hạn "
+				+ DATE.format(advance.getSettleBy()) + ".");
+	}
+
 	void duesOpened(DuesCampaign campaign, Collection<DuesItem> items, UUID actorId) {
 		for (DuesItem item : items) {
 			if (item.getAmountDue() > 0) {
@@ -163,6 +180,16 @@ class FinanceNotices {
 		dues(item.getAccountId(), campaign, "Đã ghi nhận nộp quỹ: " + campaign.getName(), actorId,
 			left > 0 ? "Đã nhận " + MoneyText.format(amount) + ", còn thiếu " + MoneyText.format(left) + "."
 				: "Đã nhận " + MoneyText.format(amount) + ". Bạn đã nộp đủ.");
+	}
+
+	void duesDueSoon(DuesCampaign campaign, DuesItem item) {
+		dues(item.getAccountId(), campaign, "Sắp tới hạn đóng quỹ: " + campaign.getName(), null, "Bạn còn thiếu "
+			+ MoneyText.format(item.owed()) + ", hạn nộp " + DATE.format(campaign.getDueOn()) + ".");
+	}
+
+	void duesOverdue(DuesCampaign campaign, DuesItem item) {
+		dues(item.getAccountId(), campaign, "Quá hạn đóng quỹ: " + campaign.getName(), null, "Bạn còn thiếu "
+			+ MoneyText.format(item.owed()) + ", hạn nộp đã qua ngày " + DATE.format(campaign.getDueOn()) + ".");
 	}
 
 	void shareReceived(UUID receivingClubId, String title, String note, UUID actorId) {

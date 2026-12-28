@@ -17,6 +17,7 @@ public record SessionDetailResponse(
 		boolean attendanceClosed,
 		SessionSeriesInfoResponse series,
 		boolean cancelled,
+		int actionCount,
 		String description,
 		AttendancePersonRef creator,
 		Instant createdAt,

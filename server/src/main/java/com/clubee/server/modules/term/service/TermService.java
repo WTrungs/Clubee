@@ -8,6 +8,7 @@ import com.clubee.server.modules.term.api.TermView;
 import com.clubee.server.modules.term.entity.Term;
 import com.clubee.server.modules.term.repository.TermRepository;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -67,6 +68,13 @@ class TermService implements TermApi, TermProvisioning {
 
 	@Override
 	@Transactional(readOnly = true)
+	public List<TermView> findCurrentIn(Collection<UUID> clubIds) {
+		return clubIds.isEmpty() ? List.of() : termRepository.findByClubIdInAndStatusIn(clubIds, TermStatus.CURRENT)
+			.stream().map(TermService::toView).toList();
+	}
+
+	@Override
+	@Transactional(readOnly = true)
 	public boolean hasPreparing(UUID clubId) {
 		return termRepository.findByClubIdAndStatusIn(clubId, List.of(TermStatus.PREPARING)).isPresent();
 	}
@@ -75,6 +83,13 @@ class TermService implements TermApi, TermProvisioning {
 	@Transactional(readOnly = true)
 	public List<TermView> listByClub(UUID clubId) {
 		return termRepository.findByClubIdOrderByStartOnDesc(clubId).stream().map(TermService::toView).toList();
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public List<TermView> listByClubs(Collection<UUID> clubIds) {
+		return clubIds.isEmpty() ? List.of()
+			: termRepository.findByClubIdIn(clubIds).stream().map(TermService::toView).toList();
 	}
 
 	@Override

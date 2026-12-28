@@ -41,28 +41,46 @@ class BacklogContexts {
 	private final RosterPeople people;
 
 	BacklogContext load(UUID clubId, Collection<BacklogItem> items) {
-		Map<UUID, MemberTaskDetail> taskById = tasks.describe(clubId, refs(items, BacklogContext::isTask));
-		Map<UUID, PositionInfo> positionById = positions.describe(clubId,
-			refs(items, item -> item.getKind() == BacklogKind.POSITION));
-		Map<UUID, MemberLoan> loanById = loans.find(clubId,
-			refs(items, item -> item.getKind() == BacklogKind.ASSET_LOAN));
-		Map<UUID, EventDutyScope> scopeById = duties.describe(Stream.concat(
-			taskById.values().stream().map(MemberTaskDetail::scopeId),
-			positionById.values().stream().filter(position -> !position.standing()).map(PositionInfo::scopeId))
-			.filter(Objects::nonNull)
-			.collect(Collectors.toSet()));
+		BacklogContext unnamed = describe(Set.of(clubId), items);
 		Set<UUID> named = new HashSet<>();
 		items.forEach(item -> {
 			named.add(item.getFormerMemberId());
 			named.add(item.getResolutionPersonId());
 			named.add(item.getResolvedBy());
 		});
-		taskById.values().forEach(task -> {
+		unnamed.tasks().values().forEach(task -> {
 			named.add(task.ownerId());
 			named.add(task.assignerId());
 		});
-		scopeById.values().forEach(scope -> named.add(scope.leadAccountId()));
-		return new BacklogContext(taskById, positionById, loanById, scopeById, people.of(named));
+		unnamed.scopes().values().forEach(scope -> named.add(scope.leadAccountId()));
+		return new BacklogContext(unnamed.tasks(), unnamed.positions(), unnamed.loans(), unnamed.scopes(),
+			people.of(named));
+	}
+
+	Map<UUID, Integer> countOpenByClub(Set<UUID> clubIds) {
+		List<BacklogItem> left = clubIds.isEmpty() ? List.of()
+			: items.findByClubIdInAndResolutionActionIsNull(clubIds);
+		if (left.isEmpty()) {
+			return Map.of();
+		}
+		BacklogContext context = describe(clubIds, left);
+		return left.stream()
+			.filter(context::isOpen)
+			.collect(Collectors.groupingBy(BacklogItem::getClubId, Collectors.summingInt(item -> 1)));
+	}
+
+	private BacklogContext describe(Set<UUID> clubIds, Collection<BacklogItem> items) {
+		Map<UUID, MemberTaskDetail> taskById = tasks.describe(clubIds, refs(items, BacklogContext::isTask));
+		Map<UUID, PositionInfo> positionById = positions.describe(clubIds,
+			refs(items, item -> item.getKind() == BacklogKind.POSITION));
+		Map<UUID, MemberLoan> loanById = loans.find(clubIds,
+			refs(items, item -> item.getKind() == BacklogKind.ASSET_LOAN));
+		Map<UUID, EventDutyScope> scopeById = duties.describe(Stream.concat(
+			taskById.values().stream().map(MemberTaskDetail::scopeId),
+			positionById.values().stream().filter(position -> !position.standing()).map(PositionInfo::scopeId))
+			.filter(Objects::nonNull)
+			.collect(Collectors.toSet()));
+		return new BacklogContext(taskById, positionById, loanById, scopeById, Map.of());
 	}
 
 	String nameOf(UUID accountId) {

@@ -1,5 +1,6 @@
 package com.clubee.server.modules.asset.repository;
 
+import com.clubee.server.common.persistence.ClubCount;
 import com.clubee.server.modules.asset.entity.AssetLoan;
 import com.clubee.server.modules.asset.entity.AssetLoanStatus;
 import java.time.Instant;
@@ -19,7 +20,7 @@ public interface AssetLoanRepository extends Repository<AssetLoan, UUID> {
 
 	Optional<AssetLoan> findByIdAndClubId(UUID id, UUID clubId);
 
-	List<AssetLoan> findByClubIdAndIdIn(UUID clubId, Collection<UUID> ids);
+	List<AssetLoan> findByClubIdInAndIdIn(Collection<UUID> clubIds, Collection<UUID> ids);
 
 	@Query("""
 		SELECT l FROM AssetLoan l
@@ -40,6 +41,13 @@ public interface AssetLoanRepository extends Repository<AssetLoan, UUID> {
 		@Param("borrowerId") UUID borrowerId,
 		@Param("status") AssetLoanStatus status,
 		@Param("assetId") UUID assetId);
+
+	@Query("""
+		SELECT new com.clubee.server.common.persistence.ClubCount(l.clubId, COUNT(l)) FROM AssetLoan l
+		WHERE l.clubId IN :clubIds AND l.status = 'PENDING'
+		GROUP BY l.clubId
+		""")
+	List<ClubCount> countPendingByClub(@Param("clubIds") Collection<UUID> clubIds);
 
 	@Query("""
 		SELECT l FROM AssetLoan l

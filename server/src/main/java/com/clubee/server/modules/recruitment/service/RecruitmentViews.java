@@ -87,7 +87,7 @@ class RecruitmentViews {
         return rows.isEmpty() ? Map.of() : ApplicationTally.of(applications.countByStatus(rows.stream().map(Recruitment::getId).toList()));
     }
 
-    private static long actionCount(RecruitmentStatus status, Set<Permission> grants, ApplicationTally tally) {
+    static long actionCount(RecruitmentStatus status, Set<Permission> grants, ApplicationTally tally) {
         return grants.contains(Permission.REC_04) && status.reviewable() ? tally.submitted() : 0;
     }
 

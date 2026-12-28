@@ -9,7 +9,7 @@ public interface MemberLoans {
 
 	List<MemberLoan> onLoanOf(UUID clubId, UUID borrowerId);
 
-	Map<UUID, MemberLoan> find(UUID clubId, Collection<UUID> loanIds);
+	Map<UUID, MemberLoan> find(Collection<UUID> clubIds, Collection<UUID> loanIds);
 
 	void rejectPendingOf(UUID clubId, UUID borrowerId, UUID actorId, String reason);
 

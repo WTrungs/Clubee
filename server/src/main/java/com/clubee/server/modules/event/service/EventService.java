@@ -673,8 +673,8 @@ public class EventService {
 
 		MyEventRegistrationResponse myReg = mine == null ? null : toMyRegistration(event, mine, activeRegs, settings, now);
 		EventStatus eff = event.effectiveStatus(now);
-		boolean actionRequired = (eff == EventStatus.PENDING_APPROVAL && guard.canApproveEvent(event.getClubId(), viewerId))
-			|| (myReg != null && myReg.allowedActions().contains("RECONFIRM"));
+		boolean actionRequired = eff == EventStatus.PENDING_APPROVAL
+			&& guard.canApproveEvent(event.getClubId(), viewerId);
 		String coverUrl = event.getCoverFileId() == null
 			? null
 			: "/api/v1/public/events/" + event.getId() + "/cover?v=" + event.getCoverFileId();

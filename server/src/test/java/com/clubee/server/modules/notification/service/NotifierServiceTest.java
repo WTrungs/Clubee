@@ -59,12 +59,15 @@ class NotifierServiceTest {
 	@Mock
 	private NotificationMails mails;
 
+	@Mock
+	private PushQueue pushQueue;
+
 	private NotifierService notifier;
 
 	@BeforeEach
 	void setUp() {
 		notifier = new NotifierService(notificationRepository, recipientRepository, preferenceRepository,
-			accountDirectory, mails);
+			accountDirectory, mails, pushQueue);
 	}
 
 	@Test
@@ -87,7 +90,7 @@ class NotifierServiceTest {
 		notifier.notify(List.of(actorId),
 			NotificationFixtures.notice(NotificationCategory.FINANCE, "Khoản chi cần duyệt", actorId));
 
-		verifyNoInteractions(notificationRepository, recipientRepository, mails);
+		verifyNoInteractions(notificationRepository, recipientRepository, mails, pushQueue);
 	}
 
 	@Test
@@ -107,6 +110,21 @@ class NotifierServiceTest {
 		assertThat(rows).extracting(NotificationRecipient::isPush).containsExactly(true, true);
 		verify(mails).send(eq(an), any(Notification.class));
 		verifyNoMoreInteractions(mails);
+	}
+
+	@Test
+	void onlyRecipientsWithPushOnAreQueued() {
+		givenSaved();
+		NotificationPreference binhPreference = NotificationPreference.of(binhId);
+		binhPreference.change(Map.of("FINANCE", Map.of("email", false, "push", false)));
+		when(preferenceRepository.findByAccountIdIn(List.of(anId, binhId))).thenReturn(List.of(binhPreference));
+		when(accountDirectory.activeContactsOf(List.of(anId))).thenReturn(Map.of());
+
+		notifier.notify(List.of(anId, binhId),
+			NotificationFixtures.notice(NotificationCategory.FINANCE, "Khoản chi cần duyệt", actorId));
+
+		UUID notificationId = savedRows().getFirst().getNotificationId();
+		verify(pushQueue).enqueue(notificationId, List.of(anId));
 	}
 
 	@Test

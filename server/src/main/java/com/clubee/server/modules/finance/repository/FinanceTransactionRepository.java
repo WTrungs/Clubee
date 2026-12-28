@@ -29,6 +29,9 @@ public interface FinanceTransactionRepository
 
 	List<FinanceTransaction> findBySupplementOfIdOrderBySortAtAsc(UUID supplementOfId);
 
+	List<FinanceTransaction> findByClubIdInAndStatusIn(Collection<UUID> clubIds,
+		Collection<TransactionStatus> statuses);
+
 	List<FinanceTransaction> findByFundIdAndStatusIn(UUID fundId, Collection<TransactionStatus> statuses);
 
 	long countByFundIdAndStatusIn(UUID fundId, Collection<TransactionStatus> statuses);

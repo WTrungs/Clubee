@@ -154,20 +154,26 @@ class StandingPositionsService implements StandingPositions {
 	}
 
 	@Override
-	public Map<UUID, PositionInfo> describe(UUID clubId, Collection<UUID> positionIds) {
+	public Map<UUID, PositionInfo> describe(Collection<UUID> clubIds, Collection<UUID> positionIds) {
 		if (positionIds.isEmpty()) {
 			return Map.of();
 		}
-		List<PositionAssignment> asked = positions.findByClubIdAndIdIn(clubId, positionIds);
+		List<PositionAssignment> asked = positions.findByClubIdInAndIdIn(clubIds, positionIds);
 		Map<UUID, ClubRole> rolesById = roles
-			.findByClubIdAndIdIn(clubId, asked.stream().map(PositionAssignment::getClubRoleId).distinct().toList())
+			.findByIdIn(asked.stream().map(PositionAssignment::getClubRoleId).distinct().toList())
 			.stream()
 			.collect(Collectors.toMap(ClubRole::getId, Function.identity()));
-		Map<UUID, Department> departmentsById = departments.findByClubId(clubId).stream()
+		Map<UUID, Department> departmentsById = departments.findByClubIdInAndIdIn(clubIds, asked.stream()
+			.filter(position -> position.getScopeType() == ScopeType.DEPARTMENT)
+			.map(PositionAssignment::getScopeId)
+			.toList()).stream()
 			.collect(Collectors.toMap(Department::getId, Function.identity()));
-		Map<UUID, TermView> termsById = terms.listByClub(clubId).stream()
+		List<TermView> clubTerms = terms.listByClubs(clubIds);
+		Map<UUID, TermView> termsById = clubTerms.stream()
 			.collect(Collectors.toMap(TermView::id, Function.identity()));
-		LocalDate currentStart = terms.findCurrent(clubId).map(TermView::startOn).orElse(LocalDate.MIN);
+		Map<UUID, LocalDate> currentStart = clubTerms.stream()
+			.filter(term -> TermStatus.CURRENT.contains(term.status()))
+			.collect(Collectors.toMap(TermView::clubId, TermView::startOn));
 		return asked.stream().collect(Collectors.toMap(PositionAssignment::getId, position -> {
 			Department department = position.getScopeType() == ScopeType.DEPARTMENT
 				? departmentsById.get(position.getScopeId()) : null;
@@ -176,7 +182,8 @@ class StandingPositionsService implements StandingPositions {
 				title(position, rolesById.get(position.getClubRoleId()), department),
 				department == null ? null : department.getName(),
 				department != null && department.getStatus() != DepartmentStatus.ACTIVE,
-				term != null && term.status() == TermStatus.CLOSED || position.getStartOn().isBefore(currentStart),
+				term != null && term.status() == TermStatus.CLOSED || position.getStartOn()
+					.isBefore(currentStart.getOrDefault(position.getClubId(), LocalDate.MIN)),
 				position.getScopeId());
 		}));
 	}

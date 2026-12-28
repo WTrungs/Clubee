@@ -43,6 +43,10 @@ final class AdvanceActions {
 		return actions;
 	}
 
+	static boolean awaits(FinanceViewer viewer, Advance advance, Fund fund) {
+		return viewer.canViewAdvance(advance, fund) && needsAction(of(viewer, advance, fund));
+	}
+
 	static boolean needsAction(List<String> actions) {
 		return actions.contains(APPROVE) || actions.contains(DISBURSE) || actions.contains(DECIDE_LINES);
 	}
