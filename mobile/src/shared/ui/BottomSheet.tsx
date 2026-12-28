@@ -4,6 +4,7 @@ import { Modal, Platform, Pressable, ScrollView, Text, useWindowDimensions, View
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useKeyboardHeight } from '@/shared/hooks/useKeyboardHeight'
 import { useAppTheme } from '@/shared/theme/ThemeProvider'
+import { ToastViewport } from './ToastProvider'
 
 interface BottomSheetProps {
   open: boolean
@@ -100,6 +101,7 @@ export function BottomSheet({ open, onClose, title, description, children, foote
             </View>
           )}
         </View>
+        <ToastViewport active={open} />
       </View>
     </Modal>
   )
