@@ -1,6 +1,7 @@
 package com.clubee.server.modules.org.api;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -11,6 +12,8 @@ public interface ClubAccess {
 	PositionView assignFounder(UUID clubId, UUID accountId, LocalDate startOn, LocalDate endOn);
 
 	AccessView accessOf(UUID clubId, UUID accountId);
+
+	List<ClubStanding> standingsOf(UUID accountId);
 
 	boolean can(UUID clubId, UUID accountId, Permission permission, AccessScope scope);
 

@@ -51,6 +51,11 @@ final class FinanceActions {
 		return actions.contains(APPROVE) || actions.contains(POST);
 	}
 
+	static boolean awaits(FinanceViewer viewer, FinanceTransaction transaction, Fund fund) {
+		return viewer.canViewTransaction(transaction, fund, null)
+			&& needsAction(transactionActions(viewer, transaction, fund));
+	}
+
 	static boolean adjustable(FinanceTransaction transaction, Fund fund) {
 		return transaction.isPosted() && transaction.getType() != TransactionType.TRANSFER && fund.isOpen();
 	}

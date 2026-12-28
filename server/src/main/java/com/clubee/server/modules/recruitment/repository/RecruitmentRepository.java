@@ -17,6 +17,7 @@ public interface RecruitmentRepository extends Repository<Recruitment, UUID> {
     Optional<Recruitment> findByClubIdAndId(UUID clubId, UUID id);
     List<Recruitment> findByIdIn(Collection<UUID> ids);
     List<Recruitment> findByClubIdOrderByOpensAtDesc(UUID clubId);
+    List<Recruitment> findByClubIdInAndClosedAtIsNullAndFinalizedAtIsNull(Collection<UUID> clubIds);
 
     @Query("select r.clubId from Recruitment r where r.id = :id")
     Optional<UUID> findClubIdById(UUID id);

@@ -9,11 +9,17 @@ import com.clubee.server.modules.member.api.MembershipExit;
 import com.clubee.server.modules.member.entity.Membership;
 import com.clubee.server.modules.member.repository.MembershipRepository;
 import com.clubee.server.modules.org.TestPositionFixtures;
+import com.clubee.server.modules.org.api.Permission;
 import com.clubee.server.modules.org.api.PositionRole;
+import com.clubee.server.modules.org.entity.ClubRole;
+import com.clubee.server.modules.org.entity.ClubRolePermission;
+import com.clubee.server.modules.org.entity.PositionAssignment;
 import com.clubee.server.modules.org.entity.ScopeType;
+import com.clubee.server.modules.org.repository.ClubRolePermissionRepository;
 import com.clubee.server.modules.org.repository.ClubRoleRepository;
 import com.clubee.server.modules.org.repository.PositionAssignmentRepository;
 import com.clubee.server.modules.term.api.TermApi;
+import com.clubee.server.modules.term.api.TermView;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -33,6 +39,8 @@ public class TestClubs {
 
 	private final ClubRoleRepository roles;
 
+	private final ClubRolePermissionRepository permissions;
+
 	private final TermApi terms;
 
 	private final JdbcTemplate jdbc;
@@ -40,13 +48,14 @@ public class TestClubs {
 	private final Clock clock;
 
 	TestClubs(AccountRepository accounts, ClubService clubs, MembershipRepository memberships,
-		PositionAssignmentRepository positions, ClubRoleRepository roles, TermApi terms, JdbcTemplate jdbc,
-		Clock clock) {
+		PositionAssignmentRepository positions, ClubRoleRepository roles,
+		ClubRolePermissionRepository permissions, TermApi terms, JdbcTemplate jdbc, Clock clock) {
 		this.accounts = accounts;
 		this.clubs = clubs;
 		this.memberships = memberships;
 		this.positions = positions;
 		this.roles = roles;
+		this.permissions = permissions;
 		this.terms = terms;
 		this.jdbc = jdbc;
 		this.clock = clock;
@@ -82,9 +91,20 @@ public class TestClubs {
 		return memberships.saveAndFlush(Membership.of(clubId, accountId, status, today(), null, null));
 	}
 
-	public void holdsClubPosition(UUID clubId, UUID accountId, PositionRole role) {
-		positions.saveAndFlush(TestPositionFixtures.standing(jdbc, roles, terms, clubId, accountId, role,
-			ScopeType.CLUB, clubId, today()));
+	public UUID holdsClubPosition(UUID clubId, UUID accountId, PositionRole role) {
+		return positions.saveAndFlush(TestPositionFixtures.standing(jdbc, roles, terms, clubId, accountId, role,
+			ScopeType.CLUB, clubId, today())).getId();
+	}
+
+	public void holdsCustomRole(UUID clubId, UUID accountId, Permission... granted) {
+		ClubRole role = roles.saveAndFlush(ClubRole.custom(clubId, "Vai trò " + UUID.randomUUID().toString().substring(0, 8),
+			3, ScopeType.CLUB, "blue", accountId));
+		for (Permission permission : granted) {
+			permissions.save(ClubRolePermission.of(role.getId(), permission.code()));
+		}
+		TermView term = terms.findCurrent(clubId).orElseThrow();
+		positions.saveAndFlush(PositionAssignment.assigned(clubId, accountId, role, clubId, today(), term.endOn(),
+			accountId, term.id(), null));
 	}
 
 	public void leave(UUID clubId, UUID accountId) {

@@ -23,6 +23,8 @@ public interface AdvanceRepository extends Repository<Advance, UUID> {
 
 	List<Advance> findByFundId(UUID fundId);
 
+	List<Advance> findByClubIdInAndStatusIn(Collection<UUID> clubIds, Collection<AdvanceStatus> statuses);
+
 	List<Advance> findByClubIdAndRequesterIdAndStatusIn(UUID clubId, UUID requesterId,
 		Collection<AdvanceStatus> statuses);
 

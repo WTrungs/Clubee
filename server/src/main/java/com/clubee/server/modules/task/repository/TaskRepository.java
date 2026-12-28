@@ -45,6 +45,13 @@ public interface TaskRepository extends Repository<Task, UUID> {
 
 	List<Task> findByOwnerId(UUID ownerId);
 
+	@Query("""
+		SELECT t FROM Task t
+		WHERE (t.ownerId = :accountId AND t.status = 'ASSIGNED')
+			OR (t.assignerId = :accountId AND t.status = 'PENDING_REVIEW')
+		""")
+	List<Task> findAwaiting(@Param("accountId") UUID accountId);
+
 	List<Task> findByIdIn(Collection<UUID> ids);
 
 	@Query("""

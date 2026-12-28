@@ -2,6 +2,7 @@ package com.clubee.server.modules.event.api;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 public interface EventTaskScopeProvider {
@@ -15,5 +16,7 @@ public interface EventTaskScopeProvider {
 	boolean canManageEventScope(UUID clubId, String scopeType, UUID scopeId, UUID accountId, boolean clubWide);
 
 	boolean isEventParticipant(UUID eventId, UUID accountId);
+
+	Set<UUID> staffedEventIds(UUID accountId);
 
 }

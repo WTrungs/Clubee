@@ -409,7 +409,7 @@ class ClubAccessServiceTest {
 			return new com.clubee.server.modules.org.api.ClubPermissionResult(
 				com.clubee.server.modules.org.api.ClubPermissionResult.Status.RESOLVED, codes);
 		};
-		return new ClubAccessService(positionRepository, membershipQuery, termApi, clock, roleProvisioning, clubRoles, clubMutationLock, query, snapshots, journal, scoped, holders, rolePermissions, eventHolders);
+		return new ClubAccessService(positionRepository, membershipQuery, termApi, clock, roleProvisioning, clubRoles, clubMutationLock, query, snapshots, journal, scoped, holders, rolePermissions, eventHolders, null);
 	}
 
 	private void givenPositions(PositionAssignment... positions) {

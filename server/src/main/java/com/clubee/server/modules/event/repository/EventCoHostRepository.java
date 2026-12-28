@@ -1,7 +1,9 @@
 package com.clubee.server.modules.event.repository;
 
+import com.clubee.server.common.persistence.ClubCount;
 import com.clubee.server.modules.event.entity.EventCoHost;
 import com.clubee.server.modules.event.entity.EventCoHostStatus;
+import com.clubee.server.modules.event.entity.EventStatus;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -30,6 +32,15 @@ public interface EventCoHostRepository extends Repository<EventCoHost, UUID> {
 	List<EventCoHost> findByHostClubIdAndStatus(UUID hostClubId, EventCoHostStatus status);
 
 	List<EventCoHost> findByCoHostClubIdOrderByInvitedAtDescIdDesc(UUID coHostClubId);
+
+	@Query("""
+		SELECT new com.clubee.server.common.persistence.ClubCount(c.coHostClubId, COUNT(c))
+		FROM EventCoHost c JOIN Event e ON e.id = c.eventId
+		WHERE c.coHostClubId IN :clubIds AND c.status = 'SENT' AND e.status IN :eventStatuses
+		GROUP BY c.coHostClubId
+		""")
+	List<ClubCount> countUnansweredByClub(@Param("clubIds") Collection<UUID> clubIds,
+		@Param("eventStatuses") Collection<EventStatus> eventStatuses);
 
 	boolean existsByEventIdAndCoHostClubIdAndStatusIn(
 		UUID eventId, UUID coHostClubId, Collection<EventCoHostStatus> statuses);

@@ -1,5 +1,6 @@
 package com.clubee.server.modules.attendance.repository;
 
+import com.clubee.server.common.persistence.ClubCount;
 import com.clubee.server.modules.attendance.entity.AbsenceRequest;
 import com.clubee.server.modules.attendance.entity.AbsenceRequestStatus;
 import java.util.Collection;
@@ -40,5 +41,15 @@ public interface AbsenceRequestRepository extends Repository<AbsenceRequest, UUI
 		GROUP BY a.sessionId
 		""")
 	List<PendingAbsences> countPendingBySession(@Param("sessionIds") Collection<UUID> sessionIds);
+
+	@Query("""
+		SELECT new com.clubee.server.common.persistence.ClubCount(a.clubId, COUNT(a))
+		FROM AbsenceRequest a JOIN Session s ON s.id = a.sessionId
+		WHERE a.status = 'PENDING' AND s.cancelledAt IS NULL AND s.attendanceClosedAt IS NULL
+			AND (a.clubId IN :managedClubIds OR (a.clubId IN :workingClubIds AND s.createdBy = :accountId))
+		GROUP BY a.clubId
+		""")
+	List<ClubCount> countReviewableByClub(@Param("managedClubIds") Collection<UUID> managedClubIds,
+		@Param("workingClubIds") Collection<UUID> workingClubIds, @Param("accountId") UUID accountId);
 
 }
