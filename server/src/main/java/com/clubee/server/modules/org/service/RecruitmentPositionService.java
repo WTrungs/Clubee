@@ -2,6 +2,7 @@ package com.clubee.server.modules.org.service;
 
 import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.common.exception.ErrorCode;
+import com.clubee.server.modules.club.api.ClubQuery;
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipQuery;
 import com.clubee.server.modules.org.api.*;
@@ -13,7 +14,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -32,12 +32,15 @@ class RecruitmentPositionService implements RecruitmentPositionRecorder {
     private final PositionSnapshots snapshots;
     private final PositionQueryService queries;
     private final PositionJournal journal;
+    private final RoleHolderService holders;
+    private final ClubQuery clubs;
     private final Clock clock;
 
     @Override
     @Transactional
     public void grant(UUID clubId, UUID actorId, UUID accountId, UUID recruitmentId) {
         var grants = access.require(clubId, actorId, "REC-06");
+        requireWritableClub(clubId);
         var scope = source.findScope(clubId, recruitmentId).filter(RecruitmentRoleSource.Scope::open)
             .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_TRANSITION));
         if (!source.assigned(clubId, recruitmentId, accountId)
@@ -63,19 +66,16 @@ class RecruitmentPositionService implements RecruitmentPositionRecorder {
     @Transactional
     public void revoke(UUID clubId, UUID actorId, UUID accountId, UUID recruitmentId, String reason) {
         access.require(clubId, actorId, "REC-06");
+        requireWritableClub(clubId);
         var matching = positions.findByClubIdAndAccountId(clubId, accountId).stream()
             .filter(position -> position.getRole() == PositionRole.JUDGE && recruitmentId.equals(position.getScopeId())
                 && position.getRevokedAt() == null).toList();
         if (!matching.isEmpty()) {
             int actorLevel = authority.require(clubId, actorId, "REC-06", "CLUB", clubId);
             var activeRoles = roles.findByClubIdAndArchivedAtIsNull(clubId);
-            Set<UUID> held = positions.findByClubIdAndAccountId(clubId, accountId).stream()
-                .filter(position -> !"ENDED".equals(queries.lifecycleStatus(position)))
-                .filter(position -> position.getScopeType() == com.clubee.server.modules.org.entity.ScopeType.CLUB
-                    || position.getScopeType() == com.clubee.server.modules.org.entity.ScopeType.RECRUITMENT
-                        && recruitmentId.equals(position.getScopeId()))
-                .map(PositionAssignment::getClubRoleId).collect(java.util.stream.Collectors.toSet());
-            int targetLevel = activeRoles.stream().filter(role -> held.contains(role.getId()))
+            var effective = holders.find(clubId, activeRoles).effective();
+            int targetLevel = activeRoles.stream()
+                .filter(role -> effective.getOrDefault(role.getId(), java.util.Set.of()).contains(accountId))
                 .mapToInt(role -> role.getLevel()).min().orElse(Integer.MAX_VALUE);
             for (var position : matching) {
                 var role = activeRoles.stream().filter(item -> item.getId().equals(position.getClubRoleId())).findFirst()
@@ -93,6 +93,11 @@ class RecruitmentPositionService implements RecruitmentPositionRecorder {
     public void finish(UUID clubId, UUID actorId, UUID recruitmentId, String reason) {
         access.require(clubId, actorId, "REC-03");
         finishMatching(clubId, actorId, recruitmentId, null, reason);
+    }
+
+    private void requireWritableClub(UUID clubId) {
+        var club = clubs.find(clubId).orElseThrow(() -> new BusinessException(ErrorCode.CLUB_NOT_FOUND));
+        if (club.dissolved()) throw new BusinessException(ErrorCode.CLUB_DISSOLVED);
     }
 
     private void finishMatching(UUID clubId, UUID actorId, UUID recruitmentId, UUID accountId, String reason) {

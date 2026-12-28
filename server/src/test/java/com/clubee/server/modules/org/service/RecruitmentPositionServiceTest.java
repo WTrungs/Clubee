@@ -6,6 +6,8 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 import com.clubee.server.modules.member.api.MembershipQuery;
+import com.clubee.server.modules.club.api.ClubQuery;
+import com.clubee.server.modules.club.api.ClubSnapshot;
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipView;
 import com.clubee.server.modules.org.api.*;
@@ -44,6 +46,8 @@ class RecruitmentPositionServiceTest {
     @Mock PositionSnapshots snapshots;
     @Mock PositionQueryService queries;
     @Mock PositionJournal journal;
+    @Mock RoleHolderService holders;
+    @Mock ClubQuery clubs;
     private final UUID club = UUID.randomUUID();
     private final UUID actor = UUID.randomUUID();
     private final UUID person = UUID.randomUUID();
@@ -57,7 +61,8 @@ class RecruitmentPositionServiceTest {
         judgeRole = ClubRole.template(club, PositionRole.JUDGE, 5, ScopeType.RECRUITMENT, "violet");
         ReflectionTestUtils.setField(judgeRole, "id", UUID.randomUUID());
         service = new RecruitmentPositionService(access, authority, memberships, roles, permissions, positions,
-            source, snapshots, queries, journal, Clock.fixed(Instant.parse("2026-12-28T17:00:00Z"), ZoneId.of("Asia/Ho_Chi_Minh")));
+            source, snapshots, queries, journal, holders, clubs, Clock.fixed(Instant.parse("2026-12-28T17:00:00Z"), ZoneId.of("Asia/Ho_Chi_Minh")));
+        lenient().when(clubs.find(club)).thenReturn(Optional.of(new ClubSnapshot(club, "CLB mẫu", day, false)));
     }
 
     @Test
@@ -66,6 +71,7 @@ class RecruitmentPositionServiceTest {
         var senior = senior(person, 2);
         when(positions.findByClubIdAndAccountId(club, person)).thenReturn(List.of(judge, senior));
         when(roles.findByClubIdAndArchivedAtIsNull(club)).thenReturn(List.of(judgeRole, roleOf(senior, 2)));
+        when(holders.find(eq(club), any())).thenReturn(new RoleHolderService.Holders(Map.of(), Map.of(senior.getClubRoleId(), Set.of(person))));
         when(authority.require(club, actor, "REC-06", "CLUB", club)).thenReturn(2);
         assertThatThrownBy(() -> service.revoke(club, actor, person, recruitment, "Gỡ phân công"))
             .hasMessage("LEVEL_TOO_HIGH");
@@ -78,6 +84,7 @@ class RecruitmentPositionServiceTest {
         var judge = judge(actor);
         when(positions.findByClubIdAndAccountId(club, actor)).thenReturn(List.of(judge));
         when(roles.findByClubIdAndArchivedAtIsNull(club)).thenReturn(List.of(judgeRole));
+        when(holders.find(eq(club), any())).thenReturn(new RoleHolderService.Holders(Map.of(), Map.of(judgeRole.getId(), Set.of(actor))));
         assertThatThrownBy(() -> service.revoke(club, actor, actor, recruitment, "Gỡ phân công"))
             .hasMessage("LEVEL_TOO_HIGH");
         verify(positions, never()).saveAndFlush(any());
@@ -90,6 +97,7 @@ class RecruitmentPositionServiceTest {
         when(positions.findByClubIdAndAccountId(club, actor)).thenReturn(List.of(judge, senior));
         when(positions.findByClubId(club)).thenReturn(List.of(judge, senior));
         when(roles.findByClubIdAndArchivedAtIsNull(club)).thenReturn(List.of(judgeRole, roleOf(senior, 2)));
+        when(holders.find(eq(club), any())).thenReturn(new RoleHolderService.Holders(Map.of(), Map.of(senior.getClubRoleId(), Set.of(actor))));
         service.revoke(club, actor, actor, recruitment, "Gỡ phân công");
         verify(positions).saveAndFlush(judge);
         verify(journal).notifyChange(eq(judge), eq(actor), eq("REVOKE_ROLE"), eq(day), any());
@@ -127,6 +135,18 @@ class RecruitmentPositionServiceTest {
         when(source.findScope(club, recruitment)).thenReturn(Optional.of(new RecruitmentRoleSource.Scope(recruitment, "Đợt tuyển", false)));
         assertThatThrownBy(() -> service.grant(club, actor, person, recruitment)).hasMessage("INVALID_TRANSITION");
         verifyNoInteractions(positions, snapshots, journal);
+    }
+
+    @Test
+    void futureOrExpiredHigherRoleDoesNotPermitSelfRevocation() {
+        var judge = judge(actor);
+        var senior = senior(actor, 2);
+        when(positions.findByClubIdAndAccountId(club, actor)).thenReturn(List.of(judge, senior));
+        when(roles.findByClubIdAndArchivedAtIsNull(club)).thenReturn(List.of(judgeRole, roleOf(senior, 2)));
+        when(holders.find(eq(club), any())).thenReturn(new RoleHolderService.Holders(Map.of(), Map.of(judgeRole.getId(), Set.of(actor))));
+        assertThatThrownBy(() -> service.revoke(club, actor, actor, recruitment, "Gỡ phân công"))
+            .hasMessage("LEVEL_TOO_HIGH");
+        verify(positions, never()).saveAndFlush(any());
     }
 
     private PositionAssignment judge(UUID account) {

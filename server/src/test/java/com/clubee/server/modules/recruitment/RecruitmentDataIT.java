@@ -36,6 +36,8 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -70,6 +72,8 @@ class RecruitmentDataIT {
         memberships.createIfMissing(fixture.club(), judge, MemberStatus.ACTIVE, LocalDate.now(clock), null, fixture.department());
 
         var assigned = service.update(fixture.club(), fixture.actor(), created.id(), update(created.version(), null, List.of(judge)));
+        var originalSnapshot = positions.findByClubIdAndAccountId(fixture.club(), judge).getFirst().getAssignmentSnapshot();
+        assertThat(originalSnapshot).isNotBlank();
         assertThat(assigned.version()).isEqualTo(created.version() + 1);
         assertThat(source.assigned(fixture.club(), created.id(), judge)).isTrue();
         long audits = auditCount(created.id());
@@ -97,8 +101,66 @@ class RecruitmentDataIT {
         assertThat(history).hasSize(2);
         assertThat(history.stream().filter(row -> row.getEndedAt() == null)).hasSize(1);
         assertThat(positions.findByClubIdAndAccountId(fixture.club(), judge)).hasSize(2);
+        assertThat(positions.findByClubIdAndAccountId(fixture.club(), judge))
+            .filteredOn(position -> position.getRevokedAt() != null)
+            .singleElement().satisfies(position -> assertThat(position.getAssignmentSnapshot()).isEqualTo(originalSnapshot));
+        assertThat(positions.findByClubIdAndAccountId(fixture.club(), judge))
+            .filteredOn(position -> position.getRevokedAt() == null)
+            .singleElement().satisfies(position -> assertThat(position.getAssignmentSnapshot()).isNotBlank());
         assertThat(source.findScope(UUID.randomUUID(), created.id())).isEmpty();
         assertThat(source.assigned(UUID.randomUUID(), created.id(), judge)).isFalse();
+    }
+
+    @Test
+    void invalidPersonDoesNotPartiallyReplaceExistingJudge() {
+        var fixture = fixture();
+        var created = create(fixture);
+        var existing = account();
+        var invalid = account();
+        memberships.createIfMissing(fixture.club(), existing, MemberStatus.ACTIVE, LocalDate.now(clock), null, fixture.department());
+        var assigned = service.update(fixture.club(), fixture.actor(), created.id(), update(created.version(), null, List.of(existing)));
+        long audits = auditCount(created.id());
+        long notices = notificationCount(existing);
+
+        assertThatThrownBy(() -> service.update(fixture.club(), fixture.actor(), created.id(), update(assigned.version(), null, List.of(invalid))))
+            .hasMessage("VALIDATION");
+        assertThat(service.get(fixture.club(), fixture.actor(), created.id()).version()).isEqualTo(assigned.version());
+        assertThat(source.assigned(fixture.club(), created.id(), existing)).isTrue();
+        assertThat(source.assigned(fixture.club(), created.id(), invalid)).isFalse();
+        assertThat(positions.findByClubIdAndAccountId(fixture.club(), existing)).singleElement()
+            .satisfies(position -> assertThat(position.getRevokedAt()).isNull());
+        assertThat(positions.findByClubIdAndAccountId(fixture.club(), invalid)).isEmpty();
+        assertThat(auditCount(created.id())).isEqualTo(audits);
+        assertThat(notificationCount(existing)).isEqualTo(notices);
+    }
+
+    @Test
+    void concurrentUpdatesWithSameVersionOnlyCommitOneAssignment() throws Exception {
+        var fixture = fixture();
+        var created = create(fixture);
+        var first = account();
+        var second = account();
+        for (var person : List.of(first, second)) {
+            memberships.createIfMissing(fixture.club(), person, MemberStatus.ACTIVE, LocalDate.now(clock), null, fixture.department());
+        }
+        var start = new CountDownLatch(1);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var tasks = List.of(first, second).stream().map(person -> executor.submit(() -> {
+                start.await();
+                try {
+                    service.update(fixture.club(), fixture.actor(), created.id(), update(created.version(), null, List.of(person)));
+                    return "SUCCESS";
+                } catch (BusinessException error) {
+                    return error.getMessage();
+                }
+            })).toList();
+            start.countDown();
+            assertThat(List.of(tasks.get(0).get(), tasks.get(1).get())).containsExactlyInAnyOrder("SUCCESS", "VERSION_CONFLICT");
+        }
+        assertThat(service.get(fixture.club(), fixture.actor(), created.id()).version()).isEqualTo(created.version() + 1);
+        assertThat(judges.findByClubIdAndRecruitmentId(fixture.club(), created.id())).hasSize(1);
+        assertThat(positions.findByClubIdAndAccountId(fixture.club(), first).size()
+            + positions.findByClubIdAndAccountId(fixture.club(), second).size()).isEqualTo(1);
     }
 
     @Test
