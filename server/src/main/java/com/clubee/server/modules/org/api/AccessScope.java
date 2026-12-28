@@ -6,7 +6,7 @@ import java.util.UUID;
 public record AccessScope(Kind kind, UUID id, UUID eventId) {
 
 	public enum Kind {
-		CLUB, DEPARTMENT, EVENT, SUBCOMMITTEE
+		CLUB, DEPARTMENT, EVENT, SUBCOMMITTEE, RECRUITMENT
 	}
 
 	private static final AccessScope CLUB = new AccessScope(Kind.CLUB, null, null);
@@ -15,6 +15,7 @@ public record AccessScope(Kind kind, UUID id, UUID eventId) {
 		Objects.requireNonNull(kind, "kind");
 		boolean consistent = switch (kind) {
 			case CLUB -> id == null && eventId == null;
+			case RECRUITMENT -> id != null && eventId == null;
 			case DEPARTMENT -> id != null && eventId == null;
 			case EVENT -> id != null && id.equals(eventId);
 			case SUBCOMMITTEE -> id != null && eventId != null && !id.equals(eventId);
@@ -26,6 +27,10 @@ public record AccessScope(Kind kind, UUID id, UUID eventId) {
 
 	public static AccessScope club() {
 		return CLUB;
+	}
+
+	public static AccessScope recruitment(UUID recruitmentId) {
+		return new AccessScope(Kind.RECRUITMENT, recruitmentId, null);
 	}
 
 	public static AccessScope department(UUID departmentId) {

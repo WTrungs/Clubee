@@ -45,6 +45,7 @@ public class OrgPermissionViewService {
 	private final DepartmentRepository departments;
 	private final TermApi terms;
 	private final EventRoleHolderQuery events;
+	private final com.clubee.server.modules.org.api.RecruitmentRoleSource recruitment;
 	private final ClubScopeQuery clubs;
 	private final AccountDirectory accounts;
 	private final PermissionCatalog catalog;
@@ -77,6 +78,16 @@ public class OrgPermissionViewService {
 		var held = new ArrayList<EffectivePermissionsResponse.Role>();
 		var current = terms.findCurrent(clubId);
 		for (var position : positions.findByClubIdAndAccountId(clubId, target)) {
+            if (position.getRole() == com.clubee.server.modules.org.api.PositionRole.JUDGE) {
+                var role = byId.get(position.getClubRoleId());
+                if (role != null && RecruitmentPositionPeriod.effective(position, LocalDate.now(clock))
+                        && recruitment.assigned(clubId, position.getScopeId(), target)
+                        && effective.getOrDefault(role.getId(), Set.of()).contains(target)) {
+                    recruitment.findScope(clubId, position.getScopeId()).filter(com.clubee.server.modules.org.api.RecruitmentRoleSource.Scope::open)
+                        .ifPresent(scope -> held.add(view(role, scope.name())));
+                }
+                continue;
+            }
 			if (position.getRole() == com.clubee.server.modules.org.api.PositionRole.EVENT_CUSTOM) {
 				LocalDate today = LocalDate.now(clock);
 				if (position.getStartOn().isAfter(today) || position.getEndOn() == null || position.getEndOn().isBefore(today)

@@ -136,6 +136,7 @@ class ClubAccessService implements ClubAccess {
 		var effectiveRoles = holders.find(clubId, clubRoles.findByClubIdAndArchivedAtIsNull(clubId)).effective();
 		for (PositionAssignment position : positions) {
 			if (!effectiveRoles.getOrDefault(position.getClubRoleId(), Set.of()).contains(accountId)) continue;
+			if (position.getRole() == PositionRole.JUDGE) roles.add(PositionRole.JUDGE);
 			if (eligible(position.getRole(), status) && inEffect(position, today, currentTerm)) {
 				if (position.getRole() == PositionRole.CUSTOM) {
 					String name = customNames.get(position.getClubRoleId());
@@ -157,7 +158,7 @@ class ClubAccessService implements ClubAccess {
 		customTitles.stream().sorted().forEach(titles::add);
 		Set<PermissionKey> permissions = EnumSet.noneOf(PermissionKey.class);
 		var granted = permissionQuery.permissionsOf(clubId, accountId);
-		if (granted.status() != ClubPermissionResult.Status.RESOLVED) return AccessView.NONE;
+		if (granted.status() == ClubPermissionResult.Status.INCONSISTENT_DATA) return AccessView.NONE;
 		for (PermissionKey permission : PermissionKey.values()) {
 			if (permission.codes().stream().anyMatch(granted.roleIdsByPermission()::containsKey)) {
 				permissions.add(permission);

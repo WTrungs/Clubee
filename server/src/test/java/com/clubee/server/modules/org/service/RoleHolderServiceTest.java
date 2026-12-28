@@ -142,6 +142,26 @@ class RoleHolderServiceTest {
 			new MembershipView(UUID.randomUUID(), club, person, MemberStatus.ACTIVE, term.startOn())));
 	}
 
+    @Test
+    void judgeRolePeriodAndSourceAreIndependentFromCurrentTermAndKeepListedHolders() {
+        var role = ClubRole.template(club, PositionRole.JUDGE, 5, ScopeType.RECRUITMENT, "violet");
+        ReflectionTestUtils.setField(role, "id", UUID.randomUUID());
+        var scope = UUID.randomUUID();
+        var position = PositionAssignment.judge(club, person, role, scope, today, person);
+        when(positions.findByClubId(club)).thenReturn(List.of(position));
+        when(recruitment.assigned(club, scope, person)).thenReturn(true);
+        when(memberships.findCurrent(club, person)).thenReturn(Optional.of(new MembershipView(UUID.randomUUID(), club, person, MemberStatus.ACTIVE, today)));
+        role.configurePeriod(today.plusDays(1), null);
+        assertThat(service().find(club, List.of(role)).listed().get(role.getId())).containsExactly(person);
+        assertThat(service().find(club, List.of(role)).effective()).isEmpty();
+        role.configurePeriod(null, null);
+        assertThat(service().find(club, List.of(role)).effective().get(role.getId())).containsExactly(person);
+        position.finishRecruitment(today, Instant.parse("2026-06-01T05:00:00Z"), "Đóng đợt tuyển");
+        role.configurePeriod(null, today.plusDays(10));
+        assertThat(service().find(club, List.of(role)).listed()).isEmpty();
+        assertThat(service().find(club, List.of(role)).effective()).isEmpty();
+    }
+
 	private ClubRole role(ScopeType scope) {
 		var role = ClubRole.custom(club, "Cố vấn", 3, scope, "blue", person);
 		ReflectionTestUtils.setField(role, "id", UUID.randomUUID());
@@ -154,9 +174,10 @@ class RoleHolderServiceTest {
 		return position;
 	}
 
+	@Mock com.clubee.server.modules.org.api.RecruitmentRoleSource recruitment;
 
 	private RoleHolderService service() {
-		return new RoleHolderService(positions, departments, memberships, terms, events,
+		return new RoleHolderService(positions, departments, memberships, terms, events, recruitment,
 			Clock.fixed(Instant.parse("2026-06-01T05:00:00Z"), ZoneId.of("Asia/Ho_Chi_Minh")));
 	}
 }

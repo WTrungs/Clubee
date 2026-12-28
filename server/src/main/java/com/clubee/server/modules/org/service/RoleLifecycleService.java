@@ -61,6 +61,7 @@ public class RoleLifecycleService {
 		RolePeriod.validate(request.validFrom(), request.validUntil());
 		var scope = request.scopeType() == null ? role.getScopeType() : com.clubee.server.modules.org.entity.ScopeType.valueOf(request.scopeType());
 		boolean scopeChanged = scope != role.getScopeType();
+		if (scopeChanged && scope == com.clubee.server.modules.org.entity.ScopeType.RECRUITMENT) throw new BusinessException(ErrorCode.VALIDATION).withFieldError("scopeType", "validation.role.recruitmentScope");
 		boolean periodChanged = !java.util.Objects.equals(role.getValidFrom(), request.validFrom())
 			|| !java.util.Objects.equals(role.getValidUntil(), request.validUntil());
 		Set<String> old = codes(roleId);

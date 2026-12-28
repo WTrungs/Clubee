@@ -136,6 +136,7 @@ public class PositionService {
 		if (!memberships.findCurrent(clubId, actorId).map(member -> member.canAccessClub()).orElse(false)) throw new BusinessException(ErrorCode.NOT_A_MEMBER);
 		var result = new java.util.ArrayList<AssignableRoleResponse>();
 		for (var role : roles.findByClubIdAndArchivedAtIsNull(clubId)) {
+			if (role.getScopeType() == ScopeType.RECRUITMENT) continue;
 			boolean event = role.getScopeType() == ScopeType.EVENT || role.getScopeType() == ScopeType.SUBCOMMITTEE;
 			if (event) {
 				if (role.getTemplateKey() != null) continue;

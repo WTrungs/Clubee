@@ -42,6 +42,7 @@ public class PositionQueryService {
 	private final RoleHolderService holders;
 	private final TermApi terms;
 	private final EventRoleHolderQuery events;
+	private final com.clubee.server.modules.org.api.RecruitmentRoleSource recruitment;
 	private final PositionSnapshots snapshots;
 	private final Clock clock;
 	private final com.clubee.server.modules.org.repository.DepartmentRepository departments;
@@ -130,6 +131,11 @@ public class PositionQueryService {
 
 	String lifecycleStatus(PositionAssignment position) {
 		LocalDate today = LocalDate.now(clock);
+        if (position.getRole() == com.clubee.server.modules.org.api.PositionRole.JUDGE) {
+            if (!RecruitmentPositionPeriod.listed(position, today) || !recruitment.assigned(position.getClubId(), position.getScopeId(), position.getAccountId())
+                    || memberships.findCurrent(position.getClubId(), position.getAccountId()).map(member -> member.status() != MemberStatus.ACTIVE).orElse(true)) return "ENDED";
+            return position.getStartOn().isAfter(today) ? "UPCOMING" : "ACTIVE";
+        }
 		if (position.getRole() == com.clubee.server.modules.org.api.PositionRole.EVENT_CUSTOM) {
 			if (position.getEndOn() == null || position.getEndOn().isBefore(position.getStartOn())) throw new BusinessException(ErrorCode.ORG_DATA_INCONSISTENT);
 			if (position.getEndOn().isBefore(today) || position.getRevokedOn() != null && (position.getRevokedOn().isBefore(today) || position.getRevokedOn().isBefore(position.getStartOn()))

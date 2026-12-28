@@ -17,6 +17,7 @@ final class RoleTemplates {
 	}
 
 	static final List<Template> ALL = List.of(
+		new Template(PositionRole.JUDGE, 5, ScopeType.RECRUITMENT, "violet", List.of("REC-01")),
 		new Template(PositionRole.PRESIDENT, 1, ScopeType.CLUB, "navy", List.of(
 			"CLB-01", "CLB-02", "CLB-03", "CLB-04", "CLB-05", "CLB-06", "CLB-07", "MEM-01",
 			"MEM-02", "MEM-03", "MEM-04", "MEM-05", "MEM-06", "MEM-07", "MEM-08", "MEM-09",

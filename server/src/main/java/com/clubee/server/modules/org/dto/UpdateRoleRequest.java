@@ -14,7 +14,7 @@ public record UpdateRoleRequest(
 	@NotNull(message = "{validation.role.level}") @Min(value = 1, message = "{validation.role.level}") @Max(value = 9, message = "{validation.role.level}") Integer level,
 	@NotNull(message = "{validation.role.permissions}") List<@NotNull(message = "{validation.role.permissions}") String> permissions,
 	@NotNull(message = "{validation.version.required}") Long version,
-	@Pattern(regexp = "CLUB|DEPARTMENT|EVENT|SUBCOMMITTEE", message = "{validation.role.scope}") String scopeType,
+	@Pattern(regexp = "CLUB|DEPARTMENT|EVENT|SUBCOMMITTEE|RECRUITMENT", message = "{validation.role.scope}") String scopeType,
 	LocalDate validFrom, LocalDate validUntil) {
 	public UpdateRoleRequest(String name, String color, Integer level, List<String> permissions, Long version) {
 		this(name, color, level, permissions, version, null, null, null);

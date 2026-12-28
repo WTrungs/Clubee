@@ -68,6 +68,7 @@ public class RoleManagementService {
 		if (request.level() <= authority) {
 			throw new BusinessException(ErrorCode.LEVEL_TOO_HIGH);
 		}
+		if ("RECRUITMENT".equals(request.scopeType())) throw new BusinessException(ErrorCode.VALIDATION).withFieldError("scopeType", "validation.role.recruitmentScope");
 		Set<String> requested = Set.copyOf(request.permissions());
 		ScopeType scopeType = ScopeType.valueOf(request.scopeType());
 		if (!catalog.validate(requested, scopeType).valid()

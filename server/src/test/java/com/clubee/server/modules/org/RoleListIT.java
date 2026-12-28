@@ -57,7 +57,12 @@ class RoleListIT {
 			department.getId(), today, term.endOn(), person, term.id()));
 		var result = queries.list(club, person);
 		assertThat(result.seesAll()).isTrue();
-		assertThat(result.roles()).hasSize(8);
+		assertThat(result.roles()).hasSize(9);
+		assertThat(result.roles()).anySatisfy(item -> {
+			assertThat(item.templateKey()).isEqualTo("JUDGE");
+			assertThat(item.scopeType()).isEqualTo(ScopeType.RECRUITMENT);
+			assertThat(item.holderCount()).isZero();
+		});
 		assertThat(result.roles().stream().filter(item -> item.id().equals(role.getId())).findFirst().orElseThrow().holderCount()).isEqualTo(1);
 		assertThat(result.roles().stream().filter(item -> item.id().equals(role.getId())).findFirst().orElseThrow().heldByMe()).isTrue();
 		assertThat(departments.findByClubIdAndIdIn(UUID.randomUUID(), List.of(department.getId()))).isEmpty();

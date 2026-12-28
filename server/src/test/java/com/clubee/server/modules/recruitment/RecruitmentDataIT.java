@@ -1,0 +1,225 @@
+package com.clubee.server.modules.recruitment;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.doThrow;
+
+import com.clubee.server.modules.file.service.InMemoryObjectStoreConfig;
+import com.clubee.server.TestcontainersConfig;
+import com.clubee.server.common.exception.BusinessException;
+import com.clubee.server.modules.account.entity.Account;
+import com.clubee.server.modules.account.repository.AccountRepository;
+import com.clubee.server.modules.club.dto.CreateClubRequest;
+import com.clubee.server.modules.club.service.ClubService;
+import com.clubee.server.modules.member.api.MemberStatus;
+import com.clubee.server.modules.member.api.MembershipProvisioning;
+import com.clubee.server.modules.org.api.OrgProvisioning;
+import com.clubee.server.modules.org.api.AuditLog;
+import com.clubee.server.modules.org.api.PositionRole;
+import com.clubee.server.modules.org.api.RecruitmentRoleSource;
+import com.clubee.server.modules.org.entity.PositionAssignment;
+import com.clubee.server.modules.org.entity.ScopeType;
+import com.clubee.server.modules.org.repository.ClubRolePermissionRepository;
+import com.clubee.server.modules.org.repository.ClubRoleRepository;
+import com.clubee.server.modules.org.repository.PositionAssignmentRepository;
+import com.clubee.server.modules.recruitment.dto.EarlyClosureRequest;
+import com.clubee.server.modules.recruitment.dto.RecruitmentRequest;
+import com.clubee.server.modules.recruitment.dto.RecruitmentResponse;
+import com.clubee.server.modules.recruitment.entity.RecruitmentJudge;
+import com.clubee.server.modules.recruitment.repository.RecruitmentJudgeRepository;
+import com.clubee.server.modules.recruitment.service.RecruitmentService;
+import com.clubee.server.modules.term.api.TermApi;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+
+@SpringBootTest
+@Import({TestcontainersConfig.class, InMemoryObjectStoreConfig.class})
+class RecruitmentDataIT {
+    @Autowired RecruitmentService service;
+    @Autowired RecruitmentRoleSource source;
+    @Autowired ClubService clubs;
+    @Autowired AccountRepository accounts;
+    @Autowired MembershipProvisioning memberships;
+    @Autowired OrgProvisioning org;
+    @Autowired TermApi terms;
+    @Autowired ClubRoleRepository roles;
+    @Autowired ClubRolePermissionRepository permissions;
+    @Autowired PositionAssignmentRepository positions;
+    @Autowired RecruitmentJudgeRepository judges;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired Clock clock;
+    @MockitoSpyBean AuditLog audit;
+
+    @Test
+    void judgeOnlyAndCombinedUpdatesIncrementOnceWhileNoOpAndStaleRequestsDoNotWrite() {
+        var fixture = fixture();
+        var created = create(fixture);
+        var judge = account();
+        memberships.createIfMissing(fixture.club(), judge, MemberStatus.ACTIVE, LocalDate.now(clock), null, fixture.department());
+
+        var assigned = service.update(fixture.club(), fixture.actor(), created.id(), update(created.version(), null, List.of(judge)));
+        assertThat(assigned.version()).isEqualTo(created.version() + 1);
+        assertThat(source.assigned(fixture.club(), created.id(), judge)).isTrue();
+        long audits = auditCount(created.id());
+        long notifications = notificationCount(judge);
+
+        var noOp = service.update(fixture.club(), fixture.actor(), created.id(), update(assigned.version(), null, List.of(judge)));
+        assertThat(noOp.version()).isEqualTo(assigned.version());
+        var sameContent = service.update(fixture.club(), fixture.actor(), created.id(), update(assigned.version(), assigned.name(), List.of(judge)));
+        assertThat(sameContent.version()).isEqualTo(assigned.version());
+        assertThat(judges.findByClubIdAndRecruitmentId(fixture.club(), created.id())).hasSize(1);
+        assertThat(auditCount(created.id())).isEqualTo(audits);
+        assertThat(notificationCount(judge)).isEqualTo(notifications);
+
+        assertThatThrownBy(() -> service.update(fixture.club(), fixture.actor(), created.id(), update(created.version(), "Tên mới", List.of())))
+            .isInstanceOf(BusinessException.class).hasMessage("VERSION_CONFLICT");
+        assertThat(source.assigned(fixture.club(), created.id(), judge)).isTrue();
+        assertThat(auditCount(created.id())).isEqualTo(audits);
+
+        var removed = service.update(fixture.club(), fixture.actor(), created.id(), update(assigned.version(), "Đợt tuyển đã sửa", List.of()));
+        assertThat(removed.version()).isEqualTo(assigned.version() + 1);
+        assertThat(source.assigned(fixture.club(), created.id(), judge)).isFalse();
+        var grantedAgain = service.update(fixture.club(), fixture.actor(), created.id(), update(removed.version(), null, List.of(judge)));
+        assertThat(grantedAgain.version()).isEqualTo(removed.version() + 1);
+        var history = judges.findByClubIdAndRecruitmentId(fixture.club(), created.id());
+        assertThat(history).hasSize(2);
+        assertThat(history.stream().filter(row -> row.getEndedAt() == null)).hasSize(1);
+        assertThat(positions.findByClubIdAndAccountId(fixture.club(), judge)).hasSize(2);
+        assertThat(source.findScope(UUID.randomUUID(), created.id())).isEmpty();
+        assertThat(source.assigned(UUID.randomUUID(), created.id(), judge)).isFalse();
+    }
+
+    @Test
+    void migrationAndProvisioningEnforceJudgeScopeAndKeepEndedHistory() {
+        var fixture = fixture();
+        var role = roles.findByClubIdAndTemplateKeyAndArchivedAtIsNull(fixture.club(), PositionRole.JUDGE).orElseThrow();
+        assertThat(role.getLevel()).isEqualTo(5);
+        assertThat(role.getScopeType()).isEqualTo(ScopeType.RECRUITMENT);
+        assertThat(permissions.findByRoleIdIn(List.of(role.getId()))).extracting(row -> row.getPermissionCode()).containsExactly("REC-01");
+        var created = create(fixture);
+        var judge = account();
+        var first = judges.saveAndFlush(RecruitmentJudge.assign(fixture.club(), created.id(), judge, fixture.actor()));
+        assertThatThrownBy(() -> judges.saveAndFlush(RecruitmentJudge.assign(fixture.club(), created.id(), judge, fixture.actor())))
+            .isInstanceOf(DataIntegrityViolationException.class);
+        first.finish(Instant.now(clock));
+        judges.saveAndFlush(first);
+        judges.saveAndFlush(RecruitmentJudge.assign(fixture.club(), created.id(), judge, fixture.actor()));
+        assertThat(judges.findByClubIdAndRecruitmentId(fixture.club(), created.id())).hasSize(2);
+        assertThatThrownBy(() -> judges.saveAndFlush(RecruitmentJudge.assign(UUID.randomUUID(), created.id(), judge, fixture.actor())))
+            .isInstanceOf(DataIntegrityViolationException.class);
+
+        var position = positions.saveAndFlush(PositionAssignment.judge(fixture.club(), judge, role, created.id(), LocalDate.now(clock), fixture.actor()));
+        assertThatThrownBy(() -> positions.saveAndFlush(PositionAssignment.judge(fixture.club(), judge, role, created.id(), LocalDate.now(clock), fixture.actor())))
+            .isInstanceOf(DataIntegrityViolationException.class);
+        position.finishRecruitment(LocalDate.now(clock), Instant.now(clock), "Gỡ phân công");
+        positions.saveAndFlush(position);
+        positions.saveAndFlush(PositionAssignment.judge(fixture.club(), judge, role, created.id(), LocalDate.now(clock), fixture.actor()));
+        assertThat(positions.findByClubIdAndAccountId(fixture.club(), judge)).hasSize(2);
+    }
+
+    @Test
+    void unavailableApplicationsBlockClosureWithoutChangingVersionAssignmentsOrAudit() {
+        var fixture = fixture();
+        var created = create(fixture);
+        var judge = account();
+        memberships.createIfMissing(fixture.club(), judge, MemberStatus.ACTIVE, LocalDate.now(clock), null, fixture.department());
+        var assigned = service.update(fixture.club(), fixture.actor(), created.id(), update(created.version(), null, List.of(judge)));
+        long audits = auditCount(created.id());
+        long notifications = notificationCount(judge);
+        assertThatThrownBy(() -> service.earlyClose(fixture.club(), fixture.actor(), created.id(), new EarlyClosureRequest(assigned.version(), "Dừng tuyển")))
+            .hasMessage("RECRUITMENT_APPLICATIONS_UNAVAILABLE");
+        var current = service.get(fixture.club(), fixture.actor(), created.id());
+        assertThat(current.version()).isEqualTo(assigned.version());
+        assertThat(current.closedAt()).isNull();
+        assertThat(current.applicationCount()).isNull();
+        assertThat(current.actionCount()).isNull();
+        assertThat(current.allowedActions()).doesNotContain("EARLY_CLOSE");
+        assertThat(source.assigned(fixture.club(), created.id(), judge)).isTrue();
+        assertThat(auditCount(created.id())).isEqualTo(audits);
+        assertThat(notificationCount(judge)).isEqualTo(notifications);
+        assertThat(jdbc.queryForObject("select count(*) from information_schema.tables where table_schema = current_schema() and table_name = 'recruitment_application'", Integer.class)).isZero();
+    }
+
+    private Fixture fixture() {
+        var actor = account();
+        var club = clubs.create(actor, new CreateClubRequest("CLB thử nghiệm " + UUID.randomUUID(), "TN", "Học thuật", "Câu lạc bộ dữ liệu thử nghiệm.")).id();
+        var term = terms.findCurrent(club).orElseThrow();
+        var department = org.createDepartmentIfMissing(club, term.id(), "Ban chuyên môn", "", null, null);
+        return new Fixture(club, actor, department);
+    }
+
+    @Test
+    void finalAuditFailureRollsBackRecruitmentAssignmentsPositionsAndNotifications() {
+        var fixture = fixture();
+        var created = create(fixture);
+        var first = account();
+        var second = account();
+        for (var person : List.of(first, second)) {
+            memberships.createIfMissing(fixture.club(), person, MemberStatus.ACTIVE, LocalDate.now(clock), null, fixture.department());
+        }
+        var assigned = service.update(fixture.club(), fixture.actor(), created.id(), update(created.version(), null, List.of(first)));
+        long audits = auditCount(created.id());
+        long firstNotices = notificationCount(first);
+        long secondNotices = notificationCount(second);
+        doThrow(new IllegalStateException("Audit unavailable")).when(audit).record(argThat(entry -> "UPDATE_RECRUITMENT".equals(entry.action())));
+        assertThatThrownBy(() -> service.update(fixture.club(), fixture.actor(), created.id(), update(assigned.version(), "Tên thay đổi", List.of(second))))
+            .hasMessage("Audit unavailable");
+        var current = service.get(fixture.club(), fixture.actor(), created.id());
+        assertThat(current.version()).isEqualTo(assigned.version());
+        assertThat(current.name()).isEqualTo(assigned.name());
+        assertThat(source.assigned(fixture.club(), created.id(), first)).isTrue();
+        assertThat(source.assigned(fixture.club(), created.id(), second)).isFalse();
+        assertThat(judges.findByClubIdAndRecruitmentId(fixture.club(), created.id())).hasSize(1);
+        assertThat(positions.findByClubIdAndAccountId(fixture.club(), first)).singleElement().satisfies(position -> assertThat(position.getRevokedAt()).isNull());
+        assertThat(positions.findByClubIdAndAccountId(fixture.club(), second)).isEmpty();
+        assertThat(auditCount(created.id())).isEqualTo(audits);
+        assertThat(notificationCount(first)).isEqualTo(firstNotices);
+        assertThat(notificationCount(second)).isEqualTo(secondNotices);
+    }
+
+    private UUID account() {
+        var account = Account.register("rec-" + UUID.randomUUID() + "@example.com", "Thành viên mẫu", "unused-test-password-hash");
+        account.activate();
+        return accounts.saveAndFlush(account).getId();
+    }
+
+    private RecruitmentResponse create(Fixture fixture) {
+        var opens = LocalDate.now(clock).plusDays(1).atTime(8, 0).atZone(ZoneId.of("Asia/Ho_Chi_Minh")).toInstant();
+        var result = service.create(fixture.club(), fixture.actor(), new RecruitmentRequest("Đợt tuyển mẫu", "Mô tả",
+            opens, opens.plusSeconds(86400),
+            List.of(new RecruitmentRequest.Quota(fixture.department(), 5)),
+            List.of(new RecruitmentRequest.Round(null, "Lọc đơn")), List.of(), List.of(), List.of(), null));
+        var loaded = service.get(fixture.club(), fixture.actor(), result.id());
+        assertThat(loaded.opensAt()).isEqualTo(opens);
+        assertThat(loaded.opensAt().atZone(ZoneId.of("Asia/Ho_Chi_Minh")).getHour()).isEqualTo(8);
+        assertThat(loaded.closesAt()).isEqualTo(opens.plusSeconds(86400));
+        return result;
+    }
+
+    private RecruitmentRequest update(long version, String name, List<UUID> ids) {
+        return new RecruitmentRequest(name, null, null, null, null, null, null, ids, null, version);
+    }
+
+    private long auditCount(UUID id) {
+        return jdbc.queryForObject("select count(*) from audit_log where object_id = ?", Long.class, id.toString());
+    }
+
+    private long notificationCount(UUID account) {
+        return jdbc.queryForObject("select count(*) from notification_recipient where account_id = ?", Long.class, account);
+    }
+
+    private record Fixture(UUID club, UUID actor, UUID department) {
+    }
+}

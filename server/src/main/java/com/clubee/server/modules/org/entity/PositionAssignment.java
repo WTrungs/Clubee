@@ -68,6 +68,34 @@ public class PositionAssignment extends BaseEntity {
 	@Column(name = "assignment_snapshot", columnDefinition = "TEXT")
 	private String assignmentSnapshot;
 
+    public static PositionAssignment judge(UUID clubId, UUID accountId, ClubRole definition, UUID recruitmentId,
+            LocalDate startOn, UUID actorId) {
+        if (!clubId.equals(definition.getClubId()) || definition.getTemplateKey() != PositionRole.JUDGE
+                || definition.getScopeType() != ScopeType.RECRUITMENT || definition.getArchivedAt() != null) {
+            throw new IllegalArgumentException("Invalid judge assignment");
+        }
+        var position = new PositionAssignment();
+        position.clubId = clubId;
+        position.accountId = accountId;
+        position.clubRoleId = Objects.requireNonNull(definition.getId());
+        position.role = PositionRole.JUDGE;
+        position.scopeType = ScopeType.RECRUITMENT;
+        position.scopeId = Objects.requireNonNull(recruitmentId);
+        position.startOn = Objects.requireNonNull(startOn);
+        position.assignedBy = Objects.requireNonNull(actorId);
+        return position;
+    }
+
+    public void finishRecruitment(LocalDate day, Instant now, String reason) {
+        if (role != PositionRole.JUDGE || revokedAt != null || reason == null || reason.isBlank()) {
+            throw new IllegalArgumentException("Invalid judge ending");
+        }
+        endOn = day.isBefore(startOn) ? startOn : day;
+        revokedOn = day.isBefore(startOn) ? startOn.minusDays(1) : day;
+        revokedAt = Objects.requireNonNull(now);
+        revokeReason = reason.trim();
+    }
+
 	public void captureSnapshot(String snapshot) {
 		if (assignmentSnapshot != null) throw new IllegalStateException("Assignment snapshot cannot be changed");
 		assignmentSnapshot = Objects.requireNonNull(snapshot);

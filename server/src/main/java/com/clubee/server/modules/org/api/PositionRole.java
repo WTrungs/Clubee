@@ -13,6 +13,7 @@ public enum PositionRole {
 	DEPARTMENT_VICE_HEAD("Phó ban"),
 	EVENT_LEAD("Trưởng BTC"),
 	SUBCOMMITTEE_LEAD("Trưởng tiểu ban"),
+	JUDGE("Giám khảo"),
 	CUSTOM("Chức vụ khác"),
 	EVENT_CUSTOM("Chức vụ sự kiện khác");
 
