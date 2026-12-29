@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { statSync } from 'node:fs'
-import { apiWrite, expect, test, type Club, type Member } from './realFixtures.ts'
+import { apiWrite, assignDepartmentHead, expect, test, type Club, type Member } from './realFixtures.ts'
 import { addTaskCollaborator, createTaskEvent } from './realTaskFixtures.ts'
 import { formatDate } from '../src/shared/format/formatDate'
 import { closeFilters, detailPage, goBack, openFilters, openNavLink, settleToast, snap, switchUser, useDarkTheme } from './helpers.ts'
@@ -83,10 +83,11 @@ test.describe('Công việc với API thật', () => {
     await filters.getByRole('combobox', { name: 'Phạm vi' }).selectOption({ label: eventName })
     await closeFilters(page)
     await expect(page.getByRole('region', { name: `Khối lượng việc: ${eventName}` })).toBeVisible()
+    await assignDepartmentHead(page, club, member)
     await switchUser(page, account.fullName, member.email, member.password)
     await page.goto(`/clubs/${club.id}/tasks`)
     await page.getByRole('tab', { name: 'Khối lượng theo người' }).click()
-    await expect(page.getByRole('region', { name: `Khối lượng việc: ${eventName}` })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Khối lượng việc: Ban Kiểm thử' })).toBeVisible()
     await expect(page.getByRole('button', { name: /^Bộ lọc/ })).toHaveCount(0)
   })
 
@@ -290,16 +291,14 @@ test.describe('Công việc với API thật', () => {
     await expect.poll(() => page.evaluate((y) => Math.abs(Math.round(window.scrollY) - y), scrolled)).toBeLessThanOrEqual(8)
   })
 
-  test('lọc việc của CLB theo sự kiện và người thực hiện, gỡ từng chip (FR-TASK-02)', async ({ page, club, member, otherDepartmentMember }, testInfo) => {
+  test('lọc việc của CLB theo ban và người thực hiện, gỡ từng chip (FR-TASK-02)', async ({ page, club, member, otherDepartmentMember }, testInfo) => {
     const dueAt = new Date(Date.now() + 7 * 86_400_000).toISOString()
-    const first = await createTaskEvent(page, club, member, 'Sự kiện thứ nhất')
-    const second = await createTaskEvent(page, club, otherDepartmentMember, 'Sự kiện thứ hai')
     for (const [title, assignee, eventId] of [
-      ['Việc thứ nhất', member.id, first],
-      ['Việc thứ hai', otherDepartmentMember.id, second],
+      ['Việc thứ nhất', member.id, member.departmentId],
+      ['Việc thứ hai', otherDepartmentMember.id, otherDepartmentMember.departmentId],
     ]) {
       await apiWrite(page, `/clubs/${club.id}/tasks`, {
-        scopeType: 'EVENT', scopeId: eventId, title, description: 'Công việc kiểm thử bộ lọc.',
+        scopeType: 'DEPARTMENT', scopeId: eventId, title, description: 'Công việc kiểm thử bộ lọc.',
         ownerId: assignee, collaboratorIds: [], startAt: null, dueAt, prerequisiteIds: [], priority: 'MEDIUM',
       })
     }
@@ -307,13 +306,13 @@ test.describe('Công việc với API thật', () => {
     const row = (title: string) => page.getByRole('button', { name: title, exact: true }).filter({ visible: true })
     await expect(row('Việc thứ hai').first()).toBeVisible()
     let filters = await openFilters(page)
-    await filters.getByRole('combobox', { name: 'Sự kiện', exact: true }).selectOption({ label: 'Sự kiện thứ nhất' })
+    await filters.getByRole('combobox', { name: 'Ban', exact: true }).selectOption(member.departmentId)
     await closeFilters(page)
-    await expect(page).toHaveURL(new RegExp(`event=${first}`))
+    await expect(page).toHaveURL(new RegExp(`department=${member.departmentId}`))
     await expect(row('Việc thứ nhất').first()).toBeVisible()
     await expect(row('Việc thứ hai')).toHaveCount(0)
-    await page.getByRole('button', { name: 'Bỏ lọc Sự kiện thứ nhất' }).click()
-    await expect(page).not.toHaveURL(/event=/)
+    await page.getByRole('button', { name: 'Bỏ lọc Kiểm thử' }).click()
+    await expect(page).not.toHaveURL(/department=/)
     filters = await openFilters(page)
     await filters.getByRole('combobox', { name: 'Người thực hiện' }).selectOption({ label: member.fullName })
     await closeFilters(page)
@@ -430,6 +429,23 @@ test.describe('Công việc với API thật', () => {
     await detail.getByRole('list', { name: 'Việc tiền đề', exact: true }).getByRole('button', { name: prerequisite }).click()
     const prerequisiteDetail = await detailPage(page, prerequisite)
     await expect(prerequisiteDetail.getByRole('list', { name: 'Việc đang chờ việc này' }).getByText(title)).toBeVisible()
+  })
+
+  test('trưởng ban giao việc trong phạm vi của mình', async ({ page, club, account, member, secondMember, otherDepartmentMember }, testInfo) => {
+    await assignDepartmentHead(page, club, member)
+    await switchUser(page, account.fullName, member.email, member.password)
+    await page.goto(`/clubs/${club.id}/tasks`)
+    await page.getByRole('button', { name: 'Giao việc' }).click()
+    const sheet = page.getByRole('dialog', { name: 'Giao việc' })
+    await expect(sheet.getByText(`CLB hiện hành: ${club.name}`)).toBeVisible()
+    await sheet.getByRole('textbox', { name: 'Tên việc' }).fill('Chuẩn bị bảng tên cho BTC')
+    await sheet.getByRole('combobox', { name: 'Thuộc ban / tiểu ban' }).selectOption(`DEPARTMENT:${member.departmentId}`)
+    await sheet.getByRole('combobox', { name: 'Người chính' }).selectOption({ label: secondMember.fullName })
+    await expect(sheet.getByRole('button', { name: otherDepartmentMember.fullName })).toHaveCount(0)
+    await sheet.getByRole('button', { name: '1 tuần' }).click()
+    await snap(page, testInfo, 'assignDepartmentTask')
+    await sheet.getByRole('button', { name: 'Giao việc' }).click()
+    await expect(page.getByText(`Đã giao “Chuẩn bị bảng tên cho BTC” cho ${secondMember.fullName}.`)).toBeVisible()
   })
 
   test('giao việc trong phạm vi sự kiện với người phối hợp', async ({ page, club, account, member, secondMember, otherDepartmentMember }, testInfo) => {

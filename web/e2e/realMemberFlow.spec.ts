@@ -159,14 +159,25 @@ test.describe('Thành viên với API thật', () => {
     await expect(group.getByText(/Đã giao lại cho/)).toBeVisible()
     await expect(group.getByText(/Không cần thay:/)).toBeVisible()
   })
-  test('ban chủ nhiệm xuất danh sách thành viên ra Excel (FR-MEM-11)', async ({ page, club, member }, testInfo) => {
+  test('ban chủ nhiệm xuất danh sách thành viên theo bộ lọc ra Excel (FR-MEM-11)', async ({ page, club, member, secondMember }, testInfo) => {
+    const response = await page.request.get('/api/v1/clubs/' + club.id + '/members/' + secondMember.membershipId)
+    expect(response.ok()).toBe(true)
+    const detail = await response.json() as { version: number }
+    await apiWrite(page, '/clubs/' + club.id + '/members/' + secondMember.membershipId + '/transitions', {
+      action: 'PUT_ON_LEAVE', version: detail.version, reason: 'Tạm nghỉ để ôn thi.', departmentId: null,
+    })
     await page.goto(`/clubs/${club.id}/members`)
     await expect(page.getByRole('heading', { name: 'Thành viên', level: 1 })).toBeVisible()
-    await expect(page.getByText(member.fullName).first()).toBeVisible()
+    await (await openFilters(page)).getByRole('button', { name: 'Tạm nghỉ', exact: true }).click()
+    await closeFilters(page)
+    await expect(page.getByRole('button', { name: new RegExp(secondMember.fullName) })).toBeVisible()
+    await expect(page.getByRole('button', { name: new RegExp(member.fullName) })).toHaveCount(0)
     await snap(page, testInfo, 'membersExport', { fullPage: false })
     const download = page.waitForEvent('download')
+    const request = page.waitForRequest((request) => new URL(request.url()).pathname.endsWith('/members/export'))
     await page.getByRole('button', { name: 'Xuất Excel' }).click()
     const file = await download
+    expect(new URL((await request).url()).searchParams.get('status')).toBe('ON_LEAVE')
     expect(file.suggestedFilename()).toMatch(new RegExp(`^thanh-vien-${club.shortName.toLowerCase()}-\\d{4}-\\d{2}-\\d{2}\\.xlsx$`))
     await expect(page.getByText('Đã tạo tệp, trình duyệt đang tải về.')).toBeVisible()
   })

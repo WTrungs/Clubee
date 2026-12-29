@@ -1,6 +1,27 @@
 import { assignDepartmentHead, expect, test } from './realFixtures.ts'
 import { closeSessionAttendance, createSession } from './realAttendanceFixtures.ts'
-import { expectNoHorizontalScroll, openNotification, settleToast, snap, switchUser } from './helpers.ts'
+import { expectNoHorizontalScroll, loginAs, openNotification, settleToast, snap, switchUser } from './helpers.ts'
+
+test('quá hạn thì trưởng ban chỉ xem, ban chủ nhiệm được sửa', async ({ page }) => {
+  await loginAs(page, 'anh.nguyen@demo.test')
+  await page.getByRole('button', { name: /^CLB Guitar Sinh viên/ }).click()
+  const clubPath = new URL(page.url()).pathname
+  const response = await page.request.get('/api/v1' + clubPath + '/sessions', {
+    params: { when: 'PAST', q: 'Họp Ban Truyền thông – Kế hoạch truyền thông Mùa Đông' },
+  })
+  expect(response.ok()).toBe(true)
+  const rows = await response.json() as { content: { id: string }[] }
+  const id = rows.content[0]?.id
+  if (!id) throw new Error('Không tìm thấy buổi điểm danh quá hạn')
+  await switchUser(page, 'Nguyễn Minh Anh', 'linh.dang@demo.test')
+  await page.goto(clubPath + '/sessions/' + id + '?tab=attendance')
+  await expect(page.getByText(/Đã quá hạn sửa .+; chỉ ban chủ nhiệm sửa được/)).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Sửa điểm danh của/ })).toHaveCount(0)
+  await switchUser(page, 'Đặng Khánh Linh', 'anh.nguyen@demo.test')
+  await page.goto(clubPath + '/sessions/' + id + '?tab=attendance')
+  await expect(page.getByText(/ban chủ nhiệm vẫn sửa được, mỗi lần sửa cần lý do/)).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Sửa điểm danh của/ }).first()).toBeVisible()
+})
 
 test('ban chủ nhiệm sửa điểm danh đã chốt, thêm người và báo cho thành viên', async ({ page, club, account, member, otherDepartmentMember }, testInfo) => {
   await assignDepartmentHead(page, club, member)

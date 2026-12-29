@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import { apiWrite, assignDepartmentHead, expect, test } from './realFixtures.ts'
 import { createAttendanceEvent } from './realAttendanceFixtures.ts'
 import { formatDate } from '../src/shared/format/formatDate'
-import { closeFilters, detailPage, expectNoHorizontalScroll, openFilters, openNavLink, snap, switchUser, useDarkTheme } from './helpers.ts'
+import { closeFilters, detailPage, expectNoHorizontalScroll, loginAs, openFilters, openNavLink, snap, switchUser, useDarkTheme } from './helpers.ts'
 
 const departmentCard = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^Ban ${name} \\d+ người`) })
 
@@ -12,6 +12,25 @@ async function openDepartment(page: Page, name: string): Promise<void> {
 }
 
 test.describe('Cơ cấu với API thật', () => {
+  test('thành viên tra cứu chức vụ nhiệm kỳ đã đóng mà không thấy lý do thu hồi', async ({ page }, testInfo) => {
+    await loginAs(page, 'ha.le@demo.test')
+    await page.getByRole('button', { name: /^CLB Guitar Sinh viên/ }).click()
+    await page.goto(new URL(page.url()).pathname + '/structure')
+    await page.getByRole('tab', { name: 'Chức vụ' }).click()
+    await expect(page).toHaveURL(/tab=positions/)
+    await (await openFilters(page)).getByRole('button', { name: 'Sự kiện' }).click()
+    await closeFilters(page)
+    await expect(page.getByText('Trần Quốc Bảo').first()).toBeVisible()
+    const filters = await openFilters(page)
+    await filters.getByRole('group', { name: 'Phạm vi' }).getByRole('button', { name: 'Tất cả' }).click()
+    await filters.getByRole('combobox', { name: 'Nhiệm kỳ' }).selectOption({ label: 'Nhiệm kỳ 2025–2026 (đã đóng)' })
+    await closeFilters(page)
+    await expect(page.getByText('Hồ Tấn Đạt').first()).toBeVisible()
+    await expect(page.getByText('Xin thôi chức để tập trung thi cuối kỳ.', { exact: false })).toHaveCount(0)
+    await page.getByRole('searchbox', { name: 'Tìm theo tên người, ban hoặc sự kiện' }).fill('hau can')
+    await expect(page.getByText(/\d+ chức vụ/)).toBeVisible()
+    await snap(page, testInfo, 'positionsClosedTerm')
+  })
   test('sơ đồ hiện trưởng ban, số người và trạng thái chưa có trưởng ban', async ({ page, club, member, otherDepartmentMember }, testInfo) => {
     await assignDepartmentHead(page, club, member)
     await page.goto(`/clubs/${club.id}/structure`)

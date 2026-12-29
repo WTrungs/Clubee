@@ -1,7 +1,20 @@
 import { apiWrite, expect, mailLink, newAccount, registerAccount, test } from './realFixtures.ts'
-import { closeFilters, openFilters, settleToast, snap } from './helpers.ts'
+import { closeFilters, loginAs, openFilters, settleToast, snap } from './helpers.ts'
 
 test.describe('Lời mời gia nhập với API thật', () => {
+  test('mở lời mời đã hết hạn thấy lý do và lối sang Tìm CLB', async ({ page }, testInfo) => {
+    await loginAs(page, 'anh.nguyen@demo.test')
+    await page.getByRole('button', { name: /^CLB Guitar Sinh viên/ }).click()
+    const clubId = new URL(page.url()).pathname.split('/').pop()
+    if (!clubId) throw new Error('Không tìm thấy CLB kiểm thử')
+    await page.goto(`/invite/${clubId}`)
+    await expect(page.getByText('Lời mời đã hết hạn')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Xin gia nhập' })).toHaveCount(0)
+    await snap(page, testInfo, 'invitationExpired')
+    await page.getByRole('link', { name: 'Tìm CLB' }).filter({ visible: true }).last().click()
+    await expect(page.getByRole('heading', { name: 'Tìm CLB', level: 1 })).toBeVisible()
+  })
+
   test('chủ nhiệm tạo liên kết, mời qua email và thu hồi một lời mời', async ({ page, club, member }, testInfo) => {
     await page.goto(`/clubs/${club.id}/members`)
     await page.getByRole('button', { name: 'Mời thành viên' }).click()

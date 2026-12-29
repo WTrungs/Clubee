@@ -37,7 +37,7 @@ Cần Docker Compose đang chạy, `make` và `server/.env` đã cấu hình `PO
 
 Database và kho tệp E2E dùng bộ nhớ tạm, tách khỏi các volume phát triển. Chạy `make e2eDown` để dừng môi trường và xóa dữ liệu tạm; lần chạy sau sẽ tạo lại dữ liệu mẫu. Giữa các lần chạy khi chưa dừng môi trường, dữ liệu đã thay đổi vẫn còn.
 
-Các bài trong `web/e2e` hiện vẫn dựa vào mock, bao gồm mật khẩu ngẫu nhiên và ID mẫu, nên có thể thất bại khi chạy với API thật. Lệnh trả mã lỗi khi có bài thất bại; xem kết quả trong terminal và `web/test-results/playwright`.
+Cấu hình Playwright chọn các spec `real*Flow` cho API thật và giữ các spec mock chưa chuyển. Nhóm độ bao phủ bổ sung kiểm tra tuyển dụng, nhiệm kỳ, lời mời hết hạn, đặt lại mật khẩu, điều hướng và quyền theo phạm vi. Profile `dev,e2e` tạo dữ liệu hết hạn và lịch sử nhiệm kỳ phục vụ các case này. Lệnh trả mã lỗi khi có bài thất bại; xem kết quả trong terminal và `web/test-results/playwright`.
 
 ## Chạy bằng Docker
 

@@ -255,17 +255,16 @@ test.describe('Sự kiện với API thật', () => {
     await snap(page, testInfo, 'eventDetailDark')
   })
 
-  test('người tổ chức đổi ảnh bìa, thành viên thường không thấy nút', async ({ page, club, account, member }, testInfo) => {
+  test('Trưởng BTC đổi ảnh bìa, thành viên thường không thấy nút', async ({ page, club, account, member, secondMember }, testInfo) => {
     const onePixelPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
-    const start = Date.now() + 7 * 86_400_000
-    const event = await apiWrite<{ id: string }>(page, `/clubs/${club.id}/events`, {
-      name: 'Sự kiện kiểm thử ảnh bìa', description: 'Sự kiện kiểm thử.',
-      startAt: new Date(start).toISOString(), endAt: new Date(start + 3_600_000).toISOString(),
-      format: 'OFFLINE', location: 'Phòng kiểm thử', onlineUrl: null, capacity: null,
-      registrationDeadline: null, openToGuests: false, publicActivity: false, leadUserId: null,
-    })
-    await page.goto(`/clubs/${club.id}/events/${event.id}`)
-    const cover = page.locator(`img[src^="/api/v1/public/events/${event.id}/cover"]`)
+    await submitProposal(page, club, account, member)
+    await page.getByRole('button', { name: 'Duyệt', exact: true }).click()
+    await page.getByRole('dialog', { name: 'Duyệt đề xuất' }).getByRole('button', { name: 'Duyệt sự kiện' }).click()
+    await expect(page.getByText('Đã duyệt sự kiện.')).toBeVisible()
+    const eventUrl = page.url()
+    await switchUser(page, account.fullName, member.email, member.password)
+    await page.goto(eventUrl)
+    const cover = page.locator('img[src^="/api/v1/public/events/"][src*="/cover"]')
     await expect(cover).toHaveCount(0)
     await page.getByLabel('Chọn ảnh bìa sự kiện').setInputFiles({ name: 'bia-cu.png', mimeType: 'image/png', buffer: onePixelPng })
     await expect(page.getByText('Đã cập nhật ảnh bìa sự kiện.')).toBeVisible()
@@ -276,9 +275,9 @@ test.describe('Sự kiện với API thật', () => {
     await expect(cover).not.toHaveAttribute('src', previous ?? '')
     await page.getByLabel('Chọn ảnh bìa sự kiện').setInputFiles({ name: 'bia.gif', mimeType: 'image/gif', buffer: onePixelPng })
     await expect(page.getByText('Ảnh bìa sự kiện chỉ nhận tệp JPG hoặc PNG.')).toBeVisible()
-    await switchUser(page, account.fullName, member.email, member.password)
-    await page.goto(`/clubs/${club.id}/events/${event.id}`)
-    await expect(page.getByRole('heading', { name: 'Sự kiện kiểm thử ảnh bìa' })).toBeVisible()
+    await switchUser(page, member.fullName, secondMember.email, secondMember.password)
+    await page.goto(eventUrl)
+    await expect(page.getByRole('heading', { name: 'Đề xuất sự kiện kiểm thử' })).toBeVisible()
     await expect(cover).toHaveCount(1)
     await expect(page.getByRole('button', { name: 'Đổi ảnh bìa' })).toHaveCount(0)
   })

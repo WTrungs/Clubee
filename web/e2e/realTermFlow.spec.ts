@@ -1,7 +1,98 @@
-import { expect, test } from './realFixtures.ts'
-import { expectNoHorizontalScroll, snap, useDarkTheme } from './helpers.ts'
+import type { Page } from '@playwright/test'
+import { assignDepartmentHead, expect, test, type Club } from './realFixtures.ts'
+import { expectNoHorizontalScroll, openNotification, settleToast, snap, switchUser, useDarkTheme } from './helpers.ts'
+
+async function declareTerm(page: Page, club: Club) {
+  const response = await page.request.get('/api/v1/clubs/' + club.id)
+  expect(response.ok()).toBe(true)
+  const detail = await response.json() as { currentTerm: { endOn: string } | null }
+  if (!detail.currentTerm) throw new Error('CLB kiểm thử chưa có nhiệm kỳ hiện hành')
+  const start = new Date(detail.currentTerm.endOn + 'T12:00:00Z')
+  start.setUTCDate(start.getUTCDate() + 1)
+  const end = new Date(start)
+  end.setUTCFullYear(end.getUTCFullYear() + 1)
+  await page.goto('/clubs/' + club.id + '/terms')
+  await page.getByRole('button', { name: 'Khai báo nhiệm kỳ mới' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Khai báo nhiệm kỳ mới' })
+  await dialog.getByRole('textbox', { name: 'Tên nhiệm kỳ' }).fill('Nhiệm kỳ kiểm thử mới')
+  await dialog.getByRole('textbox', { name: 'Ngày bắt đầu dự kiến' }).fill(start.toLocaleDateString('en-GB', { timeZone: 'UTC' }))
+  await dialog.getByRole('textbox', { name: 'Ngày kết thúc' }).fill(end.toLocaleDateString('en-GB', { timeZone: 'UTC' }))
+  await dialog.getByRole('button', { name: 'Khai báo', exact: true }).click()
+  await expect(dialog).not.toBeVisible()
+  return page.getByRole('region', { name: 'Nhiệm kỳ kiểm thử mới' })
+}
 
 test.describe('Nhiệm kỳ với API thật', () => {
+  test('ban chủ nhiệm khai báo nhiệm kỳ mới rồi sửa kế hoạch ban', async ({ page, club, member }, testInfo) => {
+    const preparing = await declareTerm(page, club)
+    await expect(preparing.getByText('Giữ 1 ban')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Khai báo nhiệm kỳ mới' })).toHaveCount(0)
+    await preparing.getByRole('button', { name: 'Sửa kế hoạch ban' }).click()
+    const plan = page.getByRole('dialog', { name: 'Kế hoạch ban' })
+    const existing = plan.getByRole('listitem').filter({ hasText: 'Kiểm thử' })
+    await expect(existing.getByRole('switch', { name: /Bỏ ban khi bàn giao xong/ })).toBeDisabled()
+    await existing.getByRole('textbox', { name: 'Tên ban' }).fill('Kiểm thử nội dung')
+    await plan.getByRole('button', { name: 'Thêm ban mới' }).click()
+    const fresh = plan.getByRole('listitem').last()
+    await expect(fresh.getByRole('textbox', { name: 'Tên ban' })).toBeFocused()
+    await fresh.getByRole('textbox', { name: 'Tên ban' }).fill('Kiểm thử nội dung')
+    await plan.getByRole('button', { name: 'Lưu kế hoạch' }).click()
+    await expect(fresh.getByText('Kế hoạch đã có ban trùng tên.')).toBeVisible()
+    await fresh.getByRole('textbox', { name: 'Tên ban' }).fill('Sự kiện')
+    await expect(plan.getByText('Giữ 1 ban - đổi tên 1 - thêm 1')).toBeVisible()
+    await snap(page, testInfo, 'termsPlanSheet')
+    await plan.getByRole('button', { name: 'Lưu kế hoạch' }).click()
+    await expect(plan).not.toBeVisible()
+    await page.reload()
+    await expect(preparing.getByRole('list', { name: 'Kế hoạch ban' })).toContainText('Kiểm thử nội dung')
+    await expect(preparing.getByRole('list', { name: 'Kế hoạch ban' })).toContainText('Sự kiện')
+    await page.goto('/clubs/' + club.id + '/structure')
+    await expect(page.getByRole('button', { name: /^Ban Kiểm thử / })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Ban Sự kiện/ })).toHaveCount(0)
+  })
+
+  test('ban chủ nhiệm gia hạn nhiệm kỳ, chức vụ thường trực dời theo và người giữ chức được báo', async ({ page, club, account, member }, testInfo) => {
+    await assignDepartmentHead(page, club, member)
+    const response = await page.request.get('/api/v1/clubs/' + club.id)
+    expect(response.ok()).toBe(true)
+    const detail = await response.json() as { currentTerm: { name: string; endOn: string } | null }
+    if (!detail.currentTerm) throw new Error('CLB kiểm thử chưa có nhiệm kỳ hiện hành')
+    const term = detail.currentTerm
+    const end = new Date(term.endOn + 'T12:00:00Z')
+    end.setUTCDate(end.getUTCDate() + 60)
+    const newEnd = end.toLocaleDateString('en-GB', { timeZone: 'UTC' })
+    await page.goto('/clubs/' + club.id + '/terms')
+    const current = page.getByRole('region', { name: term.name })
+    await current.getByRole('button', { name: 'Gia hạn nhiệm kỳ' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Gia hạn ' + term.name })
+    await dialog.getByRole('textbox', { name: 'Ngày kết thúc mới' }).fill(newEnd)
+    await dialog.getByRole('button', { name: 'Gia hạn', exact: true }).click()
+    await expect(dialog.getByText('Vui lòng nhập ít nhất 5 ký tự.')).toBeVisible()
+    await dialog.getByRole('textbox', { name: 'Lý do gia hạn' }).fill('Lùi đại hội vì lịch thi cuối kỳ.')
+    await expect(dialog.getByText(/chức vụ thường trực dời hạn tới/)).toContainText(newEnd)
+    await snap(page, testInfo, 'termsExtendDialog')
+    await dialog.getByRole('button', { name: 'Gia hạn', exact: true }).click()
+    await settleToast(page, 'Đã gia hạn ' + term.name + ' tới ' + newEnd + '.')
+    const history = current.getByRole('list', { name: 'Lịch sử gia hạn' })
+    await expect(history).toContainText(newEnd)
+    await expect(history).toContainText('Lùi đại hội vì lịch thi cuối kỳ.')
+    await expect(history).toContainText('chức vụ dời theo')
+    await page.reload()
+    await expect(history).toContainText(newEnd)
+    await switchUser(page, account.fullName, member.email, member.password)
+    await openNotification(page, new RegExp('được gia hạn tới ' + newEnd))
+    await expect(page.getByRole('list', { name: 'Lịch sử gia hạn' })).toContainText(newEnd)
+    await expect(page.getByRole('button', { name: 'Gia hạn nhiệm kỳ' })).toHaveCount(0)
+  })
+
+  test('thành viên thường chỉ xem, không có nút khai báo', async ({ page, club, account, member }, testInfo) => {
+    await switchUser(page, account.fullName, member.email, member.password)
+    await page.goto('/clubs/' + club.id + '/terms')
+    await expect(page.getByRole('region', { name: /Nhiệm kỳ/ }).first()).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Khai báo nhiệm kỳ mới' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Gia hạn nhiệm kỳ' })).toHaveCount(0)
+    await snap(page, testInfo, 'termsMemberView')
+  })
   test('sửa nhiệm kỳ bằng version cũ không ghi đè thay đổi từ phiên khác', async ({ page, club }) => {
     const clubResponse = await page.request.get(`/api/v1/clubs/${club.id}`)
     expect(clubResponse.ok()).toBe(true)
