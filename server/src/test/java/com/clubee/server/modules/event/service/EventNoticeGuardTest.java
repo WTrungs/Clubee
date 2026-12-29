@@ -7,7 +7,6 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 import com.clubee.server.common.config.ClockConfig;
-import com.clubee.server.modules.event.dto.CoHostClubRef;
 import com.clubee.server.modules.event.entity.Event;
 import com.clubee.server.modules.event.entity.EventFormat;
 import com.clubee.server.modules.event.entity.EventStatus;
@@ -57,11 +56,7 @@ class EventNoticeGuardTest {
 	void eventOpensForMembersStaffAndPartnerBoards() {
 		assertThat(eventDenial()).contains(EventNoticeGuard.EVENT_HIDDEN);
 
-		when(eventService.findCoHostBoardClub(event.getId(), viewerId))
-			.thenReturn(new CoHostClubRef(UUID.randomUUID(), "CLB Múa"));
-		assertThat(eventDenial()).isEmpty();
-
-		when(guard.isEventStaff(event.getId(), viewerId)).thenReturn(true);
+		when(eventService.joinsFromOutside(event, viewerId)).thenReturn(true);
 		assertThat(eventDenial()).isEmpty();
 
 		when(guard.isRosterMember(clubId, viewerId)).thenReturn(true);

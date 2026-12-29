@@ -365,9 +365,9 @@ class EventServiceTest {
 		assertThat(active.allowedActions()).contains("VIEW_FUND").doesNotContain("CLOSE");
 
 		event.close();
-		EventDetailResponse closed = eventService.get(CLUB_ID, event.getId(), partnerId);
-		assertThat(closed.fundStatus()).isNull();
-		assertThat(closed.allowedActions()).doesNotContain("VIEW_FUND");
+		assertThatThrownBy(() -> eventService.get(CLUB_ID, event.getId(), partnerId))
+			.isInstanceOfSatisfying(BusinessException.class,
+				error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.EVENT_NOT_FOUND));
 	}
 
 	@Test

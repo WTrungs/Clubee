@@ -97,7 +97,8 @@ class EventGuard {
 	}
 
 	boolean isEventLead(Event event, UUID accountId) {
-		return Objects.equals(event.getLeadAccountId(), accountId) && isActiveMember(event.getClubId(), accountId);
+		return event.getStatus().isStaffActive() && Objects.equals(event.getLeadAccountId(), accountId)
+			&& isActiveMember(event.getClubId(), accountId);
 	}
 
 	boolean canRunEvent(Event event, UUID accountId) {
@@ -121,15 +122,14 @@ class EventGuard {
 		return canScope(event.getClubId(), accountId, "EVT-07", "SUBCOMMITTEE", sub.getId());
 	}
 
-	boolean isEventStaff(UUID eventId, UUID accountId) {
-		return staffRepository.existsByEventIdAndAccountIdAndLeftAtIsNull(eventId, accountId);
-	}
-
 	boolean representsCoHost(UUID coHostClubId, UUID accountId) {
 		return canScope(coHostClubId, accountId, "EVT-13", "CLUB", coHostClubId);
 	}
 
-	boolean isCurrentStaff(Event event, UUID accountId) {
+	boolean isEventStaff(Event event, UUID accountId) {
+		if (!event.getStatus().isStaffActive()) {
+			return false;
+		}
 		boolean member = isRosterMember(event.getClubId(), accountId);
 		return staffRepository.findByEventIdAndAccountIdAndLeftAtIsNull(event.getId(), accountId).stream()
 			.anyMatch(staff -> member || staff.getKind() != EventStaffKind.MEMBER);
@@ -138,11 +138,11 @@ class EventGuard {
 	boolean isOrganizer(Event event, UUID accountId) {
 		return can(event, accountId, "MEM-01")
 			|| accessOf(event.getClubId(), accountId).canCode("MEM-01")
-			|| isEventStaff(event.getId(), accountId);
+			|| isEventStaff(event, accountId);
 	}
 
 	boolean managesAttendance(Event event, UUID accountId) {
-		return can(event, accountId, "EVT-10") || isEventLead(event, accountId) || isCurrentStaff(event, accountId);
+		return can(event, accountId, "EVT-10") || isEventLead(event, accountId) || isEventStaff(event, accountId);
 	}
 
 	Set<Permission> permissionsAt(UUID clubId, UUID accountId, AccessScope scope) {

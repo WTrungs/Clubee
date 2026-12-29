@@ -7,7 +7,7 @@ public record StaffSignupInfoResponse(
 		String mySubcommitteeName,
 		StaffSignupRequestRowResponse myRequest,
 		boolean canSignUp,
-		List<String> conflicts,
+		List<ScheduleConflictResponse> conflicts,
 		List<StaffSignupOptionResponse> subcommittees) {
 
 }

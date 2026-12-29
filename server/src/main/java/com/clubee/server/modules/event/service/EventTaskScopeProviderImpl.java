@@ -21,7 +21,6 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -168,20 +167,20 @@ class EventTaskScopeProviderImpl implements EventTaskScopeProvider {
 	@Override
 	@Transactional(readOnly = true)
 	public boolean isEventParticipant(UUID eventId, UUID accountId) {
-		if (eventRepository.findById(eventId)
-				.filter(e -> Objects.equals(e.getLeadAccountId(), accountId))
-				.filter(e -> guard.isRosterMember(e.getClubId(), accountId))
-				.isPresent()) {
-			return true;
-		}
-		return staffRepository.existsByEventIdAndAccountIdAndLeftAtIsNull(eventId, accountId);
+		return eventRepository.findById(eventId)
+			.filter(event -> guard.isEventLead(event, accountId) || guard.isEventStaff(event, accountId))
+			.isPresent();
 	}
 
 	@Override
 	@Transactional(readOnly = true)
 	public Set<UUID> staffedEventIds(UUID accountId) {
-		return staffRepository.findByAccountIdAndLeftAtIsNull(accountId).stream()
+		Set<UUID> joined = staffRepository.findByAccountIdAndLeftAtIsNull(accountId).stream()
 			.map(EventStaff::getEventId)
+			.collect(Collectors.toSet());
+		return joined.isEmpty() ? Set.of() : eventRepository.findByIdIn(joined).stream()
+			.filter(event -> event.getStatus().isStaffActive())
+			.map(Event::getId)
 			.collect(Collectors.toSet());
 	}
 

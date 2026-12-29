@@ -21,6 +21,7 @@ import com.clubee.server.modules.event.repository.EventRepository;
 import com.clubee.server.modules.event.repository.EventStaffRepository;
 import com.clubee.server.modules.event.repository.EventSubcommitteeRepository;
 import com.clubee.server.modules.event.repository.StaffSignupRequestRepository;
+import com.clubee.server.modules.org.api.MemberDepartments;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.HashMap;
@@ -53,6 +54,10 @@ public class EventStaffSignupService {
 	private final EventGuard guard;
 
 	private final EventNotices notices;
+
+	private final ScheduleConflicts conflicts;
+
+	private final MemberDepartments departments;
 
 	private final Clock clock;
 
@@ -150,7 +155,8 @@ public class EventStaffSignupService {
 		Map<UUID, EventSubcommittee> subById = subMapOf(eventId);
 		Map<UUID, Integer> counts = countBySubOf(eventId);
 		Map<UUID, EventPersonRef> people = peopleOf(pending);
-		return pending.stream().map(r -> toRow(r, subById, counts, people)).toList();
+		Map<UUID, String> departmentNames = departmentNamesOf(clubId, pending);
+		return pending.stream().map(r -> toRow(r, subById, counts, people, departmentNames)).toList();
 	}
 
 	@Transactional
@@ -182,7 +188,7 @@ public class EventStaffSignupService {
 		staffRepository.save(EventStaff.join(
 			eventId, req.getSubcommitteeId(), req.getAccountId(), EventStaffKind.MEMBER, true, now));
 		StaffSignupRequestRowResponse row = toRow(
-			req, subMapOf(eventId), countBySubOf(eventId), peopleOf(List.of(req)));
+			req, subMapOf(eventId), countBySubOf(eventId), peopleOf(List.of(req)), departmentNamesOf(clubId, List.of(req)));
 		notices.signupApproved(event, req, row.subcommitteeName(), actorId);
 		return row;
 	}
@@ -215,7 +221,7 @@ public class EventStaffSignupService {
 		req.reject(actorId, now, reason);
 		requestRepository.save(req);
 		StaffSignupRequestRowResponse row = toRow(
-			req, subMapOf(eventId), countBySubOf(eventId), peopleOf(List.of(req)));
+			req, subMapOf(eventId), countBySubOf(eventId), peopleOf(List.of(req)), departmentNamesOf(clubId, List.of(req)));
 		notices.signupRejected(event, req, row.subcommitteeName(), actorId);
 		return row;
 	}
@@ -250,7 +256,8 @@ public class EventStaffSignupService {
 			.findByEventIdAndAccountIdAndStatus(event.getId(), viewerId, StaffSignupStatus.PENDING);
 		StaffSignupRequestRowResponse myPending = myPendingList.stream()
 			.findFirst()
-			.map(r -> toRow(r, subById, countBySub, peopleOf(List.of(r))))
+			.map(r -> toRow(r, subById, countBySub, peopleOf(List.of(r)),
+				departmentNamesOf(event.getClubId(), List.of(r))))
 			.orElse(null);
 		Set<UUID> blockedSubIds = new HashSet<>();
 		for (EventStaff staff : activeStaff) {
@@ -264,7 +271,8 @@ public class EventStaffSignupService {
 		boolean accepting = event.isStaffSignupOpen() && event.effectiveStatus(now).isStaffActive();
 		boolean hasOpenSub = subs.stream().anyMatch(s -> !blockedSubIds.contains(s.getId()));
 		boolean canSignUp = accepting && hasOpenSub && guard.isActiveMember(event.getClubId(), viewerId);
-		return new StaffSignupInfoResponse(event.isStaffSignupOpen(), mySubName, myPending, canSignUp, List.of(), options);
+		return new StaffSignupInfoResponse(event.isStaffSignupOpen(), mySubName, myPending, canSignUp,
+			conflicts.with(event, Set.of(viewerId)).getOrDefault(viewerId, List.of()), options);
 	}
 
 	private Map<UUID, EventSubcommittee> subMapOf(UUID eventId) {
@@ -294,18 +302,23 @@ public class EventStaffSignupService {
 		return guard.personRefsOf(ids);
 	}
 
+	private Map<UUID, String> departmentNamesOf(UUID clubId, List<StaffSignupRequest> requests) {
+		return departments.namesOf(clubId, requests.stream().map(StaffSignupRequest::getAccountId).toList());
+	}
+
 	private static StaffSignupRequestRowResponse toRow(
 			StaffSignupRequest r,
 			Map<UUID, EventSubcommittee> subById,
 			Map<UUID, Integer> counts,
-			Map<UUID, EventPersonRef> people) {
+			Map<UUID, EventPersonRef> people,
+			Map<UUID, String> departmentNames) {
 		EventSubcommittee sub = subById.get(r.getSubcommitteeId());
 		return new StaffSignupRequestRowResponse(
 			r.getId(),
 			r.getSubcommitteeId(),
 			sub == null ? "" : sub.getName(),
 			people.getOrDefault(r.getAccountId(), new EventPersonRef(r.getAccountId(), "")),
-			null,
+			departmentNames.get(r.getAccountId()),
 			counts.getOrDefault(r.getSubcommitteeId(), 0),
 			sub == null ? null : sub.getQuota(),
 			r.getNote(),

@@ -69,16 +69,12 @@ public class GuestPassService {
 
 		List<EventRegistration> active = registrationRepository.findActiveByEventId(eventId);
 		int confirmed = (int) active.stream().filter(r -> r.getStatus().holdsSeat()).count();
-		int waitlist = (int) active.stream().filter(r -> r.getStatus() == EventRegistrationStatus.WAITLISTED).count();
 		Integer seatsLeft = event.getCapacity() == null ? null : Math.max(0, event.getCapacity() - confirmed);
-		String coverUrl = event.getCoverFileId() == null
-			? null
-			: "/api/v1/public/events/" + event.getId() + "/cover?v=" + event.getCoverFileId();
 		return new PublicEventDetailResponse(
 			event.getId(), event.getClubId(), event.getClubName(), club.shortName(), club.logoUrl(), event.getName(),
-			event.getDescription(), coverUrl, event.getStartAt(), event.getEndAt(), event.getFormat().name(),
-			event.getLocation(), event.getOnlineUrl(), event.getCapacity(), seatsLeft, confirmed, waitlist,
-			event.getRegistrationDeadline(), event.effectiveStatus(now).name(), event.isRegistrationOpen(now));
+			event.getDescription(), event.getStartAt(), event.getEndAt(), event.getFormat().name(),
+			event.getLocation(), event.getCapacity(), seatsLeft, event.getRegistrationDeadline(),
+			event.isRegistrationOpen(now));
 	}
 
 	@Transactional

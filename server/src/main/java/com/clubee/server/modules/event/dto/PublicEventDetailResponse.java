@@ -11,18 +11,13 @@ public record PublicEventDetailResponse(
 		String clubLogoUrl,
 		String name,
 		String description,
-		String coverUrl,
 		Instant startAt,
 		Instant endAt,
 		String format,
 		String location,
-		String onlineUrl,
 		Integer capacity,
 		Integer seatsLeft,
-		int confirmedCount,
-		int waitlistCount,
 		Instant registrationDeadline,
-		String status,
 		boolean registrationOpen) {
 
 }
