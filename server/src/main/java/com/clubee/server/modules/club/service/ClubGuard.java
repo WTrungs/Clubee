@@ -79,7 +79,7 @@ class ClubGuard {
 			.isPresent();
 	}
 
-	private Club find(UUID clubId) {
+	Club find(UUID clubId) {
 		return clubRepository.findById(clubId).orElseThrow(() -> new BusinessException(ErrorCode.CLUB_NOT_FOUND));
 	}
 

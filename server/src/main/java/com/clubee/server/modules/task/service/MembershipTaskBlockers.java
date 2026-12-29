@@ -30,7 +30,7 @@ class MembershipTaskBlockers implements MembershipBlockerSource {
                     || task.getScopeType() == TaskScopeType.SUBCOMMITTEE && event.subcommitteeIds().contains(task.getScopeId())))).toList()));
         for (var task : candidates) {
             if (!task.getStatus().isOpen()) continue;
-            if (task.getScopeType() != TaskScopeType.CLUB && events.findScope(task.getClubId(), task.getScopeType().name(), task.getScopeId())
+            if (task.getScopeType().ofEvent() && events.findScope(task.getClubId(), task.getScopeType().name(), task.getScopeId())
                 .map(scope -> scope.readOnly()).orElse(true)) continue;
             if (accountId.equals(task.getOwnerId())) result.add(new Blocker("TASK", task.getId(), task.getClubId(), task.getTitle()));
             if (accountId.equals(task.getAssignerId()) && !accountId.equals(task.getOwnerId())) result.add(new Blocker("TASK_REVIEW", task.getId(), task.getClubId(), task.getTitle()));

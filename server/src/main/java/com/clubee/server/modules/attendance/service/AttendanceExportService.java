@@ -23,6 +23,7 @@ import com.clubee.server.modules.club.api.ClubQuery;
 import com.clubee.server.modules.club.api.ClubSnapshot;
 import com.clubee.server.modules.event.api.EventAttendanceInfo;
 import com.clubee.server.modules.event.api.EventAttendanceQuery;
+import com.clubee.server.modules.org.api.Permission;
 import java.text.Collator;
 import java.time.Clock;
 import java.time.Instant;
@@ -75,7 +76,7 @@ public class AttendanceExportService {
 	@Transactional
 	public ExportedFile exportSession(UUID clubId, UUID sessionId, UUID accountId, String format, String status) {
 		Session session = sessionAttendance.requireSheetSession(clubId, sessionId, accountId);
-		if (!guard.canExportSession(session, accountId)) {
+		if (!guard.viewerOf(clubId, accountId).holds(Permission.ATT_08, session)) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.attendance.forbidden.sessionExport");
 		}
 		Choice choice = Choice.of(format, status);
@@ -91,7 +92,7 @@ public class AttendanceExportService {
 	public ExportedFile exportEvent(
 			UUID clubId, UUID eventId, UUID accountId, String rawDay, String format, String status) {
 		EventAttendanceInfo event = eventAttendance.requireEventForOrganizer(clubId, eventId, accountId);
-		if (!eventQuery.isEventLeadOrBoard(clubId, eventId, accountId)) {
+		if (!eventQuery.canExport(clubId, eventId, accountId)) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.attendance.forbidden.eventExport");
 		}
 		Choice choice = Choice.of(format, status);

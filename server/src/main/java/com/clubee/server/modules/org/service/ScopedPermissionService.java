@@ -73,20 +73,10 @@ class ScopedPermissionService implements ScopedPermissionQuery {
 			if (department.get().getStatus() == DepartmentStatus.CLOSED) return new ClubPermissionResult(Status.RESOLVED, grants);
 			var member = memberships.findCurrent(clubId, accountId);
 			if (member.isPresent() && member.get().status() == MemberStatus.ACTIVE) {
-				for (var position : positions.findByClubIdAndAccountId(clubId, accountId)) {
-					if (position.getScopeType() != ScopeType.DEPARTMENT || !scopeId.equals(position.getScopeId())) continue;
-					if (position.getTermId() != null && !term.id().equals(position.getTermId())) continue;
-					if (!StandingPositionPeriod.consistent(position, term)) return empty(Status.INCONSISTENT_DATA);
-					if (!StandingPositionPeriod.effective(position, term, LocalDate.now(clock))) continue;
-					var role = byId.get(position.getClubRoleId());
-					if (role == null || role.getScopeType() != scope || (role.getTemplateKey() == null
-							? position.getRole() != PositionRole.CUSTOM : role.getTemplateKey() != position.getRole())) {
-						return empty(Status.INCONSISTENT_DATA);
-					}
-					if ((position.getRole() == PositionRole.DEPARTMENT_HEAD || position.getRole() == PositionRole.DEPARTMENT_VICE_HEAD)
-							&& !scopeId.equals(member.get().mainDepartmentId())) continue;
-					effective.add(role.getId());
-				}
+				var held = DepartmentRoles.effective(scopeId, member.get().mainDepartmentId(),
+					positions.findByClubIdAndAccountId(clubId, accountId), term, byId, LocalDate.now(clock));
+				if (held.isEmpty()) return empty(Status.INCONSISTENT_DATA);
+				effective.addAll(held.get());
 			}
         } else if (scope == ScopeType.RECRUITMENT) {
             var target = recruitment.findScope(clubId, scopeId);

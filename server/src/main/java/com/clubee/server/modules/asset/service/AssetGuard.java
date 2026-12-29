@@ -10,8 +10,9 @@ import com.clubee.server.modules.member.api.MembershipQuery;
 import com.clubee.server.modules.member.api.MembershipView;
 import com.clubee.server.modules.org.api.AccessScope;
 import com.clubee.server.modules.org.api.ClubAccess;
+import com.clubee.server.modules.org.api.ClubStanding;
+import com.clubee.server.modules.org.api.MemberDepartments;
 import com.clubee.server.modules.org.api.Permission;
-import com.clubee.server.modules.org.api.PermissionKey;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -31,6 +32,8 @@ class AssetGuard {
 	private final ClubAccess clubAccess;
 
 	private final AccountDirectory accountDirectory;
+
+	private final MemberDepartments memberDepartments;
 
 	MembershipView requireRosterMember(UUID clubId, UUID accountId) {
 		return membershipQuery.findCurrent(clubId, accountId)
@@ -62,12 +65,19 @@ class AssetGuard {
 		return clubAccess.holdersOf(clubId, Permission.AST_02, AccessScope.club());
 	}
 
-	boolean managesAssets(UUID clubId, UUID accountId) {
-		return clubAccess.accessOf(clubId, accountId).can(PermissionKey.MANAGE_ASSETS);
+	Set<Permission> rightsOf(UUID clubId, UUID accountId) {
+		return clubAccess.standingOf(clubId, accountId)
+			.filter(ClubStanding::working)
+			.map(ClubStanding::permissions)
+			.orElse(Set.of());
 	}
 
-	void requireAssetManager(UUID clubId, UUID accountId) {
-		if (!managesAssets(clubId, accountId)) {
+	Map<UUID, String> departmentNamesOf(UUID clubId, Collection<UUID> accountIds) {
+		return memberDepartments.namesOf(clubId, accountIds);
+	}
+
+	void require(Permission permission, UUID clubId, UUID accountId) {
+		if (!rightsOf(clubId, accountId).contains(permission)) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.asset.forbidden.manage");
 		}
 	}

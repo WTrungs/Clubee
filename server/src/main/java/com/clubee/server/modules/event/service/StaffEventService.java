@@ -79,7 +79,7 @@ class StaffEventService implements StaffEventProvider {
 		}
 		for (MembershipView membership : current) {
 			UUID clubId = membership.clubId();
-			if (membership.canAccessClub() && guard.canScope(clubId, accountId, "EVT-13", "CLUB", clubId)) {
+			if (membership.canAccessClub() && guard.representsCoHost(clubId, accountId)) {
 				coHosts.findByCoHostClubIdOrderByInvitedAtDescIdDesc(clubId).stream()
 					.filter(coHost -> coHost.getStatus() == EventCoHostStatus.ACCEPTED)
 					.map(EventCoHost::getEventId)

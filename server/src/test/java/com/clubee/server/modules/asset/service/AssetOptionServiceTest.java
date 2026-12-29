@@ -2,6 +2,7 @@ package com.clubee.server.modules.asset.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -22,8 +23,10 @@ import com.clubee.server.modules.member.api.MembershipQuery;
 import com.clubee.server.modules.member.api.MembershipView;
 import com.clubee.server.modules.org.api.AccessView;
 import com.clubee.server.modules.org.api.ClubAccess;
+import com.clubee.server.modules.org.api.MemberDepartments;
 import com.clubee.server.modules.org.api.PermissionKey;
 import com.clubee.server.modules.org.api.PositionRole;
+import com.clubee.server.modules.org.api.Standings;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -70,7 +73,7 @@ class AssetOptionServiceTest {
 
 	@BeforeEach
 	void setUp() {
-		AssetGuard guard = new AssetGuard(membershipQuery, clubAccess, accountDirectory);
+		AssetGuard guard = new AssetGuard(membershipQuery, clubAccess, accountDirectory, mock(MemberDepartments.class));
 		programs = new LoanPrograms(eventPrograms, sessionPrograms, Clock.fixed(NOW, ClockConfig.ZONE));
 		optionService = new AssetOptionService(guard, programs);
 	}
@@ -164,7 +167,7 @@ class AssetOptionServiceTest {
 	private void viewer(AccessView access) {
 		when(membershipQuery.findCurrent(CLUB_ID, VIEWER_ID)).thenReturn(Optional.of(member(VIEWER_ID)));
 		if (access != null) {
-			when(clubAccess.accessOf(CLUB_ID, VIEWER_ID)).thenReturn(access);
+			Standings.given(clubAccess, CLUB_ID, VIEWER_ID, MemberStatus.ACTIVE, access);
 		}
 	}
 

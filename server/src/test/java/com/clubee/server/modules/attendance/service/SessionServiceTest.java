@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -34,13 +35,17 @@ import com.clubee.server.modules.attendance.repository.SessionRegistrationReposi
 import com.clubee.server.modules.attendance.repository.SessionRepository;
 import com.clubee.server.modules.club.api.ClubAttendanceSettings;
 import com.clubee.server.modules.club.api.ClubSettingsQuery;
+import com.clubee.server.modules.club.api.NewActivityGate;
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipQuery;
 import com.clubee.server.modules.member.api.MembershipView;
 import com.clubee.server.modules.org.api.AccessView;
 import com.clubee.server.modules.org.api.ClubAccess;
+import com.clubee.server.modules.org.api.DepartmentQuery;
+import com.clubee.server.modules.org.api.MemberDepartments;
 import com.clubee.server.modules.org.api.PermissionKey;
 import com.clubee.server.modules.org.api.PositionRole;
+import com.clubee.server.modules.org.api.Standings;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -83,6 +88,9 @@ class SessionServiceTest {
 	private ClubAccess clubAccess;
 
 	@Mock
+	private NewActivityGate activityGate;
+
+	@Mock
 	private AccountDirectory accountDirectory;
 
 	@Mock
@@ -97,11 +105,12 @@ class SessionServiceTest {
 	void setUp() {
 		Clock clock = Clock.fixed(NOW, ZoneId.of("Asia/Ho_Chi_Minh"));
 		lenient().when(clubSettingsQuery.attendanceSettingsOf(any())).thenReturn(ClubAttendanceSettings.DEFAULTS);
-		SessionGuard guard = new SessionGuard(membershipQuery, clubAccess, accountDirectory, clubSettingsQuery);
+		SessionGuard guard = new SessionGuard(membershipQuery, clubAccess, accountDirectory, clubSettingsQuery,
+			mock(DepartmentQuery.class), mock(MemberDepartments.class));
 		SessionViewAssembler assembler = new SessionViewAssembler(
 			sessionRepository, registrationRepository, absenceRepository, guard, clock);
 		sessionService = new SessionService(
-			sessionRepository, registrationRepository, guard, assembler, notices, clock);
+			sessionRepository, registrationRepository, guard, assembler, notices, activityGate, clock);
 	}
 
 	@Test
@@ -233,7 +242,7 @@ class SessionServiceTest {
 		UUID memberId = UUID.randomUUID();
 		when(membershipQuery.findCurrent(CLUB_ID, memberId)).thenReturn(Optional.of(new MembershipView(
 			UUID.randomUUID(), CLUB_ID, memberId, MemberStatus.ACTIVE, LocalDate.of(2026, 1, 1))));
-		when(clubAccess.accessOf(CLUB_ID, memberId)).thenReturn(AccessView.NONE);
+		Standings.given(clubAccess, memberId, Standings.member(CLUB_ID, MemberStatus.ACTIVE));
 		Session mine = given("Tôi tạo", memberId);
 		Session other = given("Người khác tạo", MANAGER_ID);
 		when(sessionRepository.searchUpcoming(any(), any(), any(), any(), any(), any()))
@@ -263,11 +272,10 @@ class SessionServiceTest {
 	}
 
 	private void mockManager() {
-		when(membershipQuery.findCurrent(CLUB_ID, MANAGER_ID))
+		lenient().when(membershipQuery.findCurrent(CLUB_ID, MANAGER_ID))
 			.thenReturn(Optional.of(new MembershipView(
 				UUID.randomUUID(), CLUB_ID, MANAGER_ID, MemberStatus.ACTIVE, LocalDate.of(2026, 1, 1))));
-		lenient().when(clubAccess.accessOf(CLUB_ID, MANAGER_ID))
-			.thenReturn(new AccessView(Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"), Set.of(PermissionKey.MANAGE_SESSIONS)));
+		Standings.given(clubAccess, MANAGER_ID, Standings.board(CLUB_ID));
 	}
 
 }

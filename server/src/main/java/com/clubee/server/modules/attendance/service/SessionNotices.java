@@ -68,7 +68,7 @@ class SessionNotices {
 	}
 
 	private Collection<UUID> audienceOf(Session session) {
-		return guard.workingMemberIds(session.getClubId());
+		return guard.audienceOf(session);
 	}
 
 	private void send(Collection<UUID> recipients, Session session, String title, String body, UUID actorId) {

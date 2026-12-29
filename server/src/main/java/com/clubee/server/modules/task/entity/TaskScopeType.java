@@ -1,7 +1,14 @@
 package com.clubee.server.modules.task.entity;
 
 public enum TaskScopeType {
+
 	CLUB,
+	DEPARTMENT,
 	EVENT,
-	SUBCOMMITTEE
+	SUBCOMMITTEE;
+
+	public boolean ofEvent() {
+		return this == EVENT || this == SUBCOMMITTEE;
+	}
+
 }

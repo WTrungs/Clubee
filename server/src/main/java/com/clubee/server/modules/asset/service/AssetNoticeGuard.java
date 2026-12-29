@@ -6,6 +6,7 @@ import com.clubee.server.modules.asset.repository.AssetLoanRepository;
 import com.clubee.server.modules.notification.api.NotificationTarget;
 import com.clubee.server.modules.notification.api.NotificationTargetGuard;
 import com.clubee.server.modules.notification.api.NotificationTargetType;
+import com.clubee.server.modules.org.api.Permission;
 import java.util.EnumSet;
 import java.util.Optional;
 import java.util.Set;
@@ -38,7 +39,7 @@ class AssetNoticeGuard implements NotificationTargetGuard {
 
 	private boolean canView(AssetLoan loan, UUID accountId) {
 		return guard.isRosterMember(loan.getClubId(), accountId)
-			&& (loan.getBorrowerId().equals(accountId) || guard.managesAssets(loan.getClubId(), accountId));
+			&& (loan.getBorrowerId().equals(accountId) || guard.rightsOf(loan.getClubId(), accountId).contains(Permission.AST_05));
 	}
 
 }

@@ -181,6 +181,7 @@ public class EventAttendanceService {
 			.filter(id -> !excluded.contains(id))
 			.toList();
 		Map<UUID, AttendancePersonRef> names = guard.personRefsOf(candidateIds);
+		Map<UUID, String> departmentNames = guard.departmentNamesOf(clubId, candidateIds);
 		String keyword = q == null ? "" : AttendanceSearchText.normalize(q);
 		Collator collator = Collator.getInstance(Locale.forLanguageTag("vi-VN"));
 		return candidateIds.stream()
@@ -188,7 +189,7 @@ public class EventAttendanceService {
 			.filter(p -> keyword.isEmpty() || AttendanceSearchText.normalize(p.fullName()).contains(keyword))
 			.sorted(Comparator.comparing(AttendancePersonRef::fullName, collator))
 			.limit(20)
-			.map(p -> new AttendanceCandidateResponse(p.id(), p.fullName(), null))
+			.map(p -> new AttendanceCandidateResponse(p.id(), p.fullName(), departmentNames.get(p.id())))
 			.toList();
 	}
 
@@ -224,7 +225,7 @@ public class EventAttendanceService {
 		long actualVersion = recordVersionOf(existing);
 
 		if (dayState.isClosed()) {
-			boolean isBoard = guard.isBoardMember(clubId, actorId);
+			boolean isBoard = guard.managesEventAttendance(clubId, actorId);
 			boolean isLeadOrBoard = eventQuery.isEventLeadOrBoard(clubId, eventId, actorId);
 			if (!isLeadOrBoard) {
 				throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.attendance.forbidden.editClosed");
@@ -562,6 +563,7 @@ public class EventAttendanceService {
 			peopleIds.add(dayState.getClosedBy());
 		}
 		Map<UUID, AttendancePersonRef> people = guard.personRefsOf(peopleIds);
+		Map<UUID, String> departmentNames = guard.departmentNamesOf(event.clubId(), allUsers);
 
 		int expected = 0;
 		int present = 0;
@@ -592,7 +594,8 @@ public class EventAttendanceService {
 					case ABSENT -> absent++;
 				}
 			}
-			allRows.add(toRow(uid, rec, people, changesByRec.getOrDefault(rec == null ? null : rec.getId(), List.of())));
+			allRows.add(toRow(uid, rec, people, changesByRec.getOrDefault(rec == null ? null : rec.getId(), List.of()),
+				departmentNames.get(uid)));
 		}
 
 		Collator collator = Collator.getInstance(Locale.forLanguageTag("vi-VN"));
@@ -631,13 +634,13 @@ public class EventAttendanceService {
 				}
 			}
 			else if (isClosedDay) {
-				boolean isBoard = guard.isBoardMember(event.clubId(), viewerId);
+				boolean isBoard = guard.managesEventAttendance(event.clubId(), viewerId);
 				if (isBoard || (isLeadOrBoard && editableUntil != null && !now.isAfter(editableUntil))) {
 					actions.add("EDIT");
 				}
 			}
 		}
-		if (isLeadOrBoard) {
+		if (eventQuery.canExport(event.clubId(), event.id(), viewerId)) {
 			actions.add("EXPORT");
 		}
 
@@ -665,14 +668,16 @@ public class EventAttendanceService {
 			ids.add(rec.getRecordedBy());
 		}
 		changes.forEach(c -> ids.add(c.getChangedBy()));
-		return toRow(userId, rec, guard.personRefsOf(ids), changes);
+		return toRow(userId, rec, guard.personRefsOf(ids), changes,
+			rec == null ? null : guard.departmentNamesOf(rec.getClubId(), Set.of(userId)).get(userId));
 	}
 
 	private static AttendanceRowResponse toRow(
 			UUID userId,
 			EventAttendanceRecord rec,
 			Map<UUID, AttendancePersonRef> people,
-			List<EventAttendanceChange> changes) {
+			List<EventAttendanceChange> changes,
+			String departmentName) {
 		AttendancePersonRef person = people.getOrDefault(userId, new AttendancePersonRef(userId, ""));
 		AttendanceRecordDetailResponse detail = null;
 		if (rec != null) {
@@ -689,7 +694,7 @@ public class EventAttendanceService {
 			detail = new AttendanceRecordDetailResponse(
 				rec.getStatus().name(), rec.getMethod().name(), rec.getRecordedAt(), recorder, mappedChanges, recordVersionOf(rec));
 		}
-		return new AttendanceRowResponse(person, null, rec != null && rec.isExtra(), detail, null);
+		return new AttendanceRowResponse(person, departmentName, rec != null && rec.isExtra(), detail, null);
 	}
 
 	private static boolean matchesFilter(AttendanceRowResponse row, String filter) {
@@ -707,7 +712,7 @@ public class EventAttendanceService {
 
 	static List<LocalDate> daysOf(EventAttendanceInfo event) {
 		LocalDate start = event.startAt().atZone(VN_ZONE).toLocalDate();
-		LocalDate end = event.endAt().atZone(VN_ZONE).toLocalDate();
+		LocalDate end = event.endAt().minusMillis(1).atZone(VN_ZONE).toLocalDate();
 		List<LocalDate> result = new ArrayList<>();
 		for (LocalDate d = start; !d.isAfter(end); d = d.plusDays(1)) {
 			result.add(d);

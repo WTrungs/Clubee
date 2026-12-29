@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -50,8 +51,10 @@ import com.clubee.server.modules.member.api.MembershipQuery;
 import com.clubee.server.modules.member.api.MembershipView;
 import com.clubee.server.modules.org.api.AccessView;
 import com.clubee.server.modules.org.api.ClubAccess;
+import com.clubee.server.modules.org.api.MemberDepartments;
 import com.clubee.server.modules.org.api.PermissionKey;
 import com.clubee.server.modules.org.api.PositionRole;
+import com.clubee.server.modules.org.api.Standings;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -130,7 +133,7 @@ class AssetLoanServiceTest {
 	@BeforeEach
 	void setUp() {
 		Clock clock = Clock.fixed(NOW, ZoneId.of("Asia/Ho_Chi_Minh"));
-		AssetGuard guard = new AssetGuard(membershipQuery, clubAccess, accountDirectory);
+		AssetGuard guard = new AssetGuard(membershipQuery, clubAccess, accountDirectory, mock(MemberDepartments.class));
 		LoanSchedules schedules = new LoanSchedules(assetRepository, loanRepository, clock);
 		AssetIncidentService incidentService = new AssetIncidentService(assetRepository, historyRepository,
 			incidentRepository, photoRepository, fileStorage, schedules, guard, clock);
@@ -560,11 +563,8 @@ class AssetLoanServiceTest {
 	private void mockMember(UUID accountId, MemberStatus status, AccessView access) {
 		when(membershipQuery.findCurrent(eq(CLUB_ID), eq(accountId)))
 			.thenReturn(Optional.of(new MembershipView(UUID.randomUUID(), CLUB_ID, accountId, status, LocalDate.of(2026, 1, 1))));
-		if (access != null && accountId.equals(MANAGER_ID)) {
-			when(clubAccess.accessOf(CLUB_ID, accountId)).thenReturn(access);
-		}
-		else if (access != null) {
-			org.mockito.Mockito.lenient().when(clubAccess.accessOf(CLUB_ID, accountId)).thenReturn(access);
+		if (access != null) {
+			Standings.given(clubAccess, CLUB_ID, accountId, status, access);
 		}
 	}
 

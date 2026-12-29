@@ -15,15 +15,18 @@ import com.clubee.server.modules.event.repository.EventStaffRepository;
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipQuery;
 import com.clubee.server.modules.member.api.MembershipView;
+import com.clubee.server.modules.org.api.AccessScope;
 import com.clubee.server.modules.org.api.AccessView;
 import com.clubee.server.modules.org.api.ClubAccess;
 import com.clubee.server.modules.org.api.PermissionKey;
 import com.clubee.server.modules.org.api.ScopedPermissionQuery;
 import com.clubee.server.modules.org.api.ClubPermissionResult;
+import com.clubee.server.modules.org.api.Permission;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -122,8 +125,8 @@ class EventGuard {
 		return staffRepository.existsByEventIdAndAccountIdAndLeftAtIsNull(eventId, accountId);
 	}
 
-	boolean isBoardMember(UUID clubId, UUID accountId) {
-		return isActiveMember(clubId, accountId) && accessOf(clubId, accountId).isBoardMember();
+	boolean representsCoHost(UUID coHostClubId, UUID accountId) {
+		return canScope(coHostClubId, accountId, "EVT-13", "CLUB", coHostClubId);
 	}
 
 	boolean isCurrentStaff(Event event, UUID accountId) {
@@ -136,6 +139,14 @@ class EventGuard {
 		return can(event, accountId, "MEM-01")
 			|| accessOf(event.getClubId(), accountId).canCode("MEM-01")
 			|| isEventStaff(event.getId(), accountId);
+	}
+
+	boolean managesAttendance(Event event, UUID accountId) {
+		return can(event, accountId, "EVT-10") || isEventLead(event, accountId) || isCurrentStaff(event, accountId);
+	}
+
+	Set<Permission> permissionsAt(UUID clubId, UUID accountId, AccessScope scope) {
+		return clubAccess.permissionsAt(clubId, accountId, scope);
 	}
 
 	Map<UUID, EventPersonRef> personRefsOf(Collection<UUID> accountIds) {

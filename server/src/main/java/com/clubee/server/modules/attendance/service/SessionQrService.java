@@ -18,6 +18,7 @@ import com.clubee.server.modules.attendance.repository.SessionAttendanceRecordRe
 import com.clubee.server.modules.attendance.repository.SessionRegistrationRepository;
 import com.clubee.server.modules.attendance.repository.SessionRepository;
 import com.clubee.server.modules.club.api.ClubAttendanceSettings;
+import com.clubee.server.modules.org.api.Permission;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
@@ -90,7 +91,7 @@ public class SessionQrService {
 		guard.requireRosterMember(clubId, accountId);
 		Session session = sessionRepository.findByIdAndClubId(sessionId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.SESSION_NOT_FOUND));
-		guard.requireSessionManager(session, accountId);
+		guard.require(Permission.ATT_04, session, accountId);
 		Instant now = Instant.now(clock);
 		ClubAttendanceSettings settings = guard.attendanceSettingsOf(clubId);
 		requireOpenForAttendance(session, settings, now);

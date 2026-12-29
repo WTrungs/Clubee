@@ -12,4 +12,6 @@ public interface ClubEventQuery {
 
 	List<String> unclosedEventNames(UUID clubId);
 
+	boolean isGuest(UUID clubId, UUID accountId);
+
 }

@@ -5,6 +5,7 @@ import com.clubee.server.common.exception.ErrorCode;
 import com.clubee.server.common.response.PageResponse;
 import com.clubee.server.common.security.ClubMutationLock;
 import com.clubee.server.modules.club.api.ClubActivitySettings;
+import com.clubee.server.modules.club.api.NewActivityGate;
 import com.clubee.server.modules.event.dto.CoHostClubRef;
 import com.clubee.server.modules.event.dto.CreateEventRequest;
 import com.clubee.server.modules.event.dto.EventDetailResponse;
@@ -89,6 +90,8 @@ public class EventService {
 	private final EventNotices notices;
 
 	private final EventFunds eventFunds;
+
+	private final NewActivityGate activityGate;
 
 	private final Clock clock;
 	private final ClubMutationLock locks;
@@ -208,6 +211,7 @@ public class EventService {
 		if (!canCreate && !guard.isActiveMember(clubId, actorId)) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.event.forbidden.create");
 		}
+		activityGate.requireOpen(clubId);
 
 		Instant now = Instant.now(clock);
 		Map<String, String> errors = new LinkedHashMap<>();
@@ -530,7 +534,7 @@ public class EventService {
 		EventStatus eff = event.effectiveStatus(now);
 		EventFundState fund = eventFunds.find(event.getId()).orElse(null);
 		boolean viewsFund = fund != null
-			&& (viewingAsCoHost != null ? eff.isStaffActive() : canViewReport(event, eff, viewerId));
+			&& (viewingAsCoHost != null ? eff.isStaffActive() : canViewFund(event, eff, viewerId));
 		List<String> actions = viewingAsCoHost != null
 			? coHostActions(eff, viewsFund)
 			: computeAllowedActions(event, eff, viewerId, summary.myRegistration(), fund, now);
@@ -559,9 +563,16 @@ public class EventService {
 	}
 
 	boolean canViewReport(Event event, EventStatus status, UUID viewerId) {
-		return guard.isBoardMember(event.getClubId(), viewerId)
-			|| (status.isStaffActive() && (guard.isEventLead(event, viewerId) || guard.isCurrentStaff(event, viewerId)
-				|| findCoHostBoardClub(event.getId(), viewerId) != null));
+		return guard.can(event, viewerId, "RPT-03") || isOnTeam(event, status, viewerId);
+	}
+
+	private boolean canViewFund(Event event, EventStatus status, UUID viewerId) {
+		return guard.can(event, viewerId, "FIN-15") || isOnTeam(event, status, viewerId);
+	}
+
+	private boolean isOnTeam(Event event, EventStatus status, UUID viewerId) {
+		return status.isStaffActive() && (guard.isEventLead(event, viewerId) || guard.isCurrentStaff(event, viewerId)
+			|| findCoHostBoardClub(event.getId(), viewerId) != null);
 	}
 
 	private static List<String> coHostActions(EventStatus status, boolean viewsFund) {
@@ -585,8 +596,7 @@ public class EventService {
 
 	CoHostClubRef findCoHostBoardClub(UUID eventId, UUID viewerId) {
 		for (EventCoHost ch : coHostRepository.findByEventIdAndStatus(eventId, EventCoHostStatus.ACCEPTED)) {
-			if (guard.isActiveMember(ch.getCoHostClubId(), viewerId)
-					&& guard.accessOf(ch.getCoHostClubId(), viewerId).isBoardMember()) {
+			if (guard.representsCoHost(ch.getCoHostClubId(), viewerId)) {
 				return new CoHostClubRef(ch.getCoHostClubId(), ch.getCoHostClubName());
 			}
 		}
@@ -731,11 +741,11 @@ public class EventService {
 		}
 		if (canViewReport(event, eff, viewerId)) {
 			actions.add("VIEW_REPORT");
-			if (fund != null) {
-				actions.add("VIEW_FUND");
-			}
 		}
-		if (guard.isOrganizer(event, viewerId) && eff.hasAttendance()) {
+		if (fund != null && canViewFund(event, eff, viewerId)) {
+			actions.add("VIEW_FUND");
+		}
+		if (eff.hasAttendance() && guard.managesAttendance(event, viewerId)) {
 			actions.add("VIEW_ATTENDANCE");
 		}
 		return List.copyOf(actions);

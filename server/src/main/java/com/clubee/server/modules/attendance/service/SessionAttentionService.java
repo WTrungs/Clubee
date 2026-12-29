@@ -9,6 +9,7 @@ import java.util.Collection;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,10 +23,13 @@ class SessionAttentionService implements SessionAttentionQuery {
 	@Override
 	@Transactional(readOnly = true)
 	public Map<UUID, Integer> countFor(UUID accountId, Collection<ClubStanding> runningClubs) {
-		Set<UUID> managed = ClubStanding.clubsHolding(runningClubs, Permission.ATT_01);
+		Set<UUID> managed = ClubStanding.clubsHolding(runningClubs, Permission.ATT_03);
+		Set<UUID> departments = runningClubs.stream()
+			.flatMap(club -> club.departmentsWith(Permission.ATT_03).stream())
+			.collect(Collectors.toSet());
 		Set<UUID> working = ClubStanding.clubsWhere(runningClubs, ClubStanding::working);
-		return managed.isEmpty() && working.isEmpty() ? Map.of()
-			: ClubCount.byClub(absences.countReviewableByClub(managed, working, accountId));
+		return managed.isEmpty() && departments.isEmpty() && working.isEmpty() ? Map.of()
+			: ClubCount.byClub(absences.countReviewableByClub(managed, departments, working, accountId));
 	}
 
 }

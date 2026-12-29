@@ -19,6 +19,7 @@ import com.clubee.server.modules.attendance.repository.AbsenceRequestRepository;
 import com.clubee.server.modules.attendance.repository.PendingAbsences;
 import com.clubee.server.modules.attendance.repository.SessionRegistrationRepository;
 import com.clubee.server.modules.attendance.repository.SessionRepository;
+import com.clubee.server.modules.org.api.Permission;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -48,18 +49,18 @@ class SessionViewAssembler {
 	private final Clock clock;
 
 	Map<UUID, Integer> actionCounts(UUID clubId, List<Session> sessions, UUID viewerId) {
-		boolean activeMember = guard.isActiveMember(clubId, viewerId);
-		boolean managesClub = guard.managesClubSessions(clubId, viewerId);
+		SessionViewer viewer = guard.viewerOf(clubId, viewerId);
 		List<UUID> reviewed = sessions.stream()
 			.filter(session -> !session.isCancelled() && !session.isAttendanceClosed())
-			.filter(session -> managesClub || activeMember && session.getCreatedBy().equals(viewerId))
+			.filter(session -> viewer.can(Permission.ATT_03, session))
 			.map(Session::getId)
 			.toList();
 		return reviewed.isEmpty() ? Map.of() : absenceRepository.countPendingBySession(reviewed).stream()
 			.collect(Collectors.toMap(PendingAbsences::sessionId, count -> Math.toIntExact(count.total())));
 	}
 
-	SessionSummaryResponse toSummary(Session session, Map<UUID, List<Session>> seriesCache, int actionCount) {
+	SessionSummaryResponse toSummary(Session session, Map<UUID, List<Session>> seriesCache,
+		Map<UUID, String> departmentNames, int actionCount) {
 		SessionSeriesInfoResponse seriesInfo = null;
 		if (session.getSeriesId() != null) {
 			List<Session> items = seriesCache.computeIfAbsent(
@@ -77,7 +78,8 @@ class SessionViewAssembler {
 			session.getId(),
 			session.getClubId(),
 			session.getTitle(),
-			new SessionScopeResponse(session.getScopeType().name(), session.getDepartmentId(), null),
+			new SessionScopeResponse(session.getScopeType().name(), session.getDepartmentId(),
+				session.getDepartmentId() == null ? null : departmentNames.get(session.getDepartmentId())),
 			session.getStartAt(),
 			session.getEndAt(),
 			session.getLocation(),
@@ -91,14 +93,16 @@ class SessionViewAssembler {
 
 	SessionDetailResponse toDetail(Session session, UUID viewerId) {
 		Instant now = Instant.now(clock);
-		boolean manages = guard.managesSession(session, viewerId);
+		SessionViewer viewer = guard.viewerOf(session.getClubId(), viewerId);
+		boolean manages = viewer.manages(session);
 		Integer pendingAbsenceCount = manages
 			? (int) absenceRepository.countBySessionIdAndStatus(session.getId(), AbsenceRequestStatus.PENDING)
 			: null;
-		boolean reviewable = manages && !session.isCancelled() && !session.isAttendanceClosed();
+		boolean reviewable = viewer.can(Permission.ATT_03, session) && !session.isCancelled()
+			&& !session.isAttendanceClosed();
 		SessionSummaryResponse summary = toSummary(session, new java.util.HashMap<>(),
-			reviewable ? pendingAbsenceCount : 0);
-		boolean activeMember = guard.isActiveMember(session.getClubId(), viewerId);
+			guard.departmentNamesOf(session.getClubId()), reviewable ? pendingAbsenceCount : 0);
+		boolean inAudience = viewer.belongsTo(session);
 
 		Optional<SessionRegistration> myRegOpt = registrationRepository.findActive(session.getId(), viewerId);
 		List<AbsenceRequest> myAbsences = absenceRepository.findNonWithdrawnByAccount(session.getId(), viewerId);
@@ -140,18 +144,18 @@ class SessionViewAssembler {
 					allowedActions.add("VIEW_REGISTRATIONS");
 				}
 				allowedActions.add("VIEW_ABSENCE_REQUESTS");
-				if (session.getStartAt().isAfter(now)) {
+				if (session.getStartAt().isAfter(now) && viewer.can(Permission.ATT_02, session)) {
 					allowedActions.add("EDIT");
 					allowedActions.add("CANCEL");
 				}
 			}
 			boolean registrationOpen = session.getCapacity() != null
 				&& now.isBefore(session.effectiveRegistrationDeadline());
-			if (registrationOpen && activeMember && myRegOpt.isEmpty()) {
+			if (registrationOpen && inAudience && myRegOpt.isEmpty()) {
 				allowedActions.add("REGISTER");
 			}
 			boolean eligibleForAbsence = session.getCapacity() == null
-				? activeMember
+				? inAudience
 				: myRegOpt.map(reg -> reg.getStatus() == RegistrationStatus.CONFIRMED).orElse(false);
 			if (session.getStartAt().isAfter(now)
 					&& !session.isAttendanceClosed()

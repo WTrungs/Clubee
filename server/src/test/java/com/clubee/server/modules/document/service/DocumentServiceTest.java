@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.clubee.server.common.exception.BusinessException;
@@ -29,8 +30,10 @@ import com.clubee.server.modules.member.api.MembershipQuery;
 import com.clubee.server.modules.member.api.MembershipView;
 import com.clubee.server.modules.org.api.AccessView;
 import com.clubee.server.modules.org.api.ClubAccess;
+import com.clubee.server.modules.org.api.DepartmentQuery;
 import com.clubee.server.modules.org.api.PermissionKey;
 import com.clubee.server.modules.org.api.PositionRole;
+import com.clubee.server.modules.org.api.Standings;
 import com.clubee.server.modules.term.api.TermApi;
 import com.clubee.server.modules.term.api.TermStatus;
 import com.clubee.server.modules.term.api.TermView;
@@ -96,7 +99,8 @@ class DocumentServiceTest {
 	@BeforeEach
 	void setUp() {
 		Clock clock = Clock.fixed(NOW, ZoneId.of("Asia/Ho_Chi_Minh"));
-		DocumentGuard guard = new DocumentGuard(membershipQuery, clubAccess, accountDirectory, eventScopeProvider);
+		DocumentGuard guard = new DocumentGuard(membershipQuery, clubAccess, accountDirectory, eventScopeProvider,
+			mock(DepartmentQuery.class));
 		documentService = new DocumentService(
 			documentRepository, tagRepository, versionRepository, fileStorage, termApi, eventScopeProvider, guard, clock);
 		lenient().when(accountDirectory.namesOf(any())).thenReturn(Map.of(
@@ -184,7 +188,7 @@ class DocumentServiceTest {
 		lenient().when(membershipQuery.findCurrent(CLUB_ID, accountId))
 			.thenReturn(Optional.of(new MembershipView(
 				UUID.randomUUID(), CLUB_ID, accountId, MemberStatus.ACTIVE, LocalDate.of(2026, 1, 1))));
-		lenient().when(clubAccess.accessOf(CLUB_ID, accountId)).thenReturn(access);
+		Standings.given(clubAccess, CLUB_ID, accountId, MemberStatus.ACTIVE, access);
 	}
 
 }

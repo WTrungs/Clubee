@@ -2,6 +2,7 @@ package com.clubee.server.modules.attendance.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.clubee.server.modules.account.api.AccountDirectory;
@@ -21,6 +22,8 @@ import com.clubee.server.modules.notification.api.SentNotices.Sent;
 import com.clubee.server.modules.org.api.AccessScope;
 import com.clubee.server.modules.org.api.AccessView;
 import com.clubee.server.modules.org.api.ClubAccess;
+import com.clubee.server.modules.org.api.DepartmentQuery;
+import com.clubee.server.modules.org.api.MemberDepartments;
 import com.clubee.server.modules.org.api.Permission;
 import java.time.Duration;
 import java.time.Instant;
@@ -71,12 +74,12 @@ class SessionNoticesTest {
 	@BeforeEach
 	void setUp() {
 		notices = new SessionNotices(sent,
-			new SessionGuard(membershipQuery, clubAccess, accountDirectory, clubSettingsQuery));
+			new SessionGuard(membershipQuery, clubAccess, accountDirectory, clubSettingsQuery,
+			mock(DepartmentQuery.class), mock(MemberDepartments.class)));
 		lenient().when(membershipQuery.findWorkingByClub(clubId))
 			.thenReturn(List.of(member(creatorId), member(memberId)));
 		lenient().when(accountDirectory.namesOf(Set.of(memberId)))
 			.thenReturn(Map.of(memberId, new PersonName(memberId, "Trần Lan")));
-		lenient().when(clubAccess.accessOf(clubId, creatorId)).thenReturn(AccessView.NONE);
 	}
 
 	@Test

@@ -80,7 +80,7 @@ public class RecruitmentService {
         writableClub(clubId);
         require(clubId, actorId, Permission.REC_02);
         if (clubDirectory.findActiveClub(clubId).isEmpty()) {
-            throw new BusinessException(ErrorCode.INVALID_TRANSITION).withDetail("error.recruitment.clubSuspended");
+            throw new BusinessException(ErrorCode.CLUB_SUSPENDED);
         }
         if (request.name() == null || request.description() == null || request.opensAt() == null || request.closesAt() == null
                 || request.quotas() == null || request.rounds() == null || request.questions() == null || request.judgeIds() == null) invalid("name");

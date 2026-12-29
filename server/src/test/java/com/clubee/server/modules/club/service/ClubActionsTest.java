@@ -31,7 +31,7 @@ class ClubActionsTest {
 			.containsExactlyInAnyOrder("CREATE_EVENT", "CREATE_TERM", "MANAGE_MEMBERS", "MANAGE_ORG", "EDIT_CLUB", "ASSIGN_POSITION",
 				"ASSIGN_PRESIDENCY", "PROPOSE_EVENT", "VIEW_PERMISSIONS", "VIEW_SHARED_EVENTS", "VIEW_DUES",
 				"VIEW_FINANCE_REPORT", "VIEW_CLUB_REPORT", "VIEW_AUDIT_LOG", "VIEW_HIDDEN_DOCUMENTS",
-				"CHANGE_CLUB_STATUS", "MANAGE_NEWS", "REQUEST_PRESIDENCY_TRANSFER");
+				"CHANGE_CLUB_STATUS", "MANAGE_NEWS", "MANAGE_ASSETS", "REQUEST_PRESIDENCY_TRANSFER");
 	}
 
 	@Test
@@ -68,19 +68,26 @@ class ClubActionsTest {
 	@Test
 	void createTermDependsOnSmallPermissionRunningStateAndAbsenceOfPreparingTerm() {
 		AccessView custom = new AccessView(Set.of(PositionRole.CUSTOM), List.of("Điều phối nhiệm kỳ"), Set.of(), Set.of("TERM-01"));
-		assertThat(ClubActions.of(ClubStatus.ACTIVE, MemberStatus.ACTIVE, custom, term(TermStatus.RUNNING, TODAY), TODAY, false))
+		assertThat(actions(custom, term(TermStatus.RUNNING, TODAY), false))
 			.contains("CREATE_TERM");
-		assertThat(ClubActions.of(ClubStatus.ACTIVE, MemberStatus.ACTIVE, custom, term(TermStatus.RUNNING, TODAY), TODAY, true))
+		assertThat(actions(custom, term(TermStatus.RUNNING, TODAY), true))
 			.doesNotContain("CREATE_TERM");
-		assertThat(ClubActions.of(ClubStatus.ACTIVE, MemberStatus.ACTIVE, custom, term(TermStatus.HANDING_OVER, TODAY), TODAY, false))
+		assertThat(actions(custom, term(TermStatus.HANDING_OVER, TODAY), false))
 			.doesNotContain("CREATE_TERM");
-		assertThat(ClubActions.of(ClubStatus.ACTIVE, MemberStatus.ACTIVE, custom, null, TODAY, false))
+		assertThat(actions(custom, null, false))
 			.doesNotContain("CREATE_TERM");
 	}
 
 	private static List<String> actions(ClubStatus clubStatus, MemberStatus memberStatus, AccessView access,
 		TermView term) {
-		return ClubActions.of(clubStatus, memberStatus, access, term, TODAY);
+		int assignLevel = access.roles().contains(PositionRole.PRESIDENT) ? 1 : Integer.MAX_VALUE;
+		return ClubActions.of(new ClubActions.Viewer(clubStatus, memberStatus, access, assignLevel, Set.of()), term, false,
+			TODAY);
+	}
+
+	private static List<String> actions(AccessView access, TermView term, boolean hasPreparing) {
+		return ClubActions.of(new ClubActions.Viewer(ClubStatus.ACTIVE, MemberStatus.ACTIVE, access, Integer.MAX_VALUE,
+			Set.of()), term, hasPreparing, TODAY);
 	}
 
 	private static TermView term(TermStatus status, LocalDate endOn) {

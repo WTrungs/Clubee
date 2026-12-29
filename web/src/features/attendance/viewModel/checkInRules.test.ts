@@ -3,6 +3,7 @@ import type { ApiError } from '@/api/apiError'
 import { db } from '@/api/mocks/db'
 import { eventActivity } from '@/api/mocks/mockAttendance'
 import { toVnIso } from '@/api/mocks/mockTime'
+import { toVnDateKey } from '@/shared/format/formatDate'
 import { signInAs } from '@/testUtils'
 import { attendanceRepository } from '../model/attendanceRepository'
 import type { AttendanceActivityRef } from '../model/attendanceTypes'
@@ -30,6 +31,7 @@ function startSessionIn(minutes: number) {
 }
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.restoreAllMocks()
 })
 
@@ -117,6 +119,8 @@ describe('checking in with the QR code (FR-ATT-06, BR-ATT-01, BR-ATT-02)', () =>
   it('lets a club member who did not register check in to an event day, marked as extra (FR-ATT-07)', async () => {
     const event = db.events.find((candidate) => candidate.id === 'e-winter')
     if (!event) throw new Error('Thiếu sự kiện e-winter trong seed')
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(`${toVnDateKey(new Date())}T10:00:00+07:00`))
     Object.assign(event, { startAt: toVnIso(Date.now() - 10 * MINUTE_MS), endAt: toVnIso(Date.now() + 60 * MINUTE_MS) })
     signInAs('u-anh')
     const { day } = await attendanceRepository.sheet(winter, {})

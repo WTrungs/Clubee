@@ -22,7 +22,7 @@ class LoanAttentionService implements LoanAttentionQuery {
 	@Override
 	@Transactional(readOnly = true)
 	public Map<UUID, Integer> countFor(Collection<ClubStanding> runningClubs) {
-		Set<UUID> managed = ClubStanding.clubsHolding(runningClubs, Permission.AST_01);
+		Set<UUID> managed = ClubStanding.clubsHolding(runningClubs, Permission.AST_02);
 		return managed.isEmpty() ? Map.of() : ClubCount.byClub(loans.countPendingByClub(managed));
 	}
 

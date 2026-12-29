@@ -12,6 +12,7 @@ import com.clubee.server.modules.asset.entity.AssetLoanStatus;
 import com.clubee.server.modules.asset.repository.AssetIncidentRepository;
 import com.clubee.server.modules.asset.repository.LoanIncidentCount;
 import com.clubee.server.modules.asset.service.LoanSchedule.PendingPlan;
+import com.clubee.server.modules.org.api.Permission;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -37,22 +38,22 @@ class AssetLoanViews {
 
 	private final Clock clock;
 
-	AssetLoanResponse one(AssetLoan loan, UUID viewerId, boolean manages) {
-		return all(List.of(loan), viewerId, manages).getFirst();
+	AssetLoanResponse one(AssetLoan loan, UUID viewerId, Set<Permission> rights) {
+		return all(List.of(loan), viewerId, rights).getFirst();
 	}
 
-	List<AssetLoanResponse> all(List<AssetLoan> loans, UUID viewerId, boolean manages) {
+	List<AssetLoanResponse> all(List<AssetLoan> loans, UUID viewerId, Set<Permission> rights) {
 		LocalDate today = LocalDate.now(clock);
 		Map<UUID, AssetPersonRef> actors = guard.personRefsOf(loans.stream()
 			.flatMap(loan -> Stream.of(loan.getDecidedBy(), loan.getReturnedBy()))
 			.filter(Objects::nonNull)
 			.collect(Collectors.toSet()));
-		Map<UUID, Long> incidentCounts = manages ? incidentCountsOf(loans) : Map.of();
-		Map<UUID, LoanSchedule> scheduleByAsset = manages ? schedules.ofIds(pendingAssetIds(loans)) : Map.of();
+		Map<UUID, Long> incidentCounts = rights.contains(Permission.AST_04) ? incidentCountsOf(loans) : Map.of();
+		Map<UUID, LoanSchedule> scheduleByAsset = rights.contains(Permission.AST_02) ? schedules.ofIds(pendingAssetIds(loans)) : Map.of();
 		return loans.stream()
 			.map(loan -> toResponse(loan, actors, incidentCounts.getOrDefault(loan.getId(), 0L),
 				loan.getStatus() == AssetLoanStatus.PENDING ? scheduleByAsset.get(loan.getAssetId()) : null,
-				actionsOf(loan, viewerId, manages), today))
+				actionsOf(loan, viewerId, rights), today))
 			.toList();
 	}
 
@@ -71,17 +72,17 @@ class AssetLoanViews {
 			.collect(Collectors.toSet());
 	}
 
-	private static List<String> actionsOf(AssetLoan loan, UUID viewerId, boolean manages) {
+	private static List<String> actionsOf(AssetLoan loan, UUID viewerId, Set<Permission> rights) {
 		List<String> actions = new ArrayList<>();
 		if (loan.getStatus() == AssetLoanStatus.PENDING) {
-			if (manages) {
+			if (rights.contains(Permission.AST_02)) {
 				actions.addAll(List.of("APPROVE", "REJECT"));
 			}
 			if (loan.getBorrowerId().equals(viewerId)) {
 				actions.add("WITHDRAW");
 			}
 		}
-		else if (loan.getStatus() == AssetLoanStatus.ON_LOAN && manages) {
+		else if (loan.getStatus() == AssetLoanStatus.ON_LOAN && rights.contains(Permission.AST_03)) {
 			actions.add("RECEIVE_RETURN");
 		}
 		return List.copyOf(actions);
@@ -98,7 +99,7 @@ class AssetLoanViews {
 			loan.getId(),
 			new AssetRefResponse(loan.getAssetId(), loan.getAssetName()),
 			borrowerOf(loan),
-			null,
+			loan.getBorrowerDepartment(),
 			programOf(loan),
 			loan.getQuantity(),
 			loan.getPurpose(),
