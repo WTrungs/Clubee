@@ -3,10 +3,12 @@ package com.clubee.server.seed;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 @Component
 @Profile("dev")
+@Order(0)
 public class SeedRunner implements ApplicationRunner {
 
 	private final AccountSeeder accountSeeder;

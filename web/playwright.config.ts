@@ -11,6 +11,7 @@ realApiSpecs.push('**/realDocumentFlow.spec.ts')
 realApiSpecs.push('**/realRoleFlow.spec.ts')
 realApiSpecs.push('**/realInterviewFlow.spec.ts')
 realApiSpecs.push('**/realEventStaffFlow.spec.ts')
+realApiSpecs.push('**/realPresidencyTransferFlow.spec.ts')
 
 export default defineConfig({
   testDir: 'e2e',
