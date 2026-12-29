@@ -1,5 +1,7 @@
-import { expect, test as base, type Browser, type Page, type Playwright } from '@playwright/test'
+import { expect, test as base, type Browser, type Page, type PlaywrightWorkerArgs } from '@playwright/test'
 import { loginAs } from './helpers.ts'
+
+type Playwright = PlaywrightWorkerArgs['playwright']
 
 export type Account = { email: string; password: string; fullName: string; studentId: string }
 export type Club = { id: string; name: string; shortName: string }
