@@ -1,5 +1,6 @@
 package com.clubee.server.seed;
 
+import com.clubee.server.modules.term.api.TermHistoryProvisioning;
 import com.clubee.server.modules.term.api.TermProvisioning;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -15,11 +16,19 @@ public class TermSeeder {
 
 	private final TermProvisioning termProvisioning;
 
+	private final TermHistoryProvisioning histories;
+
 	private final SeedClock clock;
 
-	public TermSeeder(TermProvisioning termProvisioning, SeedClock clock) {
+	public TermSeeder(TermProvisioning termProvisioning, TermHistoryProvisioning histories, SeedClock clock) {
 		this.termProvisioning = termProvisioning;
+		this.histories = histories;
 		this.clock = clock;
+	}
+
+	public void captureHistory(SeedContext context) {
+		context.findClub(SeedKeys.CLUB_GUITAR).ifPresent(guitarId ->
+			histories.captureIfMissing(guitarId, context.term(SeedKeys.TERM_GUITAR_2025)));
 	}
 
 	public void seed(SeedContext context) {

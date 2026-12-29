@@ -102,6 +102,7 @@ public class SeedRunner implements ApplicationRunner {
 		taskSeeder.seed(context);
 		assetSeeder.seed(context);
 		financeSeeder.seed(context);
+		termSeeder.captureHistory(context);
 		contributionSeeder.seed(context);
 		documentSeeder.seed(context);
 		recruitmentSeeder.seed(context);

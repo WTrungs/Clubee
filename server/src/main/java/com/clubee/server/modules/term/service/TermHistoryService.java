@@ -3,6 +3,7 @@ package com.clubee.server.modules.term.service;
 import com.clubee.server.common.exception.*;
 import com.clubee.server.common.response.PageResponse;
 import com.clubee.server.modules.term.api.*;
+import com.clubee.server.modules.term.api.TermHistoryProvisioning;
 import com.clubee.server.modules.term.repository.TermRepository;
 import java.time.Clock;
 import java.util.*;
@@ -15,13 +16,21 @@ import tools.jackson.databind.json.JsonMapper;
 
 @Service
 @RequiredArgsConstructor
-public class TermHistoryService {
+public class TermHistoryService implements TermHistoryProvisioning {
     private final TermQueryService access;
     private final TermRepository terms;
     private final ObjectProvider<TermHistorySource> sources;
     private final TermHistoryRepository histories;
     private final JsonMapper json;
     private final Clock clock;
+
+    @Override
+    @Transactional
+    public void captureIfMissing(UUID clubId, UUID termId) {
+        if (histories.find(clubId, termId).isEmpty()) {
+            capture(HandoverService.view(terms.findByIdAndClubId(termId, clubId).orElseThrow()));
+        }
+    }
 
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
     public void capture(TermView term) {
