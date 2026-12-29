@@ -28,16 +28,18 @@ Tắt mock để gọi backend thật (Vite chuyển `/api` sang `http://localho
 
 `npm run e2e` cần Chromium của Playwright: `npx playwright install chromium`.
 
-Thử xác thực với API thật trong môi trường E2E riêng: cài Docker, tạo `server/.env` từ `server/.env.example` và cấu hình PostgreSQL. Trong `server/.env`, đặt `E2E_PASSWORD` là mật khẩu dành riêng cho dữ liệu thử (ít nhất 8 ký tự, tối đa 72 byte). Nếu tệp đã tồn tại, giữ các cấu hình hiện tại và thêm biến này.
+Chạy E2E với API thật trong môi trường riêng: cài Docker, tạo `server/.env` từ `server/.env.example` và cấu hình PostgreSQL. Trong `server/.env`, đặt `E2E_PASSWORD` là mật khẩu dành riêng cho dữ liệu seed thử (ít nhất 8 ký tự, tối đa 72 byte). Nếu tệp đã tồn tại, giữ các cấu hình hiện tại và thêm biến này.
 
 Từ thư mục gốc, chạy:
 
 ```bash
 docker compose -p clubee-e2e -f compose.e2e.yaml up -d --build web
-docker compose -p clubee-e2e -f compose.e2e.yaml run --rm --build e2e npm run e2e -- e2e/authFlow.spec.ts
+docker compose -p clubee-e2e -f compose.e2e.yaml run --rm --build e2e npm run e2e
 ```
 
-Server và Playwright dùng cùng mật khẩu đó. Nếu thay mật khẩu sau khi đã seed, cần tạo lại môi trường E2E riêng để dữ liệu seed được tạo lại. Spec xác thực chỉ được chọn khi `E2E_REAL_API=true`; các test mock vẫn chạy với cấu hình mock thông thường. Hai project Playwright kiểm tra 360 px và 1440 px.
+Compose dùng profile `dev,e2e` để tạo seed server trong PostgreSQL riêng. Các test cần dữ liệu ghi tạo tài khoản và dữ liệu riêng cho từng lần thử, nhận thư qua Mailpit và không sửa dữ liệu seed. Các spec `authFlow`, `realAccountFlow`, `registerFlow`, `emailVerificationFlow`, `profileFlow`, `landingFlow`, `visualCheck`, `scanFlow`, `adminFlow`, `clubFlow`, `reportFlow`, `auditFlow`, `contributionFlow`, `newsFlow`, `memberSelfFlow`, `eventReportFlow`, `calendarFlow`, `myActivityFlow`, `realInvitationFlow`, `financeReportFlow`, `realAssetFlow`, `sessionSeriesFlow`, `sessionRegistrationFlow`, `absenceFlow`, `realAttendanceFlow`, `realAttendanceEditFlow`, `realOrgFlow`, `realPublicDirectoryFlow`, `realNavigationFlow`, `realNotificationFlow`, `realGuestRegistrationFlow`, `realTermArchiveFlow`, `realMemberFlow`, `realTaskFlow`, `realEventFlow`, `realTermFlow`, `realRecruitmentFlow`, `realAdvanceFlow`, `realDuesFlow`, `realFinanceFlow`, `realDocumentFlow`, `realRoleFlow`, `realInterviewFlow` và `realEventStaffFlow` được chọn khi `E2E_REAL_API=true`; các spec còn lại tiếp tục chạy ở chế độ mock. Hai project Playwright kiểm tra 360 px và 1440 px. Riêng `scanFlow` cấp quyền camera giả cho Chromium và coi origin Docker là an toàn trong trình duyệt kiểm thử.
+
+Để bắt đầu lại với dữ liệu sạch, dừng môi trường E2E riêng bằng `docker compose -p clubee-e2e -f compose.e2e.yaml down`, sau đó chạy lại các lệnh trên. PostgreSQL và lưu trữ tệp của Compose E2E dùng tmpfs nên dữ liệu mất khi container bị xóa; không dùng lệnh này cho môi trường khác.
 
 ### Luồng nghiệp vụ với server thật
 

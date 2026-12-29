@@ -1,0 +1,85 @@
+import { expect, test } from './realFixtures.ts'
+import { expectNoHorizontalScroll, snap, useDarkTheme } from './helpers.ts'
+
+test.describe('Nhiệm kỳ với API thật', () => {
+  test('sửa nhiệm kỳ bằng version cũ không ghi đè thay đổi từ phiên khác', async ({ page, club }) => {
+    const clubResponse = await page.request.get(`/api/v1/clubs/${club.id}`)
+    expect(clubResponse.ok()).toBe(true)
+    const detail = await clubResponse.json() as { currentTerm: { endOn: string } | null }
+    if (!detail.currentTerm) throw new Error('CLB kiểm thử chưa có nhiệm kỳ hiện hành')
+    const start = new Date(`${detail.currentTerm.endOn}T12:00:00Z`)
+    start.setUTCDate(start.getUTCDate() + 1)
+    const end = new Date(start)
+    end.setUTCFullYear(end.getUTCFullYear() + 1)
+    const vnDate = (date: Date) => date.toLocaleDateString('en-GB', { timeZone: 'UTC' })
+    await page.goto(`/clubs/${club.id}/terms`)
+    await page.getByRole('button', { name: 'Khai báo nhiệm kỳ mới' }).click()
+    const create = page.getByRole('dialog', { name: 'Khai báo nhiệm kỳ mới' })
+    await create.getByRole('textbox', { name: 'Tên nhiệm kỳ' }).fill('Nhiệm kỳ kiểm thử mới')
+    await create.getByRole('textbox', { name: 'Ngày bắt đầu dự kiến' }).fill(vnDate(start))
+    await create.getByRole('textbox', { name: 'Ngày kết thúc' }).fill(vnDate(end))
+    await create.getByRole('button', { name: 'Khai báo', exact: true }).click()
+    await expect(create).not.toBeVisible()
+    await page.getByRole('button', { name: 'Sửa tên, ngày' }).click()
+    const editing = page.getByRole('dialog', { name: 'Sửa Nhiệm kỳ kiểm thử mới' })
+    await editing.getByRole('textbox', { name: 'Tên nhiệm kỳ' }).fill('Tên từ phiên cũ')
+    const termsResponse = await page.request.get(`/api/v1/clubs/${club.id}/terms`)
+    expect(termsResponse.ok()).toBe(true)
+    const terms = await termsResponse.json() as { id: string; name: string; version: number }[]
+    const term = terms.find((item) => item.name === 'Nhiệm kỳ kiểm thử mới')
+    if (!term) throw new Error('Không tìm thấy nhiệm kỳ vừa khai báo')
+    const csrf = (await page.context().cookies()).find((cookie) => cookie.name === 'XSRF-TOKEN')
+    if (!csrf) throw new Error('Không có cookie CSRF')
+    const update = await page.request.patch(`/api/v1/clubs/${club.id}/terms/${term.id}`, {
+      headers: { 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) },
+      data: { name: 'Tên đã lưu từ phiên khác', version: term.version },
+    })
+    expect(update.ok()).toBe(true)
+    await editing.getByRole('button', { name: 'Lưu thay đổi', exact: true }).click()
+    await expect(editing).not.toBeVisible()
+    await expect(page.getByRole('region', { name: 'Tên đã lưu từ phiên khác' })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Tên từ phiên cũ' })).toHaveCount(0)
+    await expectNoHorizontalScroll(page)
+  })
+
+  test('giao diện tối', async ({ page, club }, testInfo) => {
+    const response = await page.request.get(`/api/v1/clubs/${club.id}`)
+    expect(response.ok()).toBe(true)
+    const detail = await response.json() as { currentTerm: { name: string } | null }
+    if (!detail.currentTerm) throw new Error('CLB kiểm thử chưa có nhiệm kỳ hiện hành')
+    await useDarkTheme(page)
+    await page.goto(`/clubs/${club.id}/terms`)
+    await expect(page.getByRole('region', { name: detail.currentTerm.name })).toBeVisible()
+    await snap(page, testInfo, 'termsDark')
+  })
+
+  test('khởi tạo và tìm ứng viên để lưu kết quả bầu', async ({ page, club, member }) => {
+    const clubResponse = await page.request.get(`/api/v1/clubs/${club.id}`)
+    expect(clubResponse.ok()).toBe(true)
+    const detail = await clubResponse.json() as { currentTerm: { endOn: string } | null }
+    if (!detail.currentTerm) throw new Error('CLB kiểm thử chưa có nhiệm kỳ hiện hành')
+    const start = new Date(`${detail.currentTerm.endOn}T12:00:00Z`)
+    start.setUTCDate(start.getUTCDate() + 1)
+    const end = new Date(start)
+    end.setUTCFullYear(end.getUTCFullYear() + 1)
+    await page.goto(`/clubs/${club.id}/terms`)
+    await page.getByRole('button', { name: 'Khai báo nhiệm kỳ mới' }).click()
+    const create = page.getByRole('dialog', { name: 'Khai báo nhiệm kỳ mới' })
+    await create.getByRole('textbox', { name: 'Tên nhiệm kỳ' }).fill('Nhiệm kỳ kiểm thử mới')
+    await create.getByRole('textbox', { name: 'Ngày bắt đầu dự kiến' }).fill(start.toLocaleDateString('en-GB', { timeZone: 'UTC' }))
+    await create.getByRole('textbox', { name: 'Ngày kết thúc' }).fill(end.toLocaleDateString('en-GB', { timeZone: 'UTC' }))
+    await create.getByRole('button', { name: 'Khai báo', exact: true }).click()
+    await page.getByRole('button', { name: 'Bắt đầu bàn giao', exact: true }).click()
+    await page.getByRole('dialog', { name: 'Bắt đầu bàn giao' }).getByRole('button', { name: 'Bắt đầu bàn giao', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Bàn giao nhiệm kỳ' })).toBeVisible()
+    await page.getByRole('button', { name: 'Sửa kết quả bầu' }).click()
+    const sheet = page.getByRole('dialog', { name: 'Kết quả bầu' })
+    await sheet.getByRole('textbox', { name: 'Tìm người được bầu' }).fill(member.fullName)
+    await sheet.getByRole('button', { name: 'Thêm người được bầu' }).click()
+    await sheet.getByRole('combobox', { name: 'Người được bầu', exact: true }).selectOption(member.id)
+    await sheet.getByRole('button', { name: 'Lưu kết quả bầu', exact: true }).click()
+    await expect(sheet).not.toBeVisible()
+    await expect(page.getByText(member.fullName, { exact: true })).toBeVisible()
+    await expectNoHorizontalScroll(page)
+  })
+})

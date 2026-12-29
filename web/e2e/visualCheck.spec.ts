@@ -40,7 +40,7 @@ test.describe('Tài khoản', () => {
     await snap(page, testInfo, 'myClubs')
 
     await page.getByRole('button', { name: /^CLB Guitar Sinh viên/ }).click()
-    await page.waitForURL('**/clubs/c-guitar')
+    await page.waitForURL(/\/clubs\/[0-9a-f-]+$/)
     await expect(page.getByRole('heading', { name: 'CLB Guitar Sinh viên' })).toBeVisible()
     await expect(page.getByRole('button', { name: /CLB hiện hành: CLB Guitar Sinh viên/ })).toBeVisible()
     await snap(page, testInfo, 'clubOverview')
@@ -51,7 +51,7 @@ test.describe('Tài khoản', () => {
     await page.goto('/login')
     await snap(page, testInfo, 'loginDark')
     await loginAs(page, 'ha.le@demo.test')
-    await page.goto('/clubs/c-guitar')
+    await page.getByRole('button', { name: /^CLB Guitar Sinh viên/ }).click()
     await expect(page.getByRole('heading', { name: 'CLB Guitar Sinh viên' })).toBeVisible()
     await snap(page, testInfo, 'clubOverviewDark')
   })
@@ -85,7 +85,12 @@ test.describe('Tài khoản', () => {
 
   test('không phải thành viên thì thấy lý do từ máy chủ', async ({ page }, testInfo) => {
     await loginAs(page, 'ha.le@demo.test')
-    await page.goto('/clubs/c-volunteer')
+    await page.goto('/explore')
+    await page.getByRole('searchbox', { name: 'Tìm CLB theo tên' }).fill('Đội Tình nguyện Xanh')
+    const club = page.getByRole('link', { name: /Đội Tình nguyện Xanh/ }).first()
+    const href = await club.getAttribute('href')
+    if (!href) throw new Error('Không tìm thấy đường dẫn CLB')
+    await page.goto(href.replace('/explore/', '/clubs/'))
     await expect(page.getByText('Bạn không phải thành viên của CLB này.')).toBeVisible()
     await snap(page, testInfo, 'clubForbidden')
   })

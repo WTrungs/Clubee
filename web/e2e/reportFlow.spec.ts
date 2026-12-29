@@ -4,7 +4,7 @@ import { closeFilters, expandNavGroups, expectNoHorizontalScroll, loginAs, openF
 test.describe('Báo cáo CLB, báo cáo ban (FR-RPT-03, FR-RPT-04)', () => {
   test('ban chủ nhiệm xem báo cáo CLB theo kỳ và báo cáo từng ban', async ({ page }, testInfo) => {
     await loginAs(page, 'anh.nguyen@demo.test')
-    await page.goto('/clubs/c-guitar')
+    await page.getByRole('button', { name: /^CLB Guitar Sinh viên/ }).click()
     await openNavLink(page, 'Báo cáo')
     await expect(page.getByRole('heading', { name: 'Báo cáo', level: 1 })).toBeVisible()
     await (await openFilters(page)).getByRole('combobox', { name: 'Loại kỳ' }).selectOption('SEMESTER')
@@ -27,7 +27,8 @@ test.describe('Báo cáo CLB, báo cáo ban (FR-RPT-03, FR-RPT-04)', () => {
 
   test('trưởng ban chỉ thấy báo cáo ban mình, thành viên thường không có mục Báo cáo', async ({ page }) => {
     await loginAs(page, 'linh.dang@demo.test')
-    await page.goto('/clubs/c-guitar')
+    await page.getByRole('button', { name: /^CLB Guitar Sinh viên/ }).click()
+    const clubUrl = page.url()
     await openNavLink(page, 'Báo cáo')
     await expect(page.getByRole('tab', { name: 'Báo cáo CLB' })).toHaveCount(0)
     await expect(page.getByRole('region', { name: 'Ban Truyền thông' })).toBeVisible()
@@ -36,7 +37,7 @@ test.describe('Báo cáo CLB, báo cáo ban (FR-RPT-03, FR-RPT-04)', () => {
     await expectNoHorizontalScroll(page)
 
     await switchUser(page, 'Đặng Khánh Linh', 'ha.le@demo.test')
-    await page.goto('/clubs/c-guitar')
+    await page.goto(clubUrl)
     if ((page.viewportSize()?.width ?? 1440) < 1024) await page.getByRole('button', { name: 'Mở menu' }).click()
     await expandNavGroups(page)
     const nav = page.getByRole('navigation', { name: 'Điều hướng chính' })
@@ -46,7 +47,8 @@ test.describe('Báo cáo CLB, báo cáo ban (FR-RPT-03, FR-RPT-04)', () => {
 
   test('xuất báo cáo CLB ra Excel, PDF và xuất nhật ký thao tác (FR-RPT-07)', async ({ page }, testInfo) => {
     await loginAs(page, 'anh.nguyen@demo.test')
-    await page.goto('/clubs/c-guitar/reports')
+    await page.getByRole('button', { name: /^CLB Guitar Sinh viên/ }).click()
+    await openNavLink(page, 'Báo cáo')
     await expect(page.getByRole('region', { name: 'Thành viên' })).toBeVisible()
     const exportAs = async (button: string, format: string) => {
       const download = page.waitForEvent('download')

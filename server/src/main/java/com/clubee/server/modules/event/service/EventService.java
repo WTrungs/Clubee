@@ -7,6 +7,7 @@ import com.clubee.server.common.security.ClubMutationLock;
 import com.clubee.server.modules.club.api.ClubActivitySettings;
 import com.clubee.server.modules.club.api.NewActivityGate;
 import com.clubee.server.modules.event.dto.CoHostClubRef;
+import com.clubee.server.modules.event.api.EventAttendanceCounter;
 import com.clubee.server.modules.event.dto.CreateEventRequest;
 import com.clubee.server.modules.event.dto.EventDetailResponse;
 import com.clubee.server.modules.event.dto.EventPersonRef;
@@ -93,6 +94,8 @@ public class EventService {
 	private final ClubMutationLock locks;
 	private final com.clubee.server.modules.org.api.EventPositionRecorder positionRecorder;
 	private final com.clubee.server.modules.term.api.TermApi terms;
+
+	private final EventAttendanceCounter attendanceCounter;
 
 	@Transactional(readOnly = true)
 	public PageResponse<EventSummaryResponse> list(
@@ -650,6 +653,8 @@ public class EventService {
 
 		MyEventRegistrationResponse myReg = mine == null ? null : toMyRegistration(event, mine, activeRegs, settings, now);
 		EventStatus eff = event.effectiveStatus(now);
+		Integer attendedCount = eff == EventStatus.ENDED || eff == EventStatus.CLOSED
+			? attendanceCounter.countAttendees(event.getId()) : null;
 		boolean actionRequired = eff == EventStatus.PENDING_APPROVAL
 			&& guard.canApproveEvent(event.getClubId(), viewerId);
 		String coverUrl = event.getCoverFileId() == null
@@ -658,7 +663,7 @@ public class EventService {
 		return new EventSummaryResponse(
 			event.getId(), event.getClubId(), event.getName(), coverUrl,
 			event.getStartAt(), event.getEndAt(), event.getFormat().name(), event.getLocation(),
-			event.getCapacity(), confirmed, waitlist, 0, event.getRegistrationDeadline(),
+			event.getCapacity(), confirmed, waitlist, attendedCount, event.getRegistrationDeadline(),
 			event.isOpenToGuests(), event.isPublicActivity(), eff.name(),
 			event.getLeadAccountId() == null ? null : people.get(event.getLeadAccountId()),
 			myReg, actionRequired);

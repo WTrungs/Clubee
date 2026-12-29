@@ -16,7 +16,7 @@ public record EventDetailResponse(
 		Integer capacity,
 		int confirmedCount,
 		int waitlistCount,
-		int attendedCount,
+		Integer attendedCount,
 		Instant registrationDeadline,
 		boolean openToGuests,
 		boolean publicActivity,

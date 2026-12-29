@@ -1,17 +1,21 @@
 import { expect, test } from '@playwright/test'
-import { expectNoHorizontalScroll, loginAs, snap, switchUser } from './helpers.ts'
+import { expectNoHorizontalScroll, loginAs, openNavLink, snap, switchUser } from './helpers.ts'
 
 test.describe('Báo cáo sự kiện (FR-RPT-05, FR-RPT-03)', () => {
   test('Trưởng BTC xem đủ báo cáo, nhân sự BTC không thấy phần theo người', async ({ page }, testInfo) => {
     await loginAs(page, 'bao.tran@demo.test')
-    await page.goto('/clubs/c-guitar/events/e-winter')
+    await page.getByRole('button', { name: /^CLB Guitar Sinh viên/ }).click()
+    const clubUrl = page.url()
+    await openNavLink(page, 'Sự kiện')
+    await page.getByRole('link', { name: /Đêm nhạc Acoustic Mùa Đông 2026/ }).click()
+    const eventUrl = page.url()
     const tabs = page.getByRole('tablist', { name: 'Nội dung sự kiện' })
     await tabs.getByRole('tab', { name: 'Báo cáo' }).click()
     await expect(page).toHaveURL(/tab=report/)
 
     const registrations = page.getByRole('region', { name: 'Đăng ký' })
     await expect(registrations.getByText('Nhận chỗ')).toBeVisible()
-    await expect(registrations.getByText('12', { exact: true })).toBeVisible()
+    await expect(registrations.getByText('6', { exact: true })).toBeVisible()
     await expect(page.getByRole('region', { name: 'Tiến độ chung' })).toBeVisible()
     const staff = page.getByRole('region', { name: 'Theo người' })
     await expect(staff.getByText('Trưởng BTC', { exact: true }).filter({ visible: true })).toBeVisible()
@@ -22,7 +26,8 @@ test.describe('Báo cáo sự kiện (FR-RPT-05, FR-RPT-03)', () => {
     await snap(page, testInfo, 'eventReportLead')
 
     await switchUser(page, 'Trần Quốc Bảo', 'long.bui@demo.test')
-    await page.goto('/clubs/c-guitar/events/e-winter?tab=report')
+    await page.goto(`${eventUrl}?tab=report`)
+    await expect(page).toHaveURL(new RegExp(`${clubUrl}/events/`))
     await expect(page.getByRole('region', { name: 'Công việc' })).toBeVisible()
     await expect(page.getByRole('region', { name: 'Theo người' })).toHaveCount(0)
     await expectNoHorizontalScroll(page)
@@ -30,12 +35,26 @@ test.describe('Báo cáo sự kiện (FR-RPT-05, FR-RPT-03)', () => {
 
   test('sự kiện đã diễn ra có điểm danh theo ngày', async ({ page }, testInfo) => {
     await loginAs(page, 'anh.nguyen@demo.test')
-    await page.goto('/clubs/c-guitar/events/e-exchange?tab=report')
+    await page.getByRole('button', { name: /^CLB Guitar Sinh viên/ }).click()
+    await openNavLink(page, 'Sự kiện')
+    await page.getByRole('link', { name: /Busking Phố đi bộ gây quỹ sách/ }).click()
+    await page.getByRole('tab', { name: 'Báo cáo' }).click()
     const attendance = page.getByRole('region', { name: 'Điểm danh' })
-    await expect(attendance.getByText('Chưa chốt').filter({ visible: true })).toBeVisible()
-    await expect(attendance.getByText('100%').filter({ visible: true })).toBeVisible()
+    await expect(attendance.getByText('Chưa chốt').filter({ visible: true })).toHaveCount(0)
+    await expect(attendance.getByText('75%').filter({ visible: true })).toBeVisible()
     await expect(page.getByRole('region', { name: 'Theo người' }).getByText('Trưởng BTC', { exact: true }).filter({ visible: true })).toBeVisible()
     await expectNoHorizontalScroll(page)
     await snap(page, testInfo, 'eventReportEnded')
+  })
+
+  test('sự kiện đang diễn ra hiện ngày điểm danh chưa chốt', async ({ page }) => {
+    await loginAs(page, 'anh.nguyen@demo.test')
+    await page.getByRole('button', { name: /^CLB Guitar Sinh viên/ }).click()
+    await openNavLink(page, 'Sự kiện')
+    await page.getByRole('link', { name: /Livestream Guitar Góc Sân Trường/ }).click()
+    await page.getByRole('tab', { name: 'Báo cáo' }).click()
+    const attendance = page.getByRole('region', { name: 'Điểm danh' })
+    await expect(attendance.getByText('Chưa chốt').filter({ visible: true })).toBeVisible()
+    await expect(attendance.getByText('100%').filter({ visible: true })).toBeVisible()
   })
 })

@@ -1,3 +1,6 @@
 clubee:
   seed:
     password: ${E2E_PASSWORD}
+  account:
+    verification:
+      resend-interval: 0s

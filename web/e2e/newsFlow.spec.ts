@@ -1,27 +1,14 @@
-import { expect, test, type Page } from '@playwright/test'
-import { loginAs, openNavLink, settleToast, snap } from './helpers.ts'
+import { expect, test } from './realFixtures.ts'
+import { openNavLink, settleToast, snap, switchUser } from './helpers.ts'
 
 const PNG_1PX = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64')
 const TITLE = 'Tuyển ca sĩ cho Đêm nhạc Mùa đông'
 
-/** Đổi người dùng bằng menu trong app (không tải lại trang) để tin vừa ghi vẫn còn trong mock. */
-async function switchUser(page: Page, fromName: string, email: string): Promise<void> {
-  await page.getByRole('button', { name: `Tài khoản: ${fromName}` }).click()
-  await page.getByRole('menuitem', { name: 'Đăng xuất' }).click()
-  await page.waitForURL('**/login**')
-  await page.getByRole('textbox', { name: 'Email' }).fill(email)
-  await page.getByRole('textbox', { name: 'Mật khẩu', exact: true }).fill(crypto.randomUUID())
-  await page.getByRole('button', { name: 'Đăng nhập' }).click()
-  await page.waitForURL('**/clubs/**')
-}
-
 test.describe('Tin tức CLB (FR-CLB-06)', () => {
-  test('chủ nhiệm viết tin kèm ảnh, xuất bản; thành viên đọc được; ẩn thì thành viên không còn thấy', async ({ page }, testInfo) => {
-    await loginAs(page, 'anh.nguyen@demo.test')
-    await page.goto('/clubs/c-guitar')
+  test('chủ nhiệm viết tin kèm ảnh, xuất bản; thành viên đọc được; ẩn thì thành viên không còn thấy', async ({ page, account, club, member }, testInfo) => {
     await openNavLink(page, 'Tin tức')
     const list = page.getByRole('list', { name: 'Danh sách tin' })
-    await expect(list.getByRole('listitem')).toHaveCount(4)
+    await expect(list.getByRole('listitem')).toHaveCount(0)
     await snap(page, testInfo, 'newsBoardList')
 
     await page.getByRole('button', { name: 'Viết tin' }).click()
@@ -42,16 +29,18 @@ test.describe('Tin tức CLB (FR-CLB-06)', () => {
     await expect(detail.getByText('Đã xuất bản', { exact: true })).toBeVisible()
     await detail.getByRole('button', { name: 'Đóng' }).click()
 
-    await switchUser(page, 'Nguyễn Minh Anh', 'ha.le@demo.test')
+    await switchUser(page, account.fullName, member.email, member.password)
+    await page.goto(`/clubs/${club.id}`)
     await openNavLink(page, 'Tin tức')
     await expect(page.getByRole('button', { name: 'Viết tin' })).toHaveCount(0)
-    await expect(list.getByRole('listitem')).toHaveCount(3)
+    await expect(list.getByRole('listitem')).toHaveCount(1)
     await list.getByRole('button', { name: new RegExp(TITLE) }).click()
     await expect(page.getByRole('dialog', { name: TITLE }).getByText('Tập vào tối thứ Năm hằng tuần', { exact: false })).toBeVisible()
     await snap(page, testInfo, 'newsMemberDetail', { fullPage: false })
     await page.getByRole('dialog', { name: TITLE }).getByRole('button', { name: 'Đóng' }).click()
 
-    await switchUser(page, 'Lê Thu Hà', 'anh.nguyen@demo.test')
+    await switchUser(page, member.fullName, account.email, account.password)
+    await page.goto(`/clubs/${club.id}`)
     await openNavLink(page, 'Tin tức')
     await list.getByRole('button', { name: new RegExp(TITLE) }).click()
     await detail.getByRole('button', { name: 'Ẩn tin' }).click()
@@ -60,9 +49,10 @@ test.describe('Tin tức CLB (FR-CLB-06)', () => {
     await expect(detail.getByText(/đã ẩn tin lúc/)).toBeVisible()
     await detail.getByRole('button', { name: 'Đóng' }).click()
 
-    await switchUser(page, 'Nguyễn Minh Anh', 'ha.le@demo.test')
+    await switchUser(page, account.fullName, member.email, member.password)
+    await page.goto(`/clubs/${club.id}`)
     await openNavLink(page, 'Tin tức')
-    await expect(list.getByRole('listitem')).toHaveCount(2)
+    await expect(list.getByRole('listitem')).toHaveCount(0)
     await expect(list.getByText(TITLE)).toHaveCount(0)
   })
 })

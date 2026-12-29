@@ -1,10 +1,16 @@
-import { expect, test } from '@playwright/test'
-import { loginAs, openClubSettings, openNavLink, settleToast as settle, snap, switchUser } from './helpers.ts'
+import { apiWrite, expect, test } from './realFixtures.ts'
+import { openClubSettings, openNavLink, settleToast as settle, snap, switchUser } from './helpers.ts'
 
 test.describe('Cài đặt: tư cách ở CLB', () => {
-  test('xin tạm nghỉ, ban chủ nhiệm duyệt, rồi tự quay lại; còn việc thì chưa rời được', async ({ page }, testInfo) => {
-    await loginAs(page, 'ha.le@demo.test')
-    await openClubSettings(page, 'Lê Thu Hà')
+  test('xin tạm nghỉ, ban chủ nhiệm duyệt, rồi tự quay lại; còn việc thì chưa rời được', async ({ page, account, club, member }, testInfo) => {
+    await apiWrite(page, `/clubs/${club.id}/tasks`, {
+      scopeType: 'CLUB', scopeId: null, title: 'Công việc kiểm thử', description: 'Việc đang thực hiện.',
+      ownerId: member.id, collaboratorIds: [], startAt: null,
+      dueAt: new Date(Date.now() + 7 * 86_400_000).toISOString(), prerequisiteIds: [], priority: 'MEDIUM',
+    })
+    await switchUser(page, account.fullName, member.email, member.password)
+    await page.goto(`/clubs/${club.id}`)
+    await openClubSettings(page, member.fullName, club.id)
     const card = page.getByRole('region', { name: 'Tư cách thành viên' })
     const danger = page.getByRole('region', { name: 'Vùng nguy hiểm' })
     await expect(card.getByText('Chính thức')).toBeVisible()
@@ -29,19 +35,21 @@ test.describe('Cài đặt: tư cách ở CLB', () => {
     await page.getByRole('link', { name: 'Xem quyền của tôi' }).click()
     await expect(page.getByRole('tab', { name: 'Quyền của tôi' })).toHaveAttribute('aria-selected', 'true')
 
-    await switchUser(page, 'Lê Thu Hà', 'anh.nguyen@demo.test')
+    await switchUser(page, member.fullName, account.email, account.password)
+    await page.goto(`/clubs/${club.id}`)
     await openNavLink(page, 'Thành viên')
     await page.getByRole('tab', { name: /Xin tạm nghỉ/ }).click()
-    const request = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Lê Thu Hà' }) })
+    const request = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: member.fullName }) })
     await expect(request.getByText('Ôn thi cuối kỳ trong một tháng.')).toBeVisible()
     await snap(page, testInfo, 'leaveRequests')
     await request.getByRole('button', { name: 'Duyệt' }).click()
     await page.getByRole('dialog', { name: 'Duyệt tạm nghỉ' }).getByRole('button', { name: 'Duyệt' }).click()
-    await settle(page, 'Lê Thu Hà đã chuyển sang Tạm nghỉ.')
+    await settle(page, `${member.fullName} đã chuyển sang Tạm nghỉ.`)
     await expect(request).toHaveCount(0)
 
-    await switchUser(page, 'Nguyễn Minh Anh', 'ha.le@demo.test')
-    await openClubSettings(page, 'Lê Thu Hà')
+    await switchUser(page, account.fullName, member.email, member.password)
+    await page.goto(`/clubs/${club.id}`)
+    await openClubSettings(page, member.fullName, club.id)
     await expect(card.getByText('Tạm nghỉ', { exact: true })).toBeVisible()
     await card.getByRole('button', { name: 'Quay lại sinh hoạt' }).click()
     await page.getByRole('dialog', { name: 'Quay lại sinh hoạt' }).getByRole('button', { name: 'Quay lại' }).click()
@@ -49,8 +57,9 @@ test.describe('Cài đặt: tư cách ở CLB', () => {
     await expect(card.getByText('Chính thức')).toBeVisible()
   })
 
-  test('không còn tồn thì xin rời có hiệu lực ngay và CLB biến khỏi danh sách', async ({ page }, testInfo) => {
-    await loginAs(page, 'tram.ngo@demo.test')
+  test('không còn tồn thì xin rời có hiệu lực ngay và CLB biến khỏi danh sách', async ({ page, account, club, member }, testInfo) => {
+    await switchUser(page, account.fullName, member.email, member.password)
+    await page.goto(`/clubs/${club.id}`)
     await page.goto('/settings')
     await page.getByRole('region', { name: 'Vùng nguy hiểm' }).getByRole('button', { name: 'Xin rời CLB' }).click()
     const resign = page.getByRole('dialog', { name: 'Xin rời CLB' })
@@ -59,11 +68,11 @@ test.describe('Cài đặt: tư cách ở CLB', () => {
     await resign.getByRole('textbox', { name: 'Lý do rời' }).fill('Chuyển trường vào học kỳ sau.')
     await snap(page, testInfo, 'resignDialog', { fullPage: false })
     await resign.getByRole('button', { name: 'Rời CLB' }).click()
-    await expect(page.getByText('Bạn đã rời CLB Guitar Sinh viên.')).toBeVisible()
+    await expect(page.getByText(`Bạn đã rời ${club.name}.`)).toBeVisible()
     await page.waitForURL('**/clubs')
     // Trâm chỉ thuộc CLB Guitar, nên rời xong thì danh sách CLB của tôi rỗng.
     await expect(page.getByRole('heading', { name: 'CLB của tôi' })).toBeVisible()
     await expect(page.getByText('Bạn chưa tham gia CLB nào')).toBeVisible()
-    await expect(page.getByRole('button', { name: /CLB Guitar Sinh viên/ })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: club.name })).toHaveCount(0)
   })
 })

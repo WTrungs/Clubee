@@ -75,6 +75,7 @@ services:
     environment:
       PLAYWRIGHT_BASE_URL: http://web:5173
       E2E_REAL_API: "true"
+      E2E_MAILPIT_URL: http://mailpit:8025
     depends_on:
       web:
         condition: service_healthy
