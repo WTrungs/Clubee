@@ -6,6 +6,7 @@ const realApiSpecs = ['authFlow', 'realAccountFlow', 'registerFlow', 'emailVerif
 realApiSpecs.push('**/realAttendanceEditFlow.spec.ts')
 realApiSpecs.push('**/realAdvanceFlow.spec.ts')
 realApiSpecs.push('**/realDuesFlow.spec.ts')
+realApiSpecs.push('**/realFinanceFlow.spec.ts')
 
 export default defineConfig({
   testDir: 'e2e',
