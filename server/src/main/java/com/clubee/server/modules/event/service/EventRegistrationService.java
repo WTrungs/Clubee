@@ -3,18 +3,21 @@ package com.clubee.server.modules.event.service;
 import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.common.exception.ErrorCode;
 import com.clubee.server.common.response.PageResponse;
+import com.clubee.server.common.text.DateText;
+import com.clubee.server.modules.account.api.AccountProfile;
+import com.clubee.server.modules.account.api.AccountProfileQuery;
 import com.clubee.server.modules.club.api.ClubActivitySettings;
+import com.clubee.server.modules.club.api.ClubMembershipPolicy;
+import com.clubee.server.modules.club.api.ClubMembershipPolicyQuery;
 import com.clubee.server.modules.event.dto.EventPersonRef;
 import com.clubee.server.modules.event.dto.EventRegistrationRowResponse;
 import com.clubee.server.modules.event.dto.MyEventRegistrationResponse;
 import com.clubee.server.modules.event.entity.CancelKind;
 import com.clubee.server.modules.event.entity.Event;
 import com.clubee.server.modules.event.entity.EventCoHost;
-import com.clubee.server.modules.event.entity.EventCoHostStatus;
 import com.clubee.server.modules.event.entity.EventRegistration;
 import com.clubee.server.modules.event.entity.EventRegistrationStatus;
 import com.clubee.server.modules.event.entity.EventSearchText;
-import com.clubee.server.modules.event.repository.EventCoHostRepository;
 import com.clubee.server.modules.event.repository.EventRegistrationRepository;
 import com.clubee.server.modules.event.repository.EventRepository;
 import java.time.Clock;
@@ -25,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,11 +41,13 @@ public class EventRegistrationService {
 
 	private final EventRegistrationRepository registrationRepository;
 
-	private final EventCoHostRepository coHostRepository;
-
 	private final EventService eventService;
 
 	private final EventGuard guard;
+
+	private final ClubMembershipPolicyQuery clubPolicies;
+
+	private final AccountProfileQuery profiles;
 
 	private final EventNotices notices;
 
@@ -55,9 +61,8 @@ public class EventRegistrationService {
 				guard.requireRosterMember(clubId, viewerId);
 				return new BusinessException(ErrorCode.EVENT_NOT_FOUND);
 			});
-		boolean coHostBoard = coHostRepository.findByEventIdAndStatus(eventId, EventCoHostStatus.ACCEPTED).stream()
-			.anyMatch(ch -> guard.representsCoHost(ch.getCoHostClubId(), viewerId));
-		if (!coHostBoard && !guard.isRosterMember(clubId, viewerId) && !guard.isEventStaff(eventId, viewerId)) {
+		boolean coHostBoard = eventService.findCoHostBoardClub(event, viewerId) != null;
+		if (!coHostBoard && !guard.isRosterMember(clubId, viewerId) && !guard.isEventStaff(event, viewerId)) {
 			throw new BusinessException(ErrorCode.NOT_A_MEMBER);
 		}
 		if (!coHostBoard && !guard.isOrganizer(event, viewerId)) {
@@ -71,6 +76,7 @@ public class EventRegistrationService {
 			}
 		}
 		Map<UUID, EventPersonRef> people = guard.personRefsOf(memberIds);
+		Map<UUID, String> studentIds = studentIdsOf(event, viewerId, memberIds);
 		String keyword = q == null ? "" : EventSearchText.normalize(q);
 		String status = statusFilter == null || statusFilter.isBlank() ? null : statusFilter.strip();
 
@@ -99,7 +105,7 @@ public class EventRegistrationService {
 				waitlistPos,
 				reg.getRegisteredAt(),
 				reg.getPromotedAt(),
-				null));
+				reg.isGuest() ? null : studentIds.get(reg.getAccountId())));
 		}
 
 		int safePage = Math.max(0, page);
@@ -109,6 +115,16 @@ public class EventRegistrationService {
 		int to = Math.min(from + safeSize, total);
 		int totalPages = total == 0 ? 0 : (int) Math.ceil((double) total / safeSize);
 		return new PageResponse<>(rows.subList(from, to), safePage, safeSize, total, totalPages);
+	}
+
+	private Map<UUID, String> studentIdsOf(Event event, UUID viewerId, Set<UUID> memberIds) {
+		if (memberIds.isEmpty() || !guard.can(event, viewerId, "MEM-01") || !clubPolicies.find(event.getClubId())
+				.map(ClubMembershipPolicy::collectsStudentId).orElse(false)) {
+			return Map.of();
+		}
+		return profiles.profilesOf(memberIds).values().stream()
+			.filter(profile -> profile.studentInfo() != null && profile.studentInfo().studentId() != null)
+			.collect(Collectors.toMap(AccountProfile::id, profile -> profile.studentInfo().studentId()));
 	}
 
 	@Transactional
@@ -152,8 +168,12 @@ public class EventRegistrationService {
 		Instant now = Instant.now(clock);
 		ClubActivitySettings settings = guard.activitySettingsOf(clubId);
 		Instant cancelDeadline = EventService.cancelDeadlineOf(event, reg, settings);
-		if (event.effectiveStatus(now).isLocked() || !now.isBefore(cancelDeadline)) {
+		if (event.effectiveStatus(now).isLocked() || !now.isBefore(event.getStartAt())) {
 			throw new BusinessException(ErrorCode.REGISTRATION_LOCKED);
+		}
+		if (!now.isBefore(cancelDeadline)) {
+			throw new BusinessException(ErrorCode.CANCEL_DEADLINE_PASSED)
+				.withDetail("error.event.cancelPastDeadline", DateText.dateTime(cancelDeadline));
 		}
 
 		boolean heldSeat = reg.getStatus().holdsSeat();
@@ -175,8 +195,14 @@ public class EventRegistrationService {
 		EventRegistration reg = registrationRepository.findByIdAndEventIdAndClubId(registrationId, eventId, clubId)
 			.filter(r -> accountId.equals(r.getAccountId()))
 			.orElseThrow(() -> new BusinessException(ErrorCode.REGISTRATION_NOT_FOUND));
+		if (reg.getCancelKind() == CancelKind.RECONFIRM_EXPIRED) {
+			throw reconfirmExpired(event, reg);
+		}
+		if (reg.getStatus() == EventRegistrationStatus.CANCELLED) {
+			throw new BusinessException(ErrorCode.REGISTRATION_CANCELLED);
+		}
 		if (reg.getStatus() != EventRegistrationStatus.RECONFIRM_PENDING) {
-			throw new BusinessException(ErrorCode.RECONFIRM_NOT_REQUIRED);
+			throw new BusinessException(ErrorCode.NOT_RECONFIRM_PENDING);
 		}
 		Instant now = Instant.now(clock);
 		if (event.effectiveStatus(now).isLocked() || !now.isBefore(event.getStartAt())) {
@@ -185,13 +211,19 @@ public class EventRegistrationService {
 		if (reg.getReconfirmDeadline() != null && !now.isBefore(reg.getReconfirmDeadline())) {
 			expireReconfirmation(event, reg, now);
 			promoteNextWaitlisted(event, now);
-			throw new BusinessException(ErrorCode.RECONFIRM_EXPIRED);
+			throw reconfirmExpired(event, reg);
 		}
 		reg.reconfirm();
 		registrationRepository.save(reg);
 		List<EventRegistration> active = registrationRepository.findActiveByEventId(eventId);
 		ClubActivitySettings settings = guard.activitySettingsOf(clubId);
 		return eventService.toMyRegistration(event, reg, active, settings, now);
+	}
+
+	private static BusinessException reconfirmExpired(Event event, EventRegistration reg) {
+		Instant deadline = reg.getReconfirmDeadline() == null ? event.getStartAt() : reg.getReconfirmDeadline();
+		return new BusinessException(ErrorCode.RECONFIRM_DEADLINE_PASSED)
+			.withDetail("error.event.reconfirm.expired", DateText.dateTime(deadline));
 	}
 
 	long seatsTaken(UUID eventId) {

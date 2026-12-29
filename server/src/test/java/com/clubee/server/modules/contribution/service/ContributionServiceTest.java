@@ -9,6 +9,7 @@ import static org.assertj.core.api.Assertions.entry;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -37,6 +38,7 @@ import com.clubee.server.modules.member.api.MembershipQuery;
 import com.clubee.server.modules.notification.api.Notice;
 import com.clubee.server.modules.notification.api.NotificationCategory;
 import com.clubee.server.modules.notification.api.Notifier;
+import com.clubee.server.modules.org.api.MemberDepartments;
 import com.clubee.server.modules.report.api.ReportPeriodApi;
 import com.clubee.server.modules.report.api.ReportPeriodQuery;
 import com.clubee.server.modules.report.api.ReportRange;
@@ -98,6 +100,9 @@ class ContributionServiceTest {
 	@Mock
 	private ContributionPeople people;
 
+	@Mock
+	private MemberDepartments departments;
+
 	private ContributionService service;
 
 	@Mock
@@ -109,11 +114,12 @@ class ContributionServiceTest {
 	@BeforeEach
 	void setUp() {
 		service = new ContributionService(gate, recordRepository, membershipQuery, clubQuery, periodApi, people,
-			auditTrail, notifier, Clock.fixed(NOW, ClockConfig.ZONE));
+			departments, auditTrail, notifier, Clock.fixed(NOW, ClockConfig.ZONE));
 		names.put(presidentId, "Lê Chủ Nhiệm");
 		names.put(anId, "Nguyễn Văn An");
 		names.put(binhId, "Đỗ Thị Bình");
 		names.put(chiId, "Trần Chi");
+		lenient().when(departments.namesOf(eq(CLUB_ID), any())).thenReturn(Map.of(binhId, "Âm nhạc"));
 		when(gate.enter(CLUB_ID, presidentId)).thenReturn(ContributionFixtures.viewer(presidentId, BOARD));
 		when(gate.enter(CLUB_ID, anId)).thenReturn(ContributionFixtures.viewer(anId, Set.of()));
 		when(gate.enter(CLUB_ID.toString(), anId)).thenReturn(ContributionFixtures.viewer(anId, Set.of()));
@@ -212,7 +218,7 @@ class ContributionServiceTest {
 			new SourceTotalResponse(ContributionSource.MANUAL, 5, 1));
 		assertThat(page.content().getLast().total()).isZero();
 		assertThat(page.content().getLast().bySource()).isEmpty();
-		assertThat(page.content().getFirst().departmentName()).isNull();
+		assertThat(page.content().getFirst().departmentName()).isEqualTo("Âm nhạc");
 		assertThat(page.range()).isEqualTo(RANGE);
 		assertThat(page.size()).isEqualTo(20);
 		assertThat(service.members(CLUB_ID, presidentId, DECEMBER, "do thi binh", 0).content())
@@ -259,7 +265,7 @@ class ContributionServiceTest {
 	void rankingCoversEveryRowBeyondTheFirstFifty() {
 		List<MemberTotal> rows = new ArrayList<>();
 		for (int index = 0; index < 60; index++) {
-			rows.add(new MemberTotal(new PersonRefResponse(UUID.randomUUID(), "Người " + index), 100 - index,
+			rows.add(new MemberTotal(new PersonRefResponse(UUID.randomUUID(), "Người " + index), null, 100 - index,
 				List.of()));
 		}
 		List<RankedMember> ranked = ContributionService.ranked(rows);

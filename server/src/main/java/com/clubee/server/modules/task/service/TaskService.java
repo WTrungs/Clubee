@@ -738,6 +738,24 @@ public class TaskService {
 		return new PageResponse<>(content, safePage, safeSize, total, totalPages);
 	}
 
+	private List<TaskLinkResponse> toLinks(List<Task> tasks, TaskViewer viewer, Instant now) {
+		if (tasks.isEmpty()) {
+			return List.of();
+		}
+		TaskScopes scopes = guard.scopesOf(tasks);
+		Map<UUID, Set<UUID>> collaborators = activeCollaboratorsMap(tasks);
+		Map<UUID, TaskPersonRef> owners = guard.personRefsOf(tasks.stream().map(Task::getOwnerId)
+			.collect(Collectors.toSet()));
+		return tasks.stream()
+			.map(task -> {
+				boolean open = viewer.canView(task, collaborators.getOrDefault(task.getId(), Set.of()), scopes);
+				return new TaskLinkResponse(task.getId(), task.getClubId(), task.getTitle(), task.getStatus().name(),
+					open, open ? scopes.refOf(task).name() : null, open ? personOf(owners, task.getOwnerId()) : null,
+					open ? task.getDueAt() : null, open && !scopes.isLocked(task) && task.isOverdue(now));
+			})
+			.toList();
+	}
+
 	private TaskDetailResponse toDetail(Task task, TaskViewer viewer, TaskScopes scopes, Instant now) {
 		Set<UUID> collabs = activeCollaboratorsOf(task.getId());
 		List<UUID> prereqIds = List.copyOf(activePrerequisitesOf(task.getId()));
@@ -747,15 +765,12 @@ public class TaskService {
 			.map(TaskPrerequisite::getTaskId)
 			.distinct()
 			.toList();
-		List<TaskLinkResponse> dependents = depIds.isEmpty() ? List.of()
-			: taskRepository.findByIdIn(depIds).stream()
-				.map(t -> new TaskLinkResponse(t.getId(), t.getTitle(), t.getStatus().name()))
-				.toList();
-		List<TaskLinkResponse> prerequisites = prereqIds.stream()
+		List<TaskLinkResponse> dependents = toLinks(depIds.isEmpty() ? List.of() : taskRepository.findByIdIn(depIds),
+			viewer, now);
+		List<TaskLinkResponse> prerequisites = toLinks(prereqIds.stream()
 			.map(prereqTasks::get)
 			.filter(java.util.Objects::nonNull)
-			.map(t -> new TaskLinkResponse(t.getId(), t.getTitle(), t.getStatus().name()))
-			.toList();
+			.toList(), viewer, now);
 
 		List<TaskHistory> histories = historyRepository.findByTaskIdOrderByAtDescIdDesc(task.getId());
 		List<TaskChange> changes = changeRepository.findByTaskIdOrderByAtDescIdDesc(task.getId());

@@ -24,6 +24,7 @@ import com.clubee.server.modules.finance.repository.DuesPaymentRepository;
 import com.clubee.server.modules.finance.repository.FinanceTransactionRepository;
 import com.clubee.server.modules.member.api.MembershipQuery;
 import com.clubee.server.modules.member.api.MembershipView;
+import com.clubee.server.modules.org.api.MemberDepartments;
 import com.clubee.server.modules.org.api.Permission;
 import java.time.Clock;
 import java.time.Instant;
@@ -68,6 +69,8 @@ public class DuesCommands {
 	private final FinanceViews views;
 
 	private final MembershipQuery membershipQuery;
+
+	private final MemberDepartments departments;
 
 	private final FinanceAudit financeAudit;
 
@@ -114,9 +117,10 @@ public class DuesCommands {
 		DuesCampaign campaign = campaignRepository.saveAndFlush(
 			DuesCampaign.open(clubId, name, request.amount(), dueOn.orElseThrow(), accountId, now));
 		Map<UUID, PersonRefResponse> names = views.people(members.keySet());
+		Map<UUID, String> departmentNames = departments.namesOf(clubId, members.keySet());
 		List<DuesItem> items = members.values().stream().map(member -> {
 			DuesItem item = DuesItem.snapshot(campaign, member.id(), member.accountId(),
-				names.get(member.accountId()).fullName(), null);
+				names.get(member.accountId()).fullName(), departmentNames.get(member.accountId()));
 			OpenDuesRequest.Exemption exemption = chosen.get(member.accountId());
 			if (exemption != null) {
 				item.exempt(DuesExemptionKind.valueOf(exemption.kind()), exemption.amount(), campaign.getAmount(),

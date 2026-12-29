@@ -16,6 +16,7 @@ import com.clubee.server.modules.asset.repository.AssetIncidentRepository;
 import com.clubee.server.modules.asset.repository.AssetLoanRepository;
 import com.clubee.server.modules.asset.repository.AssetRepository;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
@@ -33,6 +34,8 @@ class AssetProvisioningService implements AssetProvisioning {
 	private final AssetLoanRepository loanRepository;
 
 	private final AssetIncidentRepository incidentRepository;
+
+	private final AssetGuard guard;
 
 	@Override
 	@Transactional
@@ -74,7 +77,8 @@ class AssetProvisioningService implements AssetProvisioning {
 		}
 		AssetLoan loan = AssetLoan.request(
 			spec.clubId(), spec.assetId(), spec.assetName(), spec.borrowerId(), spec.borrowerName(),
-			spec.quantity(), spec.purpose(), spec.borrowOn(), spec.dueOn(), spec.requestedAt());
+			spec.quantity(), spec.purpose(), spec.borrowOn(), spec.dueOn(), spec.requestedAt())
+			.fromDepartment(guard.departmentNamesOf(spec.clubId(), Set.of(spec.borrowerId())).get(spec.borrowerId()));
 		if (spec.programType() != null && spec.programId() != null) {
 			loan.forProgram(LoanProgramType.valueOf(spec.programType()), spec.programId(), spec.programName());
 		}

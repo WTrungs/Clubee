@@ -249,7 +249,7 @@ public class SessionService {
 		}
 		Instant now = Instant.now(clock);
 		if (!session.getStartAt().isAfter(now)) {
-			throw new BusinessException(ErrorCode.INVALID_TRANSITION).withDetail("error.session.started");
+			throw new BusinessException(ErrorCode.SESSION_STARTED);
 		}
 
 		Map<String, String> errors = validateSessionFields(
@@ -319,7 +319,7 @@ public class SessionService {
 		}
 		Instant now = Instant.now(clock);
 		if (!session.getStartAt().isAfter(now)) {
-			throw new BusinessException(ErrorCode.INVALID_TRANSITION).withDetail("error.session.started");
+			throw new BusinessException(ErrorCode.SESSION_STARTED);
 		}
 		if (request.reason().length() < REASON_MIN || request.reason().length() > REASON_MAX) {
 			throw new BusinessException(ErrorCode.VALIDATION)

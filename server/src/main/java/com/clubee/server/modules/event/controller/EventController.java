@@ -8,6 +8,7 @@ import com.clubee.server.modules.event.dto.EventSummaryResponse;
 import com.clubee.server.modules.event.dto.EventTransitionRequest;
 import com.clubee.server.modules.event.dto.RescheduleEventRequest;
 import com.clubee.server.modules.event.dto.StaffCandidateResponse;
+import com.clubee.server.modules.event.service.EventCandidateService;
 import com.clubee.server.modules.event.service.EventService;
 import java.util.List;
 import java.util.UUID;
@@ -31,6 +32,8 @@ import org.springframework.web.multipart.MultipartFile;
 public class EventController {
 
 	private final EventService eventService;
+
+	private final EventCandidateService candidateService;
 
 	@GetMapping("/events")
 	PageResponse<EventSummaryResponse> list(
@@ -58,7 +61,7 @@ public class EventController {
 			@AuthenticationPrincipal CurrentUser user,
 			@PathVariable UUID clubId,
 			@RequestParam(required = false) String q) {
-		return eventService.listLeadCandidates(clubId, user.id(), q);
+		return candidateService.listLeadCandidates(clubId, user.id(), q);
 	}
 
 	@GetMapping("/events/{eventId}")

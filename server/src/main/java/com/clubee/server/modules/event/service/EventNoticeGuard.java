@@ -51,8 +51,7 @@ class EventNoticeGuard implements NotificationTargetGuard {
 
 	private boolean canView(Event event, UUID accountId) {
 		boolean reachable = guard.isRosterMember(event.getClubId(), accountId)
-			|| guard.isEventStaff(event.getId(), accountId)
-			|| eventService.findCoHostBoardClub(event.getId(), accountId) != null;
+			|| eventService.joinsFromOutside(event, accountId);
 		return reachable && eventService.canViewEvent(event, accountId, Instant.now(clock));
 	}
 

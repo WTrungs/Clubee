@@ -36,6 +36,9 @@ public interface EventRepository extends Repository<Event, UUID> {
 
 	List<Event> findByIdIn(Collection<UUID> ids);
 
+	@Query("SELECT e FROM Event e WHERE e.startAt < :to AND e.endAt > :from ORDER BY e.startAt ASC, e.id ASC")
+	List<Event> findOverlapping(@Param("from") Instant from, @Param("to") Instant to);
+
 	List<Event> findByClubIdAndStatusIn(UUID clubId, Collection<EventStatus> statuses);
 
 	@Query("""

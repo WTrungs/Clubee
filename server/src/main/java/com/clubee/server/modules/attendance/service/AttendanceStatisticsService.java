@@ -58,7 +58,7 @@ class AttendanceStatisticsService implements AttendanceStatistics {
 		return sessions.stream()
 			.map(session -> new SessionTally(session.getId(), session.getTitle(),
 				dayOf(session.getStartAt()),
-				session.getScopeType() == SessionScopeType.CLUB, session.isAttendanceClosed(),
+				session.getDepartmentId(), session.isAttendanceClosed(),
 				tallyOf(counts.getOrDefault(session.getId(), Map.of()))))
 			.toList();
 	}

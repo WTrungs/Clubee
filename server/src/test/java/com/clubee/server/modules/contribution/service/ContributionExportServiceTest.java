@@ -96,10 +96,10 @@ class ContributionExportServiceTest {
 		PersonRefResponse binh = new PersonRefResponse(binhId, "Đỗ Thị Bình");
 		PersonRefResponse an = new PersonRefResponse(anId, "Nguyễn Văn An");
 		when(contributionService.rowsOf(CLUB_ID, RANGE)).thenReturn(List.of(
-			new MemberTotal(binh, 15, List.of(new SourceTotalResponse(ContributionSource.ATTENDANCE, 10, 1),
+			new MemberTotal(binh, null, 15, List.of(new SourceTotalResponse(ContributionSource.ATTENDANCE, 10, 1),
 				new SourceTotalResponse(ContributionSource.MANUAL, 5, 1))),
-			new MemberTotal(an, 15, List.of(new SourceTotalResponse(ContributionSource.TASK, 15, 2))),
-			new MemberTotal(new PersonRefResponse(presidentId, "Lê Chủ Nhiệm"), 0, List.of())));
+			new MemberTotal(an, null, 15, List.of(new SourceTotalResponse(ContributionSource.TASK, 15, 2))),
+			new MemberTotal(new PersonRefResponse(presidentId, "Lê Chủ Nhiệm"), null, 0, List.of())));
 		when(recordRepository.findByClubIdAndRecordedAtGreaterThanEqualAndRecordedAtLessThanOrderByRecordedAtAscIdAsc(
 			eq(CLUB_ID), any(), any())).thenReturn(List.of(
 				ContributionFixtures.persisted(ContributionRecord.automatic(CLUB_ID, binhId,

@@ -37,6 +37,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 @SpringBootTest
 @Import({TestcontainersConfig.class, TestClubs.class})
@@ -68,6 +69,9 @@ class ClubAvailabilityIT {
 
 	@Autowired
 	private TaskService tasks;
+
+	@Autowired
+	private JdbcTemplate jdbc;
 
 	@Autowired
 	private EntityManagerFactory entityManagerFactory;
@@ -128,6 +132,13 @@ class ClubAvailabilityIT {
 		UUID taskId = tasks.create(clubId, presidentId, new CreateTaskRequest("EVENT", eventId, "Thuê loa", "",
 			presidentId, List.of(), now, now.plus(Duration.ofDays(2)), List.of(), "LOW")).id();
 		assertThat(tasks.get(clubId, taskId, collaboratorId).title()).isEqualTo("Thuê loa");
+
+		jdbc.update("UPDATE club_event SET status = 'CLOSED' WHERE id = ?", eventId);
+		assertDenied(() -> events.get(clubId, eventId, collaboratorId), ErrorCode.EVENT_NOT_FOUND);
+		assertDenied(() -> tasks.get(clubId, taskId, collaboratorId), ErrorCode.NOT_A_MEMBER);
+		assertDenied(() -> clubService.get(clubId, collaboratorId), ErrorCode.NOT_A_MEMBER);
+		jdbc.update("UPDATE club_event SET status = 'APPROVED' WHERE id = ?", eventId);
+		assertThat(events.get(clubId, eventId, collaboratorId).name()).isEqualTo("Đêm nhạc");
 
 		joined.leave(Instant.now());
 		staff.saveAndFlush(joined);

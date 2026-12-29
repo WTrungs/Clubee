@@ -29,6 +29,8 @@ import com.clubee.server.modules.member.api.MembershipStatistics;
 import com.clubee.server.modules.member.api.MembershipView;
 import com.clubee.server.modules.org.api.AccessScope;
 import com.clubee.server.modules.org.api.ClubAccess;
+import com.clubee.server.modules.org.api.ClubDepartment;
+import com.clubee.server.modules.org.api.DepartmentQuery;
 import com.clubee.server.modules.org.api.Permission;
 import com.clubee.server.modules.report.api.ReportPeriodQuery;
 import com.clubee.server.modules.report.api.ReportRange;
@@ -103,6 +105,11 @@ class ClubReportServiceTest {
 	@Mock
 	private AssetStatistics assetStatistics;
 
+	@Mock
+	private DepartmentQuery departments;
+
+	private static final UUID MUSIC_ID = UUID.randomUUID();
+
 	private ClubReportService service;
 
 	@BeforeEach
@@ -110,7 +117,7 @@ class ClubReportServiceTest {
 		Clock clock = Clock.fixed(NOW, ClockConfig.ZONE);
 		service = new ClubReportService(new StatisticsGate(clubQuery, membershipQuery, clubAccess),
 			new ReportPeriodService(clubQuery, termApi, membershipQuery, clock), membershipStatistics,
-			attendanceStatistics, eventStatistics, financeStatistics, assetStatistics, new ReportExporter(), clock);
+			attendanceStatistics, eventStatistics, financeStatistics, assetStatistics, departments, new ReportExporter(), clock);
 		when(clubQuery.find(CLUB_ID)).thenReturn(Optional.of(new ClubSnapshot(CLUB_ID, "CLB Guitar",
 			LocalDate.of(2020, 9, 1), false)));
 		when(clubQuery.financeSettingsOf(CLUB_ID)).thenReturn(new ClubFinanceSettings(200_000, 14, "09-01", "02-01",
@@ -121,10 +128,11 @@ class ClubReportServiceTest {
 		when(clubAccess.can(CLUB_ID, presidentId, Permission.RPT_01, AccessScope.club())).thenReturn(true);
 		when(membershipStatistics.countsOf(CLUB_ID, FROM, TO)).thenReturn(new MembershipCounts(2, 30, 1, 5, 3));
 		when(attendanceStatistics.startedSessions(CLUB_ID, FROM, TO)).thenReturn(List.of(
-			new SessionTally(departmentSessionId, "Tập văn nghệ", LocalDate.of(2026, 12, 11), false, false,
+			new SessionTally(departmentSessionId, "Tập văn nghệ", LocalDate.of(2026, 12, 11), MUSIC_ID, false,
 				AttendanceTally.EMPTY),
-			new SessionTally(weeklyId, "Sinh hoạt tuần", LocalDate.of(2026, 12, 2), true, true,
+			new SessionTally(weeklyId, "Sinh hoạt tuần", LocalDate.of(2026, 12, 2), null, true,
 				AttendanceTally.of(4, 1, 2, 3))));
+		when(departments.findAll(CLUB_ID)).thenReturn(List.of(new ClubDepartment(MUSIC_ID, "Âm nhạc", false)));
 		when(eventStatistics.statusCounts(CLUB_ID, FROM, TO)).thenReturn(List.of(new EventStatusCount("ONGOING", 1),
 			new EventStatusCount("CLOSED", 2)));
 		when(financeStatistics.clubTotals(CLUB_ID, FROM, TO)).thenReturn(new ClubFinanceTotals(500_000, 700_000,
@@ -143,7 +151,7 @@ class ClubReportServiceTest {
 		assertThat(report.attendance().overall()).isEqualTo(AttendanceTally.of(4, 1, 2, 3));
 		assertThat(report.attendance().overall().rate()).isEqualTo(0.625);
 		assertThat(report.attendance().sessions()).containsExactly(
-			new ClubReportResponse.SessionRow(departmentSessionId, "Tập văn nghệ", LocalDate.of(2026, 12, 11), null,
+			new ClubReportResponse.SessionRow(departmentSessionId, "Tập văn nghệ", LocalDate.of(2026, 12, 11), "Âm nhạc",
 				false, AttendanceTally.EMPTY),
 			new ClubReportResponse.SessionRow(weeklyId, "Sinh hoạt tuần", LocalDate.of(2026, 12, 2), null, true,
 				AttendanceTally.of(4, 1, 2, 3)));
@@ -214,7 +222,7 @@ class ClubReportServiceTest {
 			List.of("Sự cố trong kỳ", "2"));
 		assertThat(ExportReader.table(file.content(), "Chuyên cần theo buổi")).containsExactly(
 			List.of("Buổi", "Ngày", "Ban", "Đã chốt", "Có mặt", "Đi muộn", "Có phép", "Vắng", "Tỉ lệ chuyên cần"),
-			List.of("Tập văn nghệ", "11/12/2026", "", "Chưa", "0", "0", "0", "0", "—"),
+			List.of("Tập văn nghệ", "11/12/2026", "Âm nhạc", "Chưa", "0", "0", "0", "0", "—"),
 			List.of("Sinh hoạt tuần", "02/12/2026", "Toàn CLB", "Có", "4", "1", "2", "3", "63%"));
 		assertThat(ExportReader.table(file.content(), "Sự kiện")).containsExactly(
 			List.of("Trạng thái", "Số sự kiện"), List.of("Đang diễn ra", "1"), List.of("Đã đóng", "2"));

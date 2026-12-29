@@ -43,8 +43,6 @@ public class SessionQrService {
 
 	private static final String DEV_FALLBACK_SECRET = "clubee-dev-attendance-qr-secret-change-in-prod";
 
-	private static final int EXPIRED_LOOKBACK_BUCKETS = 10;
-
 	private final SessionRepository sessionRepository;
 
 	private final SessionAttendanceRecordRepository recordRepository;
@@ -107,20 +105,19 @@ public class SessionQrService {
 	@Transactional
 	public AttendanceCheckInResponse checkIn(
 			UUID clubId, UUID sessionId, UUID accountId, AttendanceCheckInRequest request) {
-		guard.requireRosterMember(clubId, accountId);
-		Session session = sessionRepository.findByIdAndClubIdForUpdate(sessionId, clubId)
-			.orElseThrow(() -> new BusinessException(ErrorCode.SESSION_NOT_FOUND));
+		String submitted = request == null ? "" : request.code();
+		Session session = submitted.isEmpty() ? null
+			: sessionRepository.findByIdAndClubIdForUpdate(sessionId, clubId).orElse(null);
+		if (session == null) {
+			throw new BusinessException(ErrorCode.INVALID_CODE);
+		}
 		Instant now = Instant.now(clock);
 		ClubAttendanceSettings settings = guard.attendanceSettingsOf(clubId);
-		requireOpenForAttendance(session, settings, now);
-
-		String submitted = request == null ? "" : request.code();
-		if (submitted.isEmpty()) {
-			throw new BusinessException(ErrorCode.VALIDATION)
-				.withDetail("error.INVALID_QR_CODE")
-				.withFieldError("code", "validation.session.qr.codeRequired");
+		if (!isCurrentCode(clubId, sessionId, submitted, settings.attendanceQrRotateSeconds(), now)) {
+			throw new BusinessException(ErrorCode.INVALID_CODE);
 		}
-		verifyCode(clubId, sessionId, submitted, settings.attendanceQrRotateSeconds(), now);
+		guard.requireRosterMember(clubId, accountId);
+		requireOpenForAttendance(session, settings, now);
 
 		String clubName = resolveClubName(clubId, accountId);
 		AttendanceActivityRefResponse activity = new AttendanceActivityRefResponse("SESSION", session.getId(), session.getTitle());
@@ -161,18 +158,10 @@ public class SessionQrService {
 		}
 	}
 
-	private void verifyCode(UUID clubId, UUID sessionId, String submitted, int rotateSeconds, Instant now) {
+	private boolean isCurrentCode(UUID clubId, UUID sessionId, String submitted, int rotateSeconds, Instant now) {
 		long bucket = now.getEpochSecond() / rotateSeconds;
-		if (constantTimeEquals(submitted, generateCode(clubId, sessionId, bucket))
-				|| constantTimeEquals(submitted, generateCode(clubId, sessionId, bucket - 1))) {
-			return;
-		}
-		for (int back = 2; back <= EXPIRED_LOOKBACK_BUCKETS; back++) {
-			if (constantTimeEquals(submitted, generateCode(clubId, sessionId, bucket - back))) {
-				throw new BusinessException(ErrorCode.QR_EXPIRED);
-			}
-		}
-		throw new BusinessException(ErrorCode.INVALID_QR_CODE);
+		return constantTimeEquals(submitted, generateCode(clubId, sessionId, bucket))
+			|| constantTimeEquals(submitted, generateCode(clubId, sessionId, bucket - 1));
 	}
 
 	String generateCode(UUID clubId, UUID sessionId, long bucket) {

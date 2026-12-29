@@ -9,6 +9,7 @@ import com.clubee.server.modules.member.api.MembershipView;
 import com.clubee.server.modules.org.api.PositionRole;
 import com.clubee.server.modules.org.api.ScopedPermissionQuery;
 import com.clubee.server.modules.org.api.ClubPermissionResult;
+import com.clubee.server.modules.org.api.MemberDepartments;
 import com.clubee.server.modules.org.dto.AssignableRoleResponse;
 import com.clubee.server.modules.org.dto.CreatePositionRequest;
 import com.clubee.server.modules.org.dto.PositionCandidateResponse;
@@ -50,6 +51,7 @@ public class PositionService {
 	private final DepartmentRepository departments;
 	private final MembershipQuery memberships;
 	private final AccountDirectory accounts;
+	private final MemberDepartments memberDepartments;
 	private final TermApi terms;
 	private final PositionQueryService queries;
 	private final PositionSnapshots snapshots;
@@ -178,8 +180,9 @@ public class PositionService {
 				&& scopeId.equals(position.getScopeId()) && !"ENDED".equals(queries.lifecycleStatus(position)))
 				.map(PositionAssignment::getAccountId).collect(java.util.stream.Collectors.toSet());
 			var names = accounts.namesOf(eligible);
+			var departmentNames = memberDepartments.namesOf(clubId, eligible);
 			return eligible.stream().filter(id -> !held.contains(id)).map(id -> new PositionCandidateResponse(id,
-				names.containsKey(id) ? names.get(id).fullName() : "Không xác định tên", null))
+				names.containsKey(id) ? names.get(id).fullName() : "Không xác định tên", departmentNames.get(id)))
 				.sorted(Comparator.comparing(PositionCandidateResponse::fullName)).toList();
 		}
 		access.read(clubId, actorId, "ORG-11");

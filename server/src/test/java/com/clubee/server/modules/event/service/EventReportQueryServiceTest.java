@@ -246,8 +246,12 @@ class EventReportQueryServiceTest {
 
 		givenEvent(EventStatus.CLOSED);
 		assertThat(eventService.get(CLUB_ID, EVENT_ID, presidentId).allowedActions()).contains("VIEW_REPORT");
-		for (UUID former : List.of(leadId, staffId, collaboratorId, partnerPresidentId)) {
+		for (UUID former : List.of(leadId, staffId)) {
 			assertThat(eventService.get(CLUB_ID, EVENT_ID, former).allowedActions()).doesNotContain("VIEW_REPORT");
+		}
+		for (UUID outsider : List.of(collaboratorId, partnerPresidentId)) {
+			assertThatThrownBy(() -> eventService.get(CLUB_ID, EVENT_ID, outsider)).isInstanceOfSatisfying(
+				BusinessException.class, ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.EVENT_NOT_FOUND));
 		}
 	}
 

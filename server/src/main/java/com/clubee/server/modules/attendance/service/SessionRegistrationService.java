@@ -3,6 +3,7 @@ package com.clubee.server.modules.attendance.service;
 import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.common.exception.ErrorCode;
 import com.clubee.server.common.response.PageResponse;
+import com.clubee.server.common.text.DateText;
 import com.clubee.server.modules.attendance.dto.AttendancePersonRef;
 import com.clubee.server.modules.attendance.dto.SessionDetailResponse;
 import com.clubee.server.modules.attendance.dto.SessionRegistrationRowResponse;
@@ -95,18 +96,18 @@ public class SessionRegistrationService {
 		if (!guard.viewerOf(clubId, accountId).belongsTo(session)) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.session.forbidden.register");
 		}
+		if (registrationRepository.findActive(sessionId, accountId).isPresent()) {
+			throw new BusinessException(ErrorCode.ALREADY_REGISTERED);
+		}
 		if (session.isCancelled()) {
 			throw new BusinessException(ErrorCode.SESSION_CANCELLED);
 		}
 		if (session.getCapacity() == null) {
-			throw new BusinessException(ErrorCode.REGISTRATION_CLOSED).withDetail("error.session.noCapacity");
+			throw new BusinessException(ErrorCode.REGISTRATION_NOT_REQUIRED);
 		}
 		Instant now = Instant.now(clock);
 		if (!now.isBefore(session.effectiveRegistrationDeadline())) {
 			throw new BusinessException(ErrorCode.REGISTRATION_CLOSED);
-		}
-		if (registrationRepository.findActive(sessionId, accountId).isPresent()) {
-			throw new BusinessException(ErrorCode.ALREADY_REGISTERED);
 		}
 
 		long taken = registrationRepository.countBySessionIdAndStatus(sessionId, RegistrationStatus.CONFIRMED);
@@ -124,9 +125,10 @@ public class SessionRegistrationService {
 			.orElseThrow(() -> new BusinessException(ErrorCode.SESSION_NOT_FOUND));
 		SessionRegistration reg = registrationRepository.findByIdAndSessionIdAndClubId(registrationId, sessionId, clubId)
 			.filter(candidate -> candidate.getAccountId().equals(accountId))
-			.filter(candidate -> candidate.getStatus() != RegistrationStatus.CANCELLED)
 			.orElseThrow(() -> new BusinessException(ErrorCode.REGISTRATION_NOT_FOUND));
-
+		if (reg.getStatus() == RegistrationStatus.CANCELLED) {
+			throw new BusinessException(ErrorCode.REGISTRATION_CANCELLED);
+		}
 		if (session.isCancelled()) {
 			throw new BusinessException(ErrorCode.SESSION_CANCELLED);
 		}
@@ -134,7 +136,8 @@ public class SessionRegistrationService {
 		int cancelHours = guard.attendanceSettingsOf(clubId).registrationCancelHours();
 		Instant cancelDeadline = SessionViewAssembler.cancelDeadlineOf(session, reg.getStatus(), cancelHours);
 		if (!now.isBefore(cancelDeadline)) {
-			throw new BusinessException(ErrorCode.INVALID_TRANSITION).withDetail("error.session.cancelPastDeadline");
+			throw new BusinessException(ErrorCode.CANCEL_DEADLINE_PASSED)
+				.withDetail("error.session.cancelPastDeadline", DateText.dateTime(cancelDeadline));
 		}
 
 		boolean wasConfirmed = reg.getStatus() == RegistrationStatus.CONFIRMED;

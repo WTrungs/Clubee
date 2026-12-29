@@ -128,7 +128,7 @@ class MembershipService implements MembershipQuery, MembershipProvisioning {
 	public List<JoinedMembershipView> findJoinedByAccount(UUID accountId) {
 		return membershipRepository.findByAccountIdAndJoinedOnIsNotNull(accountId).stream()
 			.map(membership -> new JoinedMembershipView(membership.getClubId(), membership.getStatus(),
-				membership.getJoinedOn(), membership.getLeftOn()))
+				membership.getJoinedOn(), membership.getLeftOn(), membership.getMainDepartmentId()))
 			.toList();
 	}
 

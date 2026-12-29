@@ -150,13 +150,13 @@ class SessionQrServiceTest {
 			CLUB_ID, sessionId, MEMBER_ID, new AttendanceCheckInRequest(expiredCode, null)))
 			.isInstanceOf(BusinessException.class)
 			.extracting(ex -> ((BusinessException) ex).getErrorCode())
-			.isEqualTo(ErrorCode.QR_EXPIRED);
+			.isEqualTo(ErrorCode.INVALID_CODE);
 
 		assertThatThrownBy(() -> qrService.checkIn(
 			CLUB_ID, sessionId, MEMBER_ID, new AttendanceCheckInRequest("WRONG-CODE", null)))
 			.isInstanceOf(BusinessException.class)
 			.extracting(ex -> ((BusinessException) ex).getErrorCode())
-			.isEqualTo(ErrorCode.INVALID_QR_CODE);
+			.isEqualTo(ErrorCode.INVALID_CODE);
 	}
 
 	@Test

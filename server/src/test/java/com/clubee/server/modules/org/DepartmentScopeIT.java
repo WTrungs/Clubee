@@ -2,6 +2,7 @@ package com.clubee.server.modules.org;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.within;
 
 import com.clubee.server.TestClubs;
 import com.clubee.server.TestcontainersConfig;
@@ -31,6 +32,7 @@ import com.clubee.server.modules.org.service.DepartmentService;
 import com.clubee.server.modules.statistics.service.NavCountService;
 import com.clubee.server.modules.task.dto.CreateTaskRequest;
 import com.clubee.server.modules.task.dto.TaskDetailResponse;
+import com.clubee.server.modules.task.dto.TaskLinkResponse;
 import com.clubee.server.modules.task.dto.TaskScopeOptionResponse;
 import com.clubee.server.modules.task.dto.WorkloadResponse;
 import com.clubee.server.modules.task.dto.WorkloadScopeResponse;
@@ -40,6 +42,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
@@ -245,6 +248,27 @@ class DepartmentScopeIT {
 		assertDenied(() -> documents.get(clubId, document.id(), outsiderId), ErrorCode.FORBIDDEN);
 		assertDenied(() -> upload(headId, musicId), ErrorCode.FORBIDDEN);
 		assertDenied(() -> upload(insiderId, mediaId), ErrorCode.FORBIDDEN);
+	}
+
+	@Test
+	void linkedTasksHideDetailsTheViewerCannotOpen() {
+		TaskDetailResponse sound = tasks.create(clubId, presidentId, task(musicId, outsiderId));
+		Instant now = Instant.now();
+		TaskDetailResponse poster = tasks.create(clubId, presidentId, new CreateTaskRequest("DEPARTMENT", mediaId,
+			"Đăng poster", "", insiderId, List.of(), now, now.plus(Duration.ofDays(2)), List.of(sound.id()), "LOW"));
+
+		assertThat(tasks.get(clubId, poster.id(), insiderId).prerequisites()).containsExactly(new TaskLinkResponse(
+			sound.id(), clubId, sound.title(), "ASSIGNED", false, null, null, null, false));
+		assertThat(tasks.get(clubId, sound.id(), outsiderId).dependents()).singleElement().satisfies(link -> {
+			assertThat(link.canOpen()).isFalse();
+			assertThat(link.owner()).isNull();
+		});
+		assertThat(tasks.get(clubId, poster.id(), presidentId).prerequisites()).singleElement().satisfies(link -> {
+			assertThat(link.canOpen()).isTrue();
+			assertThat(link.scopeName()).isEqualTo("Ban Âm nhạc");
+			assertThat(link.owner().id()).isEqualTo(outsiderId);
+			assertThat(link.dueAt()).isCloseTo(sound.dueAt(), within(1, ChronoUnit.MILLIS));
+		});
 	}
 
 	@Test

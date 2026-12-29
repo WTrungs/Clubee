@@ -37,6 +37,7 @@ import com.clubee.server.modules.finance.repository.FinanceTransactionRepository
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipQuery;
 import com.clubee.server.modules.member.api.MembershipView;
+import com.clubee.server.modules.org.api.MemberDepartments;
 import com.clubee.server.modules.org.api.Permission;
 import java.time.Clock;
 import java.util.Collection;
@@ -99,6 +100,9 @@ class DuesCommandsTest {
 	private DuesCommands commands;
 
 	@Mock
+	private MemberDepartments departments;
+
+	@Mock
 	private FinanceAudit financeAudit;
 
 	@Mock
@@ -107,7 +111,7 @@ class DuesCommandsTest {
 	@BeforeEach
 	void setUp() {
 		commands = new DuesCommands(gate, campaignRepository, itemRepository, paymentRepository,
-			transactionRepository, generalFunds, duesViews, views, membershipQuery, financeAudit,
+			transactionRepository, generalFunds, duesViews, views, membershipQuery, departments, financeAudit,
 			notices, Clock.fixed(NOW, ClockConfig.ZONE));
 		givenViewer(treasurerId, FinanceFixtures.treasurer());
 		when(generalFunds.ensure(CLUB_ID)).thenReturn(fund);
