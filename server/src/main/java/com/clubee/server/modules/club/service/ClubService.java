@@ -2,8 +2,10 @@ package com.clubee.server.modules.club.service;
 
 import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.common.exception.ErrorCode;
+import com.clubee.server.modules.club.api.ClubActionSource;
 import com.clubee.server.modules.club.api.ClubEventQuery;
 import com.clubee.server.modules.club.api.ClubStatusChanged;
+import com.clubee.server.modules.club.api.GeneralFundSource;
 import com.clubee.server.modules.club.dto.ClubDetailResponse;
 import com.clubee.server.modules.club.dto.ClubImageUrls;
 import com.clubee.server.modules.club.dto.ClubStatusChangeResponse;
@@ -65,6 +67,10 @@ public class ClubService {
 	private final ClubAccess clubAccess;
 
 	private final ClubEventQuery clubEvents;
+
+	private final List<ClubActionSource> actionSources;
+
+	private final GeneralFundSource generalFund;
 
 	private final ApplicationEventPublisher eventPublisher;
 
@@ -189,8 +195,11 @@ public class ClubService {
 			term == null ? null : new TermSummaryResponse(term.id().toString(), term.name(), term.startOn(),
 				term.endOn(), term.status().name()),
 			access.positionTitles(),
-			ClubActions.of(club.getStatus(), membership.status(), access, term, LocalDate.now(clock), hasPreparing),
-			"",
+			ClubActions.of(club.getStatus(), membership.status(), access, term, LocalDate.now(clock), hasPreparing,
+				actionSources.stream()
+					.flatMap(source -> source.actionsOf(club.getId(), membership.accountId()).stream())
+					.toList()),
+			generalFund.generalFundIdOf(club.getId()).toString(),
 			"MEMBER",
 			club.getStatus().name(),
 			lastStatusChange,

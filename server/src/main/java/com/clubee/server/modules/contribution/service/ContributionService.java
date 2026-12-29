@@ -151,7 +151,7 @@ public class ContributionService {
 	@Transactional(readOnly = true)
 	public LeaderboardResponse leaderboard(UUID clubId, UUID accountId, ReportPeriodQuery query) {
 		ContributionViewer viewer = gate.enter(clubId, accountId);
-		if (!viewer.has(Permission.KPI_03) && !clubQuery.contributionLeaderboardEnabled(clubId)) {
+		if (!seesLeaderboard(viewer, clubId)) {
 			throw new BusinessException(ErrorCode.LEADERBOARD_DISABLED);
 		}
 		ReportRange range = periodApi.resolve(clubId, query);
@@ -166,6 +166,15 @@ public class ContributionService {
 			.map(row -> row.toResponse(accountId))
 			.orElse(null);
 		return new LeaderboardResponse(range, rows, me);
+	}
+
+	@Transactional(readOnly = true)
+	public boolean canViewLeaderboard(UUID clubId, UUID accountId) {
+		return seesLeaderboard(gate.enter(clubId, accountId), clubId);
+	}
+
+	private boolean seesLeaderboard(ContributionViewer viewer, UUID clubId) {
+		return viewer.has(Permission.KPI_03) || clubQuery.contributionLeaderboardEnabled(clubId);
 	}
 
 	List<MemberTotal> rowsOf(UUID clubId, ReportRange range) {
