@@ -1,10 +1,14 @@
 package com.clubee.server.common.exception;
 
 import jakarta.validation.ConstraintViolationException;
+import java.sql.SQLException;
+import java.time.DateTimeException;
 import java.util.Comparator;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.NestedExceptionUtils;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
@@ -24,6 +28,8 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 @RestControllerAdvice
 @RequiredArgsConstructor
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
+
+	private static final String INVALID_VALUE_CLASS = "22";
 
 	private final ProblemFactory problemFactory;
 
@@ -54,6 +60,22 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	@ExceptionHandler(OptimisticLockingFailureException.class)
 	ResponseEntity<ProblemDetail> handleVersionConflict(OptimisticLockingFailureException ex) {
 		return build(ErrorCode.VERSION_CONFLICT);
+	}
+
+	@ExceptionHandler(DataIntegrityViolationException.class)
+	ResponseEntity<ProblemDetail> handleDataIntegrity(DataIntegrityViolationException ex) throws Exception {
+		if (NestedExceptionUtils.getMostSpecificCause(ex) instanceof SQLException cause && cause.getSQLState() != null
+				&& cause.getSQLState().startsWith(INVALID_VALUE_CLASS)) {
+			log.warn("Database rejected a request value, SQLSTATE {}", cause.getSQLState());
+			return build(ErrorCode.BAD_REQUEST);
+		}
+		return handleUnexpected(ex);
+	}
+
+	@ExceptionHandler(DateTimeException.class)
+	ResponseEntity<ProblemDetail> handleDateOutOfRange(DateTimeException ex) {
+		log.warn("Request carries a date outside the supported range");
+		return build(ErrorCode.BAD_REQUEST);
 	}
 
 	@ExceptionHandler(Exception.class)
