@@ -8,6 +8,7 @@ realApiSpecs.push('**/realAdvanceFlow.spec.ts')
 realApiSpecs.push('**/realDuesFlow.spec.ts')
 realApiSpecs.push('**/realFinanceFlow.spec.ts')
 realApiSpecs.push('**/realDocumentFlow.spec.ts')
+realApiSpecs.push('**/realRoleFlow.spec.ts')
 
 export default defineConfig({
   testDir: 'e2e',
