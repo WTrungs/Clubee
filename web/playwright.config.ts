@@ -4,6 +4,7 @@ const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:5173'
 const realApiSpecs = ['authFlow', 'realAccountFlow', 'registerFlow', 'emailVerificationFlow', 'profileFlow', 'landingFlow', 'visualCheck', 'scanFlow', 'adminFlow', 'clubFlow', 'reportFlow', 'auditFlow', 'contributionFlow', 'newsFlow', 'memberSelfFlow', 'eventReportFlow', 'calendarFlow', 'myActivityFlow', 'realInvitationFlow', 'financeReportFlow', 'realAssetFlow', 'sessionSeriesFlow', 'sessionRegistrationFlow', 'absenceFlow', 'realAttendanceFlow', 'realOrgFlow', 'realPublicDirectoryFlow', 'realNavigationFlow', 'realNotificationFlow', 'realGuestRegistrationFlow', 'realTermArchiveFlow', 'realMemberFlow', 'realTaskFlow', 'realEventFlow', 'realTermFlow', 'realRecruitmentFlow'].map((name) => `**/${name}.spec.ts`)
 
 realApiSpecs.push('**/realAttendanceEditFlow.spec.ts')
+realApiSpecs.push('**/realAdvanceFlow.spec.ts')
 
 export default defineConfig({
   testDir: 'e2e',
