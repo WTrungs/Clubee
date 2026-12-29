@@ -774,7 +774,10 @@ paths:
       summary: Số việc đang chờ chính người gọi xử lý, theo mục menu
       description: >-
         Mỗi số chỉ tính khi người gọi có quyền xử lý việc đó. `items` tính trong CLB `clubId`, trừ `myTasks` tính trên mọi CLB;
-        không có `clubId` thì các mục của CLB bằng 0. `clubs` có tổng số của từng CLB còn việc chờ, để bộ chọn CLB đánh dấu.
+        không có `clubId`, `clubId` sai hoặc CLB người gọi không vào được thì các mục của CLB bằng 0. CLB đã giải thể luôn bằng 0
+        và không có trong `clubs`. `myTasks` gồm cả việc của cộng tác viên, nhân sự đồng tổ chức ở CLB khác, khớp cờ ở /me/tasks
+        trừ việc của CLB đã giải thể.
+        `terms` đếm theo danh mục bàn giao đã lưu. `clubs` có tổng số của từng CLB còn việc chờ, để bộ chọn CLB đánh dấu.
         Web hỏi lại mỗi 60 giây, khi quay lại tab, khi chuyển trang và sau mỗi thao tác ghi.
       parameters:
         - name: clubId
@@ -788,6 +791,35 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/NavCounts' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /me/device-tokens:
+    post:
+      tags: [NOT]
+      operationId: registerDeviceToken
+      summary: Đăng ký mã thiết bị nhận thông báo đẩy (FR-NOT-04, IF-04)
+      description: |
+        Ứng dụng Android gọi sau khi đăng nhập và mỗi lần mở ứng dụng. Gọi lại với cùng mã thì cập nhật; mã đang thuộc tài khoản
+        khác thì chuyển sang người gọi. Mã gắn với phiên đăng nhập: phiên kết thúc (đăng xuất, hết hạn, máy khác đổi mật khẩu,
+        đặt lại mật khẩu, bị khóa tài khoản) thì máy chủ xóa mã. Máy chủ cũng xóa mã khi FCM báo mã không còn hợp lệ.
+        Tin FCM có tiêu đề, nội dung và khóa `data.body` là chuỗi JSON `{"target": NotificationTarget | null, "category": NotificationCategory}`
+        để ứng dụng mở đúng màn hình; kênh Android là `clubee-alerts`.
+        Lỗi: 400 `VALIDATION` (`token` trống hoặc quá 4096 ký tự, `platform` khác `ANDROID`).
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DeviceTokenRequest' }
+      responses:
+        '200':
+          description: Đã đăng ký.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeviceTokenRegistration' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /me/notifications/{notificationId}:
     get:
       tags: [NOT]
@@ -7439,6 +7471,7 @@ paths:
           số dư còn lại, BR-FIN-08); `disbursedOn` không sau hôm nay, bỏ trống là hôm nay. Sinh khoản chi Đã ghi sổ gắn với tạm
           ứng, người duyệt của khoản chi là người duyệt tạm ứng, người ghi sổ là người ghi Đã ứng. Báo người ứng kèm hạn.
         - Việc theo giờ: nhắc người ứng khi còn 2 ngày tới hạn quyết toán; quá hạn thì báo một lần cho người ứng và người giữ sổ.
+          Người ứng đã rời CLB thì chỉ báo người giữ sổ; CLB đã giải thể thì không nhắc.
         Thứ tự kiểm: 403, 409, 422, 400.
         Lỗi: 400 `VALIDATION`; 403 `NOT_A_MEMBER`, `FORBIDDEN`, `SELF_APPROVAL`; 404 `ADVANCE_NOT_FOUND`; 409 `VERSION_CONFLICT`;
         422 `INVALID_TRANSITION`, `FUND_SETTLED`, `INSUFFICIENT_BALANCE`.
@@ -7793,7 +7826,8 @@ paths:
         tới số còn thiếu; ngày nộp không sau hôm nay. `version` là phiên bản của dòng; lệch thì 409, nên bấm hai lần không sinh
         hai khoản thu (NFR-REL-01). Mỗi lần sinh một khoản thu Đã ghi sổ ở Quỹ chung, hạng mục `MEMBER_DUES`, nội dung có tên kỳ
         và họ tên; báo người nộp. Việc theo giờ nhắc người còn thiếu một lần khi còn 3 ngày tới hạn và một lần khi quá hạn
-        (đợt đã đóng, người được miễn hoặc đã nộp đủ thì không nhắc). Thứ tự kiểm: 403, 409, 422, 400.
+        (đợt đã đóng, người được miễn hoặc đã nộp đủ thì không nhắc; người đã rời CLB và CLB đã giải thể cũng không nhắc). Đổi
+        hạn thì nhắc lại theo hạn mới. Thứ tự kiểm: 403, 409, 422, 400.
         Lỗi: 400 `VALIDATION` (`amount`, `paidOn`); 403 `NOT_A_MEMBER`, `FORBIDDEN`; 404 `ITEM_NOT_FOUND`; 409 `VERSION_CONFLICT`;
         422 `CAMPAIGN_CLOSED`, `ALREADY_PAID`.
       security:
@@ -12578,6 +12612,17 @@ components:
       required: [count]
       properties:
         count: { type: integer, minimum: 0 }
+    DeviceTokenRequest:
+      type: object
+      required: [token, platform]
+      properties:
+        token: { type: string, minLength: 1, maxLength: 4096, description: 'Mã đăng ký FCM của máy.' }
+        platform: { type: string, enum: [ANDROID] }
+    DeviceTokenRegistration:
+      type: object
+      required: [registered]
+      properties:
+        registered: { type: boolean }
     NavCounts:
       type: object
       required: [items, clubs, detail]

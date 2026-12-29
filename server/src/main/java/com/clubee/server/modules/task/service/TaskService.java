@@ -61,6 +61,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiPredicate;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -140,7 +141,8 @@ public class TaskService {
 		List<Task> visible = mine.stream()
 			.filter(t -> byEvent || guard.lockReasonOf(t) == null)
 			.toList();
-		return filterAndPage(visible, accountId, statuses, priorities, due, clubId, eventId, null, q, page, size);
+		return filterAndPage(visible, accountId, TaskAttentionRules::awaitsOwner, statuses, priorities, due, clubId, eventId,
+			null, q, page, size);
 	}
 
 	@Transactional(readOnly = true)
@@ -165,7 +167,8 @@ public class TaskService {
 		if (!rosterMember && visible.isEmpty()) {
 			throw new BusinessException(ErrorCode.NOT_A_MEMBER);
 		}
-		return filterAndPage(visible, viewerId, statuses, priorities, due, null, eventId, assigneeId, q, page, size);
+		return filterAndPage(visible, viewerId, TaskAttentionRules::awaits, statuses, priorities, due, null, eventId,
+			assigneeId, q, page, size);
 	}
 
 	@Transactional(readOnly = true)
@@ -582,6 +585,7 @@ public class TaskService {
 	private PageResponse<TaskSummaryResponse> filterAndPage(
 			List<Task> source,
 			UUID viewerId,
+			BiPredicate<Task, UUID> attention,
 			List<String> statuses,
 			List<String> priorities,
 			String due,
@@ -659,7 +663,7 @@ public class TaskService {
 
 		List<TaskSummaryResponse> content = slice.stream()
 			.map(t -> toSummary(
-				t, viewerId,
+				t, viewerId, attention,
 				collabsByTask.getOrDefault(t.getId(), Set.of()),
 				prereqsByTask.getOrDefault(t.getId(), List.of()),
 				prereqTasks, people, now))
@@ -699,7 +703,8 @@ public class TaskService {
 		changes.forEach(c -> peopleIds.add(c.getActorId()));
 		Map<UUID, TaskPersonRef> people = guard.personRefsOf(peopleIds);
 
-		TaskSummaryResponse summary = toSummary(task, viewerId, collabs, prereqIds, prereqTasks, people, now);
+		TaskSummaryResponse summary = toSummary(task, viewerId, TaskAttentionRules::awaits, collabs, prereqIds,
+			prereqTasks, people, now);
 		TaskSubmissionResponse submission = task.getSubmittedAt() == null
 			? null
 			: new TaskSubmissionResponse(
@@ -757,6 +762,7 @@ public class TaskService {
 	private TaskSummaryResponse toSummary(
 			Task task,
 			UUID viewerId,
+			BiPredicate<Task, UUID> attention,
 			Set<UUID> collabs,
 			List<UUID> prereqs,
 			Map<UUID, Task> prereqTasks,
@@ -772,9 +778,6 @@ public class TaskService {
 			.filter(t -> t != null && t.getStatus().isOpen())
 			.count();
 		List<String> actions = allowedActionsFor(task, viewerId);
-		boolean actionRequired = (task.getOwnerId().equals(viewerId)
-				&& (task.getStatus() == TaskStatus.ASSIGNED || task.getStatus() == TaskStatus.IN_PROGRESS))
-			|| (task.getAssignerId().equals(viewerId) && task.getStatus() == TaskStatus.PENDING_REVIEW);
 		return new TaskSummaryResponse(
 			task.getId(), task.getClubId(), task.getClubName(), task.getTitle(),
 			guard.resolveScopeRef(task),
@@ -783,7 +786,7 @@ public class TaskService {
 			collabs.stream().map(id -> personOf(people, id)).toList(),
 			task.getStartAt(), task.getDueAt(), prereqs, openPrereqs,
 			task.getPriority().name(), task.getStatus().name(),
-			overdue, dueSoon, !locked && actionRequired, actions, task.getVersion());
+			overdue, dueSoon, !locked && attention.test(task, viewerId), actions, task.getVersion());
 	}
 
 	List<String> allowedActionsFor(Task task, UUID viewerId) {

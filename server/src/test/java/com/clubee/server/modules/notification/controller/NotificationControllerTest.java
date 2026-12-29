@@ -2,6 +2,7 @@ package com.clubee.server.modules.notification.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -192,7 +193,8 @@ class NotificationControllerTest {
 	@Test
 	void registersDeviceTokenOnlyWithSessionAndCsrf() throws Exception {
 		String body = "{\"token\":\"fcm:abc\",\"platform\":\"ANDROID\"}";
-		when(deviceTokenService.register(USER.id(), new RegisterDeviceTokenRequest("fcm:abc", "ANDROID")))
+		when(deviceTokenService.register(eq(USER.id()), anyString(),
+			eq(new RegisterDeviceTokenRequest("fcm:abc", "ANDROID"))))
 			.thenReturn(new DeviceTokenResponse(true));
 
 		mockMvc.perform(post("/api/v1/me/device-tokens").with(user()).with(csrf())

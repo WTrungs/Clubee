@@ -60,10 +60,10 @@ class MemberTasksService implements MemberTasks {
 
 	@Override
 	@Transactional(readOnly = true)
-	public Map<UUID, MemberTaskDetail> describe(UUID clubId, Collection<UUID> taskIds) {
+	public Map<UUID, MemberTaskDetail> describe(Collection<UUID> clubIds, Collection<UUID> taskIds) {
 		Instant now = Instant.now(clock);
 		return taskIds.isEmpty() ? Map.of() : tasks.findByIdIn(taskIds).stream()
-			.filter(task -> task.getClubId().equals(clubId))
+			.filter(task -> clubIds.contains(task.getClubId()))
 			.collect(Collectors.toMap(Task::getId, task -> new MemberTaskDetail(task.getId(), task.getTitle(),
 				task.getOwnerId(), task.getAssignerId(), task.getStatus().name(), progressOf(task.getStatus()),
 				task.getDueAt(), task.isOverdue(now), task.getScopeId())));

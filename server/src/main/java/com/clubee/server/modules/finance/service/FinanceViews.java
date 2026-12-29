@@ -169,14 +169,13 @@ class FinanceViews {
 
 	private static int advanceActionCount(FinanceViewer viewer, Fund fund, List<Advance> advances) {
 		return (int) advances.stream()
-			.filter(advance -> AdvanceActions.needsAction(AdvanceActions.of(viewer, advance, fund)))
+			.filter(advance -> AdvanceActions.awaits(viewer, advance, fund))
 			.count();
 	}
 
 	private int requestActionCount(FinanceViewer viewer, Fund fund) {
 		return (int) transactionRepository.findByFundIdAndStatusIn(fund.getId(), TransactionStatus.PENDING).stream()
-			.filter(transaction -> FinanceActions.needsAction(FinanceActions.transactionActions(viewer, transaction,
-				fund)))
+			.filter(transaction -> FinanceActions.awaits(viewer, transaction, fund))
 			.count();
 	}
 

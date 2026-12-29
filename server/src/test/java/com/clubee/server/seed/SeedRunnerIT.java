@@ -33,6 +33,7 @@ class SeedRunnerIT {
 		"membership",
 		"membership_status_change",
 		"membership_department_stint",
+		"leave_request",
 		"org_club_role",
 		"org_permission_group",
 		"position_assignment",
@@ -106,6 +107,7 @@ class SeedRunnerIT {
 		assertThat(before.get("membership")).isEqualTo(29);
 		assertThat(before.get("membership_status_change")).isEqualTo(56);
 		assertThat(before.get("membership_department_stint")).isEqualTo(27);
+		assertThat(before.get("leave_request")).isEqualTo(1);
 		assertThat(before.get("club_news")).isEqualTo(6);
 		assertThat(before.get("club_event")).isEqualTo(12);
 		assertThat(before.get("event_subcommittee")).isEqualTo(3);

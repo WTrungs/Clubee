@@ -21,7 +21,7 @@ public interface StandingPositions {
 
 	List<EventPosition> openEventPositionsOf(UUID clubId, UUID accountId);
 
-	Map<UUID, PositionInfo> describe(UUID clubId, Collection<UUID> positionIds);
+	Map<UUID, PositionInfo> describe(Collection<UUID> clubIds, Collection<UUID> positionIds);
 
 	boolean administers(UUID clubId, UUID accountId);
 

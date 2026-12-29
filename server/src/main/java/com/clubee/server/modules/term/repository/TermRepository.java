@@ -20,6 +20,10 @@ public interface TermRepository extends Repository<Term, UUID> {
 
 	List<Term> findByClubIdOrderByStartOnDesc(UUID clubId);
 
+	List<Term> findByClubIdInAndStatusIn(Collection<UUID> clubIds, Collection<TermStatus> statuses);
+
+	List<Term> findByClubIdIn(Collection<UUID> clubIds);
+
 	Optional<Term> findByIdAndClubId(UUID id, UUID clubId);
 
 }

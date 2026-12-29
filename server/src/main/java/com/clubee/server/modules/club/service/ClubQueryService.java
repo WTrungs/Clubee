@@ -11,6 +11,7 @@ import com.clubee.server.modules.club.repository.ClubSettingsRepository;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
@@ -43,6 +44,15 @@ class ClubQueryService implements ClubQuery {
 			.orElse(ClubSettingsValues.DEFAULTS);
 		return new ClubFinanceSettings(values.expenseReceiptThreshold(), values.advanceSettleDays(),
 			values.semester1Start(), values.semester2Start(), values.summerStart());
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public Set<UUID> dissolvedAmong(Collection<UUID> clubIds) {
+		return clubIds.isEmpty() ? Set.of() : clubRepository.findByIdIn(clubIds).stream()
+			.filter(Club::isDissolved)
+			.map(Club::getId)
+			.collect(Collectors.toSet());
 	}
 
 	@Override

@@ -4,6 +4,7 @@ import com.clubee.server.common.security.CurrentUser;
 import com.clubee.server.modules.notification.dto.DeviceTokenResponse;
 import com.clubee.server.modules.notification.dto.RegisterDeviceTokenRequest;
 import com.clubee.server.modules.notification.service.DeviceTokenService;
+import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -20,8 +21,8 @@ public class DeviceTokenController {
 
 	@PostMapping
 	DeviceTokenResponse register(@AuthenticationPrincipal CurrentUser user,
-		@RequestBody RegisterDeviceTokenRequest request) {
-		return deviceTokenService.register(user.id(), request);
+		@RequestBody RegisterDeviceTokenRequest request, HttpSession session) {
+		return deviceTokenService.register(user.id(), session.getId(), request);
 	}
 
 }

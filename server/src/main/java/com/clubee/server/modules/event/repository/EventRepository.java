@@ -1,5 +1,6 @@
 package com.clubee.server.modules.event.repository;
 
+import com.clubee.server.common.persistence.ClubCount;
 import com.clubee.server.modules.event.entity.Event;
 import com.clubee.server.modules.event.entity.EventStatus;
 import jakarta.persistence.LockModeType;
@@ -36,6 +37,14 @@ public interface EventRepository extends Repository<Event, UUID> {
 	List<Event> findByIdIn(Collection<UUID> ids);
 
 	List<Event> findByClubIdAndStatusIn(UUID clubId, Collection<EventStatus> statuses);
+
+	@Query("""
+		SELECT new com.clubee.server.common.persistence.ClubCount(e.clubId, COUNT(e)) FROM Event e
+		WHERE e.clubId IN :clubIds AND e.status = :status
+		GROUP BY e.clubId
+		""")
+	List<ClubCount> countByClubAndStatus(@Param("clubIds") Collection<UUID> clubIds,
+		@Param("status") EventStatus status);
 
 	@Query("""
 		SELECT e FROM Event e

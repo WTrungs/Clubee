@@ -55,6 +55,12 @@ public class DuesItem extends BaseEntity {
 	@Column(name = "exemption_at")
 	private Instant exemptionAt;
 
+	@Column(name = "reminded_soon_at", insertable = false, updatable = false)
+	private Instant remindedSoonAt;
+
+	@Column(name = "reminded_overdue_at", insertable = false, updatable = false)
+	private Instant remindedOverdueAt;
+
 	public static DuesItem snapshot(DuesCampaign campaign, UUID membershipId, UUID accountId, String memberName,
 		String departmentName) {
 		DuesItem item = new DuesItem();

@@ -23,11 +23,13 @@ import com.clubee.server.modules.attendance.dto.CreateSessionSeriesRequest;
 import com.clubee.server.modules.attendance.dto.CreateSessionSeriesResponse;
 import com.clubee.server.modules.attendance.dto.RecurrenceInput;
 import com.clubee.server.modules.attendance.dto.SessionDetailResponse;
+import com.clubee.server.modules.attendance.dto.SessionSummaryResponse;
 import com.clubee.server.modules.attendance.dto.UpdateSessionRequest;
 import com.clubee.server.modules.attendance.entity.RecurrenceFrequency;
 import com.clubee.server.modules.attendance.entity.Session;
 import com.clubee.server.modules.attendance.entity.SessionScopeType;
 import com.clubee.server.modules.attendance.repository.AbsenceRequestRepository;
+import com.clubee.server.modules.attendance.repository.PendingAbsences;
 import com.clubee.server.modules.attendance.repository.SessionRegistrationRepository;
 import com.clubee.server.modules.attendance.repository.SessionRepository;
 import com.clubee.server.modules.club.api.ClubAttendanceSettings;
@@ -53,6 +55,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
@@ -207,6 +210,51 @@ class SessionServiceTest {
 		sessionService.update(CLUB_ID, sessionId, MANAGER_ID, update("Họp kế hoạch", "Phòng C", 7200));
 		sessionService.update(CLUB_ID, sessionId, MANAGER_ID, update("Họp kế hoạch", "Phòng C", 9000));
 		verify(notices, times(2)).moved(session, MANAGER_ID);
+	}
+
+	@Test
+	void listCountsPendingAbsencesOfSessionsTheViewerReviews() {
+		mockManager();
+		Session open = given("Đang mở", MANAGER_ID);
+		Session closed = given("Đã chốt", MANAGER_ID);
+		closed.closeAttendance(MANAGER_ID, NOW);
+		Session cancelled = given("Đã hủy", MANAGER_ID);
+		cancelled.cancel(MANAGER_ID, NOW, "Hết phòng");
+		when(sessionRepository.searchUpcoming(any(), any(), any(), any(), any(), any()))
+			.thenReturn(new PageImpl<>(List.of(open, closed, cancelled)));
+		when(absenceRepository.countPendingBySession(List.of(open.getId())))
+			.thenReturn(List.of(new PendingAbsences(open.getId(), 2)));
+
+		assertThat(actionCounts(MANAGER_ID)).containsExactly(2, 0, 0);
+	}
+
+	@Test
+	void plainMemberOnlyCountsAbsencesOfSessionsTheyCreated() {
+		UUID memberId = UUID.randomUUID();
+		when(membershipQuery.findCurrent(CLUB_ID, memberId)).thenReturn(Optional.of(new MembershipView(
+			UUID.randomUUID(), CLUB_ID, memberId, MemberStatus.ACTIVE, LocalDate.of(2026, 1, 1))));
+		when(clubAccess.accessOf(CLUB_ID, memberId)).thenReturn(AccessView.NONE);
+		Session mine = given("Tôi tạo", memberId);
+		Session other = given("Người khác tạo", MANAGER_ID);
+		when(sessionRepository.searchUpcoming(any(), any(), any(), any(), any(), any()))
+			.thenReturn(new PageImpl<>(List.of(mine, other)));
+		when(absenceRepository.countPendingBySession(List.of(mine.getId())))
+			.thenReturn(List.of(new PendingAbsences(mine.getId(), 1)));
+
+		assertThat(actionCounts(memberId)).containsExactly(1, 0);
+	}
+
+	private List<Integer> actionCounts(UUID viewerId) {
+		return sessionService.list(CLUB_ID, viewerId, "UPCOMING", null, null, null, 0, 20).content().stream()
+			.map(SessionSummaryResponse::actionCount)
+			.toList();
+	}
+
+	private static Session given(String title, UUID creatorId) {
+		Session session = Session.create(CLUB_ID, SessionScopeType.CLUB, null, null, title, "", NOW.plusSeconds(7200),
+			NOW.plusSeconds(14400), "Phòng A203", null, null, creatorId);
+		ReflectionTestUtils.setField(session, "id", UUID.randomUUID());
+		return session;
 	}
 
 	private static UpdateSessionRequest update(String title, String location, long startsIn) {

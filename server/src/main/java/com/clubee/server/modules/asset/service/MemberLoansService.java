@@ -39,8 +39,8 @@ class MemberLoansService implements MemberLoans {
 
 	@Override
 	@Transactional(readOnly = true)
-	public Map<UUID, MemberLoan> find(UUID clubId, Collection<UUID> loanIds) {
-		return loanIds.isEmpty() ? Map.of() : loans.findByClubIdAndIdIn(clubId, loanIds).stream()
+	public Map<UUID, MemberLoan> find(Collection<UUID> clubIds, Collection<UUID> loanIds) {
+		return loanIds.isEmpty() ? Map.of() : loans.findByClubIdInAndIdIn(clubIds, loanIds).stream()
 			.map(this::toLoan)
 			.collect(Collectors.toMap(MemberLoan::id, Function.identity()));
 	}
