@@ -1,0 +1,8 @@
+ALTER TABLE club
+	ADD COLUMN logo_file_id UUID,
+	ADD COLUMN cover_file_id UUID;
+
+ALTER TABLE stored_file DROP CONSTRAINT stored_file_category_ck;
+ALTER TABLE stored_file ADD CONSTRAINT stored_file_category_ck
+	CHECK (category IN ('AVATAR', 'ASSET_INCIDENT_PHOTO', 'EVENT_COVER', 'TASK_ATTACHMENT', 'FINANCE_ATTACHMENT', 'DOCUMENT',
+		'CLUB_LOGO', 'CLUB_COVER', 'CLUB_NEWS_IMAGE'));

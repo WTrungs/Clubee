@@ -1,0 +1,141 @@
+import { motion } from "motion/react";
+import { ArrowRight, FlaskConical } from "lucide-react";
+import { Link } from "react-router";
+import { itemVariants, listVariants } from "@/shared/motion/presets";
+import { Button } from "@/shared/ui/Button";
+import { FormAlert } from "@/shared/ui/FormAlert";
+import { FormField } from "@/shared/ui/FormField";
+import { Input } from "@/shared/ui/Input";
+import { useLoginViewModel } from "../viewModel/useLoginViewModel";
+import { DemoMailbox } from "./DemoMailbox";
+import { PasswordInput } from "./PasswordInput";
+
+export function LoginPage() {
+  const vm = useLoginViewModel();
+  const { register, formState } = vm.form;
+
+  return (
+    <div className="space-y-4">
+      <div className="space-y-1.5">
+        <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
+          Chào mừng bạn trở lại
+        </h1>
+      </div>
+
+      <form noValidate onSubmit={vm.submit} className="space-y-4">
+        <FormField
+          label="Email"
+          required
+          error={formState.errors.email?.message}
+        >
+          <Input
+            type="email"
+            autoComplete="email"
+            inputMode="email"
+            placeholder="ban@vidu.com"
+            {...register("email")}
+          />
+        </FormField>
+        <FormField
+          label="Mật khẩu"
+          required
+          error={formState.errors.password?.message}
+          labelAside={
+            <Link
+              to="/forgot-password"
+              className="text-sm font-semibold text-primary hover:underline"
+            >
+              Quên mật khẩu?
+            </Link>
+          }
+        >
+          <PasswordInput
+            autoComplete="current-password"
+            {...register("password")}
+          />
+        </FormField>
+        <FormAlert message={vm.errorMessage} />
+        {vm.verification && (
+          <div className="space-y-2">
+            {vm.verification.sent ? (
+              <p role="status" className="text-sm text-muted-foreground">
+                Nếu tài khoản đang chờ xác thực và lần gửi trước đã đủ lâu, thư mới sẽ tới trong ít phút. Kiểm tra cả mục thư rác.
+              </p>
+            ) : (
+              <Button type="button" variant="outline" className="w-full" loading={vm.verification.pending} onClick={vm.verification.send}>
+                Gửi lại thư xác thực
+              </Button>
+            )}
+            <FormAlert message={vm.verification.errorMessage} />
+            {vm.verification.demoLink !== undefined && (
+              <DemoMailbox link={vm.verification.demoLink} linkLabel="Mở liên kết xác thực" />
+            )}
+          </div>
+        )}
+        <Button type="submit" size="lg" className="w-full" loading={vm.pending}>
+          Đăng nhập
+          {!vm.pending && <ArrowRight aria-hidden />}
+        </Button>
+      </form>
+
+      <p className="text-center text-sm text-muted-foreground">
+        Chưa có tài khoản?{" "}
+        <Link
+          to="/register"
+          className="font-semibold text-primary hover:underline"
+        >
+          Đăng ký
+        </Link>
+      </p>
+
+      {vm.demoAccounts.length > 0 && (
+        <section
+          aria-labelledby="demo-heading"
+          className="rounded-2xl border border-dashed bg-card/70 p-3"
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+            <h2
+              id="demo-heading"
+              className="flex items-center gap-2 text-sm font-bold"
+            >
+              <FlaskConical aria-hidden className="size-4 self-center text-primary" />
+              Tài khoản demo
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Mật khẩu là 8 ký tự bất kỳ
+            </p>
+          </div>
+          <motion.ul
+            variants={listVariants}
+            initial="initial"
+            animate="animate"
+            className="mt-2 grid grid-cols-3 gap-1.5 sm:grid-cols-4 sm:gap-2"
+          >
+            {vm.demoAccounts.map((account) => (
+              <motion.li
+                key={account.email}
+                variants={itemVariants}
+                className="min-w-0"
+              >
+                <button
+                  type="button"
+                  title={account.description}
+                  onClick={() => vm.pickDemoAccount(account.email)}
+                  className="flex min-h-11 w-full min-w-0 flex-col justify-center rounded-xl border bg-card px-2 py-1.5 text-left transition-[border-color,box-shadow] duration-200 hover:border-primary/50 hover:shadow-md"
+                >
+                  <span className="block w-full truncate text-[13px] leading-tight font-semibold">
+                    {account.roleLabel}
+                  </span>
+                  {" "}
+                  <span className="block w-full truncate text-xs leading-tight text-muted-foreground">
+                    {account.fullName}
+                  </span>
+                </button>
+              </motion.li>
+            ))}
+          </motion.ul>
+        </section>
+      )}
+    </div>
+  );
+}

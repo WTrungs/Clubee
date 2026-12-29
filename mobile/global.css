@@ -1,0 +1,69 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: #f4f6f9;
+  --foreground: #0f1b33;
+  --card: #ffffff;
+  --card-foreground: #0f1b33;
+  --primary: #0b5fbf;
+  --primary-foreground: #ffffff;
+  --primary-soft: #e7f0fb;
+  --on-primary-soft: #094c99;
+  --secondary: #e9eef5;
+  --secondary-foreground: #0f1b33;
+  --muted: #eef1f5;
+  --muted-foreground: #536072;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --border: #dce1e8;
+  --input: #7c899d;
+  --brand: #0f1b33;
+  --brand-foreground: #ffffff;
+  --status-neutral: #334155;
+  --status-neutral-soft: #eef1f5;
+  --status-info: #0a56ad;
+  --status-info-soft: #e3edfa;
+  --status-progress: #6d28d9;
+  --status-progress-soft: #ede9fe;
+  --status-warning: #8a4b00;
+  --status-warning-soft: #fdf1d6;
+  --status-success: #166534;
+  --status-success-soft: #dff3e7;
+  --status-danger: #b42318;
+  --status-danger-soft: #fde4e2;
+}
+
+.dark {
+  --background: #0b1424;
+  --foreground: #e4e9f1;
+  --card: #111c30;
+  --card-foreground: #e4e9f1;
+  --primary: #5b9be6;
+  --primary-foreground: #0b1424;
+  --primary-soft: rgba(91, 155, 230, 0.16);
+  --on-primary-soft: #a9cbf3;
+  --secondary: #1a2740;
+  --secondary-foreground: #d6e2f3;
+  --muted: #172238;
+  --muted-foreground: #97a3b6;
+  --destructive: #f87171;
+  --destructive-foreground: #0b1424;
+  --border: #22304a;
+  --input: #6b7a92;
+  --brand: #1b3052;
+  --brand-foreground: #ffffff;
+  --status-neutral: #cbd5e1;
+  --status-neutral-soft: rgba(148, 163, 184, 0.16);
+  --status-info: #93c5fd;
+  --status-info-soft: rgba(59, 130, 246, 0.18);
+  --status-progress: #c4b5fd;
+  --status-progress-soft: rgba(139, 92, 246, 0.2);
+  --status-warning: #fcd34d;
+  --status-warning-soft: rgba(245, 158, 11, 0.18);
+  --status-success: #86efac;
+  --status-success-soft: rgba(34, 197, 94, 0.18);
+  --status-danger: #fca5a5;
+  --status-danger-soft: rgba(239, 68, 68, 0.18);
+}
