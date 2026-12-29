@@ -19,6 +19,7 @@ import com.clubee.server.common.security.ProblemAccessDeniedHandler;
 import com.clubee.server.common.security.ProblemAuthenticationEntryPoint;
 import com.clubee.server.common.security.ProblemResponseWriter;
 import com.clubee.server.common.security.SessionAuthenticator;
+import com.clubee.server.modules.event.service.EventCandidateService;
 import com.clubee.server.modules.event.service.EventService;
 import com.clubee.server.modules.event.service.GuestPassService;
 import java.util.UUID;
@@ -51,6 +52,9 @@ class EventControllerTest {
 
 	@MockitoBean
 	private EventService eventService;
+
+	@MockitoBean
+	private EventCandidateService candidateService;
 
 	@MockitoBean
 	private GuestPassService guestPassService;

@@ -79,9 +79,9 @@ class AttendanceStatisticsServiceTest {
 			new ActivityStatusCount(early.getId(), AttendanceStatus.ABSENT, 3)));
 
 		assertThat(service.startedSessions(CLUB_ID, FROM, TO)).containsExactly(
-			new SessionTally(late.getId(), "Tập văn nghệ", LocalDate.of(2026, 12, 11), false, false,
+			new SessionTally(late.getId(), "Tập văn nghệ", LocalDate.of(2026, 12, 11), late.getDepartmentId(), false,
 				AttendanceTally.EMPTY),
-			new SessionTally(early.getId(), "Sinh hoạt tuần", LocalDate.of(2026, 12, 2), true, true,
+			new SessionTally(early.getId(), "Sinh hoạt tuần", LocalDate.of(2026, 12, 2), null, true,
 				AttendanceTally.of(4, 1, 2, 3)));
 	}
 

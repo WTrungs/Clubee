@@ -5,6 +5,8 @@ const PLAN = 'Sinh hoạt tuần 12 – Tổng duyệt tiết mục Đêm nhạc
 
 test.describe('Lịch của tôi (FR-ATT-09)', () => {
   test('gộp buổi và sự kiện, lọc theo CLB, chuyển tháng và mở được trang chi tiết', async ({ page }, testInfo) => {
+    const now = new Date()
+    await page.clock.setSystemTime(new Date(now.getFullYear(), now.getMonth(), 12, 10))
     await loginAs(page, 'ha.le@demo.test')
     await openNavLink(page, 'Lịch của tôi')
     await expect(page.getByRole('heading', { name: 'Lịch của tôi', level: 1 })).toBeVisible()

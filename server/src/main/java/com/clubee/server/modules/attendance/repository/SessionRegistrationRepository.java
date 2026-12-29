@@ -30,6 +30,9 @@ public interface SessionRegistrationRepository extends Repository<SessionRegistr
 		@Param("sessionIds") Collection<UUID> sessionIds,
 		@Param("accountId") UUID accountId);
 
+	@Query("SELECT r FROM SessionRegistration r WHERE r.sessionId IN :sessionIds AND r.status <> 'CANCELLED'")
+	List<SessionRegistration> findActiveBySessionIds(@Param("sessionIds") Collection<UUID> sessionIds);
+
 	List<SessionRegistration> findBySessionIdAndStatusOrderByRegisteredAtAscIdAsc(
 		UUID sessionId, RegistrationStatus status);
 

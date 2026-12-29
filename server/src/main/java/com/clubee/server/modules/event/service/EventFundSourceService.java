@@ -103,7 +103,7 @@ class EventFundSourceService implements EventFundSource {
 			.filter(coHost -> activeIds.contains(coHost.getEventId()))
 			.collect(Collectors.groupingBy(EventCoHost::getCoHostClubId));
 		return byClub.entrySet().stream()
-			.filter(entry -> guard.isBoardMember(entry.getKey(), accountId))
+			.filter(entry -> guard.representsCoHost(entry.getKey(), accountId))
 			.flatMap(entry -> entry.getValue().stream())
 			.map(EventCoHost::getEventId)
 			.collect(Collectors.toSet());

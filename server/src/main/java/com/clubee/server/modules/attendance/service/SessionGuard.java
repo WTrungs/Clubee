@@ -14,8 +14,11 @@ import com.clubee.server.modules.member.api.MembershipQuery;
 import com.clubee.server.modules.member.api.MembershipView;
 import com.clubee.server.modules.org.api.AccessScope;
 import com.clubee.server.modules.org.api.ClubAccess;
+import com.clubee.server.modules.org.api.ClubDepartment;
+import com.clubee.server.modules.org.api.DepartmentQuery;
+import com.clubee.server.modules.org.api.DepartmentView;
+import com.clubee.server.modules.org.api.MemberDepartments;
 import com.clubee.server.modules.org.api.Permission;
-import com.clubee.server.modules.org.api.PermissionKey;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Collection;
@@ -42,6 +45,10 @@ class SessionGuard {
 
 	private final ClubSettingsQuery clubSettingsQuery;
 
+	private final DepartmentQuery departments;
+
+	private final MemberDepartments memberDepartments;
+
 	ClubAttendanceSettings attendanceSettingsOf(UUID clubId) {
 		return clubSettingsQuery.attendanceSettingsOf(clubId);
 	}
@@ -64,8 +71,34 @@ class SessionGuard {
 			.orElse(false);
 	}
 
-	boolean isBoardMember(UUID clubId, UUID accountId) {
-		return isActiveMember(clubId, accountId) && clubAccess.accessOf(clubId, accountId).canCode("ATT-07");
+	boolean managesEventAttendance(UUID clubId, UUID accountId) {
+		return clubAccess.standingOf(clubId, accountId)
+			.filter(standing -> standing.working() && standing.has(Permission.EVT_10))
+			.isPresent();
+	}
+
+	SessionViewer viewerOf(UUID clubId, UUID accountId) {
+		return new SessionViewer(accountId, clubAccess.standingOf(clubId, accountId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.NOT_A_MEMBER)));
+	}
+
+	List<DepartmentView> departmentsFor(SessionViewer viewer) {
+		return departments.findActive(viewer.standing().clubId()).stream()
+			.filter(department -> viewer.standing().has(Permission.ATT_01, department.id()))
+			.toList();
+	}
+
+	Map<UUID, String> departmentNamesOf(UUID clubId) {
+		return departments.findAll(clubId).stream().collect(Collectors.toMap(ClubDepartment::id, ClubDepartment::name));
+	}
+
+	String departmentNameOf(Session session) {
+		return session.getDepartmentId() == null ? null
+			: departments.find(session.getClubId(), session.getDepartmentId()).map(DepartmentView::name).orElse(null);
+	}
+
+	Map<UUID, String> departmentNamesOf(UUID clubId, Collection<UUID> accountIds) {
+		return memberDepartments.namesOf(clubId, accountIds);
 	}
 
 	List<UUID> expectedAccountIds(Session session, List<SessionRegistration> confirmedRegistrations) {
@@ -81,6 +114,7 @@ class SessionGuard {
 		}
 		LocalDate sessionDay = session.getStartAt().atZone(VN_ZONE).toLocalDate();
 		return working.stream()
+			.filter(view -> inScope(session, view))
 			.filter(view -> view.joinedOn() == null || !view.joinedOn().isAfter(sessionDay))
 			.map(MembershipView::accountId)
 			.toList();
@@ -93,15 +127,16 @@ class SessionGuard {
 			.toList();
 	}
 
-	List<UUID> workingMemberIds(UUID clubId) {
-		return membershipQuery.findWorkingByClub(clubId).stream()
+	List<UUID> audienceOf(Session session) {
+		return membershipQuery.findWorkingByClub(session.getClubId()).stream()
+			.filter(view -> inScope(session, view))
 			.map(MembershipView::accountId)
 			.distinct()
 			.toList();
 	}
 
 	Collection<UUID> absenceReviewersOf(Session session) {
-		return managesSession(session, session.getCreatedBy())
+		return isActiveMember(session.getClubId(), session.getCreatedBy())
 			? List.of(session.getCreatedBy())
 			: clubAccess.holdersOf(session.getClubId(), Permission.ATT_03, scopeOf(session));
 	}
@@ -111,23 +146,22 @@ class SessionGuard {
 		return person == null ? "" : person.fullName();
 	}
 
-	boolean managesClubSessions(UUID clubId, UUID accountId) {
-		return clubAccess.accessOf(clubId, accountId).can(PermissionKey.MANAGE_SESSIONS);
+	SessionViewer requireManager(Session session, UUID accountId) {
+		SessionViewer viewer = viewerOf(session.getClubId(), accountId);
+		requireAllowed(viewer.manages(session));
+		return viewer;
 	}
 
-	boolean managesSession(Session session, UUID accountId) {
-		return (session.getCreatedBy().equals(accountId) && isActiveMember(session.getClubId(), accountId))
-			|| managesClubSessions(session.getClubId(), accountId);
+	SessionViewer require(Permission permission, Session session, UUID accountId) {
+		SessionViewer viewer = viewerOf(session.getClubId(), accountId);
+		requireAllowed(viewer.can(permission, session));
+		return viewer;
 	}
 
-	void requireSessionManager(Session session, UUID accountId) {
-		if (!managesSession(session, accountId)) {
+	private static void requireAllowed(boolean allowed) {
+		if (!allowed) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.session.forbidden.manage");
 		}
-	}
-
-	boolean canExportSession(Session session, UUID accountId) {
-		return clubAccess.can(session.getClubId(), accountId, Permission.ATT_08, scopeOf(session));
 	}
 
 	Map<UUID, AttendancePersonRef> personRefsOf(Collection<UUID> accountIds) {
@@ -138,6 +172,10 @@ class SessionGuard {
 			.collect(Collectors.toMap(
 				Map.Entry::getKey,
 				entry -> new AttendancePersonRef(entry.getKey(), entry.getValue().fullName())));
+	}
+
+	private static boolean inScope(Session session, MembershipView member) {
+		return session.getDepartmentId() == null || session.getDepartmentId().equals(member.mainDepartmentId());
 	}
 
 	private static AccessScope scopeOf(Session session) {

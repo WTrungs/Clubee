@@ -9,6 +9,8 @@ import com.clubee.server.modules.club.api.ClubSnapshot;
 import com.clubee.server.modules.event.api.EventStatistics;
 import com.clubee.server.modules.finance.api.FinanceStatistics;
 import com.clubee.server.modules.member.api.MembershipStatistics;
+import com.clubee.server.modules.org.api.ClubDepartment;
+import com.clubee.server.modules.org.api.DepartmentQuery;
 import com.clubee.server.modules.report.api.ReportPeriodApi;
 import com.clubee.server.modules.report.api.ReportPeriodQuery;
 import com.clubee.server.modules.report.api.ReportRange;
@@ -16,6 +18,7 @@ import com.clubee.server.modules.statistics.dto.ClubReportResponse;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,6 +41,8 @@ public class ClubReportService {
 
 	private final AssetStatistics assetStatistics;
 
+	private final DepartmentQuery departments;
+
 	private final ReportExporter exporter;
 
 	private final Clock clock;
@@ -58,6 +63,8 @@ public class ClubReportService {
 		ReportRange range = periodApi.resolve(club.id(), query);
 		return new ClubReport(club, range, membershipStatistics.countsOf(club.id(), range.from(), range.to()),
 			attendanceStatistics.startedSessions(club.id(), range.from(), range.to()),
+			departments.findAll(club.id()).stream()
+				.collect(Collectors.toMap(ClubDepartment::id, ClubDepartment::name)),
 			eventStatistics.statusCounts(club.id(), range.from(), range.to()),
 			financeStatistics.clubTotals(club.id(), range.from(), range.to()),
 			assetStatistics.totalsOf(club.id(), range.from(), range.to()));

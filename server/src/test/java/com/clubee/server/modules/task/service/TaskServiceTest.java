@@ -15,21 +15,25 @@ import com.clubee.server.common.exception.ErrorCode;
 import com.clubee.server.common.response.PageResponse;
 import com.clubee.server.common.security.ClubMutationLock;
 import com.clubee.server.modules.account.api.AccountDirectory;
-import com.clubee.server.modules.account.api.ClubMembershipSummaryProvider;
 import com.clubee.server.modules.account.api.PersonName;
 import com.clubee.server.modules.club.api.ClubActivitySettings;
+import com.clubee.server.modules.club.api.ClubQuery;
 import com.clubee.server.modules.club.api.ClubSettingsQuery;
 import com.clubee.server.modules.contribution.api.ActivityRef;
 import com.clubee.server.modules.contribution.api.ContributionLedger;
 import com.clubee.server.modules.contribution.api.ContributionRefType;
 import com.clubee.server.modules.event.api.EventTaskScopeProvider;
+import com.clubee.server.modules.event.api.MemberEventDuties;
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipQuery;
 import com.clubee.server.modules.member.api.MembershipView;
 import com.clubee.server.modules.org.api.AccessView;
 import com.clubee.server.modules.org.api.ClubAccess;
+import com.clubee.server.modules.org.api.DepartmentQuery;
+import com.clubee.server.modules.org.api.MemberDepartments;
 import com.clubee.server.modules.org.api.PermissionKey;
 import com.clubee.server.modules.org.api.PositionRole;
+import com.clubee.server.modules.org.api.Standings;
 import com.clubee.server.modules.task.dto.CreateTaskRequest;
 import com.clubee.server.modules.task.dto.TaskDetailResponse;
 import com.clubee.server.modules.task.dto.TaskSummaryResponse;
@@ -62,7 +66,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
@@ -113,7 +116,7 @@ class TaskServiceTest {
 	private ClubSettingsQuery clubSettingsQuery;
 
 	@Mock
-	private ObjectProvider<ClubMembershipSummaryProvider> clubSummaryProvider;
+	private ClubQuery clubs;
 
 	@Mock
 	private ContributionLedger ledger;
@@ -132,7 +135,8 @@ class TaskServiceTest {
 		lenient().when(clubSettingsQuery.activitySettingsOf(CLUB_ID)).thenReturn(ClubActivitySettings.DEFAULTS);
 		lenient().when(overdueRecordRepository.findByTaskIdOrderByRecordedAtDescIdDesc(any())).thenReturn(List.of());
 		TaskGuard guard = new TaskGuard(
-			membershipQuery, clubAccess, accountDirectory, clubSettingsQuery, eventScopeProvider, clubSummaryProvider);
+			membershipQuery, clubAccess, accountDirectory, clubSettingsQuery, eventScopeProvider,
+			mock(MemberEventDuties.class), mock(DepartmentQuery.class), mock(MemberDepartments.class), clubs);
 		taskService = new TaskService(
 			taskRepository, collaboratorRepository, prerequisiteRepository, historyRepository,
 			changeRepository, overdueRecordRepository, attachmentRepository, eventScopeProvider, guard, ledger,
@@ -242,7 +246,7 @@ class TaskServiceTest {
 
 		assertThat(flagged(taskService.listMyTasks(OWNER_ID, null, null, null, null, null, null, 0, 20)))
 			.containsExactly("Mới giao");
-		assertThat(flagged(taskService.listClubTasks(CLUB_ID, OWNER_ID, null, null, null, null, null, null, 0, 20)))
+		assertThat(flagged(taskService.listClubTasks(CLUB_ID, OWNER_ID, null, null, null, null, null, null, null, 0, 20)))
 			.containsExactlyInAnyOrder("Mới giao", "Chờ tôi nghiệm thu");
 	}
 
@@ -266,7 +270,7 @@ class TaskServiceTest {
 		lenient().when(membershipQuery.findCurrent(CLUB_ID, accountId))
 			.thenReturn(Optional.of(new MembershipView(
 				UUID.randomUUID(), CLUB_ID, accountId, MemberStatus.ACTIVE, LocalDate.of(2026, 1, 1))));
-		lenient().when(clubAccess.accessOf(CLUB_ID, accountId)).thenReturn(access);
+		Standings.given(clubAccess, CLUB_ID, accountId, MemberStatus.ACTIVE, access);
 	}
 
 }

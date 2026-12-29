@@ -24,6 +24,7 @@ import com.clubee.server.modules.asset.entity.IncidentResolution;
 import com.clubee.server.modules.asset.repository.AssetHistoryRepository;
 import com.clubee.server.modules.asset.repository.AssetLoanRepository;
 import com.clubee.server.modules.asset.repository.AssetRepository;
+import com.clubee.server.modules.org.api.Permission;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -33,6 +34,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -124,11 +126,12 @@ public class AssetLoanService {
 		Instant now = Instant.now(clock);
 		AssetLoan loan = AssetLoan.request(
 			clubId, asset.getId(), asset.getName(), accountId, borrowerName,
-			quantity, request.purpose(), borrowOn, dueOn, now);
+			quantity, request.purpose(), borrowOn, dueOn, now)
+			.fromDepartment(guard.departmentNamesOf(clubId, Set.of(accountId)).get(accountId));
 		program.ifPresent(option -> loan.forProgram(option.type(), option.id(), option.name()));
 		AssetLoan saved = loanRepository.saveAndFlush(loan);
 		notices.requested(saved);
-		return views.one(saved, accountId, guard.managesAssets(clubId, accountId));
+		return views.one(saved, accountId, guard.rightsOf(clubId, accountId));
 	}
 
 	@Transactional(readOnly = true)
@@ -143,8 +146,8 @@ public class AssetLoanService {
 			int page,
 			int size) {
 		guard.requireRosterMember(clubId, accountId);
-		boolean manages = guard.managesAssets(clubId, accountId);
-		UUID borrowerFilter = (mineOnly || !manages) ? accountId : null;
+		Set<Permission> rights = guard.rightsOf(clubId, accountId);
+		UUID borrowerFilter = mineOnly || !rights.contains(Permission.AST_05) ? accountId : null;
 		AssetLoanStatus status = parseStatus(statusParam);
 		LocalDate today = LocalDate.now(clock);
 
@@ -154,26 +157,26 @@ public class AssetLoanService {
 			.sorted(listOrder(today))
 			.toList();
 		PageResponse<AssetLoan> slice = Pages.slice(filtered, page, size, PAGE_SIZE, Function.identity());
-		return new PageResponse<>(views.all(slice.content(), accountId, manages), slice.page(), slice.size(),
+		return new PageResponse<>(views.all(slice.content(), accountId, rights), slice.page(), slice.size(),
 			slice.totalElements(), slice.totalPages());
 	}
 
 	@Transactional(readOnly = true)
 	public AssetLoanResponse get(UUID clubId, UUID loanId, UUID accountId) {
 		guard.requireRosterMember(clubId, accountId);
-		boolean manages = guard.managesAssets(clubId, accountId);
+		Set<Permission> rights = guard.rightsOf(clubId, accountId);
 		AssetLoan loan = loanRepository.findByIdAndClubId(loanId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.LOAN_NOT_FOUND));
-		if (!manages && !loan.getBorrowerId().equals(accountId)) {
+		if (!rights.contains(Permission.AST_05) && !loan.getBorrowerId().equals(accountId)) {
 			throw new BusinessException(ErrorCode.LOAN_NOT_FOUND);
 		}
-		return views.one(loan, accountId, manages);
+		return views.one(loan, accountId, rights);
 	}
 
 	@Transactional
 	public AssetLoanResponse approve(UUID clubId, UUID loanId, UUID accountId, ApproveLoanRequest request) {
 		locks.acquire(clubId);
-		AssetLoan loan = requireManagedLoan(clubId, loanId, accountId, request.version());
+		AssetLoan loan = requireManagedLoan(Permission.AST_02, clubId, loanId, accountId, request.version());
 		requirePending(loan);
 		if (!guard.isActiveMember(clubId, loan.getBorrowerId())) {
 			throw new BusinessException(ErrorCode.BORROWER_NOT_MEMBER);
@@ -204,7 +207,7 @@ public class AssetLoanService {
 			now));
 		notices.approved(loan, LocalDate.now(clock));
 
-		return views.one(loan, accountId, true);
+		return views.one(loan, accountId, guard.rightsOf(clubId, accountId));
 	}
 
 	@Transactional
@@ -217,13 +220,13 @@ public class AssetLoanService {
 		AssetGuard.requireVersion(request.version(), loan.getVersion(), "error.asset.version.loan");
 		requirePending(loan);
 		loan.withdraw(Instant.now(clock));
-		return views.one(loanRepository.saveAndFlush(loan), accountId, guard.managesAssets(clubId, accountId));
+		return views.one(loanRepository.saveAndFlush(loan), accountId, guard.rightsOf(clubId, accountId));
 	}
 
 	@Transactional
 	public AssetLoanResponse reject(UUID clubId, UUID loanId, UUID accountId, LoanDecisionRequest request) {
 		locks.acquire(clubId);
-		AssetLoan loan = requireManagedLoan(clubId, loanId, accountId, request.version());
+		AssetLoan loan = requireManagedLoan(Permission.AST_02, clubId, loanId, accountId, request.version());
 		requirePending(loan);
 		if (request.reason().length() < REASON_MIN || request.reason().length() > REASON_MAX) {
 			throw new BusinessException(ErrorCode.VALIDATION)
@@ -234,12 +237,12 @@ public class AssetLoanService {
 		loan.reject(accountId, Instant.now(clock), request.reason());
 		loan = loanRepository.saveAndFlush(loan);
 		notices.rejected(loan);
-		return views.one(loan, accountId, true);
+		return views.one(loan, accountId, guard.rightsOf(clubId, accountId));
 	}
 
 	@Transactional
 	public AssetLoanResponse receiveReturn(UUID clubId, UUID loanId, UUID accountId, ReturnLoanRequest request) {
-		AssetLoan loan = requireManagedLoan(clubId, loanId, accountId, request.version());
+		AssetLoan loan = requireManagedLoan(Permission.AST_03, clubId, loanId, accountId, request.version());
 		if (loan.getStatus() != AssetLoanStatus.ON_LOAN) {
 			throw new BusinessException(ErrorCode.LOAN_NOT_ON_LOAN);
 		}
@@ -326,14 +329,14 @@ public class AssetLoanService {
 		}
 		notices.returned(loan);
 
-		return views.one(loan, accountId, true);
+		return views.one(loan, accountId, guard.rightsOf(clubId, accountId));
 	}
 
-	private AssetLoan requireManagedLoan(UUID clubId, UUID loanId, UUID accountId, Long version) {
+	private AssetLoan requireManagedLoan(Permission permission, UUID clubId, UUID loanId, UUID accountId, Long version) {
 		guard.requireRosterMember(clubId, accountId);
 		AssetLoan loan = loanRepository.findByIdAndClubId(loanId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.LOAN_NOT_FOUND));
-		guard.requireAssetManager(clubId, accountId);
+		guard.require(permission, clubId, accountId);
 		AssetGuard.requireVersion(version, loan.getVersion(), "error.asset.version.loan");
 		return loan;
 	}

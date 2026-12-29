@@ -1,5 +1,6 @@
 package com.clubee.server.modules.event.service;
 
+import com.clubee.server.modules.event.api.EventGrants;
 import com.clubee.server.modules.event.api.EventScopeInfo;
 import com.clubee.server.modules.event.api.EventTaskScopeProvider;
 import com.clubee.server.modules.event.entity.Event;
@@ -10,12 +11,16 @@ import com.clubee.server.modules.event.entity.EventSubcommittee;
 import com.clubee.server.modules.event.repository.EventRepository;
 import com.clubee.server.modules.event.repository.EventStaffRepository;
 import com.clubee.server.modules.event.repository.EventSubcommitteeRepository;
+import com.clubee.server.modules.org.api.AccessScope;
+import com.clubee.server.modules.org.api.Permission;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Objects;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -27,6 +32,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 class EventTaskScopeProviderImpl implements EventTaskScopeProvider {
+
+	private static final Set<EventStatus> BEFORE_APPROVAL = EnumSet.of(EventStatus.DRAFT, EventStatus.PENDING_APPROVAL);
 
 	private final EventRepository eventRepository;
 
@@ -59,21 +66,17 @@ class EventTaskScopeProviderImpl implements EventTaskScopeProvider {
 
 	@Override
 	@Transactional(readOnly = true)
-	public List<EventScopeInfo> listAssignableEventScopes(UUID clubId, UUID accountId, boolean clubWideAssign) {
+	public List<EventScopeInfo> listAssignableEventScopes(UUID clubId, UUID accountId) {
 		Instant now = Instant.now(clock);
-		List<Event> events = eventRepository.findByClubIdOrderByStartAtDescIdDesc(clubId);
+		boolean clubWide = heldClubWide(clubId, accountId, Permission.TASK_01);
 		List<EventScopeInfo> scopes = new ArrayList<>();
-		for (Event event : events) {
-			EventStatus eff = event.effectiveStatus(now);
-			if (!eff.isStaffActive()) {
-				continue;
-			}
-			boolean managesEvent = guard.can(event, accountId, "TASK-01");
+		for (Event event : clubWide ? runningEvents(clubId, now) : runningEventsOf(clubId, accountId, now)) {
+			boolean managesEvent = clubWide || guard.can(event, accountId, "TASK-01");
 			if (managesEvent) {
 				scopes.add(toEventScope(event, now));
 			}
 			for (EventSubcommittee sub : subcommitteeRepository.findByEventIdOrderByCreatedAtAscIdAsc(event.getId())) {
-				if (guard.canScope(clubId, accountId, "TASK-01", "SUBCOMMITTEE", sub.getId())) {
+				if (managesEvent || guard.canScope(clubId, accountId, "TASK-01", "SUBCOMMITTEE", sub.getId())) {
 					scopes.add(toSubcommitteeScope(event, sub, now));
 				}
 			}
@@ -83,44 +86,101 @@ class EventTaskScopeProviderImpl implements EventTaskScopeProvider {
 
 	@Override
 	@Transactional(readOnly = true)
-	public List<EventScopeInfo> listManagedEvents(UUID clubId, UUID accountId, boolean isBoard) {
+	public List<EventScopeInfo> listManagedEvents(UUID clubId, UUID accountId, Permission permission) {
 		Instant now = Instant.now(clock);
-		List<EventScopeInfo> result = new ArrayList<>();
-		for (Event event : eventRepository.findByClubIdOrderByStartAtDescIdDesc(clubId)) {
-			EventStatus eff = event.effectiveStatus(now);
-			if (eff == EventStatus.DRAFT || eff == EventStatus.PENDING_APPROVAL) {
-				continue;
-			}
-			if (guard.can(event, accountId, "TASK-06")) {
-				result.add(toEventScope(event, now));
-			}
+		if (heldClubWide(clubId, accountId, permission)) {
+			return eventRepository.findByClubIdOrderByStartAtDescIdDesc(clubId).reversed().stream()
+				.filter(event -> !BEFORE_APPROVAL.contains(event.effectiveStatus(now)))
+				.map(event -> toEventScope(event, now))
+				.toList();
 		}
-		return result;
+		return runningEventsOf(clubId, accountId, now).reversed().stream()
+			.filter(event -> guard.can(event, accountId, permission.code()))
+			.map(event -> toEventScope(event, now))
+			.toList();
 	}
 
 	@Override
 	@Transactional(readOnly = true)
-	public boolean canManageEventScope(UUID clubId, String scopeType, UUID scopeId, UUID accountId, boolean clubWide) {
-		return guard.canScope(clubId, accountId, "TASK-01", scopeType, scopeId);
+	public EventGrants grantsInRunningEvents(UUID clubId, UUID accountId) {
+		List<Event> running = runningEventsOf(clubId, accountId, Instant.now(clock));
+		if (running.isEmpty()) {
+			return EventGrants.NONE;
+		}
+		Set<Permission> inEvents = EnumSet.noneOf(Permission.class);
+		running.forEach(event -> inEvents.addAll(guard.permissionsAt(clubId, accountId, AccessScope.event(event.getId()))));
+		Set<Permission> inSubcommittees = EnumSet.copyOf(inEvents);
+		Set<UUID> runningIds = running.stream().map(Event::getId).collect(Collectors.toSet());
+		staffRepository.findByAccountIdAndLeftAtIsNull(accountId).stream()
+			.filter(place -> runningIds.contains(place.getEventId()))
+			.map(place -> AccessScope.subcommittee(place.getSubcommitteeId(), place.getEventId()))
+			.distinct()
+			.forEach(scope -> inSubcommittees.addAll(guard.permissionsAt(clubId, accountId, scope)));
+		return new EventGrants(inEvents, inSubcommittees);
+	}
+
+	private boolean heldClubWide(UUID clubId, UUID accountId, Permission permission) {
+		return guard.canScope(clubId, accountId, permission.code(), "CLUB", clubId);
+	}
+
+	private List<Event> runningEvents(UUID clubId, Instant now) {
+		return eventRepository.findByClubIdOrderByStartAtDescIdDesc(clubId).stream()
+			.filter(event -> event.effectiveStatus(now).isStaffActive())
+			.toList();
+	}
+
+	private List<Event> runningEventsOf(UUID clubId, UUID accountId, Instant now) {
+		Set<UUID> staffed = staffedEventIds(accountId);
+		return runningEvents(clubId, now).stream()
+			.filter(event -> accountId.equals(event.getLeadAccountId()) || staffed.contains(event.getId()))
+			.toList();
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public boolean can(Permission permission, UUID clubId, String scopeType, UUID scopeId, UUID accountId) {
+		return guard.canScope(clubId, accountId, permission.code(), scopeType, scopeId);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public Map<UUID, String> staffRolesOf(UUID clubId, UUID eventId) {
+		Map<UUID, String> roles = new LinkedHashMap<>();
+		eventRepository.findByIdAndClubId(eventId, clubId)
+			.map(Event::getLeadAccountId)
+			.ifPresent(leadId -> roles.put(leadId, "Trưởng BTC"));
+		Map<UUID, String> subcommitteeNames = subcommitteeRepository.findByEventIdOrderByCreatedAtAscIdAsc(eventId)
+			.stream()
+			.collect(Collectors.toMap(EventSubcommittee::getId, EventSubcommittee::getName));
+		for (EventStaff staff : staffRepository.findByEventIdAndLeftAtIsNull(eventId)) {
+			String kind = switch (staff.getKind()) {
+				case COLLABORATOR -> " - CTV";
+				case CO_HOST -> " - CLB đồng tổ chức";
+				default -> "";
+			};
+			roles.putIfAbsent(staff.getAccountId(),
+				"Tiểu ban " + subcommitteeNames.getOrDefault(staff.getSubcommitteeId(), "") + kind);
+		}
+		return roles;
 	}
 
 	@Override
 	@Transactional(readOnly = true)
 	public boolean isEventParticipant(UUID eventId, UUID accountId) {
-		if (eventRepository.findById(eventId)
-				.filter(e -> Objects.equals(e.getLeadAccountId(), accountId))
-				.filter(e -> guard.isRosterMember(e.getClubId(), accountId))
-				.isPresent()) {
-			return true;
-		}
-		return staffRepository.existsByEventIdAndAccountIdAndLeftAtIsNull(eventId, accountId);
+		return eventRepository.findById(eventId)
+			.filter(event -> guard.isEventLead(event, accountId) || guard.isEventStaff(event, accountId))
+			.isPresent();
 	}
 
 	@Override
 	@Transactional(readOnly = true)
 	public Set<UUID> staffedEventIds(UUID accountId) {
-		return staffRepository.findByAccountIdAndLeftAtIsNull(accountId).stream()
+		Set<UUID> joined = staffRepository.findByAccountIdAndLeftAtIsNull(accountId).stream()
 			.map(EventStaff::getEventId)
+			.collect(Collectors.toSet());
+		return joined.isEmpty() ? Set.of() : eventRepository.findByIdIn(joined).stream()
+			.filter(event -> event.getStatus().isStaffActive())
+			.map(Event::getId)
 			.collect(Collectors.toSet());
 	}
 

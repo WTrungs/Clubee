@@ -34,6 +34,9 @@ public class AssetLoan extends BaseEntity {
 	@Column(name = "borrower_name", nullable = false, updatable = false, length = 100)
 	private String borrowerName;
 
+	@Column(name = "borrower_department", updatable = false, length = 100)
+	private String borrowerDepartment;
+
 	@Column(name = "quantity", nullable = false, updatable = false)
 	private int quantity;
 
@@ -120,6 +123,11 @@ public class AssetLoan extends BaseEntity {
 		loan.status = AssetLoanStatus.PENDING;
 		loan.requestedAt = requestedAt;
 		return loan;
+	}
+
+	public AssetLoan fromDepartment(String departmentName) {
+		this.borrowerDepartment = departmentName;
+		return this;
 	}
 
 	public AssetLoan forProgram(LoanProgramType type, UUID id, String name) {

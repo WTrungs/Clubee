@@ -3,7 +3,7 @@ package com.clubee.server.modules.task.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -18,6 +18,10 @@ import com.clubee.server.common.export.ReportExporter;
 import com.clubee.server.modules.audit.api.AuditTrail;
 import com.clubee.server.modules.event.api.EventScopeInfo;
 import com.clubee.server.modules.event.api.EventTaskScopeProvider;
+import com.clubee.server.modules.member.api.MemberStatus;
+import com.clubee.server.modules.org.api.ClubAccess;
+import com.clubee.server.modules.org.api.ClubStanding;
+import com.clubee.server.modules.org.api.Standings;
 import com.clubee.server.modules.task.dto.TaskPersonRef;
 import com.clubee.server.modules.task.dto.TaskScopeRef;
 import com.clubee.server.modules.task.dto.TimelineExportRequest;
@@ -33,6 +37,7 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -71,6 +76,9 @@ class TimelineExportServiceTest {
 	@Mock
 	private AuditTrail auditTrail;
 
+	@Mock
+	private ClubAccess clubAccess;
+
 	private TaskWorkloadService workload;
 
 	private TimelineExportService service;
@@ -80,10 +88,9 @@ class TimelineExportServiceTest {
 		Clock clock = Clock.fixed(NOW, ZoneId.of("Asia/Ho_Chi_Minh"));
 		workload = new TaskWorkloadService(taskRepository, eventScopeProvider, taskService, guard, clock);
 		service = new TimelineExportService(workload, guard, auditTrail, new ReportExporter(), clock);
-		lenient().when(guard.isBoardMember(CLUB_ID, VIEWER_ID)).thenReturn(true);
-		lenient().when(guard.canViewTask(any(), any(), any())).thenReturn(true);
-		lenient().when(guard.resolveClubName(CLUB_ID, VIEWER_ID)).thenReturn("CLB Guitar");
-		lenient().when(guard.resolveScopeRef(any())).thenReturn(new TaskScopeRef("CLUB", null, "Toàn CLB", null, null));
+		givenViewer(Standings.board(CLUB_ID));
+		lenient().when(guard.clubNameOf(CLUB_ID)).thenReturn("CLB Guitar");
+		lenient().when(guard.scopesOf(anyCollection())).thenReturn(new TaskScopes(Map.of(), Map.of()));
 		lenient().when(guard.personRefsOf(any())).thenReturn(Map.of(
 			AN_ID, new TaskPersonRef(AN_ID, "Lê An"), BINH_ID, new TaskPersonRef(BINH_ID, "Đỗ Thị Bình")));
 	}
@@ -163,19 +170,19 @@ class TimelineExportServiceTest {
 	void errorsComeInTheOrderOfTheSpec() {
 		TimelineExportRequest wrong = new TimelineExportRequest(
 			"pdf", "EVENT", EVENT_ID, "x", "2026-12-04", "LATE", null, false);
-		lenient().when(guard.isBoardMember(CLUB_ID, VIEWER_ID)).thenReturn(false);
-		when(eventScopeProvider.listManagedEvents(any(), any(), anyBoolean())).thenReturn(List.of());
+		givenViewer(Standings.member(CLUB_ID, MemberStatus.ACTIVE));
+		when(eventScopeProvider.listManagedEvents(any(), any(), any())).thenReturn(List.of());
 		assertFails(wrong, ErrorCode.FORBIDDEN, null);
 
-		when(guard.isBoardMember(CLUB_ID, VIEWER_ID)).thenReturn(true);
+		givenViewer(Standings.board(CLUB_ID));
 		assertFails(wrong, ErrorCode.VALIDATION, "format");
 		wrong = new TimelineExportRequest("xlsx", "EVENT", EVENT_ID, "x", "2026-12-04", "LATE", null, false);
 		assertFails(wrong, ErrorCode.SCOPE_NOT_FOUND, null);
 		EventScopeInfo other = new EventScopeInfo(
 			"EVENT", EVENT_ID, "Đêm nhạc", EVENT_ID, "Đêm nhạc", "APPROVED", false, null, VIEWER_ID, List.of());
-		when(eventScopeProvider.findScope(CLUB_ID, "EVENT", EVENT_ID)).thenReturn(Optional.of(other));
+		when(guard.scopeExists(CLUB_ID, TaskScopeType.EVENT, EVENT_ID)).thenReturn(true);
 		assertFails(wrong, ErrorCode.FORBIDDEN, null);
-		when(eventScopeProvider.listManagedEvents(any(), any(), anyBoolean())).thenReturn(List.of(other));
+		when(eventScopeProvider.listManagedEvents(any(), any(), any())).thenReturn(List.of(other));
 		assertFails(wrong, ErrorCode.VALIDATION, "from");
 		assertFails(new TimelineExportRequest(
 			"xlsx", "EVENT", EVENT_ID, "2026-12-01", "2026-12-04", "LATE", null, false),
@@ -238,6 +245,11 @@ class TimelineExportServiceTest {
 		ReflectionTestUtils.setField(task, "id", UUID.randomUUID());
 		ReflectionTestUtils.setField(task, "status", status);
 		return task;
+	}
+
+	private void givenViewer(ClubStanding standing) {
+		Standings.given(clubAccess, VIEWER_ID, standing);
+		lenient().when(guard.viewerOf(VIEWER_ID)).thenAnswer(call -> new TaskViewer(VIEWER_ID, clubAccess, Set.of()));
 	}
 
 }

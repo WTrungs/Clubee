@@ -100,7 +100,7 @@ export function useFundPanelViewModel(fundId: string) {
   const requestPage = readPage(searchParams, 'reqPage')
   const setRequestPage = useCallback((value: number) => update((next) => writePage(next, 'reqPage', value)), [update])
 
-  const fund = useQuery({ queryKey: financeQueryKeys.fund(clubId, fundId), queryFn: () => financeRepository.fund(clubId, fundId) })
+  const fund = useQuery({ queryKey: financeQueryKeys.fund(clubId, fundId), queryFn: () => financeRepository.fund(clubId, fundId), enabled: fundId !== '' })
   const allowed = fund.data?.allowedActions ?? []
   const [settleOpen, setSettleOpen] = useState(false)
   const [shareDrafts, setShareDrafts] = useState<Record<string, ShareDraft>>({})

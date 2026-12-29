@@ -8,9 +8,11 @@ import static org.mockito.Mockito.when;
 import com.clubee.server.modules.asset.entity.AssetLoan;
 import com.clubee.server.modules.asset.repository.AssetLoanRepository;
 import com.clubee.server.modules.notification.api.NotificationTarget;
+import com.clubee.server.modules.org.api.Permission;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -38,7 +40,8 @@ class AssetNoticeGuardTest {
 	void loanOpensForItsBorrowerAndAssetManagersInTheClub() {
 		givenLoan();
 		when(guard.isRosterMember(eq(clubId), any())).thenReturn(true);
-		when(guard.managesAssets(eq(clubId), any())).thenAnswer(call -> managerId.equals(call.getArgument(1)));
+		when(guard.rightsOf(eq(clubId), any())).thenAnswer(call -> managerId.equals(call.getArgument(1))
+			? Set.of(Permission.AST_05) : Set.of());
 
 		assertThat(denialOf(borrowerId)).isEmpty();
 		assertThat(denialOf(managerId)).isEmpty();

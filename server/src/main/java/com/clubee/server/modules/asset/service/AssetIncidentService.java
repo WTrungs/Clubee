@@ -23,6 +23,7 @@ import com.clubee.server.modules.asset.repository.AssetRepository;
 import com.clubee.server.modules.file.api.FileCategory;
 import com.clubee.server.modules.file.api.FileStorage;
 import com.clubee.server.modules.file.api.StoredFileContent;
+import com.clubee.server.modules.org.api.Permission;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.time.Clock;
@@ -81,7 +82,7 @@ public class AssetIncidentService {
 	@Transactional
 	public AssetIncidentPhotoResponse uploadPhoto(UUID clubId, UUID accountId, MultipartFile file) {
 		guard.requireRosterMember(clubId, accountId);
-		guard.requireAssetManager(clubId, accountId);
+		guard.require(Permission.AST_04, clubId, accountId);
 		if (file == null) {
 			throw new BusinessException(ErrorCode.VALIDATION).withDetail("error.asset.incident.photo.missing");
 		}
@@ -99,7 +100,7 @@ public class AssetIncidentService {
 	@Transactional(readOnly = true)
 	public StoredFileContent downloadPhoto(UUID clubId, UUID photoId, UUID accountId) {
 		guard.requireRosterMember(clubId, accountId);
-		guard.requireAssetManager(clubId, accountId);
+		guard.require(Permission.AST_04, clubId, accountId);
 		AssetIncidentPhoto photo = photoRepository.findByIdAndClubId(photoId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
 		return fileStorage.load(FileCategory.ASSET_INCIDENT_PHOTO, photo.getFileId());
@@ -110,7 +111,7 @@ public class AssetIncidentService {
 		guard.requireRosterMember(clubId, accountId);
 		Asset asset = assetRepository.findByIdAndClubIdForUpdate(assetId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.ASSET_NOT_FOUND));
-		guard.requireAssetManager(clubId, accountId);
+		guard.require(Permission.AST_04, clubId, accountId);
 
 		Map<String, String> errors = new LinkedHashMap<>();
 		IncidentKind kind = parseKind(request.kind());
@@ -162,7 +163,7 @@ public class AssetIncidentService {
 	public PageResponse<AssetIncidentResponse> list(
 			UUID clubId, UUID accountId, UUID assetId, int page, int size) {
 		guard.requireRosterMember(clubId, accountId);
-		guard.requireAssetManager(clubId, accountId);
+		guard.require(Permission.AST_04, clubId, accountId);
 		int safePage = Math.max(0, page);
 		int safeSize = Math.clamp(size, 1, 100);
 		Page<AssetIncident> result = incidentRepository.findByClub(clubId, assetId, PageRequest.of(safePage, safeSize));

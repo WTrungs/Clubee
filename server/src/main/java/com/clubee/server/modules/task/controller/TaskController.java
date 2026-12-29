@@ -54,11 +54,13 @@ public class TaskController {
 			@RequestParam(required = false) List<String> priority,
 			@RequestParam(required = false) String due,
 			@RequestParam(required = false) UUID eventId,
+			@RequestParam(required = false) UUID departmentId,
 			@RequestParam(required = false) UUID assigneeId,
 			@RequestParam(required = false) String q,
 			@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "20") int size) {
-		return taskService.listClubTasks(clubId, user.id(), status, priority, due, eventId, assigneeId, q, page, size);
+		return taskService.listClubTasks(clubId, user.id(), status, priority, due, eventId, departmentId,
+			assigneeId, q, page, size);
 	}
 
 	@PostMapping("/tasks")

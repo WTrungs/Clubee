@@ -36,6 +36,9 @@ import com.clubee.server.modules.club.api.ClubSnapshot;
 import com.clubee.server.modules.event.api.EventAttendanceInfo;
 import com.clubee.server.modules.event.api.EventAttendanceQuery;
 import com.clubee.server.modules.event.api.EventGuestSummary;
+import com.clubee.server.modules.member.api.MemberStatus;
+import com.clubee.server.modules.org.api.Permission;
+import com.clubee.server.modules.org.api.Standings;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -117,7 +120,7 @@ class AttendanceExportServiceTest {
 
 	@Test
 	void closedSessionListsEveryoneWithNotesAndIsLogged() throws Exception {
-		when(guard.canExportSession(session, ACTOR_ID)).thenReturn(true);
+		when(guard.viewerOf(CLUB_ID, ACTOR_ID)).thenReturn(new SessionViewer(ACTOR_ID, Standings.of(CLUB_ID, Permission.ATT_08)));
 		when(sessionAttendance.fullSheet(session, ACTOR_ID)).thenReturn(sessionSheet(CLOSED_AT,
 			row("Lê An", false, record("PRESENT", "QR", false), null),
 			row("Nguyễn Bảo", true, record("LATE", "MANUAL", true), null),
@@ -166,7 +169,7 @@ class AttendanceExportServiceTest {
 
 	@Test
 	void openSessionWarnsAndFiltersKeepTheirOwnStatuses() throws Exception {
-		when(guard.canExportSession(session, ACTOR_ID)).thenReturn(true);
+		when(guard.viewerOf(CLUB_ID, ACTOR_ID)).thenReturn(new SessionViewer(ACTOR_ID, Standings.of(CLUB_ID, Permission.ATT_08)));
 		when(sessionAttendance.fullSheet(session, ACTOR_ID)).thenReturn(sessionSheet(null,
 			row("Lê An", false, record("PRESENT", "QR", false), null),
 			row("Nguyễn Bảo", false, record("LATE", "QR", false), null),
@@ -192,13 +195,15 @@ class AttendanceExportServiceTest {
 
 	@Test
 	void sessionExportChecksTheRightBeforeTheRequest() {
+		when(guard.viewerOf(CLUB_ID, ACTOR_ID))
+			.thenReturn(new SessionViewer(ACTOR_ID, Standings.member(CLUB_ID, MemberStatus.ACTIVE)));
 		assertThatThrownBy(() -> service.exportSession(CLUB_ID, SESSION_ID, ACTOR_ID, "doc", "SOME"))
 			.isInstanceOfSatisfying(BusinessException.class, ex -> {
 				assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN);
 				assertThat(ex.getDetailKey()).isEqualTo("error.attendance.forbidden.sessionExport");
 			});
 
-		when(guard.canExportSession(session, ACTOR_ID)).thenReturn(true);
+		when(guard.viewerOf(CLUB_ID, ACTOR_ID)).thenReturn(new SessionViewer(ACTOR_ID, Standings.of(CLUB_ID, Permission.ATT_08)));
 		assertInvalid(() -> service.exportSession(CLUB_ID, SESSION_ID, ACTOR_ID, "doc", "SOME"), "format", "status");
 		assertInvalid(() -> service.exportSession(CLUB_ID, SESSION_ID, ACTOR_ID, null, "ALL"), "format");
 		assertInvalid(() -> service.exportSession(CLUB_ID, SESSION_ID, ACTOR_ID, "pdf", "LATE"), "status");
@@ -210,7 +215,7 @@ class AttendanceExportServiceTest {
 	void eventDayListsMembersThenGuests() throws Exception {
 		EventAttendanceInfo event = event("Hội trường B");
 		when(eventAttendance.requireEventForOrganizer(CLUB_ID, EVENT_ID, ACTOR_ID)).thenReturn(event);
-		when(eventQuery.isEventLeadOrBoard(CLUB_ID, EVENT_ID, ACTOR_ID)).thenReturn(true);
+		when(eventQuery.canExport(CLUB_ID, EVENT_ID, ACTOR_ID)).thenReturn(true);
 		when(eventAttendance.fullSheet(event, ACTOR_ID, "2026-12-22")).thenReturn(eventSheet(CLOSED_AT,
 			List.of("2026-12-21", "2026-12-22"), row("Vũ Giang", false, record("PRESENT", "QR", false), null)));
 		EventGuestSummary arrived = guest("Trịnh Hà", true);
@@ -248,7 +253,7 @@ class AttendanceExportServiceTest {
 	void singleDayEventHasNoDayLineAndOpenDayLeavesGuestsUnmarked() throws Exception {
 		EventAttendanceInfo event = event(null);
 		when(eventAttendance.requireEventForOrganizer(CLUB_ID, EVENT_ID, ACTOR_ID)).thenReturn(event);
-		when(eventQuery.isEventLeadOrBoard(CLUB_ID, EVENT_ID, ACTOR_ID)).thenReturn(true);
+		when(eventQuery.canExport(CLUB_ID, EVENT_ID, ACTOR_ID)).thenReturn(true);
 		when(eventAttendance.fullSheet(event, ACTOR_ID, null)).thenReturn(eventSheet(null, List.of("2026-12-22")));
 		when(eventQuery.listGuestRegistrations(EVENT_ID)).thenReturn(List.of(guest("Trịnh Hà", true)));
 		when(guestCheckInRepository.findByEventIdAndDayDate(any(), any())).thenReturn(List.of());
@@ -271,7 +276,7 @@ class AttendanceExportServiceTest {
 				assertThat(ex.getDetailKey()).isEqualTo("error.attendance.forbidden.eventExport");
 			});
 
-		when(eventQuery.isEventLeadOrBoard(CLUB_ID, EVENT_ID, ACTOR_ID)).thenReturn(true);
+		when(eventQuery.canExport(CLUB_ID, EVENT_ID, ACTOR_ID)).thenReturn(true);
 		assertInvalid(() -> service.exportEvent(CLUB_ID, EVENT_ID, ACTOR_ID, "x", "doc", "SOME"), "format", "status");
 		verify(eventAttendance, never()).fullSheet(any(), any(), any());
 		verifyNoInteractions(auditTrail);
@@ -281,7 +286,7 @@ class AttendanceExportServiceTest {
 	void failedFileLeavesNoLog() {
 		ReportExporter broken = mock(ReportExporter.class);
 		when(broken.export(any(), any(), any())).thenThrow(new IllegalStateException("disk full"));
-		when(guard.canExportSession(session, ACTOR_ID)).thenReturn(true);
+		when(guard.viewerOf(CLUB_ID, ACTOR_ID)).thenReturn(new SessionViewer(ACTOR_ID, Standings.of(CLUB_ID, Permission.ATT_08)));
 		when(sessionAttendance.fullSheet(session, ACTOR_ID)).thenReturn(sessionSheet(CLOSED_AT));
 		AttendanceExportService failing = new AttendanceExportService(sessionAttendance, eventAttendance, eventQuery,
 			guestCheckInRepository, clubQuery, guard, auditTrail, broken,
@@ -294,7 +299,7 @@ class AttendanceExportServiceTest {
 
 	@Test
 	void pdfCarriesTheSameHeadingAndRows() throws Exception {
-		when(guard.canExportSession(session, ACTOR_ID)).thenReturn(true);
+		when(guard.viewerOf(CLUB_ID, ACTOR_ID)).thenReturn(new SessionViewer(ACTOR_ID, Standings.of(CLUB_ID, Permission.ATT_08)));
 		when(sessionAttendance.fullSheet(session, ACTOR_ID)).thenReturn(sessionSheet(CLOSED_AT,
 			row("Lê An", false, record("PRESENT", "QR", false), null)));
 

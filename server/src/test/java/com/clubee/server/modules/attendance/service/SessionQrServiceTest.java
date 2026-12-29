@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -30,8 +31,11 @@ import com.clubee.server.modules.member.api.MembershipQuery;
 import com.clubee.server.modules.member.api.MembershipView;
 import com.clubee.server.modules.org.api.AccessView;
 import com.clubee.server.modules.org.api.ClubAccess;
+import com.clubee.server.modules.org.api.DepartmentQuery;
+import com.clubee.server.modules.org.api.MemberDepartments;
 import com.clubee.server.modules.org.api.PermissionKey;
 import com.clubee.server.modules.org.api.PositionRole;
+import com.clubee.server.modules.org.api.Standings;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -95,7 +99,8 @@ class SessionQrServiceTest {
 	void setUp() {
 		clock = Clock.fixed(NOW, ZoneId.of("Asia/Ho_Chi_Minh"));
 		lenient().when(clubSettingsQuery.attendanceSettingsOf(CLUB_ID)).thenReturn(ClubAttendanceSettings.DEFAULTS);
-		guard = new SessionGuard(membershipQuery, clubAccess, accountDirectory, clubSettingsQuery);
+		guard = new SessionGuard(membershipQuery, clubAccess, accountDirectory, clubSettingsQuery,
+			mock(DepartmentQuery.class), mock(MemberDepartments.class));
 		qrService = new SessionQrService(
 			sessionRepository, recordRepository, registrationRepository, guard, clubSummaryProvider, clock, "test-qr-secret", false);
 	}
@@ -145,13 +150,13 @@ class SessionQrServiceTest {
 			CLUB_ID, sessionId, MEMBER_ID, new AttendanceCheckInRequest(expiredCode, null)))
 			.isInstanceOf(BusinessException.class)
 			.extracting(ex -> ((BusinessException) ex).getErrorCode())
-			.isEqualTo(ErrorCode.QR_EXPIRED);
+			.isEqualTo(ErrorCode.INVALID_CODE);
 
 		assertThatThrownBy(() -> qrService.checkIn(
 			CLUB_ID, sessionId, MEMBER_ID, new AttendanceCheckInRequest("WRONG-CODE", null)))
 			.isInstanceOf(BusinessException.class)
 			.extracting(ex -> ((BusinessException) ex).getErrorCode())
-			.isEqualTo(ErrorCode.INVALID_QR_CODE);
+			.isEqualTo(ErrorCode.INVALID_CODE);
 	}
 
 	@Test
@@ -198,7 +203,7 @@ class SessionQrServiceTest {
 		when(membershipQuery.findCurrent(CLUB_ID, accountId))
 			.thenReturn(Optional.of(new MembershipView(
 				UUID.randomUUID(), CLUB_ID, accountId, MemberStatus.ACTIVE, LocalDate.of(2026, 1, 1))));
-		lenient().when(clubAccess.accessOf(CLUB_ID, accountId)).thenReturn(access);
+		Standings.given(clubAccess, CLUB_ID, accountId, MemberStatus.ACTIVE, access);
 	}
 
 }

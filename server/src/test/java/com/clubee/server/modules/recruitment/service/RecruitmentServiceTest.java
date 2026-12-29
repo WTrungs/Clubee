@@ -112,7 +112,7 @@ class RecruitmentServiceTest {
     void suspendedClubCannotOpenRecruitment() {
         ready();
         assertThatThrownBy(() -> service.create(club, actor, request(List.of())))
-            .isInstanceOf(BusinessException.class).hasMessage("INVALID_TRANSITION");
+            .isInstanceOf(BusinessException.class).hasMessage("CLUB_SUSPENDED");
         verifyNoInteractions(recruitments, positions, trail);
     }
 

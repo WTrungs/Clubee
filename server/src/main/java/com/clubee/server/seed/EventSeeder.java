@@ -148,8 +148,8 @@ public class EventSeeder {
 		UUID exchangeId = seedEvent(context, SeedKeys.EVENT_EXCHANGE, new SeedEvent(
 			guitarId, guitarName, "Giao lưu các CLB Âm nhạc liên trường",
 			"Buổi giao lưu biểu diễn và chia sẻ kinh nghiệm tổ chức đêm nhạc giữa CLB Guitar Sinh viên và các CLB âm nhạc bạn.",
-			clock.dayAt(10, 18, 0), clock.dayAt(10, 21, 0), "HYBRID", "Sân khấu ngoài trời khu B",
-			"https://meet.example.com/gsv-exchange", 60, clock.dayAt(9, 18, 0), true, true, "REGISTRATION_OPEN",
+			clock.dayAt(10, 18, 0), clock.dayAt(10, 21, 0), "OFFLINE", "Sân khấu ngoài trời khu B",
+			null, 60, clock.dayAt(9, 18, 0), true, true, "REGISTRATION_OPEN",
 			huy, anh, huy, false, null),
 			"events/exchange.jpg", huy);
 		assignEventRole(guitarId, huy, PositionRole.EVENT_LEAD, exchangeId, exchangeId, clock.day(-8), anh, null, null, null);

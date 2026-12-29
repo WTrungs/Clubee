@@ -5,6 +5,7 @@ import com.clubee.server.common.exception.ErrorCode;
 import com.clubee.server.common.response.PageResponse;
 import com.clubee.server.common.security.ClubMutationLock;
 import com.clubee.server.modules.club.api.ClubActivitySettings;
+import com.clubee.server.modules.club.api.NewActivityGate;
 import com.clubee.server.modules.event.dto.CoHostClubRef;
 import com.clubee.server.modules.event.api.EventAttendanceCounter;
 import com.clubee.server.modules.event.dto.CreateEventRequest;
@@ -15,7 +16,6 @@ import com.clubee.server.modules.event.dto.EventTransitionRequest;
 import com.clubee.server.modules.event.dto.MyEventRegistrationResponse;
 import com.clubee.server.modules.event.dto.RescheduleEventRequest;
 import com.clubee.server.modules.event.dto.ScheduleChangeResponse;
-import com.clubee.server.modules.event.dto.StaffCandidateResponse;
 import com.clubee.server.modules.event.entity.CancelKind;
 import com.clubee.server.modules.event.entity.Event;
 import com.clubee.server.modules.event.entity.EventCoHost;
@@ -35,16 +35,13 @@ import com.clubee.server.modules.file.api.FileStorage;
 import com.clubee.server.modules.file.api.StoredFileContent;
 import com.clubee.server.modules.finance.api.EventFundState;
 import com.clubee.server.modules.finance.api.EventFunds;
-import com.clubee.server.modules.member.api.MembershipView;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.text.Collator;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -91,6 +88,8 @@ public class EventService {
 
 	private final EventFunds eventFunds;
 
+	private final NewActivityGate activityGate;
+
 	private final Clock clock;
 	private final ClubMutationLock locks;
 	private final com.clubee.server.modules.org.api.EventPositionRecorder positionRecorder;
@@ -105,8 +104,8 @@ public class EventService {
 		Instant now = Instant.now(clock);
 		List<Event> all = eventRepository.findByClubIdOrderByStartAtDescIdDesc(clubId);
 		if (!rosterMember) {
-			boolean staffInClub = all.stream().anyMatch(e -> guard.isEventStaff(e.getId(), viewerId));
-			if (!staffInClub) {
+			all = all.stream().filter(event -> joinsFromOutside(event, viewerId)).toList();
+			if (all.isEmpty()) {
 				throw new BusinessException(ErrorCode.NOT_A_MEMBER);
 			}
 		}
@@ -121,9 +120,6 @@ public class EventService {
 		List<Event> visible = new ArrayList<>();
 		for (Event event : all) {
 			if (term != null && !overlaps(event.getStartAt(), event.getEndAt(), termStart, until)) {
-				continue;
-			}
-			if (!rosterMember && !guard.isEventStaff(event.getId(), viewerId)) {
 				continue;
 			}
 			if (!canViewEvent(event, viewerId, now)) {
@@ -178,28 +174,13 @@ public class EventService {
 	public EventDetailResponse get(UUID clubId, UUID eventId, UUID viewerId) {
 		Instant now = Instant.now(clock);
 		Event event = eventRepository.findByIdAndClubId(eventId, clubId)
-			.orElseThrow(() -> {
-				guard.requireRosterMember(clubId, viewerId);
-				return new BusinessException(ErrorCode.EVENT_NOT_FOUND);
-			});
-		boolean rosterOrStaff = guard.isRosterMember(clubId, viewerId) || guard.isEventStaff(eventId, viewerId);
-		CoHostClubRef coHostClub = rosterOrStaff ? null : findCoHostBoardClub(eventId, viewerId);
-		if (!rosterOrStaff && coHostClub == null) {
-			throw new BusinessException(ErrorCode.NOT_A_MEMBER);
-		}
-		if (!canViewEvent(event, viewerId, now)) {
+			.orElseThrow(() -> new BusinessException(ErrorCode.EVENT_NOT_FOUND));
+		boolean rosterOrStaff = guard.isRosterMember(clubId, viewerId) || guard.isEventStaff(event, viewerId);
+		CoHostClubRef coHostClub = rosterOrStaff ? null : findCoHostBoardClub(event, viewerId);
+		if (!rosterOrStaff && coHostClub == null || !canViewEvent(event, viewerId, now)) {
 			throw new BusinessException(ErrorCode.EVENT_NOT_FOUND);
 		}
 		return toDetail(event, viewerId, now, coHostClub);
-	}
-
-	@Transactional(readOnly = true)
-	public List<StaffCandidateResponse> listLeadCandidates(UUID clubId, UUID viewerId, String q) {
-		guard.requireRosterMember(clubId, viewerId);
-		if (!guard.canCreateEvent(clubId, viewerId) && !guard.canApproveEvent(clubId, viewerId)) {
-			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.event.forbidden.create");
-		}
-		return searchWorkingMembers(clubId, q);
 	}
 
 	@Transactional
@@ -211,6 +192,7 @@ public class EventService {
 		if (!canCreate && !guard.isActiveMember(clubId, actorId)) {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.event.forbidden.create");
 		}
+		activityGate.requireOpen(clubId);
 
 		Instant now = Instant.now(clock);
 		Map<String, String> errors = new LinkedHashMap<>();
@@ -228,7 +210,7 @@ public class EventService {
 		}
 		EventFormat format = parseFormat(request.format());
 		if (format == null) {
-			errors.put("format", "Chọn hình thức OFFLINE, ONLINE hoặc HYBRID.");
+			errors.put("format", "Chọn hình thức trực tiếp hoặc trực tuyến.");
 		}
 		if (format != EventFormat.ONLINE && request.location().isEmpty()) {
 			errors.put("location", "Nhập địa điểm tổ chức.");
@@ -318,9 +300,7 @@ public class EventService {
 					? request.leadUserId()
 					: (event.getLeadAccountId() != null ? event.getLeadAccountId() : event.getProposerId());
 				if (leadId == null || !guard.isActiveMember(clubId, leadId)) {
-					throw new BusinessException(ErrorCode.VALIDATION)
-						.withDetail("error.event.validation")
-						.withFieldError("leadUserId", "Chọn Trưởng BTC là thành viên đang hoạt động.");
+					throw new BusinessException(ErrorCode.LEAD_NOT_ELIGIBLE);
 				}
 				event.approve(actorId, leadId);
 				eventFunds.ensure(clubId, eventId);
@@ -392,6 +372,9 @@ public class EventService {
 		EventGuard.requireVersion(request.version(), event.getVersion());
 
 		EventStatus current = event.effectiveStatus(now);
+		if (current == EventStatus.ONGOING) {
+			throw new BusinessException(ErrorCode.EVENT_STARTED);
+		}
 		if (current != EventStatus.APPROVED && current != EventStatus.REGISTRATION_OPEN) {
 			throw new BusinessException(ErrorCode.INVALID_TRANSITION);
 		}
@@ -487,8 +470,7 @@ public class EventService {
 		if (!publiclyAccessible) {
 			boolean allowedViewer = viewerId != null
 				&& (guard.isRosterMember(event.getClubId(), viewerId)
-					|| guard.isEventStaff(eventId, viewerId)
-					|| findCoHostBoardClub(eventId, viewerId) != null)
+					|| joinsFromOutside(event, viewerId))
 				&& canViewEvent(event, viewerId, now);
 			if (!allowedViewer) {
 				throw new BusinessException(ErrorCode.EVENT_NOT_FOUND);
@@ -533,9 +515,9 @@ public class EventService {
 		EventStatus eff = event.effectiveStatus(now);
 		EventFundState fund = eventFunds.find(event.getId()).orElse(null);
 		boolean viewsFund = fund != null
-			&& (viewingAsCoHost != null ? eff.isStaffActive() : canViewReport(event, eff, viewerId));
+			&& (viewingAsCoHost != null || canViewFund(event, eff, viewerId));
 		List<String> actions = viewingAsCoHost != null
-			? coHostActions(eff, viewsFund)
+			? coHostActions(viewsFund)
 			: computeAllowedActions(event, eff, viewerId, summary.myRegistration(), fund, now);
 		ScheduleChangeResponse lastChange = scheduleChangeRepository
 			.findTopByEventIdOrderByChangedAtDescIdDesc(event.getId())
@@ -562,15 +544,22 @@ public class EventService {
 	}
 
 	boolean canViewReport(Event event, EventStatus status, UUID viewerId) {
-		return guard.isBoardMember(event.getClubId(), viewerId)
-			|| (status.isStaffActive() && (guard.isEventLead(event, viewerId) || guard.isCurrentStaff(event, viewerId)
-				|| findCoHostBoardClub(event.getId(), viewerId) != null));
+		return guard.can(event, viewerId, "RPT-03") || isOnTeam(event, status, viewerId);
 	}
 
-	private static List<String> coHostActions(EventStatus status, boolean viewsFund) {
-		if (!status.isStaffActive()) {
-			return List.of("VIEW_STAFF", "VIEW_REGISTRATIONS");
-		}
+	private boolean canViewFund(Event event, EventStatus status, UUID viewerId) {
+		return guard.can(event, viewerId, "FIN-15") || isOnTeam(event, status, viewerId);
+	}
+
+	private boolean isOnTeam(Event event, EventStatus status, UUID viewerId) {
+		return status.isStaffActive() && (guard.isEventLead(event, viewerId) || joinsFromOutside(event, viewerId));
+	}
+
+	boolean joinsFromOutside(Event event, UUID viewerId) {
+		return guard.isEventStaff(event, viewerId) || findCoHostBoardClub(event, viewerId) != null;
+	}
+
+	private static List<String> coHostActions(boolean viewsFund) {
 		return viewsFund ? List.of("VIEW_STAFF", "VIEW_REGISTRATIONS", "VIEW_REPORT", "VIEW_FUND")
 			: List.of("VIEW_STAFF", "VIEW_REGISTRATIONS", "VIEW_REPORT");
 	}
@@ -586,10 +575,12 @@ public class EventService {
 		}
 	}
 
-	CoHostClubRef findCoHostBoardClub(UUID eventId, UUID viewerId) {
-		for (EventCoHost ch : coHostRepository.findByEventIdAndStatus(eventId, EventCoHostStatus.ACCEPTED)) {
-			if (guard.isActiveMember(ch.getCoHostClubId(), viewerId)
-					&& guard.accessOf(ch.getCoHostClubId(), viewerId).isBoardMember()) {
+	CoHostClubRef findCoHostBoardClub(Event event, UUID viewerId) {
+		if (!event.getStatus().isStaffActive()) {
+			return null;
+		}
+		for (EventCoHost ch : coHostRepository.findByEventIdAndStatus(event.getId(), EventCoHostStatus.ACCEPTED)) {
+			if (guard.representsCoHost(ch.getCoHostClubId(), viewerId)) {
 				return new CoHostClubRef(ch.getCoHostClubId(), ch.getCoHostClubName());
 			}
 		}
@@ -636,20 +627,6 @@ public class EventService {
 			return reg.getReconfirmDeadline();
 		}
 		return event.getStartAt().minus(Duration.ofHours(settings.registrationCancelHours()));
-	}
-
-	List<StaffCandidateResponse> searchWorkingMembers(UUID clubId, String q) {
-		List<MembershipView> working = guard.workingMembersOf(clubId);
-		List<UUID> ids = working.stream().map(MembershipView::accountId).distinct().toList();
-		Map<UUID, EventPersonRef> names = guard.personRefsOf(ids);
-		String keyword = q == null ? "" : EventSearchText.normalize(q);
-		Collator collator = Collator.getInstance(Locale.forLanguageTag("vi-VN"));
-		return ids.stream()
-			.map(id -> names.getOrDefault(id, new EventPersonRef(id, "")))
-			.filter(p -> keyword.isEmpty() || EventSearchText.normalize(p.fullName()).contains(keyword))
-			.sorted(Comparator.comparing(EventPersonRef::fullName, collator))
-			.map(p -> new StaffCandidateResponse(p.id(), p.fullName(), null))
-			.toList();
 	}
 
 	private EventSummaryResponse toSummary(
@@ -736,11 +713,11 @@ public class EventService {
 		}
 		if (canViewReport(event, eff, viewerId)) {
 			actions.add("VIEW_REPORT");
-			if (fund != null) {
-				actions.add("VIEW_FUND");
-			}
 		}
-		if (guard.isOrganizer(event, viewerId) && eff.hasAttendance()) {
+		if (fund != null && canViewFund(event, eff, viewerId)) {
+			actions.add("VIEW_FUND");
+		}
+		if (eff.hasAttendance() && guard.managesAttendance(event, viewerId)) {
 			actions.add("VIEW_ATTENDANCE");
 		}
 		return List.copyOf(actions);

@@ -90,7 +90,7 @@ class MembershipServiceTest {
 		when(membershipRepository.findByAccountIdAndJoinedOnIsNotNull(ACCOUNT_ID)).thenReturn(List.of(membership));
 
 		assertThat(service.findJoinedByAccount(ACCOUNT_ID))
-			.containsExactly(new JoinedMembershipView(CLUB_ID, MemberStatus.ACTIVE, TODAY, null));
+			.containsExactly(new JoinedMembershipView(CLUB_ID, MemberStatus.ACTIVE, TODAY, null, null));
 	}
 
 	@Test

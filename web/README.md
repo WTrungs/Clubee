@@ -41,6 +41,14 @@ Compose dùng profile `dev,e2e` để tạo seed server trong PostgreSQL riêng.
 
 Để bắt đầu lại với dữ liệu sạch, dừng môi trường E2E riêng bằng `docker compose -p clubee-e2e -f compose.e2e.yaml down`, sau đó chạy lại các lệnh trên. PostgreSQL và lưu trữ tệp của Compose E2E dùng tmpfs nên dữ liệu mất khi container bị xóa; không dùng lệnh này cho môi trường khác.
 
+### Luồng nghiệp vụ với server thật
+
+`npm run e2e:server` đi 18 luồng nghiệp vụ (gia nhập, tuyển thành viên, sinh hoạt, sự kiện, công việc, thu chi, tài sản, tài liệu, bàn giao, báo cáo) bằng nhiều tài khoản mẫu. Mỗi lệnh gọi đi qua đúng repository của web, nên bộ này bắt được cả chỗ web và server lệch nhau.
+
+Trước khi chạy, bật server với dữ liệu mẫu và web ở chế độ `VITE_USE_MOCK=false`, rồi đặt `E2E_PASSWORD` bằng mật khẩu dữ liệu mẫu (`DEMO_PASSWORD` của server). Web ở địa chỉ khác `http://localhost:5173` thì đặt thêm `PLAYWRIGHT_BASE_URL`.
+
+Các luồng ghi dữ liệu thật vào database, nên chỉ chạy trên môi trường thử. Riêng luồng bàn giao đổi Chủ nhiệm của CLB Tiếng Anh; muốn chạy lại trong cùng ngày thì tạo lại dữ liệu mẫu.
+
 ## Chạy bằng Docker
 
 Trong Docker, web chạy bằng Vite dev server (stage `dev` của `Dockerfile`) ở http://localhost:5173, và chỉ khởi động khi server cùng PostgreSQL đã healthy. Cấu hình lấy từ `web/.env`. Tạo file này trước:

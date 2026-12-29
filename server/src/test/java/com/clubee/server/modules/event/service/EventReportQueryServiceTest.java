@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.clubee.server.common.config.ClockConfig;
@@ -13,6 +14,7 @@ import com.clubee.server.modules.account.api.AccountDirectory;
 import com.clubee.server.modules.account.api.ClubMembershipSummaryProvider;
 import com.clubee.server.modules.club.api.ClubActivitySettings;
 import com.clubee.server.modules.club.api.ClubSettingsQuery;
+import com.clubee.server.modules.club.api.NewActivityGate;
 import com.clubee.server.modules.contribution.api.ContributionLedger;
 import com.clubee.server.modules.event.api.EventReportAccess;
 import com.clubee.server.modules.event.api.EventReportSource;
@@ -159,7 +161,8 @@ class EventReportQueryServiceTest {
 			});
 		eventService = new EventService(eventRepository, scheduleChangeRepository, registrationRepository,
 			coHostRepository, fileStorage, guard, new EventRolePoints(staffRepository, subcommitteeRepository, ledger),
-			notices, eventFunds, clock, locks, positionRecorder, terms, attendanceCounter);
+			notices, eventFunds, mock(NewActivityGate.class),
+			clock, locks, positionRecorder, terms, attendanceCounter);
 		service = new EventReportQueryService(eventRepository, statisticsRepository, staffRepository,
 			subcommitteeRepository, eventService, guard, clock);
 		when(clubSettingsQuery.activitySettingsOf(CLUB_ID)).thenReturn(ClubActivitySettings.DEFAULTS);
@@ -219,6 +222,7 @@ class EventReportQueryServiceTest {
 		givenEvent(EventStatus.APPROVED);
 		when(membershipQuery.findCurrent(CLUB_ID, presidentId)).thenReturn(Optional.of(new MembershipView(
 			UUID.randomUUID(), CLUB_ID, presidentId, MemberStatus.ON_LEAVE, LocalDate.of(2026, 1, 1))));
+		when(clubAccess.accessOf(CLUB_ID, presidentId)).thenReturn(new AccessView(Set.of(), List.of(), Set.of()));
 
 		assertError(presidentId, ErrorCode.FORBIDDEN);
 	}
@@ -244,8 +248,12 @@ class EventReportQueryServiceTest {
 
 		givenEvent(EventStatus.CLOSED);
 		assertThat(eventService.get(CLUB_ID, EVENT_ID, presidentId).allowedActions()).contains("VIEW_REPORT");
-		for (UUID former : List.of(leadId, staffId, collaboratorId, partnerPresidentId)) {
+		for (UUID former : List.of(leadId, staffId)) {
 			assertThat(eventService.get(CLUB_ID, EVENT_ID, former).allowedActions()).doesNotContain("VIEW_REPORT");
+		}
+		for (UUID outsider : List.of(collaboratorId, partnerPresidentId)) {
+			assertThatThrownBy(() -> eventService.get(CLUB_ID, EVENT_ID, outsider)).isInstanceOfSatisfying(
+				BusinessException.class, ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.EVENT_NOT_FOUND));
 		}
 	}
 
@@ -294,7 +302,8 @@ class EventReportQueryServiceTest {
 	private void givenMember(UUID clubId, UUID accountId, PositionRole... roles) {
 		when(membershipQuery.findCurrent(clubId, accountId)).thenReturn(Optional.of(new MembershipView(
 			UUID.randomUUID(), clubId, accountId, MemberStatus.ACTIVE, LocalDate.of(2026, 1, 1))));
-		when(clubAccess.accessOf(clubId, accountId)).thenReturn(new AccessView(Set.of(roles), List.of(), Set.of()));
+		when(clubAccess.accessOf(clubId, accountId)).thenReturn(new AccessView(Set.of(roles), List.of(), Set.of(),
+			roles.length == 0 ? Set.of() : Set.of("RPT-03", "EVT-13")));
 	}
 
 	private static EventStaff staff(EventSubcommittee subcommittee, UUID accountId, EventStaffKind kind, int minute) {

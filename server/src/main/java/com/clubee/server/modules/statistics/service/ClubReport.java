@@ -11,9 +11,15 @@ import com.clubee.server.modules.report.api.ReportRange;
 import com.clubee.server.modules.statistics.dto.ClubRefResponse;
 import com.clubee.server.modules.statistics.dto.ClubReportResponse;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 record ClubReport(ClubSnapshot club, ReportRange range, MembershipCounts members, List<SessionTally> sessions,
-	List<EventStatusCount> events, ClubFinanceTotals finance, AssetTotals assets) {
+	Map<UUID, String> departmentNames, List<EventStatusCount> events, ClubFinanceTotals finance, AssetTotals assets) {
+
+	String departmentNameOf(SessionTally session) {
+		return session.departmentId() == null ? null : departmentNames.get(session.departmentId());
+	}
 
 	AttendanceTally overallAttendance() {
 		return AttendanceTally.sum(sessions.stream().map(SessionTally::tally).toList());
@@ -26,8 +32,8 @@ record ClubReport(ClubSnapshot club, ReportRange range, MembershipCounts members
 	ClubReportResponse toResponse() {
 		return new ClubReportResponse(new ClubRefResponse(club.id(), club.name()), range, members,
 			new ClubReportResponse.Attendance(overallAttendance(), sessions.stream()
-				.map(row -> new ClubReportResponse.SessionRow(row.sessionId(), row.title(), row.date(), null,
-					row.closed(), row.tally()))
+				.map(row -> new ClubReportResponse.SessionRow(row.sessionId(), row.title(), row.date(),
+					departmentNameOf(row), row.closed(), row.tally()))
 				.toList()),
 			new ClubReportResponse.Events(eventCount(), events), finance, assets);
 	}

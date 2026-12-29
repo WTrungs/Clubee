@@ -216,7 +216,7 @@ class LifecycleFlowIT extends RosterFlow {
 		join(club, an);
 		expect(200, transition(club, club.president(), membershipOf(club, an), "APPROVE_ACTIVE", 0, null, media));
 		assertThat(expect(200, an.get(club.path("/events/" + event))).path("lead").isNull()).isTrue();
-		assertThat(code(403, createTask(club, an, binh, "EVENT", event, "Việc mới"))).isEqualTo("FORBIDDEN");
+		assertThat(code(403, createTask(club, an, binh, "EVENT", event, "Việc mới"))).isEqualTo("SCOPE_FORBIDDEN");
 	}
 
 	@Test

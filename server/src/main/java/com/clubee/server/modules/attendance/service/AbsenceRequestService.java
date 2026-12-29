@@ -16,6 +16,7 @@ import com.clubee.server.modules.attendance.entity.Session;
 import com.clubee.server.modules.attendance.repository.AbsenceRequestRepository;
 import com.clubee.server.modules.attendance.repository.SessionRegistrationRepository;
 import com.clubee.server.modules.attendance.repository.SessionRepository;
+import com.clubee.server.modules.org.api.Permission;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Comparator;
@@ -55,7 +56,7 @@ public class AbsenceRequestService {
 		guard.requireRosterMember(clubId, accountId);
 		Session session = sessionRepository.findByIdAndClubId(sessionId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.SESSION_NOT_FOUND));
-		guard.requireSessionManager(session, accountId);
+		boolean decides = guard.requireManager(session, accountId).can(Permission.ATT_03, session);
 
 		List<AbsenceRequest> requests = absenceRepository.findBySessionIdOrderByCreatedAtDescIdDesc(sessionId).stream()
 			.sorted(Comparator
@@ -72,7 +73,7 @@ public class AbsenceRequestService {
 		}
 		Map<UUID, AttendancePersonRef> people = guard.personRefsOf(peopleIds);
 		return requests.stream()
-			.map(req -> toRow(session, req, people))
+			.map(req -> toRow(session, req, people, decides))
 			.toList();
 	}
 
@@ -81,18 +82,8 @@ public class AbsenceRequestService {
 		guard.requireRosterMember(clubId, accountId);
 		Session session = sessionRepository.findByIdAndClubId(sessionId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.SESSION_NOT_FOUND));
-		if (session.isCancelled()) {
-			throw new BusinessException(ErrorCode.SESSION_CANCELLED);
-		}
-		if (session.isAttendanceClosed()) {
-			throw new BusinessException(ErrorCode.ATTENDANCE_CLOSED);
-		}
-		Instant now = Instant.now(clock);
-		if (!session.getStartAt().isAfter(now)) {
-			throw new BusinessException(ErrorCode.INVALID_TRANSITION).withDetail("error.session.started");
-		}
 		boolean eligible = session.getCapacity() == null
-			? guard.isActiveMember(clubId, accountId)
+			? guard.viewerOf(clubId, accountId).belongsTo(session)
 			: registrationRepository.findActive(sessionId, accountId)
 				.map(reg -> reg.getStatus() == RegistrationStatus.CONFIRMED)
 				.orElse(false);
@@ -100,7 +91,13 @@ public class AbsenceRequestService {
 			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.session.forbidden.absence");
 		}
 		if (absenceRepository.findActive(sessionId, accountId).isPresent()) {
-			throw new BusinessException(ErrorCode.ABSENCE_ALREADY_EXISTS);
+			throw new BusinessException(ErrorCode.ALREADY_REQUESTED);
+		}
+		if (session.isCancelled()) {
+			throw new BusinessException(ErrorCode.SESSION_CANCELLED);
+		}
+		if (session.isAttendanceClosed() || !session.getStartAt().isAfter(Instant.now(clock))) {
+			throw new BusinessException(ErrorCode.SESSION_STARTED).withDetail("error.session.absence.started");
 		}
 		if (request.reason().length() < REASON_MIN || request.reason().length() > REASON_MAX) {
 			throw new BusinessException(ErrorCode.VALIDATION)
@@ -121,18 +118,12 @@ public class AbsenceRequestService {
 			.orElseThrow(() -> new BusinessException(ErrorCode.SESSION_NOT_FOUND));
 		AbsenceRequest req = absenceRepository.findByIdAndSessionIdAndClubId(requestId, sessionId, clubId)
 			.filter(candidate -> candidate.getAccountId().equals(accountId))
-			.orElseThrow(() -> new BusinessException(ErrorCode.ABSENCE_NOT_FOUND));
+			.orElseThrow(() -> new BusinessException(ErrorCode.ABSENCE_REQUEST_NOT_FOUND));
 
 		SessionGuard.requireVersion(body == null ? null : body.version(), req.getVersion(), "error.session.absence.version");
-		if (session.isCancelled()) {
-			throw new BusinessException(ErrorCode.SESSION_CANCELLED);
-		}
-		Instant now = Instant.now(clock);
-		if (!session.getStartAt().isAfter(now)) {
-			throw new BusinessException(ErrorCode.INVALID_TRANSITION).withDetail("error.session.started");
-		}
-		if (req.getStatus() != AbsenceRequestStatus.PENDING && req.getStatus() != AbsenceRequestStatus.APPROVED) {
-			throw new BusinessException(ErrorCode.INVALID_TRANSITION).withDetail("error.session.absence.cannotWithdraw");
+		boolean open = req.getStatus() == AbsenceRequestStatus.PENDING || req.getStatus() == AbsenceRequestStatus.APPROVED;
+		if (!open || session.isCancelled() || !session.getStartAt().isAfter(Instant.now(clock))) {
+			throw new BusinessException(ErrorCode.ABSENCE_NOT_WITHDRAWABLE);
 		}
 
 		req.withdraw();
@@ -146,19 +137,18 @@ public class AbsenceRequestService {
 		guard.requireRosterMember(clubId, accountId);
 		Session session = sessionRepository.findByIdAndClubId(sessionId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.SESSION_NOT_FOUND));
-		guard.requireSessionManager(session, accountId);
+		AbsenceRequest req = absenceRepository.findByIdAndSessionIdAndClubId(requestId, sessionId, clubId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.ABSENCE_REQUEST_NOT_FOUND));
+		guard.require(Permission.ATT_03, session, accountId);
+		SessionGuard.requireVersion(body.version(), req.getVersion(), "error.session.absence.version");
 		if (session.isCancelled()) {
 			throw new BusinessException(ErrorCode.SESSION_CANCELLED);
 		}
 		if (session.isAttendanceClosed()) {
 			throw new BusinessException(ErrorCode.ATTENDANCE_CLOSED);
 		}
-		AbsenceRequest req = absenceRepository.findByIdAndSessionIdAndClubId(requestId, sessionId, clubId)
-			.orElseThrow(() -> new BusinessException(ErrorCode.ABSENCE_NOT_FOUND));
-
-		SessionGuard.requireVersion(body.version(), req.getVersion(), "error.session.absence.version");
 		if (req.getStatus() != AbsenceRequestStatus.PENDING) {
-			throw new BusinessException(ErrorCode.INVALID_TRANSITION).withDetail("error.session.absence.notPending");
+			throw new BusinessException(ErrorCode.ABSENCE_ALREADY_DECIDED);
 		}
 
 		boolean approve = "APPROVE".equals(body.decision());
@@ -191,20 +181,22 @@ public class AbsenceRequestService {
 		notices.absenceDecided(session, req);
 
 		Map<UUID, AttendancePersonRef> people = guard.personRefsOf(Set.of(req.getAccountId(), accountId));
-		return toRow(session, req, people);
+		return toRow(session, req, people, true);
 	}
 
 	private static AbsenceRequestRowResponse toRow(
 			Session session,
 			AbsenceRequest req,
-			Map<UUID, AttendancePersonRef> people) {
+			Map<UUID, AttendancePersonRef> people,
+			boolean decides) {
 		AbsenceDecisionResponse decision = req.getDecidedBy() == null
 			? null
 			: new AbsenceDecisionResponse(
 				people.getOrDefault(req.getDecidedBy(), new AttendancePersonRef(req.getDecidedBy(), "")),
 				req.getDecidedAt(),
 				req.getDecisionNote());
-		boolean canDecide = !session.isCancelled()
+		boolean canDecide = decides
+			&& !session.isCancelled()
 			&& !session.isAttendanceClosed()
 			&& req.getStatus() == AbsenceRequestStatus.PENDING;
 		return new AbsenceRequestRowResponse(

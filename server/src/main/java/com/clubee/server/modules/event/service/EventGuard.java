@@ -15,15 +15,18 @@ import com.clubee.server.modules.event.repository.EventStaffRepository;
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipQuery;
 import com.clubee.server.modules.member.api.MembershipView;
+import com.clubee.server.modules.org.api.AccessScope;
 import com.clubee.server.modules.org.api.AccessView;
 import com.clubee.server.modules.org.api.ClubAccess;
 import com.clubee.server.modules.org.api.PermissionKey;
 import com.clubee.server.modules.org.api.ScopedPermissionQuery;
 import com.clubee.server.modules.org.api.ClubPermissionResult;
+import com.clubee.server.modules.org.api.Permission;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -94,7 +97,8 @@ class EventGuard {
 	}
 
 	boolean isEventLead(Event event, UUID accountId) {
-		return Objects.equals(event.getLeadAccountId(), accountId) && isActiveMember(event.getClubId(), accountId);
+		return event.getStatus().isStaffActive() && Objects.equals(event.getLeadAccountId(), accountId)
+			&& isActiveMember(event.getClubId(), accountId);
 	}
 
 	boolean canRunEvent(Event event, UUID accountId) {
@@ -118,15 +122,14 @@ class EventGuard {
 		return canScope(event.getClubId(), accountId, "EVT-07", "SUBCOMMITTEE", sub.getId());
 	}
 
-	boolean isEventStaff(UUID eventId, UUID accountId) {
-		return staffRepository.existsByEventIdAndAccountIdAndLeftAtIsNull(eventId, accountId);
+	boolean representsCoHost(UUID coHostClubId, UUID accountId) {
+		return canScope(coHostClubId, accountId, "EVT-13", "CLUB", coHostClubId);
 	}
 
-	boolean isBoardMember(UUID clubId, UUID accountId) {
-		return isActiveMember(clubId, accountId) && accessOf(clubId, accountId).isBoardMember();
-	}
-
-	boolean isCurrentStaff(Event event, UUID accountId) {
+	boolean isEventStaff(Event event, UUID accountId) {
+		if (!event.getStatus().isStaffActive()) {
+			return false;
+		}
 		boolean member = isRosterMember(event.getClubId(), accountId);
 		return staffRepository.findByEventIdAndAccountIdAndLeftAtIsNull(event.getId(), accountId).stream()
 			.anyMatch(staff -> member || staff.getKind() != EventStaffKind.MEMBER);
@@ -135,7 +138,15 @@ class EventGuard {
 	boolean isOrganizer(Event event, UUID accountId) {
 		return can(event, accountId, "MEM-01")
 			|| accessOf(event.getClubId(), accountId).canCode("MEM-01")
-			|| isEventStaff(event.getId(), accountId);
+			|| isEventStaff(event, accountId);
+	}
+
+	boolean managesAttendance(Event event, UUID accountId) {
+		return can(event, accountId, "EVT-10") || isEventLead(event, accountId) || isEventStaff(event, accountId);
+	}
+
+	Set<Permission> permissionsAt(UUID clubId, UUID accountId, AccessScope scope) {
+		return clubAccess.permissionsAt(clubId, accountId, scope);
 	}
 
 	Map<UUID, EventPersonRef> personRefsOf(Collection<UUID> accountIds) {

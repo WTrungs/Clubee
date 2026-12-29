@@ -20,6 +20,8 @@ import com.clubee.server.modules.attendance.entity.SessionRegistration;
 import com.clubee.server.modules.attendance.entity.SessionScopeType;
 import com.clubee.server.modules.attendance.repository.SessionRegistrationRepository;
 import com.clubee.server.modules.attendance.repository.SessionRepository;
+import com.clubee.server.modules.club.api.NewActivityGate;
+import com.clubee.server.modules.org.api.Permission;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -32,6 +34,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -70,18 +73,27 @@ public class SessionService {
 
 	private final SessionNotices notices;
 
+	private final NewActivityGate activityGate;
+
 	private final Clock clock;
 
 	@Transactional(readOnly = true)
 	public List<SessionScopeOptionResponse> scopes(UUID clubId, UUID accountId) {
-		guard.requireRosterMember(clubId, accountId);
-		if (!guard.isActiveMember(clubId, accountId)) {
+		SessionViewer viewer = guard.viewerOf(clubId, accountId);
+		return activityGate.isOpen(clubId) ? scopesOf(viewer) : List.of();
+	}
+
+	private List<SessionScopeOptionResponse> scopesOf(SessionViewer viewer) {
+		if (!viewer.standing().working()) {
 			return List.of();
 		}
-		if (guard.managesClubSessions(clubId, accountId)) {
-			return List.of(new SessionScopeOptionResponse(SessionScopeType.CLUB.name(), null, "Toàn CLB"));
+		List<SessionScopeOptionResponse> scopes = new ArrayList<>();
+		if (viewer.standing().has(Permission.ATT_01)) {
+			scopes.add(new SessionScopeOptionResponse(SessionScopeType.CLUB.name(), null, "Toàn CLB"));
 		}
-		return List.of();
+		guard.departmentsFor(viewer).forEach(department -> scopes.add(new SessionScopeOptionResponse(
+			SessionScopeType.DEPARTMENT.name(), department.id(), "Ban " + department.name())));
+		return scopes;
 	}
 
 	@Transactional(readOnly = true)
@@ -107,7 +119,8 @@ public class SessionService {
 
 		Map<UUID, List<Session>> seriesCache = preloadSeries(result.getContent());
 		Map<UUID, Integer> actionCounts = assembler.actionCounts(clubId, result.getContent(), accountId);
-		return PageResponse.from(result.map(session -> assembler.toSummary(session, seriesCache,
+		Map<UUID, String> departmentNames = guard.departmentNamesOf(clubId);
+		return PageResponse.from(result.map(session -> assembler.toSummary(session, seriesCache, departmentNames,
 			actionCounts.getOrDefault(session.getId(), 0))));
 	}
 
@@ -121,8 +134,7 @@ public class SessionService {
 
 	@Transactional
 	public SessionDetailResponse create(UUID clubId, UUID accountId, CreateSessionRequest request) {
-		guard.requireRosterMember(clubId, accountId);
-		requireClubScopeCreation(clubId, accountId, request.scopeType(), request.departmentId());
+		UUID departmentId = requireCreationScope(clubId, accountId, request.scopeType(), request.departmentId());
 
 		Map<String, String> errors = validateSessionFields(
 			request.title(),
@@ -139,8 +151,8 @@ public class SessionService {
 
 		Session saved = sessionRepository.save(Session.create(
 			clubId,
-			SessionScopeType.CLUB,
-			null,
+			scopeTypeOf(departmentId),
+			departmentId,
 			null,
 			request.title(),
 			request.description(),
@@ -156,8 +168,7 @@ public class SessionService {
 
 	@Transactional
 	public CreateSessionSeriesResponse createSeries(UUID clubId, UUID accountId, CreateSessionSeriesRequest request) {
-		guard.requireRosterMember(clubId, accountId);
-		requireClubScopeCreation(clubId, accountId, request.scopeType(), request.departmentId());
+		UUID departmentId = requireCreationScope(clubId, accountId, request.scopeType(), request.departmentId());
 
 		Instant now = Instant.now(clock);
 		Map<String, String> errors = validateSessionFields(
@@ -202,8 +213,8 @@ public class SessionService {
 				: request.registrationDeadline().plus(shift);
 			toCreate.add(Session.create(
 				clubId,
-				SessionScopeType.CLUB,
-				null,
+				scopeTypeOf(departmentId),
+				departmentId,
 				seriesId,
 				request.title(),
 				request.description(),
@@ -219,8 +230,9 @@ public class SessionService {
 		notices.seriesCreated(saved, frequency, accountId);
 		Map<UUID, List<Session>> seriesCache = new HashMap<>();
 		seriesCache.put(seriesId, saved);
+		Map<UUID, String> departmentNames = guard.departmentNamesOf(clubId);
 		List<SessionSummaryResponse> summaries = saved.stream()
-			.map(item -> assembler.toSummary(item, seriesCache, 0))
+			.map(item -> assembler.toSummary(item, seriesCache, departmentNames, 0))
 			.toList();
 		return new CreateSessionSeriesResponse(seriesId, summaries);
 	}
@@ -230,14 +242,14 @@ public class SessionService {
 		guard.requireRosterMember(clubId, accountId);
 		Session session = sessionRepository.findByIdAndClubIdForUpdate(sessionId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.SESSION_NOT_FOUND));
-		guard.requireSessionManager(session, accountId);
+		guard.require(Permission.ATT_02, session, accountId);
 		SessionGuard.requireVersion(request.version(), session.getVersion(), "error.session.version");
 		if (session.isCancelled()) {
 			throw new BusinessException(ErrorCode.SESSION_CANCELLED);
 		}
 		Instant now = Instant.now(clock);
 		if (!session.getStartAt().isAfter(now)) {
-			throw new BusinessException(ErrorCode.INVALID_TRANSITION).withDetail("error.session.started");
+			throw new BusinessException(ErrorCode.SESSION_STARTED);
 		}
 
 		Map<String, String> errors = validateSessionFields(
@@ -300,14 +312,14 @@ public class SessionService {
 		guard.requireRosterMember(clubId, accountId);
 		Session session = sessionRepository.findByIdAndClubIdForUpdate(sessionId, clubId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.SESSION_NOT_FOUND));
-		guard.requireSessionManager(session, accountId);
+		guard.require(Permission.ATT_02, session, accountId);
 		SessionGuard.requireVersion(request.version(), session.getVersion(), "error.session.version");
 		if (session.isCancelled()) {
 			throw new BusinessException(ErrorCode.SESSION_CANCELLED);
 		}
 		Instant now = Instant.now(clock);
 		if (!session.getStartAt().isAfter(now)) {
-			throw new BusinessException(ErrorCode.INVALID_TRANSITION).withDetail("error.session.started");
+			throw new BusinessException(ErrorCode.SESSION_STARTED);
 		}
 		if (request.reason().length() < REASON_MIN || request.reason().length() > REASON_MAX) {
 			throw new BusinessException(ErrorCode.VALIDATION)
@@ -321,14 +333,25 @@ public class SessionService {
 		return assembler.toDetail(session, accountId);
 	}
 
-	private void requireClubScopeCreation(UUID clubId, UUID accountId, String scopeTypeRaw, UUID departmentId) {
-		SessionScopeType scopeType = parseScopeType(scopeTypeRaw);
-		if (!guard.isActiveMember(clubId, accountId)
-				|| scopeType != SessionScopeType.CLUB
-				|| departmentId != null
-				|| !guard.managesClubSessions(clubId, accountId)) {
-			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.session.forbidden.manage");
+	private UUID requireCreationScope(UUID clubId, UUID accountId, String scopeTypeRaw, UUID requestedDepartmentId) {
+		SessionViewer viewer = guard.viewerOf(clubId, accountId);
+		if (!viewer.standing().working()) {
+			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail("error.session.forbidden.onLeave");
 		}
+		SessionScopeType scopeType = parseScopeType(scopeTypeRaw);
+		UUID departmentId = scopeType == SessionScopeType.DEPARTMENT ? requestedDepartmentId : null;
+		boolean allowed = scopeType != null && scopesOf(viewer).stream()
+			.anyMatch(scope -> scope.type().equals(scopeType.name()) && Objects.equals(scope.departmentId(), departmentId));
+		if (!allowed) {
+			throw new BusinessException(ErrorCode.FORBIDDEN).withDetail(scopeType == SessionScopeType.CLUB
+				? "error.session.forbidden.createClub" : "error.session.forbidden.createDepartment");
+		}
+		activityGate.requireOpen(clubId);
+		return departmentId;
+	}
+
+	private static SessionScopeType scopeTypeOf(UUID departmentId) {
+		return departmentId == null ? SessionScopeType.CLUB : SessionScopeType.DEPARTMENT;
 	}
 
 	private Map<UUID, List<Session>> preloadSeries(List<Session> sessions) {

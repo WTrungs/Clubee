@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
 import com.clubee.server.common.config.ClockConfig;
+import com.clubee.server.modules.account.api.StaffEventProvider;
+import com.clubee.server.modules.account.api.StaffEventSummary;
 import com.clubee.server.modules.club.api.PublicActivity;
 import com.clubee.server.modules.event.entity.Event;
 import com.clubee.server.modules.event.entity.EventFormat;
@@ -41,9 +43,23 @@ class ClubEventQueryServiceTest {
 
 	private ClubEventQueryService service;
 
+	@Mock
+	private StaffEventProvider staffEvents;
+
 	@BeforeEach
 	void setUp() {
-		service = new ClubEventQueryService(repository, eventFunds, Clock.fixed(NOW, ClockConfig.ZONE));
+		service = new ClubEventQueryService(repository, eventFunds, staffEvents, Clock.fixed(NOW, ClockConfig.ZONE));
+	}
+
+	@Test
+	void guestIsAnyoneStaffingAnEventOfTheClub() {
+		UUID accountId = UUID.randomUUID();
+		UUID clubId = UUID.randomUUID();
+		when(staffEvents.staffEventsOf(accountId)).thenReturn(List.of(
+			new StaffEventSummary(UUID.randomUUID(), "Đêm nhạc", clubId, "CLB Guitar", "Cộng tác viên")));
+
+		assertThat(service.isGuest(clubId, accountId)).isTrue();
+		assertThat(service.isGuest(UUID.randomUUID(), accountId)).isFalse();
 	}
 
 	@Test

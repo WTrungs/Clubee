@@ -51,7 +51,7 @@ class EventAttendanceQueryImpl implements EventAttendanceQuery {
 		if (event == null) {
 			return false;
 		}
-		return guard.isOrganizer(event, accountId);
+		return guard.managesAttendance(event, accountId);
 	}
 
 	@Override
@@ -61,8 +61,15 @@ class EventAttendanceQueryImpl implements EventAttendanceQuery {
 		if (event == null) {
 			return false;
 		}
-		return guard.isEventLead(event, accountId)
-			|| (guard.isActiveMember(clubId, accountId) && guard.accessOf(clubId, accountId).isBoardMember());
+		return guard.isEventLead(event, accountId) || guard.can(event, accountId, "EVT-10");
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public boolean canExport(UUID clubId, UUID eventId, UUID accountId) {
+		return eventRepository.findByIdAndClubId(eventId, clubId)
+			.filter(event -> guard.isEventLead(event, accountId) || guard.can(event, accountId, "ATT-08"))
+			.isPresent();
 	}
 
 	@Override

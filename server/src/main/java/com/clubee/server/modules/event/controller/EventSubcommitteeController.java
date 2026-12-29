@@ -5,7 +5,7 @@ import com.clubee.server.modules.event.dto.AddCollaboratorRequest;
 import com.clubee.server.modules.event.dto.AddSubcommitteeMemberRequest;
 import com.clubee.server.modules.event.dto.CreateSubcommitteeRequest;
 import com.clubee.server.modules.event.dto.SetSubcommitteeLeadRequest;
-import com.clubee.server.modules.event.dto.StaffCandidateResponse;
+import com.clubee.server.modules.event.dto.InviteCandidateResponse;
 import com.clubee.server.modules.event.dto.SubcommitteeResponse;
 import com.clubee.server.modules.event.service.EventSubcommitteeService;
 import java.util.List;
@@ -49,7 +49,7 @@ public class EventSubcommitteeController {
 	}
 
 	@GetMapping("/staff-candidates")
-	List<StaffCandidateResponse> staffCandidates(
+	List<InviteCandidateResponse> staffCandidates(
 			@AuthenticationPrincipal CurrentUser user,
 			@PathVariable UUID clubId,
 			@PathVariable UUID eventId,

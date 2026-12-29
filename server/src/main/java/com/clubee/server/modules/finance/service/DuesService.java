@@ -23,6 +23,7 @@ import com.clubee.server.modules.finance.repository.DuesItemRepository;
 import com.clubee.server.modules.member.api.MemberStatus;
 import com.clubee.server.modules.member.api.MembershipQuery;
 import com.clubee.server.modules.member.api.MembershipView;
+import com.clubee.server.modules.org.api.MemberDepartments;
 import com.clubee.server.modules.org.api.Permission;
 import java.text.Collator;
 import java.time.Clock;
@@ -62,6 +63,8 @@ public class DuesService {
 	private final DuesViews duesViews;
 
 	private final MembershipQuery membershipQuery;
+
+	private final MemberDepartments departments;
 
 	private final AccountDirectory accountDirectory;
 
@@ -137,11 +140,12 @@ public class DuesService {
 			.map(MembershipView::accountId)
 			.toList();
 		Map<UUID, PersonName> names = accountIds.isEmpty() ? Map.of() : accountDirectory.namesOf(accountIds);
+		Map<UUID, String> departmentNames = departments.namesOf(clubId, accountIds);
 		Collator collator = nameOrder();
 		return names.values().stream()
 			.filter(name -> keyword.isEmpty() || SearchText.normalize(name.fullName()).contains(keyword))
 			.sorted(Comparator.comparing(PersonName::fullName, collator))
-			.map(name -> new DuesCandidateResponse(name.id(), name.fullName(), null))
+			.map(name -> new DuesCandidateResponse(name.id(), name.fullName(), departmentNames.get(name.id())))
 			.toList();
 	}
 

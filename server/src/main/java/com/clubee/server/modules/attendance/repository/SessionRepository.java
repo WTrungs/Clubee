@@ -80,6 +80,15 @@ public interface SessionRepository extends Repository<Session, UUID> {
 
 	@Query("""
 		SELECT s FROM Session s
+		WHERE s.cancelledAt IS NULL
+			AND s.startAt < :to
+			AND s.endAt > :from
+		ORDER BY s.startAt ASC, s.id ASC
+		""")
+	List<Session> findHeldBetween(@Param("from") Instant from, @Param("to") Instant to);
+
+	@Query("""
+		SELECT s FROM Session s
 		WHERE s.clubId = :clubId
 			AND s.cancelledAt IS NULL
 			AND s.endAt >= :now

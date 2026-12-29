@@ -96,6 +96,25 @@ public class TestClubs {
 			ScopeType.CLUB, clubId, today())).getId();
 	}
 
+	public UUID department(UUID clubId, String name) {
+		UUID departmentId = UUID.randomUUID();
+		jdbc.update("""
+			INSERT INTO org_department (id, club_id, term_id, name, description, status, created_at, updated_at, version)
+			VALUES (?, ?, ?, ?, '', 'ACTIVE', now(), now(), 0)
+			""", departmentId, clubId, terms.findCurrent(clubId).orElseThrow().id(), name);
+		return departmentId;
+	}
+
+	public void moveTo(UUID clubId, UUID accountId, UUID departmentId) {
+		jdbc.update("UPDATE membership SET main_department_id = ? WHERE club_id = ? AND account_id = ?", departmentId,
+			clubId, accountId);
+	}
+
+	public void leadsDepartment(UUID clubId, UUID accountId, UUID departmentId) {
+		positions.saveAndFlush(TestPositionFixtures.standing(jdbc, roles, terms, clubId, accountId,
+			PositionRole.DEPARTMENT_HEAD, ScopeType.DEPARTMENT, departmentId, today()));
+	}
+
 	public void holdsCustomRole(UUID clubId, UUID accountId, Permission... granted) {
 		ClubRole role = roles.saveAndFlush(ClubRole.custom(clubId, "Vai trò " + UUID.randomUUID().toString().substring(0, 8),
 			3, ScopeType.CLUB, "blue", accountId));

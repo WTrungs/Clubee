@@ -46,10 +46,12 @@ public interface AbsenceRequestRepository extends Repository<AbsenceRequest, UUI
 		SELECT new com.clubee.server.common.persistence.ClubCount(a.clubId, COUNT(a))
 		FROM AbsenceRequest a JOIN Session s ON s.id = a.sessionId
 		WHERE a.status = 'PENDING' AND s.cancelledAt IS NULL AND s.attendanceClosedAt IS NULL
-			AND (a.clubId IN :managedClubIds OR (a.clubId IN :workingClubIds AND s.createdBy = :accountId))
+			AND (a.clubId IN :managedClubIds OR s.departmentId IN :managedDepartmentIds
+				OR (a.clubId IN :workingClubIds AND s.createdBy = :accountId))
 		GROUP BY a.clubId
 		""")
 	List<ClubCount> countReviewableByClub(@Param("managedClubIds") Collection<UUID> managedClubIds,
+		@Param("managedDepartmentIds") Collection<UUID> managedDepartmentIds,
 		@Param("workingClubIds") Collection<UUID> workingClubIds, @Param("accountId") UUID accountId);
 
 }

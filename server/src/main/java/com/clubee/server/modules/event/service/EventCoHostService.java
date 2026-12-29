@@ -73,8 +73,8 @@ public class EventCoHostService {
 				guard.requireRosterMember(clubId, viewerId);
 				return new BusinessException(ErrorCode.EVENT_NOT_FOUND);
 			});
-		boolean rosterOrStaff = guard.isRosterMember(clubId, viewerId) || guard.isEventStaff(eventId, viewerId);
-		boolean coHostBoardOnly = !rosterOrStaff && isCoHostBoardViewer(eventId, viewerId);
+		boolean rosterOrStaff = guard.isRosterMember(clubId, viewerId) || guard.isEventStaff(event, viewerId);
+		boolean coHostBoardOnly = !rosterOrStaff && isCoHostBoardViewer(event, viewerId);
 		if (!rosterOrStaff && !coHostBoardOnly) {
 			throw new BusinessException(ErrorCode.NOT_A_MEMBER);
 		}
@@ -291,9 +291,12 @@ public class EventCoHostService {
 		return toSharedEvent(inv, event, peopleOf(List.of(inv)), true, staffCount, now);
 	}
 
-	boolean isCoHostBoardViewer(UUID eventId, UUID viewerId) {
-		for (EventCoHost ch : coHostRepository.findByEventIdAndStatus(eventId, EventCoHostStatus.ACCEPTED)) {
-			if (guard.canScope(ch.getCoHostClubId(), viewerId, "EVT-13", "CLUB", ch.getCoHostClubId())) {
+	boolean isCoHostBoardViewer(Event event, UUID viewerId) {
+		if (!event.getStatus().isStaffActive()) {
+			return false;
+		}
+		for (EventCoHost ch : coHostRepository.findByEventIdAndStatus(event.getId(), EventCoHostStatus.ACCEPTED)) {
+			if (guard.representsCoHost(ch.getCoHostClubId(), viewerId)) {
 				return true;
 			}
 		}

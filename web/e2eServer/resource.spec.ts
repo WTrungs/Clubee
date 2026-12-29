@@ -1,0 +1,46 @@
+import { expect, test } from '@playwright/test'
+import { admit, foundClub, pdfFile, signIn, textFile, vnDay } from './client.ts'
+
+test('tài sản: thêm, mượn, trùng lịch, duyệt, trả kèm hỏng, sự cố', async ({ browser }) => {
+  const [president, first, second] = await Promise.all([signIn(browser, 'tam.duong'), signIn(browser, 'kiet.ly'), signIn(browser, 'vy.hoang')])
+  const club = await foundClub(president)
+  await admit(club, [first, second])
+  const speaker = await president.do('assetRepository', 'create', club.id, { name: 'Loa kéo', category: 'AUDIO_LIGHTING', unitValue: 2_500_000, location: 'Kho B1', custodianId: president.id, note: '', quantities: { good: 1, damaged: 0, lost: 0, disposed: 0 } })
+  const loan = { quantity: 1, purpose: 'Mượn tập văn nghệ', borrowOn: vnDay(), dueOn: vnDay(2) }
+  const one = await first.do('assetRepository', 'requestLoan', club.id, speaker.id, loan)
+  expect(one.borrowerDepartment).not.toBeNull()
+  const two = await second.do('assetRepository', 'requestLoan', club.id, speaker.id, loan)
+  await first.refused('NOT_ENOUGH_AVAILABLE', 'assetRepository', 'requestLoan', club.id, speaker.id, { ...loan, quantity: 9 })
+  await first.refused('FORBIDDEN', 'assetRepository', 'approveLoan', club.id, one.id, one.version)
+  const lent = await president.do('assetRepository', 'approveLoan', club.id, one.id, one.version)
+  expect(lent.status).toBe('ON_LOAN')
+  await president.refused('NOT_ENOUGH_AVAILABLE', 'assetRepository', 'approveLoan', club.id, two.id, (await president.do('assetRepository', 'getLoan', club.id, two.id)).version, true)
+  await president.do('assetRepository', 'rejectLoan', club.id, two.id, 'Loa đang được mượn.', (await president.do('assetRepository', 'getLoan', club.id, two.id)).version)
+  const returned = await president.do('assetRepository', 'returnLoan', club.id, one.id, { good: 0, damaged: 1, lost: 0, note: 'Rè loa', incident: { resolution: 'REPAIR', resolutionNote: null, photoIds: [] }, version: lent.version })
+  expect(returned.status).toBe('RETURNED')
+  const incidents = await president.do('assetRepository', 'incidents', club.id, { assetId: speaker.id })
+  expect(incidents.totalElements).toBe(1)
+  expect((await president.do('assetRepository', 'get', club.id, speaker.id)).quantities).toMatchObject({ good: 0, damaged: 1 })
+})
+
+test('tài liệu: tải lên, tên có dấu, phiên bản, quyền xem, ẩn, khôi phục, tệp sai', async ({ browser }) => {
+  const [president, member] = await Promise.all([signIn(browser, 'tam.duong'), signIn(browser, 'kiet.ly')])
+  const club = await foundClub(president)
+  await admit(club, [member])
+  const base = { description: '', ownerType: 'CLUB' as const, ownerId: null, termId: null, tags: ['nội quy'], visibility: 'CLUB' as const }
+  const rules = await president.do('documentRepository', 'upload', club.id, { ...base, file: pdfFile('Nội quy CLB – bản đầu.pdf'), title: 'Nội quy <script>alert(1)</script>' })
+  expect(rules.title).toBe('Nội quy <script>alert(1)</script>')
+  const file = await member.do('documentRepository', 'download', club.id, rules.id)
+  expect(file.fileName).toBe('Nội quy CLB – bản đầu.pdf')
+  await president.refused('INVALID_FILE', 'documentRepository', 'upload', club.id, { ...base, file: textFile('giả.pdf', 'application/pdf', 'không phải pdf'), title: 'Tệp giả' })
+  await president.refused('INVALID_FILE', 'documentRepository', 'upload', club.id, { ...base, file: textFile('rỗng.pdf', 'application/pdf', ''), title: 'Tệp rỗng' })
+  await member.refused('FORBIDDEN', 'documentRepository', 'upload', club.id, { ...base, file: pdfFile('a.pdf'), title: 'Không có quyền' })
+  const next = await president.do('documentRepository', 'uploadVersion', club.id, rules.id, { file: pdfFile('noi-quy-2.pdf'), note: 'Bổ sung điều 5', version: rules.version })
+  expect(next.versions.length).toBe(2)
+  const secret = await president.do('documentRepository', 'upload', club.id, { ...base, file: pdfFile('b.pdf'), title: 'Biên bản họp kín', visibility: 'BOARD' })
+  expect((await member.do('documentRepository', 'list', club.id, {})).content.map((item) => item.id)).not.toContain(secret.id)
+  const hidden = await president.do('documentRepository', 'hide', club.id, rules.id, { reason: 'Đã có bản mới.', version: next.version })
+  await member.refused('DOCUMENT_HIDDEN', 'documentRepository', 'get', club.id, rules.id)
+  await president.do('documentRepository', 'restore', club.id, rules.id, hidden.version)
+  expect((await member.do('documentRepository', 'get', club.id, rules.id)).title).toContain('Nội quy')
+})

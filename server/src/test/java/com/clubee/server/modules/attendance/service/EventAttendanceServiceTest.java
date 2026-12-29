@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
@@ -43,7 +44,10 @@ import com.clubee.server.modules.member.api.MembershipQuery;
 import com.clubee.server.modules.member.api.MembershipView;
 import com.clubee.server.modules.org.api.AccessView;
 import com.clubee.server.modules.org.api.ClubAccess;
+import com.clubee.server.modules.org.api.DepartmentQuery;
+import com.clubee.server.modules.org.api.MemberDepartments;
 import com.clubee.server.modules.org.api.PositionRole;
+import com.clubee.server.modules.org.api.Standings;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -116,7 +120,8 @@ class EventAttendanceServiceTest {
 	void setUp() {
 		Clock clock = Clock.fixed(NOW, ZoneId.of("Asia/Ho_Chi_Minh"));
 		lenient().when(clubSettingsQuery.attendanceSettingsOf(CLUB_ID)).thenReturn(ClubAttendanceSettings.DEFAULTS);
-		SessionGuard guard = new SessionGuard(membershipQuery, clubAccess, accountDirectory, clubSettingsQuery);
+		SessionGuard guard = new SessionGuard(membershipQuery, clubAccess, accountDirectory, clubSettingsQuery,
+			mock(DepartmentQuery.class), mock(MemberDepartments.class));
 		service = new EventAttendanceService(
 			eventQuery, dayRepository, recordRepository, changeRepository, guestCheckInRepository,
 			guard, new AttendancePoints(ledger), edits, clock, "test-secret", false);
@@ -124,8 +129,7 @@ class EventAttendanceServiceTest {
 			new MembershipView(UUID.randomUUID(), CLUB_ID, LEAD_ID, MemberStatus.ACTIVE, LocalDate.of(2026, 1, 1))));
 		lenient().when(membershipQuery.findCurrent(CLUB_ID, MEMBER_ID)).thenReturn(Optional.of(
 			new MembershipView(UUID.randomUUID(), CLUB_ID, MEMBER_ID, MemberStatus.ACTIVE, LocalDate.of(2026, 1, 1))));
-		lenient().when(clubAccess.accessOf(CLUB_ID, LEAD_ID)).thenReturn(
-			new AccessView(Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"), Set.of()));
+		Standings.given(clubAccess, LEAD_ID, Standings.board(CLUB_ID));
 		lenient().when(accountDirectory.namesOf(any())).thenReturn(Map.of(
 			LEAD_ID, new PersonName(LEAD_ID, "Trưởng BTC"),
 			MEMBER_ID, new PersonName(MEMBER_ID, "Thành viên A")));
@@ -187,6 +191,7 @@ class EventAttendanceServiceTest {
 		when(recordRepository.findByEventIdAndDayDate(EVENT_ID, day1)).thenReturn(List.of(presentRec));
 		when(changeRepository.findByRecordIdInOrderByChangedAtDescIdDesc(any())).thenReturn(List.of());
 
+		when(eventQuery.canExport(CLUB_ID, EVENT_ID, LEAD_ID)).thenReturn(true);
 		AttendanceSheetResponse closed = service.closeAttendance(
 			CLUB_ID, EVENT_ID, LEAD_ID, new CloseAttendanceRequest("CLOSE", 1L, "2026-11-10"));
 		assertThat(closed.days()).containsExactly("2026-11-10", "2026-11-11");
@@ -234,8 +239,8 @@ class EventAttendanceServiceTest {
 		when(eventQuery.findEvent(CLUB_ID, EVENT_ID)).thenReturn(Optional.of(event));
 		when(eventQuery.isOrganizer(CLUB_ID, EVENT_ID, LEAD_ID)).thenReturn(true);
 		when(eventQuery.isOrganizer(CLUB_ID, EVENT_ID, MEMBER_ID)).thenReturn(true);
-		when(eventQuery.isEventLeadOrBoard(CLUB_ID, EVENT_ID, LEAD_ID)).thenReturn(true);
-		when(eventQuery.isEventLeadOrBoard(CLUB_ID, EVENT_ID, MEMBER_ID)).thenReturn(false);
+		when(eventQuery.canExport(CLUB_ID, EVENT_ID, LEAD_ID)).thenReturn(true);
+		when(eventQuery.canExport(CLUB_ID, EVENT_ID, MEMBER_ID)).thenReturn(false);
 
 		assertThat(service.getSheet(CLUB_ID, EVENT_ID, LEAD_ID, null, null, null, 0, 50).allowedActions())
 			.containsExactly("EXPORT");

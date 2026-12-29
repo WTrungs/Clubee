@@ -80,6 +80,9 @@ public class CalendarService {
 			.filter(MembershipView::canAccessClub)
 			.toList();
 
+		Map<UUID, UUID> departmentByClub = rosterMemberships.stream()
+			.filter(member -> member.mainDepartmentId() != null)
+			.collect(Collectors.toMap(MembershipView::clubId, MembershipView::mainDepartmentId, (a, b) -> a));
 		Map<UUID, MemberStatus> statusByClub = rosterMemberships.stream()
 			.collect(Collectors.toMap(MembershipView::clubId, MembershipView::status, (a, b) -> a));
 		Map<UUID, String> clubNames = new LinkedHashMap<>(loadClubNames(accountId));
@@ -110,7 +113,9 @@ public class CalendarService {
 			}
 			else {
 				MemberStatus memberStatus = statusByClub.get(session.getClubId());
-				if (memberStatus == MemberStatus.ACTIVE || memberStatus == MemberStatus.PROBATION) {
+				boolean inScope = session.getDepartmentId() == null
+					|| session.getDepartmentId().equals(departmentByClub.get(session.getClubId()));
+				if (inScope && (memberStatus == MemberStatus.ACTIVE || memberStatus == MemberStatus.PROBATION)) {
 					relations.add("AUDIENCE");
 				}
 			}
