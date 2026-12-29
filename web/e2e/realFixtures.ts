@@ -159,36 +159,36 @@ async function enrollMember(browser: Browser, baseURL: string | undefined, page:
 }
 
 export const test = base.extend<{ account: Account; club: Club; member: Member; secondMember: Member; otherDepartmentMember: Member }>({
-  account: async ({ page, playwright }, use) => {
+  account: async ({ page, playwright }, provideFixture) => {
     const account = newAccount()
     await registerAccount(page, account)
 
     await page.goto(await mailLink(playwright, account.email, 'verify-email'))
     await page.getByRole('button', { name: 'Xác thực email' }).click()
     await expect(page.getByRole('heading', { name: 'Đã xác thực email' })).toBeVisible()
-    await use(account)
+    await provideFixture(account)
   },
-  club: async ({ page, account }, use) => {
+  club: async ({ page, account }, provideFixture) => {
     await loginAs(page, account.email, account.password)
     const club = await createClub(page)
     await page.goto(`/clubs/${club.id}`)
     await expect(page.getByRole('heading', { name: club.name, level: 1 })).toBeVisible()
-    await use(club)
+    await provideFixture(club)
   },
-  member: async ({ browser, baseURL, page, playwright, club }, use) => {
+  member: async ({ browser, baseURL, page, playwright, club }, provideFixture) => {
     const department = await apiWrite<{ id: string }>(page, `/clubs/${club.id}/departments`, {
       name: 'Kiểm thử', description: 'Ban dành cho kiểm thử tự động.',
     })
-    await use(await enrollMember(browser, baseURL, page, playwright, club, department.id))
+    await provideFixture(await enrollMember(browser, baseURL, page, playwright, club, department.id))
   },
-  secondMember: async ({ browser, baseURL, page, playwright, club, member }, use) => {
-    await use(await enrollMember(browser, baseURL, page, playwright, club, member.departmentId))
+  secondMember: async ({ browser, baseURL, page, playwright, club, member }, provideFixture) => {
+    await provideFixture(await enrollMember(browser, baseURL, page, playwright, club, member.departmentId))
   },
-  otherDepartmentMember: async ({ browser, baseURL, page, playwright, club }, use) => {
+  otherDepartmentMember: async ({ browser, baseURL, page, playwright, club }, provideFixture) => {
     const department = await apiWrite<{ id: string }>(page, `/clubs/${club.id}/departments`, {
       name: 'Hậu cần', description: 'Ban thứ hai dành cho kiểm thử.',
     })
-    await use(await enrollMember(browser, baseURL, page, playwright, club, department.id))
+    await provideFixture(await enrollMember(browser, baseURL, page, playwright, club, department.id))
   },
 })
 
