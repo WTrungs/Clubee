@@ -17,6 +17,7 @@ import com.clubee.server.common.exception.BusinessException;
 import com.clubee.server.common.exception.ErrorCode;
 import com.clubee.server.modules.account.api.AccountDirectory;
 import com.clubee.server.modules.club.api.ClubEventQuery;
+import com.clubee.server.modules.club.api.ScopedClubAction;
 import com.clubee.server.modules.club.api.ClubStatusChanged;
 import com.clubee.server.modules.club.dto.ClubDetailResponse;
 import com.clubee.server.modules.club.dto.ClubTransitionRequest;
@@ -41,6 +42,7 @@ import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validation;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -86,6 +88,8 @@ class ClubServiceTest {
 	@Mock
 	private ApplicationEventPublisher eventPublisher;
 
+	private static final UUID GENERAL_FUND_ID = UUID.randomUUID();
+
 	private ClubService service;
 
 	private final Club club = ClubFixtures.club();
@@ -94,7 +98,8 @@ class ClubServiceTest {
 	void setUp() {
 		service = new ClubService(clubRepository, settingsRepository, statusChangeRepository,
 			new ClubGuard(clubRepository, membershipQuery), new PersonRefs(accountDirectory), membershipQuery,
-			membershipProvisioning, termApi, clubAccess, clubEvents, eventPublisher,
+			membershipProvisioning, termApi, clubAccess, clubEvents,
+			List.of((clubId, accountId) -> Set.of(ScopedClubAction.ASSIGN_TASK)), clubId -> GENERAL_FUND_ID, eventPublisher,
 			Validation.buildDefaultValidatorFactory().getValidator(), ClubFixtures.CLOCK);
 		lenient().when(clubRepository.findById(CLUB_ID)).thenReturn(Optional.of(club));
 		lenient().when(clubRepository.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
@@ -103,6 +108,14 @@ class ClubServiceTest {
 			.thenReturn(Optional.empty());
 		memberIs(MemberStatus.ACTIVE);
 		accessIs(BOARD);
+	}
+
+	@Test
+	void detailCarriesGeneralFundAndActionsFromOtherModules() {
+		ClubDetailResponse response = service.get(CLUB_ID, ACCOUNT_ID);
+
+		assertThat(response.generalFundId()).isEqualTo(GENERAL_FUND_ID.toString());
+		assertThat(response.allowedActions()).contains("ASSIGN_TASK");
 	}
 
 	@Test
