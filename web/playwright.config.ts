@@ -1,14 +1,18 @@
 import { defineConfig, devices } from '@playwright/test'
 
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:5173'
+const realApiSpecs = ['authFlow', 'realAccountFlow', 'registerFlow', 'emailVerificationFlow', 'profileFlow', 'landingFlow', 'visualCheck', 'scanFlow', 'adminFlow', 'clubFlow', 'reportFlow', 'auditFlow', 'contributionFlow', 'newsFlow', 'memberSelfFlow', 'eventReportFlow', 'calendarFlow', 'myActivityFlow', 'realInvitationFlow', 'financeReportFlow', 'realAssetFlow', 'sessionSeriesFlow', 'sessionRegistrationFlow', 'absenceFlow', 'realAttendanceFlow', 'realOrgFlow', 'realPublicDirectoryFlow', 'realNavigationFlow', 'realNotificationFlow', 'realGuestRegistrationFlow', 'realTermArchiveFlow', 'realMemberFlow', 'realTaskFlow', 'realEventFlow', 'realTermFlow', 'realRecruitmentFlow'].map((name) => `**/${name}.spec.ts`)
+
+realApiSpecs.push('**/realAttendanceEditFlow.spec.ts')
 
 export default defineConfig({
   testDir: 'e2e',
-  testIgnore: process.env.E2E_REAL_API === 'true' ? undefined : '**/authFlow.spec.ts',
+  testMatch: process.env.E2E_REAL_API === 'true' ? realApiSpecs : '**/*.spec.ts',
+  testIgnore: process.env.E2E_REAL_API === 'true' ? undefined : realApiSpecs,
   outputDir: 'test-results/playwright',
   fullyParallel: true,
   reporter: 'list',
-  timeout: 60_000,
+  timeout: process.env.E2E_REAL_API === 'true' ? 180_000 : 60_000,
   use: {
     baseURL,
     locale: 'vi-VN',

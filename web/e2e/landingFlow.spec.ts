@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { expect, test } from './realFixtures.ts'
 import { expectNoHorizontalScroll, loginAs, loginAsAdmin, snap, useDarkTheme } from './helpers.ts'
 
 const title = 'Mọi hoạt động của CLB trên cùng một nền tảng'
@@ -115,8 +116,8 @@ test.describe('Landing page ở trang gốc', () => {
     await expect(page.getByRole('main').getByRole('button')).toHaveCount(0)
   })
 
-  test('người đã đăng nhập mở trang gốc thì vào thẳng CLB của tôi', async ({ page }) => {
-    await loginAs(page, 'ha.le@demo.test')
+  test('người đã đăng nhập mở trang gốc thì vào thẳng CLB của tôi', async ({ page, account }) => {
+    await loginAs(page, account.email, account.password)
     await page.goto('/')
     await page.waitForURL('**/clubs')
     await expect(page.getByRole('heading', { level: 1, name: title })).toHaveCount(0)

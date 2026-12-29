@@ -7,10 +7,10 @@ function testPassword(): string {
   return process.env.E2E_PASSWORD || crypto.randomUUID()
 }
 
-export async function loginAs(page: Page, email: string): Promise<void> {
+export async function loginAs(page: Page, email: string, password?: string): Promise<void> {
   await page.goto('/login')
   await page.getByRole('textbox', { name: 'Email' }).fill(email)
-  await page.getByRole('textbox', { name: 'Mật khẩu', exact: true }).fill(testPassword())
+  await page.getByRole('textbox', { name: 'Mật khẩu', exact: true }).fill(password ?? testPassword())
   await page.getByRole('button', { name: 'Đăng nhập' }).click()
   await page.waitForURL('**/clubs')
 }
@@ -85,7 +85,7 @@ export async function openNavLink(page: Page, name: string): Promise<void> {
 }
 
 /** Đổi người dùng bằng menu trong app (không tải lại trang) để dữ liệu mock vừa ghi vẫn còn. */
-export async function switchUser(page: Page, currentName: string, email: string): Promise<void> {
+export async function switchUser(page: Page, currentName: string, email: string, password?: string): Promise<void> {
   const sessionErrors: string[] = []
   const recordSessionError = (message: ConsoleMessage) => {
     if (message.type() === 'error' && message.text().includes('useCurrentUser must be used inside RequireAuth')) sessionErrors.push(message.text())
@@ -95,7 +95,7 @@ export async function switchUser(page: Page, currentName: string, email: string)
   await page.getByRole('menuitem', { name: 'Đăng xuất' }).click()
   await page.waitForURL('**/login')
   await page.getByRole('textbox', { name: 'Email' }).fill(email)
-  await page.getByRole('textbox', { name: 'Mật khẩu', exact: true }).fill(testPassword())
+  await page.getByRole('textbox', { name: 'Mật khẩu', exact: true }).fill(password ?? testPassword())
   await page.getByRole('button', { name: 'Đăng nhập' }).click()
   await page.waitForURL((url) => url.pathname.startsWith('/clubs'))
   page.off('console', recordSessionError)

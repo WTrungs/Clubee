@@ -23,6 +23,7 @@ import com.clubee.server.modules.contribution.api.ContributionRefType;
 import com.clubee.server.modules.contribution.api.EventRole;
 import com.clubee.server.modules.contribution.api.EventStaffRole;
 import com.clubee.server.modules.event.dto.CreateEventRequest;
+import com.clubee.server.modules.event.api.EventAttendanceCounter;
 import com.clubee.server.modules.event.dto.EventDetailResponse;
 import com.clubee.server.modules.event.dto.EventSummaryResponse;
 import com.clubee.server.modules.event.dto.EventTransitionRequest;
@@ -132,6 +133,7 @@ class EventServiceTest {
 	@Mock private com.clubee.server.common.security.ClubMutationLock locks;
 	@Mock private com.clubee.server.modules.org.api.EventPositionRecorder positionRecorder;
 	@Mock private com.clubee.server.modules.term.api.TermApi terms;
+	@Mock private EventAttendanceCounter attendanceCounter;
 
 	@BeforeEach
 	void setUp() {
@@ -150,7 +152,7 @@ class EventServiceTest {
 		eventService = new EventService(
 			eventRepository, scheduleChangeRepository, registrationRepository, coHostRepository, fileStorage, guard,
 			new EventRolePoints(staffRepository, subcommitteeRepository, ledger), notices, eventFunds,
-			clock, locks, positionRecorder, terms);
+			clock, locks, positionRecorder, terms, attendanceCounter);
 	}
 
 	@Test
@@ -455,6 +457,23 @@ class EventServiceTest {
 					.doesNotContain("VIEW_ATTENDANCE");
 			}
 		}
+	}
+
+	@Test
+	void attendanceCountIsOnlyShownForFinishedEvents() {
+		mockMember(BOARD_ID, new AccessView(Set.of(PositionRole.PRESIDENT), List.of("Chủ nhiệm"), Set.of()));
+		Event finished = givenEvent(EventStatus.CLOSED, Duration.ofDays(-4));
+		Event upcoming = givenEvent(EventStatus.APPROVED, Duration.ofDays(4));
+		when(eventRepository.findByClubIdOrderByStartAtDescIdDesc(CLUB_ID)).thenReturn(List.of(finished, upcoming));
+		when(registrationRepository.findActiveByEventIds(any())).thenReturn(List.of());
+		when(attendanceCounter.countAttendees(finished.getId())).thenReturn(2);
+
+		var results = eventService.list(CLUB_ID, BOARD_ID, null, null, null, 0, 20).content();
+		assertThat(results).filteredOn(item -> item.id().equals(finished.getId()))
+			.singleElement().satisfies(item -> assertThat(item.attendedCount()).isEqualTo(2));
+		assertThat(results).filteredOn(item -> item.id().equals(upcoming.getId()))
+			.singleElement().satisfies(item -> assertThat(item.attendedCount()).isNull());
+		verify(attendanceCounter, never()).countAttendees(upcoming.getId());
 	}
 
 	@Test

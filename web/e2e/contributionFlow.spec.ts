@@ -1,13 +1,15 @@
-import { expect, test } from '@playwright/test'
-import { expectNoHorizontalScroll, loginAs, openNavLink, settleToast, snap, switchUser } from './helpers.ts'
+import { expect, test } from './realFixtures.ts'
+import { expectNoHorizontalScroll, openNavLink, settleToast, snap, switchUser } from './helpers.ts'
 
 test.describe('Điểm đóng góp (FR-KPI-01..05)', () => {
-  test('chủ nhiệm sửa quy tắc điểm, bộ cũ vào lịch sử; thành viên chỉ xem', async ({ page }, testInfo) => {
-    await loginAs(page, 'anh.nguyen@demo.test')
-    await page.goto('/clubs/c-guitar')
+  test('chủ nhiệm sửa quy tắc điểm, bộ cũ vào lịch sử; thành viên chỉ xem', async ({ page, account, club, member }, testInfo) => {
     await openNavLink(page, 'Điểm đóng góp')
     await page.getByRole('tab', { name: 'Quy tắc' }).click()
     const form = page.getByRole('form', { name: 'Quy tắc điểm' })
+    await page.getByRole('button', { name: 'Sửa quy tắc' }).click()
+    await form.getByRole('textbox', { name: 'Có mặt' }).fill('2')
+    await form.getByRole('button', { name: 'Lưu quy tắc' }).click()
+    await settleToast(page, 'Đã lưu quy tắc điểm. Quy tắc mới áp dụng từ bây giờ, điểm đã ghi giữ nguyên.')
     await page.getByRole('button', { name: 'Sửa quy tắc' }).click()
     await form.getByRole('textbox', { name: 'Có mặt' }).fill('3')
     await form.getByRole('textbox', { name: 'Vắng không phép' }).fill('abc')
@@ -21,7 +23,8 @@ test.describe('Điểm đóng góp (FR-KPI-01..05)', () => {
     await expect(form.getByText('−3')).toBeVisible()
     await expect(page.getByRole('list', { name: 'Các bộ quy tắc trước' }).locator(':scope > li')).toHaveCount(1)
 
-    await switchUser(page, 'Nguyễn Minh Anh', 'ha.le@demo.test')
+    await switchUser(page, account.fullName, member.email, member.password)
+    await page.goto(`/clubs/${club.id}`)
     await openNavLink(page, 'Điểm đóng góp')
     await expect(page.getByRole('tab', { name: 'Của tôi', exact: true })).toHaveAttribute('aria-selected', 'true')
     await page.getByRole('tab', { name: 'Quy tắc' }).click()
@@ -29,11 +32,10 @@ test.describe('Điểm đóng góp (FR-KPI-01..05)', () => {
     await expect(page.getByRole('button', { name: 'Sửa quy tắc' })).toHaveCount(0)
   })
 
-  test('chủ nhiệm trừ điểm kèm lý do; thành viên thấy bản ghi ở Điểm của tôi và ở báo cáo cá nhân', async ({ page }, testInfo) => {
-    await loginAs(page, 'anh.nguyen@demo.test')
-    await page.goto('/clubs/c-guitar/contributions?tab=club')
-    await page.getByRole('list', { name: 'Điểm theo thành viên' }).getByRole('button', { name: /Lê Thu Hà/ }).click()
-    const sheet = page.getByRole('dialog', { name: 'Điểm của Lê Thu Hà' })
+  test('chủ nhiệm trừ điểm kèm lý do; thành viên thấy bản ghi ở Điểm của tôi và ở báo cáo cá nhân', async ({ page, account, club, member }, testInfo) => {
+    await page.goto(`/clubs/${club.id}/contributions?tab=club`)
+    await page.getByRole('list', { name: 'Điểm theo thành viên' }).getByRole('button', { name: new RegExp(member.fullName) }).click()
+    const sheet = page.getByRole('dialog', { name: `Điểm của ${member.fullName}` })
     await sheet.getByRole('button', { name: 'Điều chỉnh điểm' }).click()
     const dialog = page.getByRole('dialog', { name: 'Điều chỉnh điểm' })
     await dialog.getByRole('radio', { name: 'Trừ điểm' }).click()
@@ -43,11 +45,12 @@ test.describe('Điểm đóng góp (FR-KPI-01..05)', () => {
     await dialog.getByRole('textbox', { name: 'Lý do' }).fill('Vắng buổi trực kho không báo trước.')
     await snap(page, testInfo, 'contributionAdjust', { fullPage: false })
     await dialog.getByRole('button', { name: 'Lưu điều chỉnh' }).click()
-    await settleToast(page, 'Đã trừ 5 điểm cho Lê Thu Hà.')
+    await settleToast(page, `Đã trừ 5 điểm cho ${member.fullName}.`)
     await expect(sheet.getByRole('list', { name: 'Bản ghi điểm' }).getByText(/Vắng buổi trực kho không báo trước/)).toBeVisible()
     await sheet.getByRole('button', { name: 'Đóng' }).click()
 
-    await switchUser(page, 'Nguyễn Minh Anh', 'ha.le@demo.test')
+    await switchUser(page, account.fullName, member.email, member.password)
+    await page.goto(`/clubs/${club.id}`)
     await openNavLink(page, 'Điểm đóng góp')
     const records = page.getByRole('list', { name: 'Bản ghi điểm' })
     await expect(records.getByText(/Trừ điểm: Vắng buổi trực kho không báo trước/)).toBeVisible()
@@ -60,14 +63,14 @@ test.describe('Điểm đóng góp (FR-KPI-01..05)', () => {
     await expect(page.getByRole('heading', { name: 'Điểm đóng góp' })).toBeVisible()
   })
 
-  test('chủ nhiệm bật bảng xếp hạng thì thành viên thấy; chủ nhiệm xuất Excel, PDF', async ({ page }, testInfo) => {
-    await loginAs(page, 'ha.le@demo.test')
-    await page.goto('/clubs/c-guitar/contributions')
+  test('chủ nhiệm bật bảng xếp hạng thì thành viên thấy; chủ nhiệm xuất Excel, PDF', async ({ page, account, club, member }, testInfo) => {
+    await switchUser(page, account.fullName, member.email, member.password)
+    await page.goto(`/clubs/${club.id}/contributions`)
     await expect(page.getByRole('tab', { name: 'Của tôi' })).toBeVisible()
     await expect(page.getByRole('tab', { name: 'Xếp hạng' })).toHaveCount(0)
 
-    await switchUser(page, 'Lê Thu Hà', 'anh.nguyen@demo.test')
-    await page.goto('/clubs/c-guitar/contributions?tab=club')
+    await switchUser(page, member.fullName, account.email, account.password)
+    await page.goto(`/clubs/${club.id}/contributions?tab=club`)
     for (const [label, extension] of [['Excel', 'xlsx'], ['PDF', 'pdf']] as const) {
       await page.getByRole('button', { name: 'Xuất báo cáo đóng góp' }).click()
       const download = page.waitForEvent('download')
@@ -85,7 +88,8 @@ test.describe('Điểm đóng góp (FR-KPI-01..05)', () => {
     await settings.getByRole('button', { name: 'Lưu tham số' }).click()
     await settleToast(page, 'Đã lưu tham số CLB.')
 
-    await switchUser(page, 'Nguyễn Minh Anh', 'ha.le@demo.test')
+    await switchUser(page, account.fullName, member.email, member.password)
+    await page.goto(`/clubs/${club.id}`)
     await openNavLink(page, 'Điểm đóng góp')
     await page.getByRole('tab', { name: 'Xếp hạng' }).click()
     const board = page.getByRole('list', { name: 'Bảng xếp hạng' })

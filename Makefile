@@ -11,7 +11,7 @@ help:
 	@echo   make check     Lint, kiểm tra kiểu, unit test, build
 	@echo   make test      Chạy unit test
 	@echo   make e2e       Chạy test Playwright
-	@echo   make e2eDocker Chạy toàn bộ E2E với API thật trong Docker
+	@echo   make e2eDocker Chạy các E2E đã chuyển sang API thật trong Docker
 	@echo   make e2eDown   Dừng môi trường E2E riêng
 	@echo   make up        Build và chạy web, server, PostgreSQL bằng Docker
 	@echo   make watch     Như make up, tự cập nhật khi sửa code trong web/ và server/src
