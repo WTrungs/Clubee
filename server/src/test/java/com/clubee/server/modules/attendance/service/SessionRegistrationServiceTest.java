@@ -163,7 +163,7 @@ class SessionRegistrationServiceTest {
 		assertThatThrownBy(() -> registrationService.cancel(CLUB_ID, soonSession.getId(), soonRegId, MEMBER_A))
 			.isInstanceOf(BusinessException.class)
 			.extracting(ex -> ((BusinessException) ex).getErrorCode())
-			.isEqualTo(ErrorCode.INVALID_TRANSITION);
+			.isEqualTo(ErrorCode.CANCEL_DEADLINE_PASSED);
 	}
 
 	private Session limitedSession(Instant startAt, int capacity) {

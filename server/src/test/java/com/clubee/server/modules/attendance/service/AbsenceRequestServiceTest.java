@@ -115,7 +115,7 @@ class AbsenceRequestServiceTest {
 			CLUB_ID, sessionId, MEMBER_ID, new CreateAbsenceRequestDto("Bị ốm đột xuất không tham gia được")))
 			.isInstanceOf(BusinessException.class)
 			.extracting(ex -> ((BusinessException) ex).getErrorCode())
-			.isEqualTo(ErrorCode.INVALID_TRANSITION);
+			.isEqualTo(ErrorCode.SESSION_STARTED);
 		verifyNoInteractions(notices);
 	}
 
