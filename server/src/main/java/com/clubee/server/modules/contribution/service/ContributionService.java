@@ -33,6 +33,7 @@ import com.clubee.server.modules.notification.api.Notice;
 import com.clubee.server.modules.notification.api.NotificationCategory;
 import com.clubee.server.modules.notification.api.NotificationTarget;
 import com.clubee.server.modules.notification.api.Notifier;
+import com.clubee.server.modules.org.api.MemberDepartments;
 import com.clubee.server.modules.org.api.Permission;
 import com.clubee.server.modules.report.api.ReportPeriodApi;
 import com.clubee.server.modules.report.api.ReportPeriodQuery;
@@ -78,6 +79,8 @@ public class ContributionService {
 	private final ReportPeriodApi periodApi;
 
 	private final ContributionPeople people;
+
+	private final MemberDepartments departments;
 
 	private final AuditTrail auditTrail;
 
@@ -177,13 +180,14 @@ public class ContributionService {
 			.stream()
 			.collect(Collectors.groupingBy(SourceTotalRow::accountId));
 		Map<UUID, PersonRefResponse> names = people.of(roster);
+		Map<UUID, String> departmentNames = departments.namesOf(clubId, roster);
 		Collator collator = ContributionPeople.nameOrder();
 		return roster.stream()
 			.map(id -> {
 				List<SourceTotalResponse> bySource = ordered(totals.getOrDefault(id, List.of()).stream()
 					.map(row -> new SourceTotalResponse(row.source(), row.points(), row.count())));
-				return new MemberTotal(names.get(id), bySource.stream().mapToLong(SourceTotalResponse::points).sum(),
-					bySource);
+				return new MemberTotal(names.get(id), departmentNames.get(id),
+					bySource.stream().mapToLong(SourceTotalResponse::points).sum(), bySource);
 			})
 			.sorted(Comparator.comparingLong(MemberTotal::total).reversed()
 				.thenComparing(row -> row.person().fullName(), collator)

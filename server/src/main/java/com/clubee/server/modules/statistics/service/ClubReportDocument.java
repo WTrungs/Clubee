@@ -45,7 +45,7 @@ final class ClubReportDocument {
 		return new ExportSheet("Chuyên cần theo buổi",
 			ReportSheets.withAttendanceColumns("Buổi", "Ngày", "Ban", "Đã chốt"), report.sessions().stream()
 				.map(row -> ReportSheets.withAttendance(row.tally(), row.title(), row.date().format(ReportSheets.DAY),
-					row.clubWide() ? "Toàn CLB" : null, ReportSheets.yesNo(row.closed())))
+					row.departmentId() == null ? "Toàn CLB" : report.departmentNameOf(row), ReportSheets.yesNo(row.closed())))
 				.toList());
 	}
 

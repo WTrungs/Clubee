@@ -5,10 +5,10 @@ import com.clubee.server.modules.contribution.dto.PersonRefResponse;
 import com.clubee.server.modules.contribution.dto.SourceTotalResponse;
 import java.util.List;
 
-record MemberTotal(PersonRefResponse person, long total, List<SourceTotalResponse> bySource) {
+record MemberTotal(PersonRefResponse person, String departmentName, long total, List<SourceTotalResponse> bySource) {
 
 	ContributionMemberRowResponse toResponse() {
-		return new ContributionMemberRowResponse(person, null, total, bySource);
+		return new ContributionMemberRowResponse(person, departmentName, total, bySource);
 	}
 
 }
