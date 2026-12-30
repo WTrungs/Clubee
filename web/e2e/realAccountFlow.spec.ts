@@ -1,5 +1,5 @@
 import { expect, mailLink, test } from './realFixtures.ts'
-import { snap } from './helpers.ts'
+import { loginAs, snap } from './helpers.ts'
 
 test('đăng ký với MSSV đã thuộc tài khoản khác bị từ chối', async ({ page, account }) => {
   await page.goto('/register')
@@ -26,6 +26,26 @@ test('liên kết xác thực email không hợp lệ bị từ chối', async (
 test('liên kết đặt lại mật khẩu không hợp lệ bị từ chối', async ({ page }) => {
   await page.goto('/reset-password?token=khong-co')
   await expect(page.getByRole('heading', { name: 'Liên kết không đúng' })).toBeVisible()
+})
+
+test('liên kết đặt lại mật khẩu quá 30 phút không dùng được', async ({ browser, baseURL, page }, testInfo) => {
+  const context = await browser.newContext({ baseURL })
+  let accountId: string
+  try {
+    const owner = await context.newPage()
+    await loginAs(owner, 'anh.nguyen@demo.test')
+    const response = await owner.request.get('/api/v1/me')
+    expect(response.ok()).toBe(true)
+    accountId = (await response.json() as { id: string }).id
+  } finally {
+    await context.close()
+  }
+  await page.goto(`/reset-password?token=${accountId}`)
+  await expect(page.getByRole('heading', { name: 'Liên kết đã hết hạn' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Đặt mật khẩu' })).toHaveCount(0)
+  await snap(page, testInfo, 'resetPasswordExpired')
+  await page.getByRole('link', { name: 'Gửi lại liên kết' }).click()
+  await expect(page.getByRole('heading', { name: 'Quên mật khẩu' })).toBeVisible()
 })
 
 test('khách tìm và xem CLB từ seed server', async ({ page }) => {

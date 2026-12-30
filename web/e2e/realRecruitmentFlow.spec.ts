@@ -1,7 +1,152 @@
-import { apiWrite, expect, test } from './realFixtures.ts'
-import { expandNavGroups, expectNoHorizontalScroll, openNavLink, settleToast, snap, switchUser } from './helpers.ts'
+import { apiWrite, createVerifiedAccount, expect, test } from './realFixtures.ts'
+import { closeFilters, expandNavGroups, expectNoHorizontalScroll, loginAs, openFilters, openNavLink, settleToast, snap, switchUser } from './helpers.ts'
 
 test.describe('Tuyển thành viên với API thật', () => {
+  test('người ngoài CLB nộp đơn, xem ở Đơn của tôi rồi rút; ban chủ nhiệm xem đơn', async ({ page, browser, baseURL, playwright, club, member }, testInfo) => {
+    const applicant = await createVerifiedAccount(browser, baseURL, playwright)
+    const now = Date.now()
+    const recruitment = await apiWrite<{ id: string }>(page, '/clubs/' + club.id + '/recruitments', {
+      name: 'Đợt tuyển rút đơn kiểm thử', description: 'Kiểm tra rút đơn.',
+      opensAt: new Date(now + 2_000).toISOString(), closesAt: new Date(now + 3_600_000).toISOString(),
+      quotas: [{ departmentId: member.departmentId, quota: 2 }], rounds: [{ name: 'Lọc đơn' }],
+      questions: [], judgeIds: [], criteria: [], version: null,
+    })
+    await expect.poll(async () => {
+      const response = await page.request.get('/api/v1/clubs/' + club.id + '/recruitments/' + recruitment.id)
+      return response.ok() ? (await response.json() as { status: string }).status : ''
+    }, { timeout: 15_000 }).toBe('OPEN')
+    const context = await browser.newContext({ baseURL })
+    try {
+      const other = await context.newPage()
+      await loginAs(other, applicant.email, applicant.password)
+      await other.goto('/recruitments/' + recruitment.id)
+      await other.getByRole('combobox', { name: 'Nguyện vọng 1' }).selectOption(member.departmentId)
+      await other.getByRole('button', { name: 'Nộp đơn' }).click()
+      await expect(other.getByRole('region', { name: 'Đơn của bạn' })).toContainText('Đã nộp')
+      await openNavLink(other, 'Tìm CLB')
+      await other.getByRole('tab', { name: 'Đơn của tôi' }).click()
+      const mine = other.getByRole('list', { name: 'Đơn của tôi' })
+      await expect(mine).toContainText('Đợt tuyển rút đơn kiểm thử')
+      await mine.getByRole('button', { name: /^Rút đơn/ }).click()
+      await other.getByRole('dialog', { name: 'Rút đơn ứng tuyển' }).getByRole('button', { name: 'Rút đơn' }).click()
+      await expect(mine).toContainText('Đã rút')
+      await snap(other, testInfo, 'recruitmentMyApplications')
+    } finally {
+      await context.close()
+    }
+    await page.goto('/clubs/' + club.id + '/recruitments/' + recruitment.id)
+    await page.getByRole('tab', { name: /Đơn ứng tuyển/ }).click()
+    const applications = page.getByRole('list', { name: 'Đơn ứng tuyển' })
+    await expect(applications).toContainText(applicant.fullName)
+    await applications.getByRole('button', { name: new RegExp(applicant.fullName) }).click()
+    await expect(page.getByRole('dialog')).toContainText(applicant.fullName)
+  })
+
+  test('ban chủ nhiệm thấy lịch sử ứng viên cũ và lý do bị loại', async ({ page }) => {
+    await loginAs(page, 'anh.nguyen@demo.test')
+    await page.getByRole('button', { name: /^CLB Guitar Sinh viên/ }).click()
+    const clubPath = new URL(page.url()).pathname
+    await page.goto(clubPath)
+    await openNavLink(page, 'Tuyển thành viên')
+    await page.getByRole('list', { name: 'Đợt tuyển' }).getByRole('link', { name: /Tuyển thành viên học kỳ 1 năm học 2026–2027/ }).click()
+    await page.getByRole('tab', { name: /Đơn ứng tuyển/ }).click()
+    const applications = page.getByRole('list', { name: 'Đơn ứng tuyển' })
+    await expect(applications.getByRole('listitem').filter({ hasText: 'Hồ Tấn Đạt' })).toContainText('Ứng viên cũ')
+    await applications.getByRole('button', { name: /Hồ Tấn Đạt/ }).click()
+    const history = page.getByRole('dialog').getByRole('region', { name: 'Lịch sử ở CLB' })
+    await expect(history).toContainText('Tuyển thành viên học kỳ 1 năm học 2025–2026')
+    await expect(history).toContainText('70 điểm')
+    await expect(history).toContainText('Chưa sắp xếp được lịch sinh hoạt cố định.')
+  })
+
+  test('xét đơn theo vòng và chốt kết quả sau giờ đóng', async ({ page, browser, baseURL, playwright, club, member }, testInfo) => {
+    test.slow()
+    const applicants = [
+      await createVerifiedAccount(browser, baseURL, playwright),
+      await createVerifiedAccount(browser, baseURL, playwright),
+    ]
+    const now = Date.now()
+    const closes = now + 60_000
+    const recruitment = await apiWrite<{ id: string; rounds: { id: string }[]; version: number }>(page, '/clubs/' + club.id + '/recruitments', {
+      name: 'Đợt tuyển xét vòng kiểm thử', description: 'Kiểm tra xét và chốt.',
+      opensAt: new Date(now + 2_000).toISOString(), closesAt: new Date(closes).toISOString(),
+      quotas: [{ departmentId: member.departmentId, quota: 1 }], rounds: [{ name: 'Lọc đơn' }, { name: 'Phỏng vấn' }],
+      questions: [], judgeIds: [], criteria: [], version: null,
+    })
+    await expect.poll(async () => {
+      const response = await page.request.get('/api/v1/clubs/' + club.id + '/recruitments/' + recruitment.id)
+      return response.ok() ? (await response.json() as { status: string }).status : ''
+    }, { timeout: 15_000 }).toBe('OPEN')
+    for (const applicant of applicants) {
+      const context = await browser.newContext({ baseURL })
+      try {
+        const other = await context.newPage()
+        await loginAs(other, applicant.email, applicant.password)
+        await apiWrite(other, '/recruitments/' + recruitment.id + '/applications', { choices: [member.departmentId], answers: [] })
+      } finally {
+        await context.close()
+      }
+    }
+    await page.goto('/clubs/' + club.id + '/recruitments/' + recruitment.id + '?tab=rounds')
+    const list = page.getByRole('list', { name: 'Đơn theo vòng' })
+    const first = applicants[0]!.fullName
+    const second = applicants[1]!.fullName
+    await list.getByRole('button', { name: 'Đạt: ' + first }).click()
+    let dialog = page.getByRole('dialog', { name: 'Xét vòng: ' + first })
+    await dialog.getByRole('textbox', { name: /^Điểm/ }).fill('101')
+    await dialog.getByRole('button', { name: 'Ghi Đạt' }).click()
+    await expect(dialog.getByText('Nhập điểm nguyên từ 0 đến 100.')).toBeVisible()
+    await dialog.getByRole('textbox', { name: /^Điểm/ }).fill('75')
+    await dialog.getByRole('button', { name: 'Ghi Đạt' }).click()
+    await expect(dialog).not.toBeVisible()
+    await list.getByRole('button', { name: 'Đạt: ' + second }).click()
+    dialog = page.getByRole('dialog', { name: 'Xét vòng: ' + second })
+    await dialog.getByRole('textbox', { name: /^Điểm/ }).fill('80')
+    await dialog.getByRole('button', { name: 'Ghi Đạt' }).click()
+    await expect(dialog).not.toBeVisible()
+    await page.getByRole('group', { name: 'Chọn vòng' }).getByRole('button', { name: /Vòng 2/ }).click()
+    await list.getByRole('button', { name: 'Loại: ' + second }).click()
+    dialog = page.getByRole('dialog', { name: 'Xét vòng: ' + second })
+    await dialog.getByRole('textbox', { name: 'Nhận xét' }).fill('Chưa sắp xếp được lịch cố định.')
+    await dialog.getByRole('button', { name: 'Ghi Loại' }).click()
+    await expect(dialog).not.toBeVisible()
+    await (await openFilters(page)).getByRole('button', { name: /^Loại/ }).click()
+    await closeFilters(page)
+    await expect(list.getByRole('listitem').filter({ hasText: second })).toContainText('Chưa sắp xếp được lịch cố định.')
+    await page.getByRole('group', { name: 'Chọn vòng' }).getByRole('button', { name: /Vòng 2/ }).click()
+    await (await openFilters(page)).getByRole('button', { name: /^Chờ/ }).click()
+    await closeFilters(page)
+    await list.getByRole('button', { name: 'Đạt: ' + first }).click()
+    dialog = page.getByRole('dialog', { name: 'Xét vòng: ' + first })
+    await dialog.getByRole('textbox', { name: /^Điểm/ }).fill('85')
+    await dialog.getByRole('button', { name: 'Ghi Đạt' }).click()
+    await expect(dialog).not.toBeVisible()
+    await expect.poll(() => Date.now(), { timeout: 90_000 }).toBeGreaterThan(closes)
+    await page.reload()
+    await page.getByRole('tab', { name: 'Kết quả' }).click()
+    await expect(page.getByRole('region', { name: /Đề xuất/ })).toContainText(first)
+    await page.getByRole('button', { name: 'Chốt kết quả' }).click()
+    const sheet = page.getByRole('dialog', { name: 'Chốt kết quả' })
+    await expect(sheet.getByRole('list', { name: 'Chỉ tiêu theo ban' })).toContainText('Kiểm thử: 1/1')
+    await snap(page, testInfo, 'recruitmentFinalizeSheet')
+    await sheet.getByRole('button', { name: 'Chốt kết quả' }).click()
+    await expect(sheet).not.toBeVisible()
+    await expect(page.getByText('Đã có kết quả', { exact: true })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Trúng tuyển' })).toContainText(first)
+    const context = await browser.newContext({ baseURL })
+    try {
+      const other = await context.newPage()
+      await loginAs(other, applicants[0]!.email, applicants[0]!.password)
+      await openNavLink(other, 'Tìm CLB')
+      await other.getByRole('tab', { name: 'Đơn của tôi' }).click()
+      await expect(other.getByRole('list', { name: 'Đơn của tôi' })).toContainText('Trúng tuyển')
+      await other.getByRole('button', { name: 'Nhận kết quả' }).click()
+      await other.getByRole('dialog', { name: 'Nhận kết quả' }).getByRole('button', { name: 'Nhận kết quả' }).click()
+      await expect(other.getByRole('list', { name: 'Đơn của tôi' })).toContainText('Đã nhận')
+    } finally {
+      await context.close()
+    }
+  })
   test('phân công và gỡ Giám khảo được giữ sau khi tải lại dữ liệu đợt', async ({ page, club, member }) => {
     const now = Date.now()
     const recruitment = await apiWrite<{ id: string }>(page, `/clubs/${club.id}/recruitments`, {
@@ -41,7 +186,7 @@ test.describe('Tuyển thành viên với API thật', () => {
       name: 'Đợt tuyển kiểm thử đang mở', description: 'Đợt tuyển chuẩn bị dữ liệu.',
       opensAt: new Date(now + 2_000).toISOString(), closesAt: new Date(now + 7 * 86_400_000).toISOString(),
       quotas: [{ departmentId: member.departmentId, quota: 4 }], rounds: [{ name: 'Lọc hồ sơ' }],
-      questions: [], judgeIds: [], criteria: [], version: null,
+      questions: [{ text: 'Bạn muốn đóng góp gì?', required: true }], judgeIds: [], criteria: [], version: null,
     })
     await expect.poll(async () => {
       const response = await page.request.get(`/api/v1/clubs/${club.id}/recruitments/${recruitment.id}`)
@@ -53,6 +198,8 @@ test.describe('Tuyển thành viên với API thật', () => {
     const sheet = page.getByRole('dialog', { name: /^Sửa / })
     await expect(sheet.getByRole('textbox', { name: 'Vòng 1' })).toBeDisabled()
     await expect(sheet.getByRole('button', { name: 'Thêm vòng' })).toHaveCount(0)
+    await expect(sheet.getByRole('textbox', { name: 'Câu 1' })).toBeDisabled()
+    await expect(sheet.getByRole('button', { name: 'Thêm câu hỏi' })).toHaveCount(0)
     await sheet.getByRole('textbox', { name: 'Tên đợt tuyển' }).fill('Tuyển thành viên K1')
     await sheet.getByRole('button', { name: 'Lưu thay đổi' }).click()
     await settleToast(page, 'Đã lưu Tuyển thành viên K1.')

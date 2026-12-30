@@ -39,6 +39,10 @@ docker compose -p clubee-e2e -f compose.e2e.yaml run --rm --build e2e npm run e2
 
 Compose dùng profile `dev,e2e` để tạo seed server trong PostgreSQL riêng. Các test cần dữ liệu ghi tạo tài khoản và dữ liệu riêng cho từng lần thử, nhận thư qua Mailpit và không sửa dữ liệu seed. Các spec `authFlow`, `realAccountFlow`, `registerFlow`, `emailVerificationFlow`, `profileFlow`, `landingFlow`, `visualCheck`, `scanFlow`, `adminFlow`, `clubFlow`, `reportFlow`, `auditFlow`, `contributionFlow`, `newsFlow`, `memberSelfFlow`, `eventReportFlow`, `calendarFlow`, `myActivityFlow`, `realInvitationFlow`, `financeReportFlow`, `realAssetFlow`, `sessionSeriesFlow`, `sessionRegistrationFlow`, `absenceFlow`, `realAttendanceFlow`, `realAttendanceEditFlow`, `realOrgFlow`, `realPublicDirectoryFlow`, `realNavigationFlow`, `realNotificationFlow`, `realGuestRegistrationFlow`, `realTermArchiveFlow`, `realMemberFlow`, `realTaskFlow`, `realEventFlow`, `realTermFlow`, `realRecruitmentFlow`, `realAdvanceFlow`, `realDuesFlow`, `realFinanceFlow`, `realDocumentFlow`, `realRoleFlow`, `realInterviewFlow` và `realEventStaffFlow` được chọn khi `E2E_REAL_API=true`; các spec còn lại tiếp tục chạy ở chế độ mock. Hai project Playwright kiểm tra 360 px và 1440 px. Riêng `scanFlow` cấp quyền camera giả cho Chromium và coi origin Docker là an toàn trong trình duyệt kiểm thử.
 
+`realPresidencyTransferFlow` cũng được chọn khi `E2E_REAL_API=true`. Profile `dev,e2e` tạo CLB riêng cho từng viewport và tình huống chuyển quyền. Các luồng chuyển quyền ghi vào những CLB này và cần database E2E sạch khi chạy lại.
+
+`realHandoverFlow` được chọn khi `E2E_REAL_API=true`. Profile `dev,e2e` tạo CLB riêng cho từng viewport và tình huống bàn giao. Các luồng ghi cần database E2E sạch khi chạy lại.
+
 Để bắt đầu lại với dữ liệu sạch, dừng môi trường E2E riêng bằng `docker compose -p clubee-e2e -f compose.e2e.yaml down`, sau đó chạy lại các lệnh trên. PostgreSQL và lưu trữ tệp của Compose E2E dùng tmpfs nên dữ liệu mất khi container bị xóa; không dùng lệnh này cho môi trường khác.
 
 ### Luồng nghiệp vụ với server thật
