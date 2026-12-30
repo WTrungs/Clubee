@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { apiWrite, expect, test } from './realFixtures.ts'
-import { expectNoHorizontalScroll, loginAs, openNotification, settleToast, switchUser } from './helpers.ts'
+import { expectNoHorizontalScroll, loginAs, openNotification, switchUser } from './helpers.ts'
 
 type Scenario = 'election' | 'catalog' | 'complete' | 'version' | 'document' | 'substitute' | 'member'
 type Term = { id: string; name: string; endOn: string; version: number }

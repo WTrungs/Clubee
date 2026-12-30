@@ -23,7 +23,7 @@ async function declareTerm(page: Page, club: Club) {
 }
 
 test.describe('Nhiệm kỳ với API thật', () => {
-  test('ban chủ nhiệm khai báo nhiệm kỳ mới rồi sửa kế hoạch ban', async ({ page, club, member }, testInfo) => {
+  test('ban chủ nhiệm khai báo nhiệm kỳ mới rồi sửa kế hoạch ban', async ({ page, club }, testInfo) => {
     const preparing = await declareTerm(page, club)
     await expect(preparing.getByText('Giữ 1 ban')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Khai báo nhiệm kỳ mới' })).toHaveCount(0)
